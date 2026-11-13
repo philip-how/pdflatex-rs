@@ -1,0 +1,61 @@
+work directory: /var/tmp/lrs-vm-latex-fmt.pIsFMp
+tracing: none
+pdftex:  4.812542453 s, ok
+lrs-vm:  102.106098202 s, ok
+normalized lines: ours 1439, oracle 1457
+lfmt size: 11326404 bytes
+fmt size:  2314284 bytes
+first difference at normalized line 1399
+  ours:   /var/tmp/lrs-vm-latex-fmt.pIsFMp/ours/pdflatex.log:1400: \font\nullfont=nullfont
+  oracle: /var/tmp/lrs-vm-latex-fmt.pIsFMp/oracle/pdflatex.log:1400: 31005 strings of total length 794084
+
+--- before (last 15 matching lines) ---
+   defining Unicode char U+00AE (decimal 174)
+   defining Unicode char U+00BA (decimal 186)
+   defining Unicode char U+02C6 (decimal 710)
+   defining Unicode char U+02DC (decimal 732)
+   defining Unicode char U+200C (decimal 8204)
+   defining Unicode char U+2026 (decimal 8230)
+   defining Unicode char U+2122 (decimal 8482)
+   defining Unicode char U+2423 (decimal 9251)
+   defining Unicode char U+FEFF (decimal 65279)
+) (latex2e-first-aid-for-external-files.ltx
+File: latex2e-first-aid-for-external-files.ltx 2026-03-12 v1.1x LaTeX kernel fixes to external files and packages
+)
+ ) ) )
+Beginning to dump on file pdflatex.fmt
+ (preloaded format=pdflatex 2026.11.13)
+--- ours from line 1400 ---
+\font\nullfont=nullfont
+\font\c__fp_exp_intarray=cmr10 at 0.00002pt
+\font\c__fp_trig_intarray=cmr10 at 0.00003pt
+\font\c_initex_cctab=cmr10 at 0.00005pt
+\font\c_other_cctab=cmr10 at 0.00006pt
+\font\c_str_cctab=cmr10 at 0.00008pt
+\font\g_tmpa_cctab=cmr10 at 0.00009pt
+\font\g_tmpb_cctab=cmr10 at 0.0001pt
+\font\g__regex_state_active_intarray=cmr10 at 0.00012pt
+\font\g__regex_thread_info_intarray=cmr10 at 0.00014pt
+\font\g__regex_submatch_prev_intarray=cmr10 at 0.00015pt
+\font\g__regex_submatch_begin_intarray=cmr10 at 0.00017pt
+\font\g__regex_submatch_end_intarray=cmr10 at 0.00018pt
+\font\g__regex_submatch_case_intarray=cmr10 at 0.0002pt
+\font\g__regex_balance_intarray=cmr10 at 0.00021pt
+\font\g__codepoint_category_index_intarray=cmr10 at 0.00023pt
+--- oracle from line 1400 ---
+31005 strings of total length 794084
+437592 memory locations dumped; current usage is 243&399429
+29237 multiletter control sequences
+\font\nullfont=nullfont
+\font\c__fp_exp_intarray=cmr10 at 0.00002pt
+\font\c__fp_trig_intarray=cmr10 at 0.00003pt
+\font\c_initex_cctab=cmr10 at 0.00005pt
+\font\c_other_cctab=cmr10 at 0.00006pt
+\font\c_str_cctab=cmr10 at 0.00008pt
+\font\g_tmpa_cctab=cmr10 at 0.00009pt
+\font\g_tmpb_cctab=cmr10 at 0.0001pt
+\font\g__regex_state_active_intarray=cmr10 at 0.00012pt
+\font\g__regex_thread_info_intarray=cmr10 at 0.00014pt
+\font\g__regex_submatch_prev_intarray=cmr10 at 0.00015pt
+\font\g__regex_submatch_begin_intarray=cmr10 at 0.00017pt
+\font\g__regex_submatch_end_intarray=cmr10 at 0.00018pt

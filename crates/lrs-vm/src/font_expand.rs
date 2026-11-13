@@ -22,6 +22,7 @@ use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info};
 use crate::ids::{CsId, FontId, NodeId};
 use crate::nodes::{MarginSide, Node};
 use crate::pdf::content::round_xn_over_d;
+use crate::pdf::vf::VfKind;
 
 /// One font's runtime expansion parameters.  The source stores these in
 /// `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/`expand_ratio`/
@@ -149,6 +150,12 @@ impl Vm {
         }
         let mut expanded = base;
         expanded.name = self.expand_font_name(font, e);
+        // `char_base[k] := char_base[f]` (`pdftex.web:17435`): the variant
+        // shares the base's persistent character-info words, so a later
+        // `\tagcode` write to either font is visible through both.  The
+        // ordinary `FontInfo::clone` above deep-copies; this is the explicit
+        // source alias.
+        expanded.char_info = self.font(font).char_info.shared();
         expanded.widths = widths;
         expanded.italics = italics;
         expanded.kern = kern;
@@ -352,6 +359,59 @@ impl Vm {
         }
     }
 
+    /// `vf_expand_local_fonts` (`pdftex.web:17626-17640`): after
+    /// `set_expand_params(f,...)`, an already-virtual font propagates the
+    /// same configuration to every local (`vf_i_fnts`), recursively for a
+    /// local that is itself virtual.  This is what makes automatic expansion
+    /// of `\letterspacefont` work: the synthetic outer VF was created before
+    /// `\pdffontexpand`, so its physical base would otherwise never receive
+    /// the expansion parameters needed to resolve the expanded local back to
+    /// the original face.
+    fn vf_expand_local_fonts(&mut self, font: FontId, visiting: &mut Vec<FontId>) {
+        // A malformed or recursive VF graph must terminate.  The source's
+        // recursion has no explicit guard; a visited set keeps a corrupt
+        // local graph from overflowing the stack.
+        if visiting.contains(&font) {
+            return;
+        }
+        visiting.push(font);
+        let Some(parsed) = self.pdf_vf.font(font) else {
+            visiting.pop();
+            return;
+        };
+        let info = self.font_expand.get(font).cloned().unwrap_or_default();
+        let stretch_limit = info
+            .stretch
+            .and_then(|k| self.font_expand.get(k))
+            .map(|k| k.expand_ratio)
+            .unwrap_or(0);
+        let shrink_limit = info
+            .shrink
+            .and_then(|k| self.font_expand.get(k))
+            .map(|k| -k.expand_ratio)
+            .unwrap_or(0);
+        let locals: Vec<FontId> = parsed
+            .locals
+            .iter()
+            .skip(parsed.default_local)
+            .map(|local| local.font)
+            .collect();
+        for local in locals {
+            self.set_expand_params(
+                local,
+                info.auto_expand,
+                stretch_limit,
+                shrink_limit,
+                info.step,
+                info.expand_ratio,
+            );
+            if self.pdf_vf.kind(local) == Some(VfKind::Virtual) {
+                self.vf_expand_local_fonts(local, visiting);
+            }
+        }
+        visiting.pop();
+    }
+
     /// `read_expand_font` (`pdftex.web:17642`): `\pdffontexpand`.
     pub(crate) fn read_expand_font(&mut self) {
         self.scan_font_ident();
@@ -465,6 +525,9 @@ impl Vm {
                 );
             }
             self.set_expand_params(font, auto_expand, stretch_limit, shrink_limit, font_step, 0);
+            if self.pdf_vf.kind(font) == Some(VfKind::Virtual) {
+                self.vf_expand_local_fonts(font, &mut Vec::new());
+            }
         }
     }
 
@@ -701,7 +764,7 @@ fn null_cs() -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fonts::{CharInfo, Exten, FontInfo, LigKern, ParsedFont};
+    use crate::fonts::{CharInfo, CharInfoStore, Exten, FontInfo, LIG_TAG, LigKern, ParsedFont};
 
     fn vm_with_font() -> (Vm, FontId) {
         let mut vm = Vm::new(0, true).expect("vm");
@@ -712,39 +775,39 @@ mod tests {
         info.heights = vec![0, 10];
         info.depths = vec![0, 20];
         info.italics = vec![0, 7, -7];
-        info.char_info = vec![CharInfo::default(); 256];
-        info.char_info[b'a' as usize] = CharInfo {
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(b'a', CharInfo {
             width_index: 1,
             height_index: 1,
             depth_index: 1,
             italic_index: 1,
             tag: 0,
             remainder: 0,
-        };
-        info.char_info[b'b' as usize] = CharInfo {
+        });
+        info.char_info.set(b'b', CharInfo {
             width_index: 2,
             height_index: 1,
             depth_index: 0,
             italic_index: 2,
             tag: 0,
             remainder: 0,
-        };
-        info.char_info[b'c' as usize] = CharInfo {
+        });
+        info.char_info.set(b'c', CharInfo {
             width_index: 3,
             height_index: 1,
             depth_index: 1,
             italic_index: 1,
             tag: 0,
             remainder: 0,
-        };
-        info.char_info[b'd' as usize] = CharInfo {
+        });
+        info.char_info.set(b'd', CharInfo {
             width_index: 4,
             height_index: 1,
             depth_index: 1,
             italic_index: 1,
             tag: 0,
             remainder: 0,
-        };
+        });
         info.bc = b'a';
         info.ec = b'd';
         info.lig_kern = vec![LigKern::default()];
@@ -857,13 +920,124 @@ mod tests {
     }
 
     #[test]
+    fn auto_expansion_shares_character_info_but_real_tfms_stay_independent() {
+        let (mut vm, base) = vm_with_font();
+        vm.font_expand.entry(base).auto_expand = true;
+        let expanded = vm.auto_expand_font(base, 10);
+
+        // `char_base[k] := char_base[f]` (`pdftex.web:17435`): both
+        // directions of a tag write land in the one source block.
+        vm.fonts[base.0 as usize]
+            .char_info
+            .with_mut(b'a', |info| info.tag = crate::fonts::LIG_TAG);
+        assert_eq!(vm.font(base).get_tag_code(b'a'), 1);
+        assert_eq!(vm.font(expanded).get_tag_code(b'a'), 1);
+        vm.fonts[base.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(vm.font(base).get_tag_code(b'a'), 0);
+        assert_eq!(vm.font(expanded).get_tag_code(b'a'), 0);
+        vm.fonts[expanded.0 as usize]
+            .char_info
+            .with_mut(b'a', |info| info.tag = crate::fonts::LIG_TAG);
+        vm.fonts[expanded.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(vm.font(base).get_tag_code(b'a'), 0);
+
+        // A preloaded real expanded TFM owns a fresh block.  Reusing it
+        // through `copy_expand_params` must not reparent or copy the base's
+        // character info, just like the parameter-table rule.
+        let mut fresh_info = FontInfo::null();
+        fresh_info.name = "probe+20".to_string();
+        fresh_info.id_text = "fresh".to_string();
+        fresh_info.bc = b'a';
+        fresh_info.ec = b'a';
+        fresh_info.widths = vec![0, 42];
+        fresh_info.char_info.set(
+            b'a',
+            CharInfo {
+                width_index: 1,
+                tag: LIG_TAG,
+                ..CharInfo::default()
+            },
+        );
+        let fresh = vm.install_parsed_font(ParsedFont {
+            info: fresh_info,
+            params: vec![0; 7],
+        });
+        let reused = vm.load_expand_font(base, 20);
+        assert_eq!(reused, fresh, "load_expand_font reuses the real TFM");
+        assert_eq!(vm.font(fresh).get_tag_code(b'a'), 1);
+        // The base's cleared tag must not leak into the real TFM.
+        assert_eq!(vm.font(base).get_tag_code(b'a'), 0);
+        vm.fonts[base.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(vm.font(fresh).get_tag_code(b'a'), 1);
+        // ...and the real TFM's write must not reach the base.
+        vm.fonts[fresh.0 as usize].set_tag_code(b'a', -1);
+        assert_eq!(vm.font(fresh).get_tag_code(b'a'), 0);
+        assert_eq!(vm.font(base).get_tag_code(b'a'), 0);
+        assert_eq!(vm.font(expanded).get_tag_code(b'a'), 0);
+    }
+
+    #[test]
+    fn automatic_expansion_of_a_synthetic_virtual_font_propagates_to_locals() {
+        let (mut vm, base) = vm_with_font();
+        // Give the outer font a real record, then attach a synthetic VF whose
+        // only local is the physical base, mirroring `letter_space_font`'s
+        // packet/local shape.
+        let mut outer = FontInfo::null();
+        outer.name = "probe+100ls".to_string();
+        outer.id_text = "outer".to_string();
+        let outer = vm.install_parsed_font(ParsedFont {
+            info: outer,
+            params: vec![0; 7],
+        });
+        let locals = vec![crate::pdf::vf::VfLocal {
+            external: 0,
+            font: base,
+        }];
+        vm.pdf_vf.insert(
+            outer,
+            crate::pdf::vf::ParsedVf {
+                locals,
+                default_local: 0,
+                packets: std::collections::HashMap::new(),
+            },
+        );
+        vm.pdf_vf.set_kind(outer, crate::pdf::vf::VfKind::Virtual);
+        vm.set_expand_params(outer, true, 20, 20, 1, 0);
+        vm.vf_expand_local_fonts(outer, &mut Vec::new());
+
+        // The physical local received the outer's auto expansion and limits;
+        // this is what later lets `auto_expand_vf` resolve `probe+20` back to
+        // the real physical face instead of a missing synthetic map entry.
+        let local = vm.font_expand.get(base).expect("local expansion entry");
+        assert!(local.auto_expand);
+        assert_eq!(local.step, 1);
+        assert_eq!(
+            local
+                .stretch
+                .and_then(|k| vm.font_expand.get(k))
+                .map(|k| k.expand_ratio),
+            Some(20)
+        );
+        assert_eq!(
+            local
+                .shrink
+                .and_then(|k| vm.font_expand.get(k))
+                .map(|k| -k.expand_ratio),
+            Some(20)
+        );
+    }
+
+    #[test]
     fn auto_expansion_copies_the_interword_glue_cache_once() {
         let (mut vm, base) = vm_with_font();
         vm.set_font_param(base.0 as usize, 1, 111);
         vm.set_font_param(base.0 as usize, 2, 222);
         vm.set_font_param(base.0 as usize, 3, 333);
         let cached = vm.interword_font_glue(base);
-        assert_eq!((cached.width, cached.stretch, cached.shrink), (111, 222, 333));
+        assert_eq!(
+            (cached.width, cached.stretch, cached.shrink),
+            (111, 222, 333)
+        );
         // `new_spec(zero_glue)` is a fresh specification, so the pointer
         // identity marker used by short_display must stay false.
         assert!(!cached.shared_zero);

@@ -1,0 +1,11 @@
+{
+ "oracle": [
+  "ZQ=[zerofont+100ls][10.0pt][0.0pt][0.0pt]",
+  "ZQFB=[zerofont+100ls][12.0pt][20.0pt][20.0pt]"
+ ],
+ "candidate": [
+  "ZQ=[zerofont+100ls][10.0pt][0.0pt][0.0pt]",
+  "ZQFB=[zerofont+100ls][12.0pt][20.0pt][20.0pt]"
+ ],
+ "identical": true
+}

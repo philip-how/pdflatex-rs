@@ -1,0 +1,39 @@
+work=/home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv
+ours_lfmt=ed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc  /home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv/ours/pdflatex.lfmt
+ours_bytes=11326232
+ours_norm_lines=1439
+oracle_norm_lines=1457
+--- first diff
+first difference at normalized line 1399
+  ours:   /home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv/ours/pdflatex.log:1400: \font\nullfont=nullfont
+  oracle: /home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv/oracle/pdflatex.log:1400: 31005 strings of total length 794084
+
+--- before (last 8 matching lines) ---
+   defining Unicode char U+2423 (decimal 9251)
+   defining Unicode char U+FEFF (decimal 65279)
+) (latex2e-first-aid-for-external-files.ltx
+File: latex2e-first-aid-for-external-files.ltx 2026-03-12 v1.1x LaTeX kernel fixes to external files and packages
+)
+ ) ) )
+Beginning to dump on file pdflatex.fmt
+ (preloaded format=pdflatex 2026.11.13)
+--- ours from line 1400 ---
+\font\nullfont=nullfont
+\font\c__fp_exp_intarray=cmr10 at 0.00002pt
+\font\c__fp_trig_intarray=cmr10 at 0.00003pt
+\font\c_initex_cctab=cmr10 at 0.00005pt
+\font\c_other_cctab=cmr10 at 0.00006pt
+\font\c_str_cctab=cmr10 at 0.00008pt
+\font\g_tmpa_cctab=cmr10 at 0.00009pt
+\font\g_tmpb_cctab=cmr10 at 0.0001pt
+\font\g__regex_state_active_intarray=cmr10 at 0.00012pt
+--- oracle from line 1400 ---
+31005 strings of total length 794084
+437592 memory locations dumped; current usage is 243&399429
+29237 multiletter control sequences
+\font\nullfont=nullfont
+\font\c__fp_exp_intarray=cmr10 at 0.00002pt
+\font\c__fp_trig_intarray=cmr10 at 0.00003pt
+\font\c_initex_cctab=cmr10 at 0.00005pt
+\font\c_other_cctab=cmr10 at 0.00006pt
+\font\c_str_cctab=cmr10 at 0.00008pt

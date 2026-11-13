@@ -1,0 +1,8 @@
+\font\zf=zerofont
+\letterspacefont\zls\zf 100
+\setbox0=\hbox{\zls\char1}
+\message{ZQ=[\fontname\zls][\the\wd0][\the\fontdimen6\zls][\the\fontdimen6\zf]}
+\fontdimen6\zf=20pt
+\letterspacefont\zfb\zf 100
+\setbox1=\hbox{\zfb\char1}
+\message{ZQFB=[\fontname\zfb][\the\wd1][\the\fontdimen6\zfb][\the\fontdimen6\zf]}

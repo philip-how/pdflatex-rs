@@ -774,8 +774,15 @@ impl Vm {
         }
     }
     /// §1257 handler for `DEF_FONT`: `define` obeys the `\global` prefix.
+    /// pdfTeX registers `letterspacefont` on the same command with chr 1
+    /// (`pdftex.web:6845`), so both share this entry point exactly as the
+    /// source's `@<Assignments@>` cases do.
     fn assign_def_font(&mut self, _a: i32, global: bool) {
-        self.new_font(global)
+        if self.cur_chr == 1 {
+            self.new_letterspaced_font(global);
+        } else {
+            self.new_font(global);
+        }
     }
     /// §1208-1280 handler for `DEF_FAMILY`.
     fn assign_def_family(&mut self, _a: i32, global: bool) {
@@ -832,6 +839,7 @@ impl Vm {
             2 => self.font_codes.set_lp(fi, c, value),
             3 => self.font_codes.set_rp(fi, c, value),
             4 => self.font_codes.set_ef(fi, c, value),
+            5 => self.fonts[fi.0 as usize].set_tag_code(c, value),
             _ => {}
         }
     }

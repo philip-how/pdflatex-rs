@@ -1,0 +1,34 @@
+ctan-tufte-handout: passed gate=True target=True aux=True 15.368s
+ctan-tufte-book: passed gate=True target=True aux=True 29.984s
+{
+ "selected": 2,
+ "measured": 2,
+ "not_run": 0,
+ "engine_runs": 2,
+ "gate_pass": 2,
+ "target_pass": 2,
+ "gate_and_target_pass": 2,
+ "aux_pass": 2,
+ "aux_measured": 2,
+ "aux_passes_matched": 6,
+ "passes_measured": 6,
+ "pdf_valid": 2,
+ "byte_equal": 0,
+ "errors": 0,
+ "engine_exit_zero": 2,
+ "engine_exit_nonzero": 0,
+ "engine_exit_unrecorded": 0,
+ "passes_attempted": 6,
+ "passes_not_run": 0,
+ "candidate_pdfs_produced": 2,
+ "statuses": {
+  "passed": 2
+ },
+ "reference_pages_locked": 47,
+ "reference_pages_measured": 47,
+ "candidate_pages_emitted": 47,
+ "candidate_pages_measured": 47,
+ "passes_locked": 6,
+ "passes_emitted": 6,
+ "candidate_log_error_lines": 0
+}

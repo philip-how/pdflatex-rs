@@ -1,0 +1,2 @@
+07baa582c7d7c49672b9130b6fe3ffd72d6137f53731378d60cd78a81876dcb8  pdf-face-oracle.pdf
+258fc485c6dafa45fab7b93439a0ea7b296514053939b779ec55c8db70d09c5e  pdf-face-candidate.pdf

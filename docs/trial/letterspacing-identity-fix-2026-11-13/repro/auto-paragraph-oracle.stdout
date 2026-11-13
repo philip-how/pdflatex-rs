@@ -1,0 +1,21 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (INITEX)
+entering extended mode
+(./probe.tex
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) gamma
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) delta
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) epsilon
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) zeta
+
+Underfull \hbox (badness 4378) in paragraph at lines 9--9
+\b (+20) eta theta
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] )
+(see the transcript file for additional information)</home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb>
+Output written on probe.pdf (1 page, 14440 bytes).
+Transcript written on probe.log.

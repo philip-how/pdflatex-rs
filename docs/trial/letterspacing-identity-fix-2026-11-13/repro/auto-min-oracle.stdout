@@ -1,0 +1,9 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (INITEX)
+entering extended mode
+(./probe.tex
+Underfull \hbox (badness 10000) in paragraph at lines 11--11
+\b (+20) gamma
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] )
+(see the transcript file for additional information)</home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb>
+Output written on probe.pdf (1 page, 12481 bytes).
+Transcript written on probe.log.

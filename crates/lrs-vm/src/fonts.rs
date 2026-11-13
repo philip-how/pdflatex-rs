@@ -6,10 +6,16 @@
 //! adjustment all follow `tex.web` §560-575.  Fonts are plain data so that a
 //! format snapshot carries them unchanged.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::host::Host;
 use crate::ids::{CsId, FontId, FontParamTableId};
+use crate::pdf::content::round_xn_over_d;
+use crate::pdf::vf::{self, ParsedVf, VfKind, VfLocal};
 use crate::registry::Registry;
 use crate::State;
 
@@ -202,6 +208,113 @@ impl CharInfo {
     }
 }
 
+/// Persistent `char_base[f]` identity (`pdftex.web:12939`, `17435`,
+/// `33119`, `33150`).
+///
+/// pdfTeX points `char_base[f]` into the shared `font_info` array.
+/// `auto_expand_font` assigns `char_base[k] := char_base[f]`, so the
+/// synthesized variant observes every `\tagcode`/`set_no_ligatures` write to
+/// the base's character-info words, while a real TFM (`read_font_info`) gets
+/// a fresh block.  `store_fmt_file` dumps the raw `char_base` offsets, so the
+/// identity survives dump/load even though the runtime expansion arrays do
+/// not.  The store below keeps that identity explicit instead of inferring
+/// it from equal names, values or runtime flags: [`Clone`] is a deep copy and
+/// only [`CharInfoStore::shared`] creates an alias.
+#[derive(Debug)]
+pub struct CharInfoStore {
+    entries: Rc<RefCell<Vec<CharInfo>>>,
+}
+
+impl CharInfoStore {
+    pub fn new(entries: Vec<CharInfo>) -> CharInfoStore {
+        CharInfoStore {
+            entries: Rc::new(RefCell::new(entries)),
+        }
+    }
+
+    /// The one explicit way to create a source `char_base` alias.  Ordinary
+    /// `clone()` deep-copies the words, so a fresh TFM stays independent.
+    pub fn shared(&self) -> CharInfoStore {
+        CharInfoStore {
+            entries: Rc::clone(&self.entries),
+        }
+    }
+
+    /// Process-local identity used only while capturing a format.  It is
+    /// never serialized; the format stores explicit owner indices instead.
+    pub(crate) fn identity(&self) -> usize {
+        Rc::as_ptr(&self.entries) as *const () as usize
+    }
+
+    #[inline]
+    pub fn get(&self, c: u8) -> CharInfo {
+        self.entries.borrow()[c as usize]
+    }
+
+    #[inline]
+    pub fn set(&self, c: u8, value: CharInfo) {
+        self.entries.borrow_mut()[c as usize] = value;
+    }
+
+    #[inline]
+    pub fn with_mut<R>(&self, c: u8, f: impl FnOnce(&mut CharInfo) -> R) -> R {
+        f(&mut self.entries.borrow_mut()[c as usize])
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.entries.borrow().len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl Default for CharInfoStore {
+    fn default() -> CharInfoStore {
+        CharInfoStore::new(vec![CharInfo::default(); 256])
+    }
+}
+
+impl From<Vec<CharInfo>> for CharInfoStore {
+    fn from(entries: Vec<CharInfo>) -> CharInfoStore {
+        CharInfoStore::new(entries)
+    }
+}
+
+/// Default `Clone` is a deep copy: a source `char_base` alias must be
+/// requested through [`CharInfoStore::shared`].
+impl Clone for CharInfoStore {
+    fn clone(&self) -> CharInfoStore {
+        CharInfoStore::new(self.entries.borrow().clone())
+    }
+}
+
+impl PartialEq for CharInfoStore {
+    fn eq(&self, other: &CharInfoStore) -> bool {
+        *self.entries.borrow() == *other.entries.borrow()
+    }
+}
+
+impl Eq for CharInfoStore {}
+
+impl serde::Serialize for CharInfoStore {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.entries.borrow().serialize(serializer)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for CharInfoStore {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<CharInfoStore, D::Error> {
+        let entries = Vec::<CharInfo>::deserialize(deserializer)?;
+        Ok(CharInfoStore::new(entries))
+    }
+}
+
 /// One four-byte ligature/kern instruction (§571).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LigKern {
@@ -267,8 +380,10 @@ pub struct FontInfo {
     pub heights: Vec<i32>,
     pub depths: Vec<i32>,
     pub italics: Vec<i32>,
-    /// `char_info` indexed by character code.
-    pub char_info: Vec<CharInfo>,
+    /// `char_info` indexed by character code.  The store carries the source
+    /// `char_base` identity: `auto_expand_font` explicitly shares its base's
+    /// store, while a real TFM receives an independent one.
+    pub char_info: CharInfoStore,
     /// `lig_kern`: `nl` four-byte instructions.
     pub lig_kern: Vec<LigKern>,
     /// The `kern` table of scaled values.
@@ -321,7 +436,7 @@ impl FontInfo {
             heights: Vec::new(),
             depths: Vec::new(),
             italics: Vec::new(),
-            char_info: vec![CharInfo::default(); 256],
+            char_info: CharInfoStore::default(),
             lig_kern: Vec::new(),
             kern: Vec::new(),
             exten: Vec::new(),
@@ -339,7 +454,7 @@ impl FontInfo {
 
     #[inline]
     pub fn char_info(&self, c: u8) -> CharInfo {
-        self.char_info[c as usize]
+        self.char_info.get(c)
     }
 
     /// `char_exists`: within `[bc, ec]` and with a nonzero width index.
@@ -378,6 +493,62 @@ impl FontInfo {
             self.italics[self.char_info(c).italic_index as usize]
         } else {
             0
+        }
+    }
+
+    /// pdfTeX `get_tag_code` (`pdftex.web:13455-13471`): 1 for a ligature,
+    /// 2 for a kern/list step, 4 for an extensible recipe, 0 for any other
+    /// existing character, and -1 outside `[bc,ec]` or when the character
+    /// does not exist.
+    pub fn get_tag_code(&self, c: u8) -> i32 {
+        if !self.char_exists(c) {
+            return -1;
+        }
+        match self.char_info(c).tag {
+            LIG_TAG => 1,
+            LIST_TAG => 2,
+            EXT_TAG => 4,
+            _ => 0,
+        }
+    }
+
+    /// pdfTeX `set_tag_code` (`pdftex.web:17234-17260`): `abs(fix_int(i,-7,0))`
+    /// is a mask; 4/2/1 clear the extensible/list/ligature tag.  Positive and
+    /// zero values are no-ops.  The mutation is a direct `char_info` write:
+    /// it ignores grouping and `\global`, like the source's packed word.
+    pub fn set_tag_code(&mut self, c: u8, i: i32) {
+        if !self.char_exists(c) {
+            return;
+        }
+        let mut fixed = i.clamp(-7, 0).abs();
+        self.char_info.with_mut(c, |info| {
+            if fixed >= 4 {
+                if info.tag == EXT_TAG {
+                    info.tag = NO_TAG;
+                }
+                fixed -= 4;
+            }
+            if fixed >= 2 {
+                if info.tag == LIST_TAG {
+                    info.tag = NO_TAG;
+                }
+                fixed -= 2;
+            }
+            if fixed >= 1 && info.tag == LIG_TAG {
+                info.tag = NO_TAG;
+            }
+        });
+    }
+
+    /// pdfTeX `set_no_ligatures` (`pdftex.web:17256-17265`): clear the
+    /// ligature tag of every existing character in `[bc,ec]`.
+    pub fn set_no_ligatures(&mut self) {
+        for c in self.bc..=self.ec {
+            self.char_info.with_mut(c, |info| {
+                if info.exists() && info.tag == LIG_TAG {
+                    info.tag = NO_TAG;
+                }
+            });
         }
     }
 
@@ -773,7 +944,7 @@ pub fn parse_tfm(data: &[u8], nom: &str, aire: &str, s: i32) -> Result<ParsedFon
             heights,
             depths,
             italics,
-            char_info,
+            char_info: CharInfoStore::new(char_info),
             lig_kern,
             kern,
             exten,
@@ -812,6 +983,83 @@ pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<ParsedFont, TfmEr
     parse_tfm(&data, nom, aire, s)
 }
 
+/// pdfTeX `vf_replace_z` (`pdftex.web:17703-17710`): scale a four-byte
+/// fix_word for the synthetic letterspacing packets.  The loop threshold is
+/// octal `@'40000000` = 2^23, and it mutates `vf_z` itself.
+fn vf_replace_z(size: i32) -> (i32, i32, i32) {
+    let mut z = size;
+    let mut alpha: i32 = 16;
+    while z >= 0o40_000_000 {
+        z /= 2;
+        alpha += alpha;
+    }
+    let beta = 256 / alpha;
+    (z, alpha * z, beta)
+}
+
+/// Encode the half-tracking shift of `letter_space_font`
+/// (`pdftex.web:17779-17805`) as the four bytes after a `RIGHT4`.
+fn letterspace_shift(w: i32, size: i32) -> [u8; 4] {
+    if size <= 0 {
+        // A real font always has a positive size; the null-font error path
+        // never reaches packet construction.
+        return [0; 4];
+    }
+    let (z, alpha, beta) = vf_replace_z(size);
+    let mut w = w as i64;
+    let b0 = if w >= 0 {
+        0
+    } else {
+        w += alpha as i64;
+        255
+    };
+    let mut r = w * beta as i64;
+    let b1 = (r / z as i64) as u8;
+    r %= z as i64;
+    let b2 = if r == 0 {
+        0
+    } else {
+        r *= 256;
+        let q = (r / z as i64) as u8;
+        r %= z as i64;
+        q
+    };
+    let b3 = if r == 0 {
+        0
+    } else {
+        r *= 256;
+        (r / z as i64) as u8
+    };
+    [b0, b1, b2, b3]
+}
+
+/// Build the `right4(w), char(c), right4(w)` packet for every `c` in
+/// `bc..=ec` (`pdftex.web:17806-17817`).
+fn letterspace_packets(
+    info: &FontInfo,
+    base_quad: i32,
+    e: i32,
+    size: i32,
+) -> HashMap<u8, Rc<[u8]>> {
+    let shift = letterspace_shift(round_xn_over_d(base_quad, e, 2000), size);
+    let mut packets = HashMap::with_capacity(info.ec as usize + 1);
+    for c in info.bc..=info.ec {
+        let mut packet = Vec::with_capacity(12);
+        packet.push(vf::RIGHT4);
+        packet.extend_from_slice(&shift);
+        if c < vf::SET1 {
+            packet.push(c);
+        } else {
+            packet.push(vf::SET1);
+            packet.push(c);
+        }
+        packet.push(vf::RIGHT4);
+        packet.extend_from_slice(&shift);
+        packets.insert(c, Rc::from(packet.into_boxed_slice()));
+    }
+    packets
+}
+
 impl State {
     /// Allocate a persistent parameter table, returning its typed handle.
     /// A newly read real TFM and the null font use this; automatic expansion
@@ -827,7 +1075,9 @@ impl State {
     pub fn install_parsed_font(&mut self, parsed: ParsedFont) -> FontId {
         let mut info = parsed.info;
         info.param_table = self.alloc_font_param_table(parsed.params);
-        info.param_count = self.font_param_tables[info.param_table.index()].values.len();
+        info.param_count = self.font_param_tables[info.param_table.index()]
+            .values
+            .len();
         // `read_font_info` ends with `font_glue[f]:=null` (`13431`): a real
         // TFM never inherits a caller-supplied cache.
         info.font_glue = None;
@@ -1081,11 +1331,11 @@ impl crate::Vm {
         self.error();
     }
 
-    /// `new_font` (§1253-1258).
-    pub fn new_font(&mut self, global: bool) {
+    /// §1254/§17834: `get_r_token` and the text of the frozen font
+    /// identifier `t`.  Both `\font` and `\letterspacefont` use it.
+    fn r_token_identifier_text(&mut self) -> (CsId, String) {
         self.get_r_token();
         let u = self.cur_cs;
-        // §1254: the text of the frozen font identifier.
         let t = if u.0 as usize >= HASH_BASE {
             String::from_utf8_lossy(&self.eqtb.name(u).unwrap_or_default()).into_owned()
         } else if u.0 as usize >= SINGLE_BASE {
@@ -1097,6 +1347,12 @@ impl crate::Vm {
         } else {
             format!("FONT{}", u.0 as usize - ACTIVE_BASE)
         };
+        (u, t)
+    }
+
+    /// `new_font` (§1253-1258).
+    pub fn new_font(&mut self, global: bool) {
+        let (u, t) = self.r_token_identifier_text();
 
         // The identifier selects the null font until loading succeeds.
         self.assign_meaning(
@@ -1198,6 +1454,123 @@ impl crate::Vm {
     }
 
     // ---------------------------------------------------------------
+    // pdfTeX letter spacing (`pdftex.web:17722-17840`).
+    // ---------------------------------------------------------------
+
+    /// `new_letterspaced_font` (`pdftex.web:17819-17840`): scan the user
+    /// identifier, base font, tracking count and optional `nolig` keyword,
+    /// then define the new virtual font.
+    pub fn new_letterspaced_font(&mut self, global: bool) {
+        let (u, t) = self.r_token_identifier_text();
+        // The identifier names the null font until construction succeeds.
+        self.assign_meaning(
+            u,
+            Meaning::new(SET_FONT, Payload::Font(FontId::NULL)),
+            global,
+        );
+        self.scan_optional_equals();
+        self.scan_font_ident();
+        let base = self.cur_val.font().unwrap_or(FontId::NULL);
+        self.scan_int();
+        // `fix_int(cur_val,-1000,1000)` saturates, never rejects.
+        let e = self.cur_val.int().clamp(-1000, 1000);
+        let font = self.letter_space_font(u, base, e);
+        // §17839 common ending: `font_id_text(f):=t` and the frozen eqtb
+        // copy are direct writes, independent of grouping.
+        self.fonts[font.0 as usize].id_text = t.clone();
+        self.eqtb.define_font_identifier(font, &t);
+        self.assign_meaning(u, Meaning::new(SET_FONT, Payload::Font(font)), global);
+    }
+
+    /// `letter_space_font` (`pdftex.web:17722-17817`).  A fresh TFM is read
+    /// in the base's name at the base's size (the source passes an empty
+    /// area), so the new font never aliases the base's mutable
+    /// `fontdimen` table.  Every width word gains
+    /// `round_xn_over_d(quad(new),e,1000)`; the virtual packet shifts the
+    /// glyph by `round_xn_over_d(quad(base),e,2000)` on each side and the
+    /// outer TFM width supplies the full advance.
+    pub(crate) fn letter_space_font(&mut self, u: CsId, base: FontId, e: i32) -> FontId {
+        let (name, size) = {
+            let info = self.font(base);
+            (info.name.clone(), info.size)
+        };
+        // `read_font_info(u,font_name[f],"",font_size[f])` allocates a fresh
+        // internal font and parameter block; it does not reuse the base.
+        let mut parsed = match read_font_info(&name, "", size) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                self.report_font_error(u, &name, "", size, err);
+                return FontId::NULL;
+            }
+        };
+        // `read_font_info`'s room check runs before `scan_keyword("nolig")`.
+        let used: usize = self.fonts.iter().map(|font| font.words).sum();
+        if self.font_ptr().0 as usize == FONT_MAX || used + parsed.info.words > FONT_MEM_SIZE {
+            self.report_font_no_room(u, &name, "", size);
+            return FontId::NULL;
+        }
+        // §13420: a real TFM gets the current default hyphen/skew chars,
+        // not the base font's.
+        parsed.info.hyphen_char = self.eqtb.int_par(DEFAULT_HYPHEN_CHAR_CODE);
+        parsed.info.skew_char = self.eqtb.int_par(DEFAULT_SKEW_CHAR_CODE);
+        if self.scan_keyword("nolig") {
+            parsed.info.set_no_ligatures();
+        }
+
+        let base_quad = self.font_param(base, 6).unwrap_or(0);
+        let mut quad = parsed.params.get(5).copied().unwrap_or(0);
+        if quad == 0 && base_quad > 0 {
+            if parsed.params.len() < 6 {
+                parsed.params.resize(6, 0);
+            }
+            parsed.params[5] = base_quad;
+            quad = base_quad;
+        }
+        if quad == 0 {
+            self.pdf_warning_web(
+                "\\letterspacefont",
+                b"font has zero em size (\\fontdimen6)",
+                true,
+                true,
+            );
+        }
+        let delta = round_xn_over_d(quad, e, 1000);
+        for width in &mut parsed.info.widths {
+            *width = width.wrapping_add(delta);
+        }
+
+        // Append `+<e>ls` / `-<e>ls`; the source prints no '+' for e<=0, so
+        // zero tracking yields `cmr100ls`.
+        let mut suffixed = parsed.info.name;
+        if e > 0 {
+            suffixed.push('+');
+        }
+        suffixed.push_str(&e.to_string());
+        suffixed.push_str("ls");
+        parsed.info.name = suffixed;
+
+        let font = self.install_parsed_font(parsed);
+        // `vf_i_fnts` points at the original physical/base font, so shipout
+        // reuses its face, subset, Encoding and ToUnicode.  Only the outer
+        // advance comes from the letterspaced TFM width table.
+        let local = VfLocal {
+            external: 0,
+            font: base,
+        };
+        let packets = letterspace_packets(self.font(font), base_quad, e, size);
+        self.pdf_vf.insert(
+            font,
+            ParsedVf {
+                locals: vec![local],
+                default_local: 0,
+                packets,
+            },
+        );
+        self.pdf_vf.set_kind(font, VfKind::Virtual);
+        font
+    }
+
+    // ---------------------------------------------------------------
     // Printing (§261, §472).
     // ---------------------------------------------------------------
 
@@ -1274,12 +1647,14 @@ pub fn register(r: &mut Registry) {
     );
     r.primitive("nullfont", SET_FONT, FontId::NULL.0 as i32);
     r.primitive("font", DEF_FONT, 0);
+    r.primitive("letterspacefont", DEF_FONT, 1);
     r.primitive("fontdimen", ASSIGN_FONT_DIMEN, 0);
     r.primitive("hyphenchar", ASSIGN_FONT_INT, 0);
     r.primitive("skewchar", ASSIGN_FONT_INT, 1);
     r.primitive("lpcode", ASSIGN_FONT_INT, 2);
     r.primitive("rpcode", ASSIGN_FONT_INT, 3);
     r.primitive("efcode", ASSIGN_FONT_INT, 4);
+    r.primitive("tagcode", ASSIGN_FONT_INT, 5);
     r.primitive("textfont", DEF_FAMILY, FontSub::Text.base());
     r.primitive("scriptfont", DEF_FAMILY, FontSub::Script.base());
     r.primitive("scriptscriptfont", DEF_FAMILY, FontSub::ScriptScript.base());
@@ -1353,6 +1728,130 @@ mod tests {
             parse_tfm(&data, "test", "", -1000),
             Err(TfmError::BadMetric)
         );
+    }
+
+    #[test]
+    fn tag_code_setter_and_getter_follow_pdftex_masks() {
+        let mut info = FontInfo::null();
+        info.bc = 1;
+        info.ec = 255;
+        info.widths = vec![1, 1];
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(b'a', CharInfo {
+            width_index: 1,
+            tag: LIG_TAG,
+            ..CharInfo::default()
+        });
+        info.char_info.set(b'b', CharInfo {
+            width_index: 1,
+            tag: LIST_TAG,
+            ..CharInfo::default()
+        });
+        info.char_info.set(b'c', CharInfo {
+            width_index: 1,
+            tag: EXT_TAG,
+            ..CharInfo::default()
+        });
+        info.char_info.set(b'd', CharInfo {
+            width_index: 1,
+            tag: NO_TAG,
+            ..CharInfo::default()
+        });
+        assert_eq!(info.get_tag_code(b'a'), 1);
+        assert_eq!(info.get_tag_code(b'b'), 2);
+        assert_eq!(info.get_tag_code(b'c'), 4);
+        assert_eq!(info.get_tag_code(b'd'), 0);
+        // Missing/nonexistent characters are invalid, not tag 0.
+        assert_eq!(info.get_tag_code(200), -1);
+        assert_eq!(info.get_tag_code(0), -1);
+
+        // Positive and zero values are no-ops.
+        info.set_tag_code(b'a', 1);
+        info.set_tag_code(b'a', 0);
+        assert_eq!(info.get_tag_code(b'a'), 1);
+        // -1 clears only a ligature tag.
+        info.set_tag_code(b'a', -1);
+        assert_eq!(info.get_tag_code(b'a'), 0);
+        // -2 clears only a list tag.
+        info.set_tag_code(b'b', -2);
+        assert_eq!(info.get_tag_code(b'b'), 0);
+        // -4 clears only an extensible tag.
+        info.set_tag_code(b'c', -4);
+        assert_eq!(info.get_tag_code(b'c'), 0);
+        // Values below -7 clamp, so -100 still clears all three.
+        for (c, tag) in [(b'a', LIG_TAG), (b'b', LIST_TAG), (b'c', EXT_TAG)] {
+            info.char_info.with_mut(c, |info| info.tag = tag);
+        }
+        info.set_tag_code(b'a', -100);
+        info.set_tag_code(b'b', -100);
+        info.set_tag_code(b'c', -100);
+        assert_eq!(info.get_tag_code(b'a'), 0);
+        assert_eq!(info.get_tag_code(b'b'), 0);
+        assert_eq!(info.get_tag_code(b'c'), 0);
+        // Invalid characters and no-ops leave the word untouched.
+        info.char_info.with_mut(b'd', |info| info.tag = LIG_TAG);
+        info.set_tag_code(200, -7);
+        assert_eq!(info.get_tag_code(200), -1);
+        assert_eq!(info.get_tag_code(b'd'), 1);
+    }
+
+    #[test]
+    fn no_ligatures_clears_only_ligature_tags() {
+        let mut info = FontInfo::null();
+        info.bc = 1;
+        info.ec = 3;
+        info.widths = vec![1, 1];
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        info.char_info.set(
+            1,
+            CharInfo {
+                width_index: 1,
+                tag: LIG_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            2,
+            CharInfo {
+                width_index: 1,
+                tag: LIST_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            3,
+            CharInfo {
+                width_index: 1,
+                tag: EXT_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.set_no_ligatures();
+        assert_eq!(info.get_tag_code(1), 0);
+        assert_eq!(info.get_tag_code(2), 2);
+        assert_eq!(info.get_tag_code(3), 4);
+    }
+
+    #[test]
+    fn letterspace_packets_encode_half_tracking_and_high_codes() {
+        let mut info = FontInfo::null();
+        info.bc = b'A';
+        info.ec = 200;
+        info.widths = vec![0];
+        info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
+        // 10pt em, e=100 -> w = round(0.05em) = 32768sp; the four-byte
+        // fix_word after RIGHT4 is 0x0000CCCC in the source's scheme.
+        let packets = letterspace_packets(&info, 10 * 65536, 100, 10 * 65536);
+        assert_eq!(
+            packets[&b'A'].as_ref(),
+            &[vf::RIGHT4, 0, 0, 204, 204, b'A', vf::RIGHT4, 0, 0, 204, 204]
+        );
+        assert_eq!(
+            packets[&200].as_ref(),
+            &[vf::RIGHT4, 0, 0, 204, 204, vf::SET1, 200, vf::RIGHT4, 0, 0, 204, 204]
+        );
+        // No packet outside [bc,ec].
+        assert!(!packets.contains_key(&(b'A' - 1)));
     }
 
     #[test]

@@ -1059,7 +1059,8 @@ impl Vm {
                 1 => "skewchar",
                 2 => "lpcode",
                 3 => "rpcode",
-                _ => "efcode",
+                4 => "efcode",
+                _ => "tagcode",
             }),
             SET_AUX => self.print_esc(if chr_code == 0 {
                 "spacefactor"
@@ -1109,7 +1110,11 @@ impl Vm {
                 self.print_str("select font ");
                 self.print_font_name(FontId(chr_code as u32));
             }
-            DEF_FONT => self.print_esc("font"),
+            DEF_FONT => self.print_esc(if chr_code == 1 {
+                "letterspacefont"
+            } else {
+                "font"
+            }),
             REGISTER => self.print_esc(match chr_code {
                 0 => "count",
                 1 => "dimen",
