@@ -1,0 +1,438 @@
+{
+ "id": "arxiv-2611.14480",
+ "status": "passed",
+ "started_utc": "2026-11-13T11:06:57Z",
+ "timeout_seconds": 120,
+ "passes": 4,
+ "reference_pages": 6,
+ "main": "Pterodactyl_1020Group.tex",
+ "class": "article",
+ "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14480",
+ "source_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+ "prepared_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+ "archive_sha256": "83a7b499cc08ea1667928a0c510df0e7e3762ed676fece17148da86a296333e6",
+ "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14480/work/Pterodactyl_1020Group.pdf",
+ "reference_sha256": "c08be1a029d49d6aa22f63a3130ef86b205891d0c8cb3858ee831048c37c144f",
+ "reference_aux_snapshots": [
+  {
+   "pass": 1,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "b08b3808638cc803192f8161403a89766bb238d63c67bee134ffe0bae7b28842",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 2,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "3138fcfa50c1189e85b1836c26549da5fa8a8f68c67a7b09b5a30e506ce78373",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 3,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 4,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  }
+ ],
+ "reference_external_commands": [
+  {
+   "tool": "bibtex",
+   "argv": [
+    "bibtex",
+    "Pterodactyl_1020Group"
+   ],
+   "pass": 1
+  }
+ ],
+ "external_installed": [
+  {
+   "pass": 1,
+   "file": "Pterodactyl_1020Group.bbl",
+   "sha256": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+   "bytes": 6545
+  },
+  {
+   "pass": 2,
+   "file": "Pterodactyl_1020Group.bbl",
+   "sha256": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+   "bytes": 6545
+  },
+  {
+   "pass": 3,
+   "file": "Pterodactyl_1020Group.bbl",
+   "sha256": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+   "bytes": 6545
+  },
+  {
+   "pass": 4,
+   "file": "Pterodactyl_1020Group.bbl",
+   "sha256": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+   "bytes": 6545
+  }
+ ],
+ "reference_warnings_count": 15,
+ "engine": {
+  "binary_sha256": "371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d"
+ },
+ "preparation": {
+  "variant": "unmodified",
+  "compile_fixes": [],
+  "replacements": [],
+  "converted_eps": [],
+  "latin_modern_injected": false,
+  "prepared_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74"
+ },
+ "engine_exit": 0,
+ "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-native-pilot-2026-11-13/approved-ligature-2026-11-13/cases/arxiv-2611.14480/candidate/engine-pass-4.txt",
+ "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-native-pilot-2026-11-13/approved-ligature-2026-11-13/cases/arxiv-2611.14480/candidate/Pterodactyl_1020Group.pdf",
+ "candidate_sha256": "0bae3e06cea59525f56576aaaac859afbd9460916b5539ec33ea8e698528fcea",
+ "candidate_bytes": 716022,
+ "pdf_validation": {
+  "valid": true,
+  "pages": 6,
+  "pikepdf_pages": 6,
+  "needs_pass": 0,
+  "is_repaired": false
+ },
+ "pdf_valid": true,
+ "candidate_pages": 6,
+ "candidate_warnings": [
+  "Underfull \\hbox (badness 4492) in paragraph at lines 59--60",
+  "Underfull \\hbox (badness 2221) in paragraph at lines 88--89",
+  "Underfull \\hbox (badness 2478) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 1242) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 2057) in paragraph at lines 97--98",
+  "Underfull \\hbox (badness 10000) in paragraph at lines 97--98",
+  "Overfull \\hbox (7.83319pt too wide) in paragraph at lines 145--160",
+  "Underfull \\vbox (badness 10000) has occurred while \\output is active",
+  "Underfull \\hbox (badness 1454) in paragraph at lines 10--13",
+  "Underfull \\hbox (badness 1406) in paragraph at lines 30--33",
+  "Overfull \\hbox (0.88588pt too wide) in paragraph at lines 30--33"
+ ],
+ "candidate_warnings_count": 14,
+ "candidate_log_error_count": 0,
+ "candidate_log_errors_first": [],
+ "auxiliary": {
+  "passed": true,
+  "passes": 4,
+  "difference_count": 0,
+  "differences": [],
+  "final_aux_bytes_equal": true,
+  "suffixes": [
+   ".aux",
+   ".toc",
+   ".lof",
+   ".lot",
+   ".out",
+   ".bbl",
+   ".idx",
+   ".ind",
+   ".bcf",
+   ".nav",
+   ".snm"
+  ]
+ },
+ "candidate_aux_snapshots": [
+  {
+   "pass": 1,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "b08b3808638cc803192f8161403a89766bb238d63c67bee134ffe0bae7b28842",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 2,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "3138fcfa50c1189e85b1836c26549da5fa8a8f68c67a7b09b5a30e506ce78373",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 3,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  },
+  {
+   "pass": 4,
+   "sha256": {
+    "Pterodactyl_1020Group.aux": "0072c7d6486f9e3869f67d615998607309c2c9bdd02c666a1de9298dfaab0f84",
+    "Pterodactyl_1020Group.bbl": "289c8c70cbfe6f2924530c22ae641a1ef96c25e806a862b2fbf1312cf1b18e20",
+    "Pterodactyl_1020Group.out": "e2988b254f339e307b9786533fe57e829fd9bd26511b39434a71f2a1b382c3a6"
+   }
+  }
+ ],
+ "aux_match_by_pass": [
+  true,
+  true,
+  true,
+  true
+ ],
+ "comparison": {
+  "gate_passed": true,
+  "target_passed": true,
+  "near_passed": true,
+  "byte_equal": false,
+  "dpi": 144,
+  "requested_dpi": 144,
+  "position_tolerance_bp": 0.001000001,
+  "reference_sha256": "c08be1a029d49d6aa22f63a3130ef86b205891d0c8cb3858ee831048c37c144f",
+  "candidate_sha256": "0bae3e06cea59525f56576aaaac859afbd9460916b5539ec33ea8e698528fcea",
+  "reference_bytes": 696319,
+  "candidate_bytes": 716022,
+  "first_different_byte": 10,
+  "issues": [],
+  "pages": [
+   {
+    "page": 1,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 3740,
+    "candidate_glyphs": 3740,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 216690,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 2,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 2750,
+    "candidate_glyphs": 2750,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 204840,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 3,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 4584,
+    "candidate_glyphs": 4584,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 257740,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 4,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 3375,
+    "candidate_glyphs": 3375,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 228463,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 5,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 3355,
+    "candidate_glyphs": 3355,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 208628,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 6,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 1755,
+    "candidate_glyphs": 1755,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1191,
+      1684
+     ],
+     "candidate_size": [
+      1191,
+      1684
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 2005644,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 92004,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   }
+  ],
+  "target_pages": [
+   {
+    "page": 1,
+    "identical": true,
+    "reference_tokens": 2561,
+    "candidate_tokens": 2561
+   },
+   {
+    "page": 2,
+    "identical": true,
+    "reference_tokens": 2094,
+    "candidate_tokens": 2094
+   },
+   {
+    "page": 3,
+    "identical": true,
+    "reference_tokens": 3076,
+    "candidate_tokens": 3076
+   },
+   {
+    "page": 4,
+    "identical": true,
+    "reference_tokens": 2300,
+    "candidate_tokens": 2300
+   },
+   {
+    "page": 5,
+    "identical": true,
+    "reference_tokens": 2662,
+    "candidate_tokens": 2662
+   },
+   {
+    "page": 6,
+    "identical": true,
+    "reference_tokens": 1272,
+    "candidate_tokens": 1272
+   }
+  ],
+  "reference_pages": 6,
+  "candidate_pages": 6,
+  "visual_exact": true,
+  "structure_exact": true,
+  "passed": true
+ },
+ "gate_passed": true,
+ "target_passed": true,
+ "near_passed": true,
+ "byte_equal": false,
+ "first_aux_difference": null,
+ "first_gate_divergence": null,
+ "first_target_divergence": null,
+ "first_font_divergence": null,
+ "elapsed_seconds": 35.757,
+ "finished_utc": "2026-11-13T11:07:33Z",
+ "post_source_tree_sha256": "246ef4bdaffaccae821f0bc29850d20600f03de566fb6f0ae2d426c406348b74",
+ "source_unchanged": true
+}
