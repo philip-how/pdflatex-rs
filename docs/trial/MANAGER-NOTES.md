@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:12:08Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:21:39Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,7 +19,15 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-No active paid engineer/review from the previous batch. Completed:
+Two active PAID tasks; completion wakes manager, do not poll:
+- Coherent union of partialligature/main +Type1 reviewed95cad1a +shell corrected
+  bb537e7, launched732c81f at11:20Z, budget25–35min. No newenginefix; fullunion
+  suite/Python/runtimeformatcheck plus14032+14043 exactcaseproof only:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A51434afd-dd66-4848-aab2-65c76dedee88
+- Small source-only letterspacing/tagcode contract, launched732c81f at11:21:39,
+  12–15min cap/noenginebuild/noTuftererun; nextfeatureassessment:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Abd7fd906-81bf-4864-b720-7814602d0faa
+Both hardstopMonday00:55, shorttaskbudgetcheckpointsearlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
   4/4 affectedpapers gate+target+15/15EVERYPASSaux; 59pages. Parent verified
