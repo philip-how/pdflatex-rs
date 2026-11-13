@@ -15,9 +15,11 @@ Actual UTC at session start: **`2026-11-13T19:51:09Z`** (Friday; paid window
 open). Preflight-only verification passed before the validation run; the serial
 campaign run-lock was written at `19:59:34Z`. One-time validation of `2301.06224`:
 `19:59:13Z`-`19:59:20Z`. Remaining serial campaign: `19:59:34Z`-`20:01:25Z`
-(**1m51s** of case wall-clock; **84.934 s** of engine invocation time). The
-report, diagnostic and checksums were completed at `2026-11-13T20:12Z`, about
-21 minutes after the first recorded session UTC. The manager hard stop is
+(**1m51s** of case wall-clock; **84.934 s** of engine invocation time). UTC was
+rechecked at `19:51:09Z`, `19:59:12Z`, `20:06:32Z`, `20:09:53Z` and
+`20:11:25Z` during the run and evidence write. The report, diagnostic and
+checksums were completed at `2026-11-13T20:12Z`, about 21 minutes after the
+first recorded session UTC. The manager hard stop is
 `2026-11-16T00:55:00Z`. Campaign wall-times are not performance claims.
 
 This is a measurement pilot for this new batch only. It is not a fix, an
