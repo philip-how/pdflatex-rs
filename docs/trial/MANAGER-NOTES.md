@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T18:36:26Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T18:44:14Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,18 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active SolHIGH font-attribute RECHECK; completion wakes/no polling.
+One active DeepSeek nested-destination engineer; completion wakes/no polling.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- FocusedHIGH repair2708ae91 vsNO-GOf784f780,15–25min/3mincheckpoint,
-  exactE1expanded-onlybaseusedbookkeeping/regression/CMap/unusedcontrols.
-  node:delegated-task:command%3Amcp%3A26383954-f716-4c28-973d-640a272399d8%3Adelegate-task%3A62635ce5-bd52-4df4-adac-1e0e09363a8c
-  HardstopMonday00:55 inbrief; enabled/bound/nextRunAt reverified18:39Z.
-  No otheractivepaidengineer;14505nestedmatrix reductionnext, no fix yet.
+- Source-exact14505nested-transform destination, launched18:44Z,
+  45–60min/5mincheckpoint; current548baselinefirst, reduceactualsidewaystable+
+  adjustbox/label, FIRSTwrongmatrix/rectscalarbeforegenericfix. Sourceproofor
+  honestboundeddiagnosis; no guessedcoordinates/sourceexception.
+  node:delegated-task:command%3Amcp%3A26383954-f716-4c28-973d-640a272399d8%3Adelegate-task%3A75d0e99b-bbb4-49ce-a97f-50484da7ec9b
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified18:44:14Z.
+  Ifprovedonefullsuite+oneactual51page3passALLaux/strictgate proof. No reviews
+  active; allprevioussourcefixesreviewed/merged, font6deferredgapuntouched.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -52,7 +55,7 @@ no suite repeat fordocs. CurrentPython71pass1skip; Rust542unchanged.
 
 Fontattrengineer5b5dfa4d COMPLETEf784f780a86e2851fc038b62c487786b1291d3d8
 origin/t3/pdftex-font-attributes-cmap-mappings, testedf148056/docs-onlydelta.
-UNMERGEDpendingHIGHabove. Genuinepdffontattr+pdfnobuiltintounicode, rawattrs/
+OriginalNO-GO repaired/rechecked/mergedbelow. Genuinepdffontattr+pdfnobuiltintounicode, rawattrs/
 aliasmerge/customToUnicodeafterbuiltin/sourcegroupbehavior/runtime-loadreset,
 schema33unchanged; native45nobuiltin preservespartokenname44. Review mustcheck
 actualpersistedprimitivechr/aliascompatibility (reportclaimsnotstored; verify).
@@ -90,9 +93,33 @@ Replay ~/.cache/latex-rs-build-tmp/fontattr-base-repair-2026-11-13/replay-14493/
 61selfexcludedmanifest44ad94335ac6a24d2e12bd1ad5e71589260af021c4100ca082d08f8d0c3d65ee.
 Report docs/trial/fontattr-expanded-base-repair-2026-11-13/REPORT.md infeature.
 CorrectedD1persistedmodifiercomments/report andD2SHA-256label. UNMERGEDpending
-focusedHIGHrecheckabove, no parity/full76 claim or newfont6waiver.
+focusedHIGHrecheck nowGO andmerged as recordedbelow; no parity/full76 claim.
+
+HIGH62635ce5 GOexact2708ae91, /var/tmp/review-2708ae9/REVIEW.md:
+newtest/4originalprobes/freshfixturelateattrs/conflictloadorders independently
+pass, oldbinaryRED. Supplied548suite/36raw/61replay/33suffix+9bytepairs checked.
+Mergedtrialeda34a8, ENTIREengine/test/Cargo/vendor/scripts tree byteidentical
+to reviewed2708ae91/testeddbb4afe; mainbench/rasterisolationbytepreserved and
+managerfilesunchanged. No extra fullsuite/review for exactdisjointmerge.
+GeneratedoraclePDFwhitespaceexcludedONLYfromgittextwhitespacecheck; oracle
+bytes preservedexact, no content/gate edit. Recomparedsame14493PDFviaMERGED
+publiccomparer gate+target PASS at /var/tmp/fontattr-merged-harness-14493/.
+Notnewenginecompile/corpusproof, source+binary exactretained548 above.
 
 ## Current merged engine / retained artifacts
+
+Trialeda34a8 mergesreviewed2708ae91/testeddbb4afe: Rust548/0/21,
+schema33unchanged; Python71passed1skip (reviewedb88bcaf). Bothfontprimitives
+andexpanded-onlybaseattrs/CMaprepair inmain. Actual14493onepaper3passes10p
+ALLaux/strictgate+target proof andfournewregressioncontrols above. No full76.
+Current548binary DONOToverwrite:
+/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm
+SHAfc0d8bba245411a11d7ef24ff9c82ff3893db351b1b18cdd6643c1815b9d98af.
+Currentgenuine33format (newnames defined):
+/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt
+11326528B SHAa14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224.
+Older33c68stillloads butnewnamesabsent(sourceoldformatcharacteristic), no fake
+newprimitiveinjection. Olderretainedbinary/formatpaths belowarehistorical.
 
 Trialb121af8 merges exactverified735b788/tested586e3a4: schema33,
 full542passed0failed21ignored (541+reviewedhpackunit), Python unchanged.
