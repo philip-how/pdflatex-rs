@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T19:50:48Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T20:12:45Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek native pilot; completion wakes/no polling. No reviews.
+One active DeepSeek residual diagnosis; completion wakes/no polling. No reviews.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage6nativeEXACT13newreadycases, launched19:50Z,25–35min/3mincheckpoint,
-  current548fc0d8bba/newgenuine33a14707ec, noRust/formatbuild/oldcases.
-  Locked218pages30passes,0externaltools/3sourceownedbbl; ALLpassALLsuffix
-  bytes/hash/presence strictpublicgate target/resource/font/rasterunchanged.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Ac9efd665-dd27-4bef-8a07-05326ebcda67
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified19:50:48Z.
+- Stage6TWOresiduals05280layout/08149forminspectionbudget,25–35min/3mincheckpoint,
+  report/reproONLY noengine/harnessbuild/fix/fullpapercompile. Firstwrongscalar
+  andlegitimateexecutedformworkvsalgorithmicrevisitcount, noassumedsharedroot/
+  guardraise/waiver. Current548binary/33format immutable.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A351b2fa5-3cae-41fe-83d4-b1a395303e04
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -392,9 +392,23 @@ compressed19.31MiB/extracted24.29MiB undercaps, no skip/install/sourcepatch.
 Rawcorpus-stage6-arxiv-2026-11-13/logs/raw-sha256.txt827selfexcludedSHA
 6ff26fec0ba791279dcd7af77c97fd96461b459d030916fec0ecb2449f365be3.
 Report CORPUS-EXPANSION-STAGE6-ARXIV-2026-11-13.md plusseparatehelperlocks/
-new-catalogue-metadata.json. Nativepilot13activeabove, noresultyet.
+new-catalogue-metadata.json. Nativepilot13 completebelow.
 Need11moreuniqueready toreach100reference-ready, thenactualnativeacceptance
 stillrequired; noforcedsuccess/waiver/roundingup. Existing14505REDunchanged.
+
+Stage6nativepilotd368c2de mergedb0ad0cf; parentverified403rawhashes+5committed
+artifacthashes, engine/harness/managerfilesunchanged. Current548fc0d8bba/
+genuine33a14707ec.13cases/30passes/218pages,ALL13validPDF/cleanexit0/0TeX
+errors/timeouts/tools;11/13FULLgate+target+ALLauxPASS. Every30auxsnapshots/
+51presentfilepairs/330suffixflags exact;7sourceownedbblinstalls,0generatedtools.
+05280 genuinep18layout gate+targetFAIL:123glyphpositions/2text/1raster,
+firstdx+4.3397369bp, canonicalbyte4607 TJsplit+immer-/sionshyphenation, nearONLY.
+08149 valid21pagePDF NOVERDICT: BOTHref/native exceedpublic500000instruction
+form-callguard onpages2/9/13/15; notnativeerror/notpass/notgatefailureverdict.
+Report CORPUS-STAGE6-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage6-native-pilot-
+2026-11-13/403selfexcludedmanifestef944cb7d8f5f6c20a960f813a78069103dec967238242c944d1b56c46ecd5be.
+827referencehashes unchanged, sourcebbl/frompristinesourceonly. No fresh89/
+100/nativefullcorpus orperformanceclaim. Tworesidualdiagnosisactiveabove.
 
 Stage5 fa2028d merged7d0dfb6 after parent verified all1576
 raw entries and four committed intake hashes. EXACTfinal20metadata IDs:
