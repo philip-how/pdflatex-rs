@@ -11,8 +11,8 @@
 //! This test is deliberately RED when invoked. On ordinary valid input,
 //! loading six distinct cmr10 sizes makes the last font ID 6, and pdfTeX's
 //! `char_pw` reentry on a stored ligature-interior word then reads physical
-//! memory adjacent to the logical ligature. The oracle accepts the line after
-//! `for` with badness 3323; lrs-vm still reports badness 10000 and selects a
+//! memory adjacent to the logical ligature. The oracle finds a first-line break
+//! with badness 3323; lrs-vm still reports badness 10000 and selects a
 //! different line layout. That is the user-approved deferred P2 documented in
 //! `docs/trial/FONT6-MERGE-DECISION.md` and `FONT6-ADJACENCY-BOUNDARY.md`.
 //! It is a genuine compatibility failure, not a pass, and no normalizer or
@@ -101,7 +101,7 @@ fn ordinary_font_id_6_ligature_interior_matches_pdftex() {
         reference,
         "KNOWN GAP NOT FIXED (user-approved deferred P2, not a pass): on this ordinary \
          valid font-ID-6 document lrs-vm still selects a different paragraph than the \
-         pinned pdfTeX oracle. The oracle's line after `for` has b=3323; the current \
+         pinned pdfTeX oracle. The oracle's first-line break has b=3323; the current \
          engine reports b=10000. This ignored oracle intentionally stays red until the \
          physical-adjacency behavior is implemented; do not weaken it."
     );

@@ -19,40 +19,26 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-One active PAID engineer and one scoped Codex HIGH review; manager fixes shell findings; do not poll, completion wakes manager:
-- Independent SolHIGH review of completed mathpazo subset candidate95cad1a,
-  testedcode13851b5 vs68f4c49; bounded CR/CRLF/LF parser delta:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A15684e7d-a2bd-434a-963d-4d344e4c485c
-- Shell reviewd70b3e6d COMPLETED NO-GO1111daf: P2 disabledwrite18 needs
-  print_byte notprint_char forcontrolbytes; P3 restrictionflag issticky.
-  Manager fixing both plus338tracecount/argvwording in completed reviewcheckout
-  t3-fe26fe77 on t3/fix-shell-policy-review-findings; no replacementdelegate.
-  Focused tests use HOMEcache/shell-review-fix-target, not retained binaries.
-- User-approved partial ligature/current-precision integration, launched06efab0
-  at10:55:22, budget30–45min; production exact1acef17, permanent known-gap
-  repro, one union suite plus affected14043/14480/14333/14515 actual cases:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Aa7fd24a8-cd0a-4efe-9307-ccfa904ff7cc
-All hardstop Monday00:55; 5min early short-budget checkpoints still apply.
-Type1 implementation8b73df24 COMPLETE95cad1ad2fee6662ee43a61d4a6cc62854f50483,
-origin/t3/fix-type1-mathpazo-subset-crash; UNMERGED pendingreview above.
-Testedcode13851b5 full512/0/19. Valid PazoMath decrypted private dictionaries
-useCR endings and prefixed2index/CharStrings header; LF-only parsing truncated
-header beforekey then panicked. Generic CR/CRLF/LF terminators +typed missingkey
-error fix, no font-specificbranch/fallback/layoutchange; schema32 unchanged.
-Actual14032 now39pages/3cleanpasses/strictgate+allpassaux, BUT targetFAIL34/39
-pages dueTJarraygrouping (firstp1token625), so no wholecasepass. Evidence
-TYPE1-MATHPAZO-CR-SUBSET-2026-11-13.md and raw stage3pilot-fix14032 cache.
-Shell implementation dfbeeeeb COMPLETE1111daf070e2c4282ee9e544a1d57ddd13f1ca9f,
-origin/t3/runtime-shell-escape-policy. Testedcode d555469, supplied518/0/19,
-Python69pass1skip. UNMERGED pending manager fixes described above. Runtime outside State,
-disabled CLI aliases/status0, pinned-default/restricted2, unrestricted launch
-rejected, restricted execution explicit unsupported; no subprocess support.
-Public VM adapter now explicitly disables shell to match reference. Same32
-format reused; no layout change. Corrected two Tufte replays both advance
-past hardwrap pipe branch, now fail at letterspacefont then tagcode, noPDF/
-noaux acceptance. Source-profile/status2 execution limits remain explicit.
-Only integration task uses newly approved ligature source; other engineers
-retain their bases until manager union. No letterspacing engineering yet.
+No active paid engineer/review from the previous batch. Completed:
+- Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
+  exact paragraph1acef17/currentprecision/comparer union full511/0/21,
+  4/4 affectedpapers gate+target+15/15EVERYPASSaux; 59pages. Parent verified
+  12committed evidence hashes and exact source/tests. Font6oracle staysRED.
+- Type1 HIGH15684e7d GO95cad1a; no blockers. Independent grammar/binarypayload,
+  focusedPDF/minimal/freshfontprogramchecks; supplied512/0/19 inspected.
+  /home/philip/.cache/latex-rs-review-95cad1a/REVIEW.md. Candidate UNMERGED.
+- Shell HIGHd70b3e6d NO-GO1111daf forprint_char controlbyteoutput, sticky
+  restrictionflag discrepancy anddoccounts. Manager fixed smallfindings in
+  completedreviewcheckout t3-fe26fe77, featurebb537e7 on
+  t3/fix-shell-policy-review-findings. Sixprocess+3unit tests pass;40fresh
+  referenceflagsequences:33supportedstatus/exitmatches,7explicitunsupported.
+  BaselinecontrolbytesRED, corrected^^I/^^A/^^? diagnosticsreference-exact.
+  Originalreview /var/tmp/lrs-shell-review-1111daf/REVIEW.md. No extra delegate
+  forsmallfindings. Shell corrected candidate UNMERGED; unionverification next.
+Both repairs preserve32format and oldoracles. No subprocess execution added.
+Corrected Tufte replay advancespast hardwrap butfailsletterspacefont/tagcode,
+noTuftePDF/auxacceptance. Type1fix14032 now39p gate+allpassaux buttarget34/39
+stillfailsTJgrouping. No wholecasepass. Only partialligature is merged now.
 Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
 102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
 pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
@@ -65,14 +51,17 @@ then one scoped SolHIGH review of coherent code delta.
 
 ## Current verified engine and comparer
 
-Main engine source e7960bc (precision feature7a6930c merged8eb95e6), schema32,
-full510passed0failed19ignored. It includes reviewed ObjStm output plus parent
+Main engine source503a774 (approvedpartialligature mergedab32622 with
+reviewedprecision e7960bc), schema32/full511passed0failed21ignored. It includes reviewed ObjStm output plus parent
 live member/flush compression repair cdad5a5, default Beamer31page proof.
 Current public comparer e7ab953 merged06310e8, HIGH6981ab8f GO; Python exact
 69passed1skipped. Direct resource cycle identity fix retains500000/depth guards,
 all checked fields and executedDo checks; no tolerance/normalization weakening.
 
-Retained current engine (do not overwrite):
+Current partial-ligature union engine (do not overwrite):
+/home/philip/.t3/worktrees/latex-rs/t3-6444a827/target/debug/lrs-vm
+SHA256371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665.
+Retained pre-ligature baseline (do not overwrite):
 /home/philip/.t3/worktrees/latex-rs/t3-26650b99/target/debug/lrs-vm
 SHA2563b0d9e8183576930417ff5af09a2e948427b55b2943cbc5441c5d4d4a03fe95f.
 Genuine schema32 format (no rebuild needed):
@@ -86,7 +75,7 @@ Complete matching reference source/build: /home/philip/.cache/latex-rs-font6-ref
 Use HOME build/artifact caches, TMPDIR=/var/tmp (GS AppArmor blocks HOME temps),
 not nearly full /tmp tmpfs. Jobs1, retain evidence, no security-setting changes.
 
-Current80page arxiv2611.14517 gate+target+3/3EVERYPASSaux VERIFIED, finalPDF
+Previously verified80page arxiv2611.14517 gate+target+3/3EVERYPASSaux VERIFIED, finalPDF
 c18f53c4396dcbd4313ea1f3640bf0db811bd73541a8a28de39e9a4ae97d2217.
 CORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md; parent verified26rawhashes andPDF,
 removed manifestselfentry. No repeat needed. Actual14515 25page strictpass
@@ -99,14 +88,14 @@ User explicitly approved on2026-11-13T10:54Z: "Oh sure then you can implement
 This authorizes the concrete incremental merge in FONT6-MERGE-DECISION.md,
 not closure of the valid font-six issue or blanket scope exception.
 Candidate t3/ligature-fix-known-font6-gap
-1acef17d9ecc140e0370dadfdd864473f48b0dcd is APPROVED FOR INTEGRATION,
-not yet merged. Runtime1eb8643, supplied509/0/20; corrected comments/docs
+1acef17d9ecc140e0370dadfdd864473f48b0dcd is MERGED via verified
+integration503a774 at trialab32622. Runtime1eb8643, supplied509/0/20; corrected comments/docs
 acknowledge font6 is valid. Previous normal-font HIGH reasoning stands;
 user explicitly accepts deferring its remaining P2. No duplicate broad review.
 
 Integrate exact feature with current reviewed precision/comparer main in
-separate checkout. One coherent full VM/kpse suite plus real14043/14480/14333
-and precision14515 strict gate+target+EVERYPASSaux. Actual counts only.
+separate checkout: completed511/0/21 plus real14043/14480/14333 and
+precision14515 strict gate+target+EVERYPASSaux allpass; actual counts only.
 Track permanent font6 repro as known failing, unchanged strict comparator;
 no guessed font6constant/neighbor shortcut or treating failed output as pass.
 The source-layout issue remains open for later implementation.
