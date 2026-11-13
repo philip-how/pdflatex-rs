@@ -5,31 +5,27 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T05:55:06Z**. Paid engineering PAUSED
-for the five-minute buffer and Friday [06:00,10:00) UTC blocked window.
-Active-thread enumeration (subagents included, all active/queued/waiting
-statuses) found only this Codex manager: **0 active paid/free children**.
-No cancellation needed. Main and recent precision/comparer/aux/held-ligature
-worktrees all clean; all relevant work already committed/pushed. No WIP
-checkpoint, engineering launch, thread interrupt or fallback used at pause.
-
-Reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be for ONE-TIME
-resume **2026-11-13T10:00:00.000Z** in this manager thread, verified
+Actual UTC checked **2026-11-13T10:00:35Z**: Friday paid window OPEN.
+BEFORE launch reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
+for ONE-TIME next pause **2026-11-16T00:55:00.000Z** (Monday), verified
 enabled=true, boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 and
-nextRunAt exactly10:00Z. On delivery UTC/notes first, then schedule and verify
-NEXT future pause BEFORE paid launch. Expected Friday10:00 -> Monday
-**2026-11-16T00:55:00.000Z** pause. Recalculate if delayed; never launch in
-blocked windows or five-minute buffers. Small bounded Flash-free jobs remain
-explicitly allowed during paid pauses (scarce quota, no automatic fallback);
-none launched by this pause turn. User budget pause remains lifted.
+nextRunAt exactlyMonday00:55Z. Friday10:00 runs throughweekend; subsequent
+chain Monday00:55pause ->Monday04:00resume ->Monday05:55pause ->Monday10:00.
+Hardstopineverypaidbrief, bounded taskbudgets/checkpoints stillapply. Atpause
+enumerate/recover taskIds/task_cancelpaidchildren, preserveWIPyourself as
+UNVERIFIED, no paidcheckpoint/providerfallback. Recalculate onlate delivery.
+Small bounded Flash-free jobs remain explicitlyallowed duringpaidpauses,
+scarcequota/noautomaticfallback. Previous05:55audit foundnoactivechildren/WIP.
 
-Next10:00: consume explicit ligature decision if available; candidate1acef17
-still HELD until user approves. No answer/approval from the user's status
-question or these scheduled guard messages. If approved, integrate with
-current precision main and verify coherent union once. If pending, advance
-independent real-corpus breadth toward100 (33reference-ready, not33passes).
-Reference instrumentation and current80page every-pass evidence are COMPLETE;
-do not duplicate them or repeat permission prompts while waiting.
+User clarified partialfix vs unrelatedbug, but has NOT APPROVED1acef17.
+Do not infer approval from clarification/scheduledresume/time. Ligature stays
+HELD. No repeated permission prompt needed; continueindependentcorpusbreadth.
+Nextstage3reference-only batches: up to20new arXivsources fromremaining60
+metadata-only candidates, plus small independent installed/officialCTAN
+class-example batch broadeningclass coverage. Excludeall existingpinned/ready
+IDs/examples; no nativeoutcomecherry-picking or variants/smokecountpadding.
+No production/harness changes or Rustbuilds in intake. Nativepilots follow
+actualreference-ready completions. Current33REALreference-ready, not33passes.
 
 CURRENT COMPARER: e7ab953d85302920e3f53986b478b1f843bb970f MERGEDbelow
 after focusedHIGH6981ab8f scopedGO. Mainengine510/0/19 unchanged. Python
