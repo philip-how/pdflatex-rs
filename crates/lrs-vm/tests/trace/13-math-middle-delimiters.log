@@ -616,5 +616,97 @@ Overfull \hbox (20.13313pt too wide) in paragraph at lines 44--44
 l.45 \showbox0
               
 
+
+Overfull \hbox (41.20334pt too wide) detected at line 47
+[]
+
+\hbox(14.50012+9.50012)x0.0
+.\hbox(14.50012+9.50012)x41.20334
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^R
+..\teni a
+..\teni b
+..\vbox(0.0+24.00024)x3.33333, shifted -14.50012
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\vbox(11.9583+9.2619)x13.57018
+...\kern1.0
+...\hbox(4.30554+0.0)x13.57018, glue set 3.78392fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\teni n
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.99998
+...\hbox(4.65277+0.0)x13.57018, glue set 3.92746fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\hbox(4.30554+0.0)x5.71527, shifted -0.34723
+.....\teni x
+....\glue 0.0 plus 1.0fil minus 1.0fil
+...\kern1.66666
+...\hbox(6.59525+0.0)x13.57018
+....\teni i
+....\sevenrm =
+....\sevenrm 1
+...\kern1.0
+..\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+...\tenex ^^S
+
+> \box0=
+\vbox(24.00024+0.0)x0.0
+.\hbox(0.0+0.0)x0.0
+..\hbox(0.0+0.0)x0.0
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+.\penalty 0
+.\glue(\abovedisplayskip) 0.0
+.\glue(\lineskip) 0.0
+.\hbox(14.50012+9.50012)x0.0, display
+..\hbox(14.50012+9.50012)x41.20334
+...\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+....\tenex ^^R
+...\teni a
+...\teni b
+...\vbox(0.0+24.00024)x3.33333, shifted -14.50012
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+....\hbox(0.0+6.00006)x3.33333
+.....\tenex ^^L
+...\vbox(11.9583+9.2619)x13.57018
+....\kern1.0
+....\hbox(4.30554+0.0)x13.57018, glue set 3.78392fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\teni n
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+....\kern1.99998
+....\hbox(4.65277+0.0)x13.57018, glue set 3.92746fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\hbox(4.30554+0.0)x5.71527, shifted -0.34723
+......\teni x
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+....\kern1.66666
+....\hbox(6.59525+0.0)x13.57018
+.....\teni i
+.....\sevenrm =
+.....\sevenrm 1
+....\kern1.0
+...\hbox(0.39998+23.60025)x7.36115, shifted -14.10013
+....\tenex ^^S
+.\penalty 0
+.\glue(\belowdisplayskip) 0.0
+
+! OK.
+l.48 \showbox0
+              
+
  )
 No pages of output.

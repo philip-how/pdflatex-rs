@@ -2724,9 +2724,12 @@ impl Vm {
                     };
                     // pdftex.web §680: a `right_noad` (including a
                     // `\middle`) is a left delimiter for the bin/ord context
-                    // of the following noad.
+                    // of the following noad, and the first pass resumes at
+                    // the mlist's original style; only the second pass lets
+                    // a preceding style node persist across the middle.
                     if r_type == RIGHT_NOAD {
                         r_type = LEFT_NOAD;
+                        ctx = MathCtx::new(self, style);
                     }
                 }
                 Some(Node::Style { subtype }) => {
