@@ -869,7 +869,7 @@ impl Vm {
         let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
         resources.add_font(resource, object);
         content
-            .begin_string(cursor.h, cursor.v, resource, size_sp, tm_a)
+            .begin_string(cursor.h, cursor.v, font, resource, size_sp, tm_a)
             .map_err(|_| ShipoutError::DimensionOverflow { at })?;
         content.print_char(character);
         let width = self.font(font).char_width(character);
