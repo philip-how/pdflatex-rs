@@ -1,0 +1,13 @@
+% M3.12 mathpazo PazoMath Type 1 subsetting: the PazoMath programs use CR
+% line endings in the eexec private dictionary and write
+% `2 index /CharStrings ...` rather than a line-leading header.  These are
+% the three mathpazo math programs embedded by the stage-3 2611.14032 paper.
+\input prelude
+\pdfminorversion=7 \pdfoutput=1 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfpagewidth=160bp \pdfpageheight=80bp
+\pdfhorigin=5bp \pdfvorigin=5bp
+\font\mi=fplmri at 10pt
+\font\mr=fplmr at 10pt
+\font\bb=fplmbb at 10pt
+\shipout\hbox{\mi\char97\char98\char103\char120\char121 \mr\char68\char71\char80\char160 \bb\char65\char66}
+\end

@@ -7,7 +7,7 @@ use crate::nodes::{Node, Whatsit};
 use crate::pdf::ShipoutError;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{FileName, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, Vm, WRITE_TEXT};
+use crate::{FileName, LOG_ONLY, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, TERM_ONLY, Vm, WRITE_TEXT};
 
 // §1341: extension subtypes.
 pub const OPEN_NODE: i32 = 0;
@@ -222,7 +222,8 @@ impl Vm {
         let n = self.cur_val.int();
         let stream = if n < 0 {
             17
-        } else if n > 15 {
+        } else if n > 15 && n != 18 {
+            // tex.ch §53.1350: 18 stays a shell-escape stream.
             16
         } else {
             n as u8
@@ -271,6 +272,10 @@ impl Vm {
     // §1370-1374: expand a \write token list and send it to its stream.
     pub fn write_out_tokens(&mut self, stream: i32, tokens: &TokenList) {
         let expanded = self.expand_write_list(tokens);
+        if stream == 18 {
+            self.write_shell_escape(&expanded);
+            return;
+        }
         let old = self.selector;
         let j = stream;
         if (0..16).contains(&j) && self.host.is_out_open(j as u8) {
@@ -284,6 +289,56 @@ impl Vm {
         self.token_show(expanded);
         self.print_ln();
         self.selector = old;
+    }
+
+    /// `tex.ch` §53.1370: `\write18{...}`.  Disabled mode reports
+    /// `runsystem(...)...disabled.` exactly like the reference and executes
+    /// nothing.  Restricted mode is a status-compatible policy, not an
+    /// execution capability: it reports the request explicitly and raises a
+    /// TeX error rather than silently dropping the side effect.
+    fn write_shell_escape(&mut self, expanded: &TokenList) {
+        let old = self.selector;
+        self.selector = NEW_STRING;
+        self.string_buf.clear();
+        self.tally = 0;
+        self.show_token_list(expanded.as_slice(), 0, None, 1_000_000);
+        let command = std::mem::take(&mut self.string_buf);
+        self.selector = old;
+        if self.log_opened {
+            self.selector = if self.eqtb.int_par(TRACING_ONLINE_CODE) <= 0 {
+                LOG_ONLY
+            } else {
+                TERM_AND_LOG
+            };
+        } else {
+            self.selector = TERM_ONLY;
+        }
+        self.print_nl("runsystem(");
+        for &byte in &command {
+            // tex.ch explicitly uses `print`, not `print_char`: command
+            // bytes retain TeX's ^^ notation and current printability.
+            self.print_byte(byte as i32);
+        }
+        self.print_str(")...");
+        let supported = !self.shell_escape.enabled();
+        if supported {
+            self.print_str("disabled");
+        } else {
+            self.print_str("disabled (unsupported: lrs-vm does not execute shell commands)");
+        }
+        self.print_char(b'.' as i32);
+        self.print_nl("");
+        self.print_ln();
+        self.selector = old;
+        if !supported {
+            self.print_err("lrs-vm: restricted shell-escape execution is not implemented");
+            self.help(&[
+                "This engine reports the source-compatible restricted status",
+                "but does not execute \\write18 commands or read pipes.",
+                "Use -no-shell-escape for documents that test \\pdfshellescape.",
+            ]);
+            self.error();
+        }
     }
 
     /// `write_out`'s `scan_toks(false,true)` over `{tokens}`; the braces

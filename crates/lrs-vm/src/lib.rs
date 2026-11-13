@@ -37,6 +37,7 @@ pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
+pub mod shellescape;
 pub mod snapshot;
 pub mod token;
 pub mod tounicode;
@@ -338,6 +339,11 @@ pub struct Vm {
     pub host: Host,
     /// `-ini`: \dump is enabled (§1300).
     pub ini: bool,
+    /// web2c's process-wide `shellenabledp`/`restrictedshell` policy.  Like
+    /// the C globals it is runtime-only: `store_fmt_file` does not dump it,
+    /// so format load keeps the launch policy (`texmfmp.c:init_shell_escape`,
+    /// `pdftex.web:pdf_shell_escape_code`).
+    pub shell_escape: crate::shellescape::ShellEscapePolicy,
     /// Transient flag while scanning an e-TeX expression (not saved).
     pub(crate) expr_had_error: bool,
     /// pdftex.web §51: payload restored by `\pdfprimitive`, valid until the
@@ -625,6 +631,7 @@ impl Vm {
             handlers: crate::registry::Handlers::new(),
             host,
             ini: false,
+            shell_escape: crate::shellescape::ShellEscapePolicy::default(),
             expr_had_error: false,
             primitive_payload: None,
             reswitch: false,
@@ -673,6 +680,16 @@ impl Vm {
         vm.init_primitives();
         vm.history = FATAL_ERROR_STOP;
         Ok(vm)
+    }
+
+    /// Install the launch-time shell-escape policy.  This is runtime process
+    /// state: a later `load_format` must not replace it with a value baked
+    /// into the format.
+    pub fn set_shell_escape_policy(
+        &mut self,
+        policy: crate::shellescape::ShellEscapePolicy,
+    ) {
+        self.shell_escape = policy;
     }
 
     // ---------------------------------------------------------------
@@ -1203,7 +1220,9 @@ impl Vm {
         // Terminal banner (§57).  The log banner is written when the log is
         // opened, so that the `**file` line follows it.
         self.host.write_term(format!("{banner}\n").as_bytes());
-        self.host.write_term(b" restricted \\write18 enabled.\n");
+        if self.shell_escape.enabled() {
+            self.host.write_term(b" restricted \\write18 enabled.\n");
+        }
         if let Some(tcx) = self.host.translate_display.clone() {
             self.host.write_term(format!(" ({tcx})\n").as_bytes());
         }
@@ -1235,7 +1254,9 @@ impl Vm {
                 self.write_log_line(&banner);
                 if self.etex {
                     self.write_log_line("entering extended mode");
-                    self.write_log_line(" restricted \\write18 enabled.");
+                    if self.shell_escape.enabled() {
+                        self.write_log_line(" restricted \\write18 enabled.");
+                    }
                     self.write_log_line(" %&-line parsing enabled.");
                 }
                 if let Some(tcx) = self.host.translate_display.clone() {

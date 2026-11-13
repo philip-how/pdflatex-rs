@@ -42,7 +42,12 @@ def resolve_candidate(candidate: str, engine: list[str] | None = None,
         fmt = format_path or (root / "target/release/latex.lfmt")
         if not Path(fmt).is_file():
             raise CandidateMissing(f"candidate missing: format file {fmt}")
-        return [str(binary), f"-fmt={fmt}", "-interaction=nonstopmode", "{main}"], "vm"
+        # Match build.REFERENCE: the pinned reference is always invoked with
+        # -no-shell-escape.  The candidate must run under the same launch
+        # policy so \pdfshellescape and package shell probes see the same
+        # profile; the engine does not execute shell commands.
+        return [str(binary), "-no-shell-escape", f"-fmt={fmt}",
+                "-interaction=nonstopmode", "{main}"], "vm"
     raise ValueError(f"Unknown candidate: {candidate}")
 
 

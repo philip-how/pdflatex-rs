@@ -3,6 +3,7 @@ use std::process::ExitCode;
 
 use lrs_vm::Vm;
 use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
+use lrs_vm::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
 
 fn main() -> ExitCode {
     let mut interaction = ERROR_STOP_MODE;
@@ -13,6 +14,8 @@ fn main() -> ExitCode {
     let mut jobname: Option<String> = None;
     let mut progname: Option<String> = None;
     let mut translate_file: Option<String> = None;
+    let mut shell_escape_request = ShellEscapeRequest::Default;
+    let mut restricted_shell = false;
     let mut positional: Vec<String> = Vec::new();
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -46,6 +49,16 @@ fn main() -> ExitCode {
                 "errorstopmode" => ERROR_STOP_MODE,
                 _ => ERROR_STOP_MODE,
             };
+        } else if let Some(request) = ShellEscapeRequest::from_cli(&arg) {
+            // web2c keeps restrictedshell independently of shellenabledp.
+            // Enable/disable aliases never clear an earlier restriction.
+            restricted_shell |= request == ShellEscapeRequest::Restricted;
+            shell_escape_request =
+                if restricted_shell && request == ShellEscapeRequest::Unrestricted {
+                    ShellEscapeRequest::Restricted
+                } else {
+                    request
+                };
         } else if arg.starts_with('-') {
             // Ignore unknown engine options for now.
         } else {
@@ -87,7 +100,7 @@ fn main() -> ExitCode {
     let Some(file) = positional.into_iter().next() else {
         eprintln!(
             "Usage: lrs-vm [-ini] [-etex] [-fmt=NAME] [-jobname=NAME] [-progname=NAME] \
-             [-translate-file=FILE] [-interaction=...] FILE"
+             [-translate-file=FILE] [-interaction=...] [-no-shell-escape] FILE"
         );
         return ExitCode::FAILURE;
     };
@@ -102,6 +115,13 @@ fn main() -> ExitCode {
     if let Some(name) = &progname {
         lrs_vm::host::set_program_name(name);
     }
+    let shell_escape = match ShellEscapePolicy::new(shell_escape_request) {
+        Ok(policy) => policy,
+        Err(error) => {
+            eprintln!("lrs-vm: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut vm = match Vm::new(interaction, etex) {
         Ok(vm) => vm,
         Err(error) => {
@@ -109,6 +129,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    vm.set_shell_escape_policy(shell_escape);
     vm.ini = ini;
     if let Some(name) = &jobname {
         vm.job_name = name.clone();
