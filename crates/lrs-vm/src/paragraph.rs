@@ -1493,11 +1493,9 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Whatsit(_)) => {}
                     Some(Node::Glue { .. }) => {
                         if auto_breaking {
-                            let legal = match self.prev_p.and_then(|q| self.vm.nodes.get(q)) {
-                                Some(Node::Char { .. }) => true,
-                                Some(n) => Self::precedes_break(n),
-                                None => false,
-                            };
+                            let legal = Self::glue_break_legal(
+                                self.prev_p.and_then(|q| self.vm.nodes.get(q)),
+                            );
                             if legal {
                                 self.try_break(0, false);
                             }
@@ -1904,6 +1902,25 @@ impl<'a> LineBreaker<'a> {
         match self.entries.get(i) {
             Some(Entry::Active { break_node, .. }) => *break_node,
             _ => None,
+        }
+    }
+
+    /// pdftex.web:25602-25609 `<If node |cur_p| is a legal breakpoint...@>`:
+    /// a glue node is a legal breakpoint after a character, after any node
+    /// that `precedes_break` accepts, or after a non-explicit kern. The
+    /// normal-kern clause is separate from `precedes_break` because that
+    /// macro is `type(p) < math_node` and therefore excludes kern nodes.
+    fn glue_break_legal(prev: Option<&Node>) -> bool {
+        match prev {
+            Some(Node::Char { .. }) => true,
+            Some(node) => {
+                Self::precedes_break(node)
+                    || matches!(
+                        node,
+                        Node::Kern { subtype, .. } if *subtype != crate::nodes::EXPLICIT
+                    )
+            }
+            None => false,
         }
     }
 
@@ -4227,5 +4244,45 @@ mod tests {
         // appends its own language-2 whatsit, matching the source.
         assert_eq!(language_whatsits, 2);
         assert_eq!(vm.cur_list.clang, 2);
+    }
+
+    #[test]
+    fn glue_break_after_normal_kern_is_legal() {
+        // pdftex.web:25606-25607: after `precedes_break` fails, a kern_node
+        // whose subtype is not explicit still makes the following glue a
+        // legal breakpoint.  T1 double-quote ligatures leave such a kerning
+        // node before the interword space.
+        let char_node = Node::Char {
+            font: FontId(0),
+            character: b'a',
+        };
+        let normal_kern = Node::Kern {
+            width: 1,
+            subtype: crate::nodes::NORMAL,
+        };
+        let explicit_kern = Node::Kern {
+            width: 1,
+            subtype: crate::nodes::EXPLICIT,
+        };
+        let ligature = Node::Ligature {
+            font: FontId(0),
+            character: b'a',
+            list: None,
+            subtype: 0,
+        };
+        let glue = Node::Glue {
+            spec: crate::GlueSpec::default(),
+            subtype: 0,
+            leader: None,
+        };
+        let penalty = Node::Penalty { penalty: 0 };
+
+        assert!(LineBreaker::glue_break_legal(Some(&char_node)));
+        assert!(LineBreaker::glue_break_legal(Some(&normal_kern)));
+        assert!(LineBreaker::glue_break_legal(Some(&ligature)));
+        assert!(!LineBreaker::glue_break_legal(Some(&explicit_kern)));
+        assert!(!LineBreaker::glue_break_legal(Some(&glue)));
+        assert!(!LineBreaker::glue_break_legal(Some(&penalty)));
+        assert!(!LineBreaker::glue_break_legal(None));
     }
 }
