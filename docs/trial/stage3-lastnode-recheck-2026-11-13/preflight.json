@@ -1,0 +1,94 @@
+{
+ "selected_ids": [
+  "arxiv-2611.14468",
+  "arxiv-2611.14492",
+  "arxiv-2611.14511",
+  "arxiv-2611.14514",
+  "arxiv-2611.14140"
+ ],
+ "counts": {
+  "selected": 5,
+  "ready_passes": 18,
+  "ready_pages": 196,
+  "reference_bibtex_runs": 5
+ },
+ "reference_bibtex_detail": [
+  {
+   "id": "arxiv-2611.14468",
+   "argv": [
+    "bibtex",
+    "BIPs_for_SIS-arXiv-v3-4"
+   ],
+   "pass": 1
+  },
+  {
+   "id": "arxiv-2611.14492",
+   "argv": [
+    "bibtex",
+    "main"
+   ],
+   "pass": 1
+  },
+  {
+   "id": "arxiv-2611.14511",
+   "argv": [
+    "bibtex",
+    "main"
+   ],
+   "pass": 1
+  },
+  {
+   "id": "arxiv-2611.14514",
+   "argv": [
+    "bibtex",
+    "main"
+   ],
+   "pass": 1
+  },
+  {
+   "id": "arxiv-2611.14140",
+   "argv": [
+    "bibtex",
+    "Main"
+   ],
+   "pass": 1
+  }
+ ],
+ "reference_external_install_passes": {
+  "arxiv-2611.14468": [
+   1,
+   2,
+   3
+  ],
+  "arxiv-2611.14492": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "arxiv-2611.14511": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "arxiv-2611.14514": [
+   1,
+   2,
+   3
+  ],
+  "arxiv-2611.14140": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "reference_aux_snapshot_counts": {
+  "arxiv-2611.14468": 3,
+  "arxiv-2611.14492": 4,
+  "arxiv-2611.14511": 4,
+  "arxiv-2611.14514": 3,
+  "arxiv-2611.14140": 4
+ }
+}

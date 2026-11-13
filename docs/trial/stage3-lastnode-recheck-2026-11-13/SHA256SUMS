@@ -1,0 +1,8 @@
+57fec1aa82dcbe6f8303864cd956fce8566ed1c9a6bf702f4b38e3a92c0a9435  docs/trial/STAGE3-LASTNODETYPE-RECHECK-2026-11-13.md
+2931993e7888f0c802f9ba86bb8403a2e10bf26dfd9915d58ac7c9e246ab57cc  docs/trial/stage3-lastnode-recheck-2026-11-13/run_lastnode_recheck.py
+35ec27cb06591a51e5c6c7f8d4fe2463e0595cdf1b2473efdfb652ede46719f8  docs/trial/stage3-lastnode-recheck-2026-11-13/diagnose_target.py
+08226ac5a81e2bad5810697adb08cd9d81160bdd14f0f1c0f8a3c3d93612b7f0  docs/trial/stage3-lastnode-recheck-2026-11-13/commands.sh
+9aeb39bd78f7495adf88ccb1078c21fe0cfdd64073837a8fd0cb85486e32e7fe  docs/trial/stage3-lastnode-recheck-2026-11-13/run-lock.json
+a1d647adee6bcfa2bf56fed79b4bf75570696f2bd26c32616b8f3fd1e9df6926  docs/trial/stage3-lastnode-recheck-2026-11-13/preflight.json
+6c73f76c5f684aa90e293a41ee3edbb6fa3df7dc3a37c67d57ece2c4cb9ca0c5  docs/trial/stage3-lastnode-recheck-2026-11-13/postflight.json
+a6efb382cc48e9b755dda510db9d652e8738ca0f1b2cc5b0e9988b303660bfbc  docs/trial/stage3-lastnode-recheck-2026-11-13/results.json
