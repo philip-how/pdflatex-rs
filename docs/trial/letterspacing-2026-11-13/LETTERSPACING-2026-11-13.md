@@ -169,3 +169,20 @@ match. This is not a corpus-wide or byte-equality claim.
 - No VF serialization, no runtime code-table alias, no synthetic PDF face.
 - No change to the approved partial-ligature font-six known gap.
 - No full 49-document, reference-campaign, benchmark or paper-acceptance run.
+
+
+## Focused review status (2026-11-13)
+
+The independent HIGH review of exact `4d077df` returned NO-GO for two
+ordinary-input P2 defects: tag mutations do not propagate through persistent
+source-shared automatic-font aliases, and declaring automatic expansion on
+a synthetic letterspaced font does not propagate expansion parameters to its
+already virtual local fonts. Reproducers and source evidence are retained in
+`/var/tmp/lrs-review-4d077df/REVIEW.md`. Both defects must be repaired before
+this feature merges; the supplied Tufte successes do not close these paths.
+These findings are separate from the user-deferred font-six layout gap.
+
+The manager removed the stale manifest entry for absent `./texput.log`;
+all remaining 62 committed probe artifacts verify. No probe artifact or
+comparison was discarded, and no implementation was changed by this
+packaging correction.
