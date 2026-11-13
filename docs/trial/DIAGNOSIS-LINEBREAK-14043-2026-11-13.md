@@ -42,8 +42,11 @@ two `last_*` globals stored only `(FontId, u8)`.  The `subst_font_for`
 shortcut correctly preserves the scratch-`cp` font substitution; what it
 lost was the pointer kind needed by `left_pw(#)` on the ligature interior.
 The source's `font(interior)`-as-`type` collision with node type 6 is an
-internal memory-layout accident, not a valid input contract, and is not
-emulated.
+reachable on valid input. Independent review and an instrumented matching
+reference prove a further physical-word read for font ID 6. This remains
+an unresolved compatibility gap; the earlier exclusion from valid input
+was incorrect. See FONT6-REFERENCE-DEBUG-2026-11-13.md in current main.
+This candidate remains held pending an explicit merge-scope decision.
 
 ## Fix and results
 
@@ -291,3 +294,13 @@ and is not a claimed fix.
   scope.
 - The diagnostic local patch and all trace logs live outside git under
   `/home/philip/.cache/latex-rs-build-tmp/diag-14043/`.
+
+## Proposed narrowed merge scope (not approved)
+
+The normal-font correction has focused independent positive verification.
+The valid font-ID-6 memory-layout path remains a tracked pre-existing gap;
+no exact-parity claim is made for it. A proposed incremental merge would
+retain that failure and all current strict gates, without counting the
+failed case as a pass or declaring full parity. No merge approval has been
+received. Parent preparation changes comments/documentation only relative
+to tested candidate `1eb8643`; runtime behaviour is unchanged.

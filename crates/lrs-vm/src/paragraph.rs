@@ -1203,8 +1203,9 @@ struct Passive {
 /// (`pdftex.web:20866-20896`).  The source stores a raw `pointer`: either a
 /// one-word `char_node`, or the interior `lig_char(p)` word of a
 /// `ligature_node`.  The interior word is *not* in the one-word memory
-/// region, and its `type` field is the font number, so the source's
-/// `char_pw` returns zero for it instead of reading a protrusion code.
+/// region, and its `type` field is the font number. For font numbers other
+/// than the ligature node-type value, source `char_pw` returns zero.
+/// The valid font-ID-6 collision remains an unresolved compatibility gap.
 ///
 /// That distinction is observable in `cal_margin_kern_var`
 /// (`pdftex.web:20623-20644`): it copies the edge's font/character into a
@@ -1235,10 +1236,11 @@ impl EdgeChar {
 
     /// pdfTeX `left_pw(#)` on the stored pointer.  `char_pw` resets
     /// `last_leftmost_char`, sees a non-char node, and returns zero unless
-    /// its `type` field happens to equal `ligature_node`.  Here `type` is
-    /// the font number; equality with the node-type enum is an internal
-    /// memory-layout accident, not part of the valid input contract, so the
-    /// typed model always takes the return-zero path.
+    /// its `type` field happens to equal `ligature_node`. With font ID 6,
+    /// source reads a further physical word, which may belong to another
+    /// live node. This is reachable on valid input and is not yet modelled.
+    /// Returning zero here preserves a known gap; it is not an exact port
+    /// of that path. See FONT6-REFERENCE-DEBUG-2026-11-13.md.
     fn left_pw(self, vm: &Vm) -> i32 {
         match self {
             EdgeChar::Char { font, character } => {
@@ -2389,7 +2391,8 @@ impl<'a> LineBreaker<'a> {
             let (font, character) = (edge.font(), edge.character());
             // The source evaluates `left_pw(#)` on the stored edge pointer,
             // not on the scratch character: for a ligature edge that is the
-            // interior `lig_char` word, whose `char_pw` is zero.
+            // interior `lig_char` word, whose `char_pw` is zero except for
+            // the unresolved font-ID-6 physical-adjacency path.
             let base = edge.left_pw(self.vm);
             let expanded = self.vm.subst_font_for(font, character, 1000);
             if expanded != font {
