@@ -46,7 +46,9 @@ review, PR or manager wake was used.
   `c4269de3...`) and raw
   `~/.cache/latex-rs-build-tmp/corpus-stage6-arxiv-2026-11-13/`
   (`logs/raw-sha256.txt` `6ff26fec...`, **827/827 `sha256sum -c` OK**
-  before and after; 0 changed/missing).
+  before and after; 0 changed/missing). The retained native-pilot raw
+  manifest was also rechecked read-only: **403/403 OK**, SHA-256
+  `ef944cb7d8f5f6c20a960f813a78069103dec967238242c944d1b56c46ecd5be`.
 
 ## Measured root: missing WEB normal-kern breakpoint clause
 
@@ -214,10 +216,10 @@ unchanged public `prepare`, `build` and `compare_pdfs` APIs.
 
 Raw acceptance output (outside git):
 `/home/philip/.cache/latex-rs-build-tmp/bibliography-linebreak-05280-2026-11-13/`,
-`results.json`, `raw-sha256.txt` (self-excluded, **35 files**, SHA-256
-`e4259a435920384db6012e0355124cc2b013d6ebb4dc1b466ec516ad1d5616f1`,
+`results.json`, `raw-sha256.txt` (self-excluded, **36 files**, SHA-256
+`b7fe6d21e30b8fa765d38b1cf53273d39cae1b65be326b4a27de2a6364642a49`,
 `sha256sum -c` passed), plus reduced baseline/fixed traces, control,
-instrumented dumps, full-suite and manifest-check evidence.
+instrumented dumps, full-suite and reference/pilot manifest-check evidence.
 
 ## What is not claimed / untouched
 
