@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:33:04Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:36:34Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,12 +19,17 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-One active PAID task; completion wakes manager, do not poll:
+Two active PAID tasks; completion wakes manager, do not poll:
 - Genuine letterspacefont/tagcode engineer, launchedc8edb16 at11:33:04,
   budget50–70min with5mincheckpoint; mergesSTATICreviewed95cad1a/bb537e7,
   no dependency/polling activeunion, newsource onlysyntheticVF/tagmutation.
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A3113bf60-9044-4cdb-b9cb-4c15aa495530
-HardstopMonday00:55, shorttaskbudgetcheckpoint earlier. Prior completed:
+- Read-only current522-engine recheck of stage3residuals14492/14468/14511/
+  14514/14140 ONLY, launched76a9802 at11:36Z;20–25mincap/noenginebuild,
+  196lockedpages18passes, source-only/exactrefschedule/EVERYpassaux,
+  public-no-shell-escape profile; atmostone5mincheapminimization ifstilldiff:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Afb4690b0-ad0d-4c3c-b3a2-bf162a58f15d
+HardstopMonday00:55, shorttaskbudgetcheckpoints earlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
   4/4 affectedpapers gate+target+15/15EVERYPASSaux; 59pages. Parent verified
