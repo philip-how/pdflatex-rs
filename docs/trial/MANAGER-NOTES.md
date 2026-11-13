@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:09:23Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:10:21Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Three activePAID tasks; completionwakesmanager/nopolling.
-Monday00:55pause remainsverifiedenabled/bound/future. No active reviews.
+Two activePAID tasks +oneSolHIGHreview; completionwakesmanager/nopolling.
+Monday00:55pause remainsverifiedenabled/bound/future.
 - Decisivehpack/protrusion+expansion root from14140measured3sp/space drift,
   launched0def384 at15:07Z,45–65mincap/5mincheckpoint. Oneboundedmatching
   referencehpackinstrumentation ifneeded, ISOLATEDscratch/pristineevidence
   immutable, no guessedoffset/sourcefixbeforefirstwrongscalar:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f7bfc24-5aa5-4f6c-8e30-4fae5e5ac8d4
-- Distinctvertical14162glyph/linkyroot, launchedce79306 at14:40:45,
-  35–50mincap/5mincheckpoint; actualcurrent540checkfirst, sourceproofbeforefix:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A1405dc6f-0be4-4737-a3b0-2d317bdba14f
+- ScopedHIGHvertical14162fix8aff613 review,12–20mincap, onegeneric
+  pre_display_size MarginKernwidtharm+unit, notnewfeatures/broadreaudit:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A77a1baca-5192-40ae-b234-6ce11a246cef
 - Stage5REFERENCE-ONLYfinal20metadataIDs fromoriginal100catalogue,
   launched0def384 at15:09:23,20–30mincap/3mincheckpoint; noengine/nativebuild:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A159d8767-4709-4134-971b-584f44f64ea9
@@ -160,6 +160,23 @@ NOTcurrentmain33; hasreviewGO andverified540union mergedf604c63, proofabove.
 Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
 2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
 No full49/65/100claim, no font6waiverchange.
+
+## Vertical14162 candidate — review pending
+
+Engineer1405dc6f COMPLETE8aff6133eb5186dfda5a076e78a3fd5fdb409ea1 on
+origin/t3/fix-14162-link-position; UNMERGEDawaitingHIGHabove. Current540
+baselineconfirmedoldPDF74c7bd4c.../26pages, samep17y/dest/linkdifferences.
+Firstwrongscalarpredisplaysize foronewordwhere: ref49.51964pt vsold49.91383pt,
+threshold49.69876, missingleftMarginKern-0.3942pt. SourceWEB30657–30673counts
+margin_kern_node; candidateignoredit. Onegenericmatcharm+redgreenunit,
+full541/0/21, schema33/formatunchanged. Actual14162 pristine2passes now
+strictgate+target+ALLaux2/2PASS,26pages0diff; sourcebox17 now3675linesequal.
+Fixedbinary t3-c82afa97/target/debug/lrs-vm SHA252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18.
+FixedPDFSHA42435fea6fadbff4e0a873243c525ab257a39fe9e3fed2a6f691e5f339e5be33.
+Report STAGE4-14162-VERTICAL-LINK-RESIDUAL-FIX-2026-11-13.md;
+rawstage4-14162-recheck-2026-11-13/117selfexcludedfiles manifest
+160f03c9900e86183bb3184f7d63de466571cd6cd5d35d4567bfd686bfde7e8a.
+No otherpaper/corpus/performanceclaim. Sourcecountermeasurenotycalibration.
 
 ## Horizontal14140 diagnosis preserved, no production fix
 
