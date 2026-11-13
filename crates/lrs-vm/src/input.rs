@@ -172,6 +172,19 @@ impl Vm {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
+        if self.shell_escape.enabled() && full.starts_with('|') {
+            // pdfTeX would call `runpopen` in restricted mode.  This engine
+            // has no pipe execution primitive, so say that explicitly
+            // instead of misreporting the pipe command as a missing file.
+            self.print_err("lrs-vm: pipe input is not supported under restricted shell escape");
+            self.help(&[
+                "The engine reports the source-compatible restricted status",
+                "but does not execute external commands or read pipes.",
+                "Use -no-shell-escape so packages skip shell-dependent input.",
+            ]);
+            self.fatal_error("*** (job aborted, unsupported pipe input)");
+            return;
+        }
         let Some((path, display)) = Host::find_file(&full, lrs_kpse::Format::Tex) else {
             // §537 `prompt_file_name`: the attempted name (without the
             // default .tex), the current line, then the batch-mode abort.

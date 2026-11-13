@@ -1,0 +1,28 @@
+Runtime shell-escape repair: next candidate blocker (2026-11-13)
+
+Corrected candidate command (both cases):
+  /home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/target/debug/lrs-vm -no-shell-escape -fmt=<retained schema32 pdflatex.lfmt> -interaction=nonstopmode <main>
+
+Hardwrap/shell status:
+  - 'Package shellesc Warning: Shell escape disabled' present.
+  - 'shell escape is disabled' (ifplatform) present.
+  - grep "I can't find file.*kpsewhich" -> 0 matches in both pass-1 logs.
+  The former hardwrap.sty pipe-input failure is gone.
+
+First new candidate error (both Tufte classes):
+  ! Undefined control sequence.
+  <recently read> letterspacefont
+  l.55 This style provides \textsc{a}- and \textsc{b}-heads ...
+
+Follow-up undefined primitive:
+  ! Undefined control sequence.
+  <argument> tagcode
+
+Source site (installed TeX Live 2026):
+  /home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/letterspace.sty:283  \letterspacefont
+  /home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/letterspace.sty:291  \tagcode
+
+Evidence paths:
+  /home/philip/.cache/latex-rs-build-tmp/runtime-shell-escape-policy-2026-11-13/cases/ctan-tufte-handout/candidate/engine-pass-1.txt
+  /home/philip/.cache/latex-rs-build-tmp/runtime-shell-escape-policy-2026-11-13/cases/ctan-tufte-book/candidate/engine-pass-1.txt
+  /home/philip/.cache/latex-rs-build-tmp/runtime-shell-escape-policy-2026-11-13/results.json
