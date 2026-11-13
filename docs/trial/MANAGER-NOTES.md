@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:18:33Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:31:10Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -24,9 +24,13 @@ Monday00:55pause remainsverifiedenabled/bound/future.
   referencehpackinstrumentation ifneeded, ISOLATEDscratch/pristineevidence
   immutable, no guessedoffset/sourcefixbeforefirstwrongscalar:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f7bfc24-5aa5-4f6c-8e30-4fae5e5ac8d4
-- Stage5REFERENCE-ONLYfinal20metadataIDs fromoriginal100catalogue,
-  launched0def384 at15:09:23,20–30mincap/3mincheckpoint; noengine/nativebuild:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A159d8767-4709-4134-971b-584f44f64ea9
+- Stage5 native pilot of EXACT11 newly reference-ready cases, launched15:27:42Z,
+  25–35mincap/3mincheckpoint, retained541binary/schema33format/no build.
+  Locked302pages/33passes/5BibTeX outputs; pristine source-only starts,
+  strict public comparer and every-pass ALLaux byte/hash/presence checks:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Aefb635ac-220c-4097-8a3d-e8f75b3e5d37
+  Identifier recovered once from thread metadata after launch output truncation;
+  no duplicate launch or progress polling. Monday00:55 hard stop in brief.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -153,7 +157,7 @@ COMPLETE, no rebuild/guessedconstant/blanketinvalidinput/physicalallocatorwaiver
 HIGH8e2d9745 GO58965b5 /home/philip/.cache/latex-rs-build-tmp/review-tj-58965b5/REVIEW.md:
 11unit+8focusedPDF+5freshcontrols pass, baselineRED/candidateGREEN reproduced;
 291rawhashes/all30auxpairs/supplied525suite verified, no fullreruns.
-Onlywriterdeltaapproved; later33integrationactiveabove. No newwaiver.
+Onlywriterdeltaapproved; later33integrationverified/mergedabove. No newwaiver.
 Engineer92a63729 COMPLETE58965b5/engine64c97fb on t3/pdf-tj-array-grouping,
 sourcebaseline435ed21/schema32/full525/0/21. Genericpdf_begin_string closesTJ
 whenINTERNALpdf_f changes; sharedPDFresource identityisn'tsame. Tfstillonly
@@ -213,24 +217,32 @@ Report CORPUS-STAGE4-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage4-native-pilot-
 
 ## Corpus / remaining direction
 
-65distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
-+16stage4. Stage4intaked104d9d merged31a96af, parentverified790rawhashes
+76distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
++16stage4+11stage5. Stage5 fa2028d merged7d0dfb6 after parent verified all1576
+raw entries and four committed intake hashes. EXACTfinal20metadata IDs:
+11ready/7unavailable/2XeLaTeXexcluded,302pages/33passes/5BibTeX; no native work
+at intake. All original100metadata candidates consumed; remainder0 does NOT
+mean100ready. Rawcorpus-stage5-arxiv-2026-11-13/logs/raw-sha256.txt,
+selfexcluded SHA bd18bd90eeabfe5ebde44a797470dd4221bde0985d2bb359103a75eb6f4e782e.
+Report CORPUS-EXPANSION-STAGE5-ARXIV-2026-11-13.md/separatelocks/helper.
+New native11pilot activeabove; no result yet. Need additional distinct real
+sources beyond original catalogue to reach100 reference-ready.
+Stage4intaked104d9d merged31a96af, parentverified790rawhashes
 manifestba4534dd7df2f2a139122a939d7346fc7a8844e4aca3bb37656be5149ef0c561;
 20newIDs/20archives,16ready352pages45passes7BibTeX;3unavailable(mainambiguous/
 cciconsmissing/PDFonlysource),1XeLaTeXexcluded, nativeNOTRUNatintake.
 Report CORPUS-EXPANSION-STAGE4-ARXIV-2026-11-13.md/separatelocks/helper;
-5generatedsmokes separate. NOT65nativepasses/freshcombinedcorpus/100milestone.
-20metadata-onlyarxiventries remain; future reference-only intake useful once
-currentfidelity tasks settle. No packages/sourcepatches toforce acceptance.
+5generatedsmokes separate. NOT76nativepasses/freshcombinedcorpus/100milestone.
+No packages/sourcepatches toforce acceptance.
 Old13casecheckpoint13gate/target+31auxpasses, 181pages onreviewedearlierengine;
 notfreshcurrent49. Stage2precision14515 and80page14517+3/3ALLauxclosed, reports
 CAPTION-PRECISION-FIX/CORPUS-14517-AUX-ACCEPTANCE; don'trepeatevidenceunchanged.
 Current523parent (522) recheck08733f6 merged7533fb0: fivepriorstage3residuals
 allstillfailed then. Parentverified581rawhashes/7repo artifacts. 14468nowfixabove;
-14492/14514 nowonlyTJtargetgroupingfail;14511fullpass;14140glyphposition
-residualunchanged. Latest03ac90a outcomesabove supersedeold08733f6failures.
-14032 Type1crashfixed(main95cad1a/union960338a),39p gate+3/3aux buttarget34/39
-failsTJarraygrouping, notwholepass. Shellpolicy0matchesdisabledreference;
+14492/14514/14032 subsequentlyFULLpass reviewedTJ/schema33union above;
+14511fullpass;14140glyphposition residualunchanged. Latest source-specific
+proofs supersede old08733f6/03ac90a target failures without a combined rerun.
+Shellpolicy0matchesdisabledreference;
 default2queryonly/restrictedexecutionexplicitunsupported/unrestrictedrejected.
 Reports STAGE3-RESIDUAL-RECHECK,REVIEWED-REPAIRS-UNION,TYPE1-MATHPAZO-CR-SUBSET.
 FormalM1dump-statisticstail/TRIP-eTRIP/DVI, lesscommonfontprimitives andM5
