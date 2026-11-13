@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T16:18:41Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T16:53:19Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,21 +17,37 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active DeepSeek implementations; completion wakes/no polling. No reviews.
+One active DeepSeek implementation and one SolHIGH review; completion wakes,
+no polling. Raster implementation complete, unmerged pending review.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Comparer raster-state isolation14425, launched16:19Z,25–35min/3mincheckpoint;
-  no Rust/formatbuild, no semantic/raster/tolerance/guard weakening.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A64004f13-df27-4355-a209-37038c3a8ecd
+- Focused HIGH review raster-state isolation46d39aa vs6c81eb9,
+  launched16:55Z,15–25min/3mincheckpoint, read-onlyfocusedtests/noRustbuild.
+  node:delegated-task:command%3Amcp%3A5dea4510-877c-4fbb-a275-ac0496a670ef%3Adelegate-task%3Af6b2372f-449d-45b2-b0c2-79f43e6dc47a
 - Genuinepdffontattr/cmap sourceport14493, launched16:20Z,45–60min/5mincheckpoint;
   exactsourcecontract/persistencefirst, no fontmappinghardcode/probeshim,
   meaningfultrace/PDF/format checks/fullsuite+onepristine3passpaper.
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A5b5dfa4d-ccdf-46f8-893e-229d8a48492d
-  Both hardstopMonday00:55 in briefs; enabled/bound/nextRunAt reverified16:18:41.
+  Both hardstopMonday00:55 in briefs; enabled/bound/nextRunAt reverified16:54Z.
   Independent disjointtracks, no siblingpoll/import; batchedfocusedHIGH after
   coherent results.14505nestedmatrix diagnosisnext, no fix yet.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+Rasterworker64004f13 COMPLETE46d39aae29f01645004b894de8e40b58c1fbc8b5
+origin/t3/isolate-raster-inspection-state (base6c81eb9). FreshUNINSPECTED
+render_a/render_b dedicatedhandles isolateMuPDFper-documentcache fromsemantic
+inspection; nosemanticcall/guard/tolerance/imagehash/dependencychange.
+SelfcontainedindexedRGB3imagefixture baselinefalse17640pixels; fixedself/
+repack/swap/repeated/inspectionorder0diff, genuinechangedpixel10574FAIL,
+Interpolate semanticnegativeFAIL. Python72run=71pass1skip supplied.
+Actualretained14425PDFpair unchangedpubliccompare5/5gate+target/rasterexact;
+baselineold16420p4failure reproduced. This isOLD541PDFartifactcomparison,
+notnew542enginepapercompile; pilot3/3auxproof unchanged. Parentverified33raw
+hashes and2committedreportlocalmanifestentries (relativecwd, notreporoot).
+Rawpdf-raster-state-isolation-2026-11-13/manifestSHA
+75bbb3a02c09d66bf4377a373a58991c0523c6038312a9d9e31755ee39fe4ea0.
+Report PDF-RASTER-STATE-ISOLATION-2026-11-13.md. UNMERGEDpendingHIGHabove.
 
 ## Current merged engine / retained artifacts
 
