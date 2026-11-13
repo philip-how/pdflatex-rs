@@ -1,0 +1,74 @@
+{
+ "auto-min": {
+  "candidate": {
+   "sha256": "6440ddaffb0ebc63b7c1aca16394941876be03a5c6b05e342ca175ad95e6b71f",
+   "bytes": 12471,
+   "pages": 1,
+   "fonts": [
+    {
+     "xref": 4,
+     "ext": "pfa",
+     "type": "Type1",
+     "basefont": "EZUWPB+CMR10",
+     "name": "F1"
+    }
+   ],
+   "text": "alpha beta\ngamma\n",
+   "content": "BT\n/F1 9.9626 Tf 0.981 0 0 1 72.364 80.164 Tm [(a)-73(l)-73(p)-73(h)-73(a)-410(b)-102(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 73.937 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ\nET\n"
+  },
+  "oracle": {
+   "sha256": "633186aba11737d9ed9e61528ef43025ae89876db3e86b8d4c0abaa80ac5f4bd",
+   "bytes": 12481,
+   "pages": 1,
+   "fonts": [
+    {
+     "xref": 4,
+     "ext": "pfa",
+     "type": "Type1",
+     "basefont": "EZUWPB+CMR10",
+     "name": "F1"
+    }
+   ],
+   "text": "alpha beta\ngamma\n",
+   "content": "BT\n/F1 9.9626 Tf 0.981 0 0 1 72.364 80.164 Tm [(a)-73(l)-73(p)-73(h)-73(a)-410(b)-102(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 73.937 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ\nET\n"
+  },
+  "content_equal": true,
+  "text_equal": true
+ },
+ "auto-base-control": {
+  "candidate": {
+   "sha256": "6440ddaffb0ebc63b7c1aca16394941876be03a5c6b05e342ca175ad95e6b71f",
+   "bytes": 12471,
+   "pages": 1,
+   "fonts": [
+    {
+     "xref": 4,
+     "ext": "pfa",
+     "type": "Type1",
+     "basefont": "EZUWPB+CMR10",
+     "name": "F1"
+    }
+   ],
+   "text": "alpha beta\ngamma\n",
+   "content": "BT\n/F1 9.9626 Tf 0.981 0 0 1 72.364 80.164 Tm [(a)-73(l)-73(p)-73(h)-73(a)-410(b)-102(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 73.937 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ\nET\n"
+  },
+  "oracle": {
+   "sha256": "633186aba11737d9ed9e61528ef43025ae89876db3e86b8d4c0abaa80ac5f4bd",
+   "bytes": 12481,
+   "pages": 1,
+   "fonts": [
+    {
+     "xref": 4,
+     "ext": "pfa",
+     "type": "Type1",
+     "basefont": "EZUWPB+CMR10",
+     "name": "F1"
+    }
+   ],
+   "text": "alpha beta\ngamma\n",
+   "content": "BT\n/F1 9.9626 Tf 0.981 0 0 1 72.364 80.164 Tm [(a)-73(l)-73(p)-73(h)-73(a)-410(b)-102(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 73.937 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ\nET\n"
+  },
+  "content_equal": true,
+  "text_equal": true
+ }
+}

@@ -186,3 +186,18 @@ The manager removed the stale manifest entry for absent `./texput.log`;
 all remaining 62 committed probe artifacts verify. No probe artifact or
 comparison was discarded, and no implementation was changed by this
 packaging correction.
+
+## Repair follow-up (2026-11-13, commit c51f70a)
+
+Both P2 findings were repaired in a separate candidate: persistent source
+`char_base` identity now survives automatic expansion and format dump/load
+(schema 33 rejects all older headers), and `\pdffontexpand` on an already
+virtual letterspaced font propagates to its locals. The retained schema-32
+format above is therefore no longer loadable; the new fresh format is
+11,326,404 bytes, SHA256
+`c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96`,
+and the new engine binary SHA256 is
+`5607e965839714060cb93e17895545c211c80bb463c7fe3a4bfdbabc612e6745`.
+Full suite is 537/0/21; both official Tufte cases again pass three passes
+with 6/6 byte-equal auxiliary snapshots. Exact repros, source rationale and
+limits are in `docs/trial/letterspacing-identity-fix-2026-11-13/`.
