@@ -641,6 +641,7 @@ impl Vm {
                         2 => self.font_codes.lp(fi, c) as i32,
                         3 => self.font_codes.rp(fi, c) as i32,
                         4 => self.font_codes.ef(fi, c) as i32,
+                        5 => self.fonts[fi.0 as usize].get_tag_code(c),
                         _ => 0,
                     };
                     self.cur_val = ScannedValue::Int(value);
