@@ -1,0 +1,3659 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T21:21:56Z",
+ "reference": {
+  "engine": "pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), no shell escape",
+  "binary": "/home/philip/.local/bin/pdflatex",
+  "binary_realpath": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "binary_sha1": "2b535a32eafbb3c8f257dae63a74bd1335cecb25",
+  "version": [
+   "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+   "kpathsea version 6.4.2",
+   "Copyright 2026 Han The Thanh (pdfTeX) et al."
+  ],
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment_effective": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "environment_note": "texbench.build.environment() sets these for every engine/tool invocation; TMPDIR is /var/tmp.",
+  "tools": {
+   "bibtex": "BibTeX 0.99e (TeX Live 2026)",
+   "makeindex": "This is makeindex, version 2.18 [TeX Live 2026] (kpathsea + Thai support).",
+   "biber": "not installed"
+  },
+  "python": "3.13.7 (main, Mar  3 2026, 12:19:54) [GCC 15.2.0]",
+  "base_head": "5b8d6b4ca1b30d4506222410cf4e9c63fe5732d7",
+  "harness": "bench/texbench unchanged; public prepare/build APIs only",
+  "timing_note": "report-local wrapper around texbench.build.execute records exact invocation wall-clock duration; argv/cwd/env unchanged",
+  "generated_utc": "2026-11-13T21:17:51Z",
+  "raw_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13"
+ },
+ "cases": [
+  {
+   "id": "arxiv-2304.10473",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "source_is_pdf_only_not_tex",
+   "error_excerpt": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+  },
+  {
+   "id": "arxiv-2302.02494",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "source_is_pdf_only_not_tex",
+   "error_excerpt": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+  },
+  {
+   "id": "arxiv-2302.06585",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "db73b8d69728a31ed0daed105cb75bb5f7e99ec220f0e5ece33485458b6f9700"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 14,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/work/main.pdf",
+   "pdf_bytes": 273668,
+   "pdf_sha256": "24e9aa249ab9fb3e656b136cb06a77ca2b82710b1c1c2d638bce5f133503b9c2",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 33,
+     "sha256": "65e953c1d6ea8624e4debdabe10b8cf4e9298ae199c494f981df7837a710bb57",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/aux/pass-2/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "65e953c1d6ea8624e4debdabe10b8cf4e9298ae199c494f981df7837a710bb57"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 33,
+       "sha256": "65e953c1d6ea8624e4debdabe10b8cf4e9298ae199c494f981df7837a710bb57",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/work/engine-pass-1.txt",
+      "bytes": 8827,
+      "sha256": "afbe763e9dee07f47a705e7935de921ed6bc455ab4b264e61e1ab1c36aebb9bf"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.214152,
+      "started_utc": "2026-11-13T21:17:51Z",
+      "finished_utc": "2026-11-13T21:17:51Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 33,
+       "sha256": "65e953c1d6ea8624e4debdabe10b8cf4e9298ae199c494f981df7837a710bb57",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/work/engine-pass-2.txt",
+      "bytes": 8821,
+      "sha256": "e76435be31cc909db138ee26c04d77be84336ca66bce9970506bce45fb28d709"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.215098,
+      "started_utc": "2026-11-13T21:17:51Z",
+      "finished_utc": "2026-11-13T21:17:52Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "Underfull \\hbox (badness 10000) in paragraph at lines 19--21",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 34--36",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 38--39",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 40--44",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 45--47",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 48--50",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 51--53",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 62--63",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 66--67",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 69--72",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 74--76",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 77--79",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 84--86",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 87--89",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 96--97",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 98--100",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 104--106",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 108--110",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 113--115",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 119--121"
+   ],
+   "warnings_count": 93,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.06585",
+   "archive_sha256": "73c53352d28cdf46816951221a02024fe9de690b3da2c8133422683fc8d68a33",
+   "archive_bytes": 20564,
+   "expanded_bytes": 67036,
+   "filetree_sha256": "db73b8d69728a31ed0daed105cb75bb5f7e99ec220f0e5ece33485458b6f9700",
+   "main_sha256": "0e7745a5a9739739fea5ac5d904c704b5e4037a65ae963887be9d5a314496867",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2302.04674",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "95bfba604d966d609883b18da6227b243af716e4891f842b375e1f5798a8e6e3"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 22,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/work/TEquation.pdf",
+   "pdf_bytes": 384748,
+   "pdf_sha256": "398345593bbd9ace2d908b1bc7f7cdbaa5d36b9f579b4da048a9ef87b9a3fc46",
+   "auxiliary_final": {
+    "TEquation.aux": {
+     "bytes": 16781,
+     "sha256": "baa6efba36534278f174d8ca81cb7bb8364ddf108c3c38e1a8ec48da87fa9e6c",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.aux"
+    },
+    "TEquation.bbl": {
+     "bytes": 10162,
+     "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.bbl"
+    },
+    "TEquation.out": {
+     "bytes": 1603,
+     "sha256": "5f179f31a55fb43f341a9233a380cbde54b43467f8c7402e57ef6e1d83714eb4",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "TEquation.aux": "baa6efba36534278f174d8ca81cb7bb8364ddf108c3c38e1a8ec48da87fa9e6c",
+    "TEquation.bbl": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+    "TEquation.out": "5f179f31a55fb43f341a9233a380cbde54b43467f8c7402e57ef6e1d83714eb4"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "TEquation.aux": {
+       "bytes": 16781,
+       "sha256": "03e984169b3ce6a25ef72782a0ae62f6a2b9c40370e7071749a2b04b46f2c16f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-1/TEquation.aux"
+      },
+      "TEquation.bbl": {
+       "bytes": 10162,
+       "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-1/TEquation.bbl"
+      },
+      "TEquation.out": {
+       "bytes": 1603,
+       "sha256": "5f179f31a55fb43f341a9233a380cbde54b43467f8c7402e57ef6e1d83714eb4",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-1/TEquation.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/work/engine-pass-1.txt",
+      "bytes": 24741,
+      "sha256": "737e5149f7dabfadefd018c65d525702f15bf1450c611fbed9e5b70fea6d280a"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.465022,
+      "started_utc": "2026-11-13T21:17:52Z",
+      "finished_utc": "2026-11-13T21:17:52Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "TEquation.aux": {
+       "bytes": 16781,
+       "sha256": "baa6efba36534278f174d8ca81cb7bb8364ddf108c3c38e1a8ec48da87fa9e6c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-2/TEquation.aux"
+      },
+      "TEquation.bbl": {
+       "bytes": 10162,
+       "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-2/TEquation.bbl"
+      },
+      "TEquation.out": {
+       "bytes": 1603,
+       "sha256": "5f179f31a55fb43f341a9233a380cbde54b43467f8c7402e57ef6e1d83714eb4",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-2/TEquation.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/work/engine-pass-2.txt",
+      "bytes": 8655,
+      "sha256": "2f8f50c807af6788625a8170ae4687bfb3424c06f99d34ebea7d5e6311040770"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.415383,
+      "started_utc": "2026-11-13T21:17:52Z",
+      "finished_utc": "2026-11-13T21:17:53Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "TEquation.aux": {
+       "bytes": 16781,
+       "sha256": "baa6efba36534278f174d8ca81cb7bb8364ddf108c3c38e1a8ec48da87fa9e6c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.aux"
+      },
+      "TEquation.bbl": {
+       "bytes": 10162,
+       "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.bbl"
+      },
+      "TEquation.out": {
+       "bytes": 1603,
+       "sha256": "5f179f31a55fb43f341a9233a380cbde54b43467f8c7402e57ef6e1d83714eb4",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/aux/pass-3/TEquation.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/work/engine-pass-3.txt",
+      "bytes": 8655,
+      "sha256": "2f8f50c807af6788625a8170ae4687bfb3424c06f99d34ebea7d5e6311040770"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.4146,
+      "started_utc": "2026-11-13T21:17:53Z",
+      "finished_utc": "2026-11-13T21:17:53Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {
+     "TEquation.bbl": {
+      "bytes": 10162,
+      "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/external/pass-1/TEquation.bbl"
+     }
+    },
+    "2": {
+     "TEquation.bbl": {
+      "bytes": 10162,
+      "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/external/pass-2/TEquation.bbl"
+     }
+    },
+    "3": {
+     "TEquation.bbl": {
+      "bytes": 10162,
+      "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/external/pass-3/TEquation.bbl"
+     }
+    }
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <> not available",
+    "LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <0.7> not available",
+    "LaTeX Font Warning: Font shape `U/rsfs/m/n' in size <0.5> not available",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Overfull \\hbox (28.64973pt too wide) in paragraph at lines 333--334",
+    "LaTeX Font Warning: Size substitutions with differences"
+   ],
+   "warnings_count": 9,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.04674",
+   "archive_sha256": "6110b9a7b5f87c88de328fa78aad217419fa646ac533571639cefea9dd4e2ea4",
+   "archive_bytes": 224640,
+   "expanded_bytes": 411815,
+   "filetree_sha256": "95bfba604d966d609883b18da6227b243af716e4891f842b375e1f5798a8e6e3",
+   "main_sha256": "7c1889ad535871d5fe2ac64d3ffaad1c7b4229b6ed8912f49de2875a008eaf13",
+   "source_owned_bbl": [
+    {
+     "path": "TEquation.bbl",
+     "bytes": 10162,
+     "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022"
+    }
+   ],
+   "bbl_provenance": "source_owned"
+  },
+  {
+   "id": "arxiv-2303.10207",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "main_input_not_unique",
+   "error_excerpt": "Expected one main TeX file, found ['AnnalMathematics (Copy) (1)/annalMathematics.tex', 'annalMathematics.tex']; set main in manifest"
+  },
+  {
+   "id": "arxiv-2302.07105",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "62a2c331cb2fdb93e0738b78147a6851ba124a018c71fa1220d66c51a12796d9"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 5,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/work/main.pdf",
+   "pdf_bytes": 204423,
+   "pdf_sha256": "b67466d2bbdd1b1047a0515852c480cbf2dea3e2e2a41f46513e1ae49bf4fc69",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 289,
+     "sha256": "80e87f58e178e2965d2d9bd06b03e6f340b236a988d3087ad1a58d27d5803d92",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/aux/pass-2/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "80e87f58e178e2965d2d9bd06b03e6f340b236a988d3087ad1a58d27d5803d92"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 289,
+       "sha256": "80e87f58e178e2965d2d9bd06b03e6f340b236a988d3087ad1a58d27d5803d92",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/work/engine-pass-1.txt",
+      "bytes": 3438,
+      "sha256": "83d6f5da27429119b7cea40b2fd0d7b7a693f311c93e5f6a65d4fba4dd2fe527"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.11424,
+      "started_utc": "2026-11-13T21:17:53Z",
+      "finished_utc": "2026-11-13T21:17:53Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 289,
+       "sha256": "80e87f58e178e2965d2d9bd06b03e6f340b236a988d3087ad1a58d27d5803d92",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/work/engine-pass-2.txt",
+      "bytes": 2673,
+      "sha256": "20cc7b7f11e122bb7eba07378e00f5bb5d2e756cb3f14cde3b16eea1d33fe9df"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.114278,
+      "started_utc": "2026-11-13T21:17:53Z",
+      "finished_utc": "2026-11-13T21:17:53Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [],
+   "warnings_count": 0,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07105",
+   "archive_sha256": "7fc3b5e734dce83e366f144f71f6204b9ad4ae64349d60152153f38bbfd3b904",
+   "archive_bytes": 3654,
+   "expanded_bytes": 12804,
+   "filetree_sha256": "62a2c331cb2fdb93e0738b78147a6851ba124a018c71fa1220d66c51a12796d9",
+   "main_sha256": "9c1e3d557968edf29c69f1c4386d0ebb871ed75918eb56124eb23576de6c905c",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2302.07641",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "fc9f1908b67eac189bb269bc55106d120a25e2bf50bc71cbeec7bf806d01085f"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 12,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/work/main.pdf",
+   "pdf_bytes": 414388,
+   "pdf_sha256": "b5d8386d88aef7b21ec28bde0e82f719309ff98a6ce1c0f593e9995d7a57b213",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 7640,
+     "sha256": "07693fc977d0b809ec4e642915e0beab3f1a01cc27dcb092e5b23407476ee53c",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-2/main.aux"
+    },
+    "main.bbl": {
+     "bytes": 9376,
+     "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-2/main.bbl"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "07693fc977d0b809ec4e642915e0beab3f1a01cc27dcb092e5b23407476ee53c",
+    "main.bbl": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 7640,
+       "sha256": "07693fc977d0b809ec4e642915e0beab3f1a01cc27dcb092e5b23407476ee53c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-1/main.aux"
+      },
+      "main.bbl": {
+       "bytes": 9376,
+       "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-1/main.bbl"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/work/engine-pass-1.txt",
+      "bytes": 18049,
+      "sha256": "61c42e7c5e23312ff8ebd2f11cc17fa975dde0773bc5de2f56a7b7d2dd7a9c97"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364864,
+      "started_utc": "2026-11-13T21:17:53Z",
+      "finished_utc": "2026-11-13T21:17:54Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 7640,
+       "sha256": "07693fc977d0b809ec4e642915e0beab3f1a01cc27dcb092e5b23407476ee53c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-2/main.aux"
+      },
+      "main.bbl": {
+       "bytes": 9376,
+       "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/aux/pass-2/main.bbl"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/work/engine-pass-2.txt",
+      "bytes": 7741,
+      "sha256": "73fe73f4378f9e18965caa9a596d6880f0288f4a29bcb71232d6d2b82e670689"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364839,
+      "started_utc": "2026-11-13T21:17:54Z",
+      "finished_utc": "2026-11-13T21:17:54Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {
+     "main.bbl": {
+      "bytes": 9376,
+      "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/external/pass-1/main.bbl"
+     }
+    },
+    "2": {
+     "main.bbl": {
+      "bytes": 9376,
+      "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/external/pass-2/main.bbl"
+     }
+    }
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Overfull \\hbox (48.9833pt too wide) in paragraph at lines 629--630",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 712--714"
+   ],
+   "warnings_count": 3,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.07641",
+   "archive_sha256": "dd817008c89521b7f74991c7d8e7e971a7365653a8e97cf4cb27ba96d2d5b47c",
+   "archive_bytes": 41216,
+   "expanded_bytes": 74451,
+   "filetree_sha256": "fc9f1908b67eac189bb269bc55106d120a25e2bf50bc71cbeec7bf806d01085f",
+   "main_sha256": "e586c2e2fac7e38d2c551c9029a0d7e468fca11aa5a479d4c2afaef55cde1567",
+   "source_owned_bbl": [
+    {
+     "path": "main.bbl",
+     "bytes": 9376,
+     "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f"
+    }
+   ],
+   "bbl_provenance": "source_owned"
+  },
+  {
+   "id": "arxiv-2302.14852",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "5c94467ba83dc601f33a7fffe7fe97b0c67d3f973ba9b3671f92ca14f3b142d4"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 10,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/work/main.pdf",
+   "pdf_bytes": 297822,
+   "pdf_sha256": "b55bba1e04b8c4523a8887cc45849078de4c3f6b482dcef66006c8cc890809bd",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 2447,
+     "sha256": "616547a563bb98e0d39bb95ee018eff4fe45a8d82e10446fb17ab8f5a91e7cde",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/aux/pass-2/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "616547a563bb98e0d39bb95ee018eff4fe45a8d82e10446fb17ab8f5a91e7cde"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 2447,
+       "sha256": "616547a563bb98e0d39bb95ee018eff4fe45a8d82e10446fb17ab8f5a91e7cde",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/work/engine-pass-1.txt",
+      "bytes": 14665,
+      "sha256": "414baba64267c57ab15d4db8b72ad166e2ef7080aba6794be7ee38c879001959"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.314512,
+      "started_utc": "2026-11-13T21:17:54Z",
+      "finished_utc": "2026-11-13T21:17:54Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 2447,
+       "sha256": "616547a563bb98e0d39bb95ee018eff4fe45a8d82e10446fb17ab8f5a91e7cde",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/work/engine-pass-2.txt",
+      "bytes": 11118,
+      "sha256": "78245b63135b86aafd5b67cddc1b91d55e3fa905c343bb8a74d2971a60290f86"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.314757,
+      "started_utc": "2026-11-13T21:17:54Z",
+      "finished_utc": "2026-11-13T21:17:55Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "LaTeX Warning: Unused global option(s):",
+    "Class amsart Warning: Abstract should precede \\maketitle in AMS document classes; reported on input line 47.",
+    "Overfull \\hbox (1.34584pt too wide) in paragraph at lines 201--202",
+    "Overfull \\hbox (15.10959pt too wide) detected at line 222",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 409--410",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 416--417",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 421--422"
+   ],
+   "warnings_count": 7,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.14852",
+   "archive_sha256": "03ea16c6b1a2831fb68fe3cc590bc11b3a0c04f5b110ad4c9b961806f0c44f87",
+   "archive_bytes": 7153,
+   "expanded_bytes": 28335,
+   "filetree_sha256": "5c94467ba83dc601f33a7fffe7fe97b0c67d3f973ba9b3671f92ca14f3b142d4",
+   "main_sha256": "b9a45f7c87d8b4f4857ab447be4e9d3fcad887cb188c5ac65515ef67c4167e18",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2302.08786",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "7d67e371c3b7bbd0d5cdfbf0f39fc84efad8fba3d4d6b33d652e000ed3beaac5"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 21,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/work/main.pdf",
+   "pdf_bytes": 282923,
+   "pdf_sha256": "66da2f08889cdf290e3bad194fd460e72a1173a7733098ac86be1397262489b2",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 6980,
+     "sha256": "a86de3604ebcf85348be98a711b029c3f5983fad90cd729a2a4c35662935f91c",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-2/main.aux"
+    },
+    "main.out": {
+     "bytes": 1156,
+     "sha256": "c7888d98f6d654018d470ab92651481f3a78fc3e3113b35f390447ef1ab87af1",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-2/main.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "a86de3604ebcf85348be98a711b029c3f5983fad90cd729a2a4c35662935f91c",
+    "main.out": "c7888d98f6d654018d470ab92651481f3a78fc3e3113b35f390447ef1ab87af1"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 6980,
+       "sha256": "a86de3604ebcf85348be98a711b029c3f5983fad90cd729a2a4c35662935f91c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 1156,
+       "sha256": "c7888d98f6d654018d470ab92651481f3a78fc3e3113b35f390447ef1ab87af1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-1/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/work/engine-pass-1.txt",
+      "bytes": 23066,
+      "sha256": "03e1d9ec1685f6ab6f2bf1ca674b2610c16edc8715c93a091632eb7d5d4db3de"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.414706,
+      "started_utc": "2026-11-13T21:17:55Z",
+      "finished_utc": "2026-11-13T21:17:55Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 6980,
+       "sha256": "a86de3604ebcf85348be98a711b029c3f5983fad90cd729a2a4c35662935f91c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 1156,
+       "sha256": "c7888d98f6d654018d470ab92651481f3a78fc3e3113b35f390447ef1ab87af1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/aux/pass-2/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/work/engine-pass-2.txt",
+      "bytes": 12853,
+      "sha256": "717b18205bc9d3f383401749adaf257da11ea3cc2db3d7ba91478e2e86b36d9f"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.415347,
+      "started_utc": "2026-11-13T21:17:55Z",
+      "finished_utc": "2026-11-13T21:17:56Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "LaTeX Warning: Label `th3.2' multiply defined.",
+    "LaTeX Warning: Label `th4.3' multiply defined.",
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 50--51",
+    "Overfull \\hbox (1.34015pt too wide) in paragraph at lines 184--185",
+    "Overfull \\hbox (27.12224pt too wide) in alignment at lines 306--311",
+    "Overfull \\hbox (0.19269pt too wide) in paragraph at lines 329--330",
+    "Overfull \\hbox (7.01918pt too wide) in paragraph at lines 397--398",
+    "Underfull \\hbox (badness 1205) in paragraph at lines 738--739",
+    "LaTeX Warning: There were multiply-defined labels."
+   ],
+   "warnings_count": 10,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2302.08786",
+   "archive_sha256": "b4ca034bdb47e0edfe44cf8ff2b0acdcc9daa8e9dda13f3b1661135f5ca64b98",
+   "archive_bytes": 11866,
+   "expanded_bytes": 54829,
+   "filetree_sha256": "7d67e371c3b7bbd0d5cdfbf0f39fc84efad8fba3d4d6b33d652e000ed3beaac5",
+   "main_sha256": "4e42552c83f0626e37cdc4c9fcda41d1c0aa58ed8a259763150c2729f4ae442e",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2302.12767",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "source_unavailable_official_src_http_404",
+   "error_excerpt": "official arXiv /src returned HTTP 404 Not Found; no archive bytes written and no reference compile attempted"
+  },
+  {
+   "id": "arxiv-2401.00643",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "missing_package",
+   "error_excerpt": "x/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/anyfontsize/anyfontsize.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption3.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/comment/comment.sty Excluding comment 'comment') (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/courier.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./stochasticflowricciflat.tex:27: Emergency stop.\n<read *> \n         \nl.27 \\usepackage\n                {enumitem}^^M\n./stochasticflowricciflat.tex:27:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on stochasticflowricciflat.log.\n\n--- log tail ---\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./stochasticflowricciflat.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/algorithms/algorithmic.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/anyfontsize/anyfontsize.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption3.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/comment/comment.sty Excluding comment 'comment') (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/courier.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./stochasticflowricciflat.tex:27: Emergency stop.\n<read *> \n         \nl.27 \\usepackage\n                {enumitem}^^M\n./stochasticflowricciflat.tex:27:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on stochasticflowricciflat.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "cba913f70a883fd6462b372862cdfd9f26c4fafb1cea2055a9e6d61b67624327"
+   },
+   "error_first_line": "! LaTeX Error: File `dsfont.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00643",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00643/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "stochasticflowricciflat.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00643/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00643/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:17:56Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./stochasticflowricciflat.tex:27: Emergency stop.\nl.27 \\usepackage\n./stochasticflowricciflat.tex:27:  ==> Fatal error occurred, no output PDF file produced!\n/.TinyTeX/texmf-dist/tex/latex/algorithms/algorithmic.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor addit",
+     "duration_seconds": 0.114308,
+     "finished_utc": "2026-11-13T21:17:56Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.00709",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "bab2b0248ec76079348832e77e249de836909cc66003ddd916628b8b501d437c"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 25,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/work/main.pdf",
+   "pdf_bytes": 355510,
+   "pdf_sha256": "7c1c9bde216d688f6a1a7c784f080e6825c1d89253b62905a7e5efc1ea4fde4d",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 8690,
+     "sha256": "a6c5b88db521a006f5b5b7595f00340ce496b9d7122c167b7d689d19c7e4512f",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-2/main.aux"
+    },
+    "main.out": {
+     "bytes": 2468,
+     "sha256": "f7153bb26da546e2f596053f853518c72003ce3d2c6e0bcd68284bfc354a2af1",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-2/main.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "a6c5b88db521a006f5b5b7595f00340ce496b9d7122c167b7d689d19c7e4512f",
+    "main.out": "f7153bb26da546e2f596053f853518c72003ce3d2c6e0bcd68284bfc354a2af1"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 8690,
+       "sha256": "a6c5b88db521a006f5b5b7595f00340ce496b9d7122c167b7d689d19c7e4512f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 2468,
+       "sha256": "f7153bb26da546e2f596053f853518c72003ce3d2c6e0bcd68284bfc354a2af1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-1/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/work/engine-pass-1.txt",
+      "bytes": 27604,
+      "sha256": "248b9ed4a2bcf45015496568b8f0cc61fb48556f8f671c29fb5b76d6bd3b30b4"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.365173,
+      "started_utc": "2026-11-13T21:17:56Z",
+      "finished_utc": "2026-11-13T21:17:56Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 8690,
+       "sha256": "a6c5b88db521a006f5b5b7595f00340ce496b9d7122c167b7d689d19c7e4512f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 2468,
+       "sha256": "f7153bb26da546e2f596053f853518c72003ce3d2c6e0bcd68284bfc354a2af1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/aux/pass-2/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/work/engine-pass-2.txt",
+      "bytes": 17234,
+      "sha256": "a707f740408efefb216fa42be8603cd51be160c5cb58f90082ed20ed97db02db"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364911,
+      "started_utc": "2026-11-13T21:17:56Z",
+      "finished_utc": "2026-11-13T21:17:57Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "Xy-pic Warning: `\\stop' redefined.",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 44--45",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 56--60",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 79--81",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 85--88",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 98--112",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 148--150",
+    "Overfull \\hbox (0.49352pt too wide) in paragraph at lines 162--162",
+    "Overfull \\hbox (0.49352pt too wide) in paragraph at lines 198--198",
+    "Overfull \\hbox (25.58653pt too wide) detected at line 270",
+    "Overfull \\hbox (1.21228pt too wide) in paragraph at lines 270--272",
+    "Overfull \\hbox (6.99823pt too wide) in paragraph at lines 273--274",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 285--287",
+    "Overfull \\hbox (24.56754pt too wide) detected at line 293",
+    "Overfull \\hbox (16.25049pt too wide) detected at line 299",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 315--317",
+    "Overfull \\hbox (65.19748pt too wide) detected at line 320",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 330--332",
+    "Overfull \\hbox (21.78326pt too wide) detected at line 336",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 469--470"
+   ],
+   "warnings_count": 80,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00709",
+   "archive_sha256": "701e8d186991c6489ad2a9db051e7d0d9ac88632bc78c7550b760d40362f62e4",
+   "archive_bytes": 49014,
+   "expanded_bytes": 240460,
+   "filetree_sha256": "bab2b0248ec76079348832e77e249de836909cc66003ddd916628b8b501d437c",
+   "main_sha256": "cf8fe769b4850b5badee02fec28984f4e15c2100e2e8195fa39b6e9eb942561d",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.00720",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "34bf6cf94f60487711d010f610907422e432fe3d3838c3b8316956d956903bf7"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 11,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/work/1-3.pdf",
+   "pdf_bytes": 311791,
+   "pdf_sha256": "996de8848ec3253f915c6d8acfab0c3c57cd25b144df1ee36514381921b5ab8f",
+   "auxiliary_final": {
+    "1-3.aux": {
+     "bytes": 2754,
+     "sha256": "08984e88cedf030cb2fe67fa74220162cc1a08004a4ef40d7fd8a919c5cc6c47",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/aux/pass-2/1-3.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "1-3.aux": "08984e88cedf030cb2fe67fa74220162cc1a08004a4ef40d7fd8a919c5cc6c47"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "1-3.aux": {
+       "bytes": 2754,
+       "sha256": "08984e88cedf030cb2fe67fa74220162cc1a08004a4ef40d7fd8a919c5cc6c47",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/aux/pass-1/1-3.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/work/engine-pass-1.txt",
+      "bytes": 13265,
+      "sha256": "8d15684df992d450cc0eea737a7a3d79a4ec27a0861e1d30251cf158027d9668"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364777,
+      "started_utc": "2026-11-13T21:17:57Z",
+      "finished_utc": "2026-11-13T21:17:57Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "1-3.aux": {
+       "bytes": 2754,
+       "sha256": "08984e88cedf030cb2fe67fa74220162cc1a08004a4ef40d7fd8a919c5cc6c47",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/aux/pass-2/1-3.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/work/engine-pass-2.txt",
+      "bytes": 10111,
+      "sha256": "602713adc664aed852a6a546486574b3f7bd718bf1c1eb37c5537f8930c3153c"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.365387,
+      "started_utc": "2026-11-13T21:17:57Z",
+      "finished_utc": "2026-11-13T21:17:58Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "Underfull \\hbox (badness 10000) in paragraph at lines 230--232",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 235--237"
+   ],
+   "warnings_count": 2,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00720",
+   "archive_sha256": "e56c579c12d4ba767bc5dcc5299d06e6fb674c84dea343ca99a238c0432a72b0",
+   "archive_bytes": 19621,
+   "expanded_bytes": 77510,
+   "filetree_sha256": "34bf6cf94f60487711d010f610907422e432fe3d3838c3b8316956d956903bf7",
+   "main_sha256": "925e055238c23b07a84e3b0521244daa34e7b61f36bff7ac953729813381e6b7",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.00780",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "source_compile_error",
+   "error_excerpt": "p/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]\n\nLaTeX Warning: Citation `Hehl_vonderHeyde_Kerlick_Nester1976' on page 2 undefined on input line 102.\n\n\nLaTeX Warning: Citation `Trautman:2006fp' on page 2 undefined on input line 102.\n\n\nLaTeX Warning: Citation `Krssak_Pereira2015' on page 2 undefined on input line 102.\n\n\nLaTeX Warning: Citation `tsamparlis1981methods' on page 2 undefined on input line 104.\n\n\nLaTeX Warning: Citation `kramer' on page 2 undefined on input line 108.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 2 undefined on input line 110.\n\n\nLaTeX Warning: Citation `Hohmann:2021ast' on page 2 undefined on input line 110.\n\n\nLaTeX Warning: Citation `Hohmann:2019nat' on page 2 undefined on input line 110.\n\n\nLaTeX Warning: Citation `McNutt:2023nxmnxm' on page 2 undefined on input line 110.\n\n\nLaTeX Warning: Citation `Pfeifer:2022txm' on page 2 undefined on input line 110.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 2 undefined on input line 114.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 2 undefined on input line 114.\n\n\nLaTeX Warning: Reference `NaiveKV' on page 2 undefined on input line 116.\n\n\nLaTeX Warning: Reference `NaiveKV' on page 2 undefined on input line 116.\n\n\nLaTeX Warning: Reference `NaiveKV' on page 2 undefined on input line 116.\n\n\nLaTeX Warning: Citation `Hehl_McCrea_Mielke_Neeman1995' on page 2 undefined on input line 116.\n\n[2]\n\nLaTeX Warning: Citation `McNutt:2023nxmnxm' on page 3 undefined on input line 118.\n\n\nLaTeX Warning: Citation `Hehl_McCrea_Mielke_Neeman1995' on page 3 undefined on input line 132.\n\n\nLaTeX Warning: Citation `greub2012linear' on page 3 undefined on input line 136.\n\n\nLaTeX Warning: Citation `kramer' on page 3 undefined on input line 136.\n\n[3]\n\nLaTeX Warning: Citation `Hehl_McCrea_Mielke_Neeman1995' on page 4 undefined on input line 144.\n\n\nLaTeX Warning: Citation `obukhov2023poincare' on page 4 undefined on input line 165.\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/ueuf.fd) [4]\n\nLaTeX Warning: Citation `obukhov2023poincare' on page 5 undefined on input line 181.\n\n\nLaTeX Warning: Citation `kramer' on page 5 undefined on input line 197.\n\n\nLaTeX Warning: Citation `bolejko2010szekeres' on page 5 undefined on input line 197.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 5 undefined on input line 201.\n\n\nLaTeX Warning: Citation `fonseca1996algebraic' on page 5 undefined on input line 201.\n\n\nLaTeX Warning: Citation `fonseca1992equivalence' on page 5 undefined on input line 201.\n\n[5]\n\nLaTeX Warning: Citation `Coley:2019zld' on page 6 undefined on input line 216.\n\n\nLaTeX Warning: Citation `olver1995equivalence' on page 6 undefined on input line 237.\n\n[6]\n\nLaTeX Warning: Citation `aaman1998riemann' on page 7 undefined on input line 241.\n\n\nLaTeX Warning: Reference `Liederivative:frame' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:Con' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:frame' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:Con' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `NaiveKV' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `NaiveKV' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:frame' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:Con' on page 7 undefined on input line 244.\n\n\nLaTeX Warning: Reference `Liederivative:frame' on page 7 undefined on input line 247.\n\n\nLaTeX Warning: Reference `Liederivative:Con' on page 7 undefined on input line 247.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 7 undefined on input line 250.\n\n[7\n./sigma24-078.tex:260: Undefined control sequence.\n<write> \\newlabel{defn:AFS1}{{\\p@Definition \n                                            \\theDefinition }{\\thepage }{}{De...\nl.260 \n      \n./sigma24-078.tex:260:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on sigma24-078.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "0130f1a00dd8107235582284dee2274225c6878b683649abffa8f02104c862ca"
+   },
+   "error_first_line": "./sigma24-078.tex:260: Undefined control sequence.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00780",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00780/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "sigma24-078.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00780/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00780/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:17:58Z",
+     "error": "BuildError: Command exited 1: pdflatex\n./sigma24-078.tex:260: Undefined control sequence.\nl.260 \n./sigma24-078.tex:260:  ==> Fatal error occurred, no output PDF file produced!\non page 5 undefined on input line 197.\n\n\nLaTeX Warning: Citation `Coley:2019zld' on page 5 undefined on input line 201.\n\n\nLaTeX Warning: Citation `fonseca1996algebraic' on page 5 undefined on input line 201.\n\n\nLaTeX Warning: Citation `fonseca1992equivalence' on page 5 undefined on input line 201.\n\n[5]\n\nLaTeX Warning: Citat",
+     "duration_seconds": 0.21445,
+     "finished_utc": "2026-11-13T21:17:58Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.00791",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "missing_package",
+   "error_excerpt": "fault extension: sty)\n\nEnter file name: \n./main.tex:20: Emergency stop.\n<read *> \n         \nl.20 \\usepackage\n                {url}^^M\n./main.tex:20:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n\n--- log tail ---\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amscd.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/comment/comment.sty Excluding comment 'comment') (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def (/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty)\n\n! LaTeX Error: File `bbm.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:20: Emergency stop.\n<read *> \n         \nl.20 \\usepackage\n                {url}^^M\n./main.tex:20:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "44b8d93b37208d772ce833fcc7e559c74aa5db92d53dab8cff63a716c40b6df5"
+   },
+   "error_first_line": "! LaTeX Error: File `bbm.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00791",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00791/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "main.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00791/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00791/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:17:58Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `bbm.sty' not found.\n./main.tex:20: Emergency stop.\nl.20 \\usepackage\n./main.tex:20:  ==> Fatal error occurred, no output PDF file produced!\nvdefinekeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty))) (/",
+     "duration_seconds": 0.1645,
+     "finished_utc": "2026-11-13T21:17:58Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.00838",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "missing_package",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `mathabx.sty' not found.\n./main.tex:6: Emergency stop.\nl.6 \\usepackage\n./main.tex:6:  ==> Fatal error occurred, no output PDF file produced!\nrogramming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel-english/english.ldf)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/latexsym.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/enumitem/enumitem.sty)\n\n! LaTeX Error: File `mathabx.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:6: Emergency stop.\n<read *> \n         \nl.6 \\usepackage\n               {graphicx, xcolor}^^M\n./main.tex:6:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n\n--- log tail ---\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel-english/english.ldf)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/latexsym.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/enumitem/enumitem.sty)\n\n! LaTeX Error: File `mathabx.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:6: Emergency stop.\n<read *> \n         \nl.6 \\usepackage\n               {graphicx, xcolor}^^M\n./main.tex:6:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "9a80259aec6bf0914f1f00d55250c9a240d4d98929f999630134ff435f780686"
+   },
+   "error_first_line": "! LaTeX Error: File `mathabx.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00838",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00838/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "main.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00838/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00838/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:17:58Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `mathabx.sty' not found.\n./main.tex:6: Emergency stop.\nl.6 \\usepackage\n./main.tex:6:  ==> Fatal error occurred, no output PDF file produced!\nrogramming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex",
+     "duration_seconds": 0.114749,
+     "finished_utc": "2026-11-13T21:17:58Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.00937",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "fb8ecdb287d5e8371f3feb210dbd8e66ccc881e598db4a55d769f4bf94e8cf12"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 28,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/work/precorn.pdf",
+   "pdf_bytes": 394540,
+   "pdf_sha256": "2415ce018997c0bdf1cdc434489a40d9244af9cff193d3a833aca4df55a111a6",
+   "auxiliary_final": {
+    "precorn.aux": {
+     "bytes": 3822,
+     "sha256": "ace11344b3178031cc7c2113783742989689194cc8e8d38c9b4269ed30bb5d79",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-2/precorn.aux"
+    },
+    "precorn.bbl": {
+     "bytes": 5755,
+     "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-2/precorn.bbl"
+    }
+   },
+   "auxiliary_sha256": {
+    "precorn.aux": "ace11344b3178031cc7c2113783742989689194cc8e8d38c9b4269ed30bb5d79",
+    "precorn.bbl": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "precorn.aux": {
+       "bytes": 3822,
+       "sha256": "ace11344b3178031cc7c2113783742989689194cc8e8d38c9b4269ed30bb5d79",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-1/precorn.aux"
+      },
+      "precorn.bbl": {
+       "bytes": 5755,
+       "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-1/precorn.bbl"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/work/engine-pass-1.txt",
+      "bytes": 12736,
+      "sha256": "19b905a87c3c99df2f362341aac0e54c2f71158f412109ec321491f4ab9a33f5"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.365208,
+      "started_utc": "2026-11-13T21:17:58Z",
+      "finished_utc": "2026-11-13T21:17:59Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "precorn.aux": {
+       "bytes": 3822,
+       "sha256": "ace11344b3178031cc7c2113783742989689194cc8e8d38c9b4269ed30bb5d79",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-2/precorn.aux"
+      },
+      "precorn.bbl": {
+       "bytes": 5755,
+       "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/aux/pass-2/precorn.bbl"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/work/engine-pass-2.txt",
+      "bytes": 6033,
+      "sha256": "dadd6881d3d03ebd2a173ed5a4ff2041a90d9668da4ff4cee64555928448f086"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.315211,
+      "started_utc": "2026-11-13T21:17:59Z",
+      "finished_utc": "2026-11-13T21:17:59Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {
+     "precorn.bbl": {
+      "bytes": 5755,
+      "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/external/pass-1/precorn.bbl"
+     }
+    },
+    "2": {
+     "precorn.bbl": {
+      "bytes": 5755,
+      "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/external/pass-2/precorn.bbl"
+     }
+    }
+   },
+   "warnings": [
+    "Overfull \\hbox (1.60376pt too wide) detected at line 75",
+    "Underfull \\vbox (badness 1365) has occurred while \\output is active []",
+    "Overfull \\hbox (2.37639pt too wide) in paragraph at lines 22--23",
+    "Overfull \\hbox (1.82759pt too wide) in paragraph at lines 56--59",
+    "Underfull \\vbox (badness 4416) has occurred while \\output is active []",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Overfull \\hbox (1.70236pt too wide) in paragraph at lines 164--166",
+    "Overfull \\hbox (10.48117pt too wide) in paragraph at lines 171--173",
+    "Overfull \\hbox (2.93663pt too wide) in paragraph at lines 108--108",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []"
+   ],
+   "warnings_count": 10,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00937",
+   "archive_sha256": "945b49219ff694f76fa94324d9b19566d1ea1f5e873c62d484ebd428c161057a",
+   "archive_bytes": 25668,
+   "expanded_bytes": 77396,
+   "filetree_sha256": "fb8ecdb287d5e8371f3feb210dbd8e66ccc881e598db4a55d769f4bf94e8cf12",
+   "main_sha256": "8ed832f1495328e4f73372549b4ba6637edb6792e51c2562bdef731c09eab22f",
+   "source_owned_bbl": [
+    {
+     "path": "precorn.bbl",
+     "bytes": 5755,
+     "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab"
+    }
+   ],
+   "bbl_provenance": "source_owned"
+  },
+  {
+   "id": "arxiv-2401.00946",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "3a9b2204deb235103f1d71697fa85dc6041de46ec5f74a2fd8afd2d9fe20f724"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 17,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/work/main.pdf",
+   "pdf_bytes": 356444,
+   "pdf_sha256": "97e8485bcb37ab77a8e39b10914f6455764824fa481d5bc64d9bf4de6c1cf537",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 4566,
+     "sha256": "b53e4f0ab890a869863020a5be17a9bfe2b1c1c472c705a4283cdff8fc666637",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/aux/pass-3/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "b53e4f0ab890a869863020a5be17a9bfe2b1c1c472c705a4283cdff8fc666637"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4566,
+       "sha256": "0a6f345dc05c8619e3020fef99cdda5151473c2bc742d96f1bf87ff5fde909a7",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/work/engine-pass-1.txt",
+      "bytes": 12636,
+      "sha256": "0bdffa373593955df5a0c16dd52c986ca9466c106259ee89afe653fa4f8722f2"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.214363,
+      "started_utc": "2026-11-13T21:17:59Z",
+      "finished_utc": "2026-11-13T21:17:59Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4566,
+       "sha256": "b53e4f0ab890a869863020a5be17a9bfe2b1c1c472c705a4283cdff8fc666637",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/work/engine-pass-2.txt",
+      "bytes": 6107,
+      "sha256": "acded97b15dee8224fc7d56aa9633c299e3d3688608e6639836aade4e683b830"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.214348,
+      "started_utc": "2026-11-13T21:17:59Z",
+      "finished_utc": "2026-11-13T21:17:59Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4566,
+       "sha256": "b53e4f0ab890a869863020a5be17a9bfe2b1c1c472c705a4283cdff8fc666637",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/aux/pass-3/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/work/engine-pass-3.txt",
+      "bytes": 6025,
+      "sha256": "26c9c7e1a1b33692229acb07a814a17343aa947e03e7cd5ecf0b843b7a1044f6"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.214411,
+      "started_utc": "2026-11-13T21:17:59Z",
+      "finished_utc": "2026-11-13T21:18:00Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 160--165",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 175--177",
+    "Overfull \\hbox (6.46251pt too wide) in paragraph at lines 198--199",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 371--374",
+    "Package amsmath Warning: Foreign command \\over;",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 456--458",
+    "Overfull \\hbox (14.35992pt too wide) detected at line 491",
+    "Overfull \\hbox (14.35992pt too wide) in alignment at lines 490--491",
+    "Overfull \\hbox (16.21072pt too wide) detected at line 595",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []"
+   ],
+   "warnings_count": 11,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.00946",
+   "archive_sha256": "a24d219c797bd9ab8b94eedcf3ffd6226a5a552c0286e7dee845d1f875e2ba91",
+   "archive_bytes": 18171,
+   "expanded_bytes": 58387,
+   "filetree_sha256": "3a9b2204deb235103f1d71697fa85dc6041de46ec5f74a2fd8afd2d9fe20f724",
+   "main_sha256": "364afd41d32d72343348acba6cf14bfe217824f9295f8704660f284a2c140387",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.01034",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "bdb7d6fc4aa2b2712c5cf92d36c884a95c6dc98db3c185983313354408d55d20"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 15,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/work/main.pdf",
+   "pdf_bytes": 274251,
+   "pdf_sha256": "95d935a17814814406a5eb21581fe61b4cbe6169ad23233fc1f390043fbe2cd1",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 4281,
+     "sha256": "143dbc77b1a433e6ddc6d0b9986a2021b294cb77cae367cf5a6db142a40e0f5f",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-3/main.aux"
+    },
+    "main.out": {
+     "bytes": 1212,
+     "sha256": "d39b46e360cbacba7f89ba072f12d8b9c533fc3ecd302fc071a7311fb37699e0",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-3/main.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "143dbc77b1a433e6ddc6d0b9986a2021b294cb77cae367cf5a6db142a40e0f5f",
+    "main.out": "d39b46e360cbacba7f89ba072f12d8b9c533fc3ecd302fc071a7311fb37699e0"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4281,
+       "sha256": "51224148af6944285fa6da2e5b424643b35dd53ae0e89c98f0b84c232a968887",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 1212,
+       "sha256": "d39b46e360cbacba7f89ba072f12d8b9c533fc3ecd302fc071a7311fb37699e0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-1/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/work/engine-pass-1.txt",
+      "bytes": 15533,
+      "sha256": "0d381ef2841bd96d16a0832f90bcfb98a653eb15bd248eb42083ad9afd150b2e"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.314484,
+      "started_utc": "2026-11-13T21:18:00Z",
+      "finished_utc": "2026-11-13T21:18:00Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4281,
+       "sha256": "143dbc77b1a433e6ddc6d0b9986a2021b294cb77cae367cf5a6db142a40e0f5f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 1212,
+       "sha256": "d39b46e360cbacba7f89ba072f12d8b9c533fc3ecd302fc071a7311fb37699e0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-2/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/work/engine-pass-2.txt",
+      "bytes": 6432,
+      "sha256": "7d60d69694a5f89013bcd9b3cf6c04379e4c9c5cb679c70c162290e1388253e5"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.314478,
+      "started_utc": "2026-11-13T21:18:00Z",
+      "finished_utc": "2026-11-13T21:18:00Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 4281,
+       "sha256": "143dbc77b1a433e6ddc6d0b9986a2021b294cb77cae367cf5a6db142a40e0f5f",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-3/main.aux"
+      },
+      "main.out": {
+       "bytes": 1212,
+       "sha256": "d39b46e360cbacba7f89ba072f12d8b9c533fc3ecd302fc071a7311fb37699e0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/aux/pass-3/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/work/engine-pass-3.txt",
+      "bytes": 6432,
+      "sha256": "7d60d69694a5f89013bcd9b3cf6c04379e4c9c5cb679c70c162290e1388253e5"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.315026,
+      "started_utc": "2026-11-13T21:18:00Z",
+      "finished_utc": "2026-11-13T21:18:01Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "warnings_count": 1,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01034",
+   "archive_sha256": "df5d6f4637fa58843033a82edb8e07acd0162d9a14d6150c817fe2e09dd0fa24",
+   "archive_bytes": 14369,
+   "expanded_bytes": 43774,
+   "filetree_sha256": "bdb7d6fc4aa2b2712c5cf92d36c884a95c6dc98db3c185983313354408d55d20",
+   "main_sha256": "eb248c996f612b290c2102578ffae7e40b371449d3a094bfd643d78a6dc09161",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.01129",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "7a78de524c898a7a965245ddc28f8e117d7b99d50533ff2188807ebf90c841a1"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 22,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/arXiv_version.pdf",
+   "pdf_bytes": 608658,
+   "pdf_sha256": "a06d957550fb582b5f701ebe5ee378b163aa436d27fbc907cd5637f73ae25bb8",
+   "auxiliary_final": {
+    "arXiv_version.aux": {
+     "bytes": 10098,
+     "sha256": "7455fe43ecbf46244fb80174eee5dbfedd8717253f3a580b556a8dc6f0eb1da6",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.aux"
+    },
+    "arXiv_version.bbl": {
+     "bytes": 4481,
+     "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.bbl"
+    },
+    "arXiv_version.out": {
+     "bytes": 3880,
+     "sha256": "7a1bdef0bf55a6645399e8c990b4d43ae8d5d9f26acd9a9789251a031f5282fb",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "arXiv_version.aux": "7455fe43ecbf46244fb80174eee5dbfedd8717253f3a580b556a8dc6f0eb1da6",
+    "arXiv_version.bbl": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+    "arXiv_version.out": "7a1bdef0bf55a6645399e8c990b4d43ae8d5d9f26acd9a9789251a031f5282fb"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "arXiv_version.aux": {
+       "bytes": 9283,
+       "sha256": "1e5a0395daf5ef4e893eb11a93c6f13dedab9c18aa5129e438c73f2aa7b68e4e",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-1/arXiv_version.aux"
+      },
+      "arXiv_version.bbl": {
+       "bytes": 4481,
+       "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-1/arXiv_version.bbl"
+      },
+      "arXiv_version.out": {
+       "bytes": 3785,
+       "sha256": "956155fdab1c6324eaa90e5831f1ab605eb3f1c34138c02e9d8acc6ffce763ce",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-1/arXiv_version.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/engine-pass-1.txt",
+      "bytes": 21225,
+      "sha256": "8c9ec910ce12d5dbb6329b296d5d97ea14c726d13541eba1a13747fd58cb3103"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.515054,
+      "started_utc": "2026-11-13T21:18:01Z",
+      "finished_utc": "2026-11-13T21:18:01Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "arXiv_version.aux": {
+       "bytes": 10098,
+       "sha256": "7455fe43ecbf46244fb80174eee5dbfedd8717253f3a580b556a8dc6f0eb1da6",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-2/arXiv_version.aux"
+      },
+      "arXiv_version.bbl": {
+       "bytes": 4481,
+       "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-2/arXiv_version.bbl"
+      },
+      "arXiv_version.out": {
+       "bytes": 3880,
+       "sha256": "7a1bdef0bf55a6645399e8c990b4d43ae8d5d9f26acd9a9789251a031f5282fb",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-2/arXiv_version.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/engine-pass-2.txt",
+      "bytes": 16473,
+      "sha256": "7212bbf2201ddc5bd922c5ebcff5d544aaa9e22de3ed48d5b57338428439836d"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.515243,
+      "started_utc": "2026-11-13T21:18:01Z",
+      "finished_utc": "2026-11-13T21:18:02Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "arXiv_version.aux": {
+       "bytes": 10098,
+       "sha256": "7455fe43ecbf46244fb80174eee5dbfedd8717253f3a580b556a8dc6f0eb1da6",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.aux"
+      },
+      "arXiv_version.bbl": {
+       "bytes": 4481,
+       "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.bbl"
+      },
+      "arXiv_version.out": {
+       "bytes": 3880,
+       "sha256": "7a1bdef0bf55a6645399e8c990b4d43ae8d5d9f26acd9a9789251a031f5282fb",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/aux/pass-3/arXiv_version.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": true,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/engine-pass-3.txt",
+      "bytes": 13561,
+      "sha256": "9e0a5a1b9f6f3e0b7197c4167880c021a3534653460ac320e8fe65ddb4758077"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.515005,
+      "started_utc": "2026-11-13T21:18:02Z",
+      "finished_utc": "2026-11-13T21:18:02Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [
+    {
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "arXiv_version"
+     ],
+     "pass": 1,
+     "log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/bibtex-1-arXiv_version.txt",
+      "bytes": 378,
+      "sha256": "ab0aa97ba887e3b6ec48eedefbd086066db3526aebf7d0728ebf408d51b207ce"
+     },
+     "timing": {
+      "duration_seconds": 0.015851,
+      "started_utc": "2026-11-13T21:18:01Z",
+      "finished_utc": "2026-11-13T21:18:01Z",
+      "error": null
+     }
+    }
+   ],
+   "external_outputs": {
+    "1": {
+     "arXiv_version.bbl": {
+      "bytes": 4481,
+      "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/external/pass-1/arXiv_version.bbl"
+     }
+    },
+    "2": {
+     "arXiv_version.bbl": {
+      "bytes": 4481,
+      "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/external/pass-2/arXiv_version.bbl"
+     }
+    },
+    "3": {
+     "arXiv_version.bbl": {
+      "bytes": 4481,
+      "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/external/pass-3/arXiv_version.bbl"
+     }
+    }
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Overfull \\hbox (16.27711pt too wide) in paragraph at lines 1376--1388"
+   ],
+   "warnings_count": 3,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01129",
+   "archive_sha256": "5c814fd478f74c4a7846538d23b2f7e3534afdda8bf3dbefae43d3e4334e7e36",
+   "archive_bytes": 73462,
+   "expanded_bytes": 187466,
+   "filetree_sha256": "7a78de524c898a7a965245ddc28f8e117d7b99d50533ff2188807ebf90c841a1",
+   "main_sha256": "8ebd9bfa769da99947191ae65934f295306dbf3e19c35500fbaba0372a73b435",
+   "source_owned_bbl": [],
+   "bbl_provenance": "external_tool"
+  },
+  {
+   "id": "arxiv-2401.01153",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "084c8a7ba51715c22bbbb032d44f8478377032bf963a98dc55da76613bd54605"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 21,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/work/main.pdf",
+   "pdf_bytes": 387772,
+   "pdf_sha256": "88012ecd51e22ce10d8f651a0b8ea1d716130fa8a0fdab46d805586cd3eb40d4",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 10683,
+     "sha256": "489a35bb98701cc18895dc2e08452dcc4541e76b0ea88fca99ea60d874f91c89",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.aux"
+    },
+    "main.out": {
+     "bytes": 1153,
+     "sha256": "b598feef15d1166a334c97e7c13919945bd077ff7b5af903b5a73ffb56fdc849",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.out"
+    },
+    "main.toc": {
+     "bytes": 1233,
+     "sha256": "6b1d0c74637de98abaf8dab3fdf422343e276f1da630af8c8d9f1e9b4b795df0",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.toc"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "489a35bb98701cc18895dc2e08452dcc4541e76b0ea88fca99ea60d874f91c89",
+    "main.out": "b598feef15d1166a334c97e7c13919945bd077ff7b5af903b5a73ffb56fdc849",
+    "main.toc": "6b1d0c74637de98abaf8dab3fdf422343e276f1da630af8c8d9f1e9b4b795df0"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 10682,
+       "sha256": "8ea3a547614412bca18287a2b1c70d3db03f61beebeda00705c3fd299fd1e52a",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 1153,
+       "sha256": "b598feef15d1166a334c97e7c13919945bd077ff7b5af903b5a73ffb56fdc849",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-1/main.out"
+      },
+      "main.toc": {
+       "bytes": 1233,
+       "sha256": "6b1d0c74637de98abaf8dab3fdf422343e276f1da630af8c8d9f1e9b4b795df0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-1/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/work/engine-pass-1.txt",
+      "bytes": 14954,
+      "sha256": "85ecf386a6f58fd646cca27bcb30d670d949cdf4c6c5bddd320cb3cc323454e3"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364744,
+      "started_utc": "2026-11-13T21:18:02Z",
+      "finished_utc": "2026-11-13T21:18:03Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 10683,
+       "sha256": "489a35bb98701cc18895dc2e08452dcc4541e76b0ea88fca99ea60d874f91c89",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 1153,
+       "sha256": "b598feef15d1166a334c97e7c13919945bd077ff7b5af903b5a73ffb56fdc849",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-2/main.out"
+      },
+      "main.toc": {
+       "bytes": 1233,
+       "sha256": "6b1d0c74637de98abaf8dab3fdf422343e276f1da630af8c8d9f1e9b4b795df0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-2/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/work/engine-pass-2.txt",
+      "bytes": 6154,
+      "sha256": "42587c110bf5e8937c61f902877735bf3466626e42eeb92d50006e969bfd0a20"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.365352,
+      "started_utc": "2026-11-13T21:18:03Z",
+      "finished_utc": "2026-11-13T21:18:03Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 10683,
+       "sha256": "489a35bb98701cc18895dc2e08452dcc4541e76b0ea88fca99ea60d874f91c89",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.aux"
+      },
+      "main.out": {
+       "bytes": 1153,
+       "sha256": "b598feef15d1166a334c97e7c13919945bd077ff7b5af903b5a73ffb56fdc849",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.out"
+      },
+      "main.toc": {
+       "bytes": 1233,
+       "sha256": "6b1d0c74637de98abaf8dab3fdf422343e276f1da630af8c8d9f1e9b4b795df0",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/aux/pass-3/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/work/engine-pass-3.txt",
+      "bytes": 5930,
+      "sha256": "a1a7720b7301a3deecc4240d544222da7a47e2d627b7d8b8cb10a58b49e0a409"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.36529,
+      "started_utc": "2026-11-13T21:18:03Z",
+      "finished_utc": "2026-11-13T21:18:04Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "Class amsart Warning: Abstract should precede \\maketitle in AMS document classes; reported on input line 223.",
+    "Overfull \\hbox (47.01685pt too wide) detected at line 870",
+    "Overfull \\hbox (8.3562pt too wide) in paragraph at lines 1041--1048",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Underfull \\hbox (badness 1668) in paragraph at lines 1820--1820"
+   ],
+   "warnings_count": 6,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01153",
+   "archive_sha256": "2cd58949ce5f68610f014ba0bce3837f09bf9938b96527e99d5fe0e1a0e424f2",
+   "archive_bytes": 25477,
+   "expanded_bytes": 86943,
+   "filetree_sha256": "084c8a7ba51715c22bbbb032d44f8478377032bf963a98dc55da76613bd54605",
+   "main_sha256": "19c1acd81d61eb39358c3bd0995cd12c2e21e608a6e7c1732fc10a859cb5fba1",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.01338",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "812ea65e10d4b8dab4ae16d76bd6845f892ba9568462d22a5bcfbfe683529df4"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 45,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/work/basic-Kirwan-Lin-Wang-06-05-2026.pdf",
+   "pdf_bytes": 401764,
+   "pdf_sha256": "765ae1a88d273a93fa192499897f3c24deb1c47896f2e849580d7286ebc2e302",
+   "auxiliary_final": {
+    "basic-Kirwan-Lin-Wang-06-05-2026.aux": {
+     "bytes": 8887,
+     "sha256": "469f307909f68d0d3e12943100b3a4555627c45e930b89efb2d709bfa93bb2f3",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-3/basic-Kirwan-Lin-Wang-06-05-2026.aux"
+    },
+    "basic-Kirwan-Lin-Wang-06-05-2026.toc": {
+     "bytes": 1547,
+     "sha256": "6b1006b0d4de8ec56cab3a3826238cc0b9638666af5bb060b281eafd662e0ecb",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-3/basic-Kirwan-Lin-Wang-06-05-2026.toc"
+    }
+   },
+   "auxiliary_sha256": {
+    "basic-Kirwan-Lin-Wang-06-05-2026.aux": "469f307909f68d0d3e12943100b3a4555627c45e930b89efb2d709bfa93bb2f3",
+    "basic-Kirwan-Lin-Wang-06-05-2026.toc": "6b1006b0d4de8ec56cab3a3826238cc0b9638666af5bb060b281eafd662e0ecb"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "basic-Kirwan-Lin-Wang-06-05-2026.aux": {
+       "bytes": 8886,
+       "sha256": "0861f8bd5a6fd725d7946d9a69acab44059187e10d009107463912632abbaaab",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-1/basic-Kirwan-Lin-Wang-06-05-2026.aux"
+      },
+      "basic-Kirwan-Lin-Wang-06-05-2026.toc": {
+       "bytes": 1547,
+       "sha256": "4760b80e4f46cc737a236d8e1e80532d3152ae48d297ed0821c2c0622441fe75",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-1/basic-Kirwan-Lin-Wang-06-05-2026.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/work/engine-pass-1.txt",
+      "bytes": 49407,
+      "sha256": "c8142041bebce359822624f49ee86a7fbb246da31a3e729501bcd173fedc976f"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.615395,
+      "started_utc": "2026-11-13T21:18:04Z",
+      "finished_utc": "2026-11-13T21:18:04Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "basic-Kirwan-Lin-Wang-06-05-2026.aux": {
+       "bytes": 8887,
+       "sha256": "469f307909f68d0d3e12943100b3a4555627c45e930b89efb2d709bfa93bb2f3",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-2/basic-Kirwan-Lin-Wang-06-05-2026.aux"
+      },
+      "basic-Kirwan-Lin-Wang-06-05-2026.toc": {
+       "bytes": 1547,
+       "sha256": "6b1006b0d4de8ec56cab3a3826238cc0b9638666af5bb060b281eafd662e0ecb",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-2/basic-Kirwan-Lin-Wang-06-05-2026.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/work/engine-pass-2.txt",
+      "bytes": 36184,
+      "sha256": "d5f8a4f393427d96d5afbd7714232266f7e4ae19202d91b4edd1cacb474a5f95"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.565815,
+      "started_utc": "2026-11-13T21:18:04Z",
+      "finished_utc": "2026-11-13T21:18:05Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "basic-Kirwan-Lin-Wang-06-05-2026.aux": {
+       "bytes": 8887,
+       "sha256": "469f307909f68d0d3e12943100b3a4555627c45e930b89efb2d709bfa93bb2f3",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-3/basic-Kirwan-Lin-Wang-06-05-2026.aux"
+      },
+      "basic-Kirwan-Lin-Wang-06-05-2026.toc": {
+       "bytes": 1547,
+       "sha256": "6b1006b0d4de8ec56cab3a3826238cc0b9638666af5bb060b281eafd662e0ecb",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/aux/pass-3/basic-Kirwan-Lin-Wang-06-05-2026.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/work/engine-pass-3.txt",
+      "bytes": 36184,
+      "sha256": "4e8e4dbc2717b389744e44e6c4c12ada1161926094dce14e45b2a73ac42f9bc7"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.565024,
+      "started_utc": "2026-11-13T21:18:05Z",
+      "finished_utc": "2026-11-13T21:18:05Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "LaTeX Warning: Unused global option(s):",
+    "LaTeX Warning: Label `pullback' multiply defined.",
+    "LaTeX Font Warning: Font shape `OT1/cmr/m/up' undefined",
+    "Overfull \\hbox (14.1227pt too wide) in paragraph at lines 265--278",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Underfull \\vbox (badness 10000) has occurred while \\output is active []",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Overfull \\hbox (62.19273pt too wide) detected at line 461",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Overfull \\hbox (15.58167pt too wide) in paragraph at lines 827--833",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): ",
+    "Package fancyhdr Warning: \\headheight is too small (8.0pt): "
+   ],
+   "warnings_count": 76,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01338",
+   "archive_sha256": "75b1013d9ccf8ebfd5e4d8f5a10469fc8c139d6f6165a74c62d135b3d6c14630",
+   "archive_bytes": 49027,
+   "expanded_bytes": 181734,
+   "filetree_sha256": "812ea65e10d4b8dab4ae16d76bd6845f892ba9568462d22a5bcfbfe683529df4",
+   "main_sha256": "84f3a783d9a1f33a2d2d066a0f32e995873c24bf8b7a8756bb9de3efc60d9638",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.01492",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": "pdflatex",
+   "reason": "missing_package",
+   "error_excerpt": "jects.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepathprocessing.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcorearrows.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreshade.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreimage.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcoreexternal.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcorelayers.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcoretransparency.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcorepatterns.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/basiclayer/pgfcorerdf.code.tex))) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/modules/pgfmoduleshapes.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/modules/pgfmoduleplot.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-0-65.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/compatibility/pgfcomp-version-1-18.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/utilities/pgffor.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/utilities/pgfkeys.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/utilities/pgfkeys.code.tex)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/pgf/math/pgfmath.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/math/pgfmath.code.tex)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/utilities/pgffor.code.tex)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/libraries/pgflibraryplothandlers.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/modules/pgfmodulematrix.code.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pgf/frontendlayer/tikz/libraries/tikzlibrarytopaths.code.tex))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def (/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty)))\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./final.tex:29: Emergency stop.\n<read *> \n         \nl.29 ^^M\n        \n./final.tex:29:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on final.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "69892bb08ae3199a08a051025fc5818dd3b37a325f5a47d038859cec3c6fed17"
+   },
+   "error_first_line": "! LaTeX Error: File `dsfont.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01492",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01492/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "final.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01492/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01492/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:18:06Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./final.tex:29: Emergency stop.\nl.29 ^^M\n./final.tex:29:  ==> Fatal error occurred, no output PDF file produced!\nsty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.Ti",
+     "duration_seconds": 0.264589,
+     "finished_utc": "2026-11-13T21:18:06Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.01535",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "87a30728781094641bf3cc9d4132057d7cdce55c5cdb476f0308a0e0d944dd9a"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 44,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/work/main.pdf",
+   "pdf_bytes": 464061,
+   "pdf_sha256": "eced22bfcb08758af3af9e657c9023f97893c12f76762d649563bd688f1b8249",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 12549,
+     "sha256": "3c105c8f6d7b3d53e493c21bda7e9c4d13054ea3c9c75fd9331bb2731c3768b1",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-3/main.aux"
+    },
+    "main.toc": {
+     "bytes": 2400,
+     "sha256": "a5d010d87a5a8d3da8be0837e0c554c167862d2a20e122a0ae75623af0fa9765",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-3/main.toc"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "3c105c8f6d7b3d53e493c21bda7e9c4d13054ea3c9c75fd9331bb2731c3768b1",
+    "main.toc": "a5d010d87a5a8d3da8be0837e0c554c167862d2a20e122a0ae75623af0fa9765"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 12546,
+       "sha256": "0c9a2384157c6ee3424ad21b9c86536fa524ca1d10e9de4bf163370a12331e85",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-1/main.aux"
+      },
+      "main.toc": {
+       "bytes": 2400,
+       "sha256": "5d75248b24080509f351b566c821c35f33d34eafabd7de383ae977714359eca5",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-1/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/work/engine-pass-1.txt",
+      "bytes": 29457,
+      "sha256": "84c3b6e7082e460a29b638f0bca028bc0c8fef233a4d91a55b7bfe2ae203ba3a"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.465516,
+      "started_utc": "2026-11-13T21:18:06Z",
+      "finished_utc": "2026-11-13T21:18:06Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 12549,
+       "sha256": "3c105c8f6d7b3d53e493c21bda7e9c4d13054ea3c9c75fd9331bb2731c3768b1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-2/main.aux"
+      },
+      "main.toc": {
+       "bytes": 2400,
+       "sha256": "a5d010d87a5a8d3da8be0837e0c554c167862d2a20e122a0ae75623af0fa9765",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-2/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/work/engine-pass-2.txt",
+      "bytes": 10252,
+      "sha256": "50fe8d4a347d2e8a9049b08d4a1890c675f44bffe744b5029eb731281fcd14f2"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.415245,
+      "started_utc": "2026-11-13T21:18:06Z",
+      "finished_utc": "2026-11-13T21:18:07Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 12549,
+       "sha256": "3c105c8f6d7b3d53e493c21bda7e9c4d13054ea3c9c75fd9331bb2731c3768b1",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-3/main.aux"
+      },
+      "main.toc": {
+       "bytes": 2400,
+       "sha256": "a5d010d87a5a8d3da8be0837e0c554c167862d2a20e122a0ae75623af0fa9765",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/aux/pass-3/main.toc"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": true
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/work/engine-pass-3.txt",
+      "bytes": 10170,
+      "sha256": "33f5aff644ce78298572edf228539e8abcdf76228f9975831aa434eaa62b7688"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.41475,
+      "started_utc": "2026-11-13T21:18:07Z",
+      "finished_utc": "2026-11-13T21:18:07Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "LaTeX Warning: You have requested package `xypic',",
+    "Xy-pic Warning: `\\stop' redefined.",
+    "Package amsthm Warning: Unknown theoremstyle `Theorem' on input line 341.",
+    "Package amsthm Warning: Unknown theoremstyle `Theorem' on input line 344.",
+    "Package amsthm Warning: Unknown theoremstyle `Theorem' on input line 357.",
+    "Package amsthm Warning: Unknown theoremstyle `Theorem' on input line 364.",
+    "Package amsthm Warning: Unknown theoremstyle `Plain' on input line 371.",
+    "Package amsthm Warning: Unknown theoremstyle `Definition' on input line 383.",
+    "Overfull \\hbox (1.88445pt too wide) in paragraph at lines 1329--1330",
+    "Overfull \\hbox (2.83858pt too wide) in paragraph at lines 1727--1738",
+    "Overfull \\hbox (6.89005pt too wide) in paragraph at lines 2947--2949",
+    "Overfull \\hbox (1.60155pt too wide) in paragraph at lines 3057--3058"
+   ],
+   "warnings_count": 12,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01535",
+   "archive_sha256": "9813a8efb2e1271d1cde55de2724c116771243dd1f2d69b750abf0d3bc0b564d",
+   "archive_bytes": 41158,
+   "expanded_bytes": 157264,
+   "filetree_sha256": "87a30728781094641bf3cc9d4132057d7cdce55c5cdb476f0308a0e0d944dd9a",
+   "main_sha256": "5203b4e7bd2c0b2784b8c832583bee6cbbb9bec813a50563f9a2f896704f04c0",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.01688",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "missing_package",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./main.tex:5: Emergency stop.\nl.5 \\usepackage\n./main.tex:5:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tensor/tensor.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:5: Emergency stop.\n<read *> \n         \nl.5 \\usepackage\n               [foot]{amsaddr}^^M\n./main.tex:5:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n\n--- log tail ---\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/inputenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tensor/tensor.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:5: Emergency stop.\n<read *> \n         \nl.5 \\usepackage\n               [foot]{amsaddr}^^M\n./main.tex:5:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "1f51311f56483dc9f0f03e8d9c9d93e2d0ad98bce7605cdb416f4d88cf317081"
+   },
+   "error_first_line": "! LaTeX Error: File `dsfont.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01688",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01688/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "main.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01688/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01688/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:18:07Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./main.tex:5: Emergency stop.\nl.5 \\usepackage\n./main.tex:5:  ==> Fatal error occurred, no output PDF file produced!\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls\nDocument Class: amsart 2020/05/29 v2.20.6\n(/home/philip/.",
+     "duration_seconds": 0.114462,
+     "finished_utc": "2026-11-13T21:18:07Z"
+    }
+   ]
+  },
+  {
+   "id": "arxiv-2401.01700",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "d68cb0b59872d81bc4a9536f68487f2b3b59b9ca3e60056f2e81638f8f98d2cb"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 28,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/main.pdf",
+   "pdf_bytes": 592550,
+   "pdf_sha256": "60f69ff7c13dbeee35c869ddb870dce80e7246d80a9cc87df376b56b4b36e0c8",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 11492,
+     "sha256": "52d9393b803688ce6a9375eb1ad1d0259362d841a0659cf72dd404b753a4506c",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-2/main.aux"
+    },
+    "main.out": {
+     "bytes": 9410,
+     "sha256": "434dac714e5c09fa6a1dadb3fc74d6d6b52faced6c22d357050ea4af097a203b",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-2/main.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "52d9393b803688ce6a9375eb1ad1d0259362d841a0659cf72dd404b753a4506c",
+    "main.out": "434dac714e5c09fa6a1dadb3fc74d6d6b52faced6c22d357050ea4af097a203b"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 11492,
+       "sha256": "52d9393b803688ce6a9375eb1ad1d0259362d841a0659cf72dd404b753a4506c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 9410,
+       "sha256": "434dac714e5c09fa6a1dadb3fc74d6d6b52faced6c22d357050ea4af097a203b",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-1/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/engine-pass-1.txt",
+      "bytes": 22569,
+      "sha256": "fae6e95a6122d933a742a31a5a39ddad51b21e899b22f394832a3fc6244da5c9"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.766043,
+      "started_utc": "2026-11-13T21:18:07Z",
+      "finished_utc": "2026-11-13T21:18:08Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 11492,
+       "sha256": "52d9393b803688ce6a9375eb1ad1d0259362d841a0659cf72dd404b753a4506c",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 9410,
+       "sha256": "434dac714e5c09fa6a1dadb3fc74d6d6b52faced6c22d357050ea4af097a203b",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/aux/pass-2/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/engine-pass-2.txt",
+      "bytes": 16944,
+      "sha256": "10b5aff2329616a02e97d6868ec6cb76edbf5bc2c2576ed4953d2bde85ba3060"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.715675,
+      "started_utc": "2026-11-13T21:18:08Z",
+      "finished_utc": "2026-11-13T21:18:09Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "Package epstopdf Warning: Shell escape feature is not enabled."
+   ],
+   "warnings_count": 1,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700",
+   "archive_sha256": "0d742eccfd344fbb098bb0b51837a4d59db5f49fc99c395fb244f3bb63bbd223",
+   "archive_bytes": 28522,
+   "expanded_bytes": 111790,
+   "filetree_sha256": "d68cb0b59872d81bc4a9536f68487f2b3b59b9ca3e60056f2e81638f8f98d2cb",
+   "main_sha256": "f94c9f3c10b07ef02dc2f2c6ef4416c815c50b5eca8b9168103ae00e3e8f490d",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.02003",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "868a65e6629270e452c12a17e5e81cb9737c4045bf677bf47613ea32884d6cc3"
+   },
+   "passes": 2,
+   "converged": true,
+   "pages": 90,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/work/main.pdf",
+   "pdf_bytes": 880574,
+   "pdf_sha256": "feecf6516997f26b25474d0a06e642134a01da142465caa8a49f9bae4b550f4e",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 50437,
+     "sha256": "59b09ae0009491fb2200df2ff38304c780ef7a377c2a485234022c8a760d6507",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/aux/pass-2/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "59b09ae0009491fb2200df2ff38304c780ef7a377c2a485234022c8a760d6507"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 50437,
+       "sha256": "59b09ae0009491fb2200df2ff38304c780ef7a377c2a485234022c8a760d6507",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/work/engine-pass-1.txt",
+      "bytes": 84242,
+      "sha256": "05b9fe39aeea90019808f461306ae0b8e9c1aa0888cd022e9cf3a1dd52526d25"
+     },
+     "engine_timing": {
+      "duration_seconds": 1.466813,
+      "started_utc": "2026-11-13T21:18:09Z",
+      "finished_utc": "2026-11-13T21:18:11Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 50437,
+       "sha256": "59b09ae0009491fb2200df2ff38304c780ef7a377c2a485234022c8a760d6507",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/work/engine-pass-2.txt",
+      "bytes": 27240,
+      "sha256": "899042535a16ae07002352cb3a54953e7d2368abcb42b94d45ffd526aae7cc03"
+     },
+     "engine_timing": {
+      "duration_seconds": 1.417622,
+      "started_utc": "2026-11-13T21:18:11Z",
+      "finished_utc": "2026-11-13T21:18:12Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {}
+   },
+   "warnings": [
+    "LaTeX Warning: Label `intbyparts34' multiply defined.",
+    "LaTeX Warning: Label `eq:null.Bianchi2' multiply defined.",
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 317--318",
+    "LaTeX Warning: `h' float specifier changed to `ht'.",
+    "Overfull \\hbox (7.00664pt too wide) in paragraph at lines 547--548",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 783--785",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 787--789",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 794--796",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 798--801",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 806--808",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 815--817",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 826--827",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 854--856",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 869--871",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 892--894",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 919--921",
+    "Overfull \\hbox (1.22916pt too wide) in paragraph at lines 961--962",
+    "Overfull \\hbox (30.85898pt too wide) in paragraph at lines 964--965",
+    "Underfull \\hbox (badness 10000) in paragraph at lines 968--969"
+   ],
+   "warnings_count": 90,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003/work/engine-pass-2.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02003",
+   "archive_sha256": "e06e9f247257e8dfcdc4c30840ee7fe63dd7a8320c3e2487c8ed9d67db3280ce",
+   "archive_bytes": 80026,
+   "expanded_bytes": 346965,
+   "filetree_sha256": "868a65e6629270e452c12a17e5e81cb9737c4045bf677bf47613ea32884d6cc3",
+   "main_sha256": "38c7cb1da247c255145489e0f3d55c43e1aa5ba77980be303b9d7d35086715cc",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.02010",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "026053404d290d5b094eb37baa60ac6e4e1a1f9055ea03780d01b69c3047e41a"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 27,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/main.pdf",
+   "pdf_bytes": 389941,
+   "pdf_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 9160,
+     "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/aux/pass-3/main.aux"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 9160,
+       "sha256": "905ec28549b91473e97c4d6de2e4d1a20a9d22512f823b013a96b50f89be1767",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/aux/pass-1/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/engine-pass-1.txt",
+      "bytes": 29973,
+      "sha256": "d06ec2d60f288b404f10deba4be4481f88376f7eadb8b4f58488b876cfb670e4"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364642,
+      "started_utc": "2026-11-13T21:18:12Z",
+      "finished_utc": "2026-11-13T21:18:13Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 9160,
+       "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/aux/pass-2/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/engine-pass-2.txt",
+      "bytes": 10571,
+      "sha256": "8b69562fd72d55510f1e6b81ba9be08b7f657aca1119cb181896df1585575ce8"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.364812,
+      "started_utc": "2026-11-13T21:18:13Z",
+      "finished_utc": "2026-11-13T21:18:13Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 9160,
+       "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/aux/pass-3/main.aux"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": false,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/engine-pass-3.txt",
+      "bytes": 10489,
+      "sha256": "fb5a0b446c80897bd63867327f7cbf14b4b689a80f97ff0fe5d1c62b85d4d628"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.365335,
+      "started_utc": "2026-11-13T21:18:13Z",
+      "finished_utc": "2026-11-13T21:18:13Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "Overfull \\hbox (5.06416pt too wide) in paragraph at lines 381--384",
+    "Overfull \\hbox (6.28998pt too wide) in paragraph at lines 502--505",
+    "Package amsmath Warning: Foreign command \\atop;",
+    "Overfull \\hbox (6.75877pt too wide) in paragraph at lines 732--733",
+    "Overfull \\hbox (4.12466pt too wide) detected at line 762",
+    "Package amsmath Warning: Foreign command \\atopwithdelims;",
+    "Overfull \\hbox (33.76468pt too wide) in paragraph at lines 1086--1088",
+    "Overfull \\hbox (10.8071pt too wide) detected at line 1110",
+    "Overfull \\hbox (1.35953pt too wide) in paragraph at lines 1141--1143",
+    "Underfull \\vbox (badness 2318) has occurred while \\output is active []",
+    "Overfull \\hbox (4.6394pt too wide) in paragraph at lines 1380--1382",
+    "Overfull \\hbox (52.59984pt too wide) detected at line 1386"
+   ],
+   "warnings_count": 12,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010",
+   "archive_sha256": "44c0a505f8853ee1c6dc91778ad490d5dbbc825abfceb2dedf68dcf9ecde7dea",
+   "archive_bytes": 28414,
+   "expanded_bytes": 101568,
+   "filetree_sha256": "026053404d290d5b094eb37baa60ac6e4e1a1f9055ea03780d01b69c3047e41a",
+   "main_sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.02060",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_ready",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": null,
+   "error_excerpt": null,
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "cc9cd7b7a1fdbd03bf1b7a398271ccc0cad27feeaa1e4ef7f9fb291f54100bf2"
+   },
+   "passes": 3,
+   "converged": true,
+   "pages": 53,
+   "pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/work/main.pdf",
+   "pdf_bytes": 518336,
+   "pdf_sha256": "2ebc4dd2f859e426bfd24da6c56f2f4a1e351b116d992a1f3f2b89c4d88b1ee1",
+   "auxiliary_final": {
+    "main.aux": {
+     "bytes": 23145,
+     "sha256": "f70e4cb61061021e8716950e0ba72867b9798265e874e092049a091774f9e876",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-3/main.aux"
+    },
+    "main.out": {
+     "bytes": 6320,
+     "sha256": "f940af453f82edb67d39850555198ab2e7385ee8fd74646914d7fab180e28d94",
+     "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-3/main.out"
+    }
+   },
+   "auxiliary_sha256": {
+    "main.aux": "f70e4cb61061021e8716950e0ba72867b9798265e874e092049a091774f9e876",
+    "main.out": "f940af453f82edb67d39850555198ab2e7385ee8fd74646914d7fab180e28d94"
+   },
+   "passes_detail": [
+    {
+     "pass": 1,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 23145,
+       "sha256": "1f9f2e260a4d5d53bb812f8de3e1c02cec4d7a0d316f5c4c8237004393229e37",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-1/main.aux"
+      },
+      "main.out": {
+       "bytes": 6315,
+       "sha256": "cc4d987e57cf8c4d2861dda64ddc249a811991e61f70aa37a5ca5515268ba166",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-1/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/work/engine-pass-1.txt",
+      "bytes": 58917,
+      "sha256": "b2b9427055122e635fa1b5655f5e4eeddddab69f7614b8c11c77c7de7a568632"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.665438,
+      "started_utc": "2026-11-13T21:18:14Z",
+      "finished_utc": "2026-11-13T21:18:14Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 2,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 23145,
+       "sha256": "f70e4cb61061021e8716950e0ba72867b9798265e874e092049a091774f9e876",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-2/main.aux"
+      },
+      "main.out": {
+       "bytes": 6320,
+       "sha256": "f940af453f82edb67d39850555198ab2e7385ee8fd74646914d7fab180e28d94",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-2/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/work/engine-pass-2.txt",
+      "bytes": 17161,
+      "sha256": "18a14f366f789fbaa1aa4747aeca1f6e2efbf62e1f89262af882bc1000655235"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.665994,
+      "started_utc": "2026-11-13T21:18:14Z",
+      "finished_utc": "2026-11-13T21:18:15Z",
+      "error": null
+     }
+    },
+    {
+     "pass": 3,
+     "auxiliary": {
+      "main.aux": {
+       "bytes": 23145,
+       "sha256": "f70e4cb61061021e8716950e0ba72867b9798265e874e092049a091774f9e876",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-3/main.aux"
+      },
+      "main.out": {
+       "bytes": 6320,
+       "sha256": "f940af453f82edb67d39850555198ab2e7385ee8fd74646914d7fab180e28d94",
+       "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/aux/pass-3/main.out"
+      }
+     },
+     "auxiliary_suffix_presence": {
+      ".aux": true,
+      ".bcf": false,
+      ".bbl": false,
+      ".idx": false,
+      ".ind": false,
+      ".lof": false,
+      ".lot": false,
+      ".nav": false,
+      ".out": true,
+      ".snm": false,
+      ".toc": false
+     },
+     "engine_log": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/work/engine-pass-3.txt",
+      "bytes": 16979,
+      "sha256": "ddde03b12d052a54241e901fcfd03e6903fc8de37ccd74fbdf0d42185ef47b0f"
+     },
+     "engine_timing": {
+      "duration_seconds": 0.665933,
+      "started_utc": "2026-11-13T21:18:15Z",
+      "finished_utc": "2026-11-13T21:18:16Z",
+      "error": null
+     }
+    }
+   ],
+   "external_commands": [],
+   "external_outputs": {
+    "1": {},
+    "2": {},
+    "3": {}
+   },
+   "warnings": [
+    "LaTeX Warning: Label `E:id-good-sign' multiply defined.",
+    "Package epstopdf Warning: Shell escape feature is not enabled.",
+    "Overfull \\hbox (6.26407pt too wide) in paragraph at lines 232--234",
+    "Overfull \\hbox (6.71158pt too wide) in paragraph at lines 519--522",
+    "Overfull \\hbox (5.73257pt too wide) in paragraph at lines 727--728",
+    "Overfull \\hbox (14.5978pt too wide) detected at line 730",
+    "Overfull \\hbox (1.11392pt too wide) in paragraph at lines 1238--1239",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):",
+    "Overfull \\hbox (27.58846pt too wide) detected at line 1573",
+    "LaTeX Warning: Command \\textquoteright invalid in math mode on input line 1791.",
+    "LaTeX Warning: Command \\textquoteright invalid in math mode on input line 1791.",
+    "Package hyperref Warning: Token not allowed in a PDF string (Unicode):"
+   ],
+   "warnings_count": 34,
+   "reference_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060/work/engine-pass-3.txt",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02060",
+   "archive_sha256": "58b9a51fa536ffba4c71bbdfe12ada5accdc3b2112f5ab8aff18d95586a8c534",
+   "archive_bytes": 51410,
+   "expanded_bytes": 217993,
+   "filetree_sha256": "cc9cd7b7a1fdbd03bf1b7a398271ccc0cad27feeaa1e4ef7f9fb291f54100bf2",
+   "main_sha256": "d10af3f61fa9080768c6896593b5b50b1c453951a13e4b249520999ff186e0b3",
+   "source_owned_bbl": [],
+   "bbl_provenance": "none"
+  },
+  {
+   "id": "arxiv-2401.02087",
+   "suite": "stage7-arxiv",
+   "timeout_seconds": 120.0,
+   "max_passes": 4,
+   "status": "reference_unavailable",
+   "native_status": "not_run",
+   "declared_compiler": null,
+   "reason": "missing_package",
+   "error_excerpt": "Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./main.tex:7: Emergency stop.\nl.7 \\usepackage\n./main.tex:7:  ==> Fatal error occurred, no output PDF file produced!\ngramming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/eucal.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/carlisle/slashed.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/enumerate.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/accents/accents.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/txfonts/txfonts.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:7: Emergency stop.\n<read *> \n         \nl.7 \\usepackage\n               {hyperref}^^M\n./main.tex:7:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n\n--- log tail ---\nThis is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)\nentering extended mode\n(./main.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/eucal.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/carlisle/slashed.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/enumerate.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/accents/accents.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/txfonts/txfonts.sty)\n\n! LaTeX Error: File `dsfont.sty' not found.\n\nType X to quit or <RETURN> to proceed,\nor enter new name. (Default extension: sty)\n\nEnter file name: \n./main.tex:7: Emergency stop.\n<read *> \n         \nl.7 \\usepackage\n               {hyperref}^^M\n./main.tex:7:  ==> Fatal error occurred, no output PDF file produced!\nTranscript written on main.log.\n",
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "3427b7867eab4caaf8b8f55c79562f501dbb587ef2063a5e250cd94f8230d00a"
+   },
+   "error_first_line": "! LaTeX Error: File `dsfont.sty' not found.",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02087",
+   "error_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02087/work/engine-pass-1.txt",
+   "invocations": [
+    {
+     "argv": [
+      "pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "-file-line-error",
+      "-recorder",
+      "-synctex=1",
+      "main.tex"
+     ],
+     "cwd": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02087/work",
+     "log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02087/work/engine-pass-1.txt",
+     "started_utc": "2026-11-13T21:18:16Z",
+     "error": "BuildError: Command exited 1: pdflatex\n! LaTeX Error: File `dsfont.sty' not found.\n./main.tex:7: Emergency stop.\nl.7 \\usepackage\n./main.tex:7:  ==> Fatal error occurred, no output PDF file produced!\ngramming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty) (/home/philip/.Ti",
+     "duration_seconds": 0.114495,
+     "finished_utc": "2026-11-13T21:18:16Z"
+    }
+   ]
+  }
+ ],
+ "counts": {
+  "selected": 30,
+  "downloaded": 29,
+  "archive_pinned": 29,
+  "source_tree_pinned": 27,
+  "declared_pdflatex": 3,
+  "declared_xelatex_or_lualatex": 0,
+  "reference_ready": 19,
+  "reference_unavailable": 11,
+  "excluded_not_pdflatex": 0,
+  "limit_skipped": 0,
+  "not_run": 0,
+  "source_is_pdf_only_not_tex": 2,
+  "ambiguous_main_not_attempted": 1,
+  "reference_compile_attempted": 26,
+  "reference_compile_not_attempted": 4,
+  "unavailable_reasons": {
+   "main_input_not_unique": 1,
+   "missing_package": 6,
+   "source_compile_error": 1,
+   "source_is_pdf_only_not_tex": 2,
+   "source_unavailable_official_src_http_404": 1
+  },
+  "pinned_not_compiled": 0,
+  "native_not_run": 30,
+  "archive_bytes_total": 5581772,
+  "archive_bytes_max": 2172901,
+  "expanded_bytes_total": 9299088,
+  "max_archive_bytes": 20971520,
+  "batch_limit_bytes": 104857600,
+  "max_expanded_batch_bytes": 2147483648,
+  "stage7_metadata_entries": 30,
+  "selected_reused_stage6_metadata": 10,
+  "selected_new_metadata": 20,
+  "original_catalogue_metadata_remaining": 0,
+  "new_catalogue_selected": 30,
+  "existing_reference_ready_before_batch": 89,
+  "new_ready_only": 19,
+  "distinct_reference_ready_after_batch": 108,
+  "reference_ready_total_reaches_100": true,
+  "native_acceptance_claim": false,
+  "hundred_document_engine_acceptance_claim": false,
+  "milestone_parity_claim": false,
+  "ready_pages_total": 510,
+  "ready_passes_total": 47,
+  "ready_external_invocations": 1
+ },
+ "replay": {
+  "case": "arxiv-2302.07105",
+  "match": true,
+  "replayed_utc": "2026-11-13T21:20:28Z",
+  "passes": 2,
+  "tool_count": 0,
+  "pdf_bytes": 204423,
+  "pdf_sha256": "b67466d2bbdd1b1047a0515852c480cbf2dea3e2e2a41f46513e1ae49bf4fc69",
+  "auxiliary_match": true,
+  "auxiliary_presence_match": true,
+  "external_outputs_match": true,
+  "pass_schedule_match": true,
+  "archive_match": true,
+  "source_tree_match": true,
+  "prepared_tree_match": true,
+  "replay_json": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/replay-20261113T212028Z/arxiv-2302.07105/replay.json",
+  "replay_json_sha256": "838e2e65cf4dee7878456b931264ecae3c705a385e521220bbd4f4388c8041c0"
+ }
+}
