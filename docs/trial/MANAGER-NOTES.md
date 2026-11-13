@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:50:16Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:53:17Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,7 +17,7 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek pilot and one focused SolHIGH review; completion wakes,
+One active DeepSeek diagnosis and one focused SolHIGH review; completion wakes,
 no polling. Hpack engineer completed; candidate UNMERGED pending review/union.
 Monday00:55pause remainsverifiedenabled/bound/future.
 - Focused HIGH review of zero-ratio hpack correction d388222 vs0def384,
@@ -25,13 +25,12 @@ Monday00:55pause remainsverifiedenabled/bound/future.
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A14d53df9-d679-4dd9-a695-0d48f6a9d92f
   Review must distinguish final-only aux matches from every-pass proof and
   inspect bibliography installation timing. No GO inferred from paper success.
-- Stage5 native pilot of EXACT11 newly reference-ready cases, launched15:27:42Z,
-  25–35mincap/3mincheckpoint, retained541binary/schema33format/no build.
-  Locked302pages/33passes/5BibTeX outputs; pristine source-only starts,
-  strict public comparer and every-pass ALLaux byte/hash/presence checks:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Aefb635ac-220c-4097-8a3d-e8f75b3e5d37
-  Identifier recovered once from thread metadata after launch output truncation;
-  no duplicate launch or progress polling. Monday00:55 hard stop in brief.
+- Stage5 three gate-only differences diagnosis14493/14505/14425,
+  launched15:54Z,25–35mincap/3mincheckpoint; no production edits/builds,
+  structural inspection first, at most one cheap reduced pair per class.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A55e58c6d-ada9-41bf-93bf-14f4a015f79f
+  Excludes14508 spacing (recheck with reviewed hpack union later). Hard stop
+  Monday00:55 in brief, schedule reverifiedenabled/bound at15:53:17Z.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -243,8 +242,21 @@ at intake. All original100metadata candidates consumed; remainder0 does NOT
 mean100ready. Rawcorpus-stage5-arxiv-2026-11-13/logs/raw-sha256.txt,
 selfexcluded SHA bd18bd90eeabfe5ebde44a797470dd4221bde0985d2bb359103a75eb6f4e782e.
 Report CORPUS-EXPANSION-STAGE5-ARXIV-2026-11-13.md/separatelocks/helper.
-New native11pilot activeabove; no result yet. Need additional distinct real
+Native11pilot complete below. Need additional distinct real
 sources beyond original catalogue to reach100 reference-ready.
+
+Stage5 nativepilot6109fc2 mergedf755b4a. Parentverified996rawhashes and all5
+committed artifacts, no source/engine/harness/manager-file changes in pilot.
+11/11validPDF/cleanexit,302pages33passes,ALL33auxsnapshots equal,0timeouts/
+no-verdict.7/11FULLgate+target+ALLaux,10/11target. Four genuine differences:
+14508p22 TJ/glyphx-0.010895bp(gate+target),14493bullet/mathitalic extraction
+(gateonly),14505table.8destination/linky(gateonly),14425p4Fig3image raster
+(gateonly). Last3diagnosis activeabove;14508 NOT presumed samehpackroot.
+Report CORPUS-STAGE5-NATIVE-PILOT-2026-11-13.md, rawcorpus-stage5-native-
+pilot-2026-11-13/raw-sha256.txt996selfexcluded entries SHA
+4fd0aae53449e6d85cb9ef4cb2f4b4072bb18842c2abb169846c65630a312082.
+Pilot used current541binary252ce05c/format33c68, not pendinghpackcandidate.
+No combined76native/fullparity/performanceclaim. Reference1576hashes unchanged.
 Stage4intaked104d9d merged31a96af, parentverified790rawhashes
 manifestba4534dd7df2f2a139122a939d7346fc7a8844e4aca3bb37656be5149ef0c561;
 20newIDs/20archives,16ready352pages45passes7BibTeX;3unavailable(mainambiguous/
