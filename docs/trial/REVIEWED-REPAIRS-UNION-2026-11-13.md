@@ -3,8 +3,9 @@
 Status: **integration verified; ready for the manager's final trial merge.**  Two
 reviewed/locally corrected features were merged with `--no-ff` into the prepared
 partial-ligature trial checkout.  The final code head is `4f6b3cd`; the later
-manager-notes merge and this report are documentation-only and leave
-`crates/`, `bench/` and the built binary unchanged.  No new engine fix,
+manager-notes merge, the report commit and the latest letterspacing-documentation
+merge are documentation-only and leave `crates/`, `bench/` and the built binary
+unchanged.  No new engine fix,
 relaxation, stub assignment, worktree, subagent, review, PR or sibling push was
 performed.
 
@@ -29,6 +30,10 @@ budget.  `MANAGER-NOTES.md` and the applicable notes were read first.
 - Handoff docs merge: `93f3fc5820e5045c9a5fbad5d4412d56dafad393`, parents
   `4f6b3cd...` and `aaedca0feca171a1d9707c7ec68812a30f3c0373` (current
   manager trial notes, documentation only).
+- Latest trial fetch: docs-only letterspacing commits `12b92af`/`c8edb16`
+  were merged as `fed5e47fa2576995be46248909da2371266da15e`, parents
+  `504d1d5...` and `c8edb16...`; this adds only the letterspacing source
+  contract and probe evidence.  No engineering or source/test change.
 - Both feature merges were clean `--no-ff` merges; no rebase or conflict
   resolution was needed.  The union changes exactly the expected 21 paths and
   no source/test path outside the two tested candidates.
