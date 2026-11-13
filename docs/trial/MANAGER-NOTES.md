@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:55:59Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T16:08:57Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,9 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active DeepSeek tasks (diagnosis and reviewed-source union); completion
-wakes/no polling. No active reviews. Hpack source GO, acceptance protocol not GO.
+One active DeepSeek diagnosis; completion wakes/no polling. No active reviews.
+Reviewed hpack union complete and merged with corrected acceptance evidence.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Reviewed hpackd388222 union withcurrent09b938f/main8aff613, launched15:58Z,
-  30–40mincap/3mincheckpoint. Preserve nodes.rs candidate/mathmode.rs main;
-  oneactualfullsuite (expected542, measure), format33unchanged, fourcases
-  14140/13962/14508/14162 using EXACTreferenceafter-pass externaltiming and
-  everypassALLauxbyte/hash/presence proof; no seededgeneratedbbl beforepass1.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f1dd90f-007f-49a9-a786-26b6b6ef40b9
-  Monday00:55hardstop, schedule enabled/bound/nextRunAt reverified beforelaunch.
 - Stage5 three gate-only differences diagnosis14493/14505/14425,
   launched15:54Z,25–35mincap/3mincheckpoint; no production edits/builds,
   structural inspection first, at most one cheap reduced pair per class.
@@ -37,6 +30,18 @@ DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
 ## Current merged engine / retained artifacts
+
+Trialb121af8 merges exactverified735b788/tested586e3a4: schema33,
+full542passed0failed21ignored (541+reviewedhpackunit), Python unchanged.
+Parent verified328rawhashes/6committedmanifestentries/binaryformat/suite22
+groups and ENTIREstagedengine/test/bench/vendor/Cargo tree byteidentical to
+testedunion, managernotes/PLANpreserved. No extra suite/review needed.
+Corrected14140/13962/14508/14162 all4gate+target+ALL11passaux exact,126pages,
+0errors. Independentparent bytecomparison35presentfilepairs, all121suffix
+presence checks retained.14140 pass1NOgeneratedbbl/50pages/aux63728922...;
+lockedbbl installedAFTERpass1, fixingreviewE1. Oldbadruns explicitlyhistorical.
+Report HPACK-CURRENT-ENGINE-UNION-2026-11-13.md/raw /var/tmp/hpack-union-2026-11-13/.
+Raw328selfexcluded SHA c4a16f5596a1325911769cd2e5b57f8a6f858cc33efaa17af49e4afa6cbb35c3.
 
 Trial4ed9679 mergesexactreviewed8aff613 onruntimeb7a3036: schema33,
 full541passed0failed21ignored (540+predisplaysizeunit), priorPython69pass1skip.
@@ -58,6 +63,9 @@ Tuftehandout5p/book42p/1446830p ALLgate+target+9/9EVERYaux snapshotspass,
 77pages/0errors. Font6ignoredRED retained; no whole49/fullparityclaim.
 Strictcomparer e7ab953 unchanged500000/depth/allvalues; no gateweakening.
 Currentbinary(DONOToverwrite):
+/home/philip/.t3/worktrees/latex-rs/t3-9386e1db/target/debug/lrs-vm
+SHA8d571c2b2e85f9439883a5347a7e3c5919a89f6dcd3d60c21368a963f83ffea3.
+Retained541binary:
 /home/philip/.t3/worktrees/latex-rs/t3-c82afa97/target/debug/lrs-vm
 SHA252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18.
 Retained540binary t3-4570e39a/target/debug/lrs-vm
@@ -189,7 +197,7 @@ rawstage4-14162-recheck-2026-11-13/117selfexcludedfiles manifest
 160f03c9900e86183bb3184f7d63de466571cd6cd5d35d4567bfd686bfde7e8a.
 No otherpaper/corpus/performanceclaim. Sourcecountermeasurenotycalibration.
 
-## Horizontal14140 source GO, corrected union acceptance underway
+## Horizontal14140 source GO and corrected union acceptance merged
 
 HIGH14d53df9 COMPLETEGO forSOURCEONLYd388222:
 /var/tmp/review-d388222/REVIEW.md. Newunit+5suppliedrepros+13freshcontrols
@@ -200,8 +208,8 @@ referenceBibTeX AFTERpass1. Refpass1NoMain.bbl/50pages vsnative52; aux/out/toc
 actuallydifferpass1 andsomepass2; final files match. For13962 legitimate
 source-ownedbbl preexists but intermediateproofmissing. This is runprotocol
 error, no productiondefect; do NOT count suppliedruns asfullpaperacceptance.
-Currentuniontaskabove must correcttiming andcaptureALLauxeachlockedpass,
-preservebad-runhistory/addqualification andchecknew14508withoutassumingroot.
+Union735b788/tested586e3a4 mergedb121af8 CLOSED thisprotocolgap: corrected
+timing andALLauxeachlockedpass, bad-runhistorypreserved, new14508passes too.
 
 Engineer8f7bfc24 COMPLETEd388222100ffa2838ac520b3355b3a1654ba93c0 on
 origin/t3/diagnose-horizontal-spacing, base0def384 (540 source, before8aff613).
@@ -216,8 +224,8 @@ gate+target PASS PDF1830ab9a.... Finalaux matches; all-pass reference proof
 not yet established by manager. Do not claim full acceptance on that basis.
 Parent verified7evidence manifest entries and fixedbinary72514fc0a676c81a6e75f0b4ee2c171d0c210bcb18cd3ef35aee1597b50a3fdd.
 Report HPACK-EXPAND-RATIO-2026-11-13.md, evidence hpack-expand-ratio-evidence-
-2026-11-13/. Candidate UNMERGED after sourceGO, pending coherent union with
-current pre_display_size arm/full actual suite count and affected paper proof.
+2026-11-13/. Source now mergedvia coherent542union with pre_display_size arm
+and corrected affectedpaperproof above. Olderfinal-only results superseded.
 No writer/TFM/protrusion/tolerance/golden change; font6 deferred gap untouched.
 
 Initiale0f61344 COMPLETEdocsc6ce00f merged0def384. Current540baseline52pPDF
@@ -226,12 +234,13 @@ UNCHANGED; fourp25glyphs dx-0.010925bp/rasterexact. Diagnostic savepos TRUE
 wordpositions43–49spleft, interwordspaces3spnarrower; glyphadvances/fontdimens/
 skips/BaseWidthsidentical. ONLYprotrusionON+expansionONdiffers, eitherOFF
 matches. Tm1/ratio0; printedTJquantumcrossing magnifies tinylinesettingdrift.
-Sourcehpackorder/marginkern/gluesetrootNOTPROVED. Report
+Historicaldiagnosis had not provedhpackroot; reviewedzero-ratioreturnabove
+now does. Report
 DIAG-14140-P25-GLYPH-ORIGINS-2026-11-13.md. Parentverified24externaldiaghashes
 manifest6c29333c259cd8249e9c5cd0326a254bf779fef3f298532726d973e1dcbb0410;
 rawdiag-14140-p25-2026-11-13/ isinstrumented/variant NOTacceptance. Oldaux
-statusquotednotremeasured. Newengineeraboveownsdecisivesourcecomparison.
-13962sameSYMPTOMclassonly, notclaimedsharedroot, current540notmeasuredyet.
+statusquotednotremeasured in thatoldreport. Corrected542union nowaccepts
+14140/13962/14508; no broadcorpusclaim.
 
 ## Stage4 native pilot complete (on retained538, beforeTJmerge)
 

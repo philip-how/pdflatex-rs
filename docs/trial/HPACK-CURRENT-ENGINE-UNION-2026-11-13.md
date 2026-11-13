@@ -80,7 +80,8 @@ case and were never recompiled.
 
 Totals: **11/11 passes, 126/126 final pages, 4/4 valid PDFs, 0 TeX errors**.
 Strict comparer unchanged (`dpi=144`, position tolerance
-`0.001000001 bp`, resource/font/link/metadata checks; depth budget 500000).
+`0.001000001 bp`, resource/font/link/metadata checks; 500000-node inspection
+budget and existing depth guard).
 Each case reports 0 differing pages, 0 target-page differences and 0 document
 issues. PDFs remain not byte-equal (first different byte 10), so no byte-parity
 claim is made.
@@ -94,10 +95,10 @@ claim is made.
 
 For every pass, all **11** locked auxiliary suffixes (`.aux .toc .lof .lot .out
 .bbl .idx .ind .bcf .nav .snm`) were recorded with presence, byte length and
-SHA-256 on both sides. `aux-proof.tsv` has 121/121 suffix rows (11 passes × 11
-suffixes) with matching presence and equal bytes/hashes; `pass-proof.tsv`
-records the per-pass page count and exact presence vector. There are no
-missing, extra or changed files.
+SHA-256 on both sides. `pass-proof.tsv` records all 121 suffix-presence checks
+(11 passes × 11 suffixes), alongside each pass's page count. `aux-proof.tsv`
+records the 35 present-file pairs, all with equal bytes and hashes. There are
+no missing, extra or changed files.
 
 ### 14140 — the corrected external-output timing (closes review finding E1)
 
