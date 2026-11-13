@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T05:39:08Z**: paid window open.
+Actual UTC checked **2026-11-13T05:44:49Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -25,16 +25,20 @@ worker shorthand. Bothtestedtrees equal mergedsource, no repeatneeded.
 Review /home/philip/resource-review-e7ab953/REVIEW.md: independentpackaging,
 identity/cycle/strictnegativecases pass; realreference271688nodes, p4=97321.
 500000nodebudget/depth/Do/allcheckedvalues unchanged, no semanticexemptions.
-Actualreference-self+oldpilot+currentmain80page publicgate/targetpass. Current
-3passFINALaux/out match only; missingpass1/pass2 snapshots still prevent
-claimingcurrentEVERYPASSauxacceptance. Oldpilot3/3aux is separate proof.
-Merged06310e8. Active paid TINYverification5min, stop05:48/hardstop05:55:
-node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A2558bd91-8638-45d1-a701-b2a90a20f819
-Current80page3passfreshsource(auxnotseeded) snapshots vslockedreferenceeach
-pass; no Rustbuild/reference rerun/othercase. ComparefinalPDFhash to reviewed
-c18f53c... orpubliccomparerifneeded. Do notclaimEVERYPASSuntilcompletion.
-Launch05:40:14 after verified05:55pause. Cancelatpauseifstillactive, preserve
-partialtruthfully; no newpaidcheckpoint. 05:55 pause retained.
+Actualreference-self+oldpilot+currentmain80page publicgate/targetpass.
+Auxverification2558bd91 COMPLETED9b3300e (docsmergedbelow). Fresh unseeded
+currentengine3passrun captures .aux/.out eachpass, all3/3lockedreferencehashes
+match includingdifferentpass1values, noextra/missingsuffix. Exits0allpasses,
+PDF80pages/hashc18f53c... exactlyreviewedstrictpair. Parentverified27rawhashes
+andfinalPDFhash; reportCORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md. Thiscloses
+current80page gate+target+EVERYPASSaux evidence, notfull12/current33corpus.
+No engine/harness/format source changes fromthisdocmerge, no testsrepeated.
+No active paid/free children now; all work committed/pushed. Do notlaunch
+morepaidwork before05:55 pause. Atpause enumerate/cancel ifunexpectedactive,
+preserveWIPwithoutpaidagent, schedule10:00resume; nextpauseMonday16T00:55Z.
+After10:00, consume anyuserligaturedecision; ifstillpending continueindependent
+real-corpus expansion toward100 (33reference-ready, not33acceptance), no
+scopeapprovalfromsilence and no duplicatependingreview/verification.
 Ligature1acef17 user decision remains pending and feature heldunmerged.
 
 
