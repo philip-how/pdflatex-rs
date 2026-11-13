@@ -100,6 +100,12 @@ def stable(value: dict) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+def source_runtime_key(proof: dict) -> dict:
+    # A docs-only commit may advance HEAD during the campaign; only the
+    # source-relevant diff proof and pinned engine identities are invariants.
+    return {key: value for key, value in proof.items() if key != "trial_head"}
+
+
 def aux_files(tree: Path) -> dict[str, bytes]:
     return {p.relative_to(tree).as_posix(): p.read_bytes()
             for p in sorted(tree.rglob("*"))
@@ -871,8 +877,11 @@ def run_case(case: dict, output: Path, timeout: float) -> dict:
             result["engine_error"] = f"{type(exc).__name__}: {exc}"[-2000:]
         try:
             result["source_runtime_after"] = source_runtime_proof()
-            result["source_runtime_unchanged"] = (stable(result["source_runtime_after"])
-                                                  == stable(source_before))
+            result["trial_head_before"] = source_before["trial_head"]
+            result["trial_head_after"] = result["source_runtime_after"]["trial_head"]
+            result["source_runtime_unchanged"] = (
+                stable(source_runtime_key(result["source_runtime_after"]))
+                == stable(source_runtime_key(source_before)))
             if not result["source_runtime_unchanged"]:
                 result["status"] = "source_runtime_changed"
         except Exception as exc:
