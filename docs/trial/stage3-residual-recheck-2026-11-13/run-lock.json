@@ -1,0 +1,488 @@
+{
+ "schema_version": 1,
+ "created_utc": "2026-11-13T11:41:50Z",
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm",
+  "binary_sha256": "72db51f270d17230ba5c49340f0ca964f05a096005902eb68cc24c14def12027",
+  "binary_bytes": 63537768,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "format_bytes": 11326128,
+  "format_magic": "LRSFMT01",
+  "format_schema": 32,
+  "engine_argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "candidate_label": "vm",
+  "candidate_adapter": "texbench.runner.resolve_candidate",
+  "reference_argv": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "shell_policy": "explicit -no-shell-escape on both reference and candidate; candidate ran no external tools and has no shell/subprocess fallback",
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "trial_head": "76a9802c9d20b61a46e88086c72116b4b8a4ce0a",
+  "tested_source": "4f6b3cd3a1ce3473aff7fedefba2d682108f169d",
+  "verified_feature": "ee3771a",
+  "engine_merge": "960338a",
+  "engine_tree_sha256": "af0219c90a135a9ebac05c73c8e5747c755b3b8ea977cc79fbbe05f07fcf288e",
+  "engine_tree_entries": 154,
+  "engine_tree_checked_before_each_case": true,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "source_runtime": {
+  "trial_head": "76a9802c9d20b61a46e88086c72116b4b8a4ce0a",
+  "tested_source": "4f6b3cd3a1ce3473aff7fedefba2d682108f169d",
+  "engine_tree_sha256": "af0219c90a135a9ebac05c73c8e5747c755b3b8ea977cc79fbbe05f07fcf288e",
+  "diff_paths": [],
+  "proof": "git diff 4f6b3cd3a1ce3473aff7fedefba2d682108f169d..HEAD -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty"
+ },
+ "preflight": {
+  "selected_ids": [
+   "arxiv-2611.14492",
+   "arxiv-2611.14468",
+   "arxiv-2611.14511",
+   "arxiv-2611.14514",
+   "arxiv-2611.14140"
+  ],
+  "counts": {
+   "selected": 5,
+   "ready_passes": 18,
+   "ready_pages": 196,
+   "reference_bibtex_runs": 5
+  },
+  "reference_bibtex_detail": [
+   {
+    "id": "arxiv-2611.14492",
+    "argv": [
+     "bibtex",
+     "main"
+    ],
+    "pass": 1
+   },
+   {
+    "id": "arxiv-2611.14468",
+    "argv": [
+     "bibtex",
+     "BIPs_for_SIS-arXiv-v3-4"
+    ],
+    "pass": 1
+   },
+   {
+    "id": "arxiv-2611.14511",
+    "argv": [
+     "bibtex",
+     "main"
+    ],
+    "pass": 1
+   },
+   {
+    "id": "arxiv-2611.14514",
+    "argv": [
+     "bibtex",
+     "main"
+    ],
+    "pass": 1
+   },
+   {
+    "id": "arxiv-2611.14140",
+    "argv": [
+     "bibtex",
+     "Main"
+    ],
+    "pass": 1
+   }
+  ],
+  "reference_external_install_passes": {
+   "arxiv-2611.14492": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "arxiv-2611.14468": [
+    1,
+    2,
+    3
+   ],
+   "arxiv-2611.14511": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "arxiv-2611.14514": [
+    1,
+    2,
+    3
+   ],
+   "arxiv-2611.14140": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "reference_aux_snapshot_counts": {
+   "arxiv-2611.14492": 4,
+   "arxiv-2611.14468": 3,
+   "arxiv-2611.14511": 4,
+   "arxiv-2611.14514": 3,
+   "arxiv-2611.14140": 4
+  }
+ },
+ "reference_manifest_before": {
+  "files": 1251,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "manifest_sha256": "b6445cdb520eeda07fb95fa0d369ce93f23941db8fcdd9963c854e35951ef20f",
+  "passed": true
+ },
+ "old_pilot_evidence_before": {
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/run-lock.json": "4d4122ed8665c3a3475316906c81d1afc8c0f55652c682ac107eabd3f1b4e7f4",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/results.json": "044376528abd6290db571d53a98e02306aebadadb494248f3727dfeba1a50420",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/raw-sha256.txt": "a626b7b095654f749356dc6868091bcab1d82c08649687cbcbcf69241ddac637"
+ },
+ "selected": [
+  {
+   "id": "arxiv-2611.14492",
+   "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/sources/arxiv-2611.14492",
+   "main": "main.tex",
+   "class": "article",
+   "source_tree_sha256": "4aa72e133105cf89e2a5bb19b496362156e1f1c311dfed0ca1ce0af7d77750fe",
+   "prepared_tree_sha256": "4aa72e133105cf89e2a5bb19b496362156e1f1c311dfed0ca1ce0af7d77750fe",
+   "archive": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/downloads/arxiv-2611.14492.source",
+   "archive_sha256": "ebf22ea08fa247990cd573017bed6f8e28581651bb6f4471f13a4d5c31101d01",
+   "archive_bytes": 557124,
+   "reference_prepared": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14492/prepared",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14492/work",
+   "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14492/work/main.pdf",
+   "reference_pdf_sha256": "c6e8869f6c28402ced8254bb7b2d2351796cf9c107492d8b29815b4f8a9c44ab",
+   "reference_pdf_bytes": 1036446,
+   "passes": 4,
+   "reference_pages": 27,
+   "reference_warnings_count": 1
+  },
+  {
+   "id": "arxiv-2611.14468",
+   "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/sources/arxiv-2611.14468",
+   "main": "BIPs_for_SIS-arXiv-v3-4.tex",
+   "class": "siamart251216",
+   "source_tree_sha256": "3c16a685b4b976016e86ab7b6bcd287f24010a042862680f4691475d6aa85c1a",
+   "prepared_tree_sha256": "3c16a685b4b976016e86ab7b6bcd287f24010a042862680f4691475d6aa85c1a",
+   "archive": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/downloads/arxiv-2611.14468.source",
+   "archive_sha256": "0103f3f1aea475faf220201f1190d80d91054eb96b0a5170d075f593dee414fd",
+   "archive_bytes": 89999,
+   "reference_prepared": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14468/prepared",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14468/work",
+   "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14468/work/BIPs_for_SIS-arXiv-v3-4.pdf",
+   "reference_pdf_sha256": "61a810efe71253b7e7bf13e85dd9e67024a47b450df79662f63fd0c3b2081c3b",
+   "reference_pdf_bytes": 520595,
+   "passes": 3,
+   "reference_pages": 30,
+   "reference_warnings_count": 1
+  },
+  {
+   "id": "arxiv-2611.14511",
+   "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/sources/arxiv-2611.14511",
+   "main": "main.tex",
+   "class": "article",
+   "source_tree_sha256": "347df505ce93d158f6f283131058a10d88e12a601eac318d3614261c259fc2cb",
+   "prepared_tree_sha256": "347df505ce93d158f6f283131058a10d88e12a601eac318d3614261c259fc2cb",
+   "archive": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/downloads/arxiv-2611.14511.source",
+   "archive_sha256": "4c373ddb96a9a369ed9c51fcbb0454f39220664f0acbe84930abfc1b38bbbe3a",
+   "archive_bytes": 6051043,
+   "reference_prepared": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14511/prepared",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14511/work",
+   "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14511/work/main.pdf",
+   "reference_pdf_sha256": "a9ed7f0bab0cce80a56db4cb4083279715b16ab4d5486dbe8281179ad5e3da0f",
+   "reference_pdf_bytes": 6537910,
+   "passes": 4,
+   "reference_pages": 32,
+   "reference_warnings_count": 24
+  },
+  {
+   "id": "arxiv-2611.14514",
+   "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/sources/arxiv-2611.14514",
+   "main": "main.tex",
+   "class": "article",
+   "source_tree_sha256": "d2e4b572d416d951f8a6e7a6abc26e62a26a371aff89acb8f03066c18a82b5d4",
+   "prepared_tree_sha256": "d2e4b572d416d951f8a6e7a6abc26e62a26a371aff89acb8f03066c18a82b5d4",
+   "archive": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/downloads/arxiv-2611.14514.source",
+   "archive_sha256": "ac422ba00b561ff7e0178fae5dc74a6fac23b3381284a3388f68bb437ad9bb79",
+   "archive_bytes": 847204,
+   "reference_prepared": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14514/prepared",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14514/work",
+   "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14514/work/main.pdf",
+   "reference_pdf_sha256": "90ba5f970e35888746df2251907ad620b6d886a6070be60ff7018126f326421a",
+   "reference_pdf_bytes": 1403540,
+   "passes": 3,
+   "reference_pages": 55,
+   "reference_warnings_count": 9
+  },
+  {
+   "id": "arxiv-2611.14140",
+   "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/sources/arxiv-2611.14140",
+   "main": "Main.tex",
+   "class": "article",
+   "source_tree_sha256": "c028c56eecf052058918a7b9b450fb01b29ad22c4b48df0548557a5bbefc72ff",
+   "prepared_tree_sha256": "c028c56eecf052058918a7b9b450fb01b29ad22c4b48df0548557a5bbefc72ff",
+   "archive": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/downloads/arxiv-2611.14140.source",
+   "archive_sha256": "b6392ad8c1093c7e939d4f265d089d3e6d2afca8563aae2f6160f0b7e351798a",
+   "archive_bytes": 57360,
+   "reference_prepared": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14140/prepared",
+   "reference_work": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14140/work",
+   "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/reference-work/arxiv-2611.14140/work/Main.pdf",
+   "reference_pdf_sha256": "710fea5706bcb35ecd400cdafe035e161a9c769f34a0db8443de5b610e2a23a1",
+   "reference_pdf_bytes": 616202,
+   "passes": 4,
+   "reference_pages": 52,
+   "reference_warnings_count": 2
+  }
+ ],
+ "reference_aux_snapshot_sha256": {
+  "arxiv-2611.14492": [
+   {
+    "pass": 1,
+    "sha256": {
+     "main.aux": "81dcfcf75991afd353b716f8aa7f55fcc20de55b94da4ecd251661b8f6d744c7",
+     "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+     "main.out": "a3a76df2e56353ffdd1b6dff7a4bcfe7fb509d9e6a57201000f56c22f97b76ef"
+    }
+   },
+   {
+    "pass": 2,
+    "sha256": {
+     "main.aux": "c0ef5c8460313fe121e11ecd367a1923cfe3fae16b4704e7952b8d4af7163cc9",
+     "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+     "main.out": "a3a76df2e56353ffdd1b6dff7a4bcfe7fb509d9e6a57201000f56c22f97b76ef"
+    }
+   },
+   {
+    "pass": 3,
+    "sha256": {
+     "main.aux": "7b2a908aa568c9637aa90bc8875cabd0c7e9a3c0c5e25ec3b14edc21ed9590d5",
+     "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+     "main.out": "a3a76df2e56353ffdd1b6dff7a4bcfe7fb509d9e6a57201000f56c22f97b76ef"
+    }
+   },
+   {
+    "pass": 4,
+    "sha256": {
+     "main.aux": "7b2a908aa568c9637aa90bc8875cabd0c7e9a3c0c5e25ec3b14edc21ed9590d5",
+     "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+     "main.out": "a3a76df2e56353ffdd1b6dff7a4bcfe7fb509d9e6a57201000f56c22f97b76ef"
+    }
+   }
+  ],
+  "arxiv-2611.14468": [
+   {
+    "pass": 1,
+    "sha256": {
+     "BIPs_for_SIS-arXiv-v3-4.aux": "527df243f4aa68c898119b4e61fcfc1a64f2ce8f82a5acd981180af4b9bd21d6",
+     "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+     "BIPs_for_SIS-arXiv-v3-4.out": "851abe8cebe3feade168a46e1f0a870cca57567f8b8241acfbefa835d42e66a6"
+    }
+   },
+   {
+    "pass": 2,
+    "sha256": {
+     "BIPs_for_SIS-arXiv-v3-4.aux": "8295f81099c0cc6da7d52624790d99bc0a0f2c7f082c2c53c47dcefed6de79b7",
+     "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+     "BIPs_for_SIS-arXiv-v3-4.out": "a417ee836c2900fbed4835fa573e5864ecd98cb5606c43e918ada6b70229e51c"
+    }
+   },
+   {
+    "pass": 3,
+    "sha256": {
+     "BIPs_for_SIS-arXiv-v3-4.aux": "8295f81099c0cc6da7d52624790d99bc0a0f2c7f082c2c53c47dcefed6de79b7",
+     "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+     "BIPs_for_SIS-arXiv-v3-4.out": "a417ee836c2900fbed4835fa573e5864ecd98cb5606c43e918ada6b70229e51c"
+    }
+   }
+  ],
+  "arxiv-2611.14511": [
+   {
+    "pass": 1,
+    "sha256": {
+     "main.aux": "c603a3b9c769d45109dad5de625fc2a80f31c53e22c41767f473419b111b5f6e",
+     "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d",
+     "main.out": "43e03c6580af630107b297113df14e1e15bde940b1ad0658f9d3daa12de0b8d2"
+    }
+   },
+   {
+    "pass": 2,
+    "sha256": {
+     "main.aux": "e070aa994c804eba98c58ad64a369e6c962849055a5cd0894faafeb06ca99ba5",
+     "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d",
+     "main.out": "43e03c6580af630107b297113df14e1e15bde940b1ad0658f9d3daa12de0b8d2"
+    }
+   },
+   {
+    "pass": 3,
+    "sha256": {
+     "main.aux": "78d75a08f853f4d4848434c1a0fdfe645a682a2a45ae2583b957d30e6d0d9f8a",
+     "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d",
+     "main.out": "43e03c6580af630107b297113df14e1e15bde940b1ad0658f9d3daa12de0b8d2"
+    }
+   },
+   {
+    "pass": 4,
+    "sha256": {
+     "main.aux": "78d75a08f853f4d4848434c1a0fdfe645a682a2a45ae2583b957d30e6d0d9f8a",
+     "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d",
+     "main.out": "43e03c6580af630107b297113df14e1e15bde940b1ad0658f9d3daa12de0b8d2"
+    }
+   }
+  ],
+  "arxiv-2611.14514": [
+   {
+    "pass": 1,
+    "sha256": {
+     "main.aux": "8ad2ef00a5cd1f0db1fba0809f52a00945eae7b04afc48896d42638b5bf7162d",
+     "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+     "main.out": "4fe52367201ba74aa8aaa1d16b441644ad4563da11af278d6a254619be1c5491"
+    }
+   },
+   {
+    "pass": 2,
+    "sha256": {
+     "main.aux": "26d534b27c5214f2aa3f967502d6c35f1fafc376dd26d3d58d77c563f883796f",
+     "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+     "main.out": "4fe52367201ba74aa8aaa1d16b441644ad4563da11af278d6a254619be1c5491"
+    }
+   },
+   {
+    "pass": 3,
+    "sha256": {
+     "main.aux": "26d534b27c5214f2aa3f967502d6c35f1fafc376dd26d3d58d77c563f883796f",
+     "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+     "main.out": "4fe52367201ba74aa8aaa1d16b441644ad4563da11af278d6a254619be1c5491"
+    }
+   }
+  ],
+  "arxiv-2611.14140": [
+   {
+    "pass": 1,
+    "sha256": {
+     "Main.aux": "63728922bd900f3b270375fcf71a376bfc4b62cf3d42e3cb0b8f8003ebed7770",
+     "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876",
+     "Main.out": "153528520af627ae039e78afe1a9427e31e14e5b388fa175ae15d744440db674",
+     "Main.toc": "062b43e6ae9b4d9ca37b60bd2b3a3969b8d96f6efd075951fa60a53f23081064"
+    }
+   },
+   {
+    "pass": 2,
+    "sha256": {
+     "Main.aux": "7c16c9792dc1a3c54f26a5092cfe74cb4a31d90ae052a598f3cd16e27d5bca86",
+     "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876",
+     "Main.out": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a",
+     "Main.toc": "d30e28ab7549ee9f769e7fba77f493d5095abe5b52dc36035d5e146d108f5734"
+    }
+   },
+   {
+    "pass": 3,
+    "sha256": {
+     "Main.aux": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9",
+     "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876",
+     "Main.out": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a",
+     "Main.toc": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+    }
+   },
+   {
+    "pass": 4,
+    "sha256": {
+     "Main.aux": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9",
+     "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876",
+     "Main.out": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a",
+     "Main.toc": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+    }
+   }
+  ]
+ },
+ "reference_external_sha256": {
+  "arxiv-2611.14492": {
+   "1": {
+    "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f"
+   },
+   "2": {
+    "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f"
+   },
+   "3": {
+    "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f"
+   },
+   "4": {
+    "main.bbl": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f"
+   }
+  },
+  "arxiv-2611.14468": {
+   "1": {
+    "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262"
+   },
+   "2": {
+    "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262"
+   },
+   "3": {
+    "BIPs_for_SIS-arXiv-v3-4.bbl": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262"
+   }
+  },
+  "arxiv-2611.14511": {
+   "1": {
+    "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d"
+   },
+   "2": {
+    "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d"
+   },
+   "3": {
+    "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d"
+   },
+   "4": {
+    "main.bbl": "d62b52ac1028325556b6d12c388d7198cbb9ea800836587a363bd808be51114d"
+   }
+  },
+  "arxiv-2611.14514": {
+   "1": {
+    "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c"
+   },
+   "2": {
+    "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c"
+   },
+   "3": {
+    "main.bbl": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c"
+   }
+  },
+  "arxiv-2611.14140": {
+   "1": {
+    "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "2": {
+    "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "3": {
+    "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "4": {
+    "Main.bbl": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   }
+  }
+ },
+ "regenerated_utc": "2026-11-13T11:48:14Z"
+}

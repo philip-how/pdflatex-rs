@@ -1,0 +1,19 @@
+{
+ "utc": "2026-11-13T11:48:14Z",
+ "reference_manifest_after": {
+  "files": 1251,
+  "self_entries": 0,
+  "missing": [],
+  "changed": [],
+  "manifest_sha256": "b6445cdb520eeda07fb95fa0d369ce93f23941db8fcdd9963c854e35951ef20f",
+  "passed": true
+ },
+ "old_pilot_evidence_after": {
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/run-lock.json": "4d4122ed8665c3a3475316906c81d1afc8c0f55652c682ac107eabd3f1b4e7f4",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/results.json": "044376528abd6290db571d53a98e02306aebadadb494248f3727dfeba1a50420",
+  "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-native-pilot-2026-11-13/raw-sha256.txt": "a626b7b095654f749356dc6868091bcab1d82c08649687cbcbcf69241ddac637"
+ },
+ "reference_unchanged": true,
+ "old_pilot_evidence_unchanged": true,
+ "results": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-residual-recheck-2026-11-13/results.json"
+}
