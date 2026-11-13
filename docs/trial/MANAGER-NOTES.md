@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:31:10Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:50:16Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,13 +17,14 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two activePAID tasks; completionwakesmanager/nopolling. No active reviews.
+One active DeepSeek pilot and one focused SolHIGH review; completion wakes,
+no polling. Hpack engineer completed; candidate UNMERGED pending review/union.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Decisivehpack/protrusion+expansion root from14140measured3sp/space drift,
-  launched0def384 at15:07Z,45–65mincap/5mincheckpoint. Oneboundedmatching
-  referencehpackinstrumentation ifneeded, ISOLATEDscratch/pristineevidence
-  immutable, no guessedoffset/sourcefixbeforefirstwrongscalar:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f7bfc24-5aa5-4f6c-8e30-4fae5e5ac8d4
+- Focused HIGH review of zero-ratio hpack correction d388222 vs0def384,
+  launched15:52Z,20–30mincap/3mincheckpoint, read-only; no broad repeats.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A14d53df9-d679-4dd9-a695-0d48f6a9d92f
+  Review must distinguish final-only aux matches from every-pass proof and
+  inspect bibliography installation timing. No GO inferred from paper success.
 - Stage5 native pilot of EXACT11 newly reference-ready cases, launched15:27:42Z,
   25–35mincap/3mincheckpoint, retained541binary/schema33format/no build.
   Locked302pages/33passes/5BibTeX outputs; pristine source-only starts,
@@ -187,7 +188,24 @@ rawstage4-14162-recheck-2026-11-13/117selfexcludedfiles manifest
 160f03c9900e86183bb3184f7d63de466571cd6cd5d35d4567bfd686bfde7e8a.
 No otherpaper/corpus/performanceclaim. Sourcecountermeasurenotycalibration.
 
-## Horizontal14140 diagnosis preserved, no production fix
+## Horizontal14140 candidate fixed, focused review pending
+
+Engineer8f7bfc24 COMPLETEd388222100ffa2838ac520b3355b3a1654ba93c0 on
+origin/t3/diagnose-horizontal-spacing, base0def384 (540 source, before8aff613).
+Firstwrongscalar is hpack box glue sign/set: identical x30785920,w30785865,
+font capacities487068/487063,left margin-18658,integer expansionratio0;
+reference normal/0, old engine shrinking3.6953e-5. Source21157/21220 returns
+before glue assignment/diagnostics;20949-20956 repacks only nonzero ratio.
+Narrow CalExpandRatio zero-ratio return in nodes.rs, new unit shrink/stretch/
+nonzero/off/non-tie controls. Supplied541/0/21 (540+newunit), schema33 unchanged.
+14140 fresh4passes52pages gate+target PASS PDF4ec48f2e...;13962 3passes25pages
+gate+target PASS PDF1830ab9a.... Finalaux matches; all-pass reference proof
+not yet established by manager. Do not claim full acceptance on that basis.
+Parent verified7evidence manifest entries and fixedbinary72514fc0a676c81a6e75f0b4ee2c171d0c210bcb18cd3ef35aee1597b50a3fdd.
+Report HPACK-EXPAND-RATIO-2026-11-13.md, evidence hpack-expand-ratio-evidence-
+2026-11-13/. Candidate UNMERGED pending HIGH above, then coherent union with
+current pre_display_size arm/full actual suite count and affected paper proof.
+No writer/TFM/protrusion/tolerance/golden change; font6 deferred gap untouched.
 
 Initiale0f61344 COMPLETEdocsc6ce00f merged0def384. Current540baseline52pPDF
 905f1faba4fa117240706a1c8db8a6277be8771bd4a0d8dc8c4a2ad7dba25954
