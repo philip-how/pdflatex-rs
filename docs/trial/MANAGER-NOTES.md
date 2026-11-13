@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T16:53:19Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T17:01:22Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,20 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek implementation and one SolHIGH review; completion wakes,
-no polling. Raster implementation complete, unmerged pending review.
+One active SolHIGH font-attribute review; completion wakes/no polling.
+Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Focused HIGH review raster-state isolation46d39aa vs6c81eb9,
-  launched16:55Z,15–25min/3mincheckpoint, read-onlyfocusedtests/noRustbuild.
-  node:delegated-task:command%3Amcp%3A5dea4510-877c-4fbb-a275-ac0496a670ef%3Adelegate-task%3Af6b2372f-449d-45b2-b0c2-79f43e6dc47a
-- Genuinepdffontattr/cmap sourceport14493, launched16:20Z,45–60min/5mincheckpoint;
-  exactsourcecontract/persistencefirst, no fontmappinghardcode/probeshim,
-  meaningfultrace/PDF/format checks/fullsuite+onepristine3passpaper.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A5b5dfa4d-ccdf-46f8-893e-229d8a48492d
-  Both hardstopMonday00:55 in briefs; enabled/bound/nextRunAt reverified16:54Z.
-  Independent disjointtracks, no siblingpoll/import; batchedfocusedHIGH after
-  coherent results.14505nestedmatrix diagnosisnext, no fix yet.
+- FocusedHIGH fontattrf784f780 vs6c81eb9, launched17:04Z,25–35min/3mincheckpoint,
+  sourceport/runtime-reset/alias-merge/ToUnicodeprecedence/persistedmodifier
+  compatibility; read-onlyfocusedtests, inspectsuppliedsuite/paper evidence.
+  node:delegated-task:command%3Amcp%3A5dea4510-877c-4fbb-a275-ac0496a670ef%3Adelegate-task%3A0e12ef55-7e69-4fe5-943c-68262c4e5eb6
+  HardstopMonday00:55 inbrief; enabled/bound/nextRunAt reverified17:02Z.
+  No otheractivepaidengineer;14505nestedmatrix reductionnext, no fix yet.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
@@ -47,7 +43,27 @@ notnew542enginepapercompile; pilot3/3auxproof unchanged. Parentverified33raw
 hashes and2committedreportlocalmanifestentries (relativecwd, notreporoot).
 Rawpdf-raster-state-isolation-2026-11-13/manifestSHA
 75bbb3a02c09d66bf4377a373a58991c0523c6038312a9d9e31755ee39fe4ea0.
-Report PDF-RASTER-STATE-ISOLATION-2026-11-13.md. UNMERGEDpendingHIGHabove.
+Report PDF-RASTER-STATE-ISOLATION-2026-11-13.md. HIGHf6b2372f GO46d39aa,
+/home/philip/.cache/latex-rs-build-tmp/raster-review-46d39aa/REVIEW.md:
+newtests/order/isolation/pixelnegative/missingpages/handlecleanup/retainedCLI
+independentlypass; supplied71pass1skipverified. Mergedb88bcaf withENTIREbench
+treeexactcandidate, engine/managerfilesunchanged. ManagerfixedP3commandsstderr
+capture2>&1/manifest andretained541sourcewording onlyin761941d; bash-npasses,
+no suite repeat fordocs. CurrentPython71pass1skip; Rust542unchanged.
+
+Fontattrengineer5b5dfa4d COMPLETEf784f780a86e2851fc038b62c487786b1291d3d8
+origin/t3/pdftex-font-attributes-cmap-mappings, testedf148056/docs-onlydelta.
+UNMERGEDpendingHIGHabove. Genuinepdffontattr+pdfnobuiltintounicode, rawattrs/
+aliasmerge/customToUnicodeafterbuiltin/sourcegroupbehavior/runtime-loadreset,
+schema33unchanged; native45nobuiltin preservespartokenname44. Review mustcheck
+actualpersistedprimitivechr/aliascompatibility (reportclaimsnotstored; verify).
+Supplied547/0/21,2newtraces/2pPDFfixture, freshgenuine33format11326528B SHA
+a14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224.
+Actual14493fresh3passes10pages gate+target+ALLauxexact/0errors, source-ownedbbl
+6381B, candidatePDF8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f.
+Parentverified95rawhashes+3committedmanifestentries, notfreshsourceGO yet.
+Report PDF-FONT-ATTRIBUTES-2026-11-13.md, rawpdf-font-attributes-2026-11-13/
+manifestSHA23eecb4f5cf4550539916253c5e374c3853ebcef109a10a19b12d5667978489a.
 
 ## Current merged engine / retained artifacts
 
