@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T15:53:17Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T15:55:59Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,14 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek diagnosis and one focused SolHIGH review; completion wakes,
-no polling. Hpack engineer completed; candidate UNMERGED pending review/union.
+Two active DeepSeek tasks (diagnosis and reviewed-source union); completion
+wakes/no polling. No active reviews. Hpack source GO, acceptance protocol not GO.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Focused HIGH review of zero-ratio hpack correction d388222 vs0def384,
-  launched15:52Z,20–30mincap/3mincheckpoint, read-only; no broad repeats.
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A14d53df9-d679-4dd9-a695-0d48f6a9d92f
-  Review must distinguish final-only aux matches from every-pass proof and
-  inspect bibliography installation timing. No GO inferred from paper success.
+- Reviewed hpackd388222 union withcurrent09b938f/main8aff613, launched15:58Z,
+  30–40mincap/3mincheckpoint. Preserve nodes.rs candidate/mathmode.rs main;
+  oneactualfullsuite (expected542, measure), format33unchanged, fourcases
+  14140/13962/14508/14162 using EXACTreferenceafter-pass externaltiming and
+  everypassALLauxbyte/hash/presence proof; no seededgeneratedbbl beforepass1.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8f1dd90f-007f-49a9-a786-26b6b6ef40b9
+  Monday00:55hardstop, schedule enabled/bound/nextRunAt reverified beforelaunch.
 - Stage5 three gate-only differences diagnosis14493/14505/14425,
   launched15:54Z,25–35mincap/3mincheckpoint; no production edits/builds,
   structural inspection first, at most one cheap reduced pair per class.
@@ -187,7 +189,19 @@ rawstage4-14162-recheck-2026-11-13/117selfexcludedfiles manifest
 160f03c9900e86183bb3184f7d63de466571cd6cd5d35d4567bfd686bfde7e8a.
 No otherpaper/corpus/performanceclaim. Sourcecountermeasurenotycalibration.
 
-## Horizontal14140 candidate fixed, focused review pending
+## Horizontal14140 source GO, corrected union acceptance underway
+
+HIGH14d53df9 COMPLETEGO forSOURCEONLYd388222:
+/var/tmp/review-d388222/REVIEW.md. Newunit+5suppliedrepros+13freshcontrols
+independentlypass; baselinefailures reproduced; final14140/13962PDFs strict
+gate+target pass. Supplied541/0/21 and7manifestentries verified.
+NO-GO every-pass acceptance: native14140 generatedbbl seeded BEFOREpass1,
+referenceBibTeX AFTERpass1. Refpass1NoMain.bbl/50pages vsnative52; aux/out/toc
+actuallydifferpass1 andsomepass2; final files match. For13962 legitimate
+source-ownedbbl preexists but intermediateproofmissing. This is runprotocol
+error, no productiondefect; do NOT count suppliedruns asfullpaperacceptance.
+Currentuniontaskabove must correcttiming andcaptureALLauxeachlockedpass,
+preservebad-runhistory/addqualification andchecknew14508withoutassumingroot.
 
 Engineer8f7bfc24 COMPLETEd388222100ffa2838ac520b3355b3a1654ba93c0 on
 origin/t3/diagnose-horizontal-spacing, base0def384 (540 source, before8aff613).
@@ -202,7 +216,7 @@ gate+target PASS PDF1830ab9a.... Finalaux matches; all-pass reference proof
 not yet established by manager. Do not claim full acceptance on that basis.
 Parent verified7evidence manifest entries and fixedbinary72514fc0a676c81a6e75f0b4ee2c171d0c210bcb18cd3ef35aee1597b50a3fdd.
 Report HPACK-EXPAND-RATIO-2026-11-13.md, evidence hpack-expand-ratio-evidence-
-2026-11-13/. Candidate UNMERGED pending HIGH above, then coherent union with
+2026-11-13/. Candidate UNMERGED after sourceGO, pending coherent union with
 current pre_display_size arm/full actual suite count and affected paper proof.
 No writer/TFM/protrusion/tolerance/golden change; font6 deferred gap untouched.
 
