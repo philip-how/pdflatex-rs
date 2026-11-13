@@ -43,8 +43,9 @@ Supplied full509/0/20; minimized b88 and byte-identical stream; actual14043
 5pages and14480 6pages gate+target+everypassaux pass. Caption14333 gate+aux
 pass but targetp15 remains different. No claim for14515quantum/14517budget.
 Schema32 unchanged, current merged writer untouched; sourcebase203f703.
-No another paid task before pause; review next and then preserve actualresult
-for04:00resume. Stop/cancel any paid task at00:55 using delegation IDs.
+FocusedHIGH review active, no polling/duplicate:
+node:delegated-task:command%3Amcp%3A19437fbd-f5cb-446d-9c99-bdbb19692c96%3Adelegate-task%3A69c09781-2e32-4ace-a666-13002f5273e7
+No another paid task before pause; preserve actualreviewresult for04:00resume. Stop/cancel any paid task at00:55 using delegation IDs.
 Completed task references:
 - ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
 - Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
