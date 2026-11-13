@@ -27,6 +27,18 @@ IDs/examples; no nativeoutcomecherry-picking or variants/smokecountpadding.
 No production/harness changes or Rustbuilds in intake. Nativepilots follow
 actualreference-ready completions. Current33REALreference-ready, not33passes.
 
+Active paid reference-only intakes, launched6787433 (do not poll):
+- Stage3 arXiv, up to20new sources /30–45min:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac9052018-2e0a-43ec-8a1b-980686663c1d
+- Additional official document-class examples, up to8 /20–25min:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A12a44951-b1fe-4903-a37a-aca3590bcfda
+Independent sourcefamilies/disjointmanifests, no package/source fixes/native
+runs/Rustbuilds. Each recordsperpassauxBYTES+hashes/externaloutputs, excludes
+manifestselfhash. Actualreadycounts only;33existingreadydistinctrealpapers/
+examples, no100acceptanceclaim. Nativepilots followreferencecompletions.
+Both hardstopMonday2026-11-16T00:55Z verifiedbeforelaunch; per-taskshort
+budgets stillapply, checkpoint5min. Source/main510/0/19 unchanged.
+
 CURRENT COMPARER: e7ab953d85302920e3f53986b478b1f843bb970f MERGEDbelow
 after focusedHIGH6981ab8f scopedGO. Mainengine510/0/19 unchanged. Python
 harness exact69PASSED+1SKIPPED (70run), NOT70passed+1; reviewer corrected
