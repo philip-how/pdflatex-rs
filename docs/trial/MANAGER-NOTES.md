@@ -27,7 +27,9 @@ strictgate+target pass; counts271688 total/page4=97321/page27=4937. Current
 3pass engineexits0+FINALaux/out match; don'tclaimcurrenteverypassaux without
 snapshots (oldpilot3/3aux retained). No Rustchange/build, currentmain510/0/19.
 Raw /var/tmp/pdf-inspection-fix-real-2026-11-13/ and current-main-2611.14517/.
-NextonefocusedSolHIGH beforemerge; no active paid engineers now. Preserve
+FocusedSolHIGH review active6981ab8f, aim05:48Z; no polling/duplicate:
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A6981ab8f-8a73-4566-9b60-2b96d563c99c
+Candidateunmergeduntilreview, no active paid engineers now. Preserve
 05:55 pause; ligature1acef17 user decision pending, not approved byresults.
 
 Active paid research tasks (do not poll; completion wakes manager):
