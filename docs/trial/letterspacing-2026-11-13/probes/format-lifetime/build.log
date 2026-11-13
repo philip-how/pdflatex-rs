@@ -1,0 +1,12 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**build.tex
+(./build.tex (./prelude.tex) BUILD=[cmr10+100ls][11.88893pt][3.33333pt][0] )
+Beginning to dump on file build.lfmt
+ (preloaded format=build 2026.11.13)
+\font\nullfont=nullfont
+\font\base=cmr10
+\font\ls=cmr10+100ls
+No pages of output.

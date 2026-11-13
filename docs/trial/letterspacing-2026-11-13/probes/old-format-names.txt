@@ -1,0 +1,3 @@
+old retained format: /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
+32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d  /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
+OLD=[NO][NO][YES])

@@ -1,0 +1,21 @@
+\font\base=cmr10
+\letterspacefont\z\base 0
+\letterspacefont\one\base 1
+\letterspacefont\neg\base -1
+\letterspacefont\hi\base 1001
+\letterspacefont\lo\base -1001
+\setbox0=\hbox{\base A}\setbox1=\hbox{\z A}\setbox2=\hbox{\one A}
+\setbox3=\hbox{\neg A}\setbox4=\hbox{\hi A}\setbox5=\hbox{\lo A}
+\message{LSNAMES=[\fontname\z][\fontname\one][\fontname\neg][\fontname\hi][\fontname\lo]}
+\message{LSWIDTHS=[\the\wd0][\the\wd1][\the\wd2][\the\wd3][\the\wd4][\the\wd5]}
+\message{LSFDS=[\the\fontdimen2\one][\the\fontdimen6\one]}
+\tagcode\z`f=-1
+\message{LSTAG=[\the\tagcode\base `f][\the\tagcode\z `f][\the\tagcode\z 200]}
+\letterspacefont\nol\base 100 nolig
+\message{LSNOLIG=[\the\tagcode\nol `f][\the\tagcode\base `f]}
+\fontdimen6\base=20pt
+\letterspacefont\mut\base 100
+\setbox6=\hbox{\mut A}
+\message{LSMUT=[\fontname\mut][\the\wd6][\the\fontdimen2\mut][\the\fontdimen6\mut][\the\fontdimen6\base]}
+\fontdimen2\mut=7pt
+\message{LSMUT2=[\the\fontdimen2\mut][\the\fontdimen2\base]}

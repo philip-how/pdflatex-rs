@@ -1,0 +1,4 @@
+fresh format: /home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv/ours/pdflatex.lfmt
+ed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc  /home/philip/.cache/latex-rs-build-tmp/letterspacing-2026-11-13/fmtbuild/lrs-vm-latex-fmt.oL0RNv/ours/pdflatex.lfmt
+NEW=[YES][YES][YES] (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+INSIDE=[YES][YES] [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./newfmt.aux) )

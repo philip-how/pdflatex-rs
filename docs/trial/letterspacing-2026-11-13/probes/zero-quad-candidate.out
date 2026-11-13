@@ -1,0 +1,9 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+entering extended mode
+(./zero-quad-candidate.tex (/home/philip/.TinyTeX/texmf-dist/tex/plain/base/plain.tex Preloading the plain format: codes, registers, parameters, fonts, more fonts, macros, math definitions, output routines, hyphenation (/home/philip/.TinyTeX/texmf-dist/tex/generic/hyphen/hyphen.tex)) (./zero-quad-body.tex
+pdfTeX warning (\letterspacefont): font has zero em size (\fontdimen6)
+ZQ=[zerofont+100ls][10.0pt][0.0pt][0.0pt] ZQFB=[zerofont+100ls][12.0pt][20.0pt][20.0pt]) )
+(see the transcript file for additional information)
+No pages of output.
+Transcript written on zero-quad-candidate.log.
