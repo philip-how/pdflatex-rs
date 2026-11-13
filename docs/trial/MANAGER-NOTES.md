@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T22:44:05Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T22:58:34Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,25 +17,42 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek ISOLATEDunion verifier; completion wakes/no polling.
-No reviews. BOTHfeaturescompleteUNREVIEWED/unmerged; verifyunionthenone
-batchedSolHIGH forcoherentstage7math/fontrepairs beforetrialmerge.
+One active batched Sol HIGH source review; completion wakes/no polling.
+No active engineers. Isolated union verified, unmerged pending source GO.
 No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- ISOLATEDfeatureunion EXACTmiddle0cbe67a9+RD81547c8e,35–45min/5mincheckpoint.
-  Preserveparentenginefiles/ALLfixtures/traces, additivepdf_shipout resolution,
-  onefullsuite expected554/0/25 butMEASURE, no schema/format/arithmeticedits.
-  Reusemiddleformat a527f09a ifpersistedlayout/meaningsidentical (RDpurePDF).
-  Fresh01700ref28p2pass+02010ref27p3pass ALLsuffixactualbytes+strictgate.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A925c54f9-1068-4327-9f62-9757af5ae6c4
+- Batched HIGH review of ENTIRE middle+RD union f1bad16/tested40c362d vs
+  dab4fe1, 30–40min/five-minute checkpoint. First source review of BOTH
+  features, not merely merge approval. Middle scanning/fractions/styles/
+  classes/recovery/runtime delim_ptr snapshot/format contract; RD exact-byte
+  boundary/length/error/lenIV/real-font controls. Focused independent oracles;
+  inspect supplied full suite and papers, no broad repetition.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A176cff8a-4475-4725-9908-1de6b27c6cbd
   HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
-  No newenginefix/mainmerge/reviewlaunch; source-reviewPENDING forbothtracks.
+  No trial merge until actual source GO; no new waiver for any known gap.
   108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+Union verifier925c54f9 COMPLETEf1bad16 on t3/integrate-middle-type1-features,
+tested40c362dcedc909ba855301cf47204d2af090aecc; docs-only later delta. Parents
+middle0cbe67a9/RD81547c8e clean --no-ff, exact owning engine files and additive
+tests/gates; no dropped parent fixture/oracle/ignored RED. Supplied554/0/25,
+middle ignored probes2/2 and RD real-font PDF1/1 pass. Schema33 unchanged,
+middle a527f09a format reused (RD pure subsetter), old a147 still loads with
+middle undefined. Actual fresh01700 28p/2passes and02010 27p/3passes all gate+
+target+55suffix flags/7 actual present aux byte pairs exact, zero errors/tools.
+Restored CMEX/CMSY inventory; formerly failing XYATIP d124 program exact.
+New binary ~/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm
+64312352B SHAfbd86fda58bc5482a105cd8375dd6dc26a0926a5ca2a54fa46e5237620ca762c.
+Parent verified83 rawhashes+7 committed entries; compact manifest resolves
+from docs/trial (not its subdirectory). Raw middle-type1-union-2026-11-13/
+manifestbf4e46191a87e6ef4652a575735d8007f10b217e8ce81ce2231652d7a901e8e3.
+Full-suite logSHA30bc79af9c25d5c2b74b370335425f79c47685b1cbf0b623412432872b37f51e.
+Report MIDDLE-TYPE1-UNION-2026-11-13.md. UNMERGED pending batched review.
 
 Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
 origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
