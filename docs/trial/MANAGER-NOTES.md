@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T12:39:41Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T12:42:13Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,12 +17,15 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active PAID engineer; completion wakes manager, do not poll:
+Two active PAID tasks; completion wakes manager, do not poll:
 - Letterspacing identity/expanded-local P2corrections, launchedd189909 at
   12:20:12,55–80mincap/5mincheckpoint; mergesartifactbasec3709bf:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A99f4f4a6-6a79-49d0-b034-e1bdfefc3134
-No active reviews. Next independent work: close14468 ALL-intermediate-sidecar
-provenance and recheckotherfourstage3residuals on newly mergedlastnodetype.
+- Read-only523engine14468ALL-sidecarproof+otherfourresidualrecheck,
+  launched294e65e at12:42Z,15–25mincap/3minearlycheckpoint:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A9209af74-1c9f-45a0-94bc-0439a7692ba5
+No active reviews. Newreplay capturesallintermediatesidecarbytes, exactlocked
+18passes/196pages, noenginebuild oroldpaper/referencecampaignrerun.
 No polling/duplicate review of activework. DeepSeek implements/routinechecks;
 SolHIGH onecoherent review/recheck; manager fixes small review findings.
 
