@@ -1,0 +1,17 @@
+# Stage 7 font residual diagnosis evidence manifest (2026-11-13)
+# raw HOME-cache manifest SHA-256: c14318208c0b9aac8da622a8d1e139eb97002ad092041db6fdf5b59c0eacf685
+# self-excluded: this manifest.sha256 is not listed below
+d04751a27553987b4cb46f15cb28cb3d75e490d5e5a2aade75979d4af7b35676  ./01700-leading-space-entries.txt
+46db0e1fd2db5c0b02dad0d494ed08c75382f822d72e12b8ba2c30f6b9d6aee8  ./02010-font-usage.txt
+629196fda7eb3b7dc79d1f91c61fbb537e6ff32e238ac8c36a944381acb4f9a7  ./commands.txt
+f0c3575e94b9972ef99b2ad1e65ff6c6502e3ef389884a1243ab98fa53c0cdff  ./probes/leading_space_entries.py
+4d30473a8f9a77e170a62298c02c4da2c7dd08fe020dcfc9e9c4a430c2fb5f6e  ./probes/pdf_cmex_probe.py
+f96b00b56e5274a57fdda26acd2a3a7106839e33ab8dbeca207b7af9fd92cb4c  ./probes/pdf_font_usage.py
+fd4b2754f81d9241239bf63003c472e94c2f479111fd14a2bbffcc2f3326f62e  ./probes/rust_parser_mimic.py
+3bea0a3a3c3e4521d8ae4fa68feb685e7e92c853a091e5bc477c48522ff31554  ./probes/t1_scan.py
+177559bac965584aa279d3d75114155d485807f87eea9eb4d37cbc9efc93668c  ./repro-01700-d124/candidate-main.log
+c0665c61ae3862786296d50e61b5ab38e3df53b92b927a18951ee1927ce93235  ./repro-01700-d124/candidate-run.txt
+bd83e258792c762052f8b273b271ae76f4adeb019e41a868f4a36f6fce4cb7f5  ./repro-01700-d124/main.tex
+eddc883c6f9a49310f5d1d4ee80ab11535cf868014cc1b234a0a6d4da528a6a7  ./repro-01700-d124/oracle-main.log
+12ce0f1e1265ce76344fd1d771ed6bf417423e55abfd5afed55d1c0a7c1421fb  ./repro-01700-d124/oracle-run.txt
+b3ba508b566b0a6a3fd069f5979deca12ff81776c19849258cc3b68703d89f06  ./results-summary.txt

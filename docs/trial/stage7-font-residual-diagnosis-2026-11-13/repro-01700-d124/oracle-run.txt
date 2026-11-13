@@ -1,0 +1,14 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+No file main.aux.
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./main.aux) )</home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/xypic/xyatip10.pfb>
+Output written on main.pdf (1 page, 11390 bytes).
+Transcript written on main.log.
+oracle_seconds=0.06

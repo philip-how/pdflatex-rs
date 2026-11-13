@@ -1,0 +1,10 @@
+sfti1200.pfb sha256 8f2534dca5f990f3cc4e79287c7103636fc167c349acef54e0d84622d9d03b02 mismatches 1
+  glyph divorced len 316 leading_space_bytes 1 first_data 20599992 engine_parse: CharString stack has 1 entries, command 5 needs 2
+xyatip10.pfb sha256 3d190a3d66ada9b17aad5ac549097410f9687ac6d8035710a3f2fdfbb83081a2 mismatches 1
+  glyph d124 len 78 leading_space_bytes 1 first_data 20483042 engine_parse: CharString stack has 10 entries, command 4 needs 1
+xybsql10.pfb sha256 153d4ae0fe0df8b28ef2222e6edd2ea1992dd8db0adc9f54da490a185930288c mismatches 1
+  glyph d124 len 65 leading_space_bytes 1 first_data 20483042 engine_parse: CharString stack has 1 entries, command 8 needs 6
+xybtip10.pfb sha256 456c4ddf017eb8591d4a348a3dfa2724a45dde21e0cc6b3293d80e47b92021fb mismatches 1
+  glyph d124 len 79 leading_space_bytes 1 first_data 20483042 engine_parse: CharString stack has 3 entries, command 3 needs 2
+xydash10.pfb sha256 d610786201b2901e75657c392f37046398f074e0593b8d68eda18a700a3cb439 mismatches 1
+  glyph a116 len 73 leading_space_bytes 1 first_data 20483042 engine_parse: command not valid: 28

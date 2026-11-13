@@ -1,0 +1,47 @@
+Stage 7 font residual diagnosis — exact commands (all read-only)
+================================================================================
+Raw cache root:
+  R=$HOME/.cache/latex-rs-build-tmp/stage7-font-residual-diagnosis-2026-11-13
+
+1. 01700 physical font list from the retained reference log:
+  grep -o '/home/philip/[^<> ]*\.pfb' \
+    $HOME/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/main.log \
+    | sort -u > $R/probes/01700-pfb-list.txt
+
+2. Independent pdfTeX t1_interp validation of every CharString in those 36 fonts:
+  cd $R/probes
+  python3 t1_scan.py $(cat 01700-pfb-list.txt) > 01700-t1-scan.json 2> 01700-t1-scan.err
+
+3. Byte-for-byte mimic of lrs-vm type1subset.rs parsing, compared with
+   fontTools t1Lib decryption (this isolates the RD/-| separator handling):
+  python3 rust_parser_mimic.py $(cat 01700-pfb-list.txt) > 01700-parser-mimic.txt
+  python3 leading_space_entries.py > 01700-leading-space-entries.txt
+
+4. Reduced pair, identical middle-free LaTeX source, no \middle:
+  cd $R/reduced-01700-d124/oracle
+  PATH=$HOME/.TinyTeX/bin/x86_64-linux:$PATH TMPDIR=/var/tmp \
+    SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C \
+    pdflatex -interaction=nonstopmode main.tex
+  cd ../candidate
+  TMPDIR=/var/tmp SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C \
+    $HOME/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm \
+    -fmt=$HOME/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt \
+    -no-shell-escape -interaction=nonstopmode main.tex
+
+5. 02010 embedded CMEX10/CMEX8 extraction from the retained PDFs:
+  cd $R/probes
+  python3 pdf_cmex_probe.py \
+    $HOME/.cache/latex-rs-build-tmp/corpus-stage7-native-pilot-2026-11-13/cases/arxiv-2401.02010/pdf/reference.pdf ref02010 \
+    $HOME/.cache/latex-rs-build-tmp/corpus-stage7-native-pilot-2026-11-13/cases/arxiv-2401.02010/pdf/candidate.pdf cand02010
+
+6. 02010 per-page font/code usage and rule-vs-glyph evidence:
+  python3 pdf_font_usage.py <reference.pdf> <candidate.pdf>
+  # plus a pikepdf content-stream read of page 4 (no writes)
+
+7. Pinned artifact re-hash and source cleanliness:
+  sha256sum $HOME/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm \
+            $HOME/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt \
+            $HOME/.TinyTeX/bin/x86_64-linux/pdftex \
+            $HOME/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.01700/work/main.pdf \
+            $HOME/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13/reference-work/arxiv-2401.02010/work/main.pdf
+  git status --short --branch
