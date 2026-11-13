@@ -920,6 +920,10 @@ impl Vm {
                 _ if chr_code == crate::pdfext::PDF_SAVE_NODE => "pdfsave",
                 _ if chr_code == crate::pdfext::PDF_RESTORE_NODE => "pdfrestore",
                 _ if chr_code == crate::pdfext::PDF_FONT_EXPAND_CODE => "pdffontexpand",
+                _ if chr_code == crate::pdfext::PDF_FONT_ATTR_CODE => "pdffontattr",
+                _ if chr_code == crate::pdfext::PDF_NOBUILTIN_TOUNICODE_CODE => {
+                    "pdfnobuiltintounicode"
+                }
                 _ if chr_code == crate::pdfext::PDF_SAVE_POS_NODE => "pdfsavepos",
                 _ if chr_code == crate::pdfext::PDF_GLYPH_TO_UNICODE_CODE => "pdfglyphtounicode",
                 _ if chr_code == crate::pdfext::PART_TOKEN_NAME_CODE => "partokenname",
