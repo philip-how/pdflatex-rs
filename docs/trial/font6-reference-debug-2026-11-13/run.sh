@@ -27,8 +27,8 @@ cd "$BUILD"
 "$SRC/configure" --without-x --disable-shared --disable-all-pkgs \
   --enable-pdftex --disable-synctex --disable-xetex --enable-missing \
   -C CFLAGS=-g CXXFLAGS=-g > configure.log 2>&1
-make -j8 > make-libs.log 2>&1
-make -C texk/web2c -j8 pdftex > make-pdftex.log 2>&1
+make -j1 > make-libs.log 2>&1
+make -C texk/web2c -j1 pdftex > make-pdftex.log 2>&1
 
 mkdir -p run
 cp "$MAIN" run/main.tex
