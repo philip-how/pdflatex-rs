@@ -1,0 +1,35 @@
+== xyatip10 d124 pfb-sha 3d190a3d66ada9b17aad5ac549097410f9687ac6d8035710a3f2fdfbb83081a2 lenIV 4
+  header: /d124 78 RD 
+  first 12 encrypted internals: 20 48 30 42 8e 1d 7f 65 7e 68 5d c9
+  first 12 decrypted internals: 30 ee d3 e4 77 8b 0d 77 af 01 f8 8e
+  first data byte: 0x20
+  post-data 12 bytes: b' ND\n/d125 81'
+  entries whose first data byte is whitespace: 0
+== xybsql10 d124 pfb-sha 153d4ae0fe0df8b28ef2222e6edd2ea1992dd8db0adc9f54da490a185930288c lenIV 4
+  header: /d124 65 RD 
+  first 12 encrypted internals: 20 48 30 42 02 09 6a ed ed 3b 63 91
+  first 12 decrypted internals: 30 ee d3 e4 fb ba 8b 0d 78 b3 01 8b
+  first data byte: 0x20
+  post-data 12 bytes: b' ND\n/d125 60'
+  entries whose first data byte is whitespace: 0
+== xybtip10 d124 pfb-sha 456c4ddf017eb8591d4a348a3dfa2724a45dde21e0cc6b3293d80e47b92021fb lenIV 4
+  header: /d124 79 RD 
+  first 12 encrypted internals: 20 48 30 42 8e 1d 7f 99 48 e5 30 fa
+  first 12 decrypted internals: 30 ee d3 e4 77 8b 0d 8b f7 de 03 9f
+  first data byte: 0x20
+  post-data 12 bytes: b' ND\n/d125 82'
+  entries whose first data byte is whitespace: 0
+== xydash10 a116 pfb-sha d610786201b2901e75657c392f37046398f074e0593b8d68eda18a700a3cb439 lenIV 4
+  header: /a116 73 RD 
+  first 12 encrypted internals: 20 48 30 42 8e 6e 4a 3c 87 64 e0 a8
+  first 12 decrypted internals: 30 ee d3 e4 77 f8 89 0d 78 f7 cd 01
+  first data byte: 0x20
+  post-data 12 bytes: b' ND\n/a117 80'
+  entries whose first data byte is whitespace: 0
+== sfti1200 divorced pfb-sha 8f2534dca5f990f3cc4e79287c7103636fc167c349acef54e0d84622d9d03b02 lenIV 0
+  header: /divorced 316 -| 
+  first 12 encrypted internals: 20 59 99 92 88 58 7e 10 57 e5 a8 ce
+  first 12 decrypted internals: 30 ff 00 00 50 0f b4 0c 0c 0d f8 3e
+  first data byte: 0x20
+  post-data 12 bytes: b'|-\n/dollar 3'
+  entries whose first data byte is whitespace: 0

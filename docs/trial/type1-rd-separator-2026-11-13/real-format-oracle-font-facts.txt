@@ -1,0 +1,19 @@
+file /home/philip/.cache/latex-rs-build-tmp/type1-rd-separator-2026-11-13/real-format-minimal/oracle/main.pdf sha256 2737d1d3dc444a2dbb54acf959a90c5a4883b74fd34dee5ddb7c98fa0cae8c0e
+descriptor 20 name=CMR10 fontfile=19 bbox=-40,-250,1009,750 charset=1 charsettext=/one
+descriptor 22 name=SFTI1200 fontfile=21 bbox=-91,-320,1380,938 charset=1 charsettext=/divorced
+descriptor 24 name=XYATIP-Medium fontfile=23 bbox=-543,-543,543,543 charset=1 charsettext=/d124
+descriptor 26 name=XYBSQL-Medium fontfile=25 bbox=-374,-374,374,374 charset=1 charsettext=/d124
+descriptor 28 name=XYBTIP-Medium fontfile=27 bbox=-543,-543,543,543 charset=1 charsettext=/d124
+descriptor 30 name=XYDASH-Medium fontfile=29 bbox=-20,-520,520,520 charset=1 charsettext=/a116
+program 19 bytes=7308 sha=303e23a36793cdbd533c9b34b1ab34b3e93d9555904c08a0392a1dd9cceae702 name=CMR10
+program 21 bytes=15286 sha=89474c2451b8127a5c9bf09660fe868ed7d2f21026639dc3fd5443cecf37a4fa name=SFTI1200
+program 23 bytes=2037 sha=aec09287a90210c2543c629d49cd62304d3f7e34e64ac6cb9d207a2637c6bf1b name=XYATIP-Medium
+program 25 bytes=1989 sha=dcdc3e395bd38e78b202310bff0faa506a57f89b0fb3331b17dda9c71e0b0558 name=XYBSQL-Medium
+program 27 bytes=2052 sha=c2fc98941c8e85f131cb720167bec89d73e855e3095f6380cd6c68190663ad88 name=XYBTIP-Medium
+program 29 bytes=2060 sha=efa5cc8117641e3effcad75ea4d778a0b114ed8857aeea343f7924f0ffdc82cc name=XYDASH-Medium
+font 4 base=XYATIP-Medium descriptor=24 widths=18 encoding=-1 tounicode=33
+font 5 base=XYBSQL-Medium descriptor=26 widths=17 encoding=-1 tounicode=34
+font 6 base=XYBTIP-Medium descriptor=28 widths=16 encoding=-1 tounicode=35
+font 7 base=XYDASH-Medium descriptor=30 widths=15 encoding=-1 tounicode=36
+font 8 base=SFTI1200 descriptor=22 widths=14 encoding=13 tounicode=32
+font 9 base=CMR10 descriptor=20 widths=12 encoding=-1 tounicode=31

@@ -1,0 +1,15 @@
+xyatip10 d124 correct_first_decrypted 30 ee d3 e4 77 8b 0d 77 af 01
+   old_start_offset 1 old_first_decrypted 58 d7 e8 a2 5a 8b 5b 8c 40 67
+   old_cipher_first 48 30 42 8e 1d 7f 65 7e 68 5d correct_cipher_first 20 48 30 42 8e 1d 7f 65 7e 68
+xybsql10 d124 correct_first_decrypted 30 ee d3 e4 fb ba 8b 0d 78 b3
+   old_start_offset 1 old_first_decrypted 58 d7 e8 2e 6a 08 e1 5b 7c 94
+   old_cipher_first 48 30 42 02 09 6a ed ed 3b 63 correct_cipher_first 20 48 30 42 02 09 6a ed ed 3b
+xybtip10 d124 correct_first_decrypted 30 ee d3 e4 77 8b 0d 8b f7 de
+   old_start_offset 1 old_first_decrypted 58 d7 e8 a2 5a 8b a7 a8 1f f8
+   old_cipher_first 48 30 42 8e 1d 7f 99 48 e5 30 correct_cipher_first 20 48 30 42 8e 1d 7f 99 48 e5
+xydash10 a116 correct_first_decrypted 30 ee d3 e4 77 f8 89 0d 78 f7
+   old_start_offset 1 old_first_decrypted 58 d7 e8 a2 29 0e 61 a7 36 22
+   old_cipher_first 48 30 42 8e 6e 4a 3c 87 64 e0 correct_cipher_first 20 48 30 42 8e 6e 4a 3c 87 64
+sfti1200 divorced correct_first_decrypted 30 ff 00 00 50 0f b4 0c 0c 0d
+   old_start_offset 1 old_first_decrypted 49 05 07 83 5f 35 57 2a 42 4c
+   old_cipher_first 59 99 92 88 58 7e 10 57 e5 a8 correct_cipher_first 20 59 99 92 88 58 7e 10 57 e5

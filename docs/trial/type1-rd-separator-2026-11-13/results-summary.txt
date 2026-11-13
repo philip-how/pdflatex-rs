@@ -1,0 +1,107 @@
+Type 1 RD/-| separator repair — results summary (2026-11-13)
+
+Base: fb480ed8d6478c9b9d33bc45eba42dca254e166d (stage-7 docs merge; supplied
+base count 549 passed / 0 failed / 23 ignored, schema 33).
+Tested source delta: crates/lrs-vm/src/pdf/type1subset.rs,
+crates/lrs-vm/tests/pdf_shipout.rs, new fixture
+crates/lrs-vm/tests/pdf/m3x-type1-rd-separator.tex + .d/pdftex.map, new
+committed oracle crates/lrs-vm/tests/pdf/oracle/m3x-type1-rd-separator.pdf.
+
+Pinned inputs:
+  canonical pdftex.web SHA-256 a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6
+  writet1.c SHA-256 cb571e8a79c84988c0e6974c0fb8b92e035bf8c4cefe6c6c58cdb16f7999feb0
+  oracle pdfTeX 1.40.29 SHA-256 1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b
+  retained pre-fix binary bibline-05280-target/debug/lrs-vm SHA-256
+    caf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9 (not overwritten)
+  genuine schema-33 format pdf-font-attributes-2026-11-13/pdflatex.lfmt
+    11326528 bytes SHA-256 a14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224 (reused,
+    not rebuilt, unchanged)
+  fixed binary type1-rd-separator-target/debug/lrs-vm
+    SHA-256 bc646a8257f132c36ed1e33ff99f720b2b5a52a34dbae0ec6b558cfb1b239bab
+  new fixture oracle PDF 27430 bytes
+    SHA-256 10da4ea7fd66b2c4b58f0fb823a45b10b101ab54a4a7c3f8c5492d6c2ad1c7be
+  new fixture candidate PDF 27394 bytes
+    SHA-256 535b236bdc1513ae25e5156736924fb9e290c6b5e3edd7f4b96085970474af97
+
+Five observed real fonts (physical PFB inputs installed under TinyTeX; no
+downloads).  In every case the first encrypted CharString byte is 0x20.
+
+font        PFB SHA-256                                                      glyph     token  lenIV header
+xyatip10    3d190a3d66ada9b17aad5ac549097410f9687ac6d8035710a3f2fdfbb83081a2 d124      RD     4     /d124 78 RD
+xybsql10    153d4ae0fe0df8b28ef2222e6edd2ea1992dd8db0adc9f54da490a185930288c d124      RD     4     /d124 65 RD
+xybtip10    456c4ddf017eb8591d4a348a3dfa2724a45dde21e0cc6b3293d80e47b92021fb d124      RD     4     /d124 79 RD
+xydash10    d610786201b2901e75657c392f37046398f074e0593b8d68eda18a700a3cb439 a116      RD     4     /a116 73 RD
+sfti1200    8f2534dca5f990f3cc4e79287c7103636fc167c349acef54e0d84622d9d03b02 divorced  -|     0     /divorced 316 -|
+
+Correct decrypted CharString bytes (first ten, starting with the lenIV bytes):
+  xyatip10 d124  30 ee d3 e4 77 8b 0d 77 af 01
+  xybsql10 d124  30 ee d3 e4 fb ba 8b 0d 78 b3
+  xybtip10 d124  30 ee d3 e4 77 8b 0d 8b f7 de
+  xydash10 a116  30 ee d3 e4 77 f8 89 0d 78 f7
+  sfti1200 divorced 30 ff 00 00 50 0f b4 0c 0c 0d
+
+Old parser (skips every space after the token) starts one byte late; decrypted
+bytes after the lenIV prefix:
+  xyatip10 d124  5a 8b 5b 8c 40 67 c5 a2 4d 98  (ten numbers then vmoveto)
+  xybsql10 d124  6a 08 e1 5b 7c 94 ...
+  xybtip10 d124  5a 8b a7 a8 1f f8 ...
+  xydash10 a116  29 0e 61 a7 36 22 ...
+  sfti1200 divorced 49 05 07 83 5f 35 57 2a 42 4c ...
+
+Per-font baseline (retained pre-fix binary) and fixed (new binary) runs of the
+same one-glyph source:
+  font       baseline exit/fatal                                     fixed exit/output
+  xyatip10   1  CharString stack has 10 entries, command 4 needs 1     0  1-page PDF, 3526 bytes
+  xybsql10   1  CharString stack has 1 entries, command 8 needs 6      0  1-page PDF, 3478 bytes
+  xybtip10   1  CharString stack has 3 entries, command 3 needs 2      0  1-page PDF, 3541 bytes
+  xydash10   1  CharString command not valid: 28                       0  1-page PDF, 3551 bytes
+  sfti1200   1  CharString stack has 1 entries, command 5 needs 2      0  1-page PDF, 16885 bytes
+
+Combined fixture (five fonts, one page):
+  retained pre-fix binary: exit 1, no PDF,
+    exact fatal "CharString stack has 1 entries, command 5 needs 2"
+  fixed binary: exit 0, 1-page PDF.
+  scripts/pdf-verify.py: page/media/normalized streams/144 dpi raster match.
+  scripts/pdf-fonts.py: identity/encoding/Widths/ToUnicode match.
+  font_object_facts: five subset programs and descriptors match the oracle
+  exactly (bytes and SHA-256):
+    SFTI1200      15286  89474c2451b8127a5c9bf09660fe868ed7d2f21026639dc3fd5443cecf37a4fa
+    XYATIP-Medium  2037  aec09287a90210c2543c629d49cd62304d3f7e34e64ac6cb9d207a2637c6bf1b
+    XYBSQL-Medium  1989  dcdc3e395bd38e78b202310bff0faa506a57f89b0fb3331b17dda9c71e0b0558
+    XYBTIP-Medium  2052  c2fc98941c8e85f131cb720167bec89d73e855e3095f6380cd6c68190663ad88
+    XYDASH-Medium  2060  efa5cc8117641e3effcad75ea4d778a0b114ed8857aeea343f7924f0ffdc82cc
+  descriptor /CharSet strings: SFTI1200 /divorced; XYATIP/XYBSQL/XYBTIP
+  /d124; XYDASH /a116.  Font bboxes match exactly (see oracle-font-facts.txt).
+
+Unit controls (new):
+  charstring_entries_keep_data_leading_whitespace: RD and -| entries; data
+  starting 0x20, tab, CR, LF or a single whitespace byte; zero-length entry;
+  tab separator byte; all payload bytes preserved.
+  malformed_charstring_entries_are_typed_errors: truncated payload, missing
+  separator (LF and CRLF), one-byte token, missing length, and u64-overflowing
+  length all return typed errors; zero-length framing remains valid.
+  subset_preserves_charstrings_encrypted_to_leading_space: end-to-end
+  subset_program on a valid CharString whose first encrypted byte is 0x20 for
+  both RD and -| tokens.
+
+Genuine-format middle-free reproduction (existing schema-33 format a14707ec,
+not rebuilt; five fonts plus CMR10, one article page):
+  oracle pdflatex exit 0, PDF 34562 bytes SHA 2737d1d3dc444a2dbb54acf959a90c5a4883b74fd34dee5ddb7c98fa0cae8c0e
+  fixed lrs-vm -fmt=... exit 0, PDF 34470 bytes SHA 9e554e422f62c9c0369f63cb57a98f11b3a35feac870903851b5a6f074bc37bb
+  pdf-verify.py PASS; pdf-fonts.py PASS; font-object facts identical except
+  the printed PDF path/whole-file hash; all six programs exact (CMR10 plus the
+  five hashes above).
+  Raw: real-format-minimal/{oracle,candidate}/ and *-font-facts.txt.
+
+Full supplied suite (one run, final tested source):
+  cargo test -j1 -p lrs-vm -p lrs-kpse
+  test result totals: 553 passed / 0 failed / 23 ignored
+  (supplied base 549 passed / 0 failed / 23 ignored; +3 unit tests and
+  +1 pdf_shipout integration test = 553 passed; ignored groups unchanged).
+  Log: raw cache full-suite.log
+  SHA-256 2d9d7fbd3c8c7316dd292bcc0ee19a2a43f6029fc99151efb0233f3f4d70ec02
+  
+No Python test run was needed (no Python source changed).  The genuine
+schema-33 format was reused as-is; no format rebuild and no corpus/paper rerun
+occurred.  The retained pre-fix binary and genuine format hashes above are
+unchanged.

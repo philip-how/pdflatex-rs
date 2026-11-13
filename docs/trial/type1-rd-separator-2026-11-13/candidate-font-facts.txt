@@ -1,0 +1,16 @@
+file /var/tmp/opencode/type1-rd-fixture/m3x-type1-rd-separator.pdf sha256 535b236bdc1513ae25e5156736924fb9e290c6b5e3edd7f4b96085970474af97
+descriptor 17 name=SFTI1200 fontfile=16 bbox=-91,-320,1380,938 charset=1 charsettext=/divorced
+descriptor 19 name=XYATIP-Medium fontfile=18 bbox=-543,-543,543,543 charset=1 charsettext=/d124
+descriptor 21 name=XYBSQL-Medium fontfile=20 bbox=-374,-374,374,374 charset=1 charsettext=/d124
+descriptor 23 name=XYBTIP-Medium fontfile=22 bbox=-543,-543,543,543 charset=1 charsettext=/d124
+descriptor 25 name=XYDASH-Medium fontfile=24 bbox=-20,-520,520,520 charset=1 charsettext=/a116
+program 16 bytes=15286 sha=89474c2451b8127a5c9bf09660fe868ed7d2f21026639dc3fd5443cecf37a4fa name=SFTI1200
+program 18 bytes=2037 sha=aec09287a90210c2543c629d49cd62304d3f7e34e64ac6cb9d207a2637c6bf1b name=XYATIP-Medium
+program 20 bytes=1989 sha=dcdc3e395bd38e78b202310bff0faa506a57f89b0fb3331b17dda9c71e0b0558 name=XYBSQL-Medium
+program 22 bytes=2052 sha=c2fc98941c8e85f131cb720167bec89d73e855e3095f6380cd6c68190663ad88 name=XYBTIP-Medium
+program 24 bytes=2060 sha=efa5cc8117641e3effcad75ea4d778a0b114ed8857aeea343f7924f0ffdc82cc name=XYDASH-Medium
+font 4 base=XYATIP-Medium descriptor=19 widths=15 encoding=-1 tounicode=-1
+font 5 base=XYBSQL-Medium descriptor=21 widths=14 encoding=-1 tounicode=-1
+font 6 base=XYBTIP-Medium descriptor=23 widths=13 encoding=-1 tounicode=-1
+font 7 base=XYDASH-Medium descriptor=25 widths=12 encoding=-1 tounicode=-1
+font 8 base=SFTI1200 descriptor=17 widths=11 encoding=10 tounicode=-1

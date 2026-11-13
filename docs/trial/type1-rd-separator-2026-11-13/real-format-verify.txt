@@ -1,0 +1,1 @@
+pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match oracle/main.pdf
