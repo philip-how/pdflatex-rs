@@ -29,7 +29,7 @@ Actualreference-self+oldpilot+currentmain80page publicgate/targetpass.
 Auxverification2558bd91 COMPLETED9b3300e (docsmergedbelow). Fresh unseeded
 currentengine3passrun captures .aux/.out eachpass, all3/3lockedreferencehashes
 match includingdifferentpass1values, noextra/missingsuffix. Exits0allpasses,
-PDF80pages/hashc18f53c... exactlyreviewedstrictpair. Parentverified27rawhashes
+PDF80pages/hashc18f53c... exactlyreviewedstrictpair. Parentverified26rawhashes (manifest self-entry removed)
 andfinalPDFhash; reportCORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md. Thiscloses
 current80page gate+target+EVERYPASSaux evidence, notfull12/current33corpus.
 No engine/harness/format source changes fromthisdocmerge, no testsrepeated.

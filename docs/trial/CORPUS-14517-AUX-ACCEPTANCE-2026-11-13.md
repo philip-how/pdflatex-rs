@@ -88,8 +88,8 @@ Raw evidence (outside git, under HOME cache):
 
 - `run.py` SHA-256 `c848a3f20fb24e3fab751e717225c6362dc81c6a30d37f0a332649a42ef9e4c6`
 - `result.json` SHA-256 `641fcb02c92f9bcadee88486d640992b5134ea4255c22ea3b3f1347190968e01`
-- `raw/SHA256SUMS` SHA-256 `3d67bf2175086c106ae9008781c1c2aed69b51c67a9ba9fb80bb6c7928f0ff1b`
-  (27 files: per-pass snapshots/logs, final PDF, candidate logs)
+- `raw/SHA256SUMS` SHA-256 `41f68bbed57f1302d8bb040271d15314e923b65a5bb018f298dc98d8ec458ee7`
+  (26 files, excluding the manifest itself: per-pass snapshots/logs, final PDF, candidate logs)
 
 Commands (from this worktree, `TMPDIR=/var/tmp` set by the driver):
 
@@ -111,3 +111,8 @@ candidate `1acef17` remains HELD pending explicit USER decision; nothing here
 approves or infers approval of it. No full-suite, other-case, reference-engine,
 Rust-build, harness/format/source/golden change, or performance campaign was
 run.
+
+Manager verification: all 26 raw artifact hashes and the final PDF hash
+checked. The original manifest included its own prior hash; that self-entry
+was removed and the manifest hash above updated. Source, logs, snapshots
+and PDF bytes are unchanged.
