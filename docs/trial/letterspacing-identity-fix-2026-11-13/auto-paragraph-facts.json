@@ -1,0 +1,30 @@
+{
+ "candidate": {
+  "sha256": "dad25a1631e2c6dfbbf3e1780e18aeab5239d43624177a149ce8d47bbe942c3a",
+  "bytes": 14429,
+  "pages": 1,
+  "fonts": [
+   {
+    "basefont": "TQXIKD+CMR10",
+    "type": "Type1"
+   }
+  ],
+  "text": "alpha beta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\n",
+  "content": "BT\n/F1 9.9626 Tf 0.986 0 0 1 72.364 108.984 Tm [(a)-73(l)-73(p)-73(h)-73(a)-412(b)-73(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 102.758 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ 1.02 0 0 1 72.364 93.902 Tm [(d)-73(e)-73(l)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 86.983 Tm [(e)-73(p)-73(s)-73(i)-73(l)-73(o)-73(n)]TJ 1.02 0 0 1 72.364 78.919 Tm [(z)-73(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 72 Tm [(e)-73(t)-73(a)-976(t)-73(h)-73(e)-73(t)-73(a)]TJ\nET\n"
+ },
+ "oracle": {
+  "sha256": "d489edb5df8acf632c732410d618414f3e02fda6e0abe8416aeb57de4422bcf0",
+  "bytes": 14440,
+  "pages": 1,
+  "fonts": [
+   {
+    "basefont": "TQXIKD+CMR10",
+    "type": "Type1"
+   }
+  ],
+  "text": "alpha beta\ngamma\ndelta\nepsilon\nzeta\neta\ntheta\n",
+  "content": "BT\n/F1 9.9626 Tf 0.986 0 0 1 72.364 108.984 Tm [(a)-73(l)-73(p)-73(h)-73(a)-412(b)-73(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 102.758 Tm [(g)-73(a)-73(m)-73(m)-73(a)]TJ 1.02 0 0 1 72.364 93.902 Tm [(d)-73(e)-73(l)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 86.983 Tm [(e)-73(p)-73(s)-73(i)-73(l)-73(o)-73(n)]TJ 1.02 0 0 1 72.364 78.919 Tm [(z)-73(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 72 Tm [(e)-73(t)-73(a)-976(t)-73(h)-73(e)-73(t)-73(a)]TJ\nET\n"
+ },
+ "content_equal": true,
+ "text_equal": true
+}
