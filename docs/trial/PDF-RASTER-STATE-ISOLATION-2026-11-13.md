@@ -127,7 +127,7 @@ changed pixels, bbox `[632,630,1116,769]` — the diagnosis reproduced exactly.
 
 Exact runtime association (no new every-pass claim): this PDF was produced by
 the stage-5 native pilot at `2026-11-13T15:35:42Z` with the retained **541**
-runtime `b7a3036` binary
+runtime source `8aff613` (on `b7a3036`) binary
 `252ce05c60fc3282d89b688229bf8a39befb39de2868baf59f9993ad7affab18` and schema-33
 format `c68b93...`. It was **not** freshly compiled with the current 542
 runtime `586e3a4` / current binary `8d571c2b...`; no engine/paper/reference

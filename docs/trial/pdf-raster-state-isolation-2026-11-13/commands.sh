@@ -8,7 +8,7 @@ CAND="$HOME/.cache/latex-rs-build-tmp/corpus-stage5-native-pilot-2026-11-13/case
 
 # 1. Full Python harness (unchanged public tests + two new regressions).
 cd "$REPO/bench/texbench"
-python3 -m unittest discover -s tests -v | tee "$RAW/full-harness.log"
+python3 -m unittest discover -s tests -v 2>&1 | tee "$RAW/full-harness.log"
 
 # 2. Mechanism: same-handle inspection changes the next render; fresh handle does not.
 python3 "$REPO/docs/trial/pdf-raster-state-isolation-2026-11-13/probe_14425_state.py"
