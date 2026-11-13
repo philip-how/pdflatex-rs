@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T10:55:22Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:06:40Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,21 +19,29 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Three active PAID delegates; do not poll, completion wakes manager:
+Two active PAID engineers and one scoped Codex HIGH review; do not poll, completion wakes manager:
 - Valid mathpazo math Type1 subset crash repair, launched68f4c49 at10:51:36,
   budget40–55min; only actual14032 paper replay after minimal root fix:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A8b73df24-1dfd-4762-a0a7-b98ec6bff58f
-- Genuine runtime shell-escape status/CLI and matched disabled native/reference
-  invocation repair, launched781d231 at10:46:08, budget40–55min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Adfbeeeeb-2b20-4593-9c6b-b6bc51f95760
+- Independent SolHIGH review of completed shell-policy candidate1111daf,
+  code d555469 vs781d231; no duplicate broad suite/paper campaign:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ad70b3e6d-ba9d-47f3-be22-524a49e42d6a
 - User-approved partial ligature/current-precision integration, launched06efab0
   at10:55:22, budget30–45min; production exact1acef17, permanent known-gap
   repro, one union suite plus affected14043/14480/14333/14515 actual cases:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Aa7fd24a8-cd0a-4efe-9307-ccfa904ff7cc
 All hardstop Monday00:55; 5min early short-budget checkpoints still apply.
-Shell policy task owns engine/adapter tests and only two affected Tufte replays,
-not subprocess execution or broad feature expansion. Only integration task
-uses newly approved ligature source; other engineers retain their bases.
+Shell implementation dfbeeeeb COMPLETE1111daf070e2c4282ee9e544a1d57ddd13f1ca9f,
+origin/t3/runtime-shell-escape-policy. Testedcode d555469, supplied518/0/19,
+Python69pass1skip. UNMERGED pending review above. Runtime outside State,
+disabled CLI aliases/status0, pinned-default/restricted2, unrestricted launch
+rejected, restricted execution explicit unsupported; no subprocess support.
+Public VM adapter now explicitly disables shell to match reference. Same32
+format reused; no layout change. Corrected two Tufte replays both advance
+past hardwrap pipe branch, now fail at letterspacefont then tagcode, noPDF/
+noaux acceptance. Source-profile/status2 execution limits remain explicit.
+Only integration task uses newly approved ligature source; other engineers
+retain their bases until manager union. No letterspacing engineering yet.
 Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
 102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
 pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
