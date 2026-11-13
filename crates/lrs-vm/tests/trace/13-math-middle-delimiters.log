@@ -117,14 +117,13 @@ l.24 \showbox0
               
 
 > \box0=
-\hbox(7.5+2.5)x20.13313
+\hbox(7.5+2.5)x17.35535
 .\mathon
-.\hbox(7.5+2.5)x20.13313
+.\hbox(7.5+2.5)x17.35535
 ..\hbox(7.5+2.5)x3.8889
 ...\tenrm (
 ..\teni a
-..\hbox(7.5+2.5)x2.77779
-...\tensy j
+..\hbox(0.0+0.0)x0.0, shifted -2.5
 ..\teni b
 ..\hbox(7.5+2.5)x3.8889
 ...\tenrm )
@@ -152,22 +151,40 @@ l.26 \showbox0
 l.28 \showbox0
               
 
+> \box0=
+\hbox(7.5+2.5)x20.13313
+.\mathon
+.\hbox(7.5+2.5)x20.13313
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
 
-Underfull \hbox (badness 10000) detected at line 29
+! OK.
+l.30 \showbox0
+              
+
+
+Underfull \hbox (badness 10000) detected at line 31
 |
 
 \hbox(30.0+0.0)x4.0
 .\rule(30.0+*)x0.4
 
 
-Underfull \hbox (badness 10000) detected at line 30
+Underfull \hbox (badness 10000) detected at line 32
 |
 
 \hbox(50.0+0.0)x4.0
 .\rule(50.0+*)x0.4
 
 
-Overfull \hbox (38.4109pt too wide) detected at line 30
+Overfull \hbox (38.4109pt too wide) detected at line 32
 \teni a [] b
 
 \hbox(29.50027+24.50027)x0.0
@@ -291,7 +308,7 @@ Overfull \hbox (38.4109pt too wide) detected at line 30
 .\glue(\belowdisplayskip) 0.0
 
 ! OK.
-l.31 \showbox0
+l.33 \showbox0
               
 
 > \box0=
@@ -338,7 +355,7 @@ l.31 \showbox0
 .\mathoff
 
 ! OK.
-l.33 \showbox0
+l.35 \showbox0
               
 
 > \box0=
@@ -373,7 +390,7 @@ l.33 \showbox0
 .\mathoff
 
 ! OK.
-l.35 \showbox0
+l.37 \showbox0
               
 
 > \box0=
@@ -408,7 +425,7 @@ l.35 \showbox0
 .\mathoff
 
 ! OK.
-l.37 \showbox0
+l.39 \showbox0
               
 
 > \box0=
@@ -463,7 +480,7 @@ l.37 \showbox0
 .\mathoff
 
 ! OK.
-l.39 \showbox0
+l.41 \showbox0
               
 
 > \box0=
@@ -525,7 +542,7 @@ l.39 \showbox0
 .\mathoff
 
 ! OK.
-l.41 \showbox0
+l.43 \showbox0
               
 
 > \box0=
@@ -548,32 +565,32 @@ l.41 \showbox0
 .\mathoff
 
 ! OK.
-l.43 \showbox0
+l.45 \showbox0
               
 
 
-### math mode entered at line 44
+### math mode entered at line 46
 \left"28300
 \mathord
 .\fam1 a
 \middle"26A30C
 \mathord
 .\fam1 b
-### math mode entered at line 44
-### horizontal mode entered at line 44 (language0:hyphenmin1,1)
+### math mode entered at line 46
+### horizontal mode entered at line 46 (language0:hyphenmin1,1)
 \hbox(0.0+0.0)x0.0
 spacefactor 1000
-### internal vertical mode entered at line 44
+### internal vertical mode entered at line 46
 prevdepth ignored
 ### vertical mode entered at line 0
 prevdepth ignored
 
 ! OK.
-l.44 \setbox0=\vbox{$\left(a\middle|b\showlists
+l.46 \setbox0=\vbox{$\left(a\middle|b\showlists
                                                \right)$}
 
 
-Overfull \hbox (20.13313pt too wide) in paragraph at lines 44--44
+Overfull \hbox (20.13313pt too wide) in paragraph at lines 46--46
 []$[]$
 
 \hbox(7.5+2.5)x0.0
@@ -613,11 +630,11 @@ Overfull \hbox (20.13313pt too wide) in paragraph at lines 44--44
 ..\glue(\rightskip) 0.0
 
 ! OK.
-l.45 \showbox0
+l.47 \showbox0
               
 
 
-Overfull \hbox (41.20334pt too wide) detected at line 47
+Overfull \hbox (41.20334pt too wide) detected at line 49
 []
 
 \hbox(14.50012+9.50012)x0.0
@@ -705,7 +722,7 @@ Overfull \hbox (41.20334pt too wide) detected at line 47
 .\glue(\belowdisplayskip) 0.0
 
 ! OK.
-l.48 \showbox0
+l.50 \showbox0
               
 
  )
