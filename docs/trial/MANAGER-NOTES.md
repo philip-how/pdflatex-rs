@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T12:20:12Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T12:31:23Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,16 +19,16 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID engineers; completion wakes manager, do not poll:
+One active PAID engineer and one scoped SolHIGH review; completion wakes manager, do not poll:
 - Letterspacing P2corrections: persistentcharacter-infoidentity acrossauto
   expandedaliases/dump-load +sourcevf_expand_local_fonts propagation for
   alreadyvirtualletterspacedfont. Launched d189909 at12:20:12,55–80mincap,
   mergesmanagerartifactbasec3709bf; schema bumpifpersistentlayoutchanges.
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A99f4f4a6-6a79-49d0-b034-e1bdfefc3134
-- Investigate/minimize and repair onlyifsourceproved PDF-identical14468
-  savedpage-reference mismatch; launched7533fb0 at11:56:27,35–50mincap,
-  noassumedwrite/pagebuilderroot, onlyactual14468 replayaftergenuinefix:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A92f6e635-7103-4219-83db-c2356a2843a4
+- Scoped SolHIGHreview of435ed218c799f06dcd514af75b27f2bbd6cc7564
+  t3/aux-page-reference-mismatch; lastnodetype fallback/update/reset only,
+  independentfocusedsourcetraces/tests+supplied523suite/14468proofinspection.
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Add3a8bc4-4a5d-43bc-82ac-28f27bae91e8
 HardstopMonday00:55, shorttaskbudgetcheckpoints earlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
@@ -53,6 +53,19 @@ Combinedmathpazo+microtype+ligatures+disabledwrite18 strictgate+target+aux
 passes. Actual14043 fullpass3/3aux;14032 gate+3/3aux buttarget34/39FAIL.
 Knownfont6oracleRED preserved. No duplicate suite/review needed for exactmerge.
 Report REVIEWED-REPAIRS-UNION-2026-11-13.md, rawHOMEcache/integration-4f6b3cd/.
+
+14468 engineer92f6e635 COMPLETE435ed21, UNMERGEDawaitingreviewabove.
+Firstwrongobservablelastnodetype native-1 vsreference1 afterpagebuilder
+processedhlist; HyperrefHy@SaveLastskip insertsnobreak/penalty10000 onlynative,
+blockssectiongluebreak untilafterheading, immediatecreflabelcaptures27 not28.
+Ordinarylabelpagedeferredtoshipout28both, explainingPDFexact/auxonly.
+SourceWEB§980 updateslast_node_type=type(p)+1 everycontribution; eTeX empty
+externalverticalqueryfallback. Patchruntimeupdate/typehelper/clamp15/mode0-1/
+freshpage+loadscrubreset; no schemachange. Newlastnodetypeprocesstest,
+full523/0/21 /var/tmp/lrs-full-tests.log. Actual14468 pristine3passes30pages
+nowgate+target+3/3auxpass,PDFSHA290f34e3b60ad1e1913c31b785f3cb7ae64af0d7a87310afb923e53397b57646.
+Candidatebinary /var/tmp/lrs-diag-target/debug/lrs-vm SHA856f4031a5a89fe483dfc20f53632a32d742b70efae81c3507f3ddc50a0235ca.
+No otherresidualpaperrechecked/same-rootclaimyet. Currentmainstill522below.
 
 Currentresidualrecheck fb4690b0 COMPLETE08733f6, merged7533fb0. Parentverified
 581raw hashes (manifest ae2af012.../selfexcluded) and7committedartifacts.
