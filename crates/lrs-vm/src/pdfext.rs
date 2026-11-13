@@ -117,8 +117,8 @@ pub const PDF_GLYPH_TO_UNICODE_CODE: i32 = 39;
 /// stack node at extension code 40, `\pdfsetmatrix` at 41, `\pdfsave` at 42
 /// and `\pdfrestore` at 43; this engine follows those source numbers and
 /// gives the non-pdfTeX e-TeX `\partokenname` the next free modifier.  The
-/// numeric extension modifier is not observable: `\pdfprimitive` and the
-/// format store the primitive's meaning, not a public number.
+/// numeric extension modifier is part of a primitive's serialized meaning;
+/// preserve allocated values so dumped aliases keep their dispatch.
 pub const PDF_COLORSTACK_NODE: i32 = 40;
 pub const PDF_SETMATRIX_NODE: i32 = 41;
 pub const PDF_SAVE_NODE: i32 = 42;
@@ -126,9 +126,9 @@ pub const PDF_RESTORE_NODE: i32 = 43;
 /// `pdf_nobuiltin_tounicode_code` (`pdftex.web:33807`):
 /// `pdftex_first_extension_code + 37` (44).  The pre-existing native
 /// `\partokenname` already owns extension modifier 44.  pdfTeX's numeric
-/// modifier is not public or observable (the format stores the primitive's
-/// meaning, not this number), so `\pdfnobuiltintounicode` takes the next
-/// free modifier.  Old formats therefore keep their `\partokenname`
+/// modifier is stored in primitive and let-alias meanings, so the existing
+/// allocation must remain stable. `\pdfnobuiltintounicode` takes the next
+/// free modifier. Old formats therefore keep their `\partokenname`
 /// dispatch, while a fresh format registers the new primitive by name.
 pub const PDF_NOBUILTIN_TOUNICODE_CODE: i32 = 45;
 pub const PART_TOKEN_NAME_CODE: i32 = 44;

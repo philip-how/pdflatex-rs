@@ -8822,6 +8822,33 @@ fn pdf_font_expansion_metrics_limits_efcodes_and_base_sharing_match_source() {
 }
 
 #[test]
+fn expanded_only_base_preserves_custom_font_attributes() {
+    let run = run_clean("m3x-fontattr-expanded-base", "m3x-fontattr-expanded-base");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let bytes = fs::read(run.pdf()).expect("read PDF");
+    let pdf = String::from_utf8_lossy(&bytes);
+    assert!(pdf.contains("/BaseAlias (yes)"), "expanded-only base was skipped");
+    assert!(!pdf.contains("/UnusedAlias"), "unused font attributes leaked");
+    assert!(!run.log.contains("conflicting attributes"), "{}", run.log);
+    let out = Command::new("python3")
+        .args(["-c", r#"
+import sys, fitz
+d = fitz.open(sys.argv[1])
+assert len(d) == 2
+fonts = {font[0] for page in d for font in page.get_fonts()}
+assert len(fonts) == 1, fonts
+body = d.xref_object(next(iter(fonts)))
+assert '/BaseAlias (yes)' in body
+cmap = int(body.split('/ToUnicode ')[1].split()[0])
+assert b'/CMapName /TeX-OT1-0 def' in d.xref_stream(cmap)
+assert b'1.02 0 0 1' in d[1].read_contents() or b'0.98 0 0 1' in d[1].read_contents()
+"#, run.pdf().to_str().unwrap()])
+        .output().expect("inspect expanded font CMap");
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}
+
+#[test]
 fn font_attributes_and_package_cmaps_match_pinned_pdftex() {
     let run = run_clean("m3x-fontattr-cmap", "m3x-fontattr-cmap");
     verify_against_oracle(&run);
