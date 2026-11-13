@@ -80,6 +80,14 @@ Raw evidence: `probes/` (oracle pdfTeX 1.40.29 TL2026
   `RGRBLM+CMR10` Type 1, subset, one resource; `pdftotext` recovers
   `ff fi A B`; `pdf-face-glyphs.json` shows identical glyph origins.
   No `cmr10+100ls` resource/descriptor/ToUnicode face exists.
+- `base-size-facts.json`: an `at 12pt` base produces
+  `cmr10+100ls at 12.0pt`, width 9.00002pt→10.20001pt, fresh
+  `fontdimen6=12.00003pt`, `fontdimen2=4.0pt`; oracle and candidate
+  diagnostics identical.
+- `zero-quad-facts.json`: a synthetic TFM with `quad=0` warns
+  `font has zero em size (\fontdimen6)` and keeps the width; after setting
+  the base `\fontdimen6=20pt`, the fallback uses that base quad, yielding
+  width 12.0pt and a fresh 20.0pt quad, identical to pdfTeX.
 - `format-lifetime/`: build reports name/width/params/tag, load reports the
   same metrics/tags, and the subsequent shipout fails with the missing
   synthetic face and writes no PDF.
