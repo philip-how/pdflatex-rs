@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T14:15:32Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T14:19:30Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,10 +17,11 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One activePAID nativepilot andoneSolHIGHreview; completionwakesmanager,
+Two activePAID tasks; completionwakesmanager,
 no polling. Monday00:55pause remainsverifiedenabled/bound/future.
-- ScopedTJgroupingHIGHreview exact58965b5/engine64c97fb,15–25mincap:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A8e2d9745-9d17-4063-a60c-27cbe4194494
+- FinalreviewedTJ58965b5 +current538/schema33 integration, launched4120f01,
+  25–35mincap/5mincheckpoint, onefullunion +3papers/Tufte ALLauxproof:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Abfee3015-ee7b-476a-aa02-8abebbdd2a18
 - Read-onlynativepilotof16NEWstage4readypapers, launched31a96af at14:15:32,
   25–35mincap/3mincheckpoint, retained538/schema33binary, noTJcandidate:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Aa6a992ca-832d-463a-b5b0-8fbcd04e475d
@@ -131,8 +132,12 @@ FONT6-MERGE-DECISION.md/FONT6-REFERENCE-DEBUG-2026-11-13.md preserve approval,
 normal-fontreview and measuredadjacentwords. Matchingreferenceinstrumentation
 COMPLETE, no rebuild/guessedconstant/blanketinvalidinput/physicalallocatorwaiver.
 
-## TJ grouping candidate — unmerged pending review
+## TJ grouping candidate — GO, final union pending
 
+HIGH8e2d9745 GO58965b5 /home/philip/.cache/latex-rs-build-tmp/review-tj-58965b5/REVIEW.md:
+11unit+8focusedPDF+5freshcontrols pass, baselineRED/candidateGREEN reproduced;
+291rawhashes/all30auxpairs/supplied525suite verified, no fullreruns.
+Onlywriterdeltaapproved; later33integrationactiveabove. No newwaiver.
 Engineer92a63729 COMPLETE58965b5/engine64c97fb on t3/pdf-tj-array-grouping,
 sourcebaseline435ed21/schema32/full525/0/21. Genericpdf_begin_string closesTJ
 whenINTERNALpdf_f changes; sharedPDFresource identityisn'tsame. Tfstillonly
@@ -140,7 +145,7 @@ whenresource/rawsizechanges. SeparateinternalFontId/sourceauto-ratiotracking,
 no octal32768/numeric/resource/compressionchange. Newlivefixture REDbaseline
 [(ABCDEF)]TJ vsref/new[(AB)]TJ[(CD)]TJ[(EF)]TJ.
 Actual14032/14492/14514 allgate+target+10/10ALLaux,121pages/0errors. Candidate
-NOTcurrentmain33; needsreviewGO thenverifiedunion/fullsuite/coherentproof.
+NOTcurrentmain33; hasreviewGO; needsverifiedunion/fullsuite/coherentproof.
 Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
 2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
 No full49/65/100claim, no font6waiverchange.
