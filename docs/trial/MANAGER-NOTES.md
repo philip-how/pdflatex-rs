@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:21:39Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:33:04Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -24,9 +24,10 @@ Two active PAID tasks; completion wakes manager, do not poll:
   bb537e7, launched732c81f at11:20Z, budget25–35min. No newenginefix; fullunion
   suite/Python/runtimeformatcheck plus14032+14043 exactcaseproof only:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A51434afd-dd66-4848-aab2-65c76dedee88
-- Small source-only letterspacing/tagcode contract, launched732c81f at11:21:39,
-  12–15min cap/noenginebuild/noTuftererun; nextfeatureassessment:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Abd7fd906-81bf-4864-b720-7814602d0faa
+- Genuine letterspacefont/tagcode engineer, launchedc8edb16 at11:33:04,
+  budget50–70min with5mincheckpoint; mergesSTATICreviewed95cad1a/bb537e7,
+  no dependency/polling activeunion, newsource onlysyntheticVF/tagmutation.
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A3113bf60-9044-4cdb-b9cb-4c15aa495530
 Both hardstopMonday00:55, shorttaskbudgetcheckpointsearlier. Prior completed:
 - Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
   exact paragraph1acef17/currentprecision/comparer union full511/0/21,
@@ -43,6 +44,18 @@ Both hardstopMonday00:55, shorttaskbudgetcheckpointsearlier. Prior completed:
   BaselinecontrolbytesRED, corrected^^I/^^A/^^? diagnosticsreference-exact.
   Originalreview /var/tmp/lrs-shell-review-1111daf/REVIEW.md. No extra delegate
   forsmallfindings. Shell corrected candidate UNMERGED; unionverification next.
+Letterspacing research bd7fd906 completed12b92af, mergedc8edb16;861word
+LETTERSPACING-SOURCE-CONTRACT.md withtinyoracleprobes. letterspacefont uses
+freshTFM read +fulltracking widthincrements +halftracking syntheticVFpacket
+pointingtooriginalbase. tagcode directlymutatespersistentCharInfo.tag (not
+runtimecodetable); maskclamps-7..0, globallyvisible, getter1/2/4/-1invalid.
+RuntimeVFmappingresetsonload; sourceformatsretainname/width/tagbutcannot
+shipoutsyntheticfaceafterload. FreshgenuineformatrequiredforNEWprimitive
+names evenifschema32layoutunchanged; retainedformatmuststillload/no magic
+newnames. FreshTFMidentitymustnotcloneMUTATEDbaseparams. Engineerowns
+sourceoptionalnoligpathifpractical; fulltrackingkn/st/sh/beforeaftercodes
+remainoutsideTuftepath. No letterspacing/Tuftepassclaimed yet.
+
 Both repairs preserve32format and oldoracles. No subprocess execution added.
 Corrected Tufte replay advancespast hardwrap butfailsletterspacefont/tagcode,
 noTuftePDF/auxacceptance. Type1fix14032 now39p gate+allpassaux buttarget34/39
@@ -87,7 +100,8 @@ Previously verified80page arxiv2611.14517 gate+target+3/3EVERYPASSaux VERIFIED, 
 c18f53c4396dcbd4313ea1f3640bf0db811bd73541a8a28de39e9a4ae97d2217.
 CORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md; parent verified26rawhashes andPDF,
 removed manifestselfentry. No repeat needed. Actual14515 25page strictpass
-with Cfloat imported-pagebox narrowing;14333p15target fixed, p8 still below.
+with Cfloat imported-pagebox narrowing;14333wholecase nowpasses after
+approvedpartialligature, bothp8/p15targets verified.
 
 ## Approved partial ligature fix: integrate, retain known font-six gap
 
