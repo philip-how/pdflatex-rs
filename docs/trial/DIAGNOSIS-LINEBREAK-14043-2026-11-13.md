@@ -94,8 +94,9 @@ aliases, reset and VF expansion paths are untouched.
   evidence stays under
   `/home/philip/.cache/latex-rs-build-tmp/diag-14043/` outside git.
 
-Historical diagnosis below.  Engine work committed after the source audit;
-the retained format and baseline binaries were not modified.
+Historical diagnosis below (its "UNVERIFIED" status is superseded by the
+source proof and results above).  Engine work was committed after the source
+audit; the retained format and baseline binaries were not modified.
 The retained runtime reproduces the pilot failure exactly, and the first
 semantic divergence is traced to pdfTeX's margin-kern variation at a
 **ligature left edge**, not to badness, hyphenation, glue, font choice or
