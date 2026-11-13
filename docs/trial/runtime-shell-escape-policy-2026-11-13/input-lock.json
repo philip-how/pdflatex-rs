@@ -1,0 +1,77 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T11:03:52Z",
+ "purpose": "Corrected two-case Tufte proof for the runtime shell-escape policy repair; historical five-case pilot is unchanged.",
+ "author": {
+  "name": "Philip Howard",
+  "email": "161447541+philip-how@users.noreply.github.com"
+ },
+ "base_head": "781d23175571dd3736c83fa632f90f7e862dfe77",
+ "branch": "t3/runtime-shell-escape-policy",
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/target/debug/lrs-vm",
+  "binary_sha256": "368da2837d80d459022f5f3a49104ac2311ba0022fc7f4eddb8df4b3f781fa1d",
+  "binary_bytes": 63590936,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "format_bytes": 11326128,
+  "argv": [
+   "/home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/target/debug/lrs-vm",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "reference_argv": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "candidate_matches_reference_shell_policy": true,
+  "note": "candidate rebuilt from the repair head; retained schema-32 format; no format rebuild"
+ },
+ "reference": {
+  "protocol": "immutable class-breadth intake; exact locked 3-pass schedules; no reference rerun",
+  "cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13",
+  "source_lock": "/home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/docs/trial/corpus-class-breadth-intake-2026-11-13/source-lock.json",
+  "source_lock_sha256": "f480e4c8fcbae28ba494285ae09b457f73354e00353ab8d840eaeb83a0998912",
+  "reference_results": "/home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/docs/trial/corpus-class-breadth-intake-2026-11-13/reference-results.json",
+  "reference_results_sha256": "b64f2e99b26c2ea7eff3ed48b583a0f4726b760d2c66d18c7aac8dbf7e4dc299",
+  "reference_inventory_sha256": "7fb3c91155fe7c097d3ba8eec70c7b9cdb0dcec8aa016c365c84d17f7bc179db",
+  "commands_sh_sha256": "769839937df8d4df041a6e0124c00ad8fccdf1fc8b61a859258b58826eac1c97",
+  "cases": {
+   "ctan-tufte-handout": {
+    "passes": 3,
+    "pages": 5
+   },
+   "ctan-tufte-book": {
+    "passes": 3,
+    "pages": 42
+   }
+  },
+  "raw_manifest": "logs/raw-sha256.txt",
+  "raw_manifest_sha256": "07011a69667f15d45aae9537dd875d2daefed3838d06cf3abc9355da517fc213",
+  "raw_manifest_files": 409,
+  "raw_manifest_self_excluded": true
+ },
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp",
+  "openin_any": "p",
+  "openout_any": "p"
+ },
+ "corrected_runner": "/home/philip/.t3/worktrees/latex-rs/t3-d9565ddc/docs/trial/runtime-shell-escape-policy-2026-11-13/run_tufte_corrected.py",
+ "historical_evidence_unchanged": [
+  "docs/trial/CLASS-BREADTH-NATIVE-PILOT-2026-11-13.md",
+  "docs/trial/class-breadth-native-pilot-2026-11-13/results.json",
+  "docs/trial/class-breadth-native-pilot-2026-11-13/run_native_pilot.py"
+ ]
+}
