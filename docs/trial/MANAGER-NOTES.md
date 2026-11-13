@@ -5,18 +5,31 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T05:44:49Z**: paid window open.
-Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
-for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
-boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
-Hard stop in every paid brief; at pause enumerate/recover taskIds and task_cancel
-paid children, preserve WIP as UNVERIFIED without a paid checkpoint launch.
-Next chain: 2026-11-13T05:55:00.000Z pause ->2026-11-13T10:00:00.000Z resume
-->2026-11-16T00:55:00.000Z pause. Recalculate on delayed delivery; never
-launch in blocked windows or five-minute buffers. Small bounded Flash-free
-jobs are explicitly allowed during paid pauses, scarce quota/no fallback.
-Previous00:55 audit found no active children; free note preserved as
-UNVERIFIED5b48d3e on t3/font6-adjacency-boundary, corrected report inmain.
+Actual UTC checked **2026-11-13T05:55:06Z**. Paid engineering PAUSED
+for the five-minute buffer and Friday [06:00,10:00) UTC blocked window.
+Active-thread enumeration (subagents included, all active/queued/waiting
+statuses) found only this Codex manager: **0 active paid/free children**.
+No cancellation needed. Main and recent precision/comparer/aux/held-ligature
+worktrees all clean; all relevant work already committed/pushed. No WIP
+checkpoint, engineering launch, thread interrupt or fallback used at pause.
+
+Reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be for ONE-TIME
+resume **2026-11-13T10:00:00.000Z** in this manager thread, verified
+enabled=true, boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 and
+nextRunAt exactly10:00Z. On delivery UTC/notes first, then schedule and verify
+NEXT future pause BEFORE paid launch. Expected Friday10:00 -> Monday
+**2026-11-16T00:55:00.000Z** pause. Recalculate if delayed; never launch in
+blocked windows or five-minute buffers. Small bounded Flash-free jobs remain
+explicitly allowed during paid pauses (scarce quota, no automatic fallback);
+none launched by this pause turn. User budget pause remains lifted.
+
+Next10:00: consume explicit ligature decision if available; candidate1acef17
+still HELD until user approves. No answer/approval from the user's status
+question or these scheduled guard messages. If approved, integrate with
+current precision main and verify coherent union once. If pending, advance
+independent real-corpus breadth toward100 (33reference-ready, not33passes).
+Reference instrumentation and current80page every-pass evidence are COMPLETE;
+do not duplicate them or repeat permission prompts while waiting.
 
 CURRENT COMPARER: e7ab953d85302920e3f53986b478b1f843bb970f MERGEDbelow
 after focusedHIGH6981ab8f scopedGO. Mainengine510/0/19 unchanged. Python
