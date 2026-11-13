@@ -1055,6 +1055,33 @@ pub enum Node {
     },
 }
 
+/// e-TeX `\lastnodetype` value for a node: tex.web's
+/// `last_node_type := type(p)+1`.  TeX's internal type order already equals
+/// e-TeX's reported numbering (hlist=1 ... unset=14); extension node types
+/// above `unset_node` (for example pdfTeX's margin kern) are clamped to
+/// `unset_node+2` (=15) exactly as etex.ch does.  Character nodes report 0.
+pub(crate) fn last_node_type_value(node: &Node) -> i32 {
+    match node {
+        Node::Char { .. } => 0,
+        Node::HList(_) => 1,
+        Node::VList(_) => 2,
+        Node::Rule { .. } => 3,
+        Node::Ins { .. } => 4,
+        Node::Mark { .. } => 5,
+        Node::Adjust(_) => 6,
+        Node::Ligature { .. } => 7,
+        Node::Disc { .. } => 8,
+        Node::Whatsit(_) => 9,
+        Node::Math { .. } => 10,
+        Node::Glue { .. } => 11,
+        Node::Kern { .. } => 12,
+        Node::Penalty { .. } => 13,
+        Node::Unset(_) => 14,
+        Node::Noad(_) | Node::Style { .. } | Node::Choice { .. } | Node::Span { .. } => 15,
+        Node::MarginKern { .. } => 15,
+    }
+}
+
 /// Format representation of [`Node`]: token-list-bearing variants use refs.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum FormatNode {

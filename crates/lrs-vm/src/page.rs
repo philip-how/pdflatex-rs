@@ -504,6 +504,10 @@ impl Vm {
     fn update_last_items(&mut self, p: NodeId) {
         self.last_penalty = 0;
         self.last_kern = 0;
+        self.last_node_type = match self.nodes.get(p) {
+            Some(node) => last_node_type_value(node),
+            None => -1,
+        };
         match self.nodes.get(p).cloned() {
             Some(Node::Glue { spec, .. }) => self.last_glue = Some(spec),
             Some(Node::Penalty { penalty }) => {
@@ -991,6 +995,7 @@ impl Vm {
         self.last_glue = None;
         self.last_penalty = 0;
         self.last_kern = 0;
+        self.last_node_type = -1;
         if let Some(head) = self.hold_head.take() {
             self.page_head = Some(head);
             self.page_tail = self.hold_tail.take();
