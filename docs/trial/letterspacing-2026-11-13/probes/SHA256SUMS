@@ -3,6 +3,7 @@ e7f8e65cbaed6ac470163be4cd5273e42c5ae5f6098f0081e78f3b486db25a71  ./base-size-bo
 1726ad1746f62862eedae1bb6ea14ee855261fcdcae24c043762b47dbff1a857  ./base-size-candidate.log
 def97c97aa20f80b258d9dd2eb2b3ed70343b072cc3c031eeaf012a235488a0b  ./base-size-candidate.out
 647aba58139b1512100a1c87104eeadc32a4adfe5bfdcce7d5417bc6d164e3fd  ./base-size-candidate.tex
+4f9e8f223410fd10d5045bd43846504ae0476a4a5544d3741af47251e1b265c3  ./base-size-facts.json
 34c3aafa0089d0385a5ed2971fc4d2a9332b35ed88cd1ff9dbb76b1ccb014f27  ./base-size-oracle.lines
 d4b18db9c09b08c78f6c4f17aa631b3a790751e2ff2f237adfa89dd79e2fb0af  ./base-size-oracle.log
 3d919e8e4e20f170f04a6ab2b8e5bc8ec76d1b65f1c01e17a73a8124e7324b17  ./base-size-oracle.out
@@ -54,6 +55,7 @@ ad6c9036b5d55e65f1d62cbf3fecf995642ed79bbfd20a9c304a2c8ca7842791  ./scalars-tag-
 eeeefe0a7abcc5563a3bbb6663812f7418032b09b4d78b45747de268c6213baa  ./zero-quad-candidate.log
 8bb0618babd7b2d190296e5347a0a8f54ba4fd5891cfd05a2978963de5a6f2a5  ./zero-quad-candidate.out
 07610028eeb53967c18a6821f79011f111cf2ba47dca6e4b0dbc8dd034620adf  ./zero-quad-candidate.tex
+4973224e52e2987ccdfe37a8eba8aee300ba2af8d858db29081ba9546a4ef92b  ./zero-quad-facts.json
 47043043793326a049336db690b676fc19e8bf476433bd9f13a5ed84fbf4dc60  ./zero-quad-oracle.lines
 4695bd897591ba2f37ba54ee15f2e77b5af787abee298c67d30a0f3e90b110d1  ./zero-quad-oracle.log
 336e301b366dd37351be8e8315a9c6bf090f5437e693b9f5b95d9f0953139049  ./zero-quad-oracle.out
