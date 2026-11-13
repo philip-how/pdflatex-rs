@@ -1,0 +1,466 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T22:53:57Z",
+ "selection": {
+  "stage7_reference_ready": [
+   "arxiv-2401.01700",
+   "arxiv-2401.02010"
+  ],
+  "pilot_cases": 2,
+  "intake_counts_not_pilot_counts": true,
+  "preflight_counts": {
+   "intake_selected": 30,
+   "reference_ready": 19,
+   "reference_unavailable": 11,
+   "excluded_not_pdflatex": 0,
+   "native_not_run": 30,
+   "pilot_cases": 19,
+   "ready_passes": 47,
+   "ready_pages": 510,
+   "reference_external_tool_runs": 1,
+   "source_owned_bbl_cases": 3,
+   "generated_bbl_cases": 1
+  },
+  "unavailable": [
+   {
+    "id": "arxiv-2304.10473",
+    "reason": "source_is_pdf_only_not_tex",
+    "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+   },
+   {
+    "id": "arxiv-2302.02494",
+    "reason": "source_is_pdf_only_not_tex",
+    "first_failure": "official arXiv /src returned a PDF document, not a TeX source archive; there is no source tree to extract or compile"
+   },
+   {
+    "id": "arxiv-2303.10207",
+    "reason": "main_input_not_unique",
+    "first_failure": "Expected one main TeX file, found ['AnnalMathematics (Copy) (1)/annalMathematics.tex', 'annalMathematics.tex']; set main in manifest"
+   },
+   {
+    "id": "arxiv-2302.12767",
+    "reason": "source_unavailable_official_src_http_404",
+    "first_failure": "official arXiv /src returned HTTP 404 Not Found; no archive bytes written and no reference compile attempted"
+   },
+   {
+    "id": "arxiv-2401.00643",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+   },
+   {
+    "id": "arxiv-2401.00780",
+    "reason": "source_compile_error",
+    "first_failure": "./sigma24-078.tex:260: Undefined control sequence."
+   },
+   {
+    "id": "arxiv-2401.00791",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `bbm.sty' not found."
+   },
+   {
+    "id": "arxiv-2401.00838",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `mathabx.sty' not found."
+   },
+   {
+    "id": "arxiv-2401.01492",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+   },
+   {
+    "id": "arxiv-2401.01688",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+   },
+   {
+    "id": "arxiv-2401.02087",
+    "reason": "missing_package",
+    "first_failure": "! LaTeX Error: File `dsfont.sty' not found."
+   }
+  ],
+  "excluded": [],
+  "source_owned_bbl_cases": [
+   "arxiv-2302.04674",
+   "arxiv-2302.07641",
+   "arxiv-2401.00937"
+  ],
+  "source_owned_bbl": {
+   "arxiv-2302.04674": [
+    {
+     "path": "TEquation.bbl",
+     "bytes": 10162,
+     "sha256": "f365aa073d278c0485fe792d2063fe6c3381e6340a905512f52e0c44f811d022"
+    }
+   ],
+   "arxiv-2302.07641": [
+    {
+     "path": "main.bbl",
+     "bytes": 9376,
+     "sha256": "eef3da236769a89de47e9e5510414971e9b4b3c0ad956eb1806c42506b56e91f"
+    }
+   ],
+   "arxiv-2401.00937": [
+    {
+     "path": "precorn.bbl",
+     "bytes": 5755,
+     "sha256": "a4f03be3c88215b36b9ce47faae0694aca1e1d364e13e57d681bc73caafae9ab"
+    }
+   ]
+  },
+  "generated_bbl": {
+   "arxiv-2401.01129": [
+    {
+     "path": "arXiv_version.bbl",
+     "bytes": 4481,
+     "sha256": "afc8d674ea3b8e9cffe8e1ef9cf44270a49dd39682207b2cd6a38d568e3ec629",
+     "tool": "bibtex",
+     "argv": [
+      "bibtex",
+      "arXiv_version"
+     ],
+     "pass": 1
+    }
+   ]
+  },
+  "dedup": {
+   "stage1": {
+    "overlap": []
+   },
+   "stage2": {
+    "overlap": []
+   },
+   "stage3": {
+    "overlap": []
+   },
+   "stage4": {
+    "overlap": []
+   },
+   "stage5": {
+    "overlap": []
+   },
+   "stage6": {
+    "overlap": []
+   },
+   "class_breadth": {
+    "overlap": []
+   },
+   "original_eight": {
+    "overlap": []
+   }
+  }
+ },
+ "engine": {
+  "binary": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+  "binary_sha256": "fbd86fda58bc5482a105cd8375dd6dc26a0926a5ca2a54fa46e5237620ca762c",
+  "binary_bytes": 64312352,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "format_bytes": 11326570,
+  "format_magic": "LRSFMT01",
+  "format_schema": 33,
+  "engine_argv": [
+   "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "timeout_seconds": 120,
+  "max_passes": 4,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  },
+  "source_runtime": {
+   "trial_head": "40c362dcedc909ba855301cf47204d2af090aecc",
+   "start_head": "dab4fe1",
+   "tested_source": "40c362dcedc909ba855301cf47204d2af090aecc",
+   "engine_merge": "40c362dcedc909ba855301cf47204d2af090aecc",
+   "harness_source": "b88bcaf3071916135ff849d2189cc0bc80fa8807",
+   "harness_paths": [
+    "bench/texbench/texbench",
+    "bench/texbench/tests"
+   ],
+   "harness_diff_paths": [],
+   "harness_file_sha256": {
+    "bench/texbench/texbench/compare.py": "acb34d71123711e1a3b8a322ffcef1ee4a5d65b10a7a104dc9cd77ee7f8f549e",
+    "bench/texbench/texbench/build.py": "96a1e425169809ab6ea81f61b60bc4af0ef395c0e9d3d6ffd69c40dd02d7a9c3",
+    "bench/texbench/texbench/prepare.py": "e039bd676a0cbf7c89436f1ff6b6ce4b92ec91f90778768a8ee88f70e3dbafcd",
+    "bench/texbench/texbench/corpus.py": "b6afc3386a3bc93ed46693795053d934d521204f4ad11b507b8f3e1230976aa9"
+   },
+   "diff_paths": [],
+   "proof": "git diff {tested_source,engine_merge}..HEAD -- crates/lrs-vm/src crates/lrs-kpse/src vendor Cargo.toml Cargo.lock is empty in every case; git diff harness_source..HEAD -- bench/texbench/texbench bench/texbench/tests is empty"
+  },
+  "note": "retained reviewed debug binary; no build, format rebuild or sibling binary"
+ },
+ "reference_protocol": {
+  "note": "retained stage-7 pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "command": [
+   "pdflatex",
+   "-no-shell-escape",
+   "-interaction=nonstopmode",
+   "-halt-on-error",
+   "-file-line-error",
+   "-recorder",
+   "-synctex=1",
+   "{main}"
+  ],
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "openin_any": "p",
+   "openout_any": "p",
+   "TMPDIR": "/var/tmp"
+  },
+  "binary_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+  "artifacts": "immutable stage-7 arXiv intake",
+  "reference_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage7-arxiv-2026-11-13",
+  "source_lock_sha256": "59ef57a1a57ca80e28fe8eee6e829804114266eaa9fd3d2705fea590413b227c",
+  "reference_results_sha256": "dd0e0663166e4c26c4eda836be377b345b58abade22c6a1be4d19e5b962bded1",
+  "raw_manifest_sha256": "ace2f5a2d2b38c0881465637abeeda0ab881375cb9b3b469cafbba7da97f49ac",
+  "passes_total": 5,
+  "pages_total": 55,
+  "reference_external_tool_runs": 1
+ },
+ "counts": {
+  "intake_selected": 30,
+  "pilot_cases": 2,
+  "reference_ready": 2,
+  "reference_unavailable": 11,
+  "excluded_not_pdflatex": 0,
+  "measured": 2,
+  "verdict": 2,
+  "not_run": 0,
+  "engine_runs": 2,
+  "engine_exit_zero": 2,
+  "gate_target_aux_pass": 2,
+  "gate_pdf_pass": 2,
+  "gate_plus_aux_pass": 2,
+  "target_pass": 2,
+  "aux_pass": 2,
+  "aux_measured": 2,
+  "aux_passes_checked": 5,
+  "aux_suffix_flags_checked": 55,
+  "aux_present_byte_pairs": 7,
+  "aux_equal_byte_pairs": 7,
+  "pdf_valid": 2,
+  "tex_error_cases": 0,
+  "byte_equal": 0,
+  "no_verdict": 0,
+  "errors": 0,
+  "statuses": {
+   "passed": 2
+  },
+  "reference_pages_locked": 55,
+  "reference_pages_measured": 55,
+  "reference_pages_with_verdict": 55,
+  "candidate_pages_emitted": 55,
+  "candidate_pages_measured": 55,
+  "candidate_external_tool_runs": 0,
+  "reference_external_tool_runs": 1,
+  "source_owned_bbl_cases": 3,
+  "candidate_prepared_unchanged": 2,
+  "source_unchanged": 2,
+  "reference_unchanged": 2
+ },
+ "cases": [
+  {
+   "id": "arxiv-2401.01700",
+   "status": "passed",
+   "class": "article",
+   "passes": 2,
+   "reference_pages": 28,
+   "candidate_pages": 28,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 2,
+   "aux_difference_count": 0,
+   "aux_suffix_flags": 22,
+   "aux_present_byte_pairs": 4,
+   "aux_equal_byte_pairs": 4,
+   "aux_match_by_pass": [
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 2,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [],
+   "external_source_owned": [],
+   "reference_sha256": "60f69ff7c13dbeee35c869ddb870dce80e7246d80a9cc87df376b56b4b36e0c8",
+   "candidate_sha256": "23e5d8daaf52ebea012bf9983f30c3ed0d30e8ef0d8d745a02cb48c29e0a3036",
+   "candidate_bytes": 592347,
+   "reference_bytes": 592550,
+   "candidate_warnings_count": 1,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "prepass1_names_equal_pristine_source": true,
+    "prepass1_bytes_equal_pristine_source": true,
+    "prepass1_sha256": {},
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 22.673,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.01700/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.01700/candidate/engine-pass-2.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.01700/candidate/main.pdf"
+  },
+  {
+   "id": "arxiv-2401.02010",
+   "status": "passed",
+   "class": "amsart",
+   "passes": 3,
+   "reference_pages": 27,
+   "candidate_pages": 27,
+   "gate_pdf_passed": true,
+   "gate_plus_aux_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "aux_passed": true,
+   "aux_passes_completed": 3,
+   "aux_difference_count": 0,
+   "aux_suffix_flags": 33,
+   "aux_present_byte_pairs": 3,
+   "aux_equal_byte_pairs": 3,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "final_aux_bytes_equal": true,
+   "byte_equal": false,
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_commands": [
+    {
+     "argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-1.txt",
+     "pass": 1
+    },
+    {
+     "argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-2.txt",
+     "pass": 2
+    },
+    {
+     "argv": [
+      "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "main.tex"
+     ],
+     "log": "engine-pass-3.txt",
+     "pass": 3
+    }
+   ],
+   "pdf_valid": true,
+   "tex_error_count": 0,
+   "candidate_external_tool_runs": [],
+   "external_replay_passes": [],
+   "external_source_owned": [],
+   "reference_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+   "candidate_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+   "candidate_bytes": 389815,
+   "reference_bytes": 389941,
+   "candidate_warnings_count": 12,
+   "first_aux_difference": null,
+   "first_gate_divergence": null,
+   "first_target_divergence": null,
+   "first_font_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "prepass1_names_equal_pristine_source": true,
+    "prepass1_bytes_equal_pristine_source": true,
+    "prepass1_sha256": {},
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "elapsed_seconds": 15.569,
+   "source_unchanged": true,
+   "prepared_unchanged": true,
+   "reference_unchanged": true,
+   "error": null,
+   "case_json": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.02010/case.json",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.02010/candidate/engine-pass-3.txt",
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13/cases/arxiv-2401.02010/candidate/main.pdf"
+  }
+ ],
+ "raw_cache": "/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-2026-11-13",
+ "not_claimed": [
+  "100-document engine acceptance",
+  "108 reference-ready as native passes",
+  "89 prior reference-ready rerun",
+  "prior native pilot rerun",
+  "full combined corpus",
+  "performance measurement",
+  "reference rerun or new reference hash",
+  "TRIP/e-TRIP",
+  "normalization or gate exemptions",
+  "all-pages exactness beyond measured pages",
+  "whole-PDF byte identity",
+  "font-6 or 14505 waiver change"
+ ]
+}
