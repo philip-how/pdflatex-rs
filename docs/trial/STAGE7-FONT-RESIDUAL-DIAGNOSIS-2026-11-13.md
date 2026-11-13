@@ -143,8 +143,8 @@ Content-stream usage (read-only, `probes/pdf_font_usage.py`):
 | CMEX10 code 12 `vextendsingle` | 41 | 0 |
 | CMSY10 code 106 `bar` | 36 | 23 |
 
-Candidate page 4 contains, at the exact `\Set` position where the reference has
-CMSY10 `/F78 (j)` (code 106, `bar`):
+Candidate page 4 contains, at the corresponding `\Set` position where the
+reference has CMSY10 `/F78 (j)` (code 106, `bar`):
 
 ```
 q
@@ -157,9 +157,11 @@ Q
 `\string\middle`; otherwise it defines
 `\mid@vertical = \mskip1mu\vrule\mskip1mu`. With the e-TeX primitive absent,
 `\Set` middle bars become rules: the small ones replace CMSY10 `bar`, the tall
-ones replace CMEX10 `vextendsingle`. This also maps to the target-different
-pages: 4/7/21/22 contain short `\Set` bars, while 10/12/18/19/23 contain the
-tall CMEX10 extensions.
+ones replace CMEX10 `vextendsingle`. This maps to the target-different pages:
+4/7/21/22 lose short CMSY10 bars, 10/12/18/19/23 use tall CMEX10 extensions,
+and page 23 also loses short bars. The retained reference PDF is a valid
+27-page pdfTeX output whose CMEX10 subset contains `vextendsingle`; no
+PDF-byte equality is claimed.
 
 The first differing math/layout scalar is therefore the **`\Set` middle
 vertical**, not a font-program byte or PDF-writer choice: the centered display
