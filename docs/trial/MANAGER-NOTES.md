@@ -68,26 +68,29 @@ CORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md; parent verified26rawhashes andPDF,
 removed manifestselfentry. No repeat needed. Actual14515 25page strictpass
 with Cfloat imported-pagebox narrowing;14333p15target fixed, p8 still below.
 
-## Pending user decision: do NOT infer approval
+## Approved partial ligature fix: integrate, retain known font-six gap
 
-User clarified that ligature correction is a partial fix of the same
-calculation, not an unrelated random bug. User has NOT approved merging it.
-Narrowed candidate t3/ligature-fix-known-font6-gap
-1acef17d9ecc140e0370dadfdd864473f48b0dcd remains HELD. Runtime1eb8643,
-supplied509/0/20; comments/docs correct false 'font6 invalid' claim.
-FONT6-MERGE-DECISION.md proposes incremental merge with explicit tracked
-pre-existing gap, no gate weakening/fullparity claim. No approval from silence,
-clarification, completion or scheduled resume. No repeated permission prompt.
+User explicitly approved on2026-11-13T10:54Z: "Oh sure then you can implement
+ the partial fix and fix the remaining stuff later that’s fine lol who cares".
+This authorizes the concrete incremental merge in FONT6-MERGE-DECISION.md,
+not closure of the valid font-six issue or blanket scope exception.
+Candidate t3/ligature-fix-known-font6-gap
+1acef17d9ecc140e0370dadfdd864473f48b0dcd is APPROVED FOR INTEGRATION,
+not yet merged. Runtime1eb8643, supplied509/0/20; corrected comments/docs
+acknowledge font6 is valid. Previous normal-font HIGH reasoning stands;
+user explicitly accepts deferring its remaining P2. No duplicate broad review.
 
-HIGH69c09781 held valid fontID6 case; normal path independently verified.
-Matching reference debug65c4f66 COMPLETE: stored ligature interior996 reads
-adjacent live node997=(6,0), another reads glue999. Review/repro:
-/home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md and font6-min/ref/main.tex.
-FONT6-REFERENCE-DEBUG-2026-11-13.md contains measured proof and pinned build.
-No repeat debug build, guessed font6constant, invalid-input excuse or blanket
-scope waiver. If user approves, integrate exact narrowed feature with current
-main and verify coherent union once plus affected cases; actual counts only.
-If pending, keep advancing independent corpus work. No whole-trial block.
+Integrate exact feature with current reviewed precision/comparer main in
+separate checkout. One coherent full VM/kpse suite plus real14043/14480/14333
+and precision14515 strict gate+target+EVERYPASSaux. Actual counts only.
+Track permanent font6 repro as known failing, unchanged strict comparator;
+no guessed font6constant/neighbor shortcut or treating failed output as pass.
+The source-layout issue remains open for later implementation.
+Matching reference debug65c4f66 COMPLETE: stored interior996 reads live
+node997=(6,0), another reads glue999; do not repeat reference debug build.
+Review /home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md, exact repro
+font6-min/ref/main.tex, FONT6-REFERENCE-DEBUG-2026-11-13.md. Independent
+shell/Type1 tasks keep their current source scope until manager union.
 
 ## Corpus breadth and next work
 
@@ -126,7 +129,7 @@ batched SolHIGH per coherent code delta. No dummy assignments/package/document
 patches/calibration/forcedbreaks/gate relaxation. Existing old13 campaign had
 13gate/target+31passaux on reviewed earlier source; not a freshcurrent49run.
 Stage2 had7initial passes; precision14515 and comparer14517 closed separately;
-14043/14480/14333p8 improvements are in held ligaturefeature. No combined
+14043/14480/14333p8 improvements are approved for ligature integration. No combined
 12case reacceptance until actually run. M1dump-statistics tail/TRIP-eTRIP,
 less-common font primitives and milestone5 speed/incremental work remain.
 

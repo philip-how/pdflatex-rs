@@ -1,6 +1,11 @@
-# Proposed incremental merge: ligature correction with a known gap
+# Approved incremental merge: ligature correction with a known gap
 
-Status: awaiting user decision. No exception approved; feature unmerged.
+Status: user approved the incremental merge on 2026-11-13 at approximately
+10:54 UTC; integration and combined verification are pending. The valid
+font-ID-6 compatibility gap remains open.
+
+Explicit approval: “Oh sure then you can implement the partial fix and fix
+the remaining stuff later that’s fine lol who cares”.
 
 ## Concrete candidate
 
@@ -42,8 +47,8 @@ allocation state to reproduce this case and perturbations before merging
 the normal-font correction. The required engineering scope is uncertain.
 
 This decision concerns deferral and merge scope, not a weakened PDF gate.
-PLAN.md's pinned-observable goal remains unchanged. User approval is required
-before treating the current review blocker as deferred for this merge.
+PLAN.md's pinned-observable goal remains unchanged. The explicit user approval above defers this specific review blocker for
+this incremental merge; it does not mark that failed case as passing.
 
 ## Evidence
 
