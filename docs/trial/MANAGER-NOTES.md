@@ -1,233 +1,126 @@
 # Manager notes (handoff, 2026-11-13)
 
-Direction lives in PLAN.md. Keep current work here; detailed history is in
-trial reports and git, not a new engineering plan.
+Direction lives in PLAN.md. Current state here; history/evidence in trial reports.
 
-## Pricing boundary and active tasks
+## Pricing boundary and active work
 
-UTC checked 2026-11-13T12:31:23Z: Friday paid window OPEN. One-time pause
-scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
+UTC checked2026-11-13T12:39:41Z, Friday paid window OPEN. One-time pause
+scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
-Never paid OpenCode Go DeepSeek Mon–Fri [01:00,04:00) or [06:00,10:00) UTC;
-stop five minutes early. Recheck actual UTC on delayed events. Before paid
-launch schedule/verify NEXT pause and put hardstop in every brief. At pause
-enumerate paid children, recover taskIds from delegation records, task_cancel
-(never thread interrupt), preserve/push WIP yourself as UNVERIFIED, then reuse
-same scheduled task for next allowed04:00/10:00 resume in THIS manager thread.
-Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
+nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
+Mon–Fri[01:00,04:00)or[06:00,10:00)UTC; stop5minearly. Beforepaidlaunch
+recheckactualUTC/verifyenabled-bound-nextpause, hardstopineverybrief.
+Atpauseenumeratepaidchildren/recovertaskIds/task_cancel(NOTthreadinterrupt),
+preserve/pushWIPyourselfasUNVERIFIED/no paidcheckpoint/providerbypass.
+Reuse same task for ONE-TIME nextallowed04:00or10:00resume inTHISthread.
+Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
-jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
+explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active PAID engineer and one scoped SolHIGH review; completion wakes manager, do not poll:
-- Letterspacing P2corrections: persistentcharacter-infoidentity acrossauto
-  expandedaliases/dump-load +sourcevf_expand_local_fonts propagation for
-  alreadyvirtualletterspacedfont. Launched d189909 at12:20:12,55–80mincap,
-  mergesmanagerartifactbasec3709bf; schema bumpifpersistentlayoutchanges.
+One active PAID engineer; completion wakes manager, do not poll:
+- Letterspacing identity/expanded-local P2corrections, launchedd189909 at
+  12:20:12,55–80mincap/5mincheckpoint; mergesartifactbasec3709bf:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A99f4f4a6-6a79-49d0-b034-e1bdfefc3134
-- Scoped SolHIGHreview of435ed218c799f06dcd514af75b27f2bbd6cc7564
-  t3/aux-page-reference-mismatch; lastnodetype fallback/update/reset only,
-  independentfocusedsourcetraces/tests+supplied523suite/14468proofinspection.
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Add3a8bc4-4a5d-43bc-82ac-28f27bae91e8
-HardstopMonday00:55, shorttaskbudgetcheckpoints earlier. Prior completed:
-- Approved ligature integration a7fd24a8:503a774, mergedab32622. Verified
-  exact paragraph1acef17/currentprecision/comparer union full511/0/21,
-  4/4 affectedpapers gate+target+15/15EVERYPASSaux; 59pages. Parent verified
-  12committed evidence hashes and exact source/tests. Font6oracle staysRED.
-- Type1 HIGH15684e7d GO95cad1a; no blockers. Independent grammar/binarypayload,
-  focusedPDF/minimal/freshfontprogramchecks; supplied512/0/19 inspected.
-  /home/philip/.cache/latex-rs-review-95cad1a/REVIEW.md. Merged in verifiedunion960338a.
-- Shell HIGHd70b3e6d NO-GO1111daf forprint_char controlbyteoutput, sticky
-  restrictionflag discrepancy anddoccounts. Manager fixed smallfindings in
-  completedreviewcheckout t3-fe26fe77, featurebb537e7 on
-  t3/fix-shell-policy-review-findings. Sixprocess+3unit tests pass;40fresh
-  referenceflagsequences:33supportedstatus/exitmatches,7explicitunsupported.
-  BaselinecontrolbytesRED, corrected^^I/^^A/^^? diagnosticsreference-exact.
-  Originalreview /var/tmp/lrs-shell-review-1111daf/REVIEW.md. No extra delegate
-  forsmallfindings. Shell corrected candidate merged in verifiedunion960338a.
-Uniontask51434afd completedee3771a/tested4f6b3cd, merged960338a. Parentverified
-fulllog21d707d.../Pythonlog6e470a.../binarySHA and13stagedsource/testpaths
-byte-exact to testedhead; paragraph/import/comparer unchanged. Full522/0/21,
-Python69pass1skip; schema32default2/disabled0/glyphmap/runtime reset pass.
-Combinedmathpazo+microtype+ligatures+disabledwrite18 strictgate+target+aux
-passes. Actual14043 fullpass3/3aux;14032 gate+3/3aux buttarget34/39FAIL.
-Knownfont6oracleRED preserved. No duplicate suite/review needed for exactmerge.
-Report REVIEWED-REPAIRS-UNION-2026-11-13.md, rawHOMEcache/integration-4f6b3cd/.
+No active reviews. Next independent work: close14468 ALL-intermediate-sidecar
+provenance and recheckotherfourstage3residuals on newly mergedlastnodetype.
+No polling/duplicate review of activework. DeepSeek implements/routinechecks;
+SolHIGH onecoherent review/recheck; manager fixes small review findings.
 
-14468 engineer92f6e635 COMPLETE435ed21, UNMERGEDawaitingreviewabove.
-Firstwrongobservablelastnodetype native-1 vsreference1 afterpagebuilder
-processedhlist; HyperrefHy@SaveLastskip insertsnobreak/penalty10000 onlynative,
-blockssectiongluebreak untilafterheading, immediatecreflabelcaptures27 not28.
-Ordinarylabelpagedeferredtoshipout28both, explainingPDFexact/auxonly.
-SourceWEB§980 updateslast_node_type=type(p)+1 everycontribution; eTeX empty
-externalverticalqueryfallback. Patchruntimeupdate/typehelper/clamp15/mode0-1/
-freshpage+loadscrubreset; no schemachange. Newlastnodetypeprocesstest,
-full523/0/21 /var/tmp/lrs-full-tests.log. Actual14468 pristine3passes30pages
-nowgate+target+3/3auxpass,PDFSHA290f34e3b60ad1e1913c31b785f3cb7ae64af0d7a87310afb923e53397b57646.
-Candidatebinary /var/tmp/lrs-diag-target/debug/lrs-vm SHA856f4031a5a89fe483dfc20f53632a32d742b70efae81c3507f3ddc50a0235ca.
-No otherresidualpaperrechecked/same-rootclaimyet. Currentmainstill522below.
+## Current merged engine / retained artifacts
 
-Currentresidualrecheck fb4690b0 COMPLETE08733f6, merged7533fb0. Parentverified
-581raw hashes (manifest ae2af012.../selfexcluded) and7committedartifacts.
-Actual0/5fullpasses: all5clean/valid196pages18passes; gate+target1/5(14468),
-EVERYpassaux3/5(14511/14514/14140). Remaining14492page18refvs17native+PDF/
-TOC/auxdiff;14468 PDFexactbutapp:implementation@cref page28refvs27native,
-firstpass2auxline445/source2144;14511/14514destinationy+targets;14140same
-fourp25xorigins -0.010925bp/rasterexact. Allstrictchecksretained; no source
-rootclaimyet. Report STAGE3-RESIDUAL-RECHECK-2026-11-13.md. Nextengineerabove
-isolates14468; no whole49/currentfullcorpuspassclaim.
+Trial6ee4e72 mergesexact435ed218c799f06dcd514af75b27f2bbd6cc7564 lastnodetype
+repair; schema32/full523passed0failed21ignored. Sourceparent4f6b3cd includes
+reviewedpartialligature+Type1CR+runtimeShellPolicy; full522/0/21, Python69pass
+1skip. Strictcomparer e7ab953 retains500000/depthguards/allstrictvalues;
+no tolerance/key/golden/prelude/normalizer weakening.
 
-Letterspacing HIGH4176fbd1 COMPLETED NO-GO4d077df for2ordinaryP2s:
-1 tagcodebase/ex mutation doesn'tpropagate throughsource-sharedchar_base
-  afterdump/load; actualffiwidth differs (ex8.50003 vsref9.06671pt).
-2 declaringautoexpansiononsyntheticletterspacedfont doesn'tpropagateparams
-  toexistingVFlocals; normal52ptparagraphdiesmissingcmr10-14 vsoraclePDF.
-Report/repros /var/tmp/lrs-review-4d077df/REVIEW.md alias-load.py/minimize.py.
-ManagerfixedSMALLartifactfinding:selfverified62probesandremovedonlymissing
-./texput.logmanifestentry, appendedreviewstatus, pushed c3709bf on
-origin/t3/letterspacing-review-base (completedreviewcheckoutt3-4c729ba3).
-NO sourcechangeinthatpackagingcommit. NewP2sNOTcoveredbyfont6userdeferral;
-featureUNMERGEDuntilbothfixed/rechecked. Targetedrecheckonlycoherentfixdelta.
-
-Letterspacing engineer3113bf60 COMPLETE4d077dfc46abcbda010ca32609e46b1bef75ca72
-origin/t3/tufte-letterspacing-tagcode, newtestedcode712a243; supplied529/0/21.
-Freshgenuine32format11326232B SHAed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc;
-old32loadstillworks/namesabsent. Both officialTuftecases now strictgate+target+
-EVERYpassaux6/6: handout5pages/book42pages,0errors; reviewNO-GOabove, correctionsactive.
-RuntimeVFpointsoriginalbase, freshTFMparams/widths, optionalnolig, tagcode
-persistentCharInfo mutation; noextraPDFface. NewPRIMITIVES513implemented/
-41missing. Report letterspacing-2026-11-13/LETTERSPACING-2026-11-13.md.
-Potential identity/persistenceedgesare reviewscope, no fulltrackingclaim.
-
-Letterspacing research bd7fd906 completed12b92af, mergedc8edb16;861word
-LETTERSPACING-SOURCE-CONTRACT.md withtinyoracleprobes. letterspacefont uses
-freshTFM read +fulltracking widthincrements +halftracking syntheticVFpacket
-pointingtooriginalbase. tagcode directlymutatespersistentCharInfo.tag (not
-runtimecodetable); maskclamps-7..0, globallyvisible, getter1/2/4/-1invalid.
-RuntimeVFmappingresetsonload; sourceformatsretainname/width/tagbutcannot
-shipoutsyntheticfaceafterload. FreshgenuineformatrequiredforNEWprimitive
-names evenifschema32layoutunchanged; retainedformatmuststillload/no magic
-newnames. FreshTFMidentitymustnotcloneMUTATEDbaseparams. Engineerowns
-sourceoptionalnoligpathifpractical; fulltrackingkn/st/sh/beforeaftercodes
-remainoutsideTuftepath. Implementedcandidate has suppliedTuftepasses above; not yet reviewed/merged.
-
-Both repairs preserve32format and oldoracles. No subprocess execution added.
-Corrected Tufte replay advancespast hardwrap butfailsletterspacefont/tagcode,
-noTuftePDF/auxacceptance. Type1fix14032 now39p gate+allpassaux buttarget34/39
-stillfailsTJgrouping. No wholecasepass for14032. Partialligature+Type1+shell nowallmerged960338a.
-Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
-102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
-pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
-pdfshellescape2, ignores explicit -no-shell-escape; reference explicitly has
-that flag while native adapter omits it. Preserve original failed result;
-repair truthful runtime policy AND matching invocations, no unconditional-zero
-stub/package edit/pipe subprocess. External bbl/ind timing remains untested
-natively because failures precede their install point. Consume completion,
-then one scoped SolHIGH review of coherent code delta.
-
-## Current verified engine and comparer
-
-Main engine source4f6b3cd (verifiedfeatureee3771a merged960338a): approved
-partialligature+Type1CR+correctedruntimeShellPolicy, schema32/full522/0/21. It includes reviewed ObjStm output plus parent
-live member/flush compression repair cdad5a5, default Beamer31page proof.
-Current public comparer e7ab953 merged06310e8, HIGH6981ab8f GO; Python exact
-69passed1skipped. Direct resource cycle identity fix retains500000/depth guards,
-all checked fields and executedDo checks; no tolerance/normalization weakening.
-
-Current verified repair-union engine (do not overwrite):
-/home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm
+Currentbinary(DONOT overwrite): /var/tmp/lrs-diag-target/debug/lrs-vm
+SHA256856f4031a5a89fe483dfc20f53632a32d742b70efae81c3507f3ddc50a0235ca.
+Retainedparent: /home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm
 SHA25672db51f270d17230ba5c49340f0ca964f05a096005902eb68cc24c14def12027.
-Retained partial-ligature baseline (do not overwrite):
-/home/philip/.t3/worktrees/latex-rs/t3-6444a827/target/debug/lrs-vm
-SHA256371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665.
-Retained pre-ligature baseline (do not overwrite):
-/home/philip/.t3/worktrees/latex-rs/t3-26650b99/target/debug/lrs-vm
-SHA2563b0d9e8183576930417ff5af09a2e948427b55b2943cbc5441c5d4d4a03fe95f.
-Genuine schema32 format (no rebuild needed):
-/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
-SHA25632e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
-Pinned oracle pdfTeX1.40.29/TL2026 ~/.TinyTeX/bin/x86_64-linux/pdftex,
+Genuine32format: /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
+11326128B SHA25632e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
+Oracle ~/.TinyTeX/bin/x86_64-linux/pdftex1.40.29/TL2026
 SHA2561c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b.
-CanonicalWEB /home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web,
+CanonicalWEB /home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web
 SHA256a40dcca596559e0fe72b9b0468c14a2b5265f5acc8109958784db94b006529e6.
-Complete matching reference source/build: /home/philip/.cache/latex-rs-font6-ref/.
-Use HOME build/artifact caches, TMPDIR=/var/tmp (GS AppArmor blocks HOME temps),
-not nearly full /tmp tmpfs. Jobs1, retain evidence, no security-setting changes.
+Matchingofficialsource/build /home/philip/.cache/latex-rs-font6-ref/.
+HOMEbuild/artifactcaches, jobs1, TMPDIR=/var/tmp (GSAppArmor HOMEtempissue),
+notnearlyfull/tmp. No securitysetting changes or retainedbinary overwrites.
 
-Previously verified80page arxiv2611.14517 gate+target+3/3EVERYPASSaux VERIFIED, finalPDF
-c18f53c4396dcbd4313ea1f3640bf0db811bd73541a8a28de39e9a4ae97d2217.
-CORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md; parent verified26rawhashes andPDF,
-removed manifestselfentry. No repeat needed. Actual14515 25page strictpass
-with Cfloat imported-pagebox narrowing;14333wholecase nowpasses after
-approvedpartialligature, bothp8/p15targets verified.
+## Last-node fix / evidence scope
 
-## Approved partial ligature fix: integrate, retain known font-six gap
+14468 engineer92f6e635 found lastnodetype native-1 vsreference1 afterpagebuilder
+processedhlist. HyperrefHy@SaveLastskip nativeemitsnobreak afteranchor,
+blockingsectiongluebreak untilafterheading; immediatecreflabelcaptures27
+not28. Deferredordinarylabelshipoutpage28both, explainingPDFexact/auxonly.
+Patchupdatespagebuildercache/useemptyexternalVMODEfallback/mode0-1/current
+listpriority/type+1clamp15/freshpage+loadscrubreset. No schemachange.
+HIGHdd3a8bc4 GO435ed21: newtest+8freshcases68observations match, genuine32load
+works. /var/tmp/lrs-review-435ed21/REVIEW.md. Parentverified5stagedsource/test
+pathsbyte-identical; full523/0/21 logSHAc255dd22d8c15595ca0305f3030c08af14915f1e066149fb0db19f5f97e2f149.
+Actual14468 PDF30pages strictgate+targetpass, 3/3 PRIMARY.aux exact, final
+.aux/.bbl/.out exact. Intermediate.out/othersidecars werenotretained; doNOT
+claimindependentEVERY-sidecar proofyet. Closegapwithfreshsource-only locked
+3passreplay/captureALLauxbyte+hashsnapshots. PDFSHA
+290f34e3b60ad1e1913c31b785f3cb7ae64af0d7a87310afb923e53397b57646.
+No otherresidualpaperrechecked on this last-node fixyet; no same-root claim.
 
-User explicitly approved on2026-11-13T10:54Z: "Oh sure then you can implement
- the partial fix and fix the remaining stuff later that’s fine lol who cares".
-This authorizes the concrete incremental merge in FONT6-MERGE-DECISION.md,
-not closure of the valid font-six issue or blanket scope exception.
-Candidate t3/ligature-fix-known-font6-gap
-1acef17d9ecc140e0370dadfdd864473f48b0dcd is MERGED via verified
-integration503a774 at trialab32622. Runtime1eb8643, supplied509/0/20; corrected comments/docs
-acknowledge font6 is valid. Previous normal-font HIGH reasoning stands;
-user explicitly accepts deferring its remaining P2. No duplicate broad review.
+## Letterspacing feature held for two new P2 corrections
 
-Integrate exact feature with current reviewed precision/comparer main in
-separate checkout: completed511/0/21 plus real14043/14480/14333 and
-precision14515 strict gate+target+EVERYPASSaux allpass; actual counts only.
-Track permanent font6 repro as known failing, unchanged strict comparator;
-no guessed font6constant/neighbor shortcut or treating failed output as pass.
-The source-layout issue remains open for later implementation.
-Matching reference debug65c4f66 COMPLETE: stored interior996 reads live
-node997=(6,0), another reads glue999; do not repeat reference debug build.
-Review /home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md, exact repro
-font6-min/ref/main.tex, FONT6-REFERENCE-DEBUG-2026-11-13.md. Independent
-shell/Type1 tasks keep their current source scope until manager union.
+Original4d077df/t3/tufte-letterspacing-tagcode(runtime712a243) supplied529/0/21,
+Tuftehandout5p/book42p gate+target+6/6ALLaux exact. Freshformat32 11326232B
+SHAed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc.
+HIGH4176fbd1 NO-GO /var/tmp/lrs-review-4d077df/REVIEW.md:
+1 tagcode mutationdoesnotpropagate across persistentchar_base aliases from
+  auto_expand_font, evenafterdump/load; actualffiwidth differs. Requireexplicit
+  sourcecharacter-info identity; freshTFM/letterspacedfonts remainindependent.
+2 sourcevf_expand_local_fonts missingwhenpdffontexpand calledonalreadyvirtual
+  letterspacedfont; ordinary52ptparagraphdiesmissingcmr10-14 vsreferencePDF.
+Activeengineer fixesboth, not fulltrackingkn/st/sh/beforeaftercode family.
+Persistentlayoutchange needsnewversion/rejectalloldheaders/typedvalidation;
+no serde-defaultfakecompatibility. RuntimeVFmappingstillresetsonload(source).
+Managerfixed SMALLmissingtexput.log manifestentryonly: c3709bf on
+origin/t3/letterspacing-review-base,62probehashesverified. No sourcechange.
+OriginalfeatureUNMERGED; Tuftepassesdon'twaivethesenewvalidinputdefects.
+Sourcecontract/probes LETTERSPACING-SOURCE-CONTRACT.md; proposedimplementation
+usesfreshTFM widths+halftracking syntheticVF, onephysicalface, persistenttags.
+OnefocusedHIGHrecheck aftercorrections; no duplicatebroadreview.
 
-## Corpus breadth and next work
+## Approved partial fix / known font-six gap
 
-49 distinct REAL reference-ready documents:8 originalpapers+13stage1+12stage2
-+5class examples+11stage3arxiv. Five generated smoke fixtures remain separate.
-This is NOT49nativepasses, freshcombinedcorpus or100document acceptance.
-Stage3 arxiv intake c9052018 completed d8502b831f9f428ca16b8801ea7674107ab32465,
-merged0d8b703.20new IDs pinned,11ready/8unavailable/1XeLaTeXexcluded;
-382pages/35passes, allnative_not_run at intake. Parent verified1251rawhashes,
-no selfentry and stage2dedup.40metadata-only arxiv inventory entries remain.
-Report CORPUS-EXPANSION-STAGE3-ARXIV-2026-11-13.md, locks/helpers under
-corpus-expansion-stage3-arxiv-2026-11-13/, rawHOMEcache/corpus-stage3-arxiv-2026-11-13/.
+UserEXPLICITLYapproved2026-11-13T10:54Z partialligaturemergewhiledeferringvalid
+font6case. Exact1acef17runtime1eb8643 integrated503a774, mergedab32622.
+Full511/0/21 +4/4actual14043/14480/14333/14515 gate+target+15/15ALLaux/59pages.
+Permanentfont6ignoredoracleRED(refb3323/native10000), no should_panic/gatechange.
+This exception is ONLYthatknownP2, notletterspacingorotherdefects.
+FONT6-MERGE-DECISION.md/FONT6-REFERENCE-DEBUG-2026-11-13.md preserve approval,
+normal-fontreview and measuredadjacentwords. Matchingreferenceinstrumentation
+COMPLETE, no rebuild/guessedconstant/blanketinvalidinput/physicalallocatorwaiver.
 
-Class intake12a44951 completed e86bff4, mergedd94db42. Five ready examples:
-memoir-trims4p, tufte-handout5p, tufte-book42p, scrlttr2 letter1p, europecv2p;
-54pages/12passes. Separate substantial handout/book sources/classes, not theme
-variants. Three missing-package/language cases unavailable, exammanual only
-inventory. Parent verified409rawhashes; locks/helper under
-corpus-class-breadth-intake-2026-11-13/, rawHOMEcache/corpus-class-breadth-2026-11-13/.
+## Corpus / remaining direction
 
-Stage3 native pilot c0e869b0 completed f39f7c5, merged68f4c49. Parent verified
-797raw hashes and6repo artifact hashes. Actual5/11 gate+target+EVERYPASSaux;
-10valid PDFs/343pages, one14032 exit101/noPDF at Type1 header_with_count.
-151byte mathpazo+math repro retained; without-math controls pass. Five other
-cases differ:14492/14468 pagination/aux,14511/14514 destination y/targets,
-14140 four glyph xorigins strict difference despite exact raster. No fixes
-in this report, no freshcombined49acceptance. Root task above owns only
-subset grammar source repair/tests and14032 replay; shell task disjoint.
-Reports CORPUS-STAGE3-ARXIV-NATIVE-PILOT-2026-11-13.md and
-CLASS-BREADTH-NATIVE-PILOT-2026-11-13.md preserve original measurements.
+49distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3;
+5generatedsmokes separate. NOT49nativepasses/freshcombinedcorpus/100milestone.
+40metadata-onlyarxiventries remain; future reference-only intake useful once
+currentfidelity tasks settle. No packages/sourcepatches toforce acceptance.
+Old13casecheckpoint13gate/target+31auxpasses, 181pages onreviewedearlierengine;
+notfreshcurrent49. Stage2precision14515 and80page14517+3/3ALLauxclosed, reports
+CAPTION-PRECISION-FIX/CORPUS-14517-AUX-ACCEPTANCE; don'trepeatevidenceunchanged.
+Current523parent (522) recheck08733f6 merged7533fb0: fivepriorstage3residuals
+allstillfailed then. Parentverified581rawhashes/7repo artifacts. 14468nowfixabove;
+14492 label18refvs17native+TOC/PDF,14511/14514destinationy+targets,
+14140fourp25xorigins-0.010925bp/rasterexact remainunrecheckedonlast-node fix.
+14032 Type1crashfixed(main95cad1a/union960338a),39p gate+3/3aux buttarget34/39
+failsTJarraygrouping, notwholepass. Shellpolicy0matchesdisabledreference;
+default2queryonly/restrictedexecutionexplicitunsupported/unrestrictedrejected.
+Reports STAGE3-RESIDUAL-RECHECK,REVIEWED-REPAIRS-UNION,TYPE1-MATHPAZO-CR-SUBSET.
+FormalM1dump-statisticstail/TRIP-eTRIP/DVI, lesscommonfontprimitives andM5
+speed/incremental remain. Last55pageprofile~205ms vs~127pdfTeX(~1.6x), no
+newperformanceclaim afterlaterfeatures. No100-document/fullparity claim.
 
-Consume active engineering completions; merge docs with hash/source checks,
-no extra GPT review for read-only reports. Rank actual source-backed first
-blockers for DeepSeek fixes, minimize before implementation, then ONE focused
-batched SolHIGH per coherent code delta. No dummy assignments/package/document
-patches/calibration/forcedbreaks/gate relaxation. Existing old13 campaign had
-13gate/target+31passaux on reviewed earlier source; not a freshcurrent49run.
-Stage2 had7initial passes; precision14515 and comparer14517 closed separately;
-14043/14480/14333p8 improvements are approved for ligature integration. No combined
-12case reacceptance until actually run. M1dump-statistics tail/TRIP-eTRIP,
-less-common font primitives and milestone5 speed/incremental work remain.
-
-Attribution proposal is offline only. No history forcepush/publication without
-fresh snapshot/rehearsal and final user approval; ordinary engine work proceeds.
+GitHubattributionproposalofflineonly; no historyforcepush/publicationwithout
+FRESHsnapshot/rehearsal andFINALapproval. Notblockingenginework.
 
 ## Operating lessons
 
