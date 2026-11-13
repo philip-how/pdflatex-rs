@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T10:00:35Z**: Friday paid window OPEN.
+Actual UTC checked **2026-11-13T10:22:31Z**: Friday paid window OPEN.
 BEFORE launch reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME next pause **2026-11-16T00:55:00.000Z** (Monday), verified
 enabled=true, boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 and
@@ -30,8 +30,16 @@ actualreference-ready completions. Current33REALreference-ready, not33passes.
 Active paid reference-only intakes, launched6787433 (do not poll):
 - Stage3 arXiv, up to20new sources /30–45min:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac9052018-2e0a-43ec-8a1b-980686663c1d
-- Additional official document-class examples, up to8 /20–25min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A12a44951-b1fe-4903-a37a-aca3590bcfda
+Class task12a44951 COMPLETEDe86bff4d2528bb1f46186467acf22a281d88de1d,
+report/locks merged below. Five reference-ready classes memoir,tufte-handout,
+tufte-book,scrlttr2,europecv;54pages12passes. Three unavailable missing
+packages/languages, exammanual inventory-only. Nativeallnot_run. Parent
+verified409rawhashes, no manifestselfentry. Distinctofficial handout/book
+sources have different contents/classes/pagecounts, notcosmeticvariants.
+Ready subtotal33+5=38 EXCLUDING unfinishedarxivbatch; not38nativepasses.
+Next bounded nativepilot onlythese5usingretainedcurrentengine/formats,
+unchangedstrictcomparer and lockedreferencepass/externaloutput schedule.
+Do not poll/duplicate runningstage3 arxivintake.
 Independent sourcefamilies/disjointmanifests, no package/source fixes/native
 runs/Rustbuilds. Each recordsperpassauxBYTES+hashes/externaloutputs, excludes
 manifestselfhash. Actualreadycounts only;33existingreadydistinctrealpapers/
