@@ -158,7 +158,9 @@ result and no successful case was substituted.
   - 1 `main_input_not_unique` (`2302.01907`, three AMS template toplevels).
 - Existing real reference-ready documents are **89**; this batch contributes
   13 of them. This pilot measured 13 native cases, not 89 native passes. The
-  five generated smoke fixtures remain separate.
+  previous 76 reference-ready union and its native-pilot history are unchanged;
+  this batch's 11/13 is not folded into a 76 or 89 native-pass count. The five
+  generated smoke fixtures remain separate.
 
 ## Method
 
