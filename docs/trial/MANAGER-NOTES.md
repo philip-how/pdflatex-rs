@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T22:17:15Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T22:28:35Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,15 +17,13 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active DeepSeek disjointtracks; completion wakes/no polling. No reviews.
+One active DeepSeek Type1 parser engineer; completion wakes/no polling.
+No reviews. MiddlecandidatecompleteUNMERGED; awaitparserthenverifiedunion+
+onebatchedSolHIGH forcoherentstage7math/fontrepairs, no duplicate reviews.
 No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- GENUINEe-TeXmiddle delimiter sourceport,45–60min/5mincheckpoint, exactWEB/
-  eTeXnoad/style/nesting/scanning/recovery/persistencecontract+redgreen tests/
-  fullsuite/freshgenuineformatifnewnamesorlayoutrequiresit. No PDFfont edits.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A8baa1be6-be7b-4ad9-ac2d-42b0d4350086
 - GENERICType1RDseparator byte fix,30–40min/3mincheckpoint, type1subset/tests
   only/sourceprecisewhitespaceboundary+lenIV/length/typederrors. Preservefirst
   encrypted0x20afterONEseparator, nofontcalibration/stackignore/fallback.
@@ -39,6 +37,27 @@ Monday00:55pause remainsverifiedenabled/bound/future.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
+origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
+MIDDLE_NOAD1, fin_mlist/delim_ptr fractionplacement, style/classhandling,
+meaning/printing/boundedrecovery. SemanticNestdelim_ptr serdeSKIPPEDruntime
+push/pop, existingnoadsubtype reused, schema33unchanged claimed(needsHIGH
+snapshot/load/sourcecontract scrutiny). Oldformatloads middleundefined.
+Supplied550/0/25 (549+unit,+2ignoredrealformat); new2gatedtraces/nested/
+multiple/invisiblemiddles/styles/fractions/operators/errors. RealbraketSet
+fixtureusesmiddleNOTvrulefallback strictPDF/fontpass. Actual02010pristine
+3pass27pages0errors/PDF+fontgatepass, savedpass1/2/3.aux; unionmustcaptureALL
+suffixbytes/schedule notonlyauxhashes beforefullacceptanceclaim.
+Actual01700onepassnoTeXerrors/pass1aux-outreferenceequal, separateType1fatal
+persists/noPDF/notpass; full2passdeferreduntilreviewedunion.
+Binary ~/.cache/latex-rs-build-tmp/etex-middle-target/debug/lrs-vm
+SHAc746f0dbdbf1bde6d0003164392dbaccbb4ca56b0751c7c9450b1442281f3620.
+Freshgenuine33format ~/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+11326570B SHAa527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea,
+knownformatdump-tailonlydiff. Parentverified61rawhashes+binaryformat,
+selfexcludedmanifeste843a7186582da79b686e4b34609e159ae7c8f36332d94d0eabdeba8984e9725.
+Report ETEX-MIDDLE-DELIMITERS-2026-11-13.md. No sourceGOortrialmerge yet.
 
 Fontdiagnosis0e89a86e COMPLETE01e9e048 mergedfb480ed report/reproONLY.
 Parentverified31rawhashes+14supporthashes/sourceunchanged; originalTeXlogs
