@@ -1,0 +1,22 @@
+% pdfTeX identifies a text font by its internal font number, not by the
+% shared PDF font object.  Two `\font` definitions with the same TFM name and
+% size but different areas stay distinct internally, while `pdf_init_font`
+% shares one `/F1` object because the TFM name matches.  Switching between
+% them must close the TJ array without printing `Tf` (`pdftex.web:16256`).
+% The following line therefore has an array boundary but no `Tf`; switching
+% to a different size still prints `Tf`, and repeating the same internal font
+% stays in one array.
+\input prelude
+\pdfoutput=1 \pdfpagewidth=600pt \pdfpageheight=300pt
+\pdfhorigin=20pt \pdfvorigin=20pt \pdfcompresslevel=0
+\font\a=cmr10 at 10pt
+\font\b=./cmr10 at 10pt
+\font\c=cmr10 at 20pt
+\font\d=./cmr10 at 20pt
+\shipout\vbox{\baselineskip=26pt
+  \hbox{\a AB\b CD\a EF}%        same resource+size, different internal font
+  \hbox{\a AB\b CD\c EF}%        then a real size change prints Tf
+  \hbox{\c AB\d CD\c EF}%        same at 20pt
+  \hbox{\a AB\a CD}%             one internal font stays in one array
+}
+\end

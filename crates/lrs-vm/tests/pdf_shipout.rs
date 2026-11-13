@@ -964,6 +964,34 @@ fn wide_horizontal_moves_flush_tj_at_the_octal_threshold() {
     }
 }
 
+/// `pdf_begin_string` compares the internal font number `pdf_f`, not the
+/// shared PDF font object.  Two `\font` definitions with the same TFM name
+/// and size but different areas are distinct internally while still sharing
+/// one `/F1` resource, so their junction ends the TJ array without a `Tf`.
+/// The same fixture also checks the neighboring cases: a real size change
+/// still prints `Tf`, the return to 10pt starts a new string, and repeating
+/// one internal font keeps a single array.
+#[test]
+fn internal_font_changes_split_tj_arrays_without_a_tf_switch() {
+    let run = run_clean("m3tjif", "m3-tj-internal-font");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    assert_one_page_summary(&run);
+    let stream = String::from_utf8_lossy(&fs::read(run.pdf()).expect("read PDF")).into_owned();
+    assert!(
+        stream.contains("[(AB)]TJ [(CD)]TJ [(EF)]TJ"),
+        "same-resource internal font changes need array boundaries:\n{stream}"
+    );
+    assert!(
+        stream.contains("[(AB)]TJ [(CD)]TJ/F1 19.9253 Tf [(EF)]TJ"),
+        "a real size change must still print Tf:\n{stream}"
+    );
+    assert!(
+        stream.contains("/F1 9.9626 Tf 0 -25.902 Td [(ABCD)]TJ"),
+        "one internal font must stay in one array:\n{stream}"
+    );
+}
+
 #[test]
 fn line_broken_pages_with_math_and_ligatures_match_pdftex() {
     let run = run_clean("s3math", "s3-math-pages");
