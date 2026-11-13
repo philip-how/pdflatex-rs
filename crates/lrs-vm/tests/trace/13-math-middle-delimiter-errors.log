@@ -1,0 +1,280 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**13-math-middle-delimiter-errors.tex
+(./13-math-middle-delimiter-errors.tex (./prelude.tex)
+! Extra \middle.
+l.10 \setbox0=\hbox{$a\middle|
+                              b$}
+I'm ignoring a \middle that had no matching \left.
+
+> \box0=
+\hbox(6.94444+0.0)x9.57755
+.\mathon
+.\teni a
+.\teni b
+.\mathoff
+
+! OK.
+l.11 \showbox0
+              
+
+! Missing \right. inserted.
+<inserted text> 
+                \right .
+...
+l.12 \setbox0=\vbox{$\left(a\middle|b$
+                                      }
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+
+Overfull \hbox (16.24423pt too wide) in paragraph at lines 12--12
+[]$[]$
+
+\hbox(7.5+2.5)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(7.5+2.5)x16.24423
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(10.0+0.0)x0.0
+.\hbox(7.5+2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\hbox(7.5+2.5)x16.24423
+...\hbox(7.5+2.5)x3.8889
+....\tenrm (
+...\teni a
+...\hbox(7.5+2.5)x2.77779
+....\tensy j
+...\teni b
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.13 \showbox0
+              
+
+! Missing $ inserted.
+<inserted text> 
+                $
+...
+l.14 \setbox0=\vbox{\left
+                         (a\middle|b$}
+I've inserted a begin-math/end-math symbol since I think
+you left one out. Proceed, with fingers crossed.
+
+! Missing \right. inserted.
+<inserted text> 
+                \right .
+...
+l.14 \setbox0=\vbox{\left(a\middle|b$
+                                     }
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+
+Overfull \hbox (16.24423pt too wide) in paragraph at lines 14--14
+[]$[]$
+
+\hbox(7.5+2.5)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(7.5+2.5)x16.24423
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(10.0+0.0)x0.0
+.\hbox(7.5+2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\hbox(7.5+2.5)x16.24423
+...\hbox(7.5+2.5)x3.8889
+....\tenrm (
+...\teni a
+...\hbox(7.5+2.5)x2.77779
+....\tensy j
+...\teni b
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.15 \showbox0
+              
+
+! Missing \right. inserted.
+<inserted text> 
+                \right .
+...
+l.16 \setbox0=\vbox{$\left(a\over b\middle|c$
+                                             }
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+
+Overfull \hbox (18.919pt too wide) in paragraph at lines 16--16
+[]$[]$
+
+\hbox(11.50009+6.50009)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(11.50009+6.50009)x18.919
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(8.24286+5.04442)x5.28589
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(8.24286+5.04442)x5.28589
+....\hbox(4.30554+0.0)x5.28589 []
+....\kern1.23732
+....\rule(0.39998+0.0)x*
+....\kern0.39998
+....\hbox(6.94444+0.0)x5.28589, glue set 0.49712fil []
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+...\hbox(0.0+6.00006)x3.33333
+....\tenex ^^L
+..\teni c
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(18.00018+0.0)x0.0
+.\hbox(11.50009+6.50009)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\hbox(11.50009+6.50009)x18.919
+...\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+....\tenex ^^P
+...\hbox(8.24286+5.04442)x5.28589
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+....\vbox(8.24286+5.04442)x5.28589 []
+....\hbox(0.0+0.0)x0.0, shifted -2.5
+...\vbox(0.0+18.00018)x3.33333, shifted -11.50009
+....\hbox(0.0+6.00006)x3.33333 []
+....\hbox(0.0+6.00006)x3.33333 []
+....\hbox(0.0+6.00006)x3.33333 []
+...\teni c
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.17 \showbox0
+              
+
+! Missing delimiter (. inserted).
+<to be read again> 
+                   $
+l.18 \setbox0=\vbox{$\left(a\middle|b\middle$
+                                             }
+I was expecting to see something like `(' or `\{' or
+`\}' here. If you typed, e.g., `{' instead of `\{', you
+should probably delete the `{' by typing `1' now, so that
+braces don't get unbalanced. Otherwise just proceed.
+Acceptable delimiters are characters whose \delcode is
+nonnegative, or you can use `\delimiter <delimiter code>'.
+
+! Missing \right. inserted.
+<inserted text> 
+                \right .
+...
+l.18 \setbox0=\vbox{$\left(a\middle|b\middle$
+                                             }
+I've inserted something that you may have forgotten.
+(See the <inserted text> above.)
+With luck, this will get me unwedged. But if you
+really didn't forget anything, try typing `2' now; then
+my insertion and my current dilemma will both disappear.
+
+
+Overfull \hbox (16.24423pt too wide) in paragraph at lines 18--18
+[]$[]$
+
+\hbox(7.5+2.5)x0.0
+.\hbox(0.0+0.0)x0.0
+.\mathon
+.\hbox(7.5+2.5)x16.24423
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(7.5+2.5)x2.77779
+...\tensy j
+..\teni b
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+..\hbox(0.0+0.0)x0.0, shifted -2.5
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0
+.\glue(\rightskip) 0.0
+
+> \box0=
+\vbox(10.0+0.0)x0.0
+.\hbox(7.5+2.5)x0.0
+..\hbox(0.0+0.0)x0.0
+..\mathon
+..\hbox(7.5+2.5)x16.24423
+...\hbox(7.5+2.5)x3.8889
+....\tenrm (
+...\teni a
+...\hbox(7.5+2.5)x2.77779
+....\tensy j
+...\teni b
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+...\hbox(0.0+0.0)x0.0, shifted -2.5
+..\mathoff
+..\penalty 10000
+..\glue(\parfillskip) 0.0
+..\glue(\rightskip) 0.0
+
+! OK.
+l.19 \showbox0
+              
+
+ )
+No pages of output.

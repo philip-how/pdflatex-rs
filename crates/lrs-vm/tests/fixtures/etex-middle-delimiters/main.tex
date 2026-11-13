@@ -1,0 +1,39 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{physics}
+\begin{document}
+\typeout{ETEX-MIDDLE-DEFINED=\ifdefined\middle YES\else NO\fi}
+
+The real paper context (arXiv:2401.01700, source line 772):
+\[
+  \bra{\vec{n}}\ket{\vec{n}\times\vec{x}} = 0 .
+\]
+
+Ordinary \verb|\left|/\verb|\right| controls and one middle delimiter:
+\[
+  \left( a+b \middle| c-d \right)
+  \qquad
+  \left[ \frac{a}{b} \middle| \frac{c}{d} \right] .
+\]
+
+Multiple middles, nested left/right, invisible delimiters:
+\[
+  \left( x \left[ a \middle| b \right] y \middle| z \right)
+  \qquad
+  \left. \frac{\partial f}{\partial x} \middle|_{x=0} \right. .
+\]
+
+Middle inside a display with operator limits and scripts:
+\begin{equation*}
+  \left( \sum_{i=1}^{n} x_i \middle| \mathop{y}\limits_{j=1}^{m} \right)
+  \quad
+  \scriptstyle \left( a \middle| b \middle| c \right) .
+\end{equation*}
+
+A middle delimiter crossing a generalized fraction:
+\[
+  \left( a \over b \middle| c \over d \right)
+  \qquad
+  \left( a \middle| b \over c \middle| d \over e \right) .
+\]
+\end{document}

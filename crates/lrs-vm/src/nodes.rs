@@ -221,6 +221,11 @@ pub const VCENTER_NOAD: u8 = 13;
 pub const LEFT_NOAD: u8 = 14;
 pub const RIGHT_NOAD: u8 = 15;
 
+// pdftex.web §1120 (`etex.ch`): `right_noad` subtype for e-TeX's `\middle`.
+// It is 1, not `NOAD_NORMAL`/`NOAD_LIMITS`; a `right_noad` with this subtype
+// is a middle delimiter inside a `math_left_group`.
+pub const MIDDLE_NOAD: u8 = 1;
+
 // §1120: `subtype` of an op noad.
 pub const NOAD_NORMAL: u8 = 0;
 pub const NOAD_LIMITS: u8 = 1;
@@ -1764,6 +1769,15 @@ pub struct SemanticNest {
     pub incompleat_noad: Option<NodeId>,
     /// Field that the current `{...}` math group must fill (`saved(0)`).
     pub math_target: Option<MathTarget>,
+    /// pdftex.web §1120 `delim_ptr` (`eTeX_aux` in a `math_left_group`):
+    /// the most recent `left_noad` or `\middle` noad.  It decides where
+    /// `fin_mlist` inserts a fraction when an incompleat noad crosses a
+    /// `\middle`.  Purely runtime math-scanning state: `push_nest` clears it
+    /// and `pop_nest` restores the saved level, exactly like `eTeX_aux`.
+    /// It is skipped in the format encoding because a math group cannot span
+    /// a format boundary and the loader discards the semantic nest.
+    #[serde(skip)]
+    pub delim_ptr: Option<NodeId>,
 }
 
 impl SemanticNest {
@@ -1779,6 +1793,7 @@ impl SemanticNest {
             mode_line: 0,
             incompleat_noad: None,
             math_target: None,
+            delim_ptr: None,
         }
     }
 }
@@ -3790,7 +3805,11 @@ impl Vm {
                 self.print_delimiter(&n.left_delimiter);
             }
             RIGHT_NOAD => {
-                self.print_esc("right");
+                if n.subtype == MIDDLE_NOAD {
+                    self.print_esc("middle");
+                } else {
+                    self.print_esc("right");
+                }
                 self.print_delimiter(&n.left_delimiter);
             }
             _ => {
@@ -3813,7 +3832,7 @@ impl Vm {
                 return;
             }
         }
-        if n.subtype != NOAD_NORMAL {
+        if n.kind < LEFT_NOAD && n.subtype != NOAD_NORMAL {
             self.print_esc(if n.subtype == NOAD_LIMITS {
                 "limits"
             } else {
