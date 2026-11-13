@@ -17,15 +17,11 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active PAID engineers; completion wakes manager,
+One active PAID engineer; completion wakes manager,
 do not poll. Monday00:55pause remains verifiedenabled/bound/future.
 - Source-exactTJarraygrouping diagnosis/repair oncurrent523main, launched
   059e6e9 at13:38:22,40–60mincap/5mincheckpoint; affected14032/14492/14514:
   node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A92a63729-44d3-41a1-b6e3-938aef13c72f
-- Finalschema33letterspacing+currentlastnodetypeunion, launched6f4eef6 at
-  13:42:59,25–35mincap/5mincheckpoint; exactreviewedartifactbase0ed7a0a,
-  onefullunion+Tufte/14468 ALLauxproof, no extraCodexreview/newfeatures:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ac0f13bf8-e7f1-45ee-8b99-da37b6fce2a7
 No active reviews. CompletedGOfor8011d0e arrivedfromresumedoriginalreview;
 manager task_cancel'ed pendingduplicatee375f38d afterGO toavoidduplicatecost.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
@@ -33,18 +29,26 @@ fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
 ## Current merged engine / retained artifacts
 
-Trial6ee4e72 mergesexact435ed218c799f06dcd514af75b27f2bbd6cc7564 lastnodetype
-repair; schema32/full523passed0failed21ignored. Sourceparent4f6b3cd includes
-reviewedpartialligature+Type1CR+runtimeShellPolicy; full522/0/21, Python69pass
-1skip. Strictcomparer e7ab953 retains500000/depthguards/allstrictvalues;
-no tolerance/key/golden/prelude/normalizer weakening.
-
-Currentbinary(DONOT overwrite): /var/tmp/lrs-diag-target/debug/lrs-vm
-SHA256856f4031a5a89fe483dfc20f53632a32d742b70efae81c3507f3ddc50a0235ca.
-Retainedparent: /home/philip/.t3/worktrees/latex-rs/t3-a36c9ddf/target/debug/lrs-vm
-SHA25672db51f270d17230ba5c49340f0ca964f05a096005902eb68cc24c14def12027.
-Genuine32format: /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
-11326128B SHA25632e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
+Trial1842d5e mergesverified82a9c91/testedsourcee45894c: schema33,
+full538passed0failed21ignored, Python70run/69pass/1skip. Reviewedletterspacing
+andchar-infoidentity/VFlocalpropagation +reviewedlastnodetype preservedexact.
+Parentverified217rawartifacthashes/committedmanifest/finalbinary+format and
+stagedsource/test byteidentity; no extra suite/review needed for exactmerge.
+Report letterspacing-schema33-union-2026-11-13/REPORT-2026-11-13.md.
+Tuftehandout5p/book42p/1446830p ALLgate+target+9/9EVERYaux snapshotspass,
+77pages/0errors. Font6ignoredRED retained; no whole49/fullparityclaim.
+Strictcomparer e7ab953 unchanged500000/depth/allvalues; no gateweakening.
+Currentbinary(DONOToverwrite):
+/home/philip/.t3/worktrees/latex-rs/t3-2ccfddca/target/debug/lrs-vm
+SHA2565fc6f50623c83b6a7fe3966fbfd1eaa62373d6f179219f97daffb479797bedd4.
+Genuine33format:
+/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt
+11326404B SHAc68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96.
+Oldschema32formatsrejecttyped, no fake migration; rebuildneededforoldformats.
+Retained523binary /var/tmp/lrs-diag-target/debug/lrs-vm
+SHA856f4031a5a89fe483dfc20f53632a32d742b70efae81c3507f3ddc50a0235ca.
+Retained32format /home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt
+SHA32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d.
 Oracle ~/.TinyTeX/bin/x86_64-linux/pdftex1.40.29/TL2026
 SHA2561c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b.
 CanonicalWEB /home/philip/.t3/worktrees/latex-rs/t3-43e156a8/.spec/pdftex.web
@@ -75,7 +79,7 @@ corpus-stage3-lastnode-recheck-2026-11-13/. Fivecases/18passes/196pages:
 TJgroupingp2;14140 samefourp25glyphorigins-0.010925bp/rasterexact, gate+target
 FAIL/4/4auxPASS. All5clean/valid;2/5FULLpasses, no fresh49corpusclaim.
 
-## Letterspacing corrections approved; final union pending
+## Letterspacing corrections reviewed and merged
 
 Original4d077df/t3/tufte-letterspacing-tagcode(runtime712a243) supplied529/0/21,
 Tuftehandout5p/book42p gate+target+6/6ALLaux exact. Freshformat32 11326232B
@@ -104,7 +108,7 @@ Managerrestored7intendedignoredartifacts fromengineer'sretaineddir (aliaslog
 and6PDFs), byte-exactmanifest; all27entriesverify. Commit0ed7a0a on
 origin/t3/letterspacing-reviewed-artifacts, sourceunchanged8011d0e.
 Report letterspacing-identity-fix-2026-11-13/REPAIR-2026-11-13.md.
-UnmergedONLYpendingfinalcurrentlastnodeunionverification above. Candidate
+Mergedvia verified82a9c91/trial1842d5e, full538/0/21above. Historicalcandidate
 DOESNOTincludecurrentlastnodetype; managercoherentunionneededafterGO.
 No fulltrackingkn/st/sh/beforeaftercodes implemented.
 Persistentlayoutchange needsnewversion/rejectalloldheaders/typedvalidation;
