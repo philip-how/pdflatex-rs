@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T10:22:31Z**: Friday paid window OPEN.
+Actual UTC checked **2026-11-13T10:24:56Z**: Friday paid window OPEN.
 BEFORE launch reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME next pause **2026-11-16T00:55:00.000Z** (Monday), verified
 enabled=true, boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 and
@@ -28,8 +28,12 @@ No production/harness changes or Rustbuilds in intake. Nativepilots follow
 actualreference-ready completions. Current38REALreference-ready including5classes; not38nativepasses.
 
 Active paid reference-only intakes, launched6787433 (do not poll):
-- Stage3 arXiv, up to20new sources /30–45min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac9052018-2e0a-43ec-8a1b-980686663c1d
+Stage3arxivc9052018 COMPLETEDd8502b831f9f428ca16b8801ea7674107ab32465,
+report/locks mergedbelow.20new pinned IDs,11ready/382pages35passes,
+8reference-unavailable/1XeLaTeXexcluded; nativeallnot_run. Parentverified1251
+rawhashes/no selfentry and stage2-IDdedup. With5classes total49distinct
+REALreference-ready (33+5+11), not49nativepasses. Stage1metadata now40
+untouchedentries; no nativeoutcomecherry-picking or sourcefixes.
 Class task12a44951 COMPLETEDe86bff4d2528bb1f46186467acf22a281d88de1d,
 report/locks merged below. Five reference-ready classes memoir,tufte-handout,
 tufte-book,scrlttr2,europecv;54pages12passes. Three unavailable missing
@@ -52,8 +56,8 @@ node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adeleg
 Launchedd94db42 with verifiedMonday00:55pause, retainedreviewed510engine/
 schema32/currentstrictcomparer, no builds or sourcefixes. Everypassauxbytes
 and lockedBibTeX/makeindexoutputs same timing, freshsource-onlyworkdirs.
-Nativecountnotassumed. Stage3arxivc9052018 remains running, no polling.
-Knownreference-ready subtotal38 (33+5classes), excludingunfinishedarxivbatch.
+Nativecountnotassumed. Stage3arxivintake complete, nextseparate11casepilot.
+Knownreference-ready total49 (33+5classes+11arxiv), not49nativepasses.
 
 CURRENT COMPARER: e7ab953d85302920e3f53986b478b1f843bb970f MERGEDbelow
 after focusedHIGH6981ab8f scopedGO. Mainengine510/0/19 unchanged. Python

@@ -1,0 +1,247 @@
+# Corpus expansion, stage 3: new arXiv reference batch (2026-11-13)
+
+Status: **reference-only intake. Not milestone-4 acceptance, not a native
+comparison, and not a 100-document claim.**  This batch downloads and pins 20
+new, distinct official arXiv sources from the untouched 60-entry metadata
+remainder, then reference-compiles the pristine main input with the pinned
+pdfLaTeX.  The native engine is not run; every new case has
+`native_status = not_run`.  No engine, harness, Cargo, vendor, normalizer,
+golden, PLAN, MANAGER-NOTES, package or paper file is changed.
+
+## Actual result
+
+- **11 new distinct real documents are reference-ready and locked**: zero TeX
+  errors, a valid PDF, auxiliary convergence, every-pass auxiliary bytes and
+  hashes, and external-tool timing/bytes/hashes recorded.
+- **20 new distinct arXiv IDs were downloaded and pinned** (26,308,604 archive
+  bytes total; largest archive 8,018,777 bytes; both limits respected).
+- 19 declare `pdflatex` in the official `00README.json`; **1 declares
+  `xelatex` and is excluded with reason**.  19 pdfLaTeX attempts produced
+  **11 ready and 8 reference-unavailable** cases.  No source was patched, no
+  package was installed, and nothing was forced to pass.
+- Together with the existing 33 reference-ready real documents (8 original
+  papers + 13 stage-1 + 12 stage-2), the distinct reference-ready total for
+  this branch is **44**.  This is **33 + this batch only**; any sibling CTAN
+  batch remains separate until the manager deduplicates.  The five generated
+  smoke fixtures stay separate and are not counted.
+
+| stage-3 actual count | value |
+|---|---:|
+| selected before download/compile | 20 |
+| downloaded + archive-pinned | 20 |
+| source-tree pinned | 20 |
+| declared `pdflatex` | 19 |
+| declared `xelatex` / excluded | 1 |
+| pdfLaTeX attempts | 19 |
+| **reference-ready** | **11** |
+| reference-unavailable (recorded) | 8 |
+| not downloaded / not run | 0 |
+| native `not_run` | 20 |
+| distinct ready: existing 33 + this batch | **44** |
+
+## Selection and exclusions
+
+The selection was recorded before any source download or compilation in
+`source-lock.json` (`selection_is_before_compile: true`).  It is stratified
+over all fifteen primary categories present in the untouched remainder:
+two each for `cs.LG`, `cs.CL`, `cs.AI`, `math.NT`, `stat.ME`, and one each for
+`cs.SD`, `cs.RO`, `cs.OS`, `math.AG`, `math.CO`, `math.RT`, `math.AP`,
+`stat.AP`, `stat.ML`, `eess.AS`.  No native outcome, source inspection,
+smallest-success rule or cosmetic/source variant was used.
+
+Exclusions applied before selection:
+
+- stage-1 lock: 23 IDs (20 arXiv + 3 CTAN);
+- stage-2 lock: 20 arXiv IDs;
+- original eight corpus papers: 8 arXiv IDs;
+- therefore 80 metadata-only entries − 20 already pinned by stage 2 = **60
+  eligible**; all 20 selected IDs are new, unique, version-stripped arXiv IDs.
+- No CTAN example was downloaded or touched; the sibling CTAN source family
+  was not used.
+
+All 20 archive downloads used only the official
+`https://arxiv.org/src/<revision>` URL, sequentially with a 3 s delay.  No
+mirror, retry loop, generated variant, minimal probe or duplicate version was
+used.
+
+## New reference-ready documents (11)
+
+`external` is the count of external-tool invocations (BibTeX only here).
+Full per-case PDF SHA-256 is listed below; exact final-aux, every-pass-aux,
+per-pass-log and external-output hashes are in `reference-results.json`.
+
+| id (arXiv) | primary | class | pages | passes | external | archive B | PDF B |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2611.14511v1 | cs.LG | article | 32 | 4 | 1 | 6,051,043 | 6,537,910 |
+| 2611.14492v1 | cs.AI | article | 27 | 4 | 1 | 557,124 | 1,036,446 |
+| 2611.14514v1 | cs.AI | article | 55 | 3 | 1 | 847,204 | 1,403,540 |
+| 2611.14415v1 | cs.SD | article | 5 | 3 | 1 | 43,387 | 212,577 |
+| 2611.14432v1 | cs.RO | article | 15 | 3 | 0 | 4,110,133 | 5,405,488 |
+| 2611.14502v1 | math.NT | amsart | 34 | 3 | 0 | 35,353 | 567,270 |
+| 2611.14226v1 | math.NT | article | 73 | 2 | 0 | 67,642 | 743,088 |
+| 2611.14337v1 | math.AG | amsart | 20 | 3 | 0 | 18,293 | 464,355 |
+| 2611.14140v1 | math.CO | article | 52 | 4 | 1 | 57,360 | 616,202 |
+| 2611.14468v1 | math.AP | siamart251216 | 30 | 3 | 1 | 89,999 | 520,595 |
+| 2611.14032v1 | stat.AP | article | 39 | 3 | 0 | 68,114 | 306,564 |
+
+Totals: **382 pages, 35 reference passes, 11 valid PDFs (17,814,035 bytes),
+6 BibTeX runs, 5 cases with no external tool.**  Pass schedule: one 2-pass
+case, seven 3-pass cases, three 4-pass cases; no pass was forced beyond the
+reference's converged schedule.
+
+Exact PDF SHA-256:
+
+```text
+2611.14511v1 a9ed7f0bab0cce80a56db4cb4083279715b16ab4d5486dbe8281179ad5e3da0f
+2611.14492v1 c6e8869f6c28402ced8254bb7b2d2351796cf9c107492d8b29815b4f8a9c44ab
+2611.14514v1 90ba5f970e35888746df2251907ad620b6d886a6070be60ff7018126f326421a
+2611.14415v1 00cbabe1275fb68d2f20efe8e8353f74eb84ca7a18b589eef516552149b9afd6
+2611.14432v1 9ebc0fc046d96dd1c45011c0d89dfeb110b121c46244544a775deab6b898f130
+2611.14502v1 ea12f185494cf6504001807da7d7dbae769462da0bd6a3e8de181f7d394f46c7
+2611.14226v1 324fa749dbadc677b6b659b8de55c0de640a393191237031d117edf2bbf60023
+2611.14337v1 e95a97883ed2ca4bc6a6cc37667785d95dde5e8cbd4703f5d407ad018b59dc45
+2611.14140v1 710fea5706bcb35ecd400cdafe035e161a9c769f34a0db8443de5b610e2a23a1
+2611.14468v1 61a810efe71253b7e7bf13e85dd9e67024a47b450df79662f63fd0c3b2081c3b
+2611.14032v1 2710f50290cde2dc8bb6e69889930cbd5ac7d5af6661d1c7c9b092d61c856177
+```
+
+Dependency/class breadth in this ready set includes `article`, `amsart` and
+the official local class `siamart251216`; packages include `amsmath`,
+`amssymb`, `amsthm`, `mathtools`, `microtype`, `graphicx`, `hyperref`,
+`booktabs`, `tabularx`, `subcaption`, `geometry`, `natbib`, `tikz`,
+`tcolorbox`, `algorithm2e`, `listings`, `cleveref`, `lmodern`, `mathpazo`
+and `xcolor`.  The unavailable set additionally exercised `acmart`,
+`fairmeta`, `IEEEtran` and `JASA-EL`.
+
+## Reference-unavailable (8, not native failures)
+
+Pristine pinned sources failed in the reference; each is deferred without a
+document patch, package install or forced pass.  `first failure` is copied
+from the recorded reference log excerpt.
+
+| id | primary | class | archive B | reason | first failure |
+|---|---|---|---:|---|---|
+| 2611.14516v1 | cs.LG | article | 173,080 | `minted_requires_shell_escape` | `Package minted Error: Cannot highlight code (minted executable is unavailable or disabled)` |
+| 2611.14364v1 | cs.CL | fairmeta | 1,242,912 | `missing_babel_latin_language` | `Package babel Error: Unknown option 'latin'` |
+| 2611.14356v1 | cs.OS | acmart | 8,018,777 | `missing_package_or_class` | `! LaTeX Error: File \`acmart.cls' not found.` |
+| 2611.14156v1 | math.RT | amsart | 47,333 | `missing_package_or_class` | `! LaTeX Error: File \`bbm.sty' not found.` |
+| 2611.14457v1 | stat.ME | article | 2,183,343 | `missing_package_or_class` | `! LaTeX Error: File \`bbold.sty' not found.` |
+| 2611.13781v1 | stat.ME | article | 25,526 | `missing_package_or_class` | `! LaTeX Error: File \`apacite.sty' not found.` |
+| 2611.13295v1 | stat.ML | IEEEtran | 2,122,938 | `missing_bibtex_style` | `I couldn't open style file IEEEtran.bst` |
+| 2611.14016v1 | eess.AS | JASA-EL | 103,777 | `missing_revtex4_2_class` | `Please update your system to include revtex4-2.cls` |
+
+These are availability/protocol findings, not engine bugs.  The two new
+missing packages (`bbold`, `apacite`), the local `fairmeta` Babel `latin`
+option, `acmart`, `IEEEtran.bst` and the JASA class's `revtex4-2` dependency
+were not installed or worked around.
+
+## Excluded from the pdfLaTeX target (1)
+
+| id | primary | class | archive B | declared compiler | reason |
+|---|---|---|---:|---|---|
+| 2611.14459v1 | cs.CL | — | 445,266 | `xelatex` | official `00README.json` declares XeLaTeX; no pdfLaTeX attempt |
+
+No LuaLaTeX source was selected.  No compiler was forced.
+
+## Reference protocol and provenance
+
+- **pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)**, kpathsea 6.4.2.
+  Binary `/home/philip/.TinyTeX/bin/x86_64-linux/pdflatex`; real path
+  `/home/philip/.TinyTeX/bin/x86_64-linux/pdftex`; **SHA-256
+  `1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b`**.
+- Command: `pdflatex -no-shell-escape -interaction=nonstopmode
+  -halt-on-error -file-line-error -recorder -synctex=1 {main}`.
+- Effective environment: `SOURCE_DATE_EPOCH=946684800`,
+  `FORCE_SOURCE_DATE=1`, `TZ=UTC`, `LC_ALL=C`, `openin_any=p`,
+  `openout_any=p`, `TMPDIR=/var/tmp`.  The report process environment is not
+  used by the harness.
+- 120 s timeout per invocation, 2–4 passes driven by reference convergence.
+  BibTeX 0.99e was used only when an `.aux` requested it; makeindex 2.18 is
+  available but unused; `biber` is not installed, and no selected source
+  required it.
+- Existing public `texbench.prepare.prepare(..., variant="unmodified")` and
+  `texbench.build.build(REFERENCE, ...)` were used unchanged.  The only
+  instrumentation is a report-local wrapper around `texbench.build.execute`
+  that records exact invocation wall-clock duration; argv, cwd, timeout and
+  environment are unchanged.  It is not a weaker harness and no harness file
+  was edited.
+- All 20 archives and source trees were re-verified after the runs.  All 11
+  prepared trees equal their pinned source-tree hashes.  For every ready case:
+  `compile_fixes = []`, `replacements = []`, `converted_eps = []`,
+  `latin_modern_injected = false`; no silent document edit, no `--prepared`
+  variant and no `lmodern` injection.
+
+## Per-pass evidence and cheap replay
+
+For each ready case the raw cache retains:
+
+- `reference-work/<id>/aux/pass-N/<file>`: **every-pass auxiliary bytes**;
+- `reference-work/<id>/external/pass-N/<file>`: **external-output bytes**
+  (`.bbl` here);
+- `reference-work/<id>/work/engine-pass-N.txt`: reference logs;
+- `reference-work/<id>/work/<main>.pdf`: final PDF;
+- `reference-results.json`: per-pass aux byte counts/hashes/paths, engine
+  invocation timings, external command timings/log hashes, external output
+  bytes/hashes and final PDF hash.
+
+The 6 BibTeX invocations took 0.0157–0.0325 s and produced 92,410 `.bbl`
+bytes total (exact per-pass hashes are in `reference-results.json`).  No
+BibTeX rerun was needed.
+
+Cheap replay: **`arxiv-2611.14415`** (5 pages, 3 passes, BibTeX) in fresh
+directory
+`/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/replay-20261113T101750Z/arxiv-2611.14415`.
+It reproduced exactly: 3 passes; final PDF SHA-256
+`00cbabe1275fb68d2f20efe8e8353f74eb84ca7a18b589eef516552149b9afd6`;
+final `main.aux` SHA-256
+`b29c02cbaa15843a690faf06006d2227ad0499bb5081d71058fa3d869c86f4e2`;
+final `main.bbl` SHA-256
+`b0050f2dbb9f5a0987c279895f6a6145644a81e377a2de7a8f2310b81f1ceeb6`;
+per-pass aux snapshots and external-output hashes identical.  Replay result
+JSON is in that directory (`match: true`).
+
+## Immutable evidence, hashes and scope proof
+
+- Starting base: `678743393eac96ab4af7ce7c2cd3b473c0706b38`.
+- Pre-report manifest checkpoint: `444251e5bf8501634f9212700d9f89a74854fdf8`
+  (pushed to `origin/t3/stage3-arxiv-corpus`).  The only later commit adds
+  this report; the exact final head is in the hand-off.
+- Author: `Philip Howard <161447541+philip-how@users.noreply.github.com>`.
+- Branch: `t3/stage3-arxiv-corpus`; no PR was created and no
+  main/master/trial/sibling branch was pushed.
+- `git diff --stat 6787433..444251e -- crates Cargo.toml Cargo.lock vendor
+  scripts bench/texbench` is empty.  The stage-1/stage-2 lock/report files and
+  `PLAN.md`/`MANAGER-NOTES.md` are unchanged; `git diff --stat
+  6787433..444251e` contains only the four new stage-3 manifest/helper files.
+- Raw cache:
+  `/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13/`
+  (`downloads/`, `sources/`, `reference-work/`, `logs/`, `replay-*`), 146 MB
+  including evidence trees.  It is outside git.
+- Raw evidence manifest `logs/raw-sha256.txt`: **1,251 files**, **no
+  self-entry**; regenerated and checked with `sha256sum -c` (exit 0, no
+  failures).  It excludes only itself and covers the archives, source trees,
+  every-pass aux files, external outputs, logs, PDFs and replay.
+- No native binary, format, Rust build, benchmark, gate or package
+  installation was used in this batch.
+
+| committed artifact | SHA-256 |
+|---|---|
+| `source-lock.json` | `cc331f384821d0fff714ca1f6330e3afb06faa2172f356f80f744357e7337f51` |
+| `reference-results.json` | `f3c9011d48c97abe6b166cf387a5dea67eb0ab16ea7fd8392af96c9c76f76732` |
+| `commands.sh` | `6e214bb6c64d3b259ee139115c607cfbd2bf68991dd340ee0ed925412639e0c8` |
+| `reference_inventory.py` | `f04ceb8ff1fe1f64acf0bb36155dc6934dd89f203d0f094a77f8e29279dffda5` |
+| raw evidence manifest (`logs/raw-sha256.txt`) | `b6445cdb520eeda07fb95fa0d369ce93f23941db8fcdd9963c854e35951ef20f` |
+
+The report file itself is intentionally not hashed in this table, avoiding
+the prior self-hash bug.
+
+## Not claimed
+
+- Not a 100-document milestone, current-native acceptance, gate/target result,
+  TRIP/e-TRIP result, performance result or full-suite run.
+- No native engine run, Rust build, format rebuild, benchmark or native pilot.
+- No source patch, package installation, generated variant, synthetic probe,
+  duplicate arXiv ID or metadata-only entry counted ready.
+- No sibling CTAN batch count is included or inspected; manager dedup remains.
+- The held ligature candidate `1acef17` remains HELD pending explicit user
+  decision; nothing here approves or infers approval of it.
