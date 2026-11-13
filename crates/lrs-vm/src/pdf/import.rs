@@ -249,10 +249,10 @@ impl SourceDocument {
                 bbox: [x1, y1, x2, y2],
                 rotate,
                 raw_rotate,
-                orig_x: bp2int(x1),
-                orig_y: bp2int(y1),
-                width: bp2int(x2 - x1),
-                height: bp2int(y2 - y1),
+                orig_x: bp2int(epdf_float(x1)),
+                orig_y: bp2int(epdf_float(y1)),
+                width: bp2int(epdf_float(x2 - x1)),
+                height: bp2int(epdf_float(y2 - y1)),
                 has_group,
                 user_unit,
             },
@@ -736,6 +736,16 @@ fn parse_pdf_version(version: &str) -> f64 {
             .unwrap_or(0.0);
         major + minor * 0.1
     })
+}
+
+/// Source `float epdf_width/epdf_height/epdf_orig_x/epdf_orig_y`
+/// (`writeimg.c:34-38`).  `read_pdf_info` assigns the Poppler `double`
+/// box values/differences to those C `float` globals (`pdftoepdf.cc:768-781`);
+/// `bp2int` then receives the promoted `double` (`writeimg.c:25,320-325`).
+/// Keep the f64 box-selection/clipping arithmetic intact and narrow only at
+/// these four assignments.
+fn epdf_float(value: f64) -> f64 {
+    value as f32 as f64
 }
 
 /// Source `bp2int(p) = round(p*(onehundredbp/100.0))`; `round` is half away

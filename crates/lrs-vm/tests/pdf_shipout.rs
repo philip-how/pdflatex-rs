@@ -6669,6 +6669,42 @@ fn pdf_effective_crop_trim_art_boxes_intersect_media_box() {
 }
 
 #[test]
+fn pdf_fractional_pagebox_cfloat_precision_matches_source() {
+    // Source `read_pdf_info` narrows the Poppler double box difference/origin
+    // to the C `float epdf_*` globals (`pdftoepdf.cc:768-781`,
+    // `writeimg.c:34-38`) before `bp2int`; the raw `/BBox` and rotation
+    // `/Matrix` still use the double pagebox.  Fractional 237.6/158.4 bp,
+    // negative/clamped origins, equivalent rotations and exact boundaries
+    // all come from the committed pinned-pdfTeX oracle.
+    let run = run_clean("m311-pdf-pagebox-float", "m311-pdf-pagebox-float");
+    verify_against_oracle(&run);
+    assert_object_graph_matches_oracle(&run);
+    for (expected, count) in [
+        ("SIZE=238.49101ptx158.99399pt+0.0pt", 3),
+        ("SIZE=158.99399ptx238.49101pt+0.0pt", 2),
+        ("SIZE=100.47537ptx121.15262pt+0.0pt", 1),
+        ("SIZE=100.375ptx80.3pt+0.0pt", 2),
+        ("SIZE=120.45ptx80.29999pt+0.0pt", 1),
+        ("BBOX=-12.34613pt,-4.71762pt,226.14488pt,154.27637pt", 3),
+        ("BBOX=0.0pt,0.0pt,100.47537pt,121.15262pt", 1),
+        ("BBOX=0.0pt,0.0pt,238.49101pt,158.99399pt", 3),
+        ("BBOX=12.54688pt,7.27719pt,112.92188pt,87.5772pt", 1),
+    ] {
+        assert_eq!(
+            run.log.matches(expected).count(),
+            count,
+            "source geometry {expected:?}:\n{}",
+            run.log
+        );
+    }
+    assert!(
+        run.log.contains("SAVEPOS 16287564,28391409"),
+        "savepos after the fractional image differs:\n{}",
+        run.log
+    );
+}
+
+#[test]
 fn pdf_negative_and_equivalent_rotations_emit_normalized_matrix() {
     let run = run_clean("m311-pdf-negrot", "m311-pdf-negrot");
     verify_against_oracle(&run);
@@ -8300,6 +8336,87 @@ fn pdf_page_table_survives_schema28_dump_load_before_writing() {
         normalized_objects(&loaded_pdf),
         normalized_objects(&oracle),
         "reloaded PDF page object graph differs"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pdf_fractional_pagebox_metadata_survives_format_dump_and_load() {
+    let dir = std::env::temp_dir().join(format!("lrs-pdf-page-frac-fmt-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(
+        pdf_dir().join("../trace/prelude.tex"),
+        dir.join("prelude.tex"),
+    )
+    .unwrap();
+    copy_image_assets(&dir);
+    let setup = "\\input prelude
+\\pdfminorversion=7 \\pdfoutput=1 \\pdfcompresslevel=0 \\pdfobjcompresslevel=0
+\\pdfpagewidth=300bp \\pdfpageheight=200bp
+\\pdfhorigin=10bp \\pdfvorigin=10bp
+\\pdfximage page 5 cropbox {pdf-pagebox-float.pdf}
+";
+    fs::write(dir.join("build.tex"), format!("{setup}\\dump\n")).unwrap();
+    let body = "\\setbox0=\\hbox{\\pdfrefximage\\pdflastximage}
+\\message{SIZE=\\the\\wd0 x\\the\\ht0 +\\the\\dp0}
+\\message{BBOX=\\pdfximagebbox\\pdflastximage1,\\pdfximagebbox\\pdflastximage2,\\pdfximagebbox\\pdflastximage3,\\pdfximagebbox\\pdflastximage4}
+\\shipout\\vbox{\\box0}
+\\end
+";
+    fs::write(dir.join("direct.tex"), format!("{setup}{body}")).unwrap();
+    fs::write(dir.join("loaded.tex"), body).unwrap();
+    let bin = env!("CARGO_BIN_EXE_lrs-vm");
+    let build = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "build.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        build.status.success(),
+        "fractional PDF page format build failed:\n{}\n{}",
+        String::from_utf8_lossy(&build.stdout),
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let fmt = fs::read(dir.join("build.lfmt")).expect("format");
+    assert_eq!(&fmt[..8], b"LRSFMT01");
+    assert_eq!(
+        u32::from_le_bytes(fmt[8..12].try_into().unwrap()),
+        32,
+        "corrected integer geometry must retain schema 32"
+    );
+    let direct = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-ini", "-etex", "-interaction=nonstopmode", "direct.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        direct.status.success(),
+        "direct fractional PDF page run failed:\n{}",
+        String::from_utf8_lossy(&direct.stderr)
+    );
+    let loaded = Command::new(bin)
+        .current_dir(&dir)
+        .args(["-fmt=build", "-interaction=nonstopmode", "loaded.tex"])
+        .output()
+        .unwrap();
+    assert!(
+        loaded.status.success(),
+        "fractional PDF page format load failed:\n{}",
+        String::from_utf8_lossy(&loaded.stderr)
+    );
+    for source in ["direct.log", "loaded.log"] {
+        let log = fs::read_to_string(dir.join(source)).unwrap();
+        assert!(
+            log.contains("SIZE=100.47537ptx121.15262pt+0.0pt")
+                && log.contains("BBOX=0.0pt,0.0pt,100.47537pt,121.15262pt"),
+            "fractional clamped page metadata differs after {source}:\n{log}"
+        );
+    }
+    assert_eq!(
+        normalized_objects(&fs::read(dir.join("direct.pdf")).unwrap()),
+        normalized_objects(&fs::read(dir.join("loaded.pdf")).unwrap()),
+        "reloaded fractional page Form geometry differs"
     );
     let _ = fs::remove_dir_all(&dir);
 }
