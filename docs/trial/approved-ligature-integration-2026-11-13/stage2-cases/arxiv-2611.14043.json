@@ -1,0 +1,369 @@
+{
+ "id": "arxiv-2611.14043",
+ "status": "passed",
+ "started_utc": "2026-11-13T11:06:19Z",
+ "timeout_seconds": 120,
+ "passes": 3,
+ "reference_pages": 5,
+ "main": "main.tex",
+ "class": "article",
+ "source": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/sources/arxiv-2611.14043",
+ "source_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+ "prepared_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+ "archive_sha256": "744ec9fbca75053b8efcd211978e2b50e9893214a06e80402baa1ac2c6309e02",
+ "reference_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14043/work/main.pdf",
+ "reference_sha256": "7bd91105eddfd5539bc3197acd4281011a2343d472a28d64b83fe82fd8f81736",
+ "reference_aux_snapshots": [
+  {
+   "pass": 1,
+   "sha256": {
+    "main.aux": "7312d6bd0165d7df9e3991e461618cbe92bd2bb767605403fbce6dac51f96891",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "d5b6a76f995bffad88ac5cdfd4e7bcc31e7f1c097b8b9046477d887e3a08f3ab"
+   }
+  },
+  {
+   "pass": 2,
+   "sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   }
+  },
+  {
+   "pass": 3,
+   "sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   }
+  }
+ ],
+ "reference_external_commands": [
+  {
+   "tool": "bibtex",
+   "argv": [
+    "bibtex",
+    "main"
+   ],
+   "pass": 1
+  }
+ ],
+ "external_installed": [
+  {
+   "pass": 1,
+   "file": "main.bbl",
+   "sha256": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+   "bytes": 7908
+  },
+  {
+   "pass": 2,
+   "file": "main.bbl",
+   "sha256": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+   "bytes": 7908
+  },
+  {
+   "pass": 3,
+   "file": "main.bbl",
+   "sha256": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+   "bytes": 7908
+  }
+ ],
+ "reference_warnings_count": 4,
+ "engine": {
+  "binary_sha256": "371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d"
+ },
+ "preparation": {
+  "variant": "unmodified",
+  "compile_fixes": [],
+  "replacements": [],
+  "converted_eps": [],
+  "latin_modern_injected": false,
+  "prepared_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35"
+ },
+ "engine_exit": 0,
+ "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-native-pilot-2026-11-13/approved-ligature-2026-11-13/cases/arxiv-2611.14043/candidate/engine-pass-3.txt",
+ "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-native-pilot-2026-11-13/approved-ligature-2026-11-13/cases/arxiv-2611.14043/candidate/main.pdf",
+ "candidate_sha256": "a7a346e956f711d705b5fb7b67e62a274035bc91ae849f6e2a759c99ca6c1215",
+ "candidate_bytes": 706383,
+ "pdf_validation": {
+  "valid": true,
+  "pages": 5,
+  "pikepdf_pages": 5,
+  "needs_pass": 0,
+  "is_repaired": false
+ },
+ "pdf_valid": true,
+ "candidate_pages": 5,
+ "candidate_warnings": [
+  "Underfull \\hbox (badness 2772) in paragraph at lines 79--82",
+  "Underfull \\hbox (badness 1184) in paragraph at lines 99--102",
+  "Overfull \\hbox (1.02324pt too wide) in paragraph at lines 119--122"
+ ],
+ "candidate_warnings_count": 3,
+ "candidate_log_error_count": 0,
+ "candidate_log_errors_first": [],
+ "auxiliary": {
+  "passed": true,
+  "passes": 3,
+  "difference_count": 0,
+  "differences": [],
+  "final_aux_bytes_equal": true,
+  "suffixes": [
+   ".aux",
+   ".toc",
+   ".lof",
+   ".lot",
+   ".out",
+   ".bbl",
+   ".idx",
+   ".ind",
+   ".bcf",
+   ".nav",
+   ".snm"
+  ]
+ },
+ "candidate_aux_snapshots": [
+  {
+   "pass": 1,
+   "sha256": {
+    "main.aux": "7312d6bd0165d7df9e3991e461618cbe92bd2bb767605403fbce6dac51f96891",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "d5b6a76f995bffad88ac5cdfd4e7bcc31e7f1c097b8b9046477d887e3a08f3ab"
+   }
+  },
+  {
+   "pass": 2,
+   "sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   }
+  },
+  {
+   "pass": 3,
+   "sha256": {
+    "main.aux": "e3ee2670d008960bcdfa2870610ce9dd7cb27c4b42d6edcc7049413f6e70dd30",
+    "main.bbl": "e23b58bb5eb41fd5ec3edde35b02fb22bc6aa0c4ef0a32abc8c5adc3e09e83be",
+    "main.out": "01af04dab3c69eb0b4686aa34c8f66256494bb14c298fdfe358870d285f50cc1"
+   }
+  }
+ ],
+ "aux_match_by_pass": [
+  true,
+  true,
+  true
+ ],
+ "comparison": {
+  "gate_passed": true,
+  "target_passed": true,
+  "near_passed": true,
+  "byte_equal": false,
+  "dpi": 144,
+  "requested_dpi": 144,
+  "position_tolerance_bp": 0.001000001,
+  "reference_sha256": "7bd91105eddfd5539bc3197acd4281011a2343d472a28d64b83fe82fd8f81736",
+  "candidate_sha256": "a7a346e956f711d705b5fb7b67e62a274035bc91ae849f6e2a759c99ca6c1215",
+  "reference_bytes": 675152,
+  "candidate_bytes": 706383,
+  "first_different_byte": 10,
+  "issues": [],
+  "pages": [
+   {
+    "page": 1,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 5804,
+    "candidate_glyphs": 5804,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1224,
+      1584
+     ],
+     "candidate_size": [
+      1224,
+      1584
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 1938816,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 268960,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 2,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 4034,
+    "candidate_glyphs": 4034,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1224,
+      1584
+     ],
+     "candidate_size": [
+      1224,
+      1584
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 1938816,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 316268,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 3,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 5685,
+    "candidate_glyphs": 5685,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1224,
+      1584
+     ],
+     "candidate_size": [
+      1224,
+      1584
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 1938816,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 259111,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 4,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 5482,
+    "candidate_glyphs": 5482,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1224,
+      1584
+     ],
+     "candidate_size": [
+      1224,
+      1584
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 1938816,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 265756,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   },
+   {
+    "page": 5,
+    "counts": {},
+    "details": [],
+    "reference_glyphs": 6346,
+    "candidate_glyphs": 6346,
+    "details_truncated": false,
+    "raster": {
+     "exact": true,
+     "near": true,
+     "dpi": 144,
+     "reference_size": [
+      1224,
+      1584
+     ],
+     "candidate_size": [
+      1224,
+      1584
+     ],
+     "changed_pixels": 0,
+     "total_pixels": 1938816,
+     "changed_fraction": 0.0,
+     "foreground_union_pixels": 275876,
+     "changed_fraction_foreground": 0.0,
+     "mean_channel_error": 0.0,
+     "bbox_pixels": null,
+     "bbox_points": null
+    }
+   }
+  ],
+  "target_pages": [
+   {
+    "page": 1,
+    "identical": true,
+    "reference_tokens": 4526,
+    "candidate_tokens": 4526
+   },
+   {
+    "page": 2,
+    "identical": true,
+    "reference_tokens": 2892,
+    "candidate_tokens": 2892
+   },
+   {
+    "page": 3,
+    "identical": true,
+    "reference_tokens": 4474,
+    "candidate_tokens": 4474
+   },
+   {
+    "page": 4,
+    "identical": true,
+    "reference_tokens": 3518,
+    "candidate_tokens": 3518
+   },
+   {
+    "page": 5,
+    "identical": true,
+    "reference_tokens": 4269,
+    "candidate_tokens": 4269
+   }
+  ],
+  "reference_pages": 5,
+  "candidate_pages": 5,
+  "visual_exact": true,
+  "structure_exact": true,
+  "passed": true
+ },
+ "gate_passed": true,
+ "target_passed": true,
+ "near_passed": true,
+ "byte_equal": false,
+ "first_aux_difference": null,
+ "first_gate_divergence": null,
+ "first_target_divergence": null,
+ "first_font_divergence": null,
+ "elapsed_seconds": 38.24,
+ "finished_utc": "2026-11-13T11:06:57Z",
+ "post_source_tree_sha256": "f7951a5a12e808e36032a7abb4dea8cfadf6c93e5c7e82597cc12fcc2a4e3b35",
+ "source_unchanged": true
+}

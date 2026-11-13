@@ -31,3 +31,13 @@ Manager note: this preserves the free worker's previously uncommitted report.
 The exact adjacent word remains unmeasured. This is not an approved scope
 exception or proof that the entire allocator must be replaced. The next
 step is the bounded matching-reference debug run described above.
+
+## Status update (appended 2026-11-13)
+
+The bounded debug run was subsequently completed in
+`FONT6-REFERENCE-DEBUG-2026-11-13.md`: the reentry word was measured as a live
+adjacent ligature node (and, in another edge, a live glue-node word).  The
+approved partial ligature correction is integrated with this font-ID-6 gap
+still open as a user-deferred P2; the permanent ignored oracle remains red and
+no allocator/physical-adjacency implementation was added.  See
+`APPROVED-LIGATURE-INTEGRATION-2026-11-13.md`.

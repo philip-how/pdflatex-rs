@@ -1,0 +1,42 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-6444a827/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s
+     Running tests/font6_ligature_known_gap.rs (target/debug/deps/font6_ligature_known_gap-b449c3fc603c0061)
+
+running 1 test
+
+thread 'ordinary_font_id_6_ligature_interior_matches_pdftex' (208469) panicked at crates/lrs-vm/tests/font6_ligature_known_gap.rs:99:5:
+assertion `left == right` failed: KNOWN GAP NOT FIXED (user-approved deferred P2, not a pass): on this ordinary valid font-ID-6 document lrs-vm still selects a different paragraph than the pinned pdfTeX oracle. The oracle's line after `for` has b=3323; the current engine reports b=10000. This ignored oracle intentionally stays red until the physical-adjacency behavior is implemented; do not weaken it.
+  left: "@firstpass\n@ via @@0 b=10000 p=0 d=100000000\n@@1: line 1.0 t=100000000 -> @@0\n@ via @@0 b=10000 p=0 d=100000000\n@ via @@1 b=10000 p=0 d=100000000\n@@2: line 1.0 t=100000000 -> @@0\n@ via @@0 b=10000 p=0 d=100000000\n@ via @@1 b=10000 p=0 d=100000000\n@ via @@2 b=10000 p=0 d=100000000\n@@3: line 1.0 t=100000000 -> @@0\n@ via @@0 b=10000 p=0 d=100000000\n@ via @@1 b=10000 p=0 d=100000000\n@ via @@2 b=10000 p=0 d=100000000\n@ via @@3 b=10000 p=0 d=100000000\n@@4: line 1.0 t=100000000 -> @@0\n@ via @@1 b=3803 p=0 d=14462809\n@ via @@2 b=10000 p=0 d=100000000\n@ via @@3 b=10000 p=0 d=100000000\n@ via @@4 b=10000 p=0 d=100000000\n@@5: line 2.0 t=114462809 -> @@1\n@ via @@1 b=0 p=0 d=0\n@ via @@2 b=4531 p=0 d=20529961\n@ via @@3 b=10000 p=0 d=100000000\n@ via @@4 b=10000 p=0 d=100000000\n@ via @@5 b=10000 p=0 d=100000000\n@@6: line 2.2 t=100000000 -> @@1\n@ via @@3 b=2351 p=0 d=5527201\n@ via @@4 b=10000 p=0 d=100000000\n@ via @@5 b=10000 p=0 d=100000000\n@ via @@6 b=10000 p=0 d=100000000\n@@7: line 2.0 t=105527201 -> @@3\n@ via @@3 b=0 p=0 d=0\n@ via @@4 b=2875 p=0 d=8265625\n@ via @@5 b=10000 p=0 d=100000000\n@ via @@6 b=10000 p=0 d=100000000\n@ via @@7 b=10000 p=0 d=100000000\n@@8: line 2.2 t=100000000 -> @@3\n@ via @@5 b=4832 p=0 d=23348224\n@ via @@6 b=10000 p=0 d=100000000\n@ via @@7 b=10000 p=0 d=100000000\n@ via @@8 b=10000 p=0 d=100000000\n@@9: line 3.0 t=137811033 -> @@5\n@\\par via @@5 b=1 p=-10000 d=1\n@\\par via @@6 b=5667 p=-10000 d=32114889\n@\\par via @@7 b=10000 p=-10000 d=100000000\n@\\par via @@8 b=10000 p=-10000 d=100000000\n@\\par via @@9 b=10000 p=-10000 d=100000000\n@@10: line 3.2- t=114462810 -> @@5\n"
+ right: "@firstpass\n@ via @@0 b=10000 p=0 d=100000000\n@@1: line 1.0 t=100000000 -> @@0\n@ via @@0 b=10000 p=0 d=100000000\n@ via @@1 b=10000 p=0 d=100000000\n@@2: line 1.0 t=100000000 -> @@0\n@ via @@0 b=10000 p=0 d=100000000\n@ via @@1 b=10000 p=0 d=100000000\n@ via @@2 b=10000 p=0 d=100000000\n@@3: line 1.0 t=100000000 -> @@0\n@ via @@0 b=3323 p=0 d=11042329\n@ via @@1 b=10000 p=0 d=100000000\n@ via @@2 b=10000 p=0 d=100000000\n@ via @@3 b=10000 p=0 d=100000000\n@@4: line 1.0 t=11042329 -> @@0\n@ via @@1 b=3803 p=0 d=14462809\n@ via @@2 b=10000 p=0 d=100000000\n@ via @@3 b=10000 p=0 d=100000000\n@ via @@4 b=10000 p=0 d=100000000\n@@5: line 2.0 t=111042329 -> @@4\n@ via @@1 b=0 p=0 d=0\n@ via @@2 b=433 p=0 d=187489\n@ via @@3 b=10000 p=0 d=100000000\n@ via @@4 b=10000 p=0 d=100000000\n@ via @@5 b=10000 p=0 d=100000000\n@@6: line 2.2 t=100000000 -> @@1\n@ via @@3 b=2351 p=0 d=5527201\n@ via @@4 b=10000 p=0 d=100000000\n@ via @@5 b=10000 p=0 d=100000000\n@ via @@6 b=10000 p=0 d=100000000\n@@7: line 2.0 t=105527201 -> @@3\n@ via @@3 b=22 p=0 d=484\n@ via @@4 b=140 p=0 d=19600\n@ via @@5 b=10000 p=0 d=100000000\n@ via @@6 b=10000 p=0 d=100000000\n@ via @@7 b=10000 p=0 d=100000000\n@@8: line 2.0 t=11061929 -> @@4\n@ via @@5 b=4832 p=0 d=23348224\n@ via @@6 b=10000 p=0 d=100000000\n@ via @@7 b=10000 p=0 d=100000000\n@ via @@8 b=10000 p=0 d=100000000\n@@9: line 3.0 t=111061929 -> @@8\n@\\par via @@5 b=0 p=-10000 d=0\n@\\par via @@6 b=699 p=-10000 d=488601\n@\\par via @@7 b=10000 p=-10000 d=100000000\n@\\par via @@8 b=10000 p=-10000 d=100000000\n@\\par via @@9 b=10000 p=-10000 d=100000000\n@@10: line 3.0- t=100488601 -> @@6\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test ordinary_font_id_6_ligature_interior_matches_pdftex ... FAILED
+
+failures:
+
+failures:
+    ordinary_font_id_6_ligature_interior_matches_pdftex
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+error: test failed, to rerun pass `-p lrs-vm --test font6_ligature_known_gap`

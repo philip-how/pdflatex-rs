@@ -56,3 +56,15 @@ this incremental merge; it does not mark that failed case as passing.
 - /home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md
 - /home/philip/.cache/latex-rs-review-1eb8643/font6-min/ref/main.tex
 - /home/philip/.cache/latex-rs-font6-ref/ (matching build and measured words)
+
+## Integration status (appended 2026-11-13)
+
+The approved incremental merge was integrated with `--no-ff` on feature
+`t3/integrate-approved-ligature-fix` as merge commit `6ad1952`, preserving
+`paragraph.rs` byte-identically from `1acef17`.  Full suite actual was
+511 passed / 0 failed / 21 ignored, and the four affected stage-2 documents
+(14043, 14480, 14333, 14515) passed strict gate, target and every-pass
+auxiliary checks.  The permanent ignored font-six oracle is deliberately red
+(`b=3323` reference versus `b=10000` current) and remains the open, deferred
+P2.  See `APPROVED-LIGATURE-INTEGRATION-2026-11-13.md`.  No font-six
+allocator/adjacency model, guessed constant or neighbour shortcut was added.

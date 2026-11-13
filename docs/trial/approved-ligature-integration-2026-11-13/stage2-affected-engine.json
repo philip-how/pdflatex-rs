@@ -1,0 +1,21 @@
+{
+ "binary": "/home/philip/.t3/worktrees/latex-rs/t3-6444a827/target/debug/lrs-vm",
+ "binary_sha256": "371d268a85ccea54941a0a41ae55010142e56c6d2a6aa4940cceb44da868c665",
+ "binary_bytes": 63576168,
+ "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+ "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+ "format_bytes": 11326128,
+ "engine_argv": [
+  "/home/philip/.t3/worktrees/latex-rs/t3-6444a827/target/debug/lrs-vm",
+  "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "-interaction=nonstopmode",
+  "{main}"
+ ],
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ }
+}

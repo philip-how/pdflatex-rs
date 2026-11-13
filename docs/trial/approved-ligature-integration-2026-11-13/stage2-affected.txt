@@ -1,0 +1,25 @@
+arxiv-2611.14043: passed gate=True target=True aux=True 38.24s
+arxiv-2611.14480: passed gate=True target=True aux=True 35.757s
+arxiv-2611.14333: passed gate=True target=True aux=True 35.294s
+arxiv-2611.14515: passed gate=True target=True aux=True 28.463s
+{
+ "selected": 4,
+ "measured": 4,
+ "not_run": 0,
+ "engine_runs": 4,
+ "gate_target_aux_pass": 4,
+ "gate_pass": 4,
+ "target_pass": 4,
+ "aux_pass": 4,
+ "aux_measured": 4,
+ "pdf_valid": 4,
+ "byte_equal": 0,
+ "errors": 0,
+ "statuses": {
+  "passed": 4
+ },
+ "reference_pages_locked": 59,
+ "reference_pages_measured": 59,
+ "candidate_pages_emitted": 59,
+ "candidate_pages_measured": 59
+}

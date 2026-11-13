@@ -1199,6 +1199,58 @@ struct Passive {
     serial: i32,
 }
 
+/// Identity of an edge-character pointer recorded by pdfTeX's `char_pw`
+/// (`pdftex.web:20866-20896`).  The source stores a raw `pointer`: either a
+/// one-word `char_node`, or the interior `lig_char(p)` word of a
+/// `ligature_node`.  The interior word is *not* in the one-word memory
+/// region, and its `type` field is the font number. For font numbers other
+/// than the ligature node-type value, source `char_pw` returns zero.
+/// The valid font-ID-6 collision remains an unresolved compatibility gap.
+///
+/// That distinction is observable in `cal_margin_kern_var`
+/// (`pdftex.web:20623-20644`): it copies the edge's font/character into a
+/// scratch char node, substitutes an expanded font, and then compares
+/// `left_pw(#)` with `left_pw(cp)`.  For a ligature edge `left_pw(#)` is
+/// zero, so the whole base protrusion becomes margin-kern shrink capacity.
+/// A plain char edge gives equal values and contributes nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EdgeChar {
+    Char { font: FontId, character: u8 },
+    LigatureInterior { font: FontId, character: u8 },
+}
+
+impl EdgeChar {
+    fn font(self) -> FontId {
+        match self {
+            EdgeChar::Char { font, .. } | EdgeChar::LigatureInterior { font, .. } => font,
+        }
+    }
+
+    fn character(self) -> u8 {
+        match self {
+            EdgeChar::Char { character, .. } | EdgeChar::LigatureInterior { character, .. } => {
+                character
+            }
+        }
+    }
+
+    /// pdfTeX `left_pw(#)` on the stored pointer.  `char_pw` resets
+    /// `last_leftmost_char`, sees a non-char node, and returns zero unless
+    /// its `type` field happens to equal `ligature_node`. With font ID 6,
+    /// source reads a further physical word, which may belong to another
+    /// live node. This is reachable on valid input and is not yet modelled.
+    /// Returning zero here preserves a known gap; it is not an exact port
+    /// of that path. See FONT6-REFERENCE-DEBUG-2026-11-13.md.
+    fn left_pw(self, vm: &Vm) -> i32 {
+        match self {
+            EdgeChar::Char { font, character } => {
+                vm.font_char_pw(font, character, crate::nodes::MarginSide::Left)
+            }
+            EdgeChar::LigatureInterior { .. } => 0,
+        }
+    }
+}
+
 struct LineBreaker<'a> {
     vm: &'a mut Vm,
     temp_head: NodeId,
@@ -1235,8 +1287,8 @@ struct LineBreaker<'a> {
     /// The node preceding `cur_p` in the paragraph list, as pdfTeX's global
     /// `prev_p` is used by `total_pw` (`pdftex.web:24665`).
     prev_p: Option<NodeId>,
-    last_leftmost_char: Option<(FontId, u8)>,
-    last_rightmost_char: Option<(FontId, u8)>,
+    last_leftmost_char: Option<EdgeChar>,
+    last_rightmost_char: Option<EdgeChar>,
 
     easy_line: i32,
     last_special_line: i32,
@@ -2332,15 +2384,19 @@ impl<'a> LineBreaker<'a> {
     fn margin_kern_variations(&mut self) -> (i32, i32) {
         let mut stretch = 0;
         let mut shrink = 0;
-        for (font, character) in [self.last_leftmost_char, self.last_rightmost_char]
+        for edge in [self.last_leftmost_char, self.last_rightmost_char]
             .into_iter()
             .flatten()
         {
+            let (font, character) = (edge.font(), edge.character());
+            // The source evaluates `left_pw(#)` on the stored edge pointer,
+            // not on the scratch character: for a ligature edge that is the
+            // interior `lig_char` word, whose `char_pw` is zero except for
+            // the unresolved font-ID-6 physical-adjacency path.
+            let base = edge.left_pw(self.vm);
             let expanded = self.vm.subst_font_for(font, character, 1000);
             if expanded != font {
-                stretch += self
-                    .vm
-                    .font_char_pw(font, character, crate::nodes::MarginSide::Left)
+                stretch += base
                     - self
                         .vm
                         .font_char_pw(expanded, character, crate::nodes::MarginSide::Left);
@@ -2350,9 +2406,7 @@ impl<'a> LineBreaker<'a> {
                 shrink += self
                     .vm
                     .font_char_pw(shrunk, character, crate::nodes::MarginSide::Left)
-                    - self
-                        .vm
-                        .font_char_pw(font, character, crate::nodes::MarginSide::Left);
+                    - base;
             }
         }
         (stretch, shrink)
@@ -2369,27 +2423,44 @@ impl<'a> LineBreaker<'a> {
             self.last_rightmost_char = None;
         }
         let Some(id) = p else { return 0 };
-        let (font, character) = match self.vm.nodes.get(id) {
-            Some(Node::Char { font, character }) => (*font, *character),
+        // `lig_char(p)` in the source is the second word of the ligature
+        // node, not a one-word char node.  Record that identity rather than
+        // only font/character: `cal_margin_kern_var` can observe it.
+        let (edge, code) = match self.vm.nodes.get(id) {
+            Some(Node::Char { font, character }) => {
+                let edge = EdgeChar::Char {
+                    font: *font,
+                    character: *character,
+                };
+                let code = match side {
+                    MarginSide::Left => self.vm.font_codes.lp(*font, *character),
+                    MarginSide::Right => self.vm.font_codes.rp(*font, *character),
+                };
+                (edge, code)
+            }
             Some(Node::Ligature {
                 font, character, ..
-            }) => (*font, *character),
+            }) => {
+                let edge = EdgeChar::LigatureInterior {
+                    font: *font,
+                    character: *character,
+                };
+                let code = match side {
+                    MarginSide::Left => self.vm.font_codes.lp(*font, *character),
+                    MarginSide::Right => self.vm.font_codes.rp(*font, *character),
+                };
+                (edge, code)
+            }
             _ => return 0,
         };
-        let code = match side {
-            MarginSide::Left => {
-                self.last_leftmost_char = Some((font, character));
-                self.vm.font_codes.lp(font, character)
-            }
-            MarginSide::Right => {
-                self.last_rightmost_char = Some((font, character));
-                self.vm.font_codes.rp(font, character)
-            }
-        };
+        match side {
+            MarginSide::Left => self.last_leftmost_char = Some(edge),
+            MarginSide::Right => self.last_rightmost_char = Some(edge),
+        }
         if code == 0 {
             return 0;
         }
-        let quad = self.vm.font_param(font, 6).unwrap_or(0);
+        let quad = self.vm.font_param(edge.font(), 6).unwrap_or(0);
         crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
     }
 
@@ -2802,11 +2873,11 @@ impl<'a> LineBreaker<'a> {
             };
             let w = self.char_pw(prot, crate::nodes::MarginSide::Right);
             if w != 0 {
-                if let (Some(ptmp), Some((font, character))) = (ptmp, self.last_rightmost_char) {
+                if let (Some(ptmp), Some(edge)) = (ptmp, self.last_rightmost_char) {
                     let k = self.vm.nodes.alloc(Node::MarginKern {
                         width: -w,
-                        font,
-                        character,
+                        font: edge.font(),
+                        character: edge.character(),
                         side: crate::nodes::MarginSide::Right,
                     });
                     let next = self.vm.nodes.link(ptmp);
@@ -2844,11 +2915,11 @@ impl<'a> LineBreaker<'a> {
             let prot = self.find_protchar_left(line, false);
             let w = self.char_pw(prot, crate::nodes::MarginSide::Left);
             if w != 0 {
-                if let Some((font, character)) = self.last_leftmost_char {
+                if let Some(edge) = self.last_leftmost_char {
                     let k = self.vm.nodes.alloc(Node::MarginKern {
                         width: -w,
-                        font,
-                        character,
+                        font: edge.font(),
+                        character: edge.character(),
                         side: crate::nodes::MarginSide::Left,
                     });
                     self.vm.nodes.set_link(k, line);
@@ -4065,6 +4136,65 @@ mod tests {
     use super::*;
     use crate::cmd::BATCH_MODE;
     use crate::nodes::Whatsit;
+
+    #[test]
+    fn margin_kern_variation_observes_ligature_interior_pointer() {
+        use crate::fonts::{CharInfo, FontInfo, ParsedFont};
+
+        // One TFM-like font with quad 1000sp and a bound lp16/ef16 table.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let mut info = FontInfo::null();
+        info.name = "margin-probe".to_string();
+        info.id_text = "margin-probe".to_string();
+        info.widths = vec![0, 100];
+        info.heights = vec![0, 10];
+        info.depths = vec![0, 20];
+        info.italics = vec![0];
+        info.char_info = vec![CharInfo::default(); 256];
+        info.char_info[16] = CharInfo {
+            width_index: 1,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 0,
+            tag: 0,
+            remainder: 0,
+        };
+        info.bc = 16;
+        info.ec = 16;
+        let base = vm.install_parsed_font(ParsedFont {
+            info,
+            params: vec![0; 7],
+        });
+        // `font_param(id, 6)` is quad (0-based table slot 5).
+        vm.set_font_param(base.0 as usize, 5, 1000);
+        vm.font_codes.set_lp(base, 16, 133);
+        vm.font_codes.set_ef(base, 16, 1000);
+        vm.font_expand.entry(base).auto_expand = true;
+        vm.set_expand_params(base, true, 20, 20, 20, 0);
+
+        let temp_head = vm.nodes.alloc(Node::Char {
+            font: base,
+            character: 16,
+        });
+        let mut breaker = LineBreaker::new(&mut vm, temp_head, 0, 0);
+
+        // `char_pw` records the interior lig_char word for a ligature edge.
+        // `left_pw` on that pointer is zero in the source, so the base
+        // protrusion becomes shrink capacity (and negative stretch).
+        breaker.last_leftmost_char = Some(EdgeChar::LigatureInterior {
+            font: base,
+            character: 16,
+        });
+        assert_eq!(breaker.margin_kern_variations(), (-133, 133));
+
+        // A genuine char node gives left_pw(#) = left_pw(cp), hence no
+        // variation at all.
+        breaker.last_leftmost_char = Some(EdgeChar::Char {
+            font: base,
+            character: 16,
+        });
+        assert_eq!(breaker.margin_kern_variations(), (0, 0));
+    }
 
     #[test]
     fn copied_language_whatsits_do_not_change_cached_clang() {
