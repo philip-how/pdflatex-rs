@@ -1,0 +1,13 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdftex)
+entering extended mode
+(./p1.tex [base=cmr10][ls=cmr10+100ls][fd2base=3.33333pt][fd2ls=3.33333pt] [wbase=14.58337pt][wls=16.58337pt]
+! OK (see the transcript file).
+l.5 \showbox0 
+              \showbox2
+! OK (see the transcript file).
+l.5 \showbox0 \showbox2
+                       
+ )
+(see the transcript file for additional information)
+No pages of output.
+Transcript written on p1.log.
