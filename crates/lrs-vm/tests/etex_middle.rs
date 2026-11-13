@@ -27,7 +27,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const SOURCE: &str = include_str!("fixtures/etex-middle-delimiters/main.tex");
+const BRAKET_SOURCE: &str = include_str!("fixtures/etex-middle-delimiters/braket.tex");
 const ORACLE: &str = "tests/fixtures/etex-middle-delimiters/oracle.pdf";
+const BRAKET_ORACLE: &str = "tests/fixtures/etex-middle-delimiters/braket-oracle.pdf";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -54,11 +56,29 @@ fn run_checker(script: &str, ours: &Path, oracle: &Path) {
 #[test]
 #[ignore = "requires a genuine schema-33 pdflatex.lfmt with \\middle"]
 fn real_pdflatex_middle_delimiters_match_gates() {
+    probe(
+        "middle",
+        SOURCE,
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(ORACLE),
+    );
+}
+
+#[test]
+#[ignore = "requires a genuine schema-33 pdflatex.lfmt with \\middle"]
+fn real_pdflatex_braket_set_middle_matches_gates() {
+    probe(
+        "braket",
+        BRAKET_SOURCE,
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(BRAKET_ORACLE),
+    );
+}
+
+fn probe(tag: &str, source: &str, oracle: &Path) {
     let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
-    let dir = std::env::temp_dir().join(format!("lrs-etex-middle-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("lrs-etex-middle-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
-    fs::write(dir.join("main.tex"), SOURCE).unwrap();
+    fs::write(dir.join("main.tex"), source).unwrap();
 
     let out = Command::new(env!("CARGO_BIN_EXE_lrs-vm"))
         .current_dir(&dir)
@@ -72,28 +92,20 @@ fn real_pdflatex_middle_delimiters_match_gates() {
     let log = fs::read_to_string(dir.join("main.log")).unwrap();
     assert!(
         out.status.success(),
-        "engine exited non-zero:\n{}\n{log}",
+        "{tag}: engine exited non-zero:\n{}\n{log}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(
         !log.lines().any(|line| line.starts_with("! ")),
-        "middle-delimiter source reported a TeX error:\n{log}"
+        "{tag}: middle-delimiter source reported a TeX error:\n{log}"
     );
     assert!(
         log.contains("ETEX-MIDDLE-DEFINED=YES"),
-        "the loaded format does not define \\middle:\n{log}"
+        "{tag}: the loaded format does not define \\middle:\n{log}"
     );
     let pdf = dir.join("main.pdf");
-    assert!(pdf.is_file(), "no PDF written");
-    run_checker(
-        "pdf-verify.py",
-        &pdf,
-        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(ORACLE),
-    );
-    run_checker(
-        "pdf-fonts.py",
-        &pdf,
-        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(ORACLE),
-    );
+    assert!(pdf.is_file(), "{tag}: no PDF written");
+    run_checker("pdf-verify.py", &pdf, oracle);
+    run_checker("pdf-fonts.py", &pdf, oracle);
     let _ = fs::remove_dir_all(&dir);
 }

@@ -1,0 +1,21 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{braket}
+\begin{document}
+\typeout{ETEX-MIDDLE-DEFINED=\ifdefined\middle YES\else NO\fi}
+
+A real arXiv:2401.02010 Set context (braket's e-TeX vertical selection is
+active because the middle primitive is defined):
+\[
+  \Set{v\in V \mid t\cdot v=\chi(t)\cdot v,\quad t\in G} .
+\]
+\[
+  \Set{L\in G(N-n-1,N) \mid L\cap X\neq\emptyset} .
+\]
+The package's ordinary braket control:
+\[
+  \braket{\varphi,\eta_T}
+  = \sum_{j=0}^{n} (-1)^j (n+1-j)! \int_P g_{\varphi,T}(\mathbf{x})\,dv .
+\]
+\end{document}
