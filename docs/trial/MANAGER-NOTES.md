@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T10:46:08Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:06:40Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,16 +19,29 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID delegates; do not poll, completion wakes manager:
-- Eleven new stage3 arXiv papers, read-only pilot launched0d8b703 at10:26:13,
-  budget25–35min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ac0e869b0-141b-444d-8bdc-632acb6f6d3a
-- Genuine runtime shell-escape status/CLI and matched disabled native/reference
-  invocation repair, launched781d231 at10:46:08, budget40–55min:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Adfbeeeeb-2b20-4593-9c6b-b6bc51f95760
-Both hardstop Monday00:55; 5min early short-budget checkpoints still apply.
-Shell policy task owns engine/adapter tests and only two affected Tufte replays,
-not subprocess execution or broad feature expansion. No held-ligature source.
+Two active PAID engineers and one scoped Codex HIGH review; do not poll, completion wakes manager:
+- Valid mathpazo math Type1 subset crash repair, launched68f4c49 at10:51:36,
+  budget40–55min; only actual14032 paper replay after minimal root fix:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A8b73df24-1dfd-4762-a0a7-b98ec6bff58f
+- Independent SolHIGH review of completed shell-policy candidate1111daf,
+  code d555469 vs781d231; no duplicate broad suite/paper campaign:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ad70b3e6d-ba9d-47f3-be22-524a49e42d6a
+- User-approved partial ligature/current-precision integration, launched06efab0
+  at10:55:22, budget30–45min; production exact1acef17, permanent known-gap
+  repro, one union suite plus affected14043/14480/14333/14515 actual cases:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Aa7fd24a8-cd0a-4efe-9307-ccfa904ff7cc
+All hardstop Monday00:55; 5min early short-budget checkpoints still apply.
+Shell implementation dfbeeeeb COMPLETE1111daf070e2c4282ee9e544a1d57ddd13f1ca9f,
+origin/t3/runtime-shell-escape-policy. Testedcode d555469, supplied518/0/19,
+Python69pass1skip. UNMERGED pending review above. Runtime outside State,
+disabled CLI aliases/status0, pinned-default/restricted2, unrestricted launch
+rejected, restricted execution explicit unsupported; no subprocess support.
+Public VM adapter now explicitly disables shell to match reference. Same32
+format reused; no layout change. Corrected two Tufte replays both advance
+past hardwrap pipe branch, now fail at letterspacefont then tagcode, noPDF/
+noaux acceptance. Source-profile/status2 execution limits remain explicit.
+Only integration task uses newly approved ligature source; other engineers
+retain their bases until manager union. No letterspacing engineering yet.
 Class native pilot85c1bfa3 completed7bc2c32, merged781d231. Parent verified
 102raw hashes and5repo artifact hashes. Three examples gate+target+6/6aux
 pass; two Tufte cases exit1/noPDF in hardwrap pipe input. Engine hardcodes
@@ -68,26 +81,29 @@ CORPUS-14517-AUX-ACCEPTANCE-2026-11-13.md; parent verified26rawhashes andPDF,
 removed manifestselfentry. No repeat needed. Actual14515 25page strictpass
 with Cfloat imported-pagebox narrowing;14333p15target fixed, p8 still below.
 
-## Pending user decision: do NOT infer approval
+## Approved partial ligature fix: integrate, retain known font-six gap
 
-User clarified that ligature correction is a partial fix of the same
-calculation, not an unrelated random bug. User has NOT approved merging it.
-Narrowed candidate t3/ligature-fix-known-font6-gap
-1acef17d9ecc140e0370dadfdd864473f48b0dcd remains HELD. Runtime1eb8643,
-supplied509/0/20; comments/docs correct false 'font6 invalid' claim.
-FONT6-MERGE-DECISION.md proposes incremental merge with explicit tracked
-pre-existing gap, no gate weakening/fullparity claim. No approval from silence,
-clarification, completion or scheduled resume. No repeated permission prompt.
+User explicitly approved on2026-11-13T10:54Z: "Oh sure then you can implement
+ the partial fix and fix the remaining stuff later that’s fine lol who cares".
+This authorizes the concrete incremental merge in FONT6-MERGE-DECISION.md,
+not closure of the valid font-six issue or blanket scope exception.
+Candidate t3/ligature-fix-known-font6-gap
+1acef17d9ecc140e0370dadfdd864473f48b0dcd is APPROVED FOR INTEGRATION,
+not yet merged. Runtime1eb8643, supplied509/0/20; corrected comments/docs
+acknowledge font6 is valid. Previous normal-font HIGH reasoning stands;
+user explicitly accepts deferring its remaining P2. No duplicate broad review.
 
-HIGH69c09781 held valid fontID6 case; normal path independently verified.
-Matching reference debug65c4f66 COMPLETE: stored ligature interior996 reads
-adjacent live node997=(6,0), another reads glue999. Review/repro:
-/home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md and font6-min/ref/main.tex.
-FONT6-REFERENCE-DEBUG-2026-11-13.md contains measured proof and pinned build.
-No repeat debug build, guessed font6constant, invalid-input excuse or blanket
-scope waiver. If user approves, integrate exact narrowed feature with current
-main and verify coherent union once plus affected cases; actual counts only.
-If pending, keep advancing independent corpus work. No whole-trial block.
+Integrate exact feature with current reviewed precision/comparer main in
+separate checkout. One coherent full VM/kpse suite plus real14043/14480/14333
+and precision14515 strict gate+target+EVERYPASSaux. Actual counts only.
+Track permanent font6 repro as known failing, unchanged strict comparator;
+no guessed font6constant/neighbor shortcut or treating failed output as pass.
+The source-layout issue remains open for later implementation.
+Matching reference debug65c4f66 COMPLETE: stored interior996 reads live
+node997=(6,0), another reads glue999; do not repeat reference debug build.
+Review /home/philip/.cache/latex-rs-review-1eb8643/REVIEW.md, exact repro
+font6-min/ref/main.tex, FONT6-REFERENCE-DEBUG-2026-11-13.md. Independent
+shell/Type1 tasks keep their current source scope until manager union.
 
 ## Corpus breadth and next work
 
@@ -108,14 +124,25 @@ variants. Three missing-package/language cases unavailable, exammanual only
 inventory. Parent verified409rawhashes; locks/helper under
 corpus-class-breadth-intake-2026-11-13/, rawHOMEcache/corpus-class-breadth-2026-11-13/.
 
-Consume active native pilot completions; merge docs with hash/source checks,
+Stage3 native pilot c0e869b0 completed f39f7c5, merged68f4c49. Parent verified
+797raw hashes and6repo artifact hashes. Actual5/11 gate+target+EVERYPASSaux;
+10valid PDFs/343pages, one14032 exit101/noPDF at Type1 header_with_count.
+151byte mathpazo+math repro retained; without-math controls pass. Five other
+cases differ:14492/14468 pagination/aux,14511/14514 destination y/targets,
+14140 four glyph xorigins strict difference despite exact raster. No fixes
+in this report, no freshcombined49acceptance. Root task above owns only
+subset grammar source repair/tests and14032 replay; shell task disjoint.
+Reports CORPUS-STAGE3-ARXIV-NATIVE-PILOT-2026-11-13.md and
+CLASS-BREADTH-NATIVE-PILOT-2026-11-13.md preserve original measurements.
+
+Consume active engineering completions; merge docs with hash/source checks,
 no extra GPT review for read-only reports. Rank actual source-backed first
 blockers for DeepSeek fixes, minimize before implementation, then ONE focused
 batched SolHIGH per coherent code delta. No dummy assignments/package/document
 patches/calibration/forcedbreaks/gate relaxation. Existing old13 campaign had
 13gate/target+31passaux on reviewed earlier source; not a freshcurrent49run.
 Stage2 had7initial passes; precision14515 and comparer14517 closed separately;
-14043/14480/14333p8 improvements are in held ligaturefeature. No combined
+14043/14480/14333p8 improvements are approved for ligature integration. No combined
 12case reacceptance until actually run. M1dump-statistics tail/TRIP-eTRIP,
 less-common font primitives and milestone5 speed/incremental work remain.
 
