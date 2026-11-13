@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T05:23:07Z**: paid window open.
+Actual UTC checked **2026-11-13T05:33:50Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -18,15 +18,17 @@ jobs are explicitly allowed during paid pauses, scarce quota/no fallback.
 Previous00:55 audit found no active children; free note preserved as
 UNVERIFIED5b48d3e on t3/font6-adjacency-boundary, corrected report inmain.
 
-ONLY active paid implementation: narrow direct-resource cycle identity fix,
-launched15c3c17 after verified05:55 pricing pause. Do not poll/duplicate:
-node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A7161fc4e-bbf2-42ba-b90b-3bf0f895bb3d
-Budget10–12min, checkpoint05:38/STOP05:40, hardstop05:55 task_cancel.
-500000node/depth guards and all checkedvalues remain unchanged; directpool
-cycle identity, no aliases/keyskip/capraise. FullPythonharness+negativecontrols
-then actual80page comparison; originalprototype NOTa gate verdict. Onefocused
-HIGH review beforemerge. No Rust build/enginechanges in this task.
-Ligature1acef17 user decision remains pending and feature heldunmerged.
+Direct-resource task7161fc4e COMPLETEDe7ab953d85302920e3f53986b478b1f843bb970f,
+feature t3/strict-resource-cycle-traversal, UNMERGED pendingfocusedHIGH.
+Production onlysemantics.py42lines; tests+7. Stable directowner/key identity
+and inheritedparent reuse, unchanged500000/depth/Do/checkedvalues. Supplied
+Python70passed1skipped. Actualreference-self,oldpilot80page,currentmain80page
+strictgate+target pass; counts271688 total/page4=97321/page27=4937. Current
+3pass engineexits0+FINALaux/out match; don'tclaimcurrenteverypassaux without
+snapshots (oldpilot3/3aux retained). No Rustchange/build, currentmain510/0/19.
+Raw /var/tmp/pdf-inspection-fix-real-2026-11-13/ and current-main-2611.14517/.
+NextonefocusedSolHIGH beforemerge; no active paid engineers now. Preserve
+05:55 pause; ligature1acef17 user decision pending, not approved byresults.
 
 Active paid research tasks (do not poll; completion wakes manager):
 Matching-reference task8e43a116 COMPLETED65c4f66, research docs merged below.
