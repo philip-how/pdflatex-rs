@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T04:26:01Z**: paid window open.
+Actual UTC checked **2026-11-13T04:29:41Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -36,8 +36,16 @@ pre-existing font6 gap for this incremental merge; USER DECISION REQUIRED,
 not automatically approved by manager authority or elapsed time. Do not merge
 until answer; no change to strict gates/full-parity goal. Independent caption
 research continues while waiting.
-- Read-only caption-coordinate diagnosis, budget25–35min, retained binaries:
-  node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Ab330a4c6-4153-4e08-95f3-71d076590176
+Caption diagnosis b330a4c6 COMPLETED5d151740c8aa3183a2a1fd100d4f7d1f34ed3f98,
+report/repro merged22686fa; manager restored generator-produced blank PDF
+omitted by gitignore, exact checksum verified along with otherfourinputs.
+Source root: pdftoepdf dimensions/origins are Cfloat BEFORE bp2int, candidate
+usesf64. Actual14515 height differs1sp, flipping333.978/333.977 at rounding
+boundary;14333p15sameclass. No comparator tolerance change. Nextindependent
+enginefix ports exact narrowing, preserving generic object-real f64. Held
+ligaturecandidate stays out; user decision remains pending, not approved by
+this completion. Actual14333 onmain may retain its separatep8linebreak.
+OnebatchedHIGH after coherentverification.
 Both launched from151ddb0 after enabled/bound05:55 pause verification.
 Stop/checkpoint by05:40Z, hardstop05:55Z. No production Rust edits in either
 research brief; source instrumentation is ORACLE-only. Candidate1eb8643 held.
