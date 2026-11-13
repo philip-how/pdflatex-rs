@@ -1,0 +1,350 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-13T05:18:44Z",
+ "scope": "read-only comparer inspection-budget diagnosis; no gate/target verdict",
+ "checkout": {
+  "head": "8eb95e6bda13bb65af3efc0260f08210a6223fa1",
+  "branch": "t3/diagnose-pdf-inspection-budget",
+  "base": "main 8eb95e6"
+ },
+ "inputs": {
+  "reference": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-2026-11-13/reference-work/arxiv-2611.14517/work/main.pdf",
+   "sha256": "00f4aa3909e86300ee64a297a2df5932cfe8157faa1d026fa40bc152899eaee9",
+   "bytes": 1840228,
+   "pages": 80
+  },
+  "candidate": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage2-native-pilot-2026-11-13/cases/arxiv-2611.14517/candidate/main.pdf",
+   "sha256": "9e0ef31e58196ebee76f4fa67fe050134029e767f3742e6a0f3c386e09c4af86",
+   "bytes": 2132996,
+   "pages": 80,
+   "provenance": "retained stage-2 native pilot PDF; engine 76fd59affe5dec18b4ab9b869dedb52084391b18dee8f3604c866353cc09a01a (old reader before ObjStm); not a current-main verdict"
+  }
+ },
+ "public_control": {
+  "command": "compare_pdfs(reference, reference, raw/ref-self)",
+  "result": "ValueError: PDF semantic graph exceeds inspection budget",
+  "raised_at": "texbench/semantics.py:106 via resources() at semantics.py:176; reference page 27; compare.py:438 reference envelope page loop",
+  "log": "raw/ref-self-control.txt"
+ },
+ "original_traversal": {
+  "status": "budget_error",
+  "budget": 500000,
+  "total_nodes": 500001,
+  "failure": {
+   "page": 27,
+   "nodes": 500001,
+   "message": "PDF semantic graph exceeds inspection budget"
+  },
+  "document_nodes": 4706,
+  "pages_1_26_nodes": 135766,
+  "page_27_nodes": 359529,
+  "page_27_breakdown": {
+   "check_form_calls_nodes": 4791,
+   "top_level_resources_nodes": 354637,
+   "other_nodes": 101
+  },
+  "page_27_im7_context_nodes": 354630,
+  "distinct_indirect_objects": 1088,
+  "indirect_reference_calls": 1571,
+  "top_ref_calls": [
+   {
+    "objgen": [
+     1433,
+     0
+    ],
+    "calls": 28,
+    "pages": 0
+   },
+   {
+    "objgen": [
+     3,
+     0
+    ],
+    "calls": 27,
+    "pages": 27
+   },
+   {
+    "objgen": [
+     1,
+     0
+    ],
+    "calls": 27,
+    "pages": 27
+   },
+   {
+    "objgen": [
+     2,
+     0
+    ],
+    "calls": 27,
+    "pages": 27
+   },
+   {
+    "objgen": [
+     1459,
+     0
+    ],
+    "calls": 13,
+    "pages": 0
+   },
+   {
+    "objgen": [
+     1404,
+     0
+    ],
+    "calls": 12,
+    "pages": 0
+   },
+   {
+    "objgen": [
+     1880,
+     0
+    ],
+    "calls": 12,
+    "pages": 0
+   },
+   {
+    "objgen": [
+     633,
+     0
+    ],
+    "calls": 11,
+    "pages": 0
+   }
+  ],
+  "top_form_entries": [
+   {
+    "objgen": [
+     1011,
+     0
+    ],
+    "entries": 14185,
+    "backrefs": 14184
+   },
+   {
+    "objgen": [
+     1012,
+     0
+    ],
+    "entries": 14184,
+    "backrefs": 14182
+   },
+   {
+    "objgen": [
+     1013,
+     0
+    ],
+    "entries": 14183,
+    "backrefs": 12225
+   },
+   {
+    "objgen": [
+     1014,
+     0
+    ],
+    "entries": 14182,
+    "backrefs": 12204
+   },
+   {
+    "objgen": [
+     1015,
+     0
+    ],
+    "entries": 14181,
+    "backrefs": 12158
+   },
+   {
+    "objgen": [
+     1016,
+     0
+    ],
+    "entries": 14180,
+    "backrefs": 12135
+   },
+   {
+    "objgen": [
+     1017,
+     0
+    ],
+    "entries": 14179,
+    "backrefs": 12124
+   },
+   {
+    "objgen": [
+     1018,
+     0
+    ],
+    "entries": 14178,
+    "backrefs": 12116
+   }
+  ],
+  "census": {
+   "page_4": {
+    "page": 4,
+    "resource_calls": 3,
+    "form_entries": 2,
+    "max_depth": 1
+   },
+   "page_27": {
+    "page": 27,
+    "resource_calls": 986411,
+    "form_entries": 8877691,
+    "max_depth": 11,
+    "form_backrefs": 7891281
+   }
+  }
+ },
+ "legitimate_content": {
+  "page_4_nodes": 97321,
+  "page_4_check_form_calls_nodes": 97105,
+  "reference_forms": {
+   "Im2": {
+    "objgen": [
+     296,
+     0
+    ],
+    "bytes": 497845,
+    "instructions": 94998
+   },
+   "Im3": {
+    "objgen": [
+     315,
+     0
+    ],
+    "bytes": 3645,
+    "instructions": 1854
+   },
+   "page_instructions": 253,
+   "sum": 97105
+  }
+ },
+ "fixed_diagnostic_prototype": {
+  "status": "completed",
+  "total_nodes": 271688,
+  "budget": 500000,
+  "headroom": 228312,
+  "document_nodes": 4706,
+  "check_form_calls_nodes": 248259,
+  "page_4_nodes": 97321,
+  "page_27_nodes": 4937,
+  "page_39_nodes": 6975,
+  "max_page_nodes": 97321,
+  "document_sha256_equal": true,
+  "all_80_page_sha256_equal": true,
+  "page_sha256_count": 80,
+  "note": "diagnostic prototype only; not the public comparer and not a gate/target verdict"
+ },
+ "page_nodes_original_1_to_27": [
+  856,
+  1065,
+  2208,
+  97321,
+  2510,
+  1345,
+  1324,
+  1089,
+  1185,
+  1331,
+  1541,
+  1490,
+  1210,
+  800,
+  1157,
+  1076,
+  1497,
+  1506,
+  1637,
+  1266,
+  1004,
+  1034,
+  1521,
+  4082,
+  2403,
+  2308,
+  359529
+ ],
+ "page_nodes_fixed_1_to_80": [
+  856,
+  1065,
+  2208,
+  97321,
+  2444,
+  1345,
+  1324,
+  1089,
+  1185,
+  1331,
+  1541,
+  1490,
+  1210,
+  800,
+  1157,
+  1076,
+  1497,
+  1506,
+  1637,
+  1266,
+  1004,
+  1034,
+  1521,
+  4082,
+  2403,
+  2308,
+  4937,
+  2111,
+  1715,
+  1887,
+  1643,
+  1778,
+  2567,
+  1954,
+  3053,
+  3126,
+  2595,
+  2814,
+  6975,
+  2242,
+  2368,
+  1679,
+  1969,
+  804,
+  1050,
+  1786,
+  2103,
+  1920,
+  1844,
+  1910,
+  2109,
+  2598,
+  2069,
+  1844,
+  2083,
+  3808,
+  3634,
+  3928,
+  3644,
+  2441,
+  2479,
+  2238,
+  2328,
+  2641,
+  3350,
+  3663,
+  2167,
+  2573,
+  2734,
+  2097,
+  2196,
+  1292,
+  2415,
+  1995,
+  1377,
+  2534,
+  2161,
+  1994,
+  2611,
+  1449
+ ]
+}
