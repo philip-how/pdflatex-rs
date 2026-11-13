@@ -1,0 +1,31 @@
+{
+ "binary": "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+ "binary_sha256": "5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692",
+ "binary_bytes": 63820880,
+ "format": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+ "format_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+ "format_bytes": 11326404,
+ "format_magic": "LRSFMT01",
+ "format_schema": 33,
+ "engine_argv": [
+  "/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm",
+  "-no-shell-escape",
+  "-fmt=/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "-interaction=nonstopmode",
+  "{main}"
+ ],
+ "candidate_label": "vm",
+ "candidate_adapter": "texbench.runner.resolve_candidate",
+ "shell_policy": "explicit -no-shell-escape; no external tool run by candidate",
+ "trial_head": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+ "tested_engine_commit": "b7a3036f4a06ff27e76ebdb419053cf433fc3f6a",
+ "engine_tree_sha256": "15e2d8646fb1efbc06eb383cd63945f0f0cc829338efebf714dc862e00557ae6",
+ "engine_tree_entries": 154,
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ }
+}
