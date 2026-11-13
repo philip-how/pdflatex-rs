@@ -1,0 +1,31 @@
+{
+ "binary": "/var/tmp/lrs-tj-build/debug/lrs-vm",
+ "binary_sha256": "b49e8e86b8ef8403f6cfc97bd8cf0c1d23958720ed39f69064291ce336b0fcff",
+ "binary_bytes": 63541296,
+ "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+ "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+ "format_bytes": 11326128,
+ "format_magic": "LRSFMT01",
+ "format_schema": 32,
+ "engine_argv": [
+  "/var/tmp/lrs-tj-build/debug/lrs-vm",
+  "-no-shell-escape",
+  "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "-interaction=nonstopmode",
+  "{main}"
+ ],
+ "candidate_label": "vm",
+ "candidate_adapter": "texbench.runner.resolve_candidate",
+ "shell_policy": "explicit -no-shell-escape; no external tool run by candidate",
+ "trial_head": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+ "tested_engine_commit": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+ "engine_tree_sha256": "287dc50ba9542147077e336ede90a089f7a3d5922071d5c4442ec10e45886054",
+ "engine_tree_entries": 154,
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ }
+}

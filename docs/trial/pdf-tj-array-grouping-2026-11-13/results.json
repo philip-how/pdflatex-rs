@@ -1,0 +1,586 @@
+{
+ "schema_version": 1,
+ "started_utc": "2026-11-13T14:07:19Z",
+ "finished_utc": "2026-11-13T14:10:09Z",
+ "selection": {
+  "ids": [
+   "arxiv-2611.14492",
+   "arxiv-2611.14514",
+   "arxiv-2611.14032"
+  ],
+  "count": 3
+ },
+ "engine": {
+  "binary": "/var/tmp/lrs-tj-build/debug/lrs-vm",
+  "binary_sha256": "b49e8e86b8ef8403f6cfc97bd8cf0c1d23958720ed39f69064291ce336b0fcff",
+  "binary_bytes": 63541296,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+  "format_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "format_bytes": 11326128,
+  "format_magic": "LRSFMT01",
+  "format_schema": 32,
+  "engine_argv": [
+   "/var/tmp/lrs-tj-build/debug/lrs-vm",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt",
+   "-interaction=nonstopmode",
+   "{main}"
+  ],
+  "candidate_label": "vm",
+  "candidate_adapter": "texbench.runner.resolve_candidate",
+  "shell_policy": "explicit -no-shell-escape; no external tool run by candidate",
+  "trial_head": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+  "tested_engine_commit": "64c97fbb3768dd169adfd7a7dad1e26446eebd0a",
+  "engine_tree_sha256": "287dc50ba9542147077e336ede90a089f7a3d5922071d5c4442ec10e45886054",
+  "engine_tree_entries": 154,
+  "environment": {
+   "SOURCE_DATE_EPOCH": "946684800",
+   "FORCE_SOURCE_DATE": "1",
+   "TZ": "UTC",
+   "LC_ALL": "C",
+   "TMPDIR": "/var/tmp"
+  }
+ },
+ "environment": {
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ },
+ "reference_protocol": {
+  "note": "immutable stage-3 pdfLaTeX 1.40.29 intake; verified, not rerun",
+  "reference_cache": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-arxiv-2026-11-13",
+  "source_lock_sha256": "cc331f384821d0fff714ca1f6330e3afb06faa2172f356f80f744357e7337f51",
+  "reference_results_sha256": "f3c9011d48c97abe6b166cf387a5dea67eb0ab16ea7fd8392af96c9c76f76732",
+  "raw_manifest_sha256": "b6445cdb520eeda07fb95fa0d369ce93f23941db8fcdd9963c854e35951ef20f",
+  "passes_total": 10,
+  "pages_total": 121
+ },
+ "counts": {
+  "selected": 3,
+  "measured": 3,
+  "passed": 3,
+  "different": 0,
+  "gate_pdf_pass": 3,
+  "gate_pass": 3,
+  "target_pass": 3,
+  "every_pass_aux_pass": 3,
+  "full_pass": 3,
+  "byte_equal": 0,
+  "candidate_passes_measured": 10,
+  "candidate_pages_measured": 121,
+  "reference_passes": 10,
+  "reference_pages": 121
+ },
+ "cases": [
+  {
+   "id": "arxiv-2611.14492",
+   "status": "passed",
+   "class": "article",
+   "passes_locked": 4,
+   "reference_pages": 27,
+   "candidate_pages": 27,
+   "gate_pdf_passed": true,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "byte_equal": false,
+   "every_pass_all_suffix_exact": true,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "auxiliary": {
+    "passed": true,
+    "difference_count": 0,
+    "differences": [],
+    "pass_results": [
+     {
+      "pass": 1,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 2,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 3,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 4,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     }
+    ],
+    "final_aux_bytes_equal": true,
+    "suffixes": [
+     ".aux",
+     ".bbl",
+     ".bcf",
+     ".idx",
+     ".ind",
+     ".lof",
+     ".lot",
+     ".nav",
+     ".out",
+     ".snm",
+     ".toc"
+    ]
+   },
+   "external_install_evidence": {
+    "passes": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "files": [
+     {
+      "pass": 1,
+      "file": "main.bbl",
+      "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+      "bytes": 10731
+     },
+     {
+      "pass": 2,
+      "file": "main.bbl",
+      "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+      "bytes": 10731
+     },
+     {
+      "pass": 3,
+      "file": "main.bbl",
+      "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+      "bytes": 10731
+     },
+     {
+      "pass": 4,
+      "file": "main.bbl",
+      "sha256": "95e6e0d7f637bd18cfa759278c98a5cbe7bf0c10b3cdeeef42d0f4304d31241f",
+      "bytes": 10731
+     }
+    ],
+    "installed_bytes_present_in_same_pass_snapshot": true,
+    "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+   },
+   "engine_exit": 0,
+   "engine_passes": 4,
+   "candidate_sha256": "8b73306bc142dd113df0a230a7766d97036da7643e0d87db2373f77f9b3c5fc9",
+   "candidate_bytes": 1036424,
+   "reference_sha256": "c6e8869f6c28402ced8254bb7b2d2351796cf9c107492d8b29815b4f8a9c44ab",
+   "reference_bytes": 1036446,
+   "candidate_warnings_count": 1,
+   "tex_error_count": 0,
+   "pass_walltimes_seconds": [
+    13.713,
+    14.049,
+    15.936,
+    15.235
+   ],
+   "elapsed_seconds_total": 59.01,
+   "first_target_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false
+   },
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "4aa72e133105cf89e2a5bb19b496362156e1f1c311dfed0ca1ce0af7d77750fe"
+   },
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "candidate_external_tool_runs": [],
+   "error": null,
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14492/candidate/main.pdf",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14492/candidate/engine-pass-4.txt"
+  },
+  {
+   "id": "arxiv-2611.14514",
+   "status": "passed",
+   "class": "article",
+   "passes_locked": 3,
+   "reference_pages": 55,
+   "candidate_pages": 55,
+   "gate_pdf_passed": true,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "byte_equal": false,
+   "every_pass_all_suffix_exact": true,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "auxiliary": {
+    "passed": true,
+    "difference_count": 0,
+    "differences": [],
+    "pass_results": [
+     {
+      "pass": 1,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 2,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 3,
+      "reference_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "candidate_files": [
+       "main.aux",
+       "main.bbl",
+       "main.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     }
+    ],
+    "final_aux_bytes_equal": true,
+    "suffixes": [
+     ".aux",
+     ".bbl",
+     ".bcf",
+     ".idx",
+     ".ind",
+     ".lof",
+     ".lot",
+     ".nav",
+     ".out",
+     ".snm",
+     ".toc"
+    ]
+   },
+   "external_install_evidence": {
+    "passes": [
+     1,
+     2,
+     3
+    ],
+    "files": [
+     {
+      "pass": 1,
+      "file": "main.bbl",
+      "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+      "bytes": 28978
+     },
+     {
+      "pass": 2,
+      "file": "main.bbl",
+      "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+      "bytes": 28978
+     },
+     {
+      "pass": 3,
+      "file": "main.bbl",
+      "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c",
+      "bytes": 28978
+     }
+    ],
+    "installed_bytes_present_in_same_pass_snapshot": true,
+    "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+   },
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_sha256": "a8e0f5caf818dc9639aa99b7c4a1631050f38850b63b387588817b5148823f52",
+   "candidate_bytes": 1403555,
+   "reference_sha256": "90ba5f970e35888746df2251907ad620b6d886a6070be60ff7018126f326421a",
+   "reference_bytes": 1403540,
+   "candidate_warnings_count": 9,
+   "tex_error_count": 0,
+   "pass_walltimes_seconds": [
+    18.187,
+    19.939,
+    18.841
+   ],
+   "elapsed_seconds_total": 57.055,
+   "first_target_divergence": null,
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false
+   },
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "d2e4b572d416d951f8a6e7a6abc26e62a26a371aff89acb8f03066c18a82b5d4"
+   },
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "candidate_external_tool_runs": [],
+   "error": null,
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14514/candidate/main.pdf",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14514/candidate/engine-pass-3.txt"
+  },
+  {
+   "id": "arxiv-2611.14032",
+   "status": "passed",
+   "class": "article",
+   "passes_locked": 3,
+   "reference_pages": 39,
+   "candidate_pages": 39,
+   "gate_pdf_passed": true,
+   "gate_passed": true,
+   "target_passed": true,
+   "near_passed": true,
+   "visual_exact": true,
+   "structure_exact": true,
+   "byte_equal": false,
+   "every_pass_all_suffix_exact": true,
+   "aux_match_by_pass": [
+    true,
+    true,
+    true
+   ],
+   "auxiliary": {
+    "passed": true,
+    "difference_count": 0,
+    "differences": [],
+    "pass_results": [
+     {
+      "pass": 1,
+      "reference_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "candidate_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 2,
+      "reference_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "candidate_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     },
+     {
+      "pass": 3,
+      "reference_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "candidate_files": [
+       "leonelli-weightlifting.aux",
+       "leonelli-weightlifting.bbl",
+       "leonelli-weightlifting.out"
+      ],
+      "missing": [],
+      "extra": [],
+      "changed": [],
+      "exact_suffix_presence": true,
+      "hashes_equal": true
+     }
+    ],
+    "final_aux_bytes_equal": true,
+    "suffixes": [
+     ".aux",
+     ".bbl",
+     ".bcf",
+     ".idx",
+     ".ind",
+     ".lof",
+     ".lot",
+     ".nav",
+     ".out",
+     ".snm",
+     ".toc"
+    ]
+   },
+   "external_install_evidence": {
+    "passes": [
+     1,
+     2,
+     3
+    ],
+    "files": [
+     {
+      "pass": 1,
+      "file": "leonelli-weightlifting.bbl",
+      "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+      "bytes": 12323
+     },
+     {
+      "pass": 2,
+      "file": "leonelli-weightlifting.bbl",
+      "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+      "bytes": 12323
+     },
+     {
+      "pass": 3,
+      "file": "leonelli-weightlifting.bbl",
+      "sha256": "0cd337c9adaa443eac1a828bf2971f495006c097824c20a4dd5de7a6472701c0",
+      "bytes": 12323
+     }
+    ],
+    "installed_bytes_present_in_same_pass_snapshot": true,
+    "protocol": "public texbench.build installs the locked bytes after each locked pass and before that pass auxiliary snapshot; run_tools=False"
+   },
+   "engine_exit": 0,
+   "engine_passes": 3,
+   "candidate_sha256": "514b075bbb80cf458e7994aece17f508d7d929c2b44f53b2d2cf04cd3d965567",
+   "candidate_bytes": 306649,
+   "reference_sha256": "2710f50290cde2dc8bb6e69889930cbd5ac7d5af6661d1c7c9b092d61c856177",
+   "reference_bytes": 306564,
+   "candidate_warnings_count": 1,
+   "tex_error_count": 0,
+   "pass_walltimes_seconds": [
+    6.161,
+    6.176,
+    6.178
+   ],
+   "elapsed_seconds_total": 18.541,
+   "first_target_divergence": null,
+   "source_only": {
+    "source_owned_aux": [
+     "leonelli-weightlifting.bbl"
+    ],
+    "candidate_initial_aux": [
+     "leonelli-weightlifting.bbl"
+    ],
+    "output_pdf_seed": false
+   },
+   "preparation": {
+    "variant": "unmodified",
+    "compile_fixes": [],
+    "replacements": [],
+    "converted_eps": [],
+    "latin_modern_injected": false,
+    "prepared_tree_sha256": "693dbfb337afee17899f7f17438d88fb794fb18914129504c1a380882cd177e5"
+   },
+   "source_unchanged": true,
+   "reference_unchanged": true,
+   "candidate_external_tool_runs": [],
+   "error": null,
+   "candidate_pdf": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14032/candidate/leonelli-weightlifting.pdf",
+   "candidate_log": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage3-tj-recheck-2026-11-13/cases/arxiv-2611.14032/candidate/engine-pass-3.txt"
+  }
+ ]
+}
