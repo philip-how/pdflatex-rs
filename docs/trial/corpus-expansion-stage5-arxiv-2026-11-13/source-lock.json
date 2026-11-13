@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_utc": "2026-11-13T15:18:42Z",
+ "generated_utc": "2026-11-13T15:24:28Z",
  "selection_policy": "The exact final 20 distinct, version-stripped real arXiv IDs left metadata-only after the stage-1, stage-2, stage-3 and stage-4 locks and the eight original papers. This is the complete remainder of the original 100-entry arXiv catalogue, not a new catalogue search and not a subject subset. Every remaining ID is selected before any stage-5 source archive download or compilation; no native engine outcome, source inspection, archive size, generated variant, minimal probe, cosmetic/source variant or previously pinned/attempted/unavailable ID was used.",
  "source_inventory": "docs/trial/corpus-expansion-stage1-2026-11-13/candidates.json",
  "selection_is_before_compile": true,
@@ -111,7 +111,7 @@
    "ctan-tufte-handout"
   ],
   "all_prior_locked_ids_count": 91,
-  "all_prior_locked_arxiv_count": 60,
+  "all_prior_locked_arxiv_count": 80,
   "original_eight_arxiv": [
    "1207.7214",
    "1406.2661",

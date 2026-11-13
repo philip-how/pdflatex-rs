@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "generated_utc": "2026-11-13T15:18:42Z",
+ "generated_utc": "2026-11-13T15:24:28Z",
  "reference": {
   "engine": "pdfLaTeX 3.141592653-2.6-1.40.29 (TeX Live 2026), no shell escape",
   "binary": "/home/philip/.local/bin/pdflatex",

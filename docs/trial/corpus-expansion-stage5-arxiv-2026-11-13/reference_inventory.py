@@ -164,9 +164,19 @@ def exclusion_sets() -> dict:
     class_ids = sorted({x["id"] for x in classlock["items"]})
     all_locked = sorted(set(stage1_ids) | set(stage2_ids) | set(stage3_ids) |
                         set(stage4_ids) | set(class_ids))
-    all_locked_arxiv = sorted({x["arxiv"].rsplit("v", 1)[0]
-                               for source in (stage1, stage2, stage3, stage4)
-                               for x in source["items"] if x.get("arxiv")})
+
+    def arxiv_base(item: dict) -> str | None:
+        revision = item.get("arxiv")
+        if revision:
+            return revision.rsplit("v", 1)[0]
+        # The stage-1 lock predates the explicit arxiv field and uses
+        # arxiv-<id> item IDs; the id itself is the version-stripped key.
+        ident = item.get("id", "")
+        return ident[len("arxiv-"):] if ident.startswith("arxiv-") else None
+
+    all_locked_arxiv = sorted({
+        base for source in (stage1, stage2, stage3, stage4)
+        for x in source["items"] if (base := arxiv_base(x))})
     original_arxiv = sorted({x["arxiv"].rsplit("v", 1)[0] for x in original["papers"].values()})
     original_names = sorted(original["papers"])
     return {"stage1_locked_ids": stage1_ids, "stage2_locked_ids": stage2_ids,

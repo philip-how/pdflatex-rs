@@ -9,8 +9,10 @@ and was not used.
 ## Scope and provenance
 
 - Actual UTC at start of this intake: `2026-11-13T15:09:30Z` (Friday, paid
-  window open).  The stage-5 lock was written at `2026-11-13T15:14:12Z`; the
-  last reference evidence write was at `2026-11-13T15:19:00Z`.
+  window open).  The initial stage-5 selection lock was written at
+  `2026-11-13T15:14:12Z`; the final lock/results were written at
+  `2026-11-13T15:24:28Z`; the last reference evidence write was at
+  `2026-11-13T15:19:03Z`.
 - Manager notes record the one-time pause at
   `2026-11-16T00:55:00.000Z`, scheduled task
   `75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, bound to manager thread
@@ -43,8 +45,8 @@ and stage 4 each consumed 20 of the 80 metadata-only entries, leaving exactly
 any stage-5 source download or compilation.  This is an exhaustive remainder,
 not a new catalogue search and not a subject subset.
 
-Deduplication was checked against 71 previously locked IDs (stage 1, stage 2,
-stage 3, stage 4 and class breadth), all 60 previously attempted arXiv IDs
+Deduplication was checked against 91 previously locked IDs (stage 1, stage 2,
+stage 3, stage 4 and class breadth), all 80 previously attempted arXiv IDs
 (20 stage-1 classic, 20 stage-2, 20 stage-3, 20 stage-4), and the eight
 original papers (`adam`, `attention`, `bert`, `gan`, `higgs`, `resnet`,
 `ricci`, `shor`).  The stage-5 selection has zero overlap.
@@ -202,13 +204,13 @@ directory, not as a batch repeat:
 - Lock/results/helper/commands:
   `docs/trial/corpus-expansion-stage5-arxiv-2026-11-13/`
   - `source-lock.json` SHA-256
-    `427affcd26023747a5695a2ba14b0863f871c0737e5dc035cf8ad0c671f5b19c`
+    `82b11fbf6d5908bff81da28215b89e3631619d0613c29d74334ea403a0719ae2`
   - `reference-results.json` SHA-256
-    `5cb081606c67929fa1d47872826ef89eec523fcf693c05553d207caf58fd8013`
+    `6591336a217442f36480609c9751296add962170fe30f8dda0a9834e84346bb6`
   - `commands.sh` SHA-256
     `fd4db3d0bae3c97e06e17225e67dc914a44a5ea4c27c87f94757f4163c88366b`
   - `reference_inventory.py` SHA-256
-    `077fe427acfbcd0ac1fadfbb54a8cbe9eafd4816a56269ce8277d08f7520d5ff`
+    `0ecb5317c8c4a9b00fc69c8052735179da656edb25ea15f06a361dd52c2fa3d2`
 - Raw HOME cache:
   `/home/philip/.cache/latex-rs-build-tmp/corpus-stage5-arxiv-2026-11-13/`
   (187 MiB, 1,577 files including the manifest).
