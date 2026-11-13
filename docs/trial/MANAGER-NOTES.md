@@ -59,10 +59,14 @@ Independent2regressions + negative/subtractionorder/rotation/scaling/rawForm
 crosscases pass. Review /home/philip/caption-precision-review-7a6930c/REVIEW.md.
 Actual14515 25pages gate+target+4passaux pass;14333p15targetfixed butp8remains
 separate. No repeatedfullsuite/papercampaign on exactsource merge.
-No active paid children now. Ligature1acef17 remains HELD and user merge
-scope decision PENDING; this review completion is NOT approval.
-Next independent useful task: bounded source diagnosis of80-page14517
-comparer inspection-budget block, without raisinglimit or weakeningchecks.
+Merged as8eb95e6; no engine/test/script delta from testedsourcee7960bc.
+Ligature1acef17 remains HELD; user decision PENDING, no approval inferred.
+Active paid read-only comparer diagnosis (do not poll), budget15–20min:
+node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A279b77ce-01a9-40da-816b-d0849abdbc12
+80-page14517 inspection-budget error: determine repeatedgraphwork versus
+legitimatecontent, originalcap/error unchanged, no harness/enginechanges.
+Launched8eb95e6 at04:56:38 after verified05:55 pause, aim05:20finish,
+stop/checkpoint05:40, hardstop05:55 task_cancel ifstillactive.
 
 Previous reviewed baseline: object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
