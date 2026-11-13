@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T19:31:17Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T19:50:48Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,16 +17,16 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek reference-only intake; completion wakes/no polling. No reviews.
+One active DeepSeek native pilot; completion wakes/no polling. No reviews.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- Stage6NEWreference-only30candidatearxiv intake beyondexhaustedoriginal100,
-  launched19:31Z,35–45min/5mincheckpoint, max20MiBeach/100MiBarchives/2GiB
-  extracted. DedupALLoldIDs inclunavailable/excluded/metadata/original8/classes.
-  Actualready adds76, noforced24success/native/100claim; noenginebuild.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A544da9a1-36d9-4078-b507-98d61fdf9feb
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified19:31:17Z.
+- Stage6nativeEXACT13newreadycases, launched19:50Z,25–35min/3mincheckpoint,
+  current548fc0d8bba/newgenuine33a14707ec, noRust/formatbuild/oldcases.
+  Locked218pages30passes,0externaltools/3sourceownedbbl; ALLpassALLsuffix
+  bytes/hash/presence strictpublicgate target/resource/font/rasterunchanged.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Ac9efd665-dd27-4bef-8a07-05326ebcda67
+  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverified19:50:48Z.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
@@ -378,8 +378,25 @@ Report CORPUS-STAGE4-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage4-native-pilot-
 
 ## Corpus / remaining direction
 
-76distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
-+16stage4+11stage5. Stage5 fa2028d merged7d0dfb6 after parent verified all1576
+89distinctREALreference-ready:8originalpapers+13stage1+12stage2+5class+11stage3
++16stage4+11stage5+13stage6. NOTnativepasscounts/100acceptance.
+Stage6referenceintake233af84b merged d208771; parentverified827rawhashes+
+5committedfilehashes/noengine/harness/managerfilechanges. Newofficialmath.GM
+APIcatalogue40pinned, first30dedupselectedBEFOREdownload/compile;0overlap119
+priorinventoryIDs.30archives/22TeXtrees,13ready/17unavailable (8PDF-only+
+missingpackages/class/encodings/EPSnoshEscape/sourceerror/ambiguousmain).
+218pages30referencepasses0externaltools,3readysourceownedbbl; originalsource/
+preparedtrees equal. Replay2301.06224exact2passesPDF0f7434eb... . Actualsource
+compressed19.31MiB/extracted24.29MiB undercaps, no skip/install/sourcepatch.
+10newcataloguemetadata entriesremainUNATTEMPTED; original100remaindone.
+Rawcorpus-stage6-arxiv-2026-11-13/logs/raw-sha256.txt827selfexcludedSHA
+6ff26fec0ba791279dcd7af77c97fd96461b459d030916fec0ecb2449f365be3.
+Report CORPUS-EXPANSION-STAGE6-ARXIV-2026-11-13.md plusseparatehelperlocks/
+new-catalogue-metadata.json. Nativepilot13activeabove, noresultyet.
+Need11moreuniqueready toreach100reference-ready, thenactualnativeacceptance
+stillrequired; noforcedsuccess/waiver/roundingup. Existing14505REDunchanged.
+
+Stage5 fa2028d merged7d0dfb6 after parent verified all1576
 raw entries and four committed intake hashes. EXACTfinal20metadata IDs:
 11ready/7unavailable/2XeLaTeXexcluded,302pages/33passes/5BibTeX; no native work
 at intake. All original100metadata candidates consumed; remainder0 does NOT
