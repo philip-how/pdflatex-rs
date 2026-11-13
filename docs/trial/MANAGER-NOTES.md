@@ -25,7 +25,7 @@ metadata-only candidates, plus small independent installed/officialCTAN
 class-example batch broadeningclass coverage. Excludeall existingpinned/ready
 IDs/examples; no nativeoutcomecherry-picking or variants/smokecountpadding.
 No production/harness changes or Rustbuilds in intake. Nativepilots follow
-actualreference-ready completions. Current33REALreference-ready, not33passes.
+actualreference-ready completions. Current38REALreference-ready including5classes; not38nativepasses.
 
 Active paid reference-only intakes, launched6787433 (do not poll):
 - Stage3 arXiv, up to20new sources /30–45min:
@@ -46,6 +46,14 @@ manifestselfhash. Actualreadycounts only;33existingreadydistinctrealpapers/
 examples, no100acceptanceclaim. Nativepilots followreferencecompletions.
 Both hardstopMonday2026-11-16T00:55Z verifiedbeforelaunch; per-taskshort
 budgets stillapply, checkpoint5min. Source/main510/0/19 unchanged.
+
+Active paid CLASS nativepilot onlythe5newreference-ready cases, budget20–30min:
+node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A85c1bfa3-3562-4a2a-a22a-847f3f7aa566
+Launchedd94db42 with verifiedMonday00:55pause, retainedreviewed510engine/
+schema32/currentstrictcomparer, no builds or sourcefixes. Everypassauxbytes
+and lockedBibTeX/makeindexoutputs same timing, freshsource-onlyworkdirs.
+Nativecountnotassumed. Stage3arxivc9052018 remains running, no polling.
+Knownreference-ready subtotal38 (33+5classes), excludingunfinishedarxivbatch.
 
 CURRENT COMPARER: e7ab953d85302920e3f53986b478b1f843bb970f MERGEDbelow
 after focusedHIGH6981ab8f scopedGO. Mainengine510/0/19 unchanged. Python
