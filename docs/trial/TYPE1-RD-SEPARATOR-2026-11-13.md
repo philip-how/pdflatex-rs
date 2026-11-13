@@ -139,8 +139,11 @@ Live baseline vs fixed, identical fixture source and map:
   oracle; `scripts/pdf-fonts.py` reports identity, encoding, Widths and
   ToUnicode match.
 
-`font_object_facts` compares the actual subset programs and descriptors to
-the pinned oracle exactly (program byte counts and SHA-256):
+`font_object_facts` verifies exact subset program bytes and a matching
+descriptor name/bbox/CharSet profile against the pinned oracle. Complete
+descriptor metrics are not asserted exact; inherited `/StemV` differences
+remain (for example, XYATIP: oracle 40, native 0). Program byte counts and
+SHA-256:
 
 | program | bytes | SHA-256 |
 |---|---:|---|
@@ -154,7 +157,7 @@ Exact descriptor `/CharSet` strings also match: `/d124` for the three xyatip/
 xybsql/xybtip faces, `/a116` for xydash, `/divorced` for SFTI1200.  Candidate
 and oracle full-PDF bytes are not identical (`535b236b...` vs
 `10da4ea7...`) and no PDF-byte equality is claimed; the font programs,
-semantic font dictionaries, streams and rasters are exact.
+tested semantic font profile, streams and rasters match.
 
 ## Genuine-format middle-free reproduction
 
@@ -170,10 +173,10 @@ format `a14707ec...` (reused, not rebuilt).  Both the oracle `pdflatex` and
 
 `scripts/pdf-verify.py` passes (page, MediaBox, normalized streams, 144 dpi
 raster) and `scripts/pdf-fonts.py` passes (identity, encoding, Widths,
-ToUnicode).  The font-object facts differ only in the PDF path/whole-file hash
-header: every descriptor and every subset program (CMR10 plus the five Type 1
-faces) is byte-identical to the oracle.  The five program hashes are the same
-as the table above.  This is the middle-free real-format proof for the parser
+ToUnicode). Every subset program (CMR10 plus the five Type 1 faces) is
+byte-identical to the oracle, and descriptor name/bbox/CharSet profiles match.
+Complete descriptor dictionaries are not byte-identical: inherited `/StemV`
+differences remain. The five program hashes are the same as the table above.  This is the middle-free real-format proof for the parser
 repair; the 01700 paper itself was not rerun.
 
 ## Supplied suite

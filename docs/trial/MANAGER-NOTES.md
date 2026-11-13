@@ -4,55 +4,61 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T22:58:34Z, Friday paid window OPEN. One-time pause
-scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
+UTC checked 2026-11-13T23:20:50Z, Friday paid window OPEN. One-time pause
+scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
-Mon–Fri[01:00,04:00)or[06:00,10:00)UTC; stop5minearly. Beforepaidlaunch
-recheckactualUTC/verifyenabled-bound-nextpause, hardstopineverybrief.
-Atpauseenumeratepaidchildren/recovertaskIds/task_cancel(NOTthreadinterrupt),
-preserve/pushWIPyourselfasUNVERIFIED/no paidcheckpoint/providerbypass.
-Reuse same task for ONE-TIME nextallowed04:00or10:00resume inTHISthread.
-Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
-Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
-explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
+nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
+NEVER Mon–Fri [01:00,04:00) or [06:00,10:00) UTC; stop five minutes early.
+Before paid launch check actual UTC/notes and enabled/bound/future pause.
+Every brief includes the hard stop. At pause enumerate paid children,
+recover taskIds and task_cancel (NEVER thread interrupt); preserve/push WIP
+as UNVERIFIED yourself, with no paid checkpoint or provider bypass.
+Reuse this task for ONE-TIME next future allowed 04:00/10:00 resume in THIS
+manager thread. Weekday chain 00:55 pause → 04 resume → 05:55 pause → 10
+resume → next weekday 00:55; Friday 10 → Monday 00:55. SMALL bounded
+opencode/deepseek-v4.1-flash-free jobs allowed during paid pauses; scarce
+quota, no automatic fallback. DeepSeek engineering/routine verification;
+one batched Sol HIGH review per coherent source delta. No running-task polls.
 
-One active batched Sol HIGH source review; completion wakes/no polling.
-No active engineers. Isolated union verified, unmerged pending source GO.
-No reviews. Bibliographyfix reviewedGO/merged5b8d6b4, currentRust549/0/23.
-Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
-Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
-Monday00:55pause remainsverifiedenabled/bound/future.
-- Batched HIGH review of ENTIRE middle+RD union f1bad16/tested40c362d vs
-  dab4fe1, 30–40min/five-minute checkpoint. First source review of BOTH
-  features, not merely merge approval. Middle scanning/fractions/styles/
-  classes/recovery/runtime delim_ptr snapshot/format contract; RD exact-byte
-  boundary/length/error/lenIV/real-font controls. Focused independent oracles;
-  inspect supplied full suite and papers, no broad repetition.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A176cff8a-4475-4725-9908-1de6b27c6cbd
-  HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
-  No trial merge until actual source GO; no new waiver for any known gap.
-  108REFERENCE-ready NOT100engineacceptance; no capincrease/near-as-pass.
-  Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
-DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
-fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+Batched review 176cff8a COMPLETE GO for exact f1bad165414a2a4854a28535ef4960cef9ea6ffb
+(tested 40c362dcedc909ba855301cf47204d2af090aecc), report
+/var/tmp/review-middle-type1-f1bad16/REVIEW.md. Both features received their
+first source review. Independent oracle/persistence/binary-boundary controls
+and retained paper/aux comparisons passed; supplied suite/evidence verified.
+Only D1/P3 documentation finding: complete font descriptors differ in
+inherited /StemV. Manager corrected the report to exact program bytes plus
+tested descriptor name/bbox/CharSet profile, with no engine/gate change.
 
-Union verifier925c54f9 COMPLETEf1bad16 on t3/integrate-middle-type1-features,
-tested40c362dcedc909ba855301cf47204d2af090aecc; docs-only later delta. Parents
-middle0cbe67a9/RD81547c8e clean --no-ff, exact owning engine files and additive
-tests/gates; no dropped parent fixture/oracle/ignored RED. Supplied554/0/25,
-middle ignored probes2/2 and RD real-font PDF1/1 pass. Schema33 unchanged,
-middle a527f09a format reused (RD pure subsetter), old a147 still loads with
-middle undefined. Actual fresh01700 28p/2passes and02010 27p/3passes all gate+
-target+55suffix flags/7 actual present aux byte pairs exact, zero errors/tools.
-Restored CMEX/CMSY inventory; formerly failing XYATIP d124 program exact.
-New binary ~/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm
-64312352B SHAfbd86fda58bc5482a105cd8375dd6dc26a0926a5ca2a54fa46e5237620ca762c.
-Parent verified83 rawhashes+7 committed entries; compact manifest resolves
-from docs/trial (not its subdirectory). Raw middle-type1-union-2026-11-13/
-manifestbf4e46191a87e6ef4652a575735d8007f10b217e8ce81ce2231652d7a901e8e3.
-Full-suite logSHA30bc79af9c25d5c2b74b370335425f79c47685b1cbf0b623412432872b37f51e.
-Report MIDDLE-TYPE1-UNION-2026-11-13.md. UNMERGED pending batched review.
+Reviewed middle+RD union merged --no-ff as 31058ec. Staged engine/tests/
+harness/scripts/Cargo/vendor equal the exact reviewed candidate; manager
+notes/PLAN preserved. Source tests remain the supplied verified union:
+554 passed / 0 failed / 25 ignored; no redundant full-suite rerun. Python
+harness remains 71 passed / 1 skipped. Schema 33 unchanged. No active review
+or engineer at merge; next authorized work is ONE current-engine all-108
+readiness campaign, keeping all failures and no-verdict cases in accounting.
+PLAN exit is 100% gate-level on the declared corpus of at least 100, NOT
+100 passing documents cherry-picked from 108. Font-six deferral ONLY font-six;
+14505 RED and 08149 NOVERDICT are not waived. No parity/performance claim.
+
+Current retained union binary (not rebuilt/overwritten):
+/home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm
+64312352 B SHA256 fbd86fda58bc5482a105cd8375dd6dc26a0926a5ca2a54fa46e5237620ca762c.
+Current genuine schema-33 middle format:
+/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+11326570 B SHA256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea.
+Old a147 format still loads with middle undefined; no primitive injection.
+Union verifier 925c54f9 completed f1bad16 on t3/integrate-middle-type1-features.
+Math/nodes/print files equal middle 0cbe67a; subsetter equals RD 81547c8;
+shared tests additive, no dropped oracle or ignored RED. Full suite 554/0/25;
+ignored middle probes 2/2, RD real-font PDF 1/1. Actual fresh 01700 28 pages /
+2 passes and 02010 27 pages / 3 passes: strict gate + target + all 55 suffix
+presence flags / 7 actual auxiliary byte pairs exact; zero errors/tools.
+Verified 83 raw hashes and 7 compact entries (compact paths from docs/trial).
+Raw middle-type1-union-2026-11-13 manifest SHA256
+bf4e46191a87e6ef4652a575735d8007f10b217e8ce81ce2231652d7a901e8e3;
+full suite log SHA256 30bc79af9c25d5c2b74b370335425f79c47685b1cbf0b623412432872b37f51e.
+Report MIDDLE-TYPE1-UNION-2026-11-13.md. Historical worker handoffs below
+were superseded by this source review and merge; retain their original scope.
 
 Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
 origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
