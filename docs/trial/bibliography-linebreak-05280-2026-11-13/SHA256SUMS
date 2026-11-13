@@ -1,0 +1,6 @@
+1a1035754d8f3283e185ecda9366e3f1b7cb82aa2b1b699e9fe98fc4abf2c698  docs/trial/BIBLIOGRAPHY-LINEBREAK-05280-2026-11-13.md
+a941701451f525635e60e1639176a93d1bd5dcfa70955f74e16c25685cca5a69  docs/trial/bibliography-linebreak-05280-2026-11-13/SOURCE-CONTRACT.md
+d4b56c9168c6ebe2dcf678a750522875ddc5498e5ecc723dbf6aa61fedecf1b6  docs/trial/bibliography-linebreak-05280-2026-11-13/run_acceptance.py
+a751b262a3cc64a04c26f952e729a260caf0c75dd543ff413b5ac588968e2ef1  docs/trial/bibliography-linebreak-05280-2026-11-13/commands.sh
+fad149c942f04a7cf253d801f5b89d3db36d7751d60e768cb7e3c52964a5797d  crates/lrs-vm/src/paragraph.rs
+bdcd00154ee044855e9ead4bb6f43afc07638244917ac20cda3ecfb81aaa3650  crates/lrs-vm/tests/linebreak_05280.rs
