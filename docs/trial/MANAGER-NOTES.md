@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T12:42:13Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T13:38:22Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,17 +17,17 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two active PAID tasks; completion wakes manager, do not poll:
-- Letterspacing identity/expanded-local P2corrections, launchedd189909 at
-  12:20:12,55–80mincap/5mincheckpoint; mergesartifactbasec3709bf:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A99f4f4a6-6a79-49d0-b034-e1bdfefc3134
-- Read-only523engine14468ALL-sidecarproof+otherfourresidualrecheck,
-  launched294e65e at12:42Z,15–25mincap/3minearlycheckpoint:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A9209af74-1c9f-45a0-94bc-0439a7692ba5
-No active reviews. Newreplay capturesallintermediatesidecarbytes, exactlocked
-18passes/196pages, noenginebuild oroldpaper/referencecampaignrerun.
-No polling/duplicate review of activework. DeepSeek implements/routinechecks;
-SolHIGH onecoherent review/recheck; manager fixes small review findings.
+One active PAID engineer and one SolHIGH retry; completion wakes manager,
+do not poll. Monday00:55pause remains verifiedenabled/bound/future.
+- Source-exactTJarraygrouping diagnosis/repair oncurrent523main, launched
+  059e6e9 at13:38:22,40–60mincap/5mincheckpoint; affected14032/14492/14514:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A92a63729-44d3-41a1-b6e3-938aef13c72f
+- Letterspacingidentity/schema33/VFlocal focusedHIGHrecheck retry sameSolHIGH
+  after2203ebc7 FAILEDusage-limit (notcompletedreview). Userexplicitlyresumed.
+  No model/providerfallback; ifretrylimitfails againleavefeatureheld.
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ae375f38d-fc91-4f1d-9050-016e19c88723
+DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
+fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
 ## Current merged engine / retained artifacts
 
@@ -62,12 +62,16 @@ listpriority/type+1clamp15/freshpage+loadscrubreset. No schemachange.
 HIGHdd3a8bc4 GO435ed21: newtest+8freshcases68observations match, genuine32load
 works. /var/tmp/lrs-review-435ed21/REVIEW.md. Parentverified5stagedsource/test
 pathsbyte-identical; full523/0/21 logSHAc255dd22d8c15595ca0305f3030c08af14915f1e066149fb0db19f5f97e2f149.
-Actual14468 PDF30pages strictgate+targetpass, 3/3 PRIMARY.aux exact, final
-.aux/.bbl/.out exact. Intermediate.out/othersidecars werenotretained; doNOT
-claimindependentEVERY-sidecar proofyet. Closegapwithfreshsource-only locked
-3passreplay/captureALLauxbyte+hashsnapshots. PDFSHA
-290f34e3b60ad1e1913c31b785f3cb7ae64af0d7a87310afb923e53397b57646.
-No otherresidualpaperrechecked on this last-node fixyet; no same-root claim.
+Fresh523engine replay9209af74 COMPLETE03ac90a merged059e6e9 CLOSED14468
+ALLintermediatesidecarproof: 3/3 .aux/.bbl/.outbytes/hash/presenceexact,
+source-onlystart andlocked8056Bexternalbbl beforeeachsnapshot. Parentverified
+467rawhashes/8repoartifacts; rawmanifest792fdb7dbb418b1ecdfeb737407131d2b11ad461f38f25b7d4a753a9be331cf9.
+Report STAGE3-LASTNODETYPE-RECHECK-2026-11-13.md; rawHOMEcache/
+corpus-stage3-lastnode-recheck-2026-11-13/. Fivecases/18passes/196pages:
+14468 gate+target+3/3ALLauxPASS;14511 gate+target+4/4ALLauxPASS;
+14492 gate+4/4auxPASS buttargetTJgroupingp4;14514 gate+3/3auxPASS buttarget
+TJgroupingp2;14140 samefourp25glyphorigins-0.010925bp/rasterexact, gate+target
+FAIL/4/4auxPASS. All5clean/valid;2/5FULLpasses, no fresh49corpusclaim.
 
 ## Letterspacing feature held for two new P2 corrections
 
@@ -80,7 +84,20 @@ HIGH4176fbd1 NO-GO /var/tmp/lrs-review-4d077df/REVIEW.md:
   sourcecharacter-info identity; freshTFM/letterspacedfonts remainindependent.
 2 sourcevf_expand_local_fonts missingwhenpdffontexpand calledonalreadyvirtual
   letterspacedfont; ordinary52ptparagraphdiesmissingcmr10-14 vsreferencePDF.
-Activeengineer fixesboth, not fulltrackingkn/st/sh/beforeaftercode family.
+Engineer99f4f4a6 COMPLETE8011d0ed24e297d645a9e68ce769732179f1f738 on
+origin/t3/fix-letterspace-font-identity, codec51f70a; supplied537/0/21.
+CharInfoStoredeepClone/explicitauto-share; FormatState.font_char_aliases
+ownerIDs preserveidentity, typedvalidation, schema33rejectsolderheaders.
+VF-localparamsrecursivepropagation fixesauto-min/paragraph controls. Exact
+originalrepros matchoracle BOTHaliasdirections andnonunitTm/onephysicalface.
+Freshgenuine33format /home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt
+11326404B SHAc68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96.
+Candidatebinary /home/philip/.t3/worktrees/latex-rs/t3-985f5ebc/target/debug/lrs-vm
+SHA5607e965839714060cb93e17895545c211c80bb463c7fe3a4bfdbabc612e6745.
+Tufte47pages/6ALLaux snapshots stillpass. Report letterspacing-identity-fix-
+2026-11-13/REPAIR-2026-11-13.md; unmergedpendingretryreviewabove. Candidate
+DOESNOTincludecurrentlastnodetype; managercoherentunionneededafterGO.
+No fulltrackingkn/st/sh/beforeaftercodes implemented.
 Persistentlayoutchange needsnewversion/rejectalloldheaders/typedvalidation;
 no serde-defaultfakecompatibility. RuntimeVFmappingstillresetsonload(source).
 Managerfixed SMALLmissingtexput.log manifestentryonly: c3709bf on
@@ -112,8 +129,8 @@ notfreshcurrent49. Stage2precision14515 and80page14517+3/3ALLauxclosed, reports
 CAPTION-PRECISION-FIX/CORPUS-14517-AUX-ACCEPTANCE; don'trepeatevidenceunchanged.
 Current523parent (522) recheck08733f6 merged7533fb0: fivepriorstage3residuals
 allstillfailed then. Parentverified581rawhashes/7repo artifacts. 14468nowfixabove;
-14492 label18refvs17native+TOC/PDF,14511/14514destinationy+targets,
-14140fourp25xorigins-0.010925bp/rasterexact remainunrecheckedonlast-node fix.
+14492/14514 nowonlyTJtargetgroupingfail;14511fullpass;14140glyphposition
+residualunchanged. Latest03ac90a outcomesabove supersedeold08733f6failures.
 14032 Type1crashfixed(main95cad1a/union960338a),39p gate+3/3aux buttarget34/39
 failsTJarraygrouping, notwholepass. Shellpolicy0matchesdisabledreference;
 default2queryonly/restrictedexecutionexplicitunsupported/unrestrictedrejected.

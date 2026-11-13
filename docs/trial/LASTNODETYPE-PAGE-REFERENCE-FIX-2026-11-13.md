@@ -24,3 +24,11 @@ Evidence boundary: all three primary `.aux` snapshots and final `.aux`,
 so complete every-pass sidecar acceptance needs a fresh locked replay with
 all byte snapshots. Other residual papers were not rechecked by this fix's
 implementation or review; no shared-root or corpus-wide claim is made.
+
+
+Subsequent locked replay `03ac90a`, merged `059e6e9`, closes that evidence
+gap: all `.aux`, `.bbl` and `.out` bytes, hashes and suffix presence match
+on all three passes from a fresh source-only workdir. The same checkpoint
+also establishes a full pass for 14511. See
+`STAGE3-LASTNODETYPE-RECHECK-2026-11-13.md`; the other three selected papers
+still have the explicitly recorded target/position differences.
