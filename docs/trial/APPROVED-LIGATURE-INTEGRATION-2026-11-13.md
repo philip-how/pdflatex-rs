@@ -1,7 +1,8 @@
 # Approved partial ligature integration — verified feature handoff (2026-11-13)
 
 Status: **integration verified on feature branch
-`t3/integrate-approved-ligature-fix`; manager trial merge pending.**  The
+`t3/integrate-approved-ligature-fix`; subsequently merged to trial at
+`ab32622`.**  The
 normal-font ligature correction is accepted and merged.  The ordinary valid
 font-ID-6 physical-adjacency P2 remains **open and user-deferred**; this report
 does not close it and does not count its failing output as a pass.

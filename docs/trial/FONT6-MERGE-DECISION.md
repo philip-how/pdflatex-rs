@@ -1,7 +1,9 @@
 # Approved incremental merge: ligature correction with a known gap
 
 Status: user approved the incremental merge on 2026-11-13 at approximately
-10:54 UTC; integration and combined verification are pending. The valid
+10:54 UTC. Verified integration `503a774` was merged to `tex-engine-trial` at
+`ab32622`: 511 passed / 0 failed / 21 ignored, with all four affected papers
+passing strict gate, target and every-pass auxiliary checks. The valid
 font-ID-6 compatibility gap remains open.
 
 Explicit approval: “Oh sure then you can implement the partial fix and fix
