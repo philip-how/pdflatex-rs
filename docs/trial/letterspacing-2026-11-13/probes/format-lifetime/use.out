@@ -1,0 +1,8 @@
+This is lrs-vm, Version 0.1.0 (preloaded format=build 2026.11.13)
+ restricted \write18 enabled.
+entering extended mode
+(./use.tex LOAD=[cmr10+100ls][3.33333pt][0][1] LOADWD=11.88893pt [0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+! Emergency stop.
+l.5 \shipout\vbox{\hbox{\ls ffi}}
+                                 
+Transcript written on use.log.

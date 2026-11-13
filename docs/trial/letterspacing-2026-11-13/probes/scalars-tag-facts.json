@@ -1,0 +1,21 @@
+{
+ "oracle": [
+  "LSNAMES=[cmr100ls][cmr10+1ls][cmr10-1ls][cmr10+1000ls][cmr10-1000ls]",
+  "LSWIDTHS=[7.50002pt][7.50002pt][7.51001pt][7.49002pt][17.50003pt][-2.5pt]",
+  "LSFDS=[3.33333pt][10.00002pt]",
+  "LSTAG=[1][0][-1]",
+  "LSNOLIG=[0][1]",
+  "LSMUT=[cmr10+100ls][8.50002pt][3.33333pt][10.00002pt][20.0pt]",
+  "LSMUT2=[7.0pt][3.33333pt]"
+ ],
+ "candidate": [
+  "LSNAMES=[cmr100ls][cmr10+1ls][cmr10-1ls][cmr10+1000ls][cmr10-1000ls]",
+  "LSWIDTHS=[7.50002pt][7.50002pt][7.51001pt][7.49002pt][17.50003pt][-2.5pt]",
+  "LSFDS=[3.33333pt][10.00002pt]",
+  "LSTAG=[1][0][-1]",
+  "LSNOLIG=[0][1]",
+  "LSMUT=[cmr10+100ls][8.50002pt][3.33333pt][10.00002pt][20.0pt]",
+  "LSMUT2=[7.0pt][3.33333pt]"
+ ],
+ "identical": true
+}

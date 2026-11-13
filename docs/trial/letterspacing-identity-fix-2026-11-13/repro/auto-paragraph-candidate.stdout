@@ -1,0 +1,21 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+entering extended mode
+(./probe.tex
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) gamma
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) delta
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) epsilon
+
+Underfull \hbox (badness 10000) in paragraph at lines 9--9
+\b (+20) zeta
+
+Underfull \hbox (badness 4378) in paragraph at lines 9--9
+\b (+20) eta theta
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] )
+(see the transcript file for additional information)
+Output written on probe.pdf (1 page, 14429 bytes).
+Transcript written on probe.log.

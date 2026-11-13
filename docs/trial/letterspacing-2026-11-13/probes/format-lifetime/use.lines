@@ -1,0 +1,5 @@
+use.out:(./use.tex LOAD=[cmr10+100ls][3.33333pt][0][1] LOADWD=11.88893pt [0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+use.out:! Emergency stop.
+use.log:(./use.tex LOAD=[cmr10+100ls][3.33333pt][0][1] LOADWD=11.88893pt [0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+use.log:! Emergency stop.
+use.log:*** (lrs-vm: missing font face for font 2 (font cmr10+100ls is not in pdftex.map))

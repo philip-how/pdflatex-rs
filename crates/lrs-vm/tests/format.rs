@@ -88,7 +88,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 32);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 33);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1097,7 +1097,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 31 or 32"),
+        stderr.contains("has format version 2, expected 33"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -1111,7 +1111,7 @@ fn previous_combined_format_versions_are_rejected() {
     // Every earlier header must be rejected rather than misread under the
     // new field layout.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=30 {
+    for version in 0u32..=32 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -1130,7 +1130,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 31 or 32")),
+            stderr.contains(&format!("has format version {version}, expected 33")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }
@@ -1316,11 +1316,10 @@ fn actual_real_format_map_and_primitives() {
 /// End-to-end byte identity for a genuine pdflatex format: the loaded
 /// format's `\everyjob` restores the UTF-8 active-character macros, and a
 /// protected active character written to a file keeps its source byte.
-/// Run explicitly with `--ignored` and `LRS_REAL_FORMAT`.  A schema-31
-/// format lacks the printable footer, so its `\write` still uses ASCII
-/// `^^xx` spellings for high bytes; use a fresh schema-32 format here.
+/// Run explicitly with `--ignored` and `LRS_REAL_FORMAT`.  A genuine
+/// schema-33 format carries the frozen printable pool table.
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a genuine schema-32 .lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a genuine schema-33 .lfmt"]
 fn real_format_writes_raw_utf8_bytes() {
     let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
     let dir = temp_dir("real-format-utf8");
@@ -1454,8 +1453,8 @@ fn virtual_font_declarations_and_used_local_fonts_survive_dump_load() {
     let bytes = fs::read(dir.join("after.lfmt")).expect("after-use format");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        32,
-        "VF execution is runtime-only; schema must remain 32"
+        33,
+        "VF execution is runtime-only; schema must remain 33"
     );
     fs::write(dir.join("after-use.tex"), format!("{}\\end\n", vf_pages())).expect("after-use source");
     let out = run(

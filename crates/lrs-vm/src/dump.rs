@@ -95,7 +95,15 @@ const PRINTABLE_FOOTER_LEN: usize = 8 + 32;
 // schema-30 format.  Schema 31 is the final layout without the printable
 // footer; schema 32 appends it after the unchanged bincode payload, so a
 // genuine schema-31 format still loads with TeX's ASCII-only default.
-const VERSION: u32 = 32;
+// Schema 33 adds the persistent `char_base` owner table named by
+// `FormatState::font_char_aliases`.  pdfTeX dumps the raw `char_base`
+// offsets (`pdftex.web:33119`, `33150`), so an automatically expanded
+// font's character-info block remains the base's block after load even
+// though `pdf_font_blink`/`auto_expand` reset.  A schema-32 format stored
+// each font's words independently; equal values cannot prove that source
+// alias, so every 0..=32 header is rejected, including an actual retained
+// schema-32 format.
+const VERSION: u32 = 33;
 
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
@@ -223,20 +231,20 @@ impl Vm {
             return Err(format!("{} is not an lrs-vm format", path.display()));
         }
         let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
-        if version != VERSION && version != 31 {
+        if version != VERSION {
             return Err(format!(
-                "{} has format version {version}, expected 31 or {VERSION}",
+                "{} has format version {version}, expected {VERSION}",
                 path.display()
             ));
         }
         let mut cursor = std::io::Cursor::new(&data[12..]);
         let format: FormatState = bincode::deserialize_from(&mut cursor)
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
-        let printable = if version >= 32 {
+        let printable = {
             let footer = &data[12 + cursor.position() as usize..];
             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
                 return Err(format!(
-                    "bad format data in {}: missing schema-32 printable table",
+                    "bad format data in {}: missing schema-33 printable table",
                     path.display()
                 ));
             }
@@ -244,9 +252,7 @@ impl Vm {
             for byte in 0..256 {
                 table[byte] = footer[8 + byte / 8] & (1 << (byte % 8)) != 0;
             }
-            Some(table)
-        } else {
-            None
+            table
         };
         let mut state = format
             .restore()
@@ -258,10 +264,10 @@ impl Vm {
         let interaction = state.interaction;
         let etex = state.etex;
         self.state = state;
-        // A legacy format has no frozen printable pool table. Establish its
-        // explicit ASCII fallback independently of runtime TCX or prior loads.
-        self.host.xprn = printable
-            .unwrap_or_else(|| std::array::from_fn(|i| (32..=126).contains(&i)));
+        // A schema-33 format always carries the frozen printable pool table;
+        // its bytes are the format's, independent of runtime TCX or prior
+        // loads.
+        self.host.xprn = printable;
         // `fix_date_and_time` runs after format selection (pdftex.web:33602).
         // These eqtb values come from this process's startup clock, even
         // when the format was dumped with different explicit date values.
@@ -509,7 +515,7 @@ mod tests {
     use super::*;
     use crate::cmd::BATCH_MODE;
 
-    /// A schema-32 payload needs the printable footer; these focused tests
+    /// A schema-33 payload needs the printable footer; these focused tests
     /// only exercise state validation, so use INITEX's ASCII default.
     fn with_ascii_printable(mut data: Vec<u8>) -> Vec<u8> {
         let mut bits = [0u8; 32];
@@ -522,33 +528,46 @@ mod tests {
     }
 
     #[test]
-    fn legacy_format_printability_is_independent_of_tcx_and_prior_loads() {
+    fn schema33_printability_is_frozen_in_the_format() {
         let source = Vm::new(BATCH_MODE, true).expect("startup");
         let payload = bincode::serialize(&FormatState::capture(source.state)).unwrap();
-        let mut legacy = MAGIC.to_vec();
-        legacy.extend_from_slice(&31u32.to_le_bytes());
-        legacy.extend_from_slice(&payload);
         let mut fresh = MAGIC.to_vec();
-        fresh.extend_from_slice(&32u32.to_le_bytes());
+        fresh.extend_from_slice(&VERSION.to_le_bytes());
         fresh.extend_from_slice(&payload);
         fresh = with_ascii_printable(fresh);
         let bits = fresh.len() - 32;
         fresh[bits + 195 / 8] |= 1 << (195 % 8);
         let dir = std::env::temp_dir().join(format!("lrs-printable-load-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let old = dir.join("legacy.lfmt");
         let new = dir.join("fresh.lfmt");
-        std::fs::write(&old, legacy).unwrap();
         std::fs::write(&new, fresh).unwrap();
         let mut vm = Vm::new(BATCH_MODE, true).expect("startup");
         vm.host.xprn.fill(true); // Runtime TCX must not supply a missing pool.
-        vm.load_format(old.to_str().unwrap()).unwrap();
-        assert!(!vm.host.xprn[195]);
-        assert!(vm.host.xprn[32] && vm.host.xprn[126]);
         vm.load_format(new.to_str().unwrap()).unwrap();
         assert!(vm.host.xprn[195]);
-        vm.load_format(old.to_str().unwrap()).unwrap();
-        assert!(!vm.host.xprn[195]);
+        assert!(vm.host.xprn[32] && vm.host.xprn[126]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn old_schema_headers_are_rejected_before_parsing() {
+        let source = Vm::new(BATCH_MODE, true).expect("startup");
+        let payload = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let dir = std::env::temp_dir().join(format!("lrs-old-schema-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for version in [31u32, 32u32] {
+            let mut data = MAGIC.to_vec();
+            data.extend_from_slice(&version.to_le_bytes());
+            data.extend_from_slice(&payload);
+            let path = dir.join(format!("schema-{version}.lfmt"));
+            std::fs::write(&path, data).unwrap();
+            let mut vm = Vm::new(BATCH_MODE, true).expect("startup");
+            let error = vm.load_format(path.to_str().unwrap()).unwrap_err();
+            assert!(
+                error.contains(&format!("has format version {version}, expected {VERSION}")),
+                "unexpected diagnostic: {error}"
+            );
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -3149,22 +3149,22 @@ mod tests {
         font.heights = vec![0, 5, 6];
         font.depths = vec![0, 1, 2];
         font.italics = vec![0, 0, 0];
-        font.char_info[1] = CharInfo {
+        font.char_info.set(1, CharInfo {
             width_index: 1,
             height_index: 1,
             depth_index: 1,
             italic_index: 0,
             tag: 0,
             remainder: 0,
-        };
-        font.char_info[2] = CharInfo {
+        });
+        font.char_info.set(2, CharInfo {
             width_index: 2,
             height_index: 2,
             depth_index: 2,
             italic_index: 0,
             tag: 0,
             remainder: 0,
-        };
+        });
         font.param_table = vm.alloc_font_param_table(vec![0; 22]);
         font.param_count = 22;
         vm.fonts.push(font);

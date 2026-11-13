@@ -1,0 +1,482 @@
+{
+ "actual_utc_start": "2026-11-13T13:43:14Z",
+ "generated_utc": "2026-11-13T13:52:03Z",
+ "merge": {
+  "head": "e45894c133e1237730de896cd07458b74ff70a12",
+  "parents": [
+   "6f4eef62dbc20ba4b2c93161d35dcf20d38334cd",
+   "0ed7a0a284b7b3268d0944b53becd435441f7be7"
+  ],
+  "base": "d189909111a07f2b6103d8833cb5371b1478d42b",
+  "second_parent_contains": "8011d0ed24e297d645a9e68ce769732179f1f738",
+  "second_parent_source_equals_reviewed": true,
+  "letterspacing_parent_manifest_entries": 27,
+  "letterspacing_parent_manifest_verified": true
+ },
+ "engine": {
+  "binary": "/home/philip/.t3/worktrees/latex-rs/t3-2ccfddca/target/debug/lrs-vm",
+  "binary_sha256": "5fc6f50623c83b6a7fe3966fbfd1eaa62373d6f179219f97daffb479797bedd4",
+  "binary_bytes": 63819208,
+  "format33": "/home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt",
+  "format33_sha256": "c68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96",
+  "format33_bytes": 11326404,
+  "format33_schema": 33,
+  "old_format32_sha256": "32e8133c8fdcc42ef87b6d5ea7200519250c3e475670c00badd01746a707744d",
+  "old_format32_rejected": "has format version 32, expected 33"
+ },
+ "full_suite": {
+  "command": "TMPDIR=/var/tmp cargo test -j1 -p lrs-vm -p lrs-kpse",
+  "passed": 538,
+  "failed": 0,
+  "ignored": 21,
+  "result_lines": 22,
+  "exit": 0,
+  "log": "/var/tmp/lrs-union-e45894c/full-tests.log",
+  "log_sha256": "9304cf1823bd247bceb65143f54eb33b1a39b387a9c3dc2c37b5c0bb6ad88e6a"
+ },
+ "python_harness": {
+  "command": "cd bench/texbench && TMPDIR=/var/tmp python3 -m unittest discover -s tests",
+  "ran": 70,
+  "passed": 69,
+  "skipped": 1,
+  "log": "/var/tmp/lrs-union-e45894c/python-tests.log",
+  "log_sha256": "4b7e550f03c6097017fd1c48c201d16ac5f2710c056e36aa4f6b2c391028e729"
+ },
+ "format_load": {
+  "load33": "This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.13)\nentering extended mode\n(./load.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\nREVIEW:load-initial=-1; MAP=[cmr10][1] RUNTIME=[1][0][9][3] REVIEW:load-hlist=1; REVIEW:load-vempty=-1;\nREVIEW:load-write=-1;\nLS=[cmr10+73ls][1][1] )\nNo pages of output.\nTranscript written on load.log.EXIT:0",
+  "load33_sha256": "0343aa8214b4753b4347310763b5ede0bfae5f3a96a3b1af0485ef38e3e2b678",
+  "old32_stdout": "/home/philip/.cache/latex-rs-build-tmp/lrs-vm-latex-fmt.wc2GzE/ours/pdflatex.lfmt has format version 32, expected 33\nEXIT:1",
+  "old32_sha256": "ea1f3a2a79280bf27c62a92105d493bc451b8a9c548d0fa29bc5980ba66aeb65",
+  "primitives_union_count": 514,
+  "primitives_diff_vs_main": [
+   "189a190",
+   "> letterspacefont",
+   "449a451",
+   "> tagcode"
+  ],
+  "primitives_diff_sha256": "f84fd4cf9938822f83acfdc40170d9f66f39c1febc7e9282d4c40092683d9292"
+ },
+ "focused_repro": {
+  "alias_use_candidate": [
+   "(./use.tex BEFORE=[1][1] WIDTH0=[8.50003pt] AFTER=[0][0] WIDTH1=[9.06671pt] )",
+   "No pages of output."
+  ],
+  "alias_use_oracle": [
+   "(./use.tex BEFORE=[1][1] WIDTH0=[8.50003pt] AFTER=[0][0] WIDTH1=[9.06671pt] )",
+   "No pages of output."
+  ],
+  "auto_min_facts_sha256": "5450e5a785d1a586e904f35dce46948e7b01b8a381f87f69b6be2df89ff4c0e9",
+  "auto_min_facts": [
+   "/F1 9.9626 Tf 0.981 0 0 1 72.364 80.164 Tm [(a)-73(l)-73(p)-73(h)-73(a)-410(b)-102(e)-73(t)-73(a)]TJ 1.02 0 0 1 72.364 73.937 Tm"
+  ],
+  "repro_log_sha256": "83f989038af285b57ed77a06b18883682626516bfdd23a0a0f5b0e927353cf2f"
+ },
+ "paper_proof": {
+  "driver_note": "locked texbench prepare/build; fresh source-only dirs; locked 3 passes; locked external .bbl/.ind; strict public comparer; every AUX_SUFFIX snapshot every pass",
+  "tufte_results_sha256": "281a096e4b6baf88bb2162816cf0eefffa23c66b34aeb176b8d07f40d77f0f2d",
+  "tufte_counts": {
+   "selected": 2,
+   "measured": 2,
+   "not_run": 0,
+   "engine_runs": 2,
+   "gate_pass": 2,
+   "target_pass": 2,
+   "gate_and_target_pass": 2,
+   "aux_pass": 2,
+   "aux_measured": 2,
+   "aux_passes_matched": 6,
+   "passes_measured": 6,
+   "pdf_valid": 2,
+   "byte_equal": 0,
+   "errors": 0,
+   "engine_exit_zero": 2,
+   "engine_exit_nonzero": 0,
+   "engine_exit_unrecorded": 0,
+   "passes_attempted": 6,
+   "passes_not_run": 0,
+   "candidate_pdfs_produced": 2,
+   "statuses": {
+    "passed": 2
+   },
+   "reference_pages_locked": 47,
+   "reference_pages_measured": 47,
+   "candidate_pages_emitted": 47,
+   "candidate_pages_measured": 47,
+   "passes_locked": 6,
+   "passes_emitted": 6,
+   "candidate_log_error_lines": 0
+  },
+  "tufte_cases": [
+   {
+    "id": "ctan-tufte-book",
+    "passes": 3,
+    "pages": 42,
+    "source_only_before_pass1": true,
+    "prepared_tree_sha256": "a888f1cdde2cf87adaab890deb0bd5325b85316e8904987270e1c99406069841",
+    "candidate_pdf_sha256": "6304bb5273067c3c1a592e80e32646b915cbc351069015f8e695751f8988f388",
+    "candidate_bytes": 444202,
+    "reference_pdf_sha256": "c69277a6e0174e8028a73e322c1279a63b7bc34f6b6913abff914201562a2ba3",
+    "gate": true,
+    "target": true,
+    "aux_all_passes": true,
+    "engine_error_lines": 0,
+    "pass_evidence": [
+     {
+      "pass": 1,
+      "candidate_aux": {
+       "sample-book.aux": {
+        "bytes": 11620,
+        "sha256": "3a894688d3285560c3a08650d8436f6ad12aa5329b911b640a6ea4841898909f"
+       },
+       "sample-book.bbl": {
+        "bytes": 1341,
+        "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+       },
+       "sample-book.idx": {
+        "bytes": 20538,
+        "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+       },
+       "sample-book.ind": {
+        "bytes": 8820,
+        "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+       },
+       "sample-book.lof": {
+        "bytes": 678,
+        "sha256": "41693a5014b783f76c08906ffe00e739b023cf0063a84675f4e6d7c7cc2e898c"
+       },
+       "sample-book.lot": {
+        "bytes": 828,
+        "sha256": "a4de317203bfc862c39045794b130686698562702fd8449b75514836845ade48"
+       },
+       "sample-book.out": {
+        "bytes": 4409,
+        "sha256": "cbe3578521d9398259354f7d2d174fa8ad17215dab9c5a6af572f462cd0d04ba"
+       },
+       "sample-book.toc": {
+        "bytes": 2312,
+        "sha256": "1d26368f197090a381030a52ef5b230714767ffd47b68bfc9cf4d886b08ca3fc"
+       }
+      },
+      "reference_equal": true
+     },
+     {
+      "pass": 2,
+      "candidate_aux": {
+       "sample-book.aux": {
+        "bytes": 12236,
+        "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+       },
+       "sample-book.bbl": {
+        "bytes": 1341,
+        "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+       },
+       "sample-book.idx": {
+        "bytes": 20538,
+        "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+       },
+       "sample-book.ind": {
+        "bytes": 8820,
+        "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+       },
+       "sample-book.lof": {
+        "bytes": 718,
+        "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+       },
+       "sample-book.lot": {
+        "bytes": 868,
+        "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+       },
+       "sample-book.out": {
+        "bytes": 4586,
+        "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+       },
+       "sample-book.toc": {
+        "bytes": 2417,
+        "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+       }
+      },
+      "reference_equal": true
+     },
+     {
+      "pass": 3,
+      "candidate_aux": {
+       "sample-book.aux": {
+        "bytes": 12236,
+        "sha256": "15fce9f150d050d4746914f275a536dda0222029a8b6b02fa918fa3f86f388b3"
+       },
+       "sample-book.bbl": {
+        "bytes": 1341,
+        "sha256": "a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99"
+       },
+       "sample-book.idx": {
+        "bytes": 20538,
+        "sha256": "ab4e0c0619e40161b9139bae943ee58fbe97dbed93a698ab4332a21302662865"
+       },
+       "sample-book.ind": {
+        "bytes": 8820,
+        "sha256": "b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457"
+       },
+       "sample-book.lof": {
+        "bytes": 718,
+        "sha256": "69bda1dd7f695a3da0d554b9c30292e7858d0185820f4488041421d38d779738"
+       },
+       "sample-book.lot": {
+        "bytes": 868,
+        "sha256": "5e7e57adf2a49664860edfc9c143ae566ff937316627a061702df1ea37726277"
+       },
+       "sample-book.out": {
+        "bytes": 4586,
+        "sha256": "3ec0173020fd8a9cad8cda0c33e0d370cfc14c4df76c6d8688028f723cc74294"
+       },
+       "sample-book.toc": {
+        "bytes": 2417,
+        "sha256": "166bf54037723244ed93a6e0bb6bac4dc83f02999c590a3aabc89b40f3c727b6"
+       }
+      },
+      "reference_equal": true
+     }
+    ]
+   },
+   {
+    "id": "ctan-tufte-handout",
+    "passes": 3,
+    "pages": 5,
+    "source_only_before_pass1": true,
+    "prepared_tree_sha256": "c6cb763d42df11900b3f84f21451757c0a71363b45cefd417890cb663ac860c6",
+    "candidate_pdf_sha256": "078050c1769e055d831e2c99411df48fa5fb57a1f65f0970812fd7e0992ea307",
+    "candidate_bytes": 223211,
+    "reference_pdf_sha256": "f9507dff15fda0cedd018d6f9958a33eeedb1fe586f86c1c78f4df714c15b779",
+    "gate": true,
+    "target": true,
+    "aux_all_passes": true,
+    "engine_error_lines": 0,
+    "pass_evidence": [
+     {
+      "pass": 1,
+      "candidate_aux": {
+       "sample-handout.aux": {
+        "bytes": 3383,
+        "sha256": "998af385f0d9de840a7d6d19acec980795866c001ebd207057df0fb36459322e"
+       },
+       "sample-handout.bbl": {
+        "bytes": 814,
+        "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+       },
+       "sample-handout.out": {
+        "bytes": 819,
+        "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+       }
+      },
+      "reference_equal": true
+     },
+     {
+      "pass": 2,
+      "candidate_aux": {
+       "sample-handout.aux": {
+        "bytes": 3525,
+        "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+       },
+       "sample-handout.bbl": {
+        "bytes": 814,
+        "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+       },
+       "sample-handout.out": {
+        "bytes": 819,
+        "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+       }
+      },
+      "reference_equal": true
+     },
+     {
+      "pass": 3,
+      "candidate_aux": {
+       "sample-handout.aux": {
+        "bytes": 3525,
+        "sha256": "2d6d8669762732d19616595b39e3aab6d7fc31a5d4998cfb69821962914b40c5"
+       },
+       "sample-handout.bbl": {
+        "bytes": 814,
+        "sha256": "ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490"
+       },
+       "sample-handout.out": {
+        "bytes": 819,
+        "sha256": "4c669505df72cd318002ff9729c4e186ef1567532e045f62d9b6a26a17bfdc9b"
+       }
+      },
+      "reference_equal": true
+     }
+    ]
+   }
+  ],
+  "lastnode_results_sha256": "e4cdd27dd2ccf2ba55a02acfabbb7ffdcd233071dc528e7b5b08e06e6a372901",
+  "lastnode_counts": {
+   "selected": 1,
+   "measured": 1,
+   "verdict": 1,
+   "not_run": 0,
+   "passed": 1,
+   "different": 0,
+   "candidate_error": 0,
+   "gate_pdf_pass": 1,
+   "gate_pass": 1,
+   "target_pass": 1,
+   "every_pass_aux_pass": 1,
+   "full_pass": 1,
+   "byte_equal": 0,
+   "reference_passes": 3,
+   "reference_pages": 30,
+   "candidate_passes_measured": 3,
+   "candidate_pages_measured": 30,
+   "status_counts": {
+    "passed": 1
+   }
+  },
+  "case_14468": {
+   "passes": 3,
+   "pages": 30,
+   "candidate_pdf_sha256": "290f34e3b60ad1e1913c31b785f3cb7ae64af0d7a87310afb923e53397b57646",
+   "candidate_bytes": 520934,
+   "reference_pdf_sha256": "61a810efe71253b7e7bf13e85dd9e67024a47b450df79662f63fd0c3b2081c3b",
+   "source_only": {
+    "source_owned_aux": [],
+    "candidate_initial_aux": [],
+    "output_pdf_seed": false,
+    "source_owned_aux_bytes": {}
+   },
+   "external_install": {
+    "passes": [
+     1,
+     2,
+     3
+    ],
+    "files": [
+     {
+      "pass": 1,
+      "file": "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "sha256": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+      "bytes": 8056
+     },
+     {
+      "pass": 2,
+      "file": "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "sha256": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+      "bytes": 8056
+     },
+     {
+      "pass": 3,
+      "file": "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "sha256": "ca9e815dadd68a2e20202aaa6c75582da731d4ffe87e3227bac6bd5c69dcc262",
+      "bytes": 8056
+     }
+    ],
+    "installed_bytes_present_in_same_pass_snapshot": true,
+    "protocol": "public texbench.build: install locked external bytes after the locked pass and before that pass auxiliary snapshot; run_tools=False"
+   },
+   "aux_pass_results": [
+    {
+     "pass": 1,
+     "reference_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "candidate_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "missing": [],
+     "extra": [],
+     "changed": [],
+     "exact_suffix_presence": true,
+     "hashes_equal": true
+    },
+    {
+     "pass": 2,
+     "reference_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "candidate_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "missing": [],
+     "extra": [],
+     "changed": [],
+     "exact_suffix_presence": true,
+     "hashes_equal": true
+    },
+    {
+     "pass": 3,
+     "reference_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "candidate_files": [
+      "BIPs_for_SIS-arXiv-v3-4.aux",
+      "BIPs_for_SIS-arXiv-v3-4.bbl",
+      "BIPs_for_SIS-arXiv-v3-4.out"
+     ],
+     "missing": [],
+     "extra": [],
+     "changed": [],
+     "exact_suffix_presence": true,
+     "hashes_equal": true
+    }
+   ],
+   "gate": true,
+   "target": true,
+   "aux": true,
+   "engine_errors": 0
+  },
+  "total_passes": 9,
+  "total_pages": 77
+ },
+ "source_preservation": [
+  {
+   "path": "crates/lrs-vm/src/fonts.rs",
+   "sha256": "cbd9cb181fd3aea9637882de6463d00c8318407891f859a3ab44175c71dd378f",
+   "identical_to": "8011d0ed24e297d645a9e68ce769732179f1f738"
+  },
+  {
+   "path": "crates/lrs-vm/src/font_expand.rs",
+   "sha256": "5f0444ac42662cf1fd66e4fd6f34e9f362541ec5ced33ef8b8bf61511c883201",
+   "identical_to": "8011d0ed24e297d645a9e68ce769732179f1f738"
+  },
+  {
+   "path": "crates/lrs-vm/src/snapshot.rs",
+   "sha256": "c19f47e1b0f7cf60393337ea5b8ede12a45e8a795a1b90890d39c3f02505fa48",
+   "identical_to": "8011d0ed24e297d645a9e68ce769732179f1f738"
+  },
+  {
+   "path": "crates/lrs-vm/src/nodes.rs",
+   "sha256": "a8f9097efb35aa96d7ba36f7036c1f6c27242def955cef84adfedd35f2db0e6c",
+   "identical_to": "6f4eef62dbc20ba4b2c93161d35dcf20d38334cd"
+  },
+  {
+   "path": "crates/lrs-vm/src/page.rs",
+   "sha256": "11fd708531914fcd752577518ede792767b957ccb2946ce3ce36c4c873b425df",
+   "identical_to": "6f4eef62dbc20ba4b2c93161d35dcf20d38334cd"
+  }
+ ],
+ "review_provenance": {
+  "letterspacing_review": "/var/tmp/lrs-review-8011d0e/REVIEW.md GO",
+  "lastnode_review": "/var/tmp/lrs-review-435ed21/REVIEW.md GO"
+ },
+ "limits": [
+  "no full parity / 49-document corpus / 100% claim",
+  "font-six remains the known user-deferred oracle gap (ignored RED, not passed)",
+  "runtime VF mapping and synthetic post-load PDF failure remain intentional source behavior",
+  "no benchmark, reference campaign, TJ branch import or PR"
+ ],
+ "latest_trial_fetch": {
+  "commit": "72139d1cba4f38662483b179f906ea1e77137475",
+  "scope": "docs/trial/MANAGER-NOTES.md only (18+/9-)",
+  "merged_as": "b934aefc0fb684948625e2ba3ba83ae24cfcea0e",
+  "engine_tree_unchanged": true
+ }
+}
