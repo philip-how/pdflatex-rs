@@ -1,0 +1,702 @@
+{
+ "report": "docs/trial/STAGE6-RESIDUAL-DIAGNOSIS-2026-11-13.md",
+ "scope": "exact bounded read-only diagnosis of two retained stage-6 residuals; no fix, no acceptance",
+ "actual_utc": {
+  "session_start": "2026-11-13T20:14:08Z",
+  "immutability_checks": "2026-11-13T20:28:01Z",
+  "reduced_pair": "2026-11-13T20:18:43Z",
+  "form_probes": "2026-11-13T20:26:12Z-2026-11-13T20:27:59Z",
+  "hard_stop_scheduled": "2026-11-16T00:55:00.000Z"
+ },
+ "budget": {
+  "cap_minutes": "25-35",
+  "checkpoint_seconds": 180,
+  "used_minutes_approx": 18,
+  "paid_window": "Friday 2026-11-13, open; no blocked-window launch"
+ },
+ "provenance": {
+  "main_head": "b0ad0cfdbf87b3393df9f42a89ce7b4ed3bab46a",
+  "pilot_report_commit": "d368c2defe13df35cdedb2568c44b322bd68c454",
+  "native_binary": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/fontattr-base-fix-target/debug/lrs-vm",
+   "sha256": "fc0d8bba245411a11d7ef24ff9c82ff3893db351b1b18cdd6643c1815b9d98af"
+  },
+  "format": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/pdf-font-attributes-2026-11-13/pdflatex.lfmt",
+   "sha256": "a14707ec3fdda05f8bc4134374b36f204b33a7ab6c329d6888e3823aafb0c224"
+  },
+  "oracle_pdftex": {
+   "path": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+   "sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b"
+  },
+  "pilot_raw_manifest": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage6-native-pilot-2026-11-13/raw-sha256.txt",
+   "sha256": "ef944cb7d8f5f6c20a960f813a78069103dec967238242c944d1b56c46ecd5be",
+   "entries": 403
+  },
+  "reference_intake_manifest": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-stage6-arxiv-2026-11-13/logs/raw-sha256.txt",
+   "sha256": "6ff26fec0ba791279dcd7af77c97fd96461b459d030916fec0ecb2449f365be3",
+   "entries": 827
+  }
+ },
+ "case_2301_05280": {
+  "status": "layout difference retained; earliest different line localized; root not yet proven",
+  "full_paper_first_failure": {
+   "page": 18,
+   "gate_counts": {
+    "glyph_position": 123,
+    "text": 2,
+    "raster": 1
+   },
+   "first_glyph": "B",
+   "ref_origin_x": 129.15782165527344,
+   "candidate_origin_x": 133.49755859375,
+   "delta_x_bp": 4.3397369384765625,
+   "delta_y_bp": 0.0,
+   "target_first_different_byte": 4607
+  },
+  "source": {
+   "file": "cases/arxiv-2301.05280/prepared/main.tex",
+   "line": 558,
+   "entry": "Chen-WarpedProd1",
+   "context": "thebibliography, article 12pt a4paper, T1, geometry 1in, no microtype/protrusion/expansion package"
+  },
+  "pdf_scalar": {
+   "glyph_advances_identical": true,
+   "first_difference": "interword glue after Chen,",
+   "ref_space_width_bp": 3.1681,
+   "candidate_space_width_bp": 7.5079,
+   "ref_TJ": -265,
+   "candidate_TJ": -628,
+   "ref_line1_end": "... Lagrangian immersions.",
+   "candidate_line1_end": "... Lagrangian immer-",
+   "note": "same glyph bbox widths for every compared character; difference is line setting, not font metrics or TJ writer"
+  },
+  "reduced_pair": {
+   "input_sha256": "6e13882eae3405b08a5f425e11e65446c9714b7450be57454fc9fd5f0f8cdf26",
+   "identical_input": true,
+   "ref_exit": 0,
+   "native_exit": 0,
+   "ref_wall_s": 0.17,
+   "native_wall_s": 2.06,
+   "oracle_trace": "@firstpass ... immersions\\T1/cmr/m/n/12 .'' | @ via @@0 b=0 p=0 d=100 | @@1: line 1.2 t=100 -> @@0",
+   "native_trace": "@firstpass | @secondpass ... im- | @\\discretionary via @@0 b=3058 p=50 d=9425124 | ... mer- | @\\discretionary via @@0 b=638 p=50 d=432404 | @@2: line 1.0- t=432404 -> @@0 | ... @@3: line 2.2- t=447504 -> @@2",
+   "first_wrong_scalar": "native line-break candidate evaluation for the glue break at the space after immersions}.'' (oracle accepts b=0; native has no surviving glue-break node and selects the immer- discretionary, b=638/d=432404)",
+   "not_root": "TJ writer, glyph/TFM metrics, hyphenation patterns per se, protrusion/expansion (packages absent)"
+  },
+  "next_measurable_contract": [
+   "instrument native try_break at the glue node after the closing quote: auto_breaking, line_width, cur_active_width[0..7] (total width and shrink), shortfall, threshold, break_width_node, whether the node is legal",
+   "compare those fields with the oracle acceptance b=0",
+   "only then inspect compute_break_width/disc_width or pretolerance pass; do not change line breaking before that"
+  ],
+  "repro_file": "stage6-residual-diagnosis-2026-11-13/minimal/2301.05280-reduced.tex"
+ },
+ "case_2301_08149": {
+  "status": "no verdict continues: unchanged public form-call budget exceeded by both retained PDFs; genuine executed vector-figure instructions",
+  "guard": {
+   "name": "PDF form calls exceed inspection budget",
+   "budget_instructions": 500000,
+   "first_failing_page": 2,
+   "over_budget_pages": [
+    2,
+    9,
+    13,
+    15
+   ],
+   "sides": [
+    "reference",
+    "candidate"
+   ]
+  },
+  "page2": {
+   "page_instructions": 390,
+   "first_form_objgen": [
+    83,
+    0
+   ],
+   "first_form_instructions": 946523,
+   "sum_at_first_form": 946913,
+   "over_by": 446913,
+   "second_form_objgen": [
+    84,
+    0
+   ],
+   "second_form_instructions": 946530,
+   "executed_tree_total": 1893539,
+   "nested_form_instructions": 12,
+   "nested_form_calls_per_big_form": 4,
+   "unique_streams": 3,
+   "cycles": 0,
+   "repeated_calls": 0,
+   "inherited_resource_calls": 0
+  },
+  "page_controls": [
+   {
+    "side": "reference",
+    "page": 2,
+    "page_instructions": 390,
+    "top_forms": [
+     {
+      "objgen": [
+       83,
+       0
+      ],
+      "instructions": 946523,
+      "do_count": 4,
+      "sha256": "99d7e6b3ddcc87c6e3626dbf53e2c95e15765aca782074776ba8c10ff47ad3e9",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       84,
+       0
+      ],
+      "instructions": 946530,
+      "do_count": 4,
+      "sha256": "b73c5c89f10774416c9b128e186af36f28d5b634331236fcde07c0e54f830102",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 1893443,
+    "executed_tree_total": 1893539,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "reference",
+    "page": 6,
+    "page_instructions": 407,
+    "top_forms": [
+     {
+      "objgen": [
+       259,
+       0
+      ],
+      "instructions": 36179,
+      "do_count": 4,
+      "sha256": "17a5242c9d2e0f689caed8c1d9c035891c8d051a29a7f7ee87838bf1cd229312",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       260,
+       0
+      ],
+      "instructions": 112954,
+      "do_count": 4,
+      "sha256": "0b8057a8fa7012fa0a24eba82bda1c5054a98a7fcf8946597406dcc7f83c24d2",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 149540,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "reference",
+    "page": 9,
+    "page_instructions": 835,
+    "top_forms": [
+     {
+      "objgen": [
+       408,
+       0
+      ],
+      "instructions": 709415,
+      "do_count": 4,
+      "sha256": "068f4f6c9d6822a3fe6000ad1952846a08d4f792f0077dd18a3d442bed006905",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       409,
+       0
+      ],
+      "instructions": 168478,
+      "do_count": 3,
+      "sha256": "11fff3668a2dde17f1fd68fa496bce4c6988be16bcee354db3220f3d4e623447",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 878728,
+    "executed_tree_total": 878812,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "reference",
+    "page": 10,
+    "page_instructions": 456,
+    "top_forms": [
+     {
+      "objgen": [
+       517,
+       0
+      ],
+      "instructions": 190433,
+      "do_count": 5,
+      "sha256": "a7636082826c6d13468aaee79d27b02c0edad0cb0789e547c44f7b6bd0dea939",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       518,
+       0
+      ],
+      "instructions": 190033,
+      "do_count": 0,
+      "sha256": "56fb957103169a0e429aba1a8aa6d54ab1e98eec15e2e0fbe17a43798fc985bd",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 380922,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "reference",
+    "page": 11,
+    "page_instructions": 685,
+    "top_forms": [
+     {
+      "objgen": [
+       624,
+       0
+      ],
+      "instructions": 90675,
+      "do_count": 9,
+      "sha256": "5ca4c911a41b09270710729eeb7bdcb6e7f68e913f04beb80ee0a3c2205e0a86",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       625,
+       0
+      ],
+      "instructions": 59080,
+      "do_count": 2,
+      "sha256": "8011e627457af5323174f043482ff1082733cb2fbe80e5175c10d1e547667c88",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 150440,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "reference",
+    "page": 13,
+    "page_instructions": 118,
+    "top_forms": [
+     {
+      "objgen": [
+       736,
+       0
+      ],
+      "instructions": 2625880,
+      "do_count": 4,
+      "sha256": "b722394dfb4512e1215363a74d7ff07f0f150d4a8bdff95af74c6f740389b158",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       737,
+       0
+      ],
+      "instructions": 23091,
+      "do_count": 4,
+      "sha256": "b2bb612b862389c3044e806662eba3bc0bcf518867e4b8c4e2180baee96a066f",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 2649089,
+    "executed_tree_total": 2649185,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "reference",
+    "page": 15,
+    "page_instructions": 868,
+    "top_forms": [
+     {
+      "objgen": [
+       852,
+       0
+      ],
+      "instructions": 525898,
+      "do_count": 0,
+      "sha256": "4d71f0ba605ef2d96ac659e88ae8225dfe2a5a4129648273f1c39aac04255fef",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       853,
+       0
+      ],
+      "instructions": 22841,
+      "do_count": 0,
+      "sha256": "67761cf5f4d0922d804d4c1f94d274af78c99da588d0b8ad757d5aead5ce3f5e",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 549607,
+    "executed_tree_total": 549607,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "reference",
+    "page": 18,
+    "page_instructions": 531,
+    "top_forms": [
+     {
+      "objgen": [
+       1007,
+       0
+      ],
+      "instructions": 127013,
+      "do_count": 0,
+      "sha256": "27754a663f0920a54e161cdc0a399ef41acbe5dca661c99d1130a5dc5168e5db",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 127544,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "candidate",
+    "page": 2,
+    "page_instructions": 390,
+    "top_forms": [
+     {
+      "objgen": [
+       83,
+       0
+      ],
+      "instructions": 946523,
+      "do_count": 4,
+      "sha256": "99d7e6b3ddcc87c6e3626dbf53e2c95e15765aca782074776ba8c10ff47ad3e9",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       84,
+       0
+      ],
+      "instructions": 946530,
+      "do_count": 4,
+      "sha256": "b73c5c89f10774416c9b128e186af36f28d5b634331236fcde07c0e54f830102",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 1893443,
+    "executed_tree_total": 1893539,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "candidate",
+    "page": 6,
+    "page_instructions": 407,
+    "top_forms": [
+     {
+      "objgen": [
+       259,
+       0
+      ],
+      "instructions": 36179,
+      "do_count": 4,
+      "sha256": "17a5242c9d2e0f689caed8c1d9c035891c8d051a29a7f7ee87838bf1cd229312",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       260,
+       0
+      ],
+      "instructions": 112954,
+      "do_count": 4,
+      "sha256": "0b8057a8fa7012fa0a24eba82bda1c5054a98a7fcf8946597406dcc7f83c24d2",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 149540,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "candidate",
+    "page": 9,
+    "page_instructions": 835,
+    "top_forms": [
+     {
+      "objgen": [
+       408,
+       0
+      ],
+      "instructions": 709415,
+      "do_count": 4,
+      "sha256": "068f4f6c9d6822a3fe6000ad1952846a08d4f792f0077dd18a3d442bed006905",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       409,
+       0
+      ],
+      "instructions": 168478,
+      "do_count": 3,
+      "sha256": "11fff3668a2dde17f1fd68fa496bce4c6988be16bcee354db3220f3d4e623447",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 878728,
+    "executed_tree_total": 878812,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "candidate",
+    "page": 10,
+    "page_instructions": 456,
+    "top_forms": [
+     {
+      "objgen": [
+       517,
+       0
+      ],
+      "instructions": 190433,
+      "do_count": 5,
+      "sha256": "a7636082826c6d13468aaee79d27b02c0edad0cb0789e547c44f7b6bd0dea939",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       518,
+       0
+      ],
+      "instructions": 190033,
+      "do_count": 0,
+      "sha256": "56fb957103169a0e429aba1a8aa6d54ab1e98eec15e2e0fbe17a43798fc985bd",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 380922,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "candidate",
+    "page": 11,
+    "page_instructions": 685,
+    "top_forms": [
+     {
+      "objgen": [
+       624,
+       0
+      ],
+      "instructions": 90675,
+      "do_count": 9,
+      "sha256": "5ca4c911a41b09270710729eeb7bdcb6e7f68e913f04beb80ee0a3c2205e0a86",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       625,
+       0
+      ],
+      "instructions": 59080,
+      "do_count": 2,
+      "sha256": "8011e627457af5323174f043482ff1082733cb2fbe80e5175c10d1e547667c88",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 150440,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   },
+   {
+    "side": "candidate",
+    "page": 13,
+    "page_instructions": 118,
+    "top_forms": [
+     {
+      "objgen": [
+       736,
+       0
+      ],
+      "instructions": 2625880,
+      "do_count": 4,
+      "sha256": "b722394dfb4512e1215363a74d7ff07f0f150d4a8bdff95af74c6f740389b158",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       737,
+       0
+      ],
+      "instructions": 23091,
+      "do_count": 4,
+      "sha256": "b2bb612b862389c3044e806662eba3bc0bcf518867e4b8c4e2180baee96a066f",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 2649089,
+    "executed_tree_total": 2649185,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "candidate",
+    "page": 15,
+    "page_instructions": 868,
+    "top_forms": [
+     {
+      "objgen": [
+       852,
+       0
+      ],
+      "instructions": 525898,
+      "do_count": 0,
+      "sha256": "4d71f0ba605ef2d96ac659e88ae8225dfe2a5a4129648273f1c39aac04255fef",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     },
+     {
+      "objgen": [
+       853,
+       0
+      ],
+      "instructions": 22841,
+      "do_count": 0,
+      "sha256": "67761cf5f4d0922d804d4c1f94d274af78c99da588d0b8ad757d5aead5ce3f5e",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 549607,
+    "executed_tree_total": 549607,
+    "over_budget": true,
+    "cycles": 0,
+    "repeated_calls": 0,
+    "inherited_resource_calls": 0
+   },
+   {
+    "side": "candidate",
+    "page": 18,
+    "page_instructions": 531,
+    "top_forms": [
+     {
+      "objgen": [
+       1007,
+       0
+      ],
+      "instructions": 127013,
+      "do_count": 0,
+      "sha256": "27754a663f0920a54e161cdc0a399ef41acbe5dca661c99d1130a5dc5168e5db",
+      "own_resources": true,
+      "nested_resources_objgen": null
+     }
+    ],
+    "top_level_total": 127544,
+    "executed_tree_total": null,
+    "over_budget": false,
+    "cycles": null,
+    "repeated_calls": null,
+    "inherited_resource_calls": null
+   }
+  ],
+  "finding": {
+   "genuine_executed_repetition": false,
+   "algorithmic_multiplicative_work": false,
+   "false_cycle": false,
+   "resource_inheritance_revisit": false,
+   "details": "one unique 946,523-instruction Form XObject (an embedded PDF figure) exceeds 500,000 before any nested call; the 4 nested /Fm0 calls are 12-instruction direct-resource forms and are the only repeated calls. Reference and candidate form stream SHA-256 and instruction counts are identical on every inspected page.",
+   "guard_correct": true,
+   "cached_dag_summary": "possible separately only if it retains the same executed-instruction accounting and full validation state; not implemented here"
+  },
+  "repro_files": [
+   "stage6-residual-diagnosis-2026-11-13/probes/form_graph_targeted.py",
+   "stage6-residual-diagnosis-2026-11-13/probes/form_call_tree.py"
+  ]
+ },
+ "immutability": {
+  "reference_manifest_check": "827/827 OK",
+  "pilot_manifest_check": "403/403 OK",
+  "binary_format_unchanged": true,
+  "no_source_or_reference_overwrite": true
+ },
+ "not_claimed": [
+  "not an acceptance or a native pass",
+  "not 89/100 or full-corpus",
+  "not a fix",
+  "not a performance result",
+  "not a gate/budget change",
+  "not a full paper/reference rerun"
+ ]
+}
