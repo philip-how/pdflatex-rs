@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T11:06:40Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T11:12:08Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,10 +19,10 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-Two active PAID engineers and one scoped Codex HIGH review; do not poll, completion wakes manager:
-- Valid mathpazo math Type1 subset crash repair, launched68f4c49 at10:51:36,
-  budget40–55min; only actual14032 paper replay after minimal root fix:
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A8b73df24-1dfd-4762-a0a7-b98ec6bff58f
+One active PAID engineer and two scoped Codex HIGH reviews; do not poll, completion wakes manager:
+- Independent SolHIGH review of completed mathpazo subset candidate95cad1a,
+  testedcode13851b5 vs68f4c49; bounded CR/CRLF/LF parser delta:
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A15684e7d-a2bd-434a-963d-4d344e4c485c
 - Independent SolHIGH review of completed shell-policy candidate1111daf,
   code d555469 vs781d231; no duplicate broad suite/paper campaign:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Ad70b3e6d-ba9d-47f3-be22-524a49e42d6a
@@ -31,6 +31,15 @@ Two active PAID engineers and one scoped Codex HIGH review; do not poll, complet
   repro, one union suite plus affected14043/14480/14333/14515 actual cases:
   node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3Aa7fd24a8-cd0a-4efe-9307-ccfa904ff7cc
 All hardstop Monday00:55; 5min early short-budget checkpoints still apply.
+Type1 implementation8b73df24 COMPLETE95cad1ad2fee6662ee43a61d4a6cc62854f50483,
+origin/t3/fix-type1-mathpazo-subset-crash; UNMERGED pendingreview above.
+Testedcode13851b5 full512/0/19. Valid PazoMath decrypted private dictionaries
+useCR endings and prefixed2index/CharStrings header; LF-only parsing truncated
+header beforekey then panicked. Generic CR/CRLF/LF terminators +typed missingkey
+error fix, no font-specificbranch/fallback/layoutchange; schema32 unchanged.
+Actual14032 now39pages/3cleanpasses/strictgate+allpassaux, BUT targetFAIL34/39
+pages dueTJarraygrouping (firstp1token625), so no wholecasepass. Evidence
+TYPE1-MATHPAZO-CR-SUBSET-2026-11-13.md and raw stage3pilot-fix14032 cache.
 Shell implementation dfbeeeeb COMPLETE1111daf070e2c4282ee9e544a1d57ddd13f1ca9f,
 origin/t3/runtime-shell-escape-policy. Testedcode d555469, supplied518/0/19,
 Python69pass1skip. UNMERGED pending review above. Runtime outside State,
