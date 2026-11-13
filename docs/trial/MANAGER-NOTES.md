@@ -23,6 +23,16 @@ instrumentation (one minimal and one allocation perturbation). Independent
 bounded source diagnosis of stage2 caption-position/target residuals may
 run in parallel using retained binaries, no Rust build contention or guesses.
 
+Active paid research tasks (do not poll; completion wakes manager):
+- Matching-reference font6 debug run, budget45–60min:
+  node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3A8e43a116-7f1f-42d8-9dbf-3d6a69dd75ed
+- Read-only caption-coordinate diagnosis, budget25–35min, retained binaries:
+  node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Ab330a4c6-4153-4e08-95f3-71d076590176
+Both launched from151ddb0 after enabled/bound05:55 pause verification.
+Stop/checkpoint by05:40Z, hardstop05:55Z. No production Rust edits in either
+research brief; source instrumentation is ORACLE-only. Candidate1eb8643 held.
+No paid/reference fallback in production and no code merged on resume.
+
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
 merge tree exactly matches final tested correction. Full508passed0failed19
@@ -75,8 +85,7 @@ no globalallocatorrewrite or arbitraryfilechanges. If matchingbuild genuinely
 unavailable, preserve exact setup blocker and concrete decision options.
 No active paid or free children; main508/0/19 unchanged, candidate1eb8643
 heldunmerged. No newengine/suite/corpus/format work on source-report receipt.
-Paid work remains paused. The04:00 resume must recheck UTC and schedule/verify
-05:55 pause before any paid launch; current saved event is04:00 resume.
+Paid work resumed04:00:13Z with verified05:55 pause, active tasks above.
 Completed task references:
 - ObjStm implementation9cf65f0f completed25ae926; HIGHa823de2d completed.
 - Reference intake092c6eeb completede79ef7b and nativepilot86c1a490 completed
@@ -90,7 +99,7 @@ Completed task references:
   matching-reference instrumentation if practical; no guessed adjustment.
 At pause enumerate/recover cancellation IDs from delegation records; task_cancel
 only, preserveWIP without paid checkpoint. Next verified enabled/bound event:
-2026-11-13T04:00:00.000Z resume; expected next pause05:55Z. New paid
+2026-11-13T05:55:00.000Z pause; next allowed resume10:00Z. New paid
 launches require UTC/schedule verification and hardstop in every brief.
 
 Stage-2 intake: 20 new pinned sources, 12 reference-ready / 289 pages /
