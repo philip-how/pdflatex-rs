@@ -5,7 +5,7 @@ next.  Keep it short; replace, don't append history.
 
 ## Active work and pricing boundary
 
-Actual UTC checked **2026-11-13T04:29:41Z**: paid window open.
+Actual UTC checked **2026-11-13T04:50:14Z**: paid window open.
 Before launching work, reused scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
 for ONE-TIME pause **2026-11-13T05:55:00.000Z**, verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, nextRunAt exactly05:55Z.
@@ -51,11 +51,15 @@ Stop/checkpoint by05:40Z, hardstop05:55Z. No production Rust edits in either
 research brief; source instrumentation is ORACLE-only. Candidate1eb8643 held.
 No paid/reference fallback in production and no code merged on resume.
 
-Active paid caption/page-box precision implementation (do not poll):
-node:delegated-task:command%3Amcp%3A7c89bc3f-f250-490a-9221-5929739aef74%3Adelegate-task%3Aae865247-e903-4e26-8f10-2c583e6607ff
-Launched2829210 after verified05:55 pause; aim05:10ready, stop05:40,
-hardstop05:55. Exact Cfloat pagebox boundary, generic object-real f64 kept.
-No heldligature source merge, no scopeapproval inferred. OnebatchedHIGH next.
+Caption precision taskae865247 COMPLETED7a6930c, ownfeature
+`t3/preserve-poppler-box-precision`, source/testheade7960bc. No active paid
+engineering child now. Productiondelta only import.rs: four Cfloat boundary
+casts beforebp2int, rawBBox/Matrix/doubles/genericrealwriter unchanged.
+Supplied full510/0/19, newfractionalpagebox and actualdump/load regressions.
+14515 actual25pages strictgate+target+everypassaux pass;14333p15targetfixed,
+wholecasep8 stillseparateheldligaturegap. Schema32 retained, no formatbuild.
+One focused batched SolHIGH next beforemerge; currentmain508/0/19 stays.
+No approval received for1acef17 known-font6-gap proposal; do not merge it.
 
 Current checkpoint: reviewed object-stream output25ae926 plus parent repair
 cdad5a5 (feature headf876eb1) MERGED below, schema32 unchanged. Source/test
