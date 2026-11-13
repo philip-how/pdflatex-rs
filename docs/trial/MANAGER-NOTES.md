@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T14:19:30Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T14:40:45Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,21 +17,26 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-Two activePAID tasks; completionwakesmanager,
-no polling. Monday00:55pause remainsverifiedenabled/bound/future.
-- FinalreviewedTJ58965b5 +current538/schema33 integration, launched4120f01,
-  25–35mincap/5mincheckpoint, onefullunion +3papers/Tufte ALLauxproof:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Abfee3015-ee7b-476a-aa02-8abebbdd2a18
-- Read-onlynativepilotof16NEWstage4readypapers, launched31a96af at14:15:32,
-  25–35mincap/3mincheckpoint, retained538/schema33binary, noTJcandidate:
-  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Aa6a992ca-832d-463a-b5b0-8fbcd04e475d
+Two activePAID source investigations; completionwakesmanager/nopolling.
+Monday00:55pause remainsverifiedenabled/bound/future. No active reviews.
+- Horizontal4glyph14140root/current540baseline, launchedf604c63 at14:37:51,
+  35–50mincap/5mincheckpoint; steeredwithnew13962TJkerncounterexample,
+  no same-rootclaim/newpaperacceptancecampaign:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3Ae0f61344-7602-4498-a653-8ff395afb0ee
+- Distinctvertical14162glyph/linkyroot, launchedce79306 at14:40:45,
+  35–50mincap/5mincheckpoint; actualcurrent540checkfirst, sourceproofbeforefix:
+  node:delegated-task:command%3Amcp%3A6c2c49ae-f899-4eac-a4b8-e48f26511989%3Adelegate-task%3A1405dc6f-0be4-4737-a3b0-2d317bdba14f
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
 
 ## Current merged engine / retained artifacts
 
-Trial1842d5e mergesverified82a9c91/testedsourcee45894c: schema33,
-full538passed0failed21ignored, Python70run/69pass/1skip. Reviewedletterspacing
+Trialf604c63 mergesverified2a17bb8/testedsourceb7a3036: schema33,
+full540passed0failed21ignored (538+2TJtests), priorPython70run/69pass/1skip.
+Parentverified412rawhashes/committedmanifest/binaryformat/allengine+testtree
+exacttotestedunion. 5papers168pages16passes strictgate+target+ALLaux pass
+(14032/14492/14514+bothTufte); 0errors. No additional source review/suite needed
+for exactmerge. Report tj-schema33-union-2026-11-13/REPORT-2026-11-13.md. Reviewedletterspacing
 andchar-infoidentity/VFlocalpropagation +reviewedlastnodetype preservedexact.
 Parentverified217rawartifacthashes/committedmanifest/finalbinary+format and
 stagedsource/test byteidentity; no extra suite/review needed for exactmerge.
@@ -40,8 +45,10 @@ Tuftehandout5p/book42p/1446830p ALLgate+target+9/9EVERYaux snapshotspass,
 77pages/0errors. Font6ignoredRED retained; no whole49/fullparityclaim.
 Strictcomparer e7ab953 unchanged500000/depth/allvalues; no gateweakening.
 Currentbinary(DONOToverwrite):
-/home/philip/.t3/worktrees/latex-rs/t3-2ccfddca/target/debug/lrs-vm
-SHA2565fc6f50623c83b6a7fe3966fbfd1eaa62373d6f179219f97daffb479797bedd4.
+/home/philip/.t3/worktrees/latex-rs/t3-4570e39a/target/debug/lrs-vm
+SHA5b9982ef420c0ee0c5b089c7605b5c88998bbdfa31f7b9aee4c9ff57af65d692.
+Retained538pilotbinary t3-2ccfddca/target/debug/lrs-vm
+SHA5fc6f50623c83b6a7fe3966fbfd1eaa62373d6f179219f97daffb479797bedd4.
 Genuine33format:
 /home/philip/.cache/latex-rs-build-tmp/letterspacing-identity-fix-2026-11-13/pdflatex.lfmt
 11326404B SHAc68b939ef723ece33dff1c283a2596311de646b27d5e2f9ed03262892e7d2c96.
@@ -132,7 +139,7 @@ FONT6-MERGE-DECISION.md/FONT6-REFERENCE-DEBUG-2026-11-13.md preserve approval,
 normal-fontreview and measuredadjacentwords. Matchingreferenceinstrumentation
 COMPLETE, no rebuild/guessedconstant/blanketinvalidinput/physicalallocatorwaiver.
 
-## TJ grouping candidate — GO, final union pending
+## TJ grouping reviewed, verified and merged
 
 HIGH8e2d9745 GO58965b5 /home/philip/.cache/latex-rs-build-tmp/review-tj-58965b5/REVIEW.md:
 11unit+8focusedPDF+5freshcontrols pass, baselineRED/candidateGREEN reproduced;
@@ -145,10 +152,23 @@ whenresource/rawsizechanges. SeparateinternalFontId/sourceauto-ratiotracking,
 no octal32768/numeric/resource/compressionchange. Newlivefixture REDbaseline
 [(ABCDEF)]TJ vsref/new[(AB)]TJ[(CD)]TJ[(EF)]TJ.
 Actual14032/14492/14514 allgate+target+10/10ALLaux,121pages/0errors. Candidate
-NOTcurrentmain33; hasreviewGO; needsverifiedunion/fullsuite/coherentproof.
+NOTcurrentmain33; hasreviewGO andverified540union mergedf604c63, proofabove.
 Report PDF-TJ-ARRAY-GROUPING-FIX-2026-11-13.md; rawcorpus-stage3-tj-recheck-
 2026-11-13/291selfexcludedfiles SHA f01754a7da90ab6a94791eec6c8111cc81621e66ff2f06a33ae2eb98a711db93.
 No full49/65/100claim, no font6waiverchange.
+
+## Stage4 native pilot complete (on retained538, beforeTJmerge)
+
+Pilot a6a992ca COMPLETE2ce7648, mergedce79306. Parentverified718rawhashes
+manifest5373073cbf4948029d9241a2a0af47b99d3a5d2526c838fbe027a4613e59f655,
+all5committedartifactsrelative-to-manifest-directoryverify.
+Actual14/16FULLgate+target+EVERYauxPASS,16validPDF/0errors/45of45auxpasses
+exact,352pages/45passes. Newresidual13962p2x -0.010910bp, ref(ab)-28(out)
+vsold538(ab)-27(ou)-1(t), precedingto -333vs-334. Activehorizontalengineer
+receivedevidenceonly; mustcurrent540baselinefirst. Distinct14162 firsttarget
+p17byte1923/y -0.375bp+dest/linkoffsets, aux2/2pass, verticalengineerabove.
+Report CORPUS-STAGE4-NATIVE-PILOT-2026-11-13.md/rawcorpus-stage4-native-pilot-
+2026-11-13/. This isNEW16batch14passes, NOTfull65acceptance.
 
 ## Corpus / remaining direction
 
