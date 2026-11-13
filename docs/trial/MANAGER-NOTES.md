@@ -5,7 +5,7 @@ trial reports and git, not a new engineering plan.
 
 ## Pricing boundary and active tasks
 
-UTC checked 2026-11-13T12:06:12Z: Friday paid window OPEN. One-time pause
+UTC checked 2026-11-13T12:20:12Z: Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Friday10 runs through weekend.
@@ -19,12 +19,12 @@ Weekday chain pause00:55->resume04->pause05:55->resume10->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 jobs explicitly allowed during paid pauses, scarce quota/no automatic fallback.
 
-One active PAID engineer and one scoped SolHIGH review; completion wakes manager, do not poll:
-- Focused SolHIGH review of exactletterspacing4d077df/tested712a243 vsruntime
-  4f6b3cd (staticparentsmergecontainscurrentreviewedrepairs). Check syntheticVF,
-  freshTFM/rounding/tagmutation/intentionalcharinfoaliases/persistence; no
-  broadreaudit/fullsuite/Tuftererun. Candidate unmerged.
-  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A4176fbd1-8bc9-4cbd-97c7-1c0a4d9d2c15
+Two active PAID engineers; completion wakes manager, do not poll:
+- Letterspacing P2corrections: persistentcharacter-infoidentity acrossauto
+  expandedaliases/dump-load +sourcevf_expand_local_fonts propagation for
+  alreadyvirtualletterspacedfont. Launched d189909 at12:20:12,55–80mincap,
+  mergesmanagerartifactbasec3709bf; schema bumpifpersistentlayoutchanges.
+  node:delegated-task:command%3Amcp%3Aa574e436-a650-4e4f-84ac-ec7f7919451f%3Adelegate-task%3A99f4f4a6-6a79-49d0-b034-e1bdfefc3134
 - Investigate/minimize and repair onlyifsourceproved PDF-identical14468
   savedpage-reference mismatch; launched7533fb0 at11:56:27,35–50mincap,
   noassumedwrite/pagebuilderroot, onlyactual14468 replayaftergenuinefix:
@@ -64,11 +64,23 @@ fourp25xorigins -0.010925bp/rasterexact. Allstrictchecksretained; no source
 rootclaimyet. Report STAGE3-RESIDUAL-RECHECK-2026-11-13.md. Nextengineerabove
 isolates14468; no whole49/currentfullcorpuspassclaim.
 
+Letterspacing HIGH4176fbd1 COMPLETED NO-GO4d077df for2ordinaryP2s:
+1 tagcodebase/ex mutation doesn'tpropagate throughsource-sharedchar_base
+  afterdump/load; actualffiwidth differs (ex8.50003 vsref9.06671pt).
+2 declaringautoexpansiononsyntheticletterspacedfont doesn'tpropagateparams
+  toexistingVFlocals; normal52ptparagraphdiesmissingcmr10-14 vsoraclePDF.
+Report/repros /var/tmp/lrs-review-4d077df/REVIEW.md alias-load.py/minimize.py.
+ManagerfixedSMALLartifactfinding:selfverified62probesandremovedonlymissing
+./texput.logmanifestentry, appendedreviewstatus, pushed c3709bf on
+origin/t3/letterspacing-review-base (completedreviewcheckoutt3-4c729ba3).
+NO sourcechangeinthatpackagingcommit. NewP2sNOTcoveredbyfont6userdeferral;
+featureUNMERGEDuntilbothfixed/rechecked. Targetedrecheckonlycoherentfixdelta.
+
 Letterspacing engineer3113bf60 COMPLETE4d077dfc46abcbda010ca32609e46b1bef75ca72
 origin/t3/tufte-letterspacing-tagcode, newtestedcode712a243; supplied529/0/21.
 Freshgenuine32format11326232B SHAed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc;
 old32loadstillworks/namesabsent. Both officialTuftecases now strictgate+target+
-EVERYpassaux6/6: handout5pages/book42pages,0errors; awaitindependentreview.
+EVERYpassaux6/6: handout5pages/book42pages,0errors; reviewNO-GOabove, correctionsactive.
 RuntimeVFpointsoriginalbase, freshTFMparams/widths, optionalnolig, tagcode
 persistentCharInfo mutation; noextraPDFface. NewPRIMITIVES513implemented/
 41missing. Report letterspacing-2026-11-13/LETTERSPACING-2026-11-13.md.
