@@ -9227,6 +9227,29 @@ fn pdf_type1_subset_math_fonts_match_pdftex_programs() {
 }
 
 #[test]
+fn pazo_math_cr_private_dictionaries_match_pdftex() {
+    // The PazoMath programs write CR-separated eexec dictionaries and a
+    // prefixed `/CharStrings` header.  writet1.c reads both through the same
+    // t1_getline normalisation; the subset programs must match the oracle.
+    let run = run_clean("m312-font-math-pazo", "m312-font-math-pazo");
+    verify_against_oracle(&run);
+    verify_fonts(&run);
+    let facts = font_object_facts(&run);
+    let oracle = oracle_font_object_facts("m312-font-math-pazo");
+    assert_eq!(
+        program_profile(&facts),
+        program_profile(&oracle),
+        "PazoMath subset programs differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(
+        descriptor_profile(&facts),
+        descriptor_profile(&oracle),
+        "PazoMath descriptors/CharSet differ from pinned pdfTeX:\n{facts}\noracle:\n{oracle}"
+    );
+    assert_eq!(fact_lines(&facts, "program ").len(), 3, "{facts}");
+}
+
+#[test]
 fn pdf_virtual_font_local_area_and_fontless_packets_match_pdftex() {
     // Nonempty local-font area (ignored by vf_def_font), and a rule-only
     // VF without font definitions, including empty and absent packets.
