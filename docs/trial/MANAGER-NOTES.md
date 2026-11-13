@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked2026-11-13T20:34:04Z, Friday paid window OPEN. One-time pause
+UTC checked2026-11-13T20:58:09Z, Friday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be is verifiedenabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z(Monday). Never paidOpenCodeGoDeepSeek
@@ -17,22 +17,37 @@ Weekdaychain00:55pause->04resume->05:55pause->10resume->nextweekday00:55;
 Friday10 nextMonday00:55. Small bounded opencode/deepseek-v4.1-flash-free
 explicitlyallowed duringpaidpauses; scarcequota/noautomaticfallback.
 
-One active DeepSeek bibliography source engineer; completion wakes/no polling.
-No reviews. Stage6diagnosiscomplete/sourceclaimscarefullyboundedbelow.
+One active SolHIGH bibliography-fix review; completion wakes/no polling.
+No activeengineers. Sourcecandidateec21336UNMERGEDpendingGO.
 Raster implementation reviewed GO and mergedb88bcaf, docsfix761941d.
 Reviewed hpack union merged; three-class diagnosis complete/merged6c81eb9.
 Monday00:55pause remainsverifiedenabled/bound/future.
-- 05280source-rootbibliographybreak,45–60min/5mincheckpoint, instrumentsactual
-  gluenode/try_breakacceptance/legality/width/threshold beforegenericWEBfix.
-  Absencefromtracingparagraphs NOTproofgluenodedisappeared; Chenspacedriftis
-  chosenlineOUTCOME, locateactualfirstwrongalgorithmicscalar. NOmicrotype.
-  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Ab9eb17ed-b9cb-4b17-a313-02464adb3a76
+- FocusedHIGH ec21336 vs459ee90,15–25min/3mincheckpoint, WEBthirdnormal-kern
+  legalgluebreakclause/explicitkernseparatepath/autobreaking/controloracle;
+  focusedunit+2ignoredrealformat tests/inspectsupplied549suite+onepaperproof.
+  node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3A0af702c6-3247-4a4e-811d-80003ebfce55
   HARDSTOPMonday00:55 inbrief; enabled/bound/nextRunAt reverifiedthisturn.
-  Ifprovedpermanentredgreen+onefullsuite+actual20p2passALLaux/strictgate.
-  Otherwiseboundeddiagnosis/no guessedfix. No retainedbinary/formatoverwrite.
+  No broadrepeat/corpuswaiver or retainedbinary/formatoverwrite.
   Gate14505REMAINSRED/no scopeexceptionauthorized. Font6waiverONLYfont6.
 DeepSeekimplements/routinechecks; SolHIGHonecoherentreview/recheck; manager
 fixessmallfindings. FailedreviewisNOTGO. No merge withoutverifiedresult.
+
+05280engineerb9eb17ed COMPLETEec21336bc52c163ce1ed4f9271e8325dcc689249,
+tested520826cf4a3eb9a7ce492254ced3c2ae426aef4e, origin/t3/generic-bibliography-linebreak.
+Measuredroot: T1closingquoteligaturefollowedNORMALkern64155sp subtype0, then
+glue. Oldlegal=false/no try_break inEITHERpass. WEB25602–25609 thirdclause
+type(prev)=kern &&subtype!=explicit omitted. Genericglue_break_legal addsit,
+first2clauses/explicitkernownpath/autobreakingunchanged. Fixedsameglue b0 under
+pretolerance100/reftrace@via@@0b0p0d100. No width/tolerance/metric/writerfix.
+Unit+newformatgated2ignoredrealoracle/neighbour, supplied549/0/23 (548+1unit,
+2additionalignored), separateignoredrun2/2passed. Schema33/formatunchanged.
+ActualONE05280fresh20p2passes gate+target+22suffixflags/4presentauxfilepairs
+exact,0errors/tools, finalPDF3f555a91f1876b1f5937e4ce24c209dee124c895717d053543d559cb80dba781.
+Fixedbinary ~/.cache/latex-rs-build-tmp/bibline-05280-target/debug/lrs-vm
+SHAcaf5fe6ebd66891fe0de71a672398229078f3b416b451bcdab121162cf1146a9.
+Report BIBLIOGRAPHY-LINEBREAK-05280-2026-11-13.md, rawbibliography-linebreak-
+05280-2026-11-13/36selfexcludedmanifestb7fe6d21e30b8fa765d38b1cf53273d39cae1b65be326b4a27de2a6364642a49.
+Parentverified36raw+6committedhashes, no sourceGO yet. UNMERGEDpendingHIGH.
 
 Nestedtask75d0e99b COMPLETE96d978c docs/reprosONLY merged604411d; engine/
 harness/format/schema unchanged. Parentverified386rawhashes+7reportlocalhashes.
