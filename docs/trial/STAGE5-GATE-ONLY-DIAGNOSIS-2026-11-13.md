@@ -8,7 +8,8 @@ source, golden or normalizer file was changed. No Rust build, reference
 rebuild, format rebuild or full paper/corpus rerun was performed. No PR, main,
 trial or sibling push. No acceptance claim.
 
-Actual UTC at start: `2026-11-13T15:53:57Z` (Friday, paid window open). Next
+Actual UTC at start: `2026-11-13T15:53:57Z`; report closed at
+`2026-11-13T16:16:40Z` (elapsed 22m43s, Friday, paid window open). Next
 one-time paid pause in MANAGER-NOTES: `2026-11-16T00:55:00.000Z`, task
 `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`, bound
 `c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47`. This work is far before that HARDSTOP
