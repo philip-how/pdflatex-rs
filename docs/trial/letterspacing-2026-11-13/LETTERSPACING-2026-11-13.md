@@ -150,6 +150,19 @@ zero engine error lines; `byte_equal=false` (first difference at byte 10)
 because the PDF files are not byte-identical even though visuals/targets/aux
 match. This is not a corpus-wide or byte-equality claim.
 
+## Artifacts
+
+- Final feature/test code: `712a243` (docs commits follow; no source change).
+  Pushed ref `t3/tufte-letterspacing-tagcode`; no PR or review launched.
+- Engine: `/home/philip/.t3/worktrees/latex-rs/t3-14e186a6/target/debug/lrs-vm`,
+  63,578,264 bytes, SHA256
+  `35c505e5fb530277c9573ea3f683db5f23429c43dee066760e7f3f4a548f6e31`.
+- Fresh genuine format: 11,326,232 bytes, SHA256
+  `ed02ff8361cf5326418ee58df20fc6fa35bd9668e0a9e009c8ef31b0c04c28cc`,
+  header `LRSFMT01` + schema **32** (no layout change).
+- `lrs-vm --list-primitives` reports both new names; regenerated
+  `PRIMITIVES.md` counts 513 of the 554 pinned names implemented, 41 missing.
+
 ## Remaining boundaries
 
 - No `knbs*`/`stbs*`/`shbs*`/`knbc*`/`knac*`, no full microtype tracking.
