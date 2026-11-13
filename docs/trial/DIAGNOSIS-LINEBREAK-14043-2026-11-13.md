@@ -59,10 +59,17 @@ aliases, reset and VF expansion paths are untouched.
   format (first pass has `for @ via @@1 b=88`; no hyphenating pass; exact
   reference line set).  It was red at that assertion on the baseline.
 - Minimized PDF: candidate page content stream decompresses **byte-identical**
-  to the pinned pdfLaTeX reference (856 bytes), same 1 page/A4 media box,
-  same font resources, `main.aux` SHA-256 `181551fc...` equal; only
-  compression/object-container bytes differ.  Overfull box `1.02324pt` is
-  identical.
+  to the pinned pdfLaTeX reference (856 bytes); public `compare_pdfs` reports
+  gate/target/visual/structure pass, 302/302 glyphs, 144 dpi raster exact
+  with 0 changed pixels, no font divergence, same 1 page/A4 media box;
+  `main.aux` SHA-256 `181551fc...` equal; only compression/object-container
+  bytes differ.  Overfull box `1.02324pt` is identical.
+- Final release engine built from this head:
+  `/home/philip/.cache/latex-rs-build-tmp/linebreak-14043-target/release/lrs-vm`
+  SHA-256 `eeb56c902d70cfd392d1330ab8fb35a7ec6871ac9201031a93dc04f6569f9644`;
+  it reproduces `b=88`, the byte-identical minimized content stream and the
+  actual 14043 gate/target/aux pass.  The retained baseline
+  `pdf-infodict-target/release/lrs-vm` and schema-32 format are untouched.
 - Actual `arxiv-2611.14043` prepared source on the retained format, all three
   passes with the same external `.bbl` schedule: gate, target and every-pass
   auxiliary **all pass** (5/5 pages, 144 dpi, zero raster difference).
