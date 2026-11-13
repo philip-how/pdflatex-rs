@@ -84,9 +84,12 @@ aliases, reset and VF expansion paths are untouched.
   content streams are byte-identical for base, plain `\char16`, `\lpcode`
   266, `\rpcode` 100 and `expansion=false` (860/859/856/780-byte controls);
   every control's `main.aux` equals `181551fc...`.
-- Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: **508 passed, 0 failed,
+- A focused unit test builds a font with quad 1000sp, `lp16=133`,
+  `ef16=1000`, and checks that `EdgeChar::LigatureInterior` yields
+  `(-133, +133)` margin variation while a plain char yields `(0, 0)`.
+- Full `cargo test -j1 -p lrs-vm -p lrs-kpse`: **509 passed, 0 failed,
   20 ignored**, including the format reload gate.  Log:
-  `/home/philip/.cache/latex-rs-build-tmp/diag-14043/full-fixed.log`.
+  `/home/philip/.cache/latex-rs-build-tmp/diag-14043/full-fixed2.log`.
 - Not run: benchmark, broad corpus, 14515/14517, sibling features.  Raw
   evidence stays under
   `/home/philip/.cache/latex-rs-build-tmp/diag-14043/` outside git.

@@ -4135,6 +4135,65 @@ mod tests {
     use crate::nodes::Whatsit;
 
     #[test]
+    fn margin_kern_variation_observes_ligature_interior_pointer() {
+        use crate::fonts::{CharInfo, FontInfo, ParsedFont};
+
+        // One TFM-like font with quad 1000sp and a bound lp16/ef16 table.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let mut info = FontInfo::null();
+        info.name = "margin-probe".to_string();
+        info.id_text = "margin-probe".to_string();
+        info.widths = vec![0, 100];
+        info.heights = vec![0, 10];
+        info.depths = vec![0, 20];
+        info.italics = vec![0];
+        info.char_info = vec![CharInfo::default(); 256];
+        info.char_info[16] = CharInfo {
+            width_index: 1,
+            height_index: 1,
+            depth_index: 1,
+            italic_index: 0,
+            tag: 0,
+            remainder: 0,
+        };
+        info.bc = 16;
+        info.ec = 16;
+        let base = vm.install_parsed_font(ParsedFont {
+            info,
+            params: vec![0; 7],
+        });
+        // `font_param(id, 6)` is quad (0-based table slot 5).
+        vm.set_font_param(base.0 as usize, 5, 1000);
+        vm.font_codes.set_lp(base, 16, 133);
+        vm.font_codes.set_ef(base, 16, 1000);
+        vm.font_expand.entry(base).auto_expand = true;
+        vm.set_expand_params(base, true, 20, 20, 20, 0);
+
+        let temp_head = vm.nodes.alloc(Node::Char {
+            font: base,
+            character: 16,
+        });
+        let mut breaker = LineBreaker::new(&mut vm, temp_head, 0, 0);
+
+        // `char_pw` records the interior lig_char word for a ligature edge.
+        // `left_pw` on that pointer is zero in the source, so the base
+        // protrusion becomes shrink capacity (and negative stretch).
+        breaker.last_leftmost_char = Some(EdgeChar::LigatureInterior {
+            font: base,
+            character: 16,
+        });
+        assert_eq!(breaker.margin_kern_variations(), (-133, 133));
+
+        // A genuine char node gives left_pw(#) = left_pw(cp), hence no
+        // variation at all.
+        breaker.last_leftmost_char = Some(EdgeChar::Char {
+            font: base,
+            character: 16,
+        });
+        assert_eq!(breaker.margin_kern_variations(), (0, 0));
+    }
+
+    #[test]
     fn copied_language_whatsits_do_not_change_cached_clang() {
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         vm.eqtb.set_int_par(LANGUAGE_CODE, 1);
