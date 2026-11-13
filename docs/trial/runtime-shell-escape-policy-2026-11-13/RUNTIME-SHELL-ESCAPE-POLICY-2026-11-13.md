@@ -114,7 +114,18 @@ started source-only, with no final-aux seed.
 Actual counts: **2 selected / 2 engine starts / 2 passes attempted / 4 not
 run; 0 gate passes, 0 target passes, 0 auxiliary matches measured, 0 valid
 PDFs, 0 byte-equal PDFs; 2 candidate errors; 40 log error lines.**  Locked
-reference pages remain **47**; candidate pages emitted **0**.
+reference pages remain **47**; candidate pages emitted **0**.  The raw
+`results.json` field `passes_emitted` is the inherited schedule-slot
+aggregate for executed cases (2 x 3 = 6), not attempted passes; the actual
+attempted count is `passes_attempted = 2`.
+
+Locked external bytes were re-verified but no external tool ran and pass 2 was
+not reached: `sample-handout.bbl` 814 B
+`ba775432f2cc611e8f5dec655beb11626b3ca8fc171a5f4ac3635d60fe57c490`;
+`sample-book.bbl` 1,341 B
+`a40e0ed8f906b10e871ec32fd5f981ca5765c03c5018fdec41efc77ec1bd5c99`;
+`sample-book.ind` 8,820 B
+`b40cc2774f8706460efec5b02e4107d44e7bd55278bb82621d981c08d2458457`.
 
 The disabled policy is genuinely exercised: both pass-1 logs contain
 `Package shellesc Warning: Shell escape disabled` and ifplatform's disabled
