@@ -4,12 +4,80 @@ import tempfile
 import unittest
 import zlib
 
+from functools import lru_cache
+
 import pikepdf
 import pymupdf as fitz
-from PIL import Image
+from PIL import Image, ImageChops
 
 from texbench.compare import (canonical_content, compare_pdfs, first_byte_difference,
-                              raster_diff)
+                              inspect_page, raster_diff, render)
+
+
+# A small deterministic page with three large /Indexed RGB images.  The 2nd is
+# native-sized enough that MuPDF's per-document image cache is exercised: a
+# semantic inspection of the same document handle changes its later raster.
+STATE_IMAGES = [
+    ((8802, 5365), (54.425, 544.698), 0.2723),
+    ((12653, 10440), (352.118, 544.894), 0.01634),
+    ((12980, 3801), (315.213, 406.66), 0.01877),
+]
+STATE_SCALES = (0.5, 0.75, 0.5)
+
+
+def state_palette() -> bytes:
+    return bytes(v for i in range(61)
+                 for v in ((i * 4) % 256, (i * 7 + 3) % 256, (i * 11 + 5) % 256))
+
+
+def state_image(w: int, h: int, mutate: bool) -> bytes:
+    row = bytes((x * 37 + (x // 7) * 11) % 61 for x in range(w))
+    data = bytearray(row * h)
+    if mutate:
+        band = bytes([60]) * w
+        for y in range(h // 3, h // 3 + max(64, h // 8)):
+            data[y * w:(y + 1) * w] = band
+    return bytes(data)
+
+
+@lru_cache(maxsize=None)
+def state_image_cached(w: int, h: int, mutate: bool) -> bytes:
+    return state_image(w, h, mutate)
+
+
+def state_pdf(root: Path, name: str, *, level: int = 9, mutate: bool = False) -> Path:
+    """Deterministic self-contained fixture for inspection/render cache state."""
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(612, 792))
+    pal = state_palette()
+    pal_stream = pdf.make_stream(zlib.compress(pal, 9))
+    pal_stream.Filter = pikepdf.Name.FlateDecode
+    content = b"0 g 0 G\n"
+    xobjects = {}
+    for index, (((w0, h0), (tx, ty), scale), factor) in enumerate(
+            zip(STATE_IMAGES, STATE_SCALES)):
+        w, h = max(8, round(w0 * factor)), max(8, round(h0 * factor))
+        stream = pdf.make_stream(zlib.compress(
+            state_image_cached(w, h, mutate and index == 1), level))
+        stream.Type = pikepdf.Name.XObject
+        stream.Subtype = pikepdf.Name.Image
+        stream.Width = w
+        stream.Height = h
+        stream.ColorSpace = pikepdf.Array([pikepdf.Name.Indexed,
+                                           pikepdf.Name.DeviceRGB, 60, pal_stream])
+        stream.BitsPerComponent = 8
+        stream.Filter = pikepdf.Name.FlateDecode
+        xobjects[f"/Im{index + 2}"] = stream
+        content += (f"1 0 0 1 {tx} {ty} cm\nq\n{scale} 0 0 {scale} 0 0 cm\nq\n"
+                    f"{w} 0 0 {h} 0 0 cm\n/Im{index + 2} Do\nQ\nQ\n"
+                    f"0 g 0 G\n1 0 0 1 {-tx} {-ty} cm\n").encode()
+    page.Contents = pdf.make_stream(content)
+    page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(xobjects))
+    path = root / name
+    pdf.save(path, compress_streams=True,
+             object_stream_mode=pikepdf.ObjectStreamMode.disable)
+    pdf.close()
+    return path
 
 
 class ComparisonTests(unittest.TestCase):
@@ -206,6 +274,52 @@ class ComparisonTests(unittest.TestCase):
         self.assertTrue(result["gate_passed"])
         self.assertTrue(result["target_passed"])
         self.assertTrue(result["visual_exact"])
+
+    def test_raster_is_independent_of_inspection_cache_and_order(self):
+        a = state_pdf(self.root, "state-a.pdf", level=6)
+        b = state_pdf(self.root, "state-b.pdf", level=9)
+        # Baseline false failure: inspecting this document's own handle changes
+        # the next render of the same bytes (the 14425 mechanism).
+        with fitz.open(a) as doc:
+            before = render(doc[0], 144)
+            inspect_page(doc, doc[0])
+            after = render(doc[0], 144)
+        changed = ImageChops.difference(before, after).convert("L")
+        self.assertIsNotNone(changed.getbbox())
+        self.assertGreater(changed.point(lambda x: 255 if x else 0).histogram()[255], 0)
+
+        # Fixed comparer: fresh uninspected render handles, so self, packaging,
+        # reference/candidate swap and repeated comparisons stay pixel-exact,
+        # even with a separately inspected document handle still open.
+        for reference, candidate in ((a, a), (a, b), (b, a), (a, b)):
+            with fitz.open(a) as polluted:
+                polluted[0].get_image_info(hashes=True)
+                result = self.compare(reference, candidate)
+            self.assertTrue(result["gate_passed"])
+            self.assertTrue(result["target_passed"])
+            self.assertTrue(result["visual_exact"])
+            self.assertTrue(result["pages"][0]["raster"]["exact"])
+            self.assertEqual(result["pages"][0]["raster"]["changed_pixels"], 0)
+
+    def test_raster_isolation_keeps_real_image_changes_failing(self):
+        base = state_pdf(self.root, "state-base.pdf")
+        changed = state_pdf(self.root, "state-changed.pdf", mutate=True)
+        result = self.compare(base, changed)
+        self.assertFalse(result["gate_passed"])
+        self.assertFalse(result["pages"][0]["raster"]["exact"])
+        self.assertGreater(result["pages"][0]["raster"]["changed_pixels"], 0)
+        self.assertGreater(result["pages"][0]["counts"].get("images", 0), 0)
+
+        # A non-pixel image property must still fail the semantic envelope.
+        property_path = self.root / "state-interpolate.pdf"
+        with pikepdf.open(base) as pdf:
+            for _, image in pdf.pages[0].Resources.XObject.items():
+                image.Interpolate = True
+                break
+            pdf.save(property_path, compress_streams=True)
+        property_result = self.compare(base, property_path)
+        self.assertFalse(property_result["gate_passed"])
+        self.assertGreater(sum(property_result["pages"][0]["counts"].values()), 0)
 
     def test_serialization_only_difference_passes_gate_and_target(self):
         a = self.pdf("a.pdf")

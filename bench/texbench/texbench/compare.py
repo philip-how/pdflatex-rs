@@ -428,7 +428,15 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
         "first_different_byte": first_byte_difference(a_bytes, b_bytes),
         "issues": [], "pages": [], "target_pages": [],
     }
-    with fitz.open(reference) as a, fitz.open(candidate) as b:
+    # MuPDF caches page/image decode state in the document handle.  Semantic
+    # inspection (notably get_image_info(hashes=True), which decodes images for
+    # digests) can therefore change a later get_pixmap on that same handle:
+    # reproducible as a 16,420-pixel false raster difference on arxiv-2611.14425
+    # page 4, independent of PDF bytes.  Keep the inspection handles untouched
+    # for rendering: these dedicated handles are opened fresh per comparison and
+    # are never passed to inspect_page, glyphs(), page_content() or Envelope.
+    with (fitz.open(reference) as a, fitz.open(candidate) as b,
+          fitz.open(reference) as render_a, fitz.open(candidate) as render_b):
         for name, doc in (("reference", a), ("candidate", b)):
             if not doc.is_pdf or doc.needs_pass or doc.is_repaired or not len(doc):
                 raise ValueError(f"{name}: invalid, encrypted, repaired, or empty PDF")
@@ -454,10 +462,10 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
             number = index + 1
             directory = output / f"page-{number:04d}"
             if index >= min(len(a), len(b)):
-                page = a[index] if index < len(a) else b[index]
                 directory.mkdir(parents=True, exist_ok=True)
                 side = "reference" if index < len(a) else "candidate"
-                render(page, GATE_DPI).save(directory / f"{side}.png")
+                render((render_a if side == "reference" else render_b)[index], GATE_DPI).save(
+                    directory / f"{side}.png")
                 result["pages"].append({"page": number, "missing_from": "candidate" if side == "reference" else "reference"})
                 result["target_pages"].append({"page": number, "identical": False, "missing_from": "candidate" if side == "reference" else "reference"})
                 continue
@@ -493,7 +501,7 @@ def compare_pdfs(reference: Path, candidate: Path, output: Path, *, dpi: int = G
             if not target_identical:
                 target_page["first_different_byte"] = first_byte_difference(reference_content, candidate_content)
             result["target_pages"].append(target_page)
-            raster = raster_diff(ap, bp, GATE_DPI, directory)
+            raster = raster_diff(render_a[index], render_b[index], GATE_DPI, directory)
             if not raster["exact"]:
                 counts["raster"] += 1
             if counts:
