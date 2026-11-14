@@ -1,0 +1,16 @@
+\catcode`\{=1 \catcode`\}=2
+\pdfoutput=1
+\hsize=100pt \vsize=100pt \parindent=0pt
+\message{PHASE0-MARK-START}
+\setbox0=\hbox{\hskip10pt plus2pt minus1pt}
+\message{PHASE0-MARK-BOX}
+\setbox1=\copy0
+\message{PHASE0-MARK-COPY}
+\setbox0=\hbox{}
+\message{PHASE0-MARK-FREE}
+\setbox1=\hbox{\kern5pt}
+\message{PHASE0-MARK-KERN}
+\pdfdest name{d} xyz\relax
+\message{PHASE0-MARK-DEST}
+\shipout\box1
+\end

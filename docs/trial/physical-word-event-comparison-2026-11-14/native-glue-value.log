@@ -1,0 +1,18 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0x4d743d: file crates/lrs-vm/src/nodes.rs, line 1458.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+(./t.tex
+Breakpoint 1, lrs_vm::nodes::NodeArena::alloc (self=0x7fffffff03d0, node=...) at crates/lrs-vm/src/nodes.rs:1458
+1458	            let id = NodeId(self.slots.len() as u32);
+HIT
+No locals.
+$1 = lrs_vm::nodes::Node::Glue{spec: lrs_vm::eqtb::GlueSpec {width: 655360, stretch: 131072, shrink: 65536, stretch_order: 0, shrink_order: 0, shared_zero: false}, subtype: 0, leader: core::option::Option<lrs_vm::ids::NodeId>::None}
+#0  lrs_vm::nodes::NodeArena::alloc (self=0x7fffffff03d0, node=...) at crates/lrs-vm/src/nodes.rs:1458
+#1  0x00005555559f03b5 in lrs_vm::Vm::append_glue (self=0x7ffffffeb7a0) at crates/lrs-vm/src/nodes.rs:2238
+#2  0x00005555559873c5 in lrs_vm::Vm::dispatch (self=0x7ffffffeb7a0) at crates/lrs-vm/src/dispatch.rs:207
+#3  0x0000555555985beb in lrs_vm::Vm::main_control (self=0x7ffffffeb7a0) at crates/lrs-vm/src/dispatch.rs:38

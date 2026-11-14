@@ -1,0 +1,25 @@
+Breakpoint 1 at 0x84f14: file pdftex0.c, line 2007.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (INITEX)
+ restricted \write18 enabled.
+(./t.tex PHASE0-MARK-STARTRGET s=4 p=1016 from=znewspec
+RGET s=4 p=1012 from=znewglue
+RGET s=9 p=1003 from=zhpack
+ PHASE0-MARK-BOXRGET s=9 p=994 from=zcopynodelist
+RGET s=4 p=990 from=zcopynodelist
+ PHASE0-MARK-COPYRGET s=9 p=981 from=zhpack
+ PHASE0-MARK-FREERGET s=4 p=977 from=znewkern
+RGET s=9 p=968 from=zhpack
+
+PHASE0-MARK-KERNRGET s=7 p=961 from=znewwhatsit w1=0 w2=0 w3=0 w5=1 w6=13
+ PHASE0-MARK-DEST [0]RGET s=9 p=952 from=newnullbox
+RGET s=4 p=948 from=znewglue
+RGET s=4 p=944 from=znewpenalty
+RGET s=4 p=940 from=znewspec
+RGET s=4 p=936 from=znewglue
+RGET s=9 p=927 from=zvpackage
+ [0] )
+Output written on t.pdf (2 pages, 1437 bytes).
+Transcript written on t.log.
+[Inferior 1 (process 858060) exited normally]
