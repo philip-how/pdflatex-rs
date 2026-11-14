@@ -1,0 +1,57 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/latex-format-boundary-target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 1 test
+test checkpoint::tests::latex_loaded_article_boundary_diagnostic ... loaded-format LaTeX article continuation diagnostic
+same_process_diagnostic=true
+independent_restart=false
+support_claim=none
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+format_bytes=11326570
+article.sha256=d00dcf33baa5a4886fff1bd028e36539071ceab583ea7df33b077905f0eab849
+article_bytes=250
+case=native dir=/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article/native stdout_bytes=1112 stderr_bytes=0
+case=native artifact=article.log bytes=2763 sha256=5f6e41ec1c84cc2f2cf8d662497fcc0026928dea0cb103b8303c4ccf8d375ceb
+case=native artifact=article.pdf bytes=26458 sha256=7609a1f8e4dc50948756e11d051368ceb43ce063601fc44933e60398b28ef17b
+case=native artifact=article.aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+case=diag-state dir=/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article/diag-state stdout_bytes=1112 stderr_bytes=68
+case=diag-state artifact=article.log bytes=2763 sha256=5f6e41ec1c84cc2f2cf8d662497fcc0026928dea0cb103b8303c4ccf8d375ceb
+case=diag-state artifact=article.pdf bytes=26458 sha256=7609a1f8e4dc50948756e11d051368ceb43ce063601fc44933e60398b28ef17b
+case=diag-state artifact=article.aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+case=diag-aux dir=/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article/diag-aux stdout_bytes=1112 stderr_bytes=68
+case=diag-aux artifact=article.log bytes=2763 sha256=5f6e41ec1c84cc2f2cf8d662497fcc0026928dea0cb103b8303c4ccf8d375ceb
+case=diag-aux artifact=article.pdf bytes=26458 sha256=7609a1f8e4dc50948756e11d051368ceb43ce063601fc44933e60398b28ef17b
+case=diag-aux artifact=article.aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+compare native=article.log diag-state=article.log equal=true
+compare native=article.pdf diag-state=article.pdf equal=true
+compare native=article.aux diag-state=article.aux equal=true
+compare native=article.log diag-aux=article.log equal=true
+compare native=article.pdf diag-aux=article.pdf equal=true
+compare native=article.aux diag-aux=article.aux equal=true
+evidence_root=/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 238 filtered out; finished in 4.03s
+
