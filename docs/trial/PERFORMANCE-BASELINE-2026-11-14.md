@@ -71,6 +71,9 @@ this baseline makes no cross-report regression/speedup claim.
   the immutable 108-case readiness snapshot, in fresh copies.  The locked
   three-pass schedule and gate evidence are unchanged in
   `docs/trial/CORPUS-CURRENT-108-READINESS-2026-11-13.md`.
+* The six-workload measurements ran 2026-11-14T02:02:15–02:02:45Z and the
+  real-case measurements 02:09:56–02:10:20Z, inside the manager-verified
+  Saturday window; no paid child process was launched.
 
 ## Six fixed workloads
 
@@ -169,9 +172,13 @@ explained by startup.
 `docs/trial/profiling-2026-11-11/tools/lrsprof.c` was reused unchanged: a
 500 µs `ITIMER_PROF` `LD_PRELOAD` sampler on the separate frame-pointer
 profile build.  Three fresh 55-page processes produced 657 stacks (220/218/219);
-each exited 0 with zero errors and a 154,022 B PDF.  Percentages are sample
-shares, not benchmark times; 15.2 % of leaves are unresolved
-`external` shared-library frames and the stack walk is biased on inlining.
+each exited 0 with zero errors and a 154,022 B PDF.  The absolute top timed
+case is the synthetic `macro-csname` control (540.5 ms); the single-profile
+budget was spent on the 55-page page-producing workload because it exercises
+the layout/PDF path this baseline is meant to rank.  This is one profile, not
+two.  Percentages are sample shares, not benchmark times; 15.2 % of leaves are
+unresolved `external` shared-library frames and the stack walk is biased on
+inlining.
 
 Inclusive shares in the long case:
 
