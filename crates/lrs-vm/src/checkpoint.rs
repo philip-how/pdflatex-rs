@@ -1976,6 +1976,7 @@ pub(crate) mod test_hook {
         Capture { capsule: PathBuf },
         CaptureEdit { capsule: PathBuf },
         CaptureLoaded { capsule: PathBuf },
+        CaptureLoadedEdit { capsule: PathBuf },
         /// Test-only validation probe: run the loaded capture validator at the
         /// marker but consume/write nothing, then continue in the same VM.
         ProbeLoaded,
@@ -2021,6 +2022,10 @@ pub(crate) mod test_hook {
         arm(trigger, source, Mode::CaptureLoaded { capsule });
     }
 
+    pub(crate) fn arm_capture_loaded_edit(trigger: CsId, source: PathBuf, capsule: PathBuf) {
+        arm(trigger, source, Mode::CaptureLoadedEdit { capsule });
+    }
+
     pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::ProbeLoaded);
     }
@@ -2064,6 +2069,14 @@ pub(crate) mod test_hook {
                     loaded::write_loaded_capsule(path, &capsule)
                         .map(|bytes| (bytes, boundary.to_string()))
                 }),
+            Mode::CaptureLoadedEdit { capsule: path } => {
+                loaded_edit::capture_loaded_edit(vm, &armed.source).and_then(
+                    |(capsule, boundary)| {
+                        loaded_edit::write_loaded_edit_capsule(path, &capsule)
+                            .map(|bytes| (bytes, boundary.to_string()))
+                    },
+                )
+            }
             Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
                 .map(|(_, boundary)| (0, boundary.to_string())),
             Mode::RejectContinue => {
@@ -2084,6 +2097,7 @@ pub(crate) mod test_hook {
                     Mode::Capture { .. }
                         | Mode::CaptureEdit { .. }
                         | Mode::CaptureLoaded { .. }
+                        | Mode::CaptureLoadedEdit { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -2104,6 +2118,7 @@ pub(crate) mod test_hook {
                     Mode::Capture { .. }
                         | Mode::CaptureEdit { .. }
                         | Mode::CaptureLoaded { .. }
+                        | Mode::CaptureLoadedEdit { .. }
                 ) {
                     std::process::exit(20);
                 }
@@ -2114,6 +2129,7 @@ pub(crate) mod test_hook {
 
 mod edit_aware;
 mod loaded;
+mod loaded_edit;
 
 #[cfg(test)]
 mod tests;

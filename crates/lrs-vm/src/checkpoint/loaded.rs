@@ -179,7 +179,7 @@ fn loaded_aux_register(state: &State) -> Option<i32> {
 /// digest is serialized in the V4 file history and checked on both capture
 /// (against the normal input seam's current translation) and resume (against
 /// the restored `FileData.lines`).
-fn lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
+pub(super) fn lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
     let mut data = Vec::new();
     data.extend_from_slice(&(lines.len() as u64).to_le_bytes());
     for line in lines {
@@ -819,7 +819,7 @@ fn check_owned_aux_receipts_agree(
 /// comparison only after the captured auxiliary path/prefix has been
 /// validated, and only while the original spelling still denotes that exact
 /// path.
-fn validate_raw_file_receipts(
+pub(super) fn validate_raw_file_receipts(
     receipts: &[crate::RawFileObservation],
     vm: &Vm,
     aux_path: &Path,
@@ -1252,7 +1252,7 @@ fn capture_aux(
     })
 }
 
-fn capture_loaded_runtime(
+pub(super) fn capture_loaded_runtime(
     vm: &mut Vm,
     source_path: &Path,
 ) -> Result<
@@ -1475,7 +1475,7 @@ fn check_loaded_header(capsule: &LoadedCheckpointCapsule) -> Result<(), Checkpoi
     Ok(())
 }
 
-fn check_fresh_loaded_vm(
+pub(super) fn check_fresh_loaded_vm(
     vm: &Vm,
     format: &LoadedFormatIdentity,
     interaction: u8,
@@ -1642,7 +1642,7 @@ fn validate_restored_file_history(
     Ok(())
 }
 
-fn validate_aux(
+pub(super) fn validate_aux(
     aux: &AuxStreamIdentity,
     out_dir: &Path,
     job_name: &str,
@@ -1730,7 +1730,7 @@ fn validate_aux(
     Ok(path)
 }
 
-fn restore_loaded_state(
+pub(super) fn restore_loaded_state(
     state: FormatState,
     boundary: &LoadedBoundaryReport,
     format: &LoadedFormatIdentity,
@@ -1780,7 +1780,7 @@ fn take_loaded_aux_append_failure() -> bool {
     FAIL_NEXT_LOADED_AUX_APPEND.with(|flag| flag.replace(false))
 }
 
-fn open_loaded_aux_append(path: &Path) -> std::io::Result<std::fs::File> {
+pub(super) fn open_loaded_aux_append(path: &Path) -> std::io::Result<std::fs::File> {
     #[cfg(test)]
     if take_loaded_aux_append_failure() {
         return Err(std::io::Error::new(
@@ -1791,7 +1791,7 @@ fn open_loaded_aux_append(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new().append(true).open(path)
 }
 
-fn rollback_loaded_resume(
+pub(super) fn rollback_loaded_resume(
     vm: &mut Vm,
     log_path: &Path,
     log_prefix: &[u8],

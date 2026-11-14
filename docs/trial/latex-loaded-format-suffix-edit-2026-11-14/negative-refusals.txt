@@ -1,0 +1,17 @@
+test checkpoint::tests::loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses ... REFUSAL-OK: ContinuationLookup with log/aux rollback
+REFUSAL-OK: TrackingDisabled resume
+REFUSAL-OK: TrackingDisabled capture
+test checkpoint::tests::loaded_edit_negatives_are_fail_closed_before_append ... REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: prefix cursor does not match
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: EnvironmentMismatch
+REFUSAL-OK: LogMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: UnsupportedVersion
+REFUSAL-OK: IncompatibleEngine
+REFUSAL-OK: RawFile
