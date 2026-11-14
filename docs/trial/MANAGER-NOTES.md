@@ -2226,3 +2226,21 @@ restrictions from missing Host/PDF/font runtime and effect ownership. No
 production guard relaxation, no matrix-to-general-support inference. Identify
 one concrete next safe implementation slice, preserving actual sources and
 all current checks. Existing simple first-pass positive remains control.
+
+One bounded DeepSeek package/multipass readiness research fromba82c1c:
+node:delegated-task:command%3Amcp%3A1eab951e-db46-441f-b9ba-e96192e71699%3Adelegate-task%3Ab7c11477-754c-41e7-9a98-87ffb3eb03ae
+Predeclare5fixturematrix: plainfirstpass control; geometry/amsmath/graphicx;
+hyperref; microtype+hyperref; genuineplainsecondpass with own native aux.
+Optionalonepinnedmemoir ifsetupcheap. Naturalfirstrealparagraph/pre-first
+shipout returnedmain boundary; exact actualV7 refusals and runtime/Host/DTO
+ownership classification, distinguish guard-onlyfromuncapturedstate. No
+guardrelaxation/capsuleforging/sourceacceptance/supportclaim. Existingaux
+postopenouttruncation limitation explicitlypreserved. One concrete nextsafe
+implementation slice required; avoid grandgenericeditor redesign. Diagnostic
+sourcepatch only/restore before docs-onlypush; no fullsuite108/timing/reference/
+formatbuild. Ifvalidationpass, freshprocessactualeditexactproof stillneeded.
+Budget25–40min/cap50/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T15:32:42Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk35GiB
+free, one own incremental0 target/jobs1/var/tmp, no cleanup. No other active
+engineer/review orpolling; completionwakes. Current573/0/53/schema33.
