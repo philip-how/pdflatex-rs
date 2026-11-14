@@ -1161,3 +1161,19 @@ input/eqtb/groups/layout/page/PDF/I/Ostate and dependency/invalidation boundary
 need audit; inlinebackup nowmaterializescorrectlyinFormatInputState but
 formatload STILLscrubslivejob anddelim_ptr runtime-only remains. No false
 claimofincrementaleditsupport or unsafeformatshim. Userquestionsdon'tpausework.
+
+Active paid checkpoint research spike (2026-11-14T03:55Z Saturdayallowed):
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A80906643-3218-4c03-9768-0077bf2a848d
+Base667c695/currentengine85b210d556/0/25/release6381f0/schema33a527format.
+25–35min/cap45; ONE narrow stableboundary contract, exhaustive State/Vm/Host
+continuation coverage/omissions andoutputtransaction/I/Oidentity requirements.
+Attempt ONE focusedtest-only actual continuation roundtrip if practical;
+in-placeState-only withpreservedruntime is LIMITED diagnostic, notfork/edit
+reuse. No formatloadscrub ascheckpoint, no serializedschema/publicAPI/production
+behavior change; wholeVM/PDF/I/O gaps explicit. If hooksetup5–10minblocked,
+return exact blocker+smallest nextimplementation/red-greenacceptance; no
+abstracttoyproof/fullsuite/108rerun/profile/buildsprawl. OptionalownCFGtest
+smallbuildCARGO_INCREMENTAL0/jobs1/TMPDIRvar/tmp. Source/format/oldartifacts
+immutable, no allocatorbug work. ActualUTC03:54:25 andMonday00:55pause
+enabled/bound/future verified BEFORElaunch; hardstop inbrief. Completion
+wakes/no polls, no subagents/reviews/PR/mainpush. Userquestionsdon'tpausework.
