@@ -365,19 +365,12 @@ impl Host {
         self.open_out_created_new.remove(&stream);
     }
 
-    /// Reopen the one auxiliary stream captured by the loaded-format
-    /// checkpoint.  The caller has already validated the exact captured bytes
-    /// and must never call this before that validation.
-    pub(crate) fn resume_open_out_append(
-        &mut self,
-        stream: u8,
-        name: &str,
-    ) -> std::io::Result<()> {
-        let file = std::fs::OpenOptions::new().append(true).open(name)?;
+    /// Publish the one auxiliary append handle after the loaded-format resume
+    /// has validated its canonical target and acquired every fallible handle.
+    pub(crate) fn install_resume_out_append(&mut self, stream: u8, name: &str, file: File) {
         self.open_out.insert(stream, BufWriter::new(file));
         self.open_out_paths.insert(stream, name.to_string());
         self.open_out_created_new.insert(stream, false);
-        Ok(())
     }
 
     pub fn flush_out(&mut self) {

@@ -9,25 +9,28 @@
 
 use super::*;
 use crate::cmd::VMODE;
-use crate::eqtb::{Level, Payload, PDF_OUTPUT_CODE, TOP_SKIP_CODE};
+use crate::eqtb::{Level, Payload, END_LINE_CHAR_CODE, PDF_OUTPUT_CODE, TOP_SKIP_CODE};
 use crate::nodes::PAGE_BOX_THERE;
 use crate::{InputName, LexState, NORMAL, READ_CLOSED, State, Vm};
 use serde::{Deserialize, Serialize};
-use std::io::{Seek, Write};
+use std::io::{BufWriter, Seek, Write};
 use std::path::{Path, PathBuf};
 
-pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT4";
-pub(crate) const LOADED_CAPSULE_VERSION: u32 = 4;
+pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT5";
+pub(crate) const LOADED_CAPSULE_VERSION: u32 = 5;
 pub(crate) const LOADED_PROFILE_NAME: &str =
     "loaded-format-stable-vmode-latex-article-oneaux";
-pub(crate) const LOADED_PROFILE_VERSION: u32 = 1;
+pub(crate) const LOADED_PROFILE_VERSION: u32 = 2;
+/// The `-r2` suffix marks the repaired source/history/auxiliary-acquisition
+/// contract (opened-spelling binding, per-record translated-line provenance,
+/// restored buffer association, and setup handles acquired before publish).
 pub(crate) const LOADED_ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v4-loaded-format-oneaux"
+    "/schema-33/checkpoint-v5-loaded-format-oneaux-r2"
 );
 
-const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR4";
+const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR5";
 const LOADED_FRAME_HEADER_LEN: usize = 8 + 8 + 32;
 
 /// The LaTeX main auxiliary write register.  Binding the open stream id to
@@ -43,6 +46,13 @@ pub(crate) struct FileIdentity {
     pub sha256: [u8; 32],
     /// The first record is the one main source.
     pub main: bool,
+    /// SHA-256 of the translated `FileData.lines` the interpreter actually
+    /// consumed, length-prefixed per line.  Capture requires the current disk
+    /// bytes to translate to exactly these lines; resume requires the
+    /// restored `FileData` lines to hash to this value.
+    pub lines_sha256: [u8; 32],
+    /// The retained `FileData.next` cursor at capture.
+    pub next: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +85,12 @@ pub(crate) struct LoadedBoundaryReport {
     pub input_limit: usize,
     pub input_token_len: usize,
     pub input_backed_up: bool,
+    /// 1-based current line number of the top file input.
+    pub input_line: i32,
+    /// The current line-buffer base cursor (`state.first`).
+    pub input_first: usize,
+    /// SHA-256 of the complete captured input buffer.
+    pub buffer_sha256: [u8; 32],
     pub file_next: usize,
     pub page_contents: u8,
     pub page_head: bool,
@@ -93,6 +109,7 @@ impl std::fmt::Display for LoadedBoundaryReport {
             f,
             "mode={} input_levels={} files={} active_file={} file_next={} \
              input_index={} start={} loc={} limit={} token_len={} backed_up={} \
+             input_line={} input_first={} buffer_sha256={} \
              page_contents={} page_head={} page_total={} total_pages={} \
              clang={} cond_depth={} save_depth={} group_level={} interaction={}",
             self.mode,
@@ -106,6 +123,9 @@ impl std::fmt::Display for LoadedBoundaryReport {
             self.input_limit,
             self.input_token_len,
             self.input_backed_up,
+            self.input_line,
+            self.input_first,
+            hex(&self.buffer_sha256),
             self.page_contents,
             self.page_head,
             self.page_total,
@@ -148,6 +168,79 @@ fn loaded_aux_register(state: &State) -> Option<i32> {
         Payload::IntReg(index) => Some(state.eqtb.int_regs.get(*index)),
         _ => None,
     }
+}
+
+/// Hash a translated line list with unambiguous per-line framing.  The
+/// digest is serialized in the V4 file history and checked on both capture
+/// (against the normal input seam's current translation) and resume (against
+/// the restored `FileData.lines`).
+fn lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
+    let mut data = Vec::new();
+    data.extend_from_slice(&(lines.len() as u64).to_le_bytes());
+    for line in lines {
+        data.extend_from_slice(&(line.len() as u64).to_le_bytes());
+        data.extend_from_slice(line);
+    }
+    sha256(&data)
+}
+
+/// The current top file line must still be exactly the line stored in its
+/// `FileData` record, with the configured `\endlinechar` at the buffer end.
+/// This associates the live cursor/buffer with the source/history contract
+/// instead of authenticating arbitrary State.
+fn check_loaded_input_line(state: &State) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
+    let Some(top) = state.input_stack.last() else {
+        return failures;
+    };
+    let InputName::File(index) = &top.name else {
+        return failures;
+    };
+    let Some(file) = state.files.get(*index) else {
+        failures.push(BoundaryViolation::Input(format!(
+            "current input file index {index} has no FileData record"
+        )));
+        return failures;
+    };
+    if top.line < 1 || top.line as usize > file.lines.len() {
+        failures.push(BoundaryViolation::Input(format!(
+            "current input line {} is outside file record {index} ({} lines)",
+            top.line,
+            file.lines.len()
+        )));
+        return failures;
+    }
+    let line = &file.lines[top.line as usize - 1];
+    let endline = state.eqtb.int_par(END_LINE_CHAR_CODE);
+    let active = (0..=255).contains(&endline);
+    let content_end = if active {
+        top.limit
+    } else {
+        top.limit.saturating_add(1)
+    };
+    if top.start > content_end || content_end > state.buffer.len() {
+        failures.push(BoundaryViolation::Input(format!(
+            "current line buffer bounds are inconsistent: start={} limit={} buffer={}",
+            top.start,
+            top.limit,
+            state.buffer.len()
+        )));
+        return failures;
+    }
+    if state.buffer.get(top.start..content_end) != Some(line.as_slice()) {
+        failures.push(BoundaryViolation::Input(format!(
+            "current buffer line {} does not match the retained FileData line",
+            top.line
+        )));
+    }
+    if active {
+        if state.buffer.get(top.limit) != Some(&(endline as u8)) {
+            failures.push(BoundaryViolation::Input(
+                "current buffer does not end with the configured \\endlinechar".to_string(),
+            ));
+        }
+    }
+    failures
 }
 
 fn check_loaded_state(
@@ -454,6 +547,7 @@ fn check_loaded_state(
             "job is already finished or fatal".to_string(),
         ));
     }
+    failures.extend(check_loaded_input_line(state));
     failures
 }
 
@@ -602,22 +696,31 @@ fn page_has_content(state: &State) -> bool {
 
 fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
     let top = state.input_stack.last();
-    let (active_file, input_index, input_start, input_loc, input_limit, input_token_len, input_backed_up) =
-        match top {
-            Some(top) => (
-                match &top.name {
-                    InputName::File(file) => *file,
-                    _ => usize::MAX,
-                },
-                top.index,
-                top.start,
-                top.loc,
-                top.limit,
-                top.token_list_len(),
-                top.backed_up_token.is_some(),
-            ),
-            None => (usize::MAX, 0, 0, 0, 0, 0, false),
-        };
+    let (
+        active_file,
+        input_index,
+        input_start,
+        input_loc,
+        input_limit,
+        input_token_len,
+        input_backed_up,
+        input_line,
+    ) = match top {
+        Some(top) => (
+            match &top.name {
+                InputName::File(file) => *file,
+                _ => usize::MAX,
+            },
+            top.index,
+            top.start,
+            top.loc,
+            top.limit,
+            top.token_list_len(),
+            top.backed_up_token.is_some(),
+            top.line,
+        ),
+        None => (usize::MAX, 0, 0, 0, 0, 0, false, 0),
+    };
     LoadedBoundaryReport {
         mode: state.mode,
         input_levels: state.input_stack.len(),
@@ -629,6 +732,9 @@ fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
         input_limit,
         input_token_len,
         input_backed_up,
+        input_line,
+        input_first: state.first,
+        buffer_sha256: sha256(&state.buffer),
         file_next: state.files.first().map(|file| file.next).unwrap_or(0),
         page_contents: state.page_contents,
         page_head: state.page_head.is_some(),
@@ -657,6 +763,7 @@ fn validate_loaded_boundary(
 fn capture_file_history(
     state: &State,
     source_canonical: &Path,
+    host: &Host,
 ) -> Result<Vec<FileIdentity>, CheckpointError> {
     let mut history = Vec::with_capacity(state.files.len());
     for (index, file) in state.files.iter().enumerate() {
@@ -675,12 +782,26 @@ fn capture_file_history(
         }
         let bytes =
             std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
+        // The retained `FileData.lines` are the translated bytes the
+        // interpreter actually consumed.  A package changed between its
+        // `\input` and this capture must not be silently certified by hashing
+        // only the current disk bytes.  `read_file_lines` is the normal
+        // `start_input` seam, including the active TCX translation.
+        let disk_lines = host.read_file_lines(&path);
+        if disk_lines != file.lines {
+            return Err(CheckpointError::source(format!(
+                "file history record {index} {:?} no longer translates to the lines actually read",
+                path.display()
+            )));
+        }
         history.push(FileIdentity {
             index,
             path: display_path(&path),
             len: bytes.len() as u64,
             sha256: sha256(&bytes),
             main: index == 0,
+            lines_sha256: lines_sha256(&file.lines),
+            next: file.next,
         });
     }
     Ok(history)
@@ -847,7 +968,7 @@ fn capture_loaded_runtime(
         std::fs::read(&log_canonical).map_err(|error| CheckpointError::io(&log_canonical, error))?;
     let dependencies = collect_dependencies(source_path, &vm.state.fonts)?;
     let source_canonical = canonical(source_path)?;
-    let file_history = capture_file_history(&vm.state, &source_canonical)?;
+    let file_history = capture_file_history(&vm.state, &source_canonical, &vm.host)?;
     let host = host_identity(vm);
     let aux = capture_aux(vm, &out_dir, &job_name)?;
     Ok((
@@ -941,7 +1062,7 @@ pub(crate) fn encode_loaded(
 pub(crate) fn decode_loaded(bytes: &[u8]) -> Result<LoadedCheckpointCapsule, CheckpointError> {
     if bytes.len() < LOADED_FRAME_HEADER_LEN || &bytes[..8] != LOADED_FRAME_MAGIC {
         return Err(CheckpointError::InvalidCapsule(
-            "invalid V4 loaded-format capsule framing".to_string(),
+            "invalid V5 loaded-format capsule framing".to_string(),
         ));
     }
     let len = u64::from_le_bytes(bytes[8..16].try_into().expect("fixed frame length"));
@@ -1050,6 +1171,7 @@ fn check_fresh_loaded_vm(
 fn validate_file_history(
     history: &[FileIdentity],
     source_path: &Path,
+    host: &Host,
 ) -> Result<(), CheckpointError> {
     if history.is_empty() || !history[0].main {
         return Err(CheckpointError::InvalidCapsule(
@@ -1057,8 +1179,19 @@ fn validate_file_history(
         ));
     }
     let source_canonical = canonical(source_path)?;
-    for identity in history {
-        if identity.index == 0 && display_path(&source_canonical) != identity.path {
+    for (position, identity) in history.iter().enumerate() {
+        if identity.index != position {
+            return Err(CheckpointError::InvalidCapsule(format!(
+                "file history record position {position} carries index {}",
+                identity.index
+            )));
+        }
+        if identity.main != (position == 0) {
+            return Err(CheckpointError::InvalidCapsule(format!(
+                "file history record {position} has an inconsistent main flag"
+            )));
+        }
+        if position == 0 && display_path(&source_canonical) != identity.path {
             return Err(CheckpointError::source(
                 "main file history path differs from the resume source".to_string(),
             ));
@@ -1077,6 +1210,69 @@ fn validate_file_history(
                 kind: DependencyKind::Source,
                 name: format!("file history {}", identity.index),
             });
+        }
+        // The current bytes must translate to exactly the lines retained in
+        // the history, through the same seam the input reader used.
+        if lines_sha256(&host.read_file_lines(&path)) != identity.lines_sha256 {
+            return Err(CheckpointError::DependencyMismatch {
+                kind: DependencyKind::Source,
+                name: format!("file history {} translated lines", identity.index),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Associate the restored `FileData` records with the validated source and
+/// history before any log/auxiliary handle is opened.  This is the exact
+/// claimed source contract, not a general authentication of arbitrary State.
+fn validate_restored_file_history(
+    state: &State,
+    history: &[FileIdentity],
+    source_path: &Path,
+) -> Result<(), CheckpointError> {
+    if state.files.len() != history.len() {
+        return Err(CheckpointError::InvalidCapsule(format!(
+            "restored {} FileData records, history has {}",
+            state.files.len(),
+            history.len()
+        )));
+    }
+    let source_canonical = canonical(source_path)?;
+    for (position, (file, identity)) in state.files.iter().zip(history).enumerate() {
+        if identity.index != position || identity.main != (position == 0) {
+            return Err(CheckpointError::InvalidCapsule(format!(
+                "restored file record {position} is not its bound history entry"
+            )));
+        }
+        let path = canonical(Path::new(&file.display)).map_err(|_| {
+            CheckpointError::source(format!(
+                "restored file history record {position} display {:?} is not resolvable",
+                file.display
+            ))
+        })?;
+        if display_path(&path) != identity.path {
+            return Err(CheckpointError::source(format!(
+                "restored file history record {position} path {} differs from bound {}",
+                path.display(),
+                identity.path
+            )));
+        }
+        if position == 0 && path != source_canonical {
+            return Err(CheckpointError::source(
+                "restored main file record differs from the resume source".to_string(),
+            ));
+        }
+        if lines_sha256(&file.lines) != identity.lines_sha256 {
+            return Err(CheckpointError::source(format!(
+                "restored file history record {position} lines differ from the bound translated source"
+            )));
+        }
+        if file.next != identity.next {
+            return Err(CheckpointError::source(format!(
+                "restored file history record {position} cursor {} differs from bound {}",
+                file.next, identity.next
+            )));
         }
     }
     Ok(())
@@ -1111,6 +1307,26 @@ fn validate_aux(
     let path = canonical(Path::new(&aux.path)).map_err(|error| CheckpointError::AuxMismatch {
         detail: format!("captured auxiliary {} is not resolvable: {error}", aux.path),
     })?;
+    // The capsule records both the exact spelling passed to `\openout` and
+    // the canonical identity validated at capture.  A resume must not open
+    // the spelling blindly: an alias retarget can otherwise append to an
+    // unrelated existing file even though `aux.path` still validates.
+    let opened = canonical(Path::new(&aux.name)).map_err(|error| CheckpointError::AuxMismatch {
+        detail: format!(
+            "captured auxiliary opened spelling {:?} is not resolvable: {error}",
+            aux.name
+        ),
+    })?;
+    if opened != path {
+        return Err(CheckpointError::AuxMismatch {
+            detail: format!(
+                "captured auxiliary opened spelling {:?} resolves to {}, not the validated {}",
+                aux.name,
+                opened.display(),
+                path.display()
+            ),
+        });
+    }
     let expected_name = format!("{job_name}.aux");
     if path.parent() != Some(out_dir) {
         return Err(CheckpointError::AuxMismatch {
@@ -1182,14 +1398,42 @@ fn restore_loaded_state(
     Ok(restored)
 }
 
+// Deterministic test hook for the second append acquisition.  The
+// production path uses the same helper without the injected failure.
+#[cfg(test)]
+thread_local! {
+    static FAIL_NEXT_LOADED_AUX_APPEND: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+pub(crate) fn arm_loaded_aux_append_failure() {
+    FAIL_NEXT_LOADED_AUX_APPEND.with(|flag| flag.set(true));
+}
+
+#[cfg(test)]
+fn take_loaded_aux_append_failure() -> bool {
+    FAIL_NEXT_LOADED_AUX_APPEND.with(|flag| flag.replace(false))
+}
+
+fn open_loaded_aux_append(path: &Path) -> std::io::Result<std::fs::File> {
+    #[cfg(test)]
+    if take_loaded_aux_append_failure() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "injected loaded auxiliary append-acquisition failure",
+        ));
+    }
+    std::fs::OpenOptions::new().append(true).open(path)
+}
+
 fn rollback_loaded_resume(
     vm: &mut Vm,
     log_path: &Path,
     log_prefix: &[u8],
     aux_path: &Path,
     aux_prefix: &[u8],
-) {
-    vm.host.open_out.clear();
+) {    vm.host.open_out.clear();
     vm.host.open_out_paths.clear();
     vm.host.open_out_created_new.clear();
     vm.host.flush_log();
@@ -1256,7 +1500,7 @@ pub(crate) fn resume_loaded_and_finish(
     }
 
     validate_source_identity(&source, source_path)?;
-    validate_file_history(&file_history, source_path)?;
+    validate_file_history(&file_history, source_path, &vm.host)?;
     validate_dependencies(&dependencies, source_path)?;
     validate_environment(vm, &host, &out_dir)?;
 
@@ -1290,27 +1534,40 @@ pub(crate) fn resume_loaded_and_finish(
             path: display_path(&pdf_path),
         });
     }
-    // The captured auxiliary is expected to exist; its identity and exact
-    // durable prefix are validated before any append handle is opened.
+    // The captured auxiliary is expected to exist; its exact opened spelling,
+    // canonical identity and durable prefix are validated before any append
+    // handle is opened.
     let aux_path = validate_aux(&aux, &out_dir, &job_name)?;
 
     let restored = restore_loaded_state(state, &boundary, &format, &aux)?;
-    apply_host(vm, &host);
-    vm.host
-        .open_log_append(&log_canonical.to_string_lossy())
+    validate_restored_file_history(&restored, &file_history, source_path)?;
+
+    // Acquire both append handles locally before publishing any VM/Host state,
+    // the thread-local lookup guard, or the log file.  A recoverable
+    // acquisition failure therefore leaves the caller/thread and this VM
+    // exactly as fresh as they were on entry; a retry can succeed.
+    let log_handle = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&log_canonical)
         .map_err(|error| CheckpointError::io(&log_canonical, error))?;
+    let aux_handle = open_loaded_aux_append(&aux_path)
+        .map_err(|error| CheckpointError::io(&aux_path, error))?;
+
+    // Everything below is infallible publication.
+    apply_host(vm, &host);
+    vm.host.log_file = Some(BufWriter::new(log_handle));
     vm.state = restored;
     vm.log_opened = true;
     vm.log_name = log.log_name.clone();
-    let aux_input_name = Path::new(&aux.name)
+    let aux_input_name = aux_path
         .file_name()
         .and_then(|value| value.to_str())
         .map(|value| value.as_bytes().to_vec())
         .ok_or_else(|| CheckpointError::InvalidCapsule("aux path has no file name".to_string()))?;
-    install_loaded_lookup_guard(&dependencies, (aux_input_name, aux.path.clone()));
+    install_loaded_lookup_guard(&dependencies, (aux_input_name, display_path(&aux_path)));
+    let aux_open_name = display_path(&aux_path);
     vm.host
-        .resume_open_out_append(aux.id, &aux.name)
-        .map_err(|error| CheckpointError::io(&aux_path, error))?;
+        .install_resume_out_append(aux.id, &aux_open_name, aux_handle);
     vm.main_control_resume();
     if let Some(detail) = lookup_violation() {
         rollback_loaded_resume(vm, &log_canonical, &log.prefix, &aux_path, &aux.prefix);
