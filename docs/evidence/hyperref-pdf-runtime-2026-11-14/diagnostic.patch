@@ -1,0 +1,1374 @@
+diff --git a/crates/lrs-vm/src/checkpoint.rs b/crates/lrs-vm/src/checkpoint.rs
+index 3df09cd5..227f01cd 100644
+--- a/crates/lrs-vm/src/checkpoint.rs
++++ b/crates/lrs-vm/src/checkpoint.rs
+@@ -1982,6 +1982,19 @@ pub(crate) mod test_hook {
+         /// Test-only validation probe: run the loaded capture validator at the
+         /// marker but consume/write nothing, then continue in the same VM.
+         ProbeLoaded,
++        /// Test-only: stop at the first natural stable outer-vertical boundary
++        /// whose page text contains `needle`, print the complete PDF runtime
++        /// report, then exit without committing an output.
++        DiagnoseNatural { needle: String },
++        /// Test-only: at the same natural boundary, serialize `FormatState`
++        /// plus the measured PDF runtime, discard both live copies, rebuild
++        /// them from the written bytes, and continue.  `apply_runtime=false`
++        /// is the State-only contrast and must leave every PDF owner reset.
++        RoundtripNatural {
++            needle: String,
++            snapshot: PathBuf,
++            apply_runtime: bool,
++        },
+         RejectContinue,
+     }
+ 
+@@ -2040,6 +2053,26 @@ pub(crate) mod test_hook {
+         arm(trigger, source, Mode::ProbeLoaded);
+     }
+ 
++    pub(crate) fn arm_diagnose_natural(needle: String) {
++        arm(CsId::NONE, PathBuf::new(), Mode::DiagnoseNatural { needle });
++    }
++
++    pub(crate) fn arm_roundtrip_natural(
++        needle: String,
++        snapshot: PathBuf,
++        apply_runtime: bool,
++    ) {
++        arm(
++            CsId::NONE,
++            PathBuf::new(),
++            Mode::RoundtripNatural {
++                needle,
++                snapshot,
++                apply_runtime,
++            },
++        );
++    }
++
+     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
+         arm(trigger, source, Mode::RejectContinue);
+     }
+@@ -2052,6 +2085,41 @@ pub(crate) mod test_hook {
+     /// The trigger only chooses this call site; `capture` revalidates the
+     /// complete profile from live state.
+     pub(crate) fn step(vm: &mut Vm) {
++        let natural = ARMED.with(|armed| {
++            armed.borrow().as_ref().is_some_and(|armed| match &armed.mode {
++                Mode::DiagnoseNatural { needle } | Mode::RoundtripNatural { needle, .. } => {
++                    pdf_probe::natural_candidate(vm, needle)
++                }
++                _ => false,
++            })
++        });
++        if natural {
++            let Some(armed) = ARMED.with(|armed| armed.borrow_mut().take()) else {
++                return;
++            };
++            match &armed.mode {
++                Mode::DiagnoseNatural { needle } => {
++                    eprintln!("{}", pdf_probe::report(vm, needle));
++                    eprintln!("checkpoint-test: natural PDF diagnostic complete");
++                    std::process::exit(0);
++                }
++                Mode::RoundtripNatural {
++                    needle,
++                    snapshot,
++                    apply_runtime,
++                } => {
++                    match pdf_probe::run_roundtrip(vm, needle, snapshot, *apply_runtime) {
++                        Ok(()) => {}
++                        Err(error) => {
++                            eprintln!("checkpoint-test: PDF roundtrip failed: {error}");
++                            std::process::exit(21);
++                        }
++                    }
++                }
++                _ => unreachable!("natural arm changed"),
++            }
++            return;
++        }
+         let matches = ARMED.with(|armed| {
+             armed.borrow().as_ref().is_some_and(|armed| {
+                 armed.trigger == vm.cur_cs && vm.cur_cmd == crate::cmd::RELAX
+@@ -2103,6 +2171,9 @@ pub(crate) mod test_hook {
+                     },
+                 )
+             }
++            Mode::DiagnoseNatural { .. } | Mode::RoundtripNatural { .. } => {
++                unreachable!("natural modes are handled before trigger dispatch")
++            }
+             Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
+                 .map(|(_, boundary)| (0, boundary.to_string())),
+             Mode::RejectContinue => {
+@@ -2163,5 +2234,7 @@ mod loaded_aux;
+ mod loaded_edit;
+ mod loaded_para;
+ 
++#[cfg(test)]
++mod pdf_probe;
+ #[cfg(test)]
+ mod tests;
+diff --git a/crates/lrs-vm/src/checkpoint/pdf_probe.rs b/crates/lrs-vm/src/checkpoint/pdf_probe.rs
+new file mode 100644
+index 00000000..e7ae16f3
+--- /dev/null
++++ b/crates/lrs-vm/src/checkpoint/pdf_probe.rs
+@@ -0,0 +1,891 @@
++//! Test-only 2026-11-14 diagnostic: the smallest pre-first-shipout PDF
++//! runtime alongside the serialized `FormatState`.
++//!
++//! This module is compiled only for `cfg(test)` and is removed from the final
++//! tree.  It is not a checkpoint profile, a public capsule family, a PDF
++//! transaction or a format representation.  Its only job is to measure the
++//! owners that a genuine hyperref boundary leaves live, then try to serialize
++//! and reconstruct exactly that live subset at the natural boundary.
++
++use super::*;
++use crate::ids::{TokenCapture, TokenList, TokenRef};
++use crate::nodes::{Node, PdfWhatsit, Whatsit, PAGE_BOX_THERE};
++use crate::pdf::object::PdfObjectRuntimeTable;
++use crate::pdf::{PdfDocument, PdfDocumentSnapshot, PdfObjId, PdfObjectKind};
++use crate::cmd::VMODE;
++use crate::{InputName, LexState, Vm};
++use serde::{Deserialize, Serialize};
++use sha2::{Digest, Sha256};
++use std::fmt::Write;
++
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub(crate) struct ImageConfigSnapshot {
++    pub major: i32,
++    pub minor: i32,
++    pub gamma: i32,
++    pub image_gamma: i32,
++    pub hicolor: bool,
++    pub apply_gamma: bool,
++    pub copy_fonts: bool,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub(crate) struct PdfRuntimeSnapshot {
++    /// The configured document shell.  Committed pages/fonts are refused.
++    pub doc: Option<PdfDocumentSnapshot>,
++    pub doc_output_name: String,
++    pub objects: PdfObjectRuntimeTable,
++    /// Expanded `\pdfcatalog` token list, interned in `pdf_tokens`.
++    pub meta_catalog: Option<TokenRef>,
++    pub meta_openaction: Option<PdfObjId>,
++    pub last_link: i32,
++    pub image_config: Option<ImageConfigSnapshot>,
++}
++
++#[derive(Serialize, Deserialize)]
++pub(crate) struct PdfProbeSnapshot {
++    pub boundary: String,
++    pub state: crate::snapshot::FormatState,
++    pub pdf_tokens: crate::ids::TokenTable,
++    pub pdf: PdfRuntimeSnapshot,
++}
++
++fn token_bytes(list: &TokenList) -> Vec<u8> {
++    bincode::serialize(list.as_slice()).expect("token list serializes")
++}
++
++fn token_fingerprint(list: &TokenList) -> String {
++    let digest = Sha256::digest(token_bytes(list));
++    format!("len={} sha={}", list.len(), hex32(&digest))
++}
++
++fn hex32(bytes: &[u8]) -> String {
++    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++fn ptr(list: &TokenList) -> usize {
++    std::rc::Rc::as_ptr(&list.0) as *const () as usize
++}
++
++/// A precise, side-effect-free statement of the accepted in-memory subset.
++/// Every refused field is named; nothing non-default is silently dropped.
++pub(crate) fn capture_pdf_runtime(
++    vm: &Vm,
++) -> Result<(PdfRuntimeSnapshot, crate::ids::TokenTable), String> {
++    let mut refusals = Vec::new();
++
++    let doc = match vm.pdf_doc.as_ref() {
++        None => None,
++        Some(doc) => match doc.capture_snapshot() {
++            Ok(snapshot) => Some(snapshot),
++            Err(detail) => {
++                refusals.push(format!("PdfDocument: {detail}"));
++                None
++            }
++        },
++    };
++    let doc_output_name = vm
++        .pdf_doc
++        .as_ref()
++        .map(|doc| doc.output_name().to_string())
++        .unwrap_or_default();
++
++    // Object slots: only raw definitions and plain reserved objects (link
++    // annotation placeholders) are in scope.  Page/font/form/image/dest/thread
++    // slots would pull independent owners into the snapshot.
++    let objects = vm.state.pdf_objects.capture_runtime_table();
++    for (index, (kind, runtime)) in vm
++        .state
++        .pdf_objects
++        .slots_for_probe()
++        .iter()
++        .zip(&objects.slots)
++        .enumerate()
++    {
++        match kind {
++            PdfObjectKind::Raw | PdfObjectKind::Other => {}
++            // A reserved Page object may be referenced before shipout (for
++            // example `\pdfstartlink goto page 1`).  It is not a committed
++            // page; only a slot with no runtime body/write membership is in
++            // the accepted subset, and the persistent identity is in
++            // `FormatState`.
++            PdfObjectKind::Page
++                if runtime.body.is_none()
++                    && !runtime.used
++                    && !runtime.scheduled
++                    && !runtime.rejected
++                    && runtime.os.is_none() => {}
++            other => {
++                refusals.push(format!(
++                    "ObjectStore: slot {} has out-of-subset kind {:?} or live runtime body/flags",
++                    index + 1,
++                    other
++                ));
++            }
++        }
++    }
++    if !objects.dest_names.is_empty() {
++        refusals.push(format!(
++            "ObjectStore: {} named-destination entries are live",
++            objects.dest_names.len()
++        ));
++    }
++    if !objects.completed_streams.is_empty() {
++        refusals.push(format!(
++            "ObjectStore: {} completed object streams are live",
++            objects.completed_streams.len()
++        ));
++    }
++
++    // Metadata: only the two measured hyperref-assigned document fields are in
++    // scope.  Everything else is an explicit refusal.
++    let meta = &vm.pdf_meta;
++    if meta.info_toks.is_some()
++        || meta.names_toks.is_some()
++        || meta.trailer_toks.is_some()
++        || meta.trailer_id_toks.is_some()
++        || !meta.outlines.is_empty()
++        || meta.first_outline.is_some()
++        || meta.last_outline.is_some()
++        || meta.parent_outline.is_some()
++    {
++        refusals.push(
++            "PdfMetadata: info/names/trailer/trailer_id/outlines/parent runtime is live"
++                .to_string(),
++        );
++    }
++    let mut tokens = TokenCapture::new();
++    let meta_catalog = meta.catalog_toks.as_ref().map(|list| tokens.intern(list));
++
++    if vm.pdf_last_annot != 0
++        || vm.pdf_last_x_pos != 0
++        || vm.pdf_last_y_pos != 0
++        || vm.pdf_retval != 0
++        || vm.pdf_last_ximage_pages != 0
++        || vm.pdf_last_ximage_colordepth != 0
++        || !vm.pdf_warn_pagebox
++        || vm.pdf_transparent_page_group.is_some()
++        || vm.pdf_transparent_page_group_written
++        || vm.pdf_page_group_val.is_some()
++        || vm.pdf_shipping_page
++        || vm.pdf_cur_page_height != 0
++        || vm.pdf_aborted
++    {
++        refusals.push("PDF scalar: an out-of-subset runtime scalar is live".to_string());
++    }
++    if !vm.pdf_color.is_pristine()
++        || !vm.pdf_graphics.is_pristine()
++        || !vm.pdf_regex.is_pristine()
++        || !vm.pdf_marks.is_pristine()
++    {
++        refusals.push(
++            "PDF runtime: color/graphics/regex/mark store is not pristine".to_string(),
++        );
++    }
++    if !vm.pdf_font_cache.is_pristine()
++        || !vm.pdf_font_attrs.is_empty()
++        || !vm.font_codes.is_unbound()
++        || !vm.font_expand.is_empty()
++        || !vm.pdf_vf.is_empty()
++    {
++        refusals.push("PDF font/VF runtime store is live".to_string());
++    }
++    if !vm.state.pdf_images.is_empty()
++        || !vm.state.pdf_imports.is_empty()
++        || !vm.pdf_form_active.is_empty()
++        || !vm.pdf_pending_objects.is_empty()
++        || vm.doing_leaders
++    {
++        refusals.push(
++            "PDF image/import/form/page-traversal runtime is live".to_string(),
++        );
++    }
++
++    // Pending PDF whatsits are serialized by `FormatState`; only the geometry
++    // field is serde-skipped.  It is reconstructible exactly while it still
++    // equals the scan-time dimensions.
++    for (id, node) in vm.state.nodes.live_nodes() {
++        let Node::Whatsit(Whatsit::Pdf(whatsit)) = node else {
++            continue;
++        };
++        match whatsit {
++            PdfWhatsit::StartLink {
++                object,
++                width,
++                height,
++                depth,
++                geometry,
++                ..
++            } => {
++                if geometry.words != [*width, *height, *depth, 0] {
++                    refusals.push(format!(
++                        "PDF whatsit node {} StartLink object {} geometry {:?} != dimensions ({},{},{})",
++                        id.0, object.0, geometry.words, width, height, depth
++                    ));
++                }
++            }
++            PdfWhatsit::Annot {
++                object,
++                width,
++                height,
++                depth,
++                geometry,
++                ..
++            } => {
++                if geometry.words != [*width, *height, *depth, 0] {
++                    refusals.push(format!(
++                        "PDF whatsit node {} Annot object {} geometry {:?} != dimensions ({},{},{})",
++                        id.0, object.0, geometry.words, width, height, depth
++                    ));
++                }
++            }
++            PdfWhatsit::EndLink => {}
++            // Dest is fully represented by `FormatState` (id/type/zoom and
++            // dimensions); it has no Rust runtime owner to omit.
++            PdfWhatsit::Dest { .. } => {}
++            other => {
++                refusals.push(format!(
++                    "PDF whatsit node {} has out-of-subset variant {}",
++                    id.0,
++                    pdf_whatsit_name(other)
++                ));
++            }
++        }
++    }
++
++    if !refusals.is_empty() {
++        return Err(refusals.join("; "));
++    }
++
++    let image_config = vm.pdf_image_config.map(|config| ImageConfigSnapshot {
++        major: config.major,
++        minor: config.minor,
++        gamma: config.gamma,
++        image_gamma: config.image_gamma,
++        hicolor: config.hicolor,
++        apply_gamma: config.apply_gamma,
++        copy_fonts: config.copy_fonts,
++    });
++
++    Ok((
++        PdfRuntimeSnapshot {
++            doc,
++            doc_output_name,
++            objects,
++            meta_catalog,
++            meta_openaction: meta.catalog_openaction,
++            last_link: vm.pdf_last_link,
++            image_config,
++        },
++        tokens.into_table(),
++    ))
++}
++
++fn pdf_whatsit_name(whatsit: &PdfWhatsit) -> &'static str {
++    match whatsit {
++        PdfWhatsit::Literal { .. } => "Literal",
++        PdfWhatsit::ColorStack { .. } => "ColorStack",
++        PdfWhatsit::SetMatrix { .. } => "SetMatrix",
++        PdfWhatsit::Save => "Save",
++        PdfWhatsit::Restore => "Restore",
++        PdfWhatsit::SavePos => "SavePos",
++        PdfWhatsit::RefObj { .. } => "RefObj",
++        PdfWhatsit::RefXform { .. } => "RefXform",
++        PdfWhatsit::RefXimage { .. } => "RefXimage",
++        PdfWhatsit::Annot { .. } => "Annot",
++        PdfWhatsit::StartLink { .. } => "StartLink",
++        PdfWhatsit::EndLink => "EndLink",
++        PdfWhatsit::Dest { .. } => "Dest",
++        PdfWhatsit::Other { .. } => "Other",
++    }
++}
++
++/// Reset every PDF runtime owner that is outside `FormatState` to its fresh-VM
++/// value.  The caller sets the restored values afterwards.  This is what makes
++/// the State-only contrast a real drop instead of an accidental retention of
++/// the original `Vm` fields.
++pub(crate) fn reset_pdf_runtime(vm: &mut Vm) {
++    vm.pdf_doc = None;
++    vm.pdf_meta = crate::pdf::meta::PdfMetadata::default();
++    vm.pdf_last_annot = 0;
++    vm.pdf_last_link = 0;
++    vm.pdf_last_x_pos = 0;
++    vm.pdf_last_y_pos = 0;
++    vm.pdf_retval = 0;
++    vm.pdf_pending_objects.clear();
++    vm.pdf_last_ximage_pages = 0;
++    vm.pdf_last_ximage_colordepth = 0;
++    vm.pdf_warn_pagebox = true;
++    vm.pdf_transparent_page_group = None;
++    vm.pdf_transparent_page_group_written = false;
++    vm.pdf_page_group_val = None;
++    vm.pdf_image_config = None;
++    vm.pdf_form_active.clear();
++    vm.pdf_shipping_page = false;
++    vm.pdf_cur_page_height = 0;
++    vm.pdf_aborted = false;
++}
++
++pub(crate) fn apply_pdf_runtime(
++    vm: &mut Vm,
++    runtime: PdfRuntimeSnapshot,
++    resolver: &crate::ids::TokenResolver,
++) -> Result<(), String> {
++    let PdfRuntimeSnapshot {
++        doc,
++        doc_output_name,
++        objects,
++        meta_catalog,
++        meta_openaction,
++        last_link,
++        image_config,
++    } = runtime;
++    vm.state
++        .pdf_objects
++        .apply_runtime_table(&objects)
++        .map_err(|detail| format!("object runtime apply: {detail}"))?;
++    vm.pdf_doc = doc.map(|snapshot| PdfDocument::from_snapshot(snapshot, doc_output_name));
++    vm.pdf_meta.catalog_toks = match meta_catalog {
++        Some(reference) => Some(resolver.resolve(reference)?),
++        None => None,
++    };
++    vm.pdf_meta.catalog_openaction = meta_openaction;
++    vm.pdf_last_link = last_link;
++    vm.pdf_image_config = image_config.map(|snapshot| crate::pdf::image::ImageConfig {
++        major: snapshot.major,
++        minor: snapshot.minor,
++        gamma: snapshot.gamma,
++        image_gamma: snapshot.image_gamma,
++        hicolor: snapshot.hicolor,
++        apply_gamma: snapshot.apply_gamma,
++        copy_fonts: snapshot.copy_fonts,
++    });
++    Ok(())
++}
++
++/// Test-only in-place roundtrip at the natural boundary.  `FormatState` and
++/// the PDF runtime are serialized together, the original live owners are
++/// dropped, and the continuation uses values rebuilt from the exact written
++/// bytes.  The `Host` (log/aux streams) is the same object, so this is not an
++/// independent-process or fresh-Vm resume.
++pub(crate) fn run_roundtrip(
++    vm: &mut Vm,
++    needle: &str,
++    snapshot_path: &std::path::Path,
++    apply_runtime: bool,
++) -> Result<(), String> {
++    eprintln!("{}", report(vm, needle));
++    let (runtime, pdf_tokens) = capture_pdf_runtime(vm).map_err(|detail| {
++        format!("PDF runtime capture refused for the accepted subset: {detail}")
++    })?;
++    eprintln!(
++        "PDF-PROBE-CAPTURE ok doc={} objects slots={} active={:?} meta_catalog={:?} openaction={:?} last_link={} image_config={:?}",
++        runtime.doc.is_some(),
++        runtime.objects.slots.len(),
++        runtime.objects.active_stream,
++        runtime.meta_catalog.map(|reference| reference.index()),
++        runtime.meta_openaction,
++        runtime.last_link,
++        runtime.image_config,
++    );
++    let boundary = format!(
++        "mode={} nest={} cur_list={:?}/{:?} page_contents={} page_total={} total_pages={} files={} in_open={}",
++        vm.state.mode,
++        vm.state.nest.len(),
++        vm.state.cur_list.head,
++        vm.state.cur_list.tail,
++        vm.state.page_contents,
++        vm.state.page_total,
++        vm.state.total_pages,
++        vm.state.files.len(),
++        vm.state.in_open,
++    );
++    let interaction = vm.state.interaction;
++    let etex = vm.state.etex;
++    let live = std::mem::replace(&mut vm.state, crate::State::new(interaction, etex));
++    let state = crate::snapshot::FormatState::capture(live);
++    let snapshot = PdfProbeSnapshot {
++        boundary,
++        state,
++        pdf_tokens,
++        pdf: runtime,
++    };
++    let bytes = bincode::serialize(&snapshot)
++        .map_err(|error| format!("serialize combined State+PDF snapshot: {error}"))?;
++    std::fs::write(snapshot_path, &bytes)
++        .map_err(|error| format!("write probe snapshot: {error}"))?;
++    let digest = Sha256::digest(&bytes);
++    eprintln!(
++        "PDF-PROBE-SERIALIZED bytes={} sha={}",
++        bytes.len(),
++        hex32(&digest)
++    );
++
++    // Drop every live PDF owner before reconstruction.  `reset_pdf_runtime`
++    // touches only Vm fields; the State restore below cannot retain the
++    // original ObjectStore runtime because `FormatState` has no such fields.
++    reset_pdf_runtime(vm);
++    let decoded: PdfProbeSnapshot = bincode::deserialize(&bytes)
++        .map_err(|error| format!("deserialize combined State+PDF snapshot: {error}"))?;
++    let resolver = crate::ids::TokenResolver::new(decoded.pdf_tokens);
++    let restored = decoded
++        .state
++        .restore()
++        .map_err(|error| format!("restore State: {error}"))?;
++    vm.state = restored;
++    if apply_runtime {
++        apply_pdf_runtime(vm, decoded.pdf, &resolver)?;
++        eprintln!(
++            "PDF-PROBE-RESTORED apply_runtime=true doc={} objects slots={} active={:?} meta_catalog={:?} openaction={:?} last_link={} image_config={:?}",
++            vm.pdf_doc.is_some(),
++            vm.state.pdf_objects.capture_runtime_table().slots.len(),
++            vm.state.pdf_objects.capture_runtime_table().active_stream,
++            vm.pdf_meta.catalog_toks.as_ref().map(token_fingerprint),
++            vm.pdf_meta.catalog_openaction,
++            vm.pdf_last_link,
++            vm.pdf_image_config.map(|config| (config.major, config.minor)),
++        );
++    } else {
++        eprintln!(
++            "PDF-PROBE-RESTORED apply_runtime=false doc={} objects slots={} active={:?} meta_catalog={:?} openaction={:?} last_link={} image_config={:?}",
++            vm.pdf_doc.is_some(),
++            vm.state.pdf_objects.capture_runtime_table().slots.len(),
++            vm.state.pdf_objects.capture_runtime_table().active_stream,
++            vm.pdf_meta.catalog_toks.as_ref().map(token_fingerprint),
++            vm.pdf_meta.catalog_openaction,
++            vm.pdf_last_link,
++            vm.pdf_image_config.map(|config| (config.major, config.minor)),
++        );
++    }
++    Ok(())
++}
++
++/// Is this the stable outer-vertical boundary after real page text was
++/// contributed and before the first shipout?  This mirrors the V7 natural
++/// predicate; it is a measurement seam, not a checkpoint profile.
++pub(crate) fn natural_candidate(vm: &Vm, needle: &str) -> bool {
++    let state = &vm.state;
++    let chars = collect_page_chars(state);
++    let haystack: String = chars.iter().map(|&byte| byte as char).collect();
++    if haystack.contains(needle)
++        && state.mode == VMODE
++        && state.nest.is_empty()
++        && state.cur_list.head.is_none()
++        && state.cur_list.tail.is_none()
++        && state.page_contents == PAGE_BOX_THERE
++        && state.total_pages == 0
++    {
++        thread_local! {
++            static COUNT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
++        }
++        let count = COUNT.with(|count| count.replace(count.get() + 1));
++        if count < 8 {
++            let stack: Vec<String> = state
++                .input_stack
++                .iter()
++                .map(|top| {
++                    format!(
++                        "{}:{:?}:len{}",
++                        match &top.name {
++                            InputName::Terminal => "term".to_string(),
++                            InputName::File(level) => format!("file{level}"),
++                            InputName::Macro(cs) => format!("macro{}", cs.0),
++                            other => format!("{other:?}"),
++                        },
++                        top.state,
++                        top.token_list_len()
++                    )
++                })
++                .collect();
++            eprintln!(
++                "VERTICAL-CANDIDATE[{}] cur_cs={:?} stack=[{}] <diagnostic>",
++                count,
++                vm.cur_cs,
++                stack.join(",")
++            );
++            eprintln!(
++                "NEAR-BOUNDARY needle_present mode={} nest={} cur(mode={},head={:?},tail={:?},delim={:?}) input_levels={} in_open={} files={} cond={} param={} pstack={} save={} page_contents={} page_head={:?} page_total={} topskip={} total_pages={} top_file0={} top_tokenlist={} top_backed={} top_token_len={} top_index={}",
++                state.mode,
++                state.nest.len(),
++                state.cur_list.mode,
++                state.cur_list.head,
++                state.cur_list.tail,
++                state.cur_list.delim_ptr,
++                state.input_stack.len(),
++                state.in_open,
++                state.files.len(),
++                state.cond.depth(),
++                state.param_stack.len(),
++                state.pstack.len(),
++                state.eqtb.save_stack.len(),
++                state.page_contents,
++                state.page_head,
++                state.page_total,
++                state.eqtb.glue_par(crate::eqtb::TOP_SKIP_CODE).width,
++                state.total_pages,
++                state.input_stack.last().is_some_and(|top| matches!(top.name, InputName::File(0))),
++                state.input_stack.last().is_some_and(|top| top.state == LexState::TokenList),
++                state.input_stack.last().is_some_and(|top| top.backed_up_token.is_some()),
++                state.input_stack.last().map(|top| top.token_list_len()).unwrap_or(0),
++                state.input_stack.last().map(|top| top.index).unwrap_or(0),
++            );
++        }
++    }
++    if state.mode != VMODE
++        || !state.nest.is_empty()
++        || state.cur_list.mode != VMODE
++        || state.cur_list.head.is_some()
++        || state.cur_list.tail.is_some()
++        || state.cur_list.delim_ptr.is_some()
++        || state.input_stack.len() != 2
++        || state.in_open != 1
++        || state.files.is_empty()
++        || state.cond.depth() != 0
++        || !state.param_stack.is_empty()
++        || !state.pstack.is_empty()
++        || !state.eqtb.save_stack.is_empty()
++        || state.page_contents != PAGE_BOX_THERE
++        || state.page_head.is_none()
++        || state.total_pages != 0
++    {
++        return false;
++    }
++    let Some(top) = state.input_stack.last() else {
++        return false;
++    };
++    if !matches!(top.name, InputName::File(0))
++        || top.state == LexState::TokenList
++        || top.backed_up_token.is_some()
++        || top.token_list_len() != 0
++        || top.index as usize != state.in_open
++    {
++        return false;
++    }
++    if state.page_total < state.eqtb.glue_par(crate::eqtb::TOP_SKIP_CODE).width {
++        return false;
++    }
++    haystack.contains(needle)
++}
++
++fn collect_page_chars(state: &crate::State) -> Vec<u8> {
++    fn walk(state: &crate::State, id: crate::NodeId, out: &mut Vec<u8>, depth: usize) {
++        if depth > 64 {
++            return;
++        }
++        let Some(node) = state.nodes.get(id) else {
++            return;
++        };
++        match node {
++            Node::Char { character, .. } | Node::Ligature { character, .. } => {
++                out.push(*character)
++            }
++            Node::HList(box_node) | Node::VList(box_node) => {
++                let mut cursor = box_node.list;
++                while let Some(child) = cursor {
++                    walk(state, child, out, depth + 1);
++                    cursor = state.nodes.link(child);
++                }
++            }
++            _ => {}
++        }
++    }
++    let mut out = Vec::new();
++    let mut cursor = state.page_head;
++    while let Some(id) = cursor {
++        walk(state, id, &mut out, 0);
++        cursor = state.nodes.link(id);
++    }
++    out
++}
++
++fn token_owner_report(vm: &Vm) -> String {
++    let mut rows = Vec::new();
++    if let Some(list) = &vm.pdf_meta.catalog_toks {
++        rows.push(format!("catalog {}", token_fingerprint(list)));
++    }
++    if let Some(info) = &vm.pdf_meta.info_toks {
++        rows.push(format!("info {}", token_fingerprint(info)));
++    }
++    if let Some(names) = &vm.pdf_meta.names_toks {
++        rows.push(format!("names {}", token_fingerprint(names)));
++    }
++    if let Some(trailer) = &vm.pdf_meta.trailer_toks {
++        rows.push(format!("trailer {}", token_fingerprint(trailer)));
++    }
++    if let Some(id) = &vm.pdf_meta.trailer_id_toks {
++        rows.push(format!("trailer_id {}", token_fingerprint(id)));
++    }
++    if rows.is_empty() {
++        "none".to_string()
++    } else {
++        rows.join("; ")
++    }
++}
++
++pub(crate) fn report(vm: &Vm, needle: &str) -> String {
++    let state = &vm.state;
++    let mut out = String::new();
++    let _ = writeln!(
++        out,
++        "probe needle={needle} format_ident={:?} format_sha={} format_path={:?}",
++        vm.loaded_format.as_ref().map(|format| format.format_ident.clone()),
++        vm.loaded_format
++            .as_ref()
++            .map(|format| hex32(&format.sha256))
++            .unwrap_or_default(),
++        vm.loaded_format.as_ref().map(|format| format.path.clone()),
++    );
++    let _ = writeln!(
++        out,
++        "boundary mode={} nest={} cur_list(mode={},head={:?},tail={:?},delim={:?}) input_levels={} files={} in_open={} active_file={} line={} page(contents={},head={:?},total={},total_pages={},output_active={}) cond={} save={} group_level={} align_state={}",
++        state.mode,
++        state.nest.len(),
++        state.cur_list.mode,
++        state.cur_list.head,
++        state.cur_list.tail,
++        state.cur_list.delim_ptr,
++        state.input_stack.len(),
++        state.files.len(),
++        state.in_open,
++        state.cur_list.prev_graf,
++        state.input_stack.last().map(|input| input.line).unwrap_or(0),
++        state.page_contents,
++        state.page_head,
++        state.page_total,
++        state.total_pages,
++        state.output_active,
++        state.cond.depth(),
++        state.eqtb.save_stack.len(),
++        state.eqtb.cur_level.get(),
++        state.align_state,
++    );
++    let _ = writeln!(
++        out,
++        "host open_out_ids={:?} log_name={:?} log_open={}",
++        vm.host.open_out.keys().collect::<Vec<_>>(),
++        state.log_name,
++        vm.host.log_file.is_some(),
++    );
++    let mut output_ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
++    output_ids.sort_unstable();
++    for id in output_ids {
++        let Some(writer) = vm.host.open_out.get(&id) else {
++            continue;
++        };
++        let path = vm.host.open_out_paths.get(&id);
++        let created = vm.host.open_out_created_new.get(&id).copied();
++        let len = writer.get_ref().metadata().map(|meta| meta.len()).ok();
++        let _ = writeln!(
++            out,
++            "out id={} path={:?} created_new={created:?} disk_len={len:?}",
++            id, path,
++        );
++    }
++    for name in &vm.host.created_out_files {
++        let len = std::fs::metadata(name).map(|meta| meta.len()).ok();
++        let _ = writeln!(out, "created_out name={name:?} disk_len={len:?}");
++    }
++    for (index, observation) in vm.raw_file_observations.iter().enumerate() {
++        let _ = writeln!(
++            out,
++            "raw_io[{index}] utility={} request={:?} target={:?} role={:?} phase={:?} result_len={} result_sha={}",
++            observation.utility.as_str(),
++            observation.request,
++            observation.target,
++            observation.role,
++            vm.raw_file_observation_phases.get(index),
++            observation.result_len,
++            hex32_short(&observation.result_sha256),
++        );
++    }
++    match vm.pdf_doc.as_ref() {
++        None => {
++            let _ = writeln!(out, "pdf doc=None");
++        }
++        Some(doc) => {
++            let _ = writeln!(out, "pdf doc={}", doc.snapshot_report());
++        }
++    }
++    let _ = write!(out, "{}", vm.state.pdf_objects.runtime_report());
++    let meta = &vm.pdf_meta;
++    let _ = writeln!(
++        out,
++        "meta tokens=[{}] catalog_openaction={:?} info={} names={} trailer={} trailer_id={} outlines={} first={:?} last={:?} parent={:?}",
++        token_owner_report(vm),
++        meta.catalog_openaction,
++        meta.info_toks.as_ref().map(token_fingerprint).unwrap_or_else(|| "-".into()),
++        meta.names_toks.as_ref().map(token_fingerprint).unwrap_or_else(|| "-".into()),
++        meta.trailer_toks.as_ref().map(token_fingerprint).unwrap_or_else(|| "-".into()),
++        meta.trailer_id_toks.as_ref().map(token_fingerprint).unwrap_or_else(|| "-".into()),
++        meta.outlines.len(),
++        meta.first_outline,
++        meta.last_outline,
++        meta.parent_outline,
++    );
++    let _ = writeln!(
++        out,
++        "scalars last_annot={} last_link={} last_x={} last_y={} retval={} ximage_pages={} ximage_depth={} warn_pagebox={} transparent_group={:?} transparent_written={} page_group={:?} image_config={:?} shipping={} cur_height={} aborted={}",
++        vm.pdf_last_annot,
++        vm.pdf_last_link,
++        vm.pdf_last_x_pos,
++        vm.pdf_last_y_pos,
++        vm.pdf_retval,
++        vm.pdf_last_ximage_pages,
++        vm.pdf_last_ximage_colordepth,
++        vm.pdf_warn_pagebox,
++        vm.pdf_transparent_page_group,
++        vm.pdf_transparent_page_group_written,
++        vm.pdf_page_group_val,
++        vm.pdf_image_config.map(|config| (config.major, config.minor, config.gamma, config.image_gamma, config.hicolor, config.apply_gamma, config.copy_fonts)),
++        vm.pdf_shipping_page,
++        vm.pdf_cur_page_height,
++        vm.pdf_aborted,
++    );
++    let _ = writeln!(
++        out,
++        "stores color_pristine={} graphics_pristine={} regex_pristine={} marks_pristine={} font_cache_pristine={} font_attrs_empty={} font_codes_unbound={} font_expand_empty={} vf_empty={} images={} imports_empty={} form_active={} pending_objects={} doing_leaders={}",
++        vm.pdf_color.is_pristine(),
++        vm.pdf_graphics.is_pristine(),
++        vm.pdf_regex.is_pristine(),
++        vm.pdf_marks.is_pristine(),
++        vm.pdf_font_cache.is_pristine(),
++        vm.pdf_font_attrs.is_empty(),
++        vm.font_codes.is_unbound(),
++        vm.font_expand.is_empty(),
++        vm.pdf_vf.is_empty(),
++        vm.state.pdf_images.len(),
++        vm.state.pdf_imports.is_empty(),
++        vm.pdf_form_active.len(),
++        vm.pdf_pending_objects.len(),
++        vm.doing_leaders,
++    );
++    // Pending PDF whatsits: the geometry word is serde-skipped by the format
++    // DTO, so measure whether it is exactly reconstructible.
++    let mut whatsits = Vec::new();
++    for (id, node) in state.nodes.live_nodes() {
++        let Node::Whatsit(Whatsit::Pdf(whatsit)) = node else {
++            continue;
++        };
++        match whatsit {
++            PdfWhatsit::StartLink {
++                object,
++                width,
++                height,
++                depth,
++                attr,
++                action,
++                geometry,
++            } => whatsits.push(format!(
++                "node={} StartLink object={} dims=({},{},{}) geometry={:?} exact={} attr={} action={:?}",
++                id.0,
++                object.0,
++                width,
++                height,
++                depth,
++                geometry.words,
++                geometry.words == [*width, *height, *depth, 0],
++                attr.as_ref().map(token_fingerprint).unwrap_or_else(|| "-".into()),
++                action.kind,
++            )),
++            PdfWhatsit::Annot {
++                object,
++                width,
++                height,
++                depth,
++                data,
++                geometry,
++            } => whatsits.push(format!(
++                "node={} Annot object={} dims=({},{},{}) geometry={:?} exact={} data={}",
++                id.0,
++                object.0,
++                width,
++                height,
++                depth,
++                geometry.words,
++                geometry.words == [*width, *height, *depth, 0],
++                token_fingerprint(data),
++            )),
++            PdfWhatsit::Dest {
++                id: dest,
++                dest_type,
++                zoom,
++                width,
++                height,
++                depth,
++            } => whatsits.push(format!(
++                "node={} Dest id={:?} type={:?} zoom={:?} dims=({},{},{})",
++                id.0, dest, dest_type, zoom, width, height, depth
++            )),
++            PdfWhatsit::EndLink => whatsits.push(format!("node={} EndLink", id.0)),
++            other => whatsits.push(format!(
++                "node={} {}",
++                id.0,
++                pdf_whatsit_name(other)
++            )),
++        }
++    }
++    let _ = writeln!(
++        out,
++        "pdf_whatsits count={} [{}]",
++        whatsits.len(),
++        whatsits.join("; ")
++    );
++
++    // Output files: measure whether any floating PDF data reached disk already.
++    let job = state.job_name.clone();
++    let mut files = Vec::new();
++    if let Ok(entries) = std::fs::read_dir(".") {
++        for entry in entries.flatten() {
++            let name = entry.file_name();
++            let name = name.to_string_lossy().into_owned();
++            if name.ends_with(".pdf") || name.ends_with(".aux") || name.ends_with(".out") {
++                let metadata = entry.metadata().ok();
++                files.push(format!(
++                    "{name} len={:?}",
++                    metadata.map(|meta| meta.len())
++                ));
++            }
++        }
++    }
++    files.sort();
++    let _ = writeln!(
++        out,
++        "disk job={:?} pdf_exists={} files=[{}]",
++        job,
++        std::path::Path::new(&format!("{job}.pdf")).exists(),
++        files.join(", ")
++    );
++
++    match super::loaded::validate_loaded_capture(vm) {
++        Ok((_, boundary)) => {
++            let _ = writeln!(out, "loaded_validation=ACCEPT boundary={boundary}");
++        }
++        Err(error) => {
++            let _ = writeln!(out, "loaded_validation=REJECT {error:?}");
++        }
++    }
++    match capture_pdf_runtime(vm) {
++        Ok((runtime, tokens)) => {
++            let _ = writeln!(
++                out,
++                "runtime_subset=ACCEPT doc={} slots={} active={:?} meta_catalog={:?} openaction={:?} last_link={} image_config={} pdf_token_lists={}",
++                runtime.doc.is_some(),
++                runtime.objects.slots.len(),
++                runtime.objects.active_stream,
++                runtime.meta_catalog.map(|reference| reference.index()),
++                runtime.meta_openaction,
++                runtime.last_link,
++                runtime.image_config.is_some(),
++                bincode::serialize(&tokens).map(|bytes| bytes.len()).unwrap_or(0),
++            );
++        }
++        Err(error) => {
++            let _ = writeln!(out, "runtime_subset=REFUSE {error}");
++        }
++    }
++    out
++}
++
++fn hex32_short(bytes: &[u8]) -> String {
++    bytes[..8].iter().map(|byte| format!("{byte:02x}")).collect()
++}
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index cc43c373..3b9fd157 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -1891,6 +1891,9 @@ fn loaded_checkpoint_process_helper() {
+             | "resume-para-loaded-fresh"
+             | "resume-para-loaded-fresh-retry"
+             | "resume-para-loaded-fresh-auxfail"
++            | "natural-pdf-report"
++            | "roundtrip-pdf"
++            | "roundtrip-pdf-state-only"
+     );
+     let mut vm = if tracked {
+         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
+@@ -1991,6 +1994,34 @@ fn loaded_checkpoint_process_helper() {
+             eprintln!("loaded-para capture helper returned without reaching the marker");
+             std::process::exit(31);
+         }
++        "natural-pdf-report" | "roundtrip-pdf" | "roundtrip-pdf-state-only" => {
++            let needle = std::env::var("LRS_PROBE_NEEDLE").expect("probe needle env");
++            if role == "natural-pdf-report" {
++                test_hook::arm_diagnose_natural(needle);
++            } else {
++                let snapshot = PathBuf::from(
++                    std::env::var("LRS_PROBE_SNAPSHOT").expect("probe snapshot env"),
++                );
++                test_hook::arm_roundtrip_natural(
++                    needle,
++                    snapshot,
++                    role == "roundtrip-pdf",
++                );
++            }
++            vm.run(source.to_str().expect("utf-8 source path"));
++            if role == "natural-pdf-report" {
++                eprintln!("natural PDF probe helper returned without reaching the boundary");
++                std::process::exit(31);
++            }
++            if vm.exit_failure() {
++                eprintln!(
++                    "PDF roundtrip continuation failed: fatal={} history={} errors={}",
++                    vm.fatal, vm.history, vm.error_count
++                );
++                std::process::exit(41);
++            }
++            println!("PDF-ROUNDTRIP-OK role={role}");
++        }
+         "probe" => {
+             let trigger =
+                 crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index 71b5026f..46a8065d 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -100,6 +100,103 @@ impl PdfConfig {
+     }
+ }
+ 
++/// Test-only serialized view of the configured document shell.  Committed
++/// pages and font resources are deliberately not representable: the accepted
++/// pre-first-shipout subset must have none, and the diagnostic refuses them
++/// instead of silently dropping a live owner.
++#[cfg(test)]
++#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
++pub(crate) struct PdfDocumentSnapshot {
++    pub output_mode: i32,
++    pub decimal_digits: u32,
++    pub compress_level: i32,
++    pub objcompress_level: i32,
++    pub major_version: i32,
++    pub minor_version: i32,
++    pub mag: i32,
++    pub digits_frozen: bool,
++    pub page_settings_frozen: bool,
++}
++
++#[cfg(test)]
++impl PdfDocument {
++    pub(crate) fn capture_snapshot(&self) -> Result<PdfDocumentSnapshot, String> {
++        if !self.pages.is_empty()
++            || !self.pages_objects.is_empty()
++            || self.current_pages.is_some()
++            || self.pages_created_for.is_some()
++            || !self.fonts.is_empty()
++            || !self.font_index.is_empty()
++        {
++            return Err(format!(
++                "PDF document has pages={} pages_objects={} current_pages={:?} pages_created_for={:?} fonts={} font_index={}",
++                self.pages.len(),
++                self.pages_objects.len(),
++                self.current_pages,
++                self.pages_created_for,
++                self.fonts.len(),
++                self.font_index.len()
++            ));
++        }
++        Ok(PdfDocumentSnapshot {
++            output_mode: self.config.output_mode,
++            decimal_digits: self.config.decimal_digits,
++            compress_level: self.config.compress_level,
++            objcompress_level: self.config.objcompress_level,
++            major_version: self.config.major_version,
++            minor_version: self.config.minor_version,
++            mag: self.config.mag,
++            digits_frozen: self.digits_frozen,
++            page_settings_frozen: self.page_settings_frozen,
++        })
++    }
++
++    pub(crate) fn from_snapshot(snapshot: PdfDocumentSnapshot, output_name: String) -> PdfDocument {
++        PdfDocument {
++            output_name,
++            config: PdfConfig {
++                output_mode: snapshot.output_mode,
++                decimal_digits: snapshot.decimal_digits,
++                compress_level: snapshot.compress_level,
++                objcompress_level: snapshot.objcompress_level,
++                major_version: snapshot.major_version,
++                minor_version: snapshot.minor_version,
++                mag: snapshot.mag,
++            },
++            digits_frozen: snapshot.digits_frozen,
++            page_settings_frozen: snapshot.page_settings_frozen,
++            pages: Vec::new(),
++            pages_objects: Vec::new(),
++            current_pages: None,
++            pages_created_for: None,
++            fonts: Vec::new(),
++            font_index: HashMap::new(),
++        }
++    }
++
++    pub(crate) fn snapshot_report(&self) -> String {
++        format!(
++            "output_name={:?} config(output_mode={},decimal_digits={},compress={},objcompress={},major={},minor={},mag={}) digits_frozen={} page_settings_frozen={} pages={} pages_objects={} current_pages={:?} pages_created_for={:?} fonts={} font_index={}",
++            self.output_name,
++            self.config.output_mode,
++            self.config.decimal_digits,
++            self.config.compress_level,
++            self.config.objcompress_level,
++            self.config.major_version,
++            self.config.minor_version,
++            self.config.mag,
++            self.digits_frozen,
++            self.page_settings_frozen,
++            self.pages.len(),
++            self.pages_objects.len(),
++            self.current_pages,
++            self.pages_created_for,
++            self.fonts.len(),
++            self.font_index.len(),
++        )
++    }
++}
++
+ /// One committed page.  The parent is the source-created Pages object
+ /// (`pdftex.web:19408-19422`).
+ struct CommittedPage {
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index b5e873bf..776988fb 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -239,6 +239,50 @@ enum PdfWriteRecord {
+     ObjectStream(PdfObjId),
+ }
+ 
++/// Test-only serialized view of the runtime part of one object slot.
++///
++/// `PdfPersistentSlot` (inside `FormatState`) keeps kind/definitions/
++/// identifiers/flags.  These fields are deliberately outside a format dump:
++/// emitted bodies, written/scheduled status, object-stream membership and the
++/// rejected form marker.  The 2026-11-14 PDF-runtime diagnostic uses this DTO
++/// to prove which of them must join a pre-first-shipout runtime snapshot.
++#[cfg(test)]
++#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
++pub(crate) struct PdfObjectRuntimeSlot {
++    pub body: Option<Vec<u8>>,
++    pub used: bool,
++    pub scheduled: bool,
++    pub rejected: bool,
++    /// `(container, zero-based index, debug prefix)` from `ObjStreamMembership`.
++    pub os: Option<(PdfObjId, u32, bool)>,
++}
++
++/// Test-only serialized view of the whole runtime object store.
++#[cfg(test)]
++#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
++pub(crate) struct PdfObjectRuntimeTable {
++    pub object_stream_level: i32,
++    pub object_streams_enabled: bool,
++    pub stream_compress_level: i32,
++    pub dest_names: Vec<(Vec<u8>, PdfObjId)>,
++    /// `pdf_os_cur_objnum` plus its member order.
++    pub active_stream: Option<(PdfObjId, Vec<PdfObjId>)>,
++    /// Every completed object stream in creation order with its live
++    /// compression setting.
++    pub completed_streams: Vec<(PdfObjId, Vec<PdfObjId>, i32)>,
++    /// Exact source write order; object-stream containers are logged when
++    /// they are flushed, not when they are created.
++    pub write_log: Vec<PdfObjectWriteRecord>,
++    pub slots: Vec<PdfObjectRuntimeSlot>,
++}
++
++#[cfg(test)]
++#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
++pub(crate) enum PdfObjectWriteRecord {
++    Object(PdfObjId),
++    ObjectStream(PdfObjId),
++}
++
+ /// A document-owned object table.  Bodies are conventional object payloads;
+ /// the `N 0 obj` wrapper and final `endobj` are added by `finish`.
+ pub struct ObjectStore {
+@@ -296,6 +340,153 @@ impl ObjectStore {
+             && self.write_log.is_empty()
+     }
+ 
++    #[cfg(test)]
++    pub(crate) fn slots_for_probe(&self) -> Vec<PdfObjectKind> {
++        self.slots.iter().map(|slot| slot.kind).collect()
++    }
++
++    #[cfg(test)]
++    pub(crate) fn capture_runtime_table(&self) -> PdfObjectRuntimeTable {
++        PdfObjectRuntimeTable {
++            object_stream_level: self.object_stream_level,
++            object_streams_enabled: self.object_streams_enabled,
++            stream_compress_level: self.stream_compress_level,
++            dest_names: self.dest_names.clone(),
++            active_stream: self
++                .active_stream
++                .as_ref()
++                .map(|stream| (stream.object, stream.members.clone())),
++            completed_streams: self.completed_streams.clone(),
++            write_log: self
++                .write_log
++                .iter()
++                .map(|record| match record {
++                    PdfWriteRecord::Object(id) => PdfObjectWriteRecord::Object(*id),
++                    PdfWriteRecord::ObjectStream(id) => PdfObjectWriteRecord::ObjectStream(*id),
++                })
++                .collect(),
++            slots: self
++                .slots
++                .iter()
++                .map(|slot| PdfObjectRuntimeSlot {
++                    body: slot.body.clone(),
++                    used: slot.used,
++                    scheduled: slot.scheduled,
++                    rejected: slot.rejected,
++                    os: slot.os.map(|os| (os.container, os.index, os.debug_prefix)),
++                })
++                .collect(),
++        }
++    }
++
++    /// Apply a runtime snapshot onto the persistent table already restored
++    /// from `FormatState`.  Slot count and persistent kind/identifier identity
++    /// are checked by the caller through `runtime_report`; this method rejects
++    /// a length mismatch so a stale runtime cannot address another slot.
++    #[cfg(test)]
++    pub(crate) fn apply_runtime_table(
++        &mut self,
++        table: &PdfObjectRuntimeTable,
++    ) -> Result<(), String> {
++        if table.slots.len() != self.slots.len() {
++            return Err(format!(
++                "object runtime has {} slots for persistent table {}",
++                table.slots.len(),
++                self.slots.len()
++            ));
++        }
++        self.object_stream_level = table.object_stream_level;
++        self.object_streams_enabled = table.object_streams_enabled;
++        self.stream_compress_level = table.stream_compress_level;
++        self.dest_names = table.dest_names.clone();
++        self.active_stream = table
++            .active_stream
++            .as_ref()
++            .map(|(object, members)| ObjStreamBuild {
++                object: *object,
++                members: members.clone(),
++            });
++        self.completed_streams = table.completed_streams.clone();
++        self.write_log = table
++            .write_log
++            .iter()
++            .map(|record| match record {
++                PdfObjectWriteRecord::Object(id) => PdfWriteRecord::Object(*id),
++                PdfObjectWriteRecord::ObjectStream(id) => PdfWriteRecord::ObjectStream(*id),
++            })
++            .collect();
++        for (slot, runtime) in self.slots.iter_mut().zip(&table.slots) {
++            slot.body = runtime.body.clone();
++            slot.used = runtime.used;
++            slot.scheduled = runtime.scheduled;
++            slot.rejected = runtime.rejected;
++            slot.os = runtime.os.map(|(container, index, debug_prefix)| ObjStreamMembership {
++                container,
++                index,
++                debug_prefix,
++            });
++        }
++        Ok(())
++    }
++
++    #[cfg(test)]
++    pub(crate) fn runtime_report(&self) -> String {
++        use sha2::{Digest, Sha256};
++        use std::fmt::Write;
++        let mut out = String::new();
++        let _ = writeln!(
++            out,
++            "objects slots={} user_count={} last_obj={} xform_count={} last_xform={} dest_names={} os(level={},enabled={},compress={}) active={:?} completed={:?} write_log={:?}",
++            self.slots.len(),
++            self.user_count,
++            self.last_obj,
++            self.xform_count,
++            self.last_xform,
++            self.dest_names.len(),
++            self.object_stream_level,
++            self.object_streams_enabled,
++            self.stream_compress_level,
++            self.active_stream
++                .as_ref()
++                .map(|stream| (stream.object.0, stream.members.iter().map(|id| id.0).collect::<Vec<_>>())),
++            self.completed_streams,
++            self.write_log
++                .iter()
++                .map(|record| match record {
++                    PdfWriteRecord::Object(id) => format!("obj{}", id.0),
++                    PdfWriteRecord::ObjectStream(id) => format!("stream{}", id.0),
++                })
++                .collect::<Vec<_>>(),
++        );
++        for (index, slot) in self.slots.iter().enumerate() {
++            let ident = match &slot.ident {
++                None => "-".to_string(),
++                Some(PdfObjIdentifier::Num(n)) => format!("num:{n}"),
++                Some(PdfObjIdentifier::Name(name)) => {
++                    format!("name:{}", String::from_utf8_lossy(name))
++                }
++            };
++            let body = match &slot.body {
++                None => "-".to_string(),
++                Some(bytes) => {
++                    let digest = Sha256::digest(bytes);
++                    let head: String = digest[..8]
++                        .iter()
++                        .map(|byte| format!("{byte:02x}"))
++                        .collect();
++                    format!("{}B:{head}", bytes.len())
++                }
++            };
++            let _ = writeln!(
++                out,
++                "slot[{index}] kind={:?} ident={ident} defined={} annot={} rejected={} scheduled={} used={} body={body} os={:?}",
++                slot.kind, slot.defined, slot.annot, slot.rejected, slot.scheduled, slot.used,
++                slot.os.map(|os| (os.container.0, os.index, os.debug_prefix)),
++            );
++        }
++        out
++    }
++
+     pub fn new() -> ObjectStore {
+         ObjectStore {
+             slots: Vec::new(),

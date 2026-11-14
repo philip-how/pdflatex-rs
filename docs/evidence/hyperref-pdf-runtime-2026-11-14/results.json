@@ -1,0 +1,577 @@
+{
+  "artifacts": {
+    "PREDECLARED-SHAPE.md": {
+      "bytes": 4030,
+      "path": "PREDECLARED-SHAPE.md",
+      "sha256": "694b2849cdae6a7320b665fab4b9745c3976accf17fef1eac41cc761994f9494"
+    },
+    "REPORT.md": {
+      "bytes": 14305,
+      "path": "REPORT.md",
+      "sha256": "374109ab82c6b2b9e0b50116e73908e0bec035ba376b1c3f46ba7d2443606c64"
+    },
+    "commands.sh": {
+      "bytes": 5026,
+      "path": "commands.sh",
+      "sha256": "35e4c92eb234dc4d0624f69ff8fecc6583c3007c68a3d5c0c88dd93e5804ec63"
+    },
+    "diagnostic.patch": {
+      "bytes": 53831,
+      "path": "diagnostic.patch",
+      "sha256": "d0b06738d21a02a4cd088b09a8f96d7037999d741303633ad1599c81bb2ccce2"
+    },
+    "fixtures/row5-primitives.tex": {
+      "bytes": 432,
+      "path": "fixtures/row5-primitives.tex",
+      "sha256": "0c4b0ed9df9160695cc475f20b3940439c3e94b7b90541c69120c054ad70363e"
+    },
+    "raw/generic-report/report.stderr.txt": {
+      "bytes": 6553,
+      "path": "raw/generic-report/report.stderr.txt",
+      "sha256": "3c35cc81f92f9d5869109ac451580f3e583916204b116b9d19f39bea06751e1d"
+    },
+    "raw/generic-report/report.stdout.txt": {
+      "bytes": 594,
+      "path": "raw/generic-report/report.stdout.txt",
+      "sha256": "0dfe5fc2d4d70d13b3887063cd6cc20cf480da340112f0fd3a0f89c28f4ec095"
+    },
+    "raw/generic/full.aux": {
+      "bytes": 32,
+      "path": "raw/generic/full.aux",
+      "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+    },
+    "raw/generic/full.log": {
+      "bytes": 2493,
+      "path": "raw/generic/full.log",
+      "sha256": "576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32"
+    },
+    "raw/generic/full.pdf": {
+      "bytes": 16820,
+      "path": "raw/generic/full.pdf",
+      "sha256": "f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b"
+    },
+    "raw/generic/full.stderr.txt": {
+      "bytes": 7209,
+      "path": "raw/generic/full.stderr.txt",
+      "sha256": "87bdf8851a22694b1d496a79ce367d3bb757bfffd014797969c15c52c572f6d6"
+    },
+    "raw/generic/full.stdout.txt": {
+      "bytes": 927,
+      "path": "raw/generic/full.stdout.txt",
+      "sha256": "dbe0cd48c894052447989b43539aeb64bbb94a897f21a4ea59d3d6fb23d24db9"
+    },
+    "raw/generic/native.aux": {
+      "bytes": 32,
+      "path": "raw/generic/native.aux",
+      "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+    },
+    "raw/generic/native.log": {
+      "bytes": 2493,
+      "path": "raw/generic/native.log",
+      "sha256": "576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32"
+    },
+    "raw/generic/native.pdf": {
+      "bytes": 16820,
+      "path": "raw/generic/native.pdf",
+      "sha256": "f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b"
+    },
+    "raw/generic/native.stderr.txt": {
+      "bytes": 0,
+      "path": "raw/generic/native.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "raw/generic/state-only.aux": {
+      "bytes": 32,
+      "path": "raw/generic/state-only.aux",
+      "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+    },
+    "raw/generic/state-only.log": {
+      "bytes": 2493,
+      "path": "raw/generic/state-only.log",
+      "sha256": "381c20239ab72bd23b269d5b27782fa24bb2030a83218d6be10059ffe353ee24"
+    },
+    "raw/generic/state-only.pdf": {
+      "bytes": 16797,
+      "path": "raw/generic/state-only.pdf",
+      "sha256": "6c6c70f8203593cdda6b3af7cd6a91f36b9ae2cb837ad69246579aa6ee4f079b"
+    },
+    "raw/generic/state-only.stderr.txt": {
+      "bytes": 7130,
+      "path": "raw/generic/state-only.stderr.txt",
+      "sha256": "5f42b2914dfb76e3991950d283723f5568e5c5b15de1579866a551cfabeb6946"
+    },
+    "raw/generic/state-only.stdout.txt": {
+      "bytes": 938,
+      "path": "raw/generic/state-only.stdout.txt",
+      "sha256": "c4ff9561a9601a70357c3bbed68353ae929cbc08fc6face18e6b73d3e6e8dd18"
+    },
+    "raw/row3/report.stderr.txt": {
+      "bytes": 20199,
+      "path": "raw/row3/report.stderr.txt",
+      "sha256": "70bfe30245a70f1a2184147a79b66460ccac42f12b2f6c54ae844c23950184b4"
+    },
+    "raw/row3/report.stdout.txt": {
+      "bytes": 2308,
+      "path": "raw/row3/report.stdout.txt",
+      "sha256": "e0f9a493badc4220c5ca92fe97e4971ddaf2e1071407469ac4354ef03553eccd"
+    }
+  },
+  "commands": {
+    "bytes": 5026,
+    "path": "commands.sh",
+    "sha256": "35e4c92eb234dc4d0624f69ff8fecc6583c3007c68a3d5c0c88dd93e5804ec63"
+  },
+  "corpus_accounting": {
+    "accepted_limitations": 2,
+    "font_six_deferral": "unchanged",
+    "note": "this research does not change corpus accounting",
+    "verified_full_passes": 106
+  },
+  "final_actual_utc": "2026-11-14T20:56:37Z",
+  "first_actual_utc": "2026-11-14T20:31:36Z",
+  "generic_measured": {
+    "boundary": "mode=1 nest=0 cur_list empty input_levels=2 in_open=1 line=6 page_contents=2 page_total=1441792 total_pages=0",
+    "disk_pdf_exists": false,
+    "fixture": {
+      "bytes": 432,
+      "path": "fixtures/row5-primitives.tex",
+      "sha256": "0c4b0ed9df9160695cc475f20b3940439c3e94b7b90541c69120c054ad70363e"
+    },
+    "host_open_outputs": [
+      {
+        "created_new": true,
+        "disk_len": 0,
+        "id": 1,
+        "path": "article.aux"
+      }
+    ],
+    "loaded_refusals": [
+      "Page: PDF document runtime already exists",
+      "Pdf: PDF object runtime is not empty",
+      "Pdf: PDF color/graphics/regex/mark/metadata runtime is not at its initial value",
+      "Pdf: a PDF runtime scalar is not at its initial value"
+    ],
+    "loaded_validation": "REJECT",
+    "metadata": {
+      "catalog_len": 17,
+      "catalog_openaction": 1,
+      "catalog_sha256": "c23706a43349fb90b247779b5949d10607a23bd79d63e49d084206631e482dc9"
+    },
+    "objects": {
+      "active_stream": {
+        "container": 2,
+        "members": [
+          1
+        ]
+      },
+      "completed_streams": 0,
+      "slot_details": [
+        {
+          "body_bytes": 56,
+          "body_sha_prefix": "f1b0f1d5c983e7e0",
+          "kind": "Other",
+          "object": 1,
+          "os": {
+            "container": 2,
+            "debug_prefix": false,
+            "index": 0
+          },
+          "used": true
+        },
+        {
+          "description": "active ObjStm container",
+          "kind": "Other",
+          "object": 2
+        },
+        {
+          "description": "reserved StartLink object",
+          "kind": "Other",
+          "object": 3
+        }
+      ],
+      "slots": 3,
+      "write_log": 0
+    },
+    "pdf_doc": {
+      "compress_level": 9,
+      "decimal_digits": 3,
+      "digits_frozen": false,
+      "fonts": 0,
+      "mag": 1000,
+      "major_version": 1,
+      "minor_version": 7,
+      "objcompress_level": 2,
+      "output_mode": 1,
+      "output_name": "article.pdf",
+      "page_settings_frozen": false,
+      "pages": 0,
+      "pages_objects": 0
+    },
+    "pdf_whatsits": [
+      {
+        "geometry_exact": true,
+        "kind": "StartLink",
+        "node": 19,
+        "object": 3
+      },
+      {
+        "kind": "EndLink",
+        "node": 29
+      }
+    ],
+    "report": {
+      "bytes": 6553,
+      "path": "raw/generic-report/report.stderr.txt",
+      "sha256": "3c35cc81f92f9d5869109ac451580f3e583916204b116b9d19f39bea06751e1d"
+    },
+    "runtime_subset": "ACCEPT",
+    "scalars": {
+      "image_config": [
+        1,
+        7,
+        1000,
+        2200,
+        true,
+        false,
+        false
+      ],
+      "last_link": 3,
+      "warn_pagebox": true
+    }
+  },
+  "manifest_note": "MANIFEST.sha256 lists every committed evidence file except itself; results.json excludes itself and the manifest from artifacts to avoid self-reference",
+  "no_claims": [
+    "no hyperref support",
+    "no PDF transaction",
+    "no format/schema/API change",
+    "no self-GO"
+  ],
+  "not_solved": [
+    "hyperref second .out Host stream",
+    "existing-input/new-output main-aux baseline",
+    "event-time .out raw receipts",
+    "path aliases/append/rollback/multi-output",
+    "post-shipout/partial-PDF/filesystem transactions",
+    "cross-process or fresh-Host resume"
+  ],
+  "own_target": {
+    "cargo_target_dir": "/var/tmp/hyperref-pdf-probe-target",
+    "incremental": "0",
+    "jobs": "1",
+    "test_helper": "/var/tmp/hyperref-pdf-probe-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "test_helper_bytes": 85411376,
+    "test_helper_sha256": "69cef90b32277794528e3f960b9bd74ccb43d150b968fb3b09c81229adb35897",
+    "tmpdir": "/var/tmp"
+  },
+  "prepared_checkout": {
+    "branch": "t3/hyperref-pdf-runtime-snapshot",
+    "engine": "a3323011",
+    "head": "dab571c5",
+    "reviewed_source": "503ffba2",
+    "tested": "9585e9cb"
+  },
+  "retained_format": {
+    "bytes": 11326570,
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "roundtrip": {
+    "fresh_vm_host_claim": false,
+    "full": {
+      "aux": {
+        "bytes": 32,
+        "path": "raw/generic/full.aux",
+        "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+      },
+      "exit": 0,
+      "log": {
+        "bytes": 2493,
+        "path": "raw/generic/full.log",
+        "sha256": "576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32"
+      },
+      "log_pdf_aux_equal_native": true,
+      "pdf": {
+        "bytes": 16820,
+        "path": "raw/generic/full.pdf",
+        "sha256": "f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b"
+      },
+      "restored": "doc=true slots=3 active=(2,[1]) catalog len=17 sha=c23706a4... openaction=1 last_link=3 image_config=(1,7)",
+      "stderr": {
+        "bytes": 7209,
+        "path": "raw/generic/full.stderr.txt",
+        "sha256": "87bdf8851a22694b1d496a79ce367d3bb757bfffd014797969c15c52c572f6d6"
+      },
+      "stdout": {
+        "bytes": 927,
+        "path": "raw/generic/full.stdout.txt",
+        "sha256": "dbe0cd48c894052447989b43539aeb64bbb94a897f21a4ea59d3d6fb23d24db9"
+      }
+    },
+    "independent_process_claim": false,
+    "method": "test-only bincode(FormatState + PdfRuntimeSnapshot); written bytes decoded; all live PDF owners reset; State restored; runtime applied or not; same Vm/Host continues",
+    "native": {
+      "aux": {
+        "bytes": 32,
+        "path": "raw/generic/native.aux",
+        "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+      },
+      "log": {
+        "bytes": 2493,
+        "path": "raw/generic/native.log",
+        "sha256": "576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32"
+      },
+      "pdf": {
+        "bytes": 16820,
+        "path": "raw/generic/native.pdf",
+        "sha256": "f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b"
+      }
+    },
+    "snapshot_bytes": 8096463,
+    "snapshot_committed": false,
+    "snapshot_full_path": "/var/tmp/hyperref-pdf-runtime-evidence/generic-evidence/full.bin",
+    "snapshot_note": "8.1 MB runtime artifact retained at the path above; V9 precedent: full capsule bytes need not be committed, hash binds it",
+    "snapshot_sha256": "09b17b386875638f1c5b2bd675dee671718ac5866a6bd8f4016cef18b8f552eb",
+    "snapshot_state_only_path": "/var/tmp/hyperref-pdf-runtime-evidence/generic-evidence/state-only.bin",
+    "stack_note": "first decode aborted with test-thread stack overflow; RUST_MIN_STACK=67108864 fixed the harness, not a runtime owner",
+    "state_only": {
+      "aux": {
+        "bytes": 32,
+        "path": "raw/generic/state-only.aux",
+        "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+      },
+      "aux_equal_native": true,
+      "exit": 0,
+      "log": {
+        "bytes": 2493,
+        "path": "raw/generic/state-only.log",
+        "sha256": "381c20239ab72bd23b269d5b27782fa24bb2030a83218d6be10059ffe353ee24"
+      },
+      "log_difference": "only final \"Output written ... (1 page, 16820 bytes)\" -> \"16797 bytes\"",
+      "log_equal_native": false,
+      "pdf": {
+        "bytes": 16797,
+        "path": "raw/generic/state-only.pdf",
+        "sha256": "6c6c70f8203593cdda6b3af7cd6a91f36b9ae2cb837ad69246579aa6ee4f079b"
+      },
+      "pdf_equal_native": false,
+      "pdf_structure": {
+        "interpretation": "pre-written action body and both catalog fields lost; link object reallocated",
+        "native": {
+          "catalog": [
+            "/PageMode/UseNone",
+            "/OpenAction 1 0 R"
+          ],
+          "link_annot_object": 3,
+          "objstm_N": 9,
+          "root": 13,
+          "size": 16820,
+          "size_field": 16
+        },
+        "state_only": {
+          "catalog": [
+            "/Pages 10 0 R"
+          ],
+          "link_annot_object": 8,
+          "objstm_N": 8,
+          "root": 15,
+          "size": 16797,
+          "size_field": 18
+        }
+      },
+      "restored": "doc=false slots=3 active=None meta_catalog=None openaction=None last_link=0 image_config=None",
+      "stderr": {
+        "bytes": 7130,
+        "path": "raw/generic/state-only.stderr.txt",
+        "sha256": "5f42b2914dfb76e3991950d283723f5568e5c5b15de1579866a551cfabeb6946"
+      },
+      "stdout": {
+        "bytes": 938,
+        "path": "raw/generic/state-only.stdout.txt",
+        "sha256": "c4ff9561a9601a70357c3bbed68353ae929cbc08fc6face18e6b73d3e6e8dd18"
+      }
+    }
+  },
+  "row3_measured": {
+    "boundary": "mode=1 nest=0 cur_list empty input_levels=2 files=29 in_open=1 line=7 page_contents=2 page_total=2877211 total_pages=0",
+    "disk_pdf_exists": false,
+    "fixture": "docs/trial/v7-package-readiness-2026-11-14/fixtures/row3-hyperref.tex",
+    "host_open_outputs": [
+      {
+        "created_new": true,
+        "disk_len": 0,
+        "id": 1,
+        "path": "article.aux"
+      },
+      {
+        "created_new": true,
+        "disk_len": 0,
+        "id": 3,
+        "path": "article.out"
+      }
+    ],
+    "loaded_refusals": [
+      "RawFile: pre-capture pdffilesize observation for \"article.out\" no longer matches the current file",
+      "RawFile: pre-capture pdfmdfivesum file observation for \"article.out\" no longer matches the current file",
+      "Page: PDF document runtime already exists",
+      "Pdf: PDF object runtime is not empty",
+      "Pdf: PDF color/graphics/regex/mark/metadata runtime is not at its initial value",
+      "Pdf: a PDF runtime scalar is not at its initial value"
+    ],
+    "loaded_validation": "REJECT",
+    "metadata": {
+      "catalog_len": 21,
+      "catalog_openaction": 1,
+      "catalog_sha256": "bfd097aa778b4e07a0919d7fb9feaa10ba3ca242d23647dc6efda4db52f8377c",
+      "info_names_trailer_trailer_id_outlines_parent": "absent"
+    },
+    "objects": {
+      "active_stream": {
+        "container": 3,
+        "members": [
+          1
+        ]
+      },
+      "completed_streams": 0,
+      "dest_names": 0,
+      "last_obj": 0,
+      "last_xform": 0,
+      "object_stream_level": 2,
+      "object_streams_enabled": true,
+      "slot_details": [
+        {
+          "body_bytes": 31,
+          "body_sha_prefix": "a2f60c12b9b0031e",
+          "kind": "Other",
+          "object": 1,
+          "os": {
+            "container": 3,
+            "debug_prefix": false,
+            "index": 0
+          },
+          "used": true
+        },
+        {
+          "defined": false,
+          "ident": "Num(1)",
+          "kind": "Page",
+          "object": 2,
+          "used": false
+        },
+        {
+          "description": "active ObjStm container",
+          "kind": "Other",
+          "object": 3
+        },
+        {
+          "description": "reserved StartLink object",
+          "kind": "Other",
+          "object": 4
+        }
+      ],
+      "slots": 4,
+      "stream_compress_level": 9,
+      "user_count": 0,
+      "write_log": 0,
+      "xform_count": 0
+    },
+    "pdf_doc": {
+      "compress_level": 9,
+      "decimal_digits": 3,
+      "digits_frozen": false,
+      "fonts": 0,
+      "mag": 1000,
+      "major_version": 1,
+      "minor_version": 7,
+      "objcompress_level": 2,
+      "output_mode": 1,
+      "output_name": "article.pdf",
+      "page_settings_frozen": false,
+      "pages": 0,
+      "pages_objects": 0
+    },
+    "pdf_whatsits": [
+      {
+        "kind": "Dest",
+        "node": 4
+      },
+      {
+        "kind": "Dest",
+        "node": 8
+      },
+      {
+        "geometry_exact": true,
+        "kind": "StartLink",
+        "node": 98,
+        "object": 4
+      },
+      {
+        "kind": "EndLink",
+        "node": 121
+      }
+    ],
+    "raw_out_observations": [
+      {
+        "index": 34,
+        "phase": "NotAux",
+        "role": "External",
+        "target": "Missing",
+        "utility": "pdffilesize"
+      },
+      {
+        "index": 35,
+        "phase": "NotAux",
+        "role": "External",
+        "target": "Missing",
+        "utility": "pdfmdfivesum file"
+      }
+    ],
+    "report": {
+      "bytes": 20199,
+      "path": "raw/row3/report.stderr.txt",
+      "sha256": "70bfe30245a70f1a2184147a79b66460ccac42f12b2f6c54ae844c23950184b4"
+    },
+    "runtime_subset": "ACCEPT",
+    "scalars": {
+      "aborted": false,
+      "cur_height": 0,
+      "image_config": [
+        1,
+        7,
+        1000,
+        2200,
+        true,
+        false,
+        false
+      ],
+      "last_annot": 0,
+      "last_link": 4,
+      "last_x": 0,
+      "last_y": 0,
+      "page_group": null,
+      "retval": 0,
+      "shipping": false,
+      "transparent_group": null,
+      "transparent_written": false,
+      "warn_pagebox": true,
+      "ximage_depth": 0,
+      "ximage_pages": 0
+    },
+    "stores_pristine": [
+      "color",
+      "graphics",
+      "regex",
+      "marks",
+      "font_cache",
+      "font_attrs",
+      "font_codes",
+      "font_expand",
+      "vf",
+      "images",
+      "imports",
+      "form_active",
+      "pending_objects"
+    ]
+  },
+  "status": "research/diagnostic only; no production profile/guard/schema/format/API change",
+  "title": "Pre-first-shipout PDF runtime ownership spike"
+}
