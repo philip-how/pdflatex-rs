@@ -1,0 +1,11 @@
+
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(/var/tmp/hyperref-pdf-runtime-evidence/row3-final/article.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def) (/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def (/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
