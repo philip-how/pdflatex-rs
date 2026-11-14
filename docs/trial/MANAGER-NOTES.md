@@ -2354,3 +2354,26 @@ no PRE-DATE normalization. Whole32loadedcontrols running thenonefinalnative
 suite. No activepaidengineer/reviewer orpolling; smallreviewrepairs manager
 performs directly. ActualUTC17:17:09Z Saturdayallowed, nextpauseMonday00:55.
 Rootcurrent573/0/53/schema33, V8candidateunmerged.
+
+Manager V8 F1/F2 repair complete/pushedorigin/t3/loaded-aux-checkpoint-profile
+exact803b913e93f58238de3de168f4711aa6f83a09f4, testedcode
+4eb5875871af75b4f06847c646a1557deea41904; clean/GitHubSHAequal/emptycode taildiff.
+RuntimeRED originalproduction+newtwo tests0passed2failed; fixedfinalsource
+loaded32/0 and native24sections573/0/58 (2newignored). Manager separatelyread
+actualmatchedmtimeutilitycomplete logPDFaux and unchangedaliasclean/resume
+bytes equal. Originaltest PRE-DATE normalizationremoved, initialmtimebound.
+Newrepairmanifest9entries freshgitarchiveverified. V8r2 produceridentity
+rejectsoldr1capsules; oldprofile/layout/format33unchanged. Earlierreports
+remainhistorical; no broadmultipass/generalpackage/API/performanceclaim.
+Rootmergedengine573/0/53/schema33, wholeV8candidateUNMERGED.
+
+One NEW independentSolHIGH F1/F2/r2 recheck:
+node:delegated-task:command%3Amcp%3A2e659130-81c0-41c0-9bd1-094a0a04fdc9%3Adelegate-task%3A799132c3-4a48-471b-8270-cedeaf27c159
+Exact803b913e vs7b80e1bf: phasebeforededup/receipt+phaseidentity, original
+requesttargetrevalidation preservinghistoricalresult, actualempty/nonempty
+producercontrols/aliasmissingretarget/unchangedpositive, sameVMretry/old
+profiles/overflow/lifetime no regression. Focusedonly/nofullsuite108/reference/
+format/timingrerun. Budget20–35min/cap45,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T17:22:31Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. No active
+paidengineer/duplicate review/polling; completionwakes.
