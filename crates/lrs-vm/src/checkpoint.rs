@@ -135,6 +135,11 @@ pub(crate) enum CheckpointError {
     AuxMismatch {
         detail: String,
     },
+    /// The VM was created in ordinary tracking-disabled mode, so it has no
+    /// loaded-format provenance or raw-file utility receipt history.  Capture
+    /// and resume must refuse rather than certify incomplete history or hash
+    /// the current files lazily.
+    TrackingDisabled,
     Restore(String),
     Io {
         path: String,
@@ -207,6 +212,11 @@ impl std::fmt::Display for CheckpointError {
             CheckpointError::AuxMismatch { detail } => {
                 write!(f, "checkpoint auxiliary mismatch: {detail}")
             }
+            CheckpointError::TrackingDisabled => write!(
+                f,
+                "checkpoint tracking is not enabled for this VM: refusing loaded-checkpoint \
+                 capture/resume without complete format provenance and utility receipts"
+            ),
             CheckpointError::Restore(detail) => write!(f, "checkpoint restore failed: {detail}"),
             CheckpointError::Io { path, message } => {
                 write!(f, "checkpoint I/O error {path}: {message}")

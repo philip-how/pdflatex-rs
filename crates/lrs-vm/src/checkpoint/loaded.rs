@@ -1322,11 +1322,28 @@ fn capture_loaded_runtime(
 pub(crate) fn validate_loaded_capture(
     vm: &Vm,
 ) -> Result<(LoadedFormatIdentity, LoadedBoundaryReport), CheckpointError> {
-    let format = vm.loaded_format.clone().ok_or_else(|| {
-        CheckpointError::UnsupportedBoundary(vec![BoundaryViolation::Environment(
-            "VM has not successfully loaded a format".to_string(),
-        )])
-    })?;
+    if !vm.tracks_loaded_checkpoints() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    let format = match vm.loaded_format.clone() {
+        Some(format) => format,
+        None if vm.loaded_format_loaded => {
+            return Err(CheckpointError::UnsupportedBoundary(vec![
+                BoundaryViolation::Environment(
+                    "the loaded format has no representable UTF-8 canonical identity; \
+                     the loaded checkpoint profile cannot bind it"
+                        .to_string(),
+                ),
+            ]));
+        }
+        None => {
+            return Err(CheckpointError::UnsupportedBoundary(vec![
+                BoundaryViolation::Environment(
+                    "VM has not successfully loaded a format".to_string(),
+                ),
+            ]));
+        }
+    };
     if format.format_ident == FORMAT_IDENT_INITEX || !format.format_ident.contains("preloaded format=")
     {
         return Err(CheckpointError::UnsupportedBoundary(vec![
@@ -1463,6 +1480,9 @@ fn check_fresh_loaded_vm(
     format: &LoadedFormatIdentity,
     interaction: u8,
 ) -> Result<(), CheckpointError> {
+    if !vm.tracks_loaded_checkpoints() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
     let mut failures = Vec::new();
     if vm.loaded_format.as_ref() != Some(format) {
         return Err(CheckpointError::FormatMismatch {

@@ -1,0 +1,8 @@
+hello: bytes_eq_baseline=True aux_eq=True gate=0 fonts=True cmap=True pages=1
+long: bytes_eq_baseline=True aux_eq=True gate=0 fonts=True cmap=True pages=55
+gx: bytes_eq_baseline=True aux_eq=True gate=0 fonts=True cmap=True pages=1
+rawutil: bytes_eq_baseline=True aux_eq=True gate=0 fonts=True cmap=True pages=1
+arxiv-2611.14493: bytes_eq_baseline=True retained=True gate=0 fonts=True cmap=True pages=10
+arxiv-2401.02010: bytes_eq_baseline=True retained=True gate=0 fonts=True cmap=True pages=27
+status-probe: equal=True lines=1
+PASS

@@ -1,0 +1,16 @@
+macro-csname rep 1/7: baseline 506.570 ms vs candidate 498.788 ms
+macro-csname rep 2/7: baseline 508.460 ms vs candidate 498.220 ms
+macro-csname rep 3/7: baseline 510.351 ms vs candidate 498.788 ms
+macro-csname rep 4/7: baseline 512.353 ms vs candidate 532.805 ms
+macro-csname rep 5/7: baseline 514.119 ms vs candidate 566.823 ms
+macro-csname rep 6/7: baseline 513.821 ms vs candidate 564.605 ms
+macro-csname rep 7/7: baseline 513.522 ms vs candidate 562.388 ms
+DONE macro-csname: baseline 513.522±3.172 ms vs candidate 562.388±13.915 ms, ratio 1.095 (paired 0.985)
+macro-ifx rep 1/7: baseline 457.844 ms vs candidate 445.898 ms
+macro-ifx rep 2/7: baseline 456.967 ms vs candidate 451.118 ms
+macro-ifx rep 3/7: baseline 457.844 ms vs candidate 456.338 ms
+macro-ifx rep 4/7: baseline 457.901 ms vs candidate 459.789 ms
+macro-ifx rep 5/7: baseline 457.958 ms vs candidate 458.568 ms
+macro-ifx rep 6/7: baseline 458.576 ms vs candidate 460.904 ms
+macro-ifx rep 7/7: baseline 458.205 ms vs candidate 463.240 ms
+DONE macro-ifx: baseline 458.205±0.990 ms vs candidate 463.240±6.902 ms, ratio 1.011 (paired 1.009)

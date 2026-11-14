@@ -220,6 +220,12 @@ impl Vm {
 
     /// §1300 `load_fmt_file`: restore the serialized state.  The handler
     /// tables are fn pointers and are rebuilt from a fresh `Vm`.
+    ///
+    /// A successful load replaces `State` and starts an empty raw-file
+    /// receipt ledger, but preserves the VM's checkpoint tracking policy
+    /// selected at construction.  A load that fails before the commit below
+    /// leaves the previous State and ledger untouched.  Ordinary VMs never
+    /// compute the optional checkpoint format identity.
     pub fn load_format(&mut self, name: &str) -> Result<(), String> {
         let path = find_format_file(name)
             .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?;
@@ -240,23 +246,29 @@ impl Vm {
         let mut cursor = std::io::Cursor::new(&data[12..]);
         let format: FormatState = bincode::deserialize_from(&mut cursor)
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
-        let format_ident = format.format_ident.clone();
-        let format_interaction = format.interaction;
         // Provenance is optional for ordinary format loading. A valid OS
         // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
         // Only the private String-based checkpoint profile requires a
         // representable canonical identity; never reject an ordinary load.
-        let format_identity = std::fs::canonicalize(&path).ok().and_then(|canonical| {
-            canonical
-                .to_str()
-                .map(|path| crate::checkpoint::LoadedFormatIdentity {
-                    path: path.to_string(),
-                    len: data.len() as u64,
-                    sha256: crate::checkpoint::sha256(&data),
-                    format_ident,
-                    interaction: format_interaction,
-                })
-        });
+        // Ordinary compilation also never pays the canonicalise/SHA-256 cost:
+        // the crate-private tracking constructor is the only way to enable it.
+        let format_identity = if self.tracks_loaded_checkpoints() {
+            let format_ident = format.format_ident.clone();
+            let format_interaction = format.interaction;
+            std::fs::canonicalize(&path).ok().and_then(|canonical| {
+                canonical
+                    .to_str()
+                    .map(|path| crate::checkpoint::LoadedFormatIdentity {
+                        path: path.to_string(),
+                        len: data.len() as u64,
+                        sha256: crate::checkpoint::sha256(&data),
+                        format_ident,
+                        interaction: format_interaction,
+                    })
+            })
+        } else {
+            None
+        };
         let printable = {
             let footer = &data[12 + cursor.position() as usize..];
             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
@@ -280,6 +292,11 @@ impl Vm {
         scrub_loaded_state(&mut state, max_print_line);
         let interaction = state.interaction;
         let etex = state.etex;
+        // A format dumps meanings, not Rust fn pointers; rebuild handlers
+        // without touching the restored eqtb.  Do this before committing the
+        // restored State so a failed load leaves the previous State and
+        // receipt ledger untouched.
+        let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
         self.state = state;
         // A schema-33 format always carries the frozen printable pool table;
         // its bytes are the format's, independent of runtime TCX or prior
@@ -365,11 +382,9 @@ impl Vm {
         self.pdf_form_active.clear();
         self.pdf_shipping_page = false;
         self.pdf_cur_page_height = 0;
-        // A format dumps meanings, not Rust fn pointers; rebuild handlers
-        // without touching the restored eqtb.
-        let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
         self.handlers = scratch.handlers;
         self.loaded_format = format_identity;
+        self.loaded_format_loaded = true;
         Ok(())
     }
 }

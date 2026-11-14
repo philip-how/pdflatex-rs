@@ -532,6 +532,26 @@ impl RawFileObservation {
     }
 }
 
+/// Checkpoint instrumentation policy selected when the VM is created.
+///
+/// Ordinary compilation must not pay for the crate-private loaded-checkpoint
+/// profile: it neither canonicalises/hashes the loaded format nor records
+/// raw-file utility receipts.  Only [`Vm::new_loaded_checkpoint_tracking`]
+/// selects [`LoadedCheckpointTracking::Enabled`], and only before any format
+/// load, job, executed prefix or observation.  There is deliberately no
+/// method to change the policy on an existing VM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LoadedCheckpointTracking {
+    /// Default for every ordinary VM.  `load_format` does not compute the
+    /// optional checkpoint identity and file utilities do not classify,
+    /// canonicalise, hash or deduplicate their observations.
+    Disabled,
+    /// Crate-private loaded-checkpoint profile.  The format identity and
+    /// utility receipts required by a V6 capture are recorded from the first
+    /// successful format load onward.
+    Enabled,
+}
+
 /// The interpreter: serializable `State` plus the host services that must
 /// never go into a format snapshot.
 pub struct Vm {
@@ -542,7 +562,20 @@ pub struct Vm {
     /// Provenance of the format actually read by the successful
     /// `load_format` call in this process.  The checkpoint profile binds its
     /// capsule to this identity instead of trusting a caller-supplied name.
+    /// `None` is ambiguous on its own: a tracked VM can load a valid format
+    /// through a non-UTF path and have no representable identity, exactly as
+    /// an ordinary VM never records one.  Capture therefore checks
+    /// `loaded_checkpoint_tracking` first and uses `loaded_format_loaded` to
+    /// distinguish "never loaded" from "loaded without an identity".
     pub(crate) loaded_format: Option<crate::checkpoint::LoadedFormatIdentity>,
+    /// Whether this VM has completed at least one successful `load_format`,
+    /// independent of whether that format had a representable canonical
+    /// identity.  Not serialized; a format load does not change it to false.
+    pub(crate) loaded_format_loaded: bool,
+    /// Explicit crate-private opt-in for loaded-checkpoint instrumentation.
+    /// Set only by the constructor; a successful format load preserves it and
+    /// resets the runtime receipt ledger.
+    pub(crate) loaded_checkpoint_tracking: LoadedCheckpointTracking,
     /// `-ini`: \dump is enabled (§1300).
     pub ini: bool,
     /// web2c's process-wide `shellenabledp`/`restrictedshell` policy.  Like
@@ -842,8 +875,38 @@ impl State {
 impl Vm {
     /// Capture the process startup environment.  Invalid
     /// `SOURCE_DATE_EPOCH` values return the source fatal as a typed error
-    /// before any VM state or output exists.
+    /// before any VM state or output exists.  This is the ordinary
+    /// tracking-disabled constructor used by every production caller.
     pub fn new(interaction: u8, etex: bool) -> Result<Vm, crate::host::StartupError> {
+        Self::new_with_loaded_checkpoint_tracking(
+            interaction,
+            etex,
+            LoadedCheckpointTracking::Disabled,
+        )
+    }
+
+    /// Crate-private initialization for the loaded-format checkpoint profile.
+    /// The policy is selected here, before any format load, job, executed
+    /// prefix or utility observation, and cannot be enabled later.  Ordinary
+    /// callers use [`Vm::new`] and pay neither format provenance nor receipt
+    /// bookkeeping.
+    #[allow(dead_code)] // Reached only by the crate-private checkpoint tests.
+    pub(crate) fn new_loaded_checkpoint_tracking(
+        interaction: u8,
+        etex: bool,
+    ) -> Result<Vm, crate::host::StartupError> {
+        Self::new_with_loaded_checkpoint_tracking(
+            interaction,
+            etex,
+            LoadedCheckpointTracking::Enabled,
+        )
+    }
+
+    fn new_with_loaded_checkpoint_tracking(
+        interaction: u8,
+        etex: bool,
+        loaded_checkpoint_tracking: LoadedCheckpointTracking,
+    ) -> Result<Vm, crate::host::StartupError> {
         let host = Host::new()?;
         let mut state = State::new(interaction, etex);
         state.pdf = crate::pdfstate::PdfState::new(&host);
@@ -852,6 +915,8 @@ impl Vm {
             handlers: crate::registry::Handlers::new(),
             host,
             loaded_format: None,
+            loaded_format_loaded: false,
+            loaded_checkpoint_tracking,
             ini: false,
             shell_escape: crate::shellescape::ShellEscapePolicy::default(),
             expr_had_error: false,
@@ -920,8 +985,12 @@ impl Vm {
     /// Record one raw-file utility observation.  Identical repeated requests
     /// are deduplicated; the ledger is bounded so an ordinary TeX loop cannot
     /// make checkpoint bookkeeping unbounded.  Overflow is itself a refusal
-    /// condition at capture.
+    /// condition at capture.  Ordinary (tracking-disabled) VMs never record a
+    /// receipt, so the primitive call site does not even construct one.
     pub(crate) fn note_raw_file_observation(&mut self, observation: RawFileObservation) {
+        if self.loaded_checkpoint_tracking == LoadedCheckpointTracking::Disabled {
+            return;
+        }
         if self.raw_file_observations.contains(&observation) {
             return;
         }
@@ -930,6 +999,11 @@ impl Vm {
         } else {
             self.raw_file_observation_overflow = true;
         }
+    }
+
+    /// Whether the crate-private loaded-checkpoint profile is active.
+    pub(crate) fn tracks_loaded_checkpoints(&self) -> bool {
+        self.loaded_checkpoint_tracking == LoadedCheckpointTracking::Enabled
     }
 
     // ---------------------------------------------------------------
