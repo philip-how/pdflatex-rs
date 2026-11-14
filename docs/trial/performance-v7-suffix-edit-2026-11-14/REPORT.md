@@ -181,8 +181,10 @@ path has a fixed length; their hashes differ by sample directory.
   `T(k) = C + k·R`; the capsule is reused unchanged; each edit is a valid
   unchanged-prefix suffix edit whose fresh resume costs the measured `R`.
   Break-even `k* = C / (F − R)` exists only when `R < F`.
+  The table compares total checkpoint cost with **k full rebuilds**,
+  `T(k)/(k·F)`; it does not divide every column by a single rebuild.
 
-| Fixture | T(1)/F | T(2)/F | T(3)/F | T(10)/F | T(100)/F | derived k* |
+| Fixture | T(1)/F | T(2)/(2F) | T(3)/(3F) | T(10)/(10F) | T(100)/(100F) | derived k* |
 |---|---:|---:|---:|---:|---:|---:|
 | tiny | 2.527 | 1.864 | 1.642 | 1.333 | 1.213 | none (R > F) |
 | prefix-100k | 2.061 | 1.429 | 1.219 | **0.925** | **0.811** | **6.26 edits** |

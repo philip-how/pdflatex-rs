@@ -2041,3 +2041,31 @@ bound manager c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z before launch.
 Disk43GiB free, one incremental0 own target/jobs1/var/tmp, serial builds before
 measurements. No other active engineer/review or polling; completion wakes.
 Current native573/0/51/schema33, narrow V7 reviewed; no speed claim yet.
+
+## V7 measured prefix reuse evidence merged; restart phase diagnosis next
+
+Measurement dd6f8f3e COMPLETE exact7f1153fb4c1e861deb0f20c414f519e9646597a4,
+GitHub SHA verified. Manager checked all45 tracked manifest hashes, no code/
+profile/format diff, then independently read actual log/PDF/all aux suffix
+bytes/presence for all21 timed full/resume pairs and recomputed medians, MAD,
+LIST paired ratios and derived amortization. All pass. Docs-only feature
+merged --no-ff, no production source change. Fixed minor amortization table
+heading: columns compare T(k)/(kF), not T(k)/F; underlying JSON/calculations
+were already correct. Rehashed REPORT manifest entry only.
+
+Same release helper/fresh processes, CPU3, n7/fixture plus2warmups, no discard:
+full/capture/resume medians ms tiny78.372/103.999/94.042 (resume1.200x slower);
+100k118.004/148.945/94.206 (resume .798x); 1M484.296/513.758/93.803 (.194x).
+One capture+resume remains slower at all3 prefix sizes. Reusing one capture
+for repeated valid unchanged-prefix edits has DERIVED payback6.259edits100k
+and1.316edits1M; not a measured multi-edit campaign. Synthetic macro prefixes
+in genuine article, NOT actual-package/editor/general incremental evidence.
+Ordinary untracked full vs tracked capture/resume disclosed, ~8.108MB capsules.
+Source unchanged current573/0/51/schema33. No optimization/benchmark exit.
+
+Next bounded task: instrument separate release diagnostic restart phase
+costs (fresh VM/format, frame read/decode, validation, state restore, output)
+with production behavior unchanged, identify largest avoidable work before
+choosing one optimization. ActualUTC2026-11-14T13:47:53Z Saturday allowed;
+Monday00:55 hard pause remains enabled/bound/future. No active engineer/review
+after measurement completion, no polling or duplicate source review.
