@@ -23,6 +23,11 @@ impl Vm {
             self.begin_token_list(every_job, EVERY_JOB_TEXT);
         }
         loop {
+            // Test-only spike hook: lets a focused test capture/restore the
+            // live `State` at a declared continuation boundary.  Compiled
+            // out of every production build.
+            #[cfg(test)]
+            crate::snapshot::checkpoint_probe::step(self);
             if self.reswitch {
                 self.reswitch = false;
             } else {

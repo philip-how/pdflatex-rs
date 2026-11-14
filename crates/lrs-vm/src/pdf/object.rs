@@ -369,6 +369,22 @@ impl ObjectStore {
         })
     }
 
+    /// Test-only boundary probe: true when no PDF object has been allocated,
+    /// written, buffered into an object stream, or named.  The continuation
+    /// spike uses this to fail closed before any runtime output split exists.
+    #[cfg(test)]
+    pub(crate) fn test_runtime_is_empty(&self) -> bool {
+        self.slots.is_empty()
+            && self.user_count == 0
+            && self.last_obj == 0
+            && self.dest_names.is_empty()
+            && self.object_stream_level == 0
+            && !self.object_streams_enabled
+            && self.active_stream.is_none()
+            && self.completed_streams.is_empty()
+            && self.write_log.is_empty()
+    }
+
     /// Capture the format-persistent view.  Raw definitions survive as token
     /// references; runtime bodies, page/font data and written status do not.
     pub(crate) fn capture_table(&self, capture: &mut TokenCapture) -> PdfObjectTable {
