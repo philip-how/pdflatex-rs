@@ -1,0 +1,1 @@
+checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/var/tmp/v7-package-readiness-2026-11-14/cap5b/article.aux" no longer translates to the lines actually read

@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{hyperref}
+\begin{document}
+\section{First section}
+First paragraph carries a label\label{sec:first} and a reference to \ref{sec:first}, plus \url{https://example.invalid/}.
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph references Section~\ref{sec:first} and more text.
+
+\end{document}

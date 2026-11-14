@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{microtype}
+\usepackage{hyperref}
+\begin{document}
+First paragraph with ordinary punctuation, hyphenation, and emphasis: ``quoted text'' and \emph{emphasized words} --- followed by enough text to exercise ordinary protrusion and spacing\label{sec:first}.
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph references Section~\ref{sec:first} and continues with ordinary text.
+
+\end{document}

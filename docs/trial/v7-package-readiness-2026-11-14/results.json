@@ -1,0 +1,698 @@
+{
+  "schema": "v7-package-readiness-2026-11-14",
+  "first_actual_utc": "2026-11-14T15:33:40Z",
+  "base": {
+    "commit": "ba82c1cee5c80149c4ee422ebe85e0855f0dd762",
+    "prepared_manager": "ba82c1c",
+    "reviewed_optimization": "bc72d81",
+    "approved_repair": "dbb9212",
+    "tested_source": "d2ad7e9"
+  },
+  "retained_format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "retained_binary": {
+    "path": "/var/tmp/v7-f1-manager-target/debug/lrs-vm",
+    "sha256": "7503fe99c6073dba7af99e5e2971ae69f6c0449ce458c2a27a6a30febc27ef8e"
+  },
+  "retained_test_helper": {
+    "path": "/var/tmp/v7-f1-manager-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "sha256": "894f8b1b0b689cd6a94a2284f08f5b3772a9319c309a25f7961e53f3cd34e3dc"
+  },
+  "diagnostic_test_binary": {
+    "path": "/var/tmp/v7-package-readiness-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "sha256": "586d472c6cc7b718782b38b700559860ccd62a618ea1c0491d5c8c49565670cd",
+    "bytes": 82095776
+  },
+  "matrix_predeclared": true,
+  "matrix_rows": 5,
+  "corpus_claim": "unchanged 106 verified full passes + two accepted limitations; no new corpus document",
+  "rows": [
+    {
+      "id": 1,
+      "kind": "first-pass plain article (existing reviewed control)",
+      "source": {
+        "path": "fixtures/row1-plain.tex",
+        "bytes": 354,
+        "sha256": "d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298"
+      },
+      "native": {
+        "passes": 1,
+        "exit": 0
+      },
+      "native_outputs": {
+        "log": {
+          "sha256": "48ab99bb8161723dd3a82604e42aa21c35f956a12cd2f50d480e63426feb80cb",
+          "bytes": 2584
+        },
+        "pdf": {
+          "sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "bytes": 28647
+        },
+        "aux": {
+          "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+          "bytes": 66
+        }
+      },
+      "natural_boundary": {
+        "mode": 1,
+        "input_levels": 2,
+        "files": 4,
+        "file_next": 8,
+        "input_line": 8,
+        "page_contents": 2,
+        "page_head": true,
+        "page_total": 1441792,
+        "total_pages": 0,
+        "cond_depth": 0,
+        "save_depth": 0,
+        "group_level": 1,
+        "interaction": 3,
+        "open_out_ids": [
+          1
+        ],
+        "created_out_files": [
+          "article.aux"
+        ],
+        "pdf_doc": false,
+        "pdf_objects": 0,
+        "font_cache_pristine": true,
+        "font_attr_empty": true,
+        "font_codes_unbound": true,
+        "font_expand_empty": true,
+        "pdf_vf_empty": true,
+        "color_pristine": true,
+        "graphics_pristine": true,
+        "regex_pristine": true,
+        "marks_pristine": true,
+        "meta_pristine": true,
+        "fonts": 42,
+        "font_params": 42
+      },
+      "validation": {
+        "entry": "loaded::validate_loaded_capture",
+        "effects": "none",
+        "result": "accepted"
+      },
+      "v7_capture": {
+        "entry": "loaded_edit::capture_loaded_edit",
+        "result": "accepted",
+        "capsule_bytes": 8107595,
+        "capsule_sha256": "1e8531fdb81c1e6818db233f5ca0e48da8d33993def1bd09d6d6b16ceffdf447"
+      },
+      "refusals": [],
+      "classification": "supported control; no current refusal; existing reviewed positive remains"
+    },
+    {
+      "id": 2,
+      "kind": "article + geometry/amsmath/graphicx; text and math paragraph",
+      "source": {
+        "path": "fixtures/row2-packages.tex",
+        "bytes": 434,
+        "sha256": "073fd0f4ff81cdca69a3bf7181aed74bb99230c33842026fc5cb131d55780981"
+      },
+      "native": {
+        "passes": 1,
+        "exit": 0
+      },
+      "native_outputs": {
+        "log": {
+          "sha256": "b9f9263eb623e9a73768c574d2c99948efe0b9c7f5e943ba37bb96f2f2f92f68",
+          "bytes": 7832
+        },
+        "pdf": {
+          "sha256": "b1acda1488f04e0199959ca689bf67e5aec0e0a87376ba670df5f46b3f6de1f5",
+          "bytes": 63093
+        },
+        "aux": {
+          "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9",
+          "bytes": 32
+        }
+      },
+      "marker_neutrality": {
+        "pdf": "neutral",
+        "aux": "neutral",
+        "log": "neutral (marked and unmarked sources are byte-equal after compilation)"
+      },
+      "natural_boundary": {
+        "mode": 1,
+        "input_levels": 2,
+        "files": 21,
+        "file_next": 12,
+        "input_line": 12,
+        "page_contents": 2,
+        "page_head": true,
+        "page_total": 4302454,
+        "total_pages": 0,
+        "cond_depth": 0,
+        "save_depth": 0,
+        "group_level": 1,
+        "interaction": 3,
+        "open_out_ids": [
+          1
+        ],
+        "created_out_files": [
+          "article.aux"
+        ],
+        "pdf_doc": false,
+        "pdf_objects": 0,
+        "font_cache_pristine": true,
+        "font_attr_empty": true,
+        "font_codes_unbound": true,
+        "font_expand_empty": true,
+        "pdf_vf_empty": true,
+        "color_pristine": true,
+        "graphics_pristine": true,
+        "regex_pristine": true,
+        "marks_pristine": true,
+        "meta_pristine": true,
+        "fonts": 44,
+        "font_params": 44
+      },
+      "validation": {
+        "entry": "loaded::validate_loaded_capture",
+        "effects": "none",
+        "result": "accepted"
+      },
+      "v7_capture": {
+        "entry": "loaded_edit::capture_loaded_edit",
+        "result": "accepted",
+        "capsule_bytes": 8770703,
+        "capsule_sha256": "5786ed9c4bc5baa4419f408cbd06c9ab5c0aa75e8a02843f174606b8ad126e09"
+      },
+      "v7_fresh_suffix_edit_resume": {
+        "result": "accepted",
+        "edited_source": {
+          "path": "row2-resume/edited-source.tex",
+          "bytes": 500,
+          "sha256": "68a72c830cb1308547ae5eabaa3d4676699124a28ab87558a12aab4135c3f3e9"
+        },
+        "original_source": {
+          "path": "row2-resume/original-source.tex",
+          "bytes": 434,
+          "sha256": "073fd0f4ff81cdca69a3bf7181aed74bb99230c33842026fc5cb131d55780981"
+        },
+        "captured_log": {
+          "path": "row2-resume/captured.log",
+          "bytes": 7377,
+          "sha256": "28e4b19e974537b83f81b12afa75a8acd13e0111d5cfadd67f07a171efd1c5e7"
+        },
+        "captured_aux": {
+          "path": "row2-resume/captured.aux",
+          "bytes": 8,
+          "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335"
+        },
+        "resumed": {
+          "log": {
+            "path": "row2-resume/resumed.log",
+            "bytes": 7954,
+            "sha256": "3f0519acd8dac1e0effa6e3f3564600370c7f3e6688cc77aa1548de76cd4e31b"
+          },
+          "pdf": {
+            "path": "row2-resume/resumed.pdf",
+            "bytes": 63672,
+            "sha256": "94bae6f72667b8797c13591d3d430058ee06dae58c98ee24645f01ad2f8f6e38"
+          },
+          "aux": {
+            "path": "row2-resume/resumed.aux",
+            "bytes": 32,
+            "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+          }
+        },
+        "clean_edited": {
+          "log": {
+            "path": "row2-resume/clean-edited.log",
+            "bytes": 7954,
+            "sha256": "3f0519acd8dac1e0effa6e3f3564600370c7f3e6688cc77aa1548de76cd4e31b"
+          },
+          "pdf": {
+            "path": "row2-resume/clean-edited.pdf",
+            "bytes": 63672,
+            "sha256": "94bae6f72667b8797c13591d3d430058ee06dae58c98ee24645f01ad2f8f6e38"
+          },
+          "aux": {
+            "path": "row2-resume/clean-edited.aux",
+            "bytes": 32,
+            "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+          }
+        },
+        "log_equal": true,
+        "pdf_equal": true,
+        "aux_equal": true,
+        "captured_log_is_prefix": true,
+        "captured_aux_is_prefix": true,
+        "startup_banner_count": 1,
+        "replayed_prefix": false
+      },
+      "refusals": [],
+      "classification": "supported fixture under the current private V7 contract; no refusal; do not generalize to other package stacks"
+    },
+    {
+      "id": 3,
+      "kind": "article + hyperref; label/reference + text",
+      "source": {
+        "path": "fixtures/row3-hyperref.tex",
+        "bytes": 323,
+        "sha256": "77363bb3c8fea826921dacdb7098d5e0dd3841c45d3ca6617f966269c45c224a"
+      },
+      "native": {
+        "passes": 1,
+        "exit": 0
+      },
+      "native_outputs": {
+        "log": {
+          "sha256": "3979d21fa9d90bfc2b3622eaec3eb1c8f4305df1daa4dec92f693dc10309e46e",
+          "bytes": 8887
+        },
+        "pdf": {
+          "sha256": "10f0c1af4b30b91ddaca748f371c4db1b16d3c446e4c8905cfae6700171d6c9f",
+          "bytes": 47096
+        },
+        "aux": {
+          "sha256": "ccea039802263afeff76b7ac27931f385e3928ba3e339ff2c844a22ec6872506",
+          "bytes": 329
+        }
+      },
+      "marker_neutrality": {
+        "pdf": "neutral",
+        "aux": "neutral",
+        "log": "only undefined-reference line number changes (marker adds two source lines)"
+      },
+      "natural_boundary": {
+        "mode": 1,
+        "input_levels": 2,
+        "files": 29,
+        "file_next": 7,
+        "input_line": 7,
+        "page_contents": 2,
+        "page_head": true,
+        "page_total": 2877211,
+        "total_pages": 0,
+        "cond_depth": 0,
+        "save_depth": 0,
+        "group_level": 1,
+        "interaction": 3,
+        "open_out_ids": [
+          1,
+          3
+        ],
+        "created_out_files": [
+          "article.aux",
+          "article.out"
+        ],
+        "pdf_doc": true,
+        "pdf_objects": 4,
+        "pdf_object_counts": {
+          "slots": 4,
+          "dest": 0,
+          "object_streams": 0,
+          "write_log": 0,
+          "active": 1
+        },
+        "pdf_last_link": 4,
+        "pdf_image_config": true,
+        "font_cache_pristine": true,
+        "font_attr_empty": true,
+        "font_codes_unbound": true,
+        "font_expand_empty": true,
+        "pdf_vf_empty": true,
+        "color_pristine": true,
+        "graphics_pristine": true,
+        "regex_pristine": true,
+        "marks_pristine": true,
+        "meta_pristine": false,
+        "meta_catalog": true,
+        "meta_openaction": true,
+        "fonts": 45,
+        "font_params": 45
+      },
+      "validation": {
+        "entry": "loaded::validate_loaded_capture",
+        "effects": "none",
+        "result": "rejected",
+        "refusals": [
+          "raw-file: pre-capture pdffilesize observation for \"article.out\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state",
+          "raw-file: pre-capture pdfmdfivesum file observation for \"article.out\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state",
+          "page: PDF document runtime already exists",
+          "pdf: PDF object runtime is not empty",
+          "pdf: PDF color/graphics/regex/mark/metadata runtime is not at its initial value",
+          "pdf: a PDF runtime scalar is not at its initial value"
+        ]
+      },
+      "v7_capture": {
+        "entry": "loaded_edit::capture_loaded_edit",
+        "result": "rejected",
+        "refusals_same_as_validation": true
+      },
+      "refusals": [
+        {
+          "category": "dependency/provenance",
+          "observed": true,
+          "detail": "pdffilesize/pdfmdfivesum observed article.out as Missing before hyperref created it; now it is Present (created-new stream id 3). RawFileRole has only External/OwnedAux; no owned .out role."
+        },
+        {
+          "category": "genuinely uncaptured Host effect",
+          "observed": true,
+          "detail": "two open outputs: id1 article.aux, id3 article.out; both created-new, both durable length 0 at boundary because BufWriter buffered. capture_aux requires exactly one open stream and one created output."
+        },
+        {
+          "category": "genuinely uncaptured PDF runtime",
+          "observed": true,
+          "detail": "vm.pdf_doc=Some; ObjectStore slots=4 active_stream=1 dest=0 write_log=0; pdf_last_link=4; pdf_image_config=Some; pdf_meta catalog/openaction set. capture_table preserves only persistent slots/counters, not bodies/active stream/write log; pdf_doc/meta/scalars are Vm fields absent from FormatState."
+        }
+      ],
+      "code_seams": [
+        "crates/lrs-vm/src/checkpoint/loaded.rs:716 check_raw_file_observations",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:912 check_loaded_runtime_rest",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:1153 capture_aux",
+        "crates/lrs-vm/src/pdf/object.rs:404 ObjectStore::capture_table",
+        "crates/lrs-vm/src/snapshot.rs:94 FormatState",
+        "crates/lrs-vm/src/lib.rs:611 pdf_doc",
+        "crates/lrs-vm/src/lib.rs:650 pdf_meta",
+        "crates/lrs-vm/src/lib.rs:654 pdf_last_link",
+        "crates/lrs-vm/src/lib.rs:686 pdf_image_config"
+      ],
+      "classification": "not a conservative guard over serialized State: PDF document/object runtime, second Host output stream and .out raw receipt ownership are genuinely absent. Not small as one slice."
+    },
+    {
+      "id": 4,
+      "kind": "article + microtype + hyperref; ordinary paragraph exercising package behavior",
+      "source": {
+        "path": "fixtures/row4-microtype.tex",
+        "bytes": 423,
+        "sha256": "2761b57b5e5506ceda6b9f49392c0c17381975add2746ba65d4ac04b263cbb1c"
+      },
+      "native": {
+        "passes": 1,
+        "exit": 0
+      },
+      "native_outputs": {
+        "log": {
+          "sha256": "53f644e4a77c36c59c488ab7af2dbbc5e1bd3bd5f4805a57abe484bba2d11937",
+          "bytes": 10999
+        },
+        "pdf": {
+          "sha256": "ffa407ac2df81c8d17b0266f62cc44b3ef93b2bd3bae886e79cc9eff3b63abcb",
+          "bytes": 38677
+        },
+        "aux": {
+          "sha256": "650da456d5cd3ddb25829fb15c7ba26fc81c08779a32dea1f41c82ff63fc0233",
+          "bytes": 205
+        }
+      },
+      "marker_neutrality": {
+        "pdf": "neutral",
+        "aux": "neutral",
+        "log": "only undefined-reference line number changes (marker adds two source lines)"
+      },
+      "natural_boundary": {
+        "mode": 1,
+        "input_levels": 2,
+        "files": 33,
+        "file_next": 7,
+        "input_line": 7,
+        "page_contents": 2,
+        "page_head": true,
+        "page_total": 2228224,
+        "total_pages": 0,
+        "cond_depth": 0,
+        "save_depth": 0,
+        "group_level": 1,
+        "interaction": 3,
+        "open_out_ids": [
+          1,
+          3
+        ],
+        "created_out_files": [
+          "article.aux",
+          "article.out"
+        ],
+        "pdf_doc": true,
+        "pdf_objects": 3,
+        "pdf_object_counts": {
+          "slots": 3,
+          "dest": 0,
+          "object_streams": 0,
+          "write_log": 0,
+          "active": 1
+        },
+        "pdf_last_link": 0,
+        "pdf_image_config": true,
+        "font_cache_pristine": true,
+        "font_cache_counts": {
+          "map_slots": 0,
+          "tfm": 0,
+          "ps": 0,
+          "faces": 0,
+          "descriptors": 0,
+          "tags": 0
+        },
+        "font_attr_empty": true,
+        "font_attr_counts": {
+          "attrs": 0,
+          "set": 0,
+          "nobuiltin": 0
+        },
+        "font_codes_unbound": false,
+        "font_code_counts": {
+          "tables": 2,
+          "bindings": 46,
+          "bound": 6
+        },
+        "font_expand_empty": false,
+        "font_expand_counts": {
+          "entries": 46,
+          "some": 6
+        },
+        "pdf_vf_empty": true,
+        "color_pristine": true,
+        "graphics_pristine": true,
+        "regex_pristine": false,
+        "marks_pristine": true,
+        "meta_pristine": false,
+        "meta_catalog": true,
+        "meta_openaction": true,
+        "fonts": 46,
+        "font_params": 42
+      },
+      "validation": {
+        "entry": "loaded::validate_loaded_capture",
+        "effects": "none",
+        "result": "rejected",
+        "refusals": [
+          "raw-file: pre-capture pdffilesize observation for \"article.out\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state",
+          "raw-file: pre-capture pdfmdfivesum file observation for \"article.out\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state",
+          "page: PDF document runtime already exists",
+          "pdf: PDF object runtime is not empty",
+          "font: font code bindings are live",
+          "font: font expansion runtime state is live",
+          "pdf: PDF color/graphics/regex/mark/metadata runtime is not at its initial value",
+          "pdf: a PDF runtime scalar is not at its initial value"
+        ]
+      },
+      "v7_capture": {
+        "entry": "loaded_edit::capture_loaded_edit",
+        "result": "rejected",
+        "refusals_same_as_validation": true
+      },
+      "refusals": [
+        {
+          "category": "dependency/provenance",
+          "observed": true,
+          "detail": "article.out Missing->Present raw receipts, as row 3."
+        },
+        {
+          "category": "genuinely uncaptured Host effect",
+          "observed": true,
+          "detail": "two open outputs id1 article.aux and id3 article.out; created-new; capture_aux requires exactly one."
+        },
+        {
+          "category": "genuinely uncaptured PDF runtime",
+          "observed": true,
+          "detail": "vm.pdf_doc=Some; ObjectStore slots=3 active_stream=1; pdf_image_config=Some; pdf_meta catalog/openaction set; pdf_regex not pristine."
+        },
+        {
+          "category": "genuinely uncaptured font runtime",
+          "observed": true,
+          "detail": "font_codes tables=2 bindings=46 bound=6; font_expand entries=46 some=6; pdf_font_cache remains pristine, so this is the microtype C-array runtime, not the PDF face cache."
+        }
+      ],
+      "code_seams": [
+        "crates/lrs-vm/src/fonts.rs:69 FontCodeStore",
+        "crates/lrs-vm/src/font_expand.rs:53 FontExpandStore",
+        "crates/lrs-vm/src/pdf/font_attr.rs:18 FontAttrStore",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:912 check_loaded_runtime_rest",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:1153 capture_aux"
+      ],
+      "classification": "not a conservative guard over serialized State: PDF runtime, second Host output stream, font code/expansion runtime and .out receipt ownership are independent missing stores. No single small slice."
+    },
+    {
+      "id": 5,
+      "kind": "genuine second pass of plain article with prior native .aux and resolved references",
+      "source": {
+        "path": "fixtures/row5-secondpass.tex",
+        "bytes": 354,
+        "sha256": "d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298"
+      },
+      "native_schedule": {
+        "pass1": {
+          "exit": 0,
+          "aux": {
+            "path": "row5-pass1.aux",
+            "bytes": 66,
+            "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+          },
+          "log_sha256": "48ab99bb8161723dd3a82604e42aa21c35f956a12cd2f50d480e63426feb80cb",
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3"
+        },
+        "pass2": {
+          "exit": 0,
+          "log": {
+            "sha256": "92fb9539ba794570c2eab7ae5415dcbd90d385d24a1113f702287400c5e251aa",
+            "bytes": 2371
+          },
+          "pdf": {
+            "sha256": "42d4c17137dee938d92c0556a870d24feddf6f7c5c8a42b4489e7dc494cac747",
+            "bytes": 27766
+          },
+          "aux": {
+            "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+            "bytes": 66
+          }
+        },
+        "pass2_undefined_reference_warnings": 0
+      },
+      "natural_boundary": {
+        "mode": 1,
+        "input_levels": 2,
+        "files": 5,
+        "file_next": 8,
+        "input_line": 8,
+        "page_contents": 2,
+        "page_head": true,
+        "page_total": 1441792,
+        "total_pages": 0,
+        "cond_depth": 0,
+        "save_depth": 0,
+        "group_level": 1,
+        "interaction": 3,
+        "open_out_ids": [
+          1
+        ],
+        "created_out_files": [
+          "article.aux"
+        ],
+        "aux_created_new": false,
+        "aux_disk_len": 0,
+        "pdf_doc": false,
+        "pdf_objects": 0,
+        "font_cache_pristine": true,
+        "font_attr_empty": true,
+        "font_codes_unbound": true,
+        "font_expand_empty": true,
+        "pdf_vf_empty": true,
+        "color_pristine": true,
+        "graphics_pristine": true,
+        "regex_pristine": true,
+        "marks_pristine": true,
+        "meta_pristine": true,
+        "fonts": 42,
+        "font_params": 42
+      },
+      "validation": {
+        "entry": "loaded::validate_loaded_capture",
+        "effects": "none",
+        "result": "accepted",
+        "note": "State boundary is not the blocker"
+      },
+      "v7_capture": {
+        "entry": "loaded_edit::capture_loaded_edit",
+        "result": "rejected",
+        "observed_refusal": "checkpoint source mismatch: file history record 4 \"<output>/article.aux\" no longer translates to the lines actually read",
+        "next_code_path_gate": {
+          "reached": false,
+          "detail": "capture_aux would then refuse because open_out_created_new=false (pre-existing aux) at crates/lrs-vm/src/checkpoint/loaded.rs:1474",
+          "inferred": true
+        }
+      },
+      "refusals": [
+        {
+          "category": "dependency/provenance + Host effect",
+          "observed": true,
+          "detail": "article.aux was read as pass-1 input (FileData record 4: path ./article.aux, next=3, lines=3, lines_sha256=1b69f1ee1068bf152ac9fb91c6c4dc28a190ade9236839695652c8bc2f63f03b, pass1 bytes 66/hash b330e8...); LaTeX's later \\openout truncated the on-disk file to 0 bytes (post-openout capture limitation). capture_file_history re-reads disk and refuses. The original input bytes are retained only in FileData, not bound as an input receipt."
+        },
+        {
+          "category": "Host output ownership",
+          "observed": false,
+          "inferred": true,
+          "detail": "the same aux is the open output id1 with created_new=false. Current V7 accepts only created-new aux (capture_aux line 1474); normal pass 2 always has a pre-existing aux. Not reached because file history refused first."
+        },
+        {
+          "category": "raw receipt ownership",
+          "observed": true,
+          "inferred": false,
+          "detail": "pre-capture pdffilesize article.aux was Present with result_len=2 (the 66-byte pass-1 file); boundary validation accepts it because the only role that can ignore result bytes while the original spelling still resolves is OwnedAux (inferred from the measured accept; External would compare and refuse). Resume-side validate_raw_file_receipts would need the same baseline-input binding; otherwise the exemption is too weak to prove the input baseline."
+        }
+      ],
+      "code_seams": [
+        "crates/lrs-vm/src/checkpoint/loaded.rs:1106 capture_file_history",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:1153 capture_aux",
+        "crates/lrs-vm/src/checkpoint/loaded.rs:822 validate_raw_file_receipts",
+        "crates/lrs-vm/src/checkpoint/loaded_edit.rs:535 validate_non_main_history",
+        "crates/lrs-vm/src/checkpoint/loaded_edit.rs:711 resume_loaded_edit_body"
+      ],
+      "classification": "state boundary is already supported; the blocker is one missing Host/effect ownership contract for the main aux input baseline. Smallest useful next slice."
+    }
+  ],
+  "classification_summary": {
+    "conservative_guard_over_serialized_state": [],
+    "genuinely_uncaptured_host_effects": [
+      "row3/4 second open output article.out id3",
+      "row5 pre-existing main aux output (created_new=false)"
+    ],
+    "genuinely_uncaptured_pdf_font_runtime": [
+      "row3/4 pdf_doc/ObjectStore runtime/pdf_meta/pdf_last_link/pdf_image_config",
+      "row4 font_codes/font_expand/pdf_regex"
+    ],
+    "dependency_provenance_lookup": [
+      "row3/4 article.out Missing->Present raw receipts",
+      "row5 same-path aux input history destroyed by output openout truncation"
+    ]
+  },
+  "next_slice": {
+    "id": "v8-main-aux-input-baseline",
+    "scope": "private loaded-format one-main-aux second-pass profile; no general LaTeX/package/editor/API claim",
+    "goal": "capture a genuine second pass after its prior native .aux was read and before first shipout; bind the exact aux input baseline separately from the owned output prefix; resume a fresh process and compare log/PDF/all aux bytes with a clean edited pass 2 under the same pass-1 aux.",
+    "minimal_changes": [
+      "capture FileData record whose canonical path equals the live main-aux output path as an AuxInputIdentity (path, translated line count/digest, raw input length/digest reconstructed or read-time receipt) instead of re-reading the truncated disk file",
+      "capture_aux: permit created_new=false only for that same canonical pre-existing main aux, with the original pass-1 bytes/prefix bound as input evidence; still require exactly one open output, id==@mainaux, path canonical, append position==durable output prefix length",
+      "resume: validate the aux input baseline from the capsule before State restore; validate the current aux output prefix against the captured output prefix; do not require current disk to equal the old input bytes",
+      "keep raw-file receipts bound to the aux input baseline rather than weakening OwnedAux to path-only; reject changed pass-1 aux bytes/length/digest",
+      "no schema33/format change; new private frame/profile (V8) if the capsule layout changes; V2/V3/V6/V7 unchanged"
+    ],
+    "red_green": {
+      "red": "current V7 capture of row5 refuses at file history record 4 (measured); if that is relaxed without the rest, capture_aux refuses pre-existing aux (code path).",
+      "green": "fresh process capture at the natural pass-2 boundary, OS exit, suffix edit, fresh tracked Vm loads exact format and resumes; final log/PDF/aux byte-equal to clean edited pass 2 with the same pass-1 aux; no startup banner/prefix replay; original aux prefix restored on late refusal."
+    },
+    "negative_controls": [
+      "changed pass-1 aux bytes/length/digest before capture/resume",
+      "aux Missing->Present or Present->Missing before resume",
+      "aux path alias/canonical retarget",
+      "second output stream or second created output",
+      "changed output prefix/position",
+      "changed source suffix, non-main package, environment, format, raw receipt",
+      "late unknown lookup rollback preserves original aux prefix and removes attempt output"
+    ],
+    "not_in_scope": [
+      "hyperref .out/PDF runtime",
+      "microtype font runtime",
+      "images/imports",
+      "general second shipout",
+      "public API/editor",
+      "timing claim"
+    ],
+    "why_one_slice": "row2 already supports geometry/amsmath/graphicx; row3/4 require at least PDF document/object runtime + second output stream + font code/expansion runtime (independent missing stores, not one small slice); row5 has a supported State boundary and needs one main-aux input/output ownership contract."
+  }
+}
