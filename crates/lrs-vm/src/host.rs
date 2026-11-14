@@ -329,6 +329,7 @@ impl Host {
             ));
         }
         let file = BufWriter::new(File::create(name)?);
+        crate::checkpoint::checkpoint_record_created_output(name);
         self.open_out.insert(stream, file);
         self.created_out_files.push(name.to_string());
         Ok(())

@@ -66,10 +66,18 @@ a future font/map/input or unknown/missing continuation lookup, changed lookup
 roots/ordering, an attempt to truncate a pre-existing `\openout` path, wrong
 engine/profile/envelope version, corrupt capsule, mismatched log prefix, and
 pre-existing PDF/aux output. Rejections are typed (`BoundaryViolation`
-categories or `CheckpointError` variants) and occur before any capsule/output
-write. A continuation lookup outside the recorded key set aborts the run and
-restores the uncommitted log append to the captured prefix; only files newly
-created by the refused attempt are removed.
+categories or `CheckpointError` variants). Capture and known-identity validation
+refusals occur before output writes. Unknown continuation lookups are detected
+during execution: on refusal the uncommitted log append is restored to the
+captured prefix and only attempt-created openout/PDF/aux files are removed.
+This is not rejection before effects or isolation from file observers. The
+experimental contract assumes ordinary local files and successful cleanup I/O;
+it does not promise panic recovery or rollback on failed cleanup I/O. Ordinary
+TeX execution errors retain their normal outputs and are not validation refusals.
+The openout rule permits reopening attempt-created paths but protects paths
+already present before resume, including dangling symlinks. Format dump writes
+and arbitrary engine binary writes are outside this rollback guarantee; this
+profile does not claim preservation of every file an INITEX program can write.
 
 ## Capsule
 
@@ -156,3 +164,13 @@ place. Manager R2 effective log policy validation and R3 framed integrity are
 retained. The historical V1 `evidence/` directory is not V2/R1 acceptance
 evidence. One fresh independent Sol HIGH recheck of the exact head is still
 required before merge; no fail-closed acceptance is claimed here.
+
+## R4 output-ownership correction
+
+A successful openout creation records canonical parent plus filename in the
+attempt's ownership set. Reopening that directory entry, including an equivalent
+`./name` spelling, is permitted; final-component symlinks remain refused.
+Failed creations do not confer ownership. A second-open equality test and
+second-open followed by a late unrecorded lookup test cover the correction.
+This bounded crate-private prototype accepts the rollback contract above as an
+engineering scope; no public transactional or before-effects guarantee is made.

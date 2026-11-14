@@ -50,14 +50,35 @@ const FORMAT_IDENT_INITEX: &str = " (INITEX)";
 pub(crate) enum CheckpointError {
     UnsupportedBoundary(Vec<BoundaryViolation>),
     InvalidCapsule(String),
-    UnsupportedVersion { expected: u32, found: u32 },
-    IncompatibleEngine { expected: String, found: String },
-    IncompatibleProfile { expected: String, found: String },
-    SourceMismatch { detail: String },
-    DependencyUnavailable { kind: DependencyKind, name: String },
-    DependencyMismatch { kind: DependencyKind, name: String },
-    EnvironmentMismatch { detail: String },
-    LogMismatch { detail: String },
+    UnsupportedVersion {
+        expected: u32,
+        found: u32,
+    },
+    IncompatibleEngine {
+        expected: String,
+        found: String,
+    },
+    IncompatibleProfile {
+        expected: String,
+        found: String,
+    },
+    SourceMismatch {
+        detail: String,
+    },
+    DependencyUnavailable {
+        kind: DependencyKind,
+        name: String,
+    },
+    DependencyMismatch {
+        kind: DependencyKind,
+        name: String,
+    },
+    EnvironmentMismatch {
+        detail: String,
+    },
+    LogMismatch {
+        detail: String,
+    },
     /// A continuation attempted a resolver lookup that the capsule did not
     /// bind.  The profile is a closed lookup contract: a future font, map,
     /// input or other file request is rejected rather than trusted because
@@ -67,9 +88,14 @@ pub(crate) enum CheckpointError {
         name: String,
         detail: String,
     },
-    OutputExists { path: String },
+    OutputExists {
+        path: String,
+    },
     Restore(String),
-    Io { path: String, message: String },
+    Io {
+        path: String,
+        message: String,
+    },
     Serialize(String),
 }
 
@@ -1356,6 +1382,7 @@ struct LookupRule {
 struct LookupGuard {
     rules: Vec<LookupRule>,
     violation: Option<String>,
+    owned_outputs: std::collections::HashSet<PathBuf>,
 }
 
 thread_local! {
@@ -1390,6 +1417,7 @@ fn install_lookup_guard(dependencies: &[Dependency]) {
         *guard.borrow_mut() = Some(LookupGuard {
             rules,
             violation: None,
+            owned_outputs: std::collections::HashSet::new(),
         })
     });
 }
@@ -1478,24 +1506,48 @@ pub(crate) fn checkpoint_host_lookup(
     })
 }
 
-/// During a checkpoint resume a `\openout` may only create a new path.  A
-/// pre-existing path is refused because the resume transaction cannot restore
-/// its bytes if the continuation is later rejected (for example by an
-/// unrecorded lookup).
+// Canonicalize the parent, not the final component: a dangling symlink must
+// still count as an existing path, and an alias spelling such as ./file must
+// retain the ownership of the same attempt-created directory entry.
+fn output_identity(name: &str) -> Option<PathBuf> {
+    let path = Path::new(name);
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    Some(std::fs::canonicalize(parent).ok()?.join(path.file_name()?))
+}
+
+/// Only files created successfully by this continuation can be reopened.
+/// Existing user paths (including dangling symlinks) remain protected.
 pub(crate) fn checkpoint_deny_existing_output(name: &str) -> bool {
     LOOKUP_GUARD.with(|guard| {
         let mut guard = guard.borrow_mut();
-        let Some(guard) = guard.as_mut() else {
-            return false;
-        };
-        if std::fs::symlink_metadata(name).is_ok() {
-            guard.violation = Some(format!(
-                "output path `{name}` already exists; checkpoint resume may only create new files"
-            ));
-            return true;
+        let Some(guard) = guard.as_mut() else { return false; };
+        if let Ok(metadata) = std::fs::symlink_metadata(name) {
+            let owned = !metadata.file_type().is_symlink()
+                && output_identity(name).is_some_and(|path| guard.owned_outputs.contains(&path));
+            if !owned {
+                guard.violation = Some(format!(
+                    "output path `{name}` already exists and is not owned by this checkpoint attempt"
+                ));
+                return true;
+            }
         }
         false
     })
+}
+
+/// Called only after File::create succeeds, so a failed open cannot confer
+/// ownership of a pre-existing path on the attempt.
+pub(crate) fn checkpoint_record_created_output(name: &str) {
+    LOOKUP_GUARD.with(|guard| {
+        if let Some(guard) = guard.borrow_mut().as_mut() {
+            if let Some(path) = output_identity(name) {
+                guard.owned_outputs.insert(path);
+            }
+        }
+    });
 }
 
 fn rollback_uncommitted_resume(vm: &mut Vm, log_path: &Path, log_prefix: &[u8]) {
@@ -1513,7 +1565,6 @@ fn rollback_uncommitted_resume(vm: &mut Vm, log_path: &Path, log_prefix: &[u8]) 
     let _ = std::fs::remove_file(log_path.with_extension("aux"));
     let _ = std::fs::write(log_path, log_prefix);
 }
-
 
 fn apply_host(vm: &mut Vm, host: &HostIdentity) {
     vm.host.year = host.year;

@@ -684,7 +684,11 @@ fn future_font_and_input_lookups_are_closed_by_the_contract() {
     );
     let captured_log = read(&capture_dir.join("spike.log"));
     let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
-    assert_eq!(resume.status.code(), Some(40), "unrecorded missing lookup accepted");
+    assert_eq!(
+        resume.status.code(),
+        Some(40),
+        "unrecorded missing lookup accepted"
+    );
     let text = stderr(&resume);
     assert!(
         text.contains("unrecorded continuation lookup") && text.contains("missing-r1.tex"),
@@ -758,7 +762,11 @@ fn absent_vf_and_lookup_environment_are_revalidated_before_append() {
         None,
         &[("TFMFONTS", &shadow_value)],
     );
-    assert_eq!(resume.status.code(), Some(40), "shadow lookup root accepted");
+    assert_eq!(
+        resume.status.code(),
+        Some(40),
+        "shadow lookup root accepted"
+    );
     let text = stderr(&resume);
     assert!(
         text.contains("DependencyMismatch") && text.contains("Tfm") && text.contains("cmr10.tfm"),
@@ -841,4 +849,67 @@ fn rejected_capture_leaves_vm_usable_and_matches_uninterrupted() {
         read(&continue_dir.join("spike.aux")),
         "rejected capture damaged the continued run's aux"
     );
+}
+
+#[test]
+fn repeated_attempt_owned_output_matches_and_rolls_back_on_late_refusal() {
+    let statements = r"\immediate\openout2=repeat.txt
+\immediate\write2{FIRST}\immediate\closeout2
+\immediate\openout2=./repeat.txt
+\immediate\write2{SECOND}\immediate\closeout2
+";
+    let marker = r"\setbox0=";
+    let source_text = SOURCE.replacen(marker, &format!("{statements}\n{marker}"), 1);
+    let root = test_root("repeat-output-r4");
+    let source = write_source(&root, &source_text);
+    let baseline_dir = make_job_dir(&root, "baseline");
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("run", &baseline_dir, &source, None),
+        "repeat baseline",
+    );
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "repeat capture",
+    );
+    require_success(
+        &run_helper("resume", &capture_dir, &source, Some(&capsule_path)),
+        "repeat resume",
+    );
+    for name in ["spike.log", "spike.pdf", "spike.aux", "repeat.txt"] {
+        assert_eq!(
+            read(&baseline_dir.join(name)),
+            read(&capture_dir.join(name)),
+            "{name}"
+        );
+    }
+    assert_eq!(read(&capture_dir.join("repeat.txt")), b"SECOND\n");
+
+    // Refuse a lookup only after both opens, writes and closes. The attempt's
+    // file can still be removed, while unrelated pre-existing bytes survive.
+    let root = test_root("repeat-output-late-refusal-r4");
+    let source = write_source(
+        &root,
+        &source_text.replacen(
+            marker,
+            &format!(r"\openin3=missing-r4.tex\closein3 {marker}"),
+            1,
+        ),
+    );
+    let dir = make_job_dir(&root, "capture");
+    let capsule = dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &dir, &source, Some(&capsule)),
+        "late capture",
+    );
+    let log = read(&dir.join("spike.log"));
+    fs::write(dir.join("keep.txt"), b"PRESERVE").unwrap();
+    let resume = run_helper("resume", &dir, &source, Some(&capsule));
+    assert_eq!(resume.status.code(), Some(40));
+    assert!(stderr(&resume).contains("missing-r4.tex"));
+    assert_eq!(read(&dir.join("spike.log")), log);
+    assert_eq!(read(&dir.join("keep.txt")), b"PRESERVE");
+    assert!(!dir.join("repeat.txt").exists());
+    assert_artifacts_absent(&dir, "spike");
 }
