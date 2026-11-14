@@ -1,0 +1,44 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0x4d7249: file crates/lrs-vm/src/nodes.rs, line 1454.
+Breakpoint 2 at 0x4d77af: file crates/lrs-vm/src/nodes.rs, line 1466.
+Breakpoint 3 at 0x3f1d57: file crates/lrs-vm/src/io.rs, line 28.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+(./t.texNMARK
+NALLOC kind=Glue from=lrs_vm::Vm::append_glue
+NALLOC kind=BoxNode  from=lrs_vm::Vm::hpack_with_ratio
+NMARK
+NALLOC kind=Glue from=lrs_vm::nodes::NodeArena::copy_node_list
+NALLOC kind=BoxNode  from=lrs_vm::nodes::NodeArena::copy_node_list
+NMARK
+NALLOC kind=BoxNode  from=lrs_vm::Vm::hpack_with_ratio
+NFREE id=1 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=2 from=lrs_vm::nodes::NodeArena::flush_node_list
+NMARK
+NALLOC kind=Kern from=lrs_vm::Vm::dispatch
+NALLOC kind=BoxNode  from=lrs_vm::Vm::hpack_with_ratio
+NFREE id=3 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=4 from=lrs_vm::nodes::NodeArena::flush_node_list
+NMARK
+NALLOC kind=Dest from=lrs_vm::Vm::append_whatsit
+NMARK
+ PHASE0-MARK-START PHASE0-MARK-BOX PHASE0-MARK-COPY PHASE0-MARK-FREE PHASE0-MARK-KERN PHASE0-MARK-DEST [0]NFREE id=2 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=1 from=lrs_vm::nodes::NodeArena::flush_node_list
+NALLOC kind=BoxNode  from=lrs_vm::Vm::its_all_over
+NALLOC kind=Glue from=lrs_vm::Vm::its_all_over
+NALLOC kind=Penalty from=lrs_vm::Vm::its_all_over
+NALLOC kind=Glue from=lrs_vm::Vm::start_page_with_topskip
+NALLOC kind=BoxNode  from=lrs_vm::Vm::vpack
+ [0]NFREE id=4 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=6 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=1 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=2 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=7 from=lrs_vm::nodes::NodeArena::flush_node_list
+NFREE id=3 from=lrs_vm::nodes::NodeArena::flush_node_list
+ )
+Output written on t.pdf (2 pages, 1423 bytes).
+Transcript written on t.log.[Inferior 1 (process 860289) exited normally]

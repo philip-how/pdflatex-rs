@@ -1,0 +1,12 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /home/philip/.cache/latex-rs-build-tmp/middle-type1-union-target/debug/lrs-vm.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0x4d7249: file crates/lrs-vm/src/nodes.rs, line 1454.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+(./t.texNDEST lrs_vm::nodes::Node::Whatsit(lrs_vm::nodes::Whatsit::Pdf(lrs_vm::nodes::PdfWhatsit::Dest{id: lrs_vm::pdf::link::PdfDestId::Name(lrs_vm::ids::TokenList (alloc::rc::Rc<[lrs_vm::token::Token], alloc::alloc::Global> {ptr: core::ptr::non_null::NonNull<alloc::rc::RcInner<[lrs_vm::token::Token]>> {pointer: alloc::rc::RcInner<[lrs_vm::token::Token]> {strong: core::cell::Cell<usize> {value: core::cell::UnsafeCell<usize> {value: 1}}, weak: core::cell::Cell<usize> {value: core::cell::UnsafeCell<usize> {value: 1}}, value: 0x555555cd3cf0}}, phantom: core::marker::PhantomData<alloc::rc::RcInner<[lrs_vm::token::Token]>>, alloc: alloc::alloc::Global})), dest_type: lrs_vm::pdf::link::PdfDestType::Xyz, zoom: core::option::Option<i32>::None, width: -1073741824, height: -1073741824, depth: -1073741824}))
+ PHASE0-MARK-START PHASE0-MARK-BOX PHASE0-MARK-COPY PHASE0-MARK-FREE PHASE0-MARK-KERN PHASE0-MARK-DEST [0] [0] )
+Output written on t.pdf (2 pages, 1423 bytes).
+Transcript written on t.log.[Inferior 1 (process 858063) exited normally]
