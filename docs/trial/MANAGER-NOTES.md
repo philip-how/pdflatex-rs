@@ -2858,3 +2858,55 @@ boxed-literal native/capture refusal. One own incremental=0 target/jobs1/var/tmp
 Next boundary final native+affected focused proof, feature push/archive evidence,
 then one scoped HIGH recheck if model available; no provider fallback.
 Merged574/0/60, candidate576/0/62 prior supplied; schema33/corpus limits unchanged.
+
+## V10 F1/F2/F3 manager repair tested and pushed; focused recheck active
+
+Actual UTC2026-11-14T23:18:45Z Saturday allowed. Manager source/test commit
+209cc8acf07e0d132855185fad1e225323ef04e0, feature head
+434e4a9770bf9d3ddebac05d20126e3f8994fa96 pushed origin/t3/pdf-runtime-checkpoint
+remote identical/clean. Tail after209cc8ac docs only. Still UNMERGED.
+State PDF-owned token audit uses existing Node.capture_format and object
+capture_table seams, covering every pending action/attr/data/name/file/raw
+list, checked against actual eqtb on capture and restore. Shared pending writer
+role audit forbids container claims and duplicate object owners. Bounded page
+walk records node set; ANY live PDF node outside page explicitly refused,
+including retained box roots; ordinary non-PDF boxes allowed. Not general
+boxed-PDF support. No old-profile/backend/schema/ordinary-path changes.
+
+Final native577/0/62 in24sections (576+newunit), focused3units +negative/retry/
+rollback +positive OS restart all pass, normal stack. Nine added framed cases
+cover action/attr/annot/dest/raw tokens, Link/Annot container claims, non-page
+node and duplicate writers; all32 semantic cases refuse before resume effects.
+Genuine boxed-literal fixture native compiles then capture refuses intended
+root reason without capsule/PDF. Original independent red failures retained.
+Manager actual complete native/prepared-resumed log/PDF/aux equality and URI
+OpenAction/Link parsed. Both6 complete output files committed, closing original
+resumed-PDF archive gap. Full-load route also byte-asserted by driver before
+reset/prepared rerun; do not claim its overwritten intermediate separately
+retained. Original helperbbf0fb27 and format a527f09a unchanged.
+New helper /var/tmp/v10-review-fix-target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+86104224B SHA9a6d173dc5ccd8dd4325fe116204bbdb249a469670f641f2b385314361d9461f.
+New report docs/evidence/pdf-shell-review-repair-2026-11-14/REPORT.md +summary;
+fresh git archive434e4a97 verified old28/new22 entries, intended ignored files
+force-added. Original raw evidence untouched, historical prose qualified.
+Raw311-entry self-excluded /var/tmp/v10-review-repair-2026-11-14/raw-sha256.txt
+verified SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf5346db.
+One own incremental0 target/jobs1/var/tmp, no retained cleanup, disk~14GiB.
+
+One NEW scoped Sol HIGH recheck:
+node:delegated-task:command%3Amcp%3Ab8f6ab88-e2b7-4f5d-905b-88ec35ccd9de%3Adelegate-task%3A9917a718-e94e-42b9-95ba-40326f024b7b
+Exact434e4a97 vsHOLDc6f24c85, source209cc8ac. All3 findings, broad actual
+typed-token owner coverage, joint writer roles, conservative non-page-root
+refusal, intended data-refusal cases and legal neighboring fixtures; meaningful
+positive/atomicity/rollback controls. No fullsuite108/reference/format/timing
+repetition. Same Codex SolHIGH only, capabilities refreshed after earlierquota
+error; no provider fallback. Prior quota-faileda632e6c4 task_cancel called to
+prevent stale later continuation, status terminalfailed. Completed review
+50cc2d05 HOLD consumed; no duplicate running reviews.
+Budget25–40min/cap55/setup5–10. Pause75b3d8e5 reverified enabled/bound manager
+c5ec5f34.../next2026-11-16T00:55Z BEFORE launch; hard stop in brief. Completion
+wakes: end turn/no polling/waits/replacement. If service fails, preserve pending
+review/unmerged rather than switch provider or silently waive review. Next
+boundary consume actual GO/HOLD; merge only exact reviewed tree if GO.
+Root remains574/0/60/schema33, corpus106passes+2acceptedlimitations, font-six
+scope unchanged. Candidate577/0/62 is not a full108/performance claim.
