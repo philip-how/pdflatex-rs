@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked 2026-11-14T00:53:36Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T01:04:55Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -886,7 +886,7 @@ Rust padding/unsafe guesses. Need concrete safe indexed-history feasibility
 assessment before production work, not assumed full allocator rewrite.
 14505 remainsRED;08149NOVERDICT;font6-only user deferral unchanged.
 
-Active bounded feasibility research (2026-11-14T00:55Z Saturday allowed):
+COMPLETED bounded feasibility research (2026-11-14T00:55–01:04Z Saturday):
 node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3Ab9abca63-534b-4954-b640-f92c3f53f6ee
 20–30min/cap35, no polling. Concrete native-safe physical-word state design:
 map actual allocation/free/copy/write/format seams and source pool users
@@ -897,3 +897,13 @@ No repeat debug/full-paper/corpus/build. Return scoped implementation route
 and precise blockers/next runnable criteria, not abstract shadow language.
 Enabled/bound Monday2026-11-16T00:55 pause verified00:55:44 BEFORE launch;
 hardstop in brief. No scope exception, format change, gate change or acceptance.
+
+Feasibility17a3b0b merged2613438. No production source change. Manager
+verified3manifest entries, corrected size table (glueNODE2 vs SPEC4, unset7,
+radical/accent5,fraction6,style3,margin-kern3), missing low-pool GlueSpec
+events bypassing NodeArena, and future checkpoint wording. Prototype is
+synthetic illustration ONLY: NULL=0 vs source-negative, changed singleton
+exact-fit branch, manually assigned terminator; not faithful replay engine.
+Need measured native/reference event divergence including glue specs before
+any parallel source-memory model/schema decision. No unique-minimal-route or
+full-allocator necessity proof. All108results/source554/0/25 unchanged.

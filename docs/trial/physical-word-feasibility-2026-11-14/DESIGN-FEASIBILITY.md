@@ -11,8 +11,9 @@ tool check **00:56:28Z**. `docs/trial/MANAGER-NOTES.md` and `docs/trial/PLAN.md`
 were read first. The one-time pause
 `scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be` is enabled, bound to
 `c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47`, `nextRunAt=2026-11-16T00:55:00.000Z`.
-Work stayed inside the 20–30 minute target, with the five-minute checkpoint at
-01:06Z and a hard self-stop before 01:31Z. No polling, subagent, review, PR, new
+Work stayed inside the 20–30 minute target, with a hard self-stop before 01:31Z. The report closed at 01:04Z, before
+the stated 01:06Z checkpoint target; that future target was not a delivered
+checkpoint. No polling, subagent, review, PR, new
 worktree, main/trial/sibling push, corpus run, debug/reference build or raw-word
 capture was done.
 
@@ -94,9 +95,11 @@ word 0. In the debug build, `.sc` overlays the right half (`u.CINT` after the
 ### 1.3 Needed source sizes and aliases
 
 A shadow needs an exhaustive `Node -> source_word_size` mapping, not a subset:
-box 7, rule 4, ins 5, mark 2, adjust 2, ligature 2, disc 2, whatsit 2+payload
-(`pdf_dest` 7), math 2, noad 4, style 2, choice 3, glue 4, kern 2, margin-kern
-2, penalty 2, unset 3 plus span records, char 1 (high region). The engine has no
+box/unset 7, rule 4, ins 5, mark 2, adjust 2, ligature 2, disc 2,
+whatsit subtype-dependent (`pdf_dest` 7), math 2, normal noad 4,
+radical/accent noad 5, fraction noad 6, style 3, choice 3, glue NODE 2
+plus separately shared glue SPEC 4, kern 2, margin-kern 3, penalty 2,
+span record 2, char 1 (high region). The engine has no
 such table today. It also needs word-layout writers for every mutation that can
 later be inherited: box dimensions, glue spec, rule dimensions, mark/whatsit
 payload, `copy_node_list`, scanner writes, and `set_rect_dimens`.
@@ -265,3 +268,28 @@ font-six deferral only font-six.
 
 Actual UTC at close: **2026-11-14T01:04:00Z**, before the five-minute checkpoint
 target and far before the 01:31Z cap.
+
+## Manager qualifications before Phase 0
+
+The list above is a starting map, not an exhaustive audited size table.
+Particularly, glue nodes and glue specifications are distinct allocations:
+WEB 3724/3736 uses `small_node_size=2` for a node, while `new_spec`
+(WEB 3710) allocates `glue_spec_size=4` from the SAME low-memory pool.
+Native `eqtb.rs:601` stores a copyable inline `GlueSpec`, including in glue
+nodes and register/parameter values. These allocation/refcount/free events
+therefore bypass NodeArena altogether and must be included in any event
+comparison. Merely filtering character nodes from NodeArena events is not
+enough to establish source event equivalence.
+
+The prototype is synthetic aliasing illustration, NOT a source-exact
+allocator port or differential proof. It uses `NULL=0` instead of the
+reference's negative pointer null, changes the singleton exact-fit branch,
+and manually installs the terminator after sorting. Its size/subtraction,
+ring-order and growth behavior have not been certified against WEB. Do not
+feed real traces to it as a trustworthy replay engine without correcting and
+testing those differences. No production work is approved by this prototype.
+
+A parallel low-memory history is one candidate route, not a proof of the
+unique smallest solution. Phase 0 should first identify an actual allocation/
+write mismatch and its responsible source/native call paths, including glue
+specifications, before a format/schema or broad arena change is proposed.
