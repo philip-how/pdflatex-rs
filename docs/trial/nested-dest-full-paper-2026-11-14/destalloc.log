@@ -1,0 +1,96 @@
+Breakpoint 1 at 0xe3ef6: file pdftex0.c, line 37147.
+Breakpoint 2 at 0x85326: file pdftex0.c, line 2091.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt)
+entering extended mode
+(./t.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/rotating.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+No file t.aux.
+(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+
+Package epstopdf Warning: Shell escape feature is not enabled.
+
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))DESTALLOC p=422 w=268435455 h=425 d=268435455 linkword=-268435455
+DESTALLOC p=839 w=268435455 h=842 d=268435455 linkword=-268435455
+DESTALLOC p=768 w=567 h=235932 d=550500 linkword=-268435455
+DESTALLOC p=761 w=196608 h=0 d=268435455 linkword=-268435455
+DESTALLOC p=371 w=268435455 h=59 d=235932 linkword=-268435455
+DESTALLOC p=1679 w=268435455 h=1682 d=268435455 linkword=-268435455
+FREE2135 s=6
+#0  zfreenode (p=2135, s=6) at pdftex0.c:2091
+#1  0x00005555555df954 in zflushnodelist (p=2135) at pdftex0.c:4754
+#2  0x00005555555df931 in zflushnodelist (p=582) at pdftex0.c:4747
+#3  0x00005555555df931 in zflushnodelist (p=591) at pdftex0.c:4747
+#4  0x00005555555df931 in zflushnodelist (p=853) at pdftex0.c:4747
+
+Overfull \hbox (181.4982pt too wide) in paragraph at lines 23--29
+ [][] 
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/home/ph
+ilip/.TinyTeX/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc}]FREE2135 s=7
+#0  zfreenode (p=2135, s=7) at pdftex0.c:2091
+#1  0x00005555555dff75 in zflushnodelist (p=2135) at pdftex0.c:4876
+#2  0x00005555555df931 in zflushnodelist (p=2142) at pdftex0.c:4747
+#3  0x00005555555df931 in zflushnodelist (p=2151) at pdftex0.c:4747
+#4  0x00005555555df931 in zflushnodelist (p=2180) at pdftex0.c:4747
+FREE2135 s=9
+#0  zfreenode (p=2135, s=9) at pdftex0.c:2091
+#1  0x00005555555df940 in zflushnodelist (p=2135) at pdftex0.c:4748
+#2  0x00005555555df931 in zflushnodelist (p=2246) at pdftex0.c:4747
+#3  0x00005555555df931 in zflushnodelist (p=2255) at pdftex0.c:4747
+#4  0x00005555555df931 in zflushnodelist (p=2277) at pdftex0.c:4747
+ (./t.aux)
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+
+Package rerunfilecheck Warning: File `t.out' has changed.
+(rerunfilecheck)                Rerun to get outlines right
+(rerunfilecheck)                or use package `bookmark'.
+
+ )
+(see the transcript file for additional information)</home/philip/.TinyTeX/texm
+f-dist/fonts/type1/public/cm-super/sfrm1000.pfb>
+Output written on t.pdf (1 page, 15608 bytes).
+Transcript written on t.log.
+[Inferior 1 (process 842809) exited normally]
