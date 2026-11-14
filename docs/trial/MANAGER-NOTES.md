@@ -1344,3 +1344,36 @@ still require actual review. Prior task terminal failed; no concurrent or
 duplicate review, no cancellation required. UTC05:43:28 Saturday allowed;
 pause enabled/bound/nextMonday00:55 reverified before launch, hardstop inbrief.
 Await completion without polling. No active DeepSeek engineer.
+
+## Checkpoint R4 manager repair and focused recheck
+
+Review86477f36 COMPLETE HOLD exact278172c: /var/tmp/review-bound-278172c/REVIEW.md.
+PriorR1–R3 independently passed; onlyR4 repeated attempt-created output open
+was falsely refused. Ninefocusedtests/23additionalcases passed as reported.
+Manager repaired R4 on completed feature checkout: commit12c02537210397141681c3e0dd9230d98babea9d,
+GitHub origin/t3/bound-checkpoint-dependencies pushed. LookupGuard owns only
+successful File::create entries by canonicalparent+filename; repeated regular
+path/./alias allowed, pre-existing and final symlink entries still refused.
+Host records ownership only after successful creation. New integration test
+proves repeat FIRST/SECOND output/log/PDF/aux equality and late-refusal cleanup
+after both opens while preserving keep.txt. All10focusedtests pass.
+
+Manager adopts narrower rollback semantics ONLY as crate-private prototype
+engineering scope: no before-effects/observer-isolation guarantee, no panic or
+failed-cleanup-I/O recovery, no general binary-write transaction. Ordinary TeX
+errors retain output; INITEX dump writes not covered. DESIGN corrected its
+contradictory before-any-output claim. No new corpus/user waiver or public API.
+
+One full suite on exact12c0253 source RUNNING at handoff; execsession97874,
+log /var/tmp/checkpoint-r4-full-suite-2026-11-14.log. Finished earlier test
+groups and trace_logs; format_reload_equivalence still running at last read.
+Do not start duplicate suite; recover exit/result and sum actual counts.
+Report REPORT-R4-2026-11-14.md says suite pending; update docs-only afterward.
+
+One NEW focused SolHIGH R4 recheck (not another full review):
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3A04fa73c0-1657-4305-832c-8f6436ef6e8a
+Exact12c0253, previousreport mandatory, small output/alias/late-refusal controls,
+scope semantics explicit. Budget15–25min/cap35; hardstopMonday00:55 inbrief.
+ActualUTC05:51:08/05:53:47 Saturday open; future pause enabled/bound verified.
+No activeDeepSeek engineer or other review. Await completion, no polling.
+Current merged production remains85b210d556/0/25/schema33; checkpoint unmerged.
