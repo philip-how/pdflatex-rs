@@ -196,3 +196,13 @@ self-excluded MANIFEST.sha256. All intended files are force-added. Script now
 uses that separate directory and expects12tests, preserving original evidence.
 No full-suite/corpus/format run, no production-source behavior or schema change.
 The repairs remain unmerged pending one fresh focused HIGH recheck.
+
+## Independent recheck and merge
+
+Focused HIGH recheck **GO** for exact7b75001d06faca701664593afe84fb00b1891087:
+/var/tmp/review-edit-7b75001/REVIEW.md. Fresh independent compilation passed
+12 focused tests; association/cursor refusals and positive edited output
+comparisons passed. All23 repair evidence hashes verified. Test-only source
+merged unchanged as3ef85de. Production resume still requires unchanged source;
+no edited production resume, general LaTeX support or timing claim. Full-suite
+566/0/25 remains the last actual full run, not a new total on this test-only head.

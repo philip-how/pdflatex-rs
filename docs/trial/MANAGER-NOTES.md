@@ -1468,3 +1468,19 @@ Budget15–25min/cap35; actualUTC06:21:42Z Saturdayopen, Monday00:55pause
 enabled/bound/future verified before launch, HARDSTOPinbrief. No activeDeepSeek.
 Awaitcompletion withoutpolls. Current production12c0253/full566/0/25/schema33;
 editprototype stillUNMERGED and no publicediting capability claim.
+
+## Test-only edit-reuse proof reviewed and merged
+
+HIGHd84da923 COMPLETE GO exact7b75001; /var/tmp/review-edit-7b75001/REVIEW.md.
+Fresh independent compilation12focusedtests/0fail, actual capsuleassociation
+and intendedcursor refusal/artifactpreservation pass. All23repairhashes verified.
+Exact7b75001d06faca701664593afe84fb00b1891087 merged --no-ff as
+3ef85de736fc4a2a6d4dd5600303959bc3d20f7d. Staged engine/scripts/bench/Cargo/
+vendor tree equals reviewedcandidate exactly. Productioncode unchanged;
+566/0/25 remains lastACTUALfullsuite, no inferred568total. Twelvefocused on
+testonlyeditedreuse are separately verified. Schema33/oldartifacts unchanged.
+Proof remains narrow INITEX/noTCX/firstunreadline/resourceclosed. No public
+editing API/ordinaryLaTeX/timing claim. Ordinary compiled checkpoint still
+rejects ANYsourceedit. Next bounded slice: separate explicit versioned internal
+edit-aware capsule/profile storing prefix identity at capture, without caller
+supplying old source or pairing independentcapsules/plans; preserve oldprofile.
