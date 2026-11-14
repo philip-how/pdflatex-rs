@@ -1,0 +1,6 @@
+helper.mode=native
+run.exit_failure=false
+run.fatal=false
+run.history=0
+run.error_count=0
+diag.fired=false

@@ -1570,3 +1570,23 @@ smallestnextfresh-processslice, no broadtransaction/editorrewrite/guardloosening
 one own target/no retainedchanges. Testhooks remainunmerged forlaterreview.
 ActualUTC07:08:59Z Saturdayallowed; nextMonday00:55pause enabled/bound verified
 beforelaunch, HARDSTOPinbrief. No otherengineer/review, no polling.
+
+## Genuine article boundary research complete (same-process only)
+
+c1477d52 COMPLETE featureda5e6cae8ca22fe1cd563cd925bc91e30f28bcdb,
+origin/t3/latex-article-continuation-research verified. Manager imported ONLY
+report/evidence and verified17manifesthashes. The~889linescfgtesthooks remain
+UNMERGED/unreviewed; source-diff.patch retained, no source support inferred.
+Actual article with genuinea527format beforefirstshipout: positiveVMODE,
+unshippedfirstparagraph, savegroups0/cond0/paramstack0,4inputlevels incltop
+Macro142tokens and4FileDatarecords butin_open1. Original11refusals mostly
+INITEX/one-file/bufferformula/interaction constraints; actual omittedHost data
+is open stream1 article.aux. AllPDF/font/runtime stores pristine;43fontdeps.
+StateDTO8,095,047B/19629tokens capture-restore-capture fixedpoint; sameVmHost
+retainedcontinuation logPDFaux equal independent uninterruptednative run.
+Auxstream1position8 durableprefix8B backslashrelax+space+LF; flush/reopenappend
+sameprocess alsoexact. This is NOTfresh-processsupport; singlepassunresolvedref
+only. Researchreport names remaining ownership/data requirements; followactual
+stack rather than assuming activegroups. Prefer a token-frame-free mainfile
+boundary if practical, otherwise explicit serializedframe validation.
+Current compiled support stays reviewedV2/V3 INITEX, full571/0/25/schema33.
