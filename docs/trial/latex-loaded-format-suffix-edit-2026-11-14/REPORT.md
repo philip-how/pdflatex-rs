@@ -110,7 +110,7 @@ Fresh negative controls (each with a fresh capture/log and no masked stale
 outputs) reach their intended refusal before append, preserving log/aux and
 creating no PDF: consumed/buffered prefix edit, mutated prefix/cursor
 association, changed non-main local package (`DependencyMismatch`), changed
-source path, environment, log prefix, auxiliary prefix and auxiliary stream id,
+source path, environment, log prefix, auxiliary canonical-path alias, auxiliary prefix and auxiliary stream id,
 incompatible version/engine capsule, raw-observation-invalidating main-file
 edit (`RawFile`), and late unknown lookup
 (`ContinuationLookup`, with attempt output removed and captured prefixes

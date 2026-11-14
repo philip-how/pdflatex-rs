@@ -4986,6 +4986,30 @@ fn loaded_edit_negatives_are_fail_closed_before_append() {
         );
     }
 
+    // D2. Auxiliary canonical alias retarget: same bytes behind a new path
+    // must not inherit the captured auxiliary identity.
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-aux-alias", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let alias = dir.join("alias-retarget.dat");
+        fs::write(&alias, &captured_aux).expect("write aux alias target");
+        fs::remove_file(dir.join("article.aux")).expect("remove aux before alias");
+        std::os::unix::fs::symlink(&alias, dir.join("article.aux")).expect("aux alias");
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "AuxMismatch",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
     // E. Incompatible capsule identity/frame.
     {
         let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);

@@ -11,6 +11,7 @@ REFUSAL-OK: EnvironmentMismatch
 REFUSAL-OK: LogMismatch
 REFUSAL-OK: AuxMismatch
 REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
 REFUSAL-OK: UnsupportedVersion
 REFUSAL-OK: IncompatibleEngine
 REFUSAL-OK: RawFile
