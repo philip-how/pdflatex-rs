@@ -242,22 +242,21 @@ impl Vm {
             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
         let format_ident = format.format_ident.clone();
         let format_interaction = format.interaction;
-        let canonical_path = std::fs::canonicalize(&path).map_err(|e| {
-            format!("cannot canonicalize format path {}: {e}", path.display())
-        })?;
-        if canonical_path.to_str().is_none() {
-            return Err(format!(
-                "format path {} is not valid UTF-8",
-                canonical_path.display()
-            ));
-        }
-        let format_identity = crate::checkpoint::LoadedFormatIdentity {
-            path: canonical_path.display().to_string(),
-            len: data.len() as u64,
-            sha256: crate::checkpoint::sha256(&data),
-            format_ident,
-            interaction: format_interaction,
-        };
+        // Provenance is optional for ordinary format loading. A valid OS
+        // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
+        // Only the private String-based checkpoint profile requires a
+        // representable canonical identity; never reject an ordinary load.
+        let format_identity = std::fs::canonicalize(&path).ok().and_then(|canonical| {
+            canonical
+                .to_str()
+                .map(|path| crate::checkpoint::LoadedFormatIdentity {
+                    path: path.to_string(),
+                    len: data.len() as u64,
+                    sha256: crate::checkpoint::sha256(&data),
+                    format_ident,
+                    interaction: format_interaction,
+                })
+        });
         let printable = {
             let footer = &data[12 + cursor.position() as usize..];
             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
@@ -289,8 +288,12 @@ impl Vm {
         // `fix_date_and_time` runs after format selection (pdftex.web:33602).
         // These eqtb values come from this process's startup clock, even
         // when the format was dumped with different explicit date values.
-        let (year, month, day, time) =
-            (self.host.year, self.host.month, self.host.day, self.host.time);
+        let (year, month, day, time) = (
+            self.host.year,
+            self.host.month,
+            self.host.day,
+            self.host.time,
+        );
         self.eqtb.set_int_par(YEAR_CODE, year);
         self.eqtb.set_int_par(MONTH_CODE, month);
         self.eqtb.set_int_par(DAY_CODE, day);
@@ -360,7 +363,7 @@ impl Vm {
         // without touching the restored eqtb.
         let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
         self.handlers = scratch.handlers;
-        self.loaded_format = Some(format_identity);
+        self.loaded_format = format_identity;
         Ok(())
     }
 }

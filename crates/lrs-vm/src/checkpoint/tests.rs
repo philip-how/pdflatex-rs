@@ -2439,3 +2439,36 @@ fn loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files
     );
     let _ = root;
 }
+
+#[cfg(unix)]
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_format_non_utf8_target_is_valid_for_ordinary_execution() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+    use std::os::unix::fs::symlink;
+    let format = retained_loaded_format().expect("retained format");
+    let root = test_root("loaded-format-nonutf8-target");
+    let target = root.join(OsString::from_vec(b"format-\xff.lfmt".to_vec()));
+    assert!(target.to_str().is_none());
+    fs::copy(format, &target).expect("copy genuine format to byte pathname");
+    let link = root.join("format-link.lfmt");
+    symlink(&target, &link).unwrap();
+    let mut vm = Vm::new(BATCH_MODE, true).unwrap();
+    vm.load_format(link.to_str().unwrap())
+        .expect("ordinary load via ASCII symlink");
+    assert!(
+        vm.loaded_format.is_none(),
+        "non-representable checkpoint identity must not be lossy"
+    );
+    let source = write_source(
+        &root,
+        "\\documentclass{article}\n\\begin{document}Normal load.\\end{document}\n",
+    );
+    let dir = make_job_dir(&root, "ordinary");
+    require_success(
+        &loaded_helper("run", &dir, &source, &link, None),
+        "ordinary byte-path format",
+    );
+    assert!(dir.join("spike.pdf").is_file());
+}
