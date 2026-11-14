@@ -1304,3 +1304,30 @@ focused actual review repros and one final full suite if a coherent fix lands.
 No full108/format build, no subagents/review/PR/mainpush, no polling.
 Needs one fresh Sol HIGH recheck after actual repair, not duplicate review now.
 Current merged production remains85b210d556/0/25/schema33 unchanged.
+
+## Lookup repair completed; rollback contract under HIGH recheck
+
+e288805e COMPLETE; feature origin/t3/bound-checkpoint-dependencies exact
+278172c40a9cfadc456e990f070a069dc03aa081, tested source cc02b9062aedc8a3a4c421d8b9e42964d0164a59.
+Source unchanged after tested head; manager verified76evidence hashes and
+actual GitHub remote. Report REPORT-R1-2026-11-14.md in checkpoint docs.
+Supplied full565/0/25, focused9/0; originalR2/R3 fixes retained.
+Captures positive and negative VF lookups; preappend revalidates entries.
+Host lookup seams enforce key/path/hash closure during continuation. Unknown
+future fonts/input/missinglookups are refused, not supported resources.
+
+CONSEQUENTIAL scope change: unknown lookups discovered DURING execution
+roll back uncommitted log append and newly created outputs, rather than
+pre-execution proof. Do not silently equate this with original before-effects
+requirement. One fresh HIGH must validate rollback/ordinary late failures,
+pre-existing paths and aliases, resolver bypasses, guard lifecycle and normal
+Host behavior. No source merge or new acceptance inferred from unit counts.
+
+One NEW SolHIGH recheck exact278172c against prior1152d0e/f1470c4:
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3Afc4d38ab-1129-4c00-b78e-5d5287dfec17
+Budget25–40min/cap50, original review/repros mandatory plus late-violation
+afterwrite/close/shipout and repeated/alias output controls. Focused only;
+no fullsuite/108/formatbuild. ActualUTC05:36:56Z Saturday open; pause verified
+enabled/bound/nextMonday2026-11-16T00:55Z before launch; hardstop inbrief.
+No activepaidDeepSeek engineer. Awaitcompletion, no polling/duplicate review.
+Current trial source stays85b210d556/0/25; capsule feature remains unmerged.
