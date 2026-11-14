@@ -55,6 +55,8 @@ CORPUS = Path(os.environ.get(
         "corpus-current-108-readiness-2026-11-13")))
 PDF_VERIFY = WORKTREE / "scripts/pdf-verify.py"
 CPU = 3
+AUX_SUFFIXES = {".aux", ".out", ".toc", ".bbl", ".bcf", ".idx", ".ind",
+                ".lof", ".lot", ".nav", ".snm"}
 ENGINES = {"baseline": BASELINE, "candidate": CANDIDATE, "pdftex": PDFTEX}
 
 
@@ -121,7 +123,7 @@ def run(engine: str, tag: str, job: str, fixture: str) -> dict:
     pdf = d / f"{job}.pdf"
     aux = {}
     for q in sorted(d.iterdir()):
-        if q.suffix in (".aux", ".out", ".toc", ".bbl"):
+        if q.suffix in AUX_SUFFIXES:
             aux[q.name] = {"bytes": q.stat().st_size, "sha256": sha256(q),
                            "input": q.name in before}
     return {"dir": str(d), "cmd": cmd_for(engine, job, fixture),
@@ -202,6 +204,7 @@ def main() -> int:
             c["pdf_sha256"] == b["pdf_sha256"] and
             c["pdf_sha256"] is not None)
         rec["candidate_aux_equal_baseline"] = aux_equal(c["aux"], b["aux"])
+        rec["candidate_aux_equal_oracle"] = aux_equal(c["aux"], o["aux"])
         rec["candidate_vs_oracle"] = (
             compare_pdf(Path(c["pdf"]), Path(o["pdf"]))
             if c["pdf"] and o["pdf"] else None)
@@ -210,7 +213,8 @@ def main() -> int:
         rec["pass"] = bool(
             c["exit"] == 0 and o["exit"] == 0 and not rec["errors"] and
             rec["candidate_bytes_equal_baseline"] and
-            rec["candidate_aux_equal_baseline"] and cv and
+            rec["candidate_aux_equal_baseline"] and
+            rec["candidate_aux_equal_oracle"] and cv and
             cv["gate_exit"] == 0 and cv["text_equal"] and
             cv["fonts_equal"] and cv["tounicode_equal"])
         report["cases"][tag] = rec
@@ -242,11 +246,12 @@ def main() -> int:
         rec["candidate_vs_reference"] = (
             compare_pdf(Path(c["pdf"]), ref_pdf) if c["pdf"] else None)
         input_aux = CORPUS / "cases" / tag / "aux" / "candidate" / "pass-3"
-        rec["aux_unchanged"] = all(
-            v.get("input") and
-            (input_aux / name).exists() and
-            v["sha256"] == sha256(input_aux / name)
-            for name, v in c["aux"].items())
+        expected_aux = {p.name: {"sha256": sha256(p)}
+                        for p in input_aux.iterdir()
+                        if p.is_file() and p.suffix in AUX_SUFFIXES}
+        rec["aux_unchanged"] = (
+            aux_equal(c["aux"], expected_aux) and
+            all(v.get("input") for v in c["aux"].values()))
         rec["errors"] = c["log_errors"]
         cv = rec["candidate_vs_reference"]
         rec["pass"] = bool(

@@ -1041,7 +1041,7 @@ reviews/subagents. No parallelbuilds/agents duringtiming. Nextpauseverified
 enabled/bound/Monday00:55 BEFORElaunch02:17:44, hardstopinbrief; taskcomplete
 wakes/no polling. Baseline targets/raw and genuine33a527format unchanged.
 
-## Font hotpath candidate complete; focused HIGH review ACTIVE
+## Font hotpath optimization reviewed GO and merged
 
 Engineer completion initially delivered only final maintenance acknowledgment;
 manager read finished thread and recovered substantive handoff at position216.
@@ -1076,3 +1076,24 @@ inspectsuppliedsuite/papers, no broadrepeat. Benchmarkintegrity/ifxtradeoff
 assessed; readonlynoedits/reviewagents/push. No activeDeepSeekengineer.
 HARDSTOPMonday00:55 inbrief, completionwakes/no polling. AwaitactualGO
 beforemerge; no newexceptions or full108claim.
+
+HIGH66dd1f4c COMPLETEGO34e450f, /var/tmp/review-fontfor-34e450f/REVIEW.md.
+Independent30tests+ninefreshvalid/error/reset controls, stats/hashesverified.
+Freshlongpaired.8255, ifx1.007 vs supplied1.025–1.042; unexplainedcontrol
+slowdown still disclosed (layout/frequency unproved), no universal speedup.
+SmallP3 helpergap: realauxcheck iteratedoutputs only (emptyoutputfalsepass);
+fixedfixturesdidnotcompareoracleaux. Manager fixed expected/output keyunion,
+candidate/oracleaux equality and all11suffix collection; fourmissing/extra/
+changed/equal checks pass. Fresh hardenedhelper ALL5PDFcases/status PASS,
+including55/55longrasters and real10/27pages, currentcandidatewholebytes
+unchanged, rawoldcache untouched. New proofcache
+/home/philip/.cache/latex-rs-perf-fontfor-manager-verification-2026-11-14/.
+Exactreviewedsource merged3f8ff06, stagedengineequals34e450f; managernotes/
+PLAN preserved. Currentengine source52144a2, full554/0/25 unchanged; no
+redundantfullsuite/108rerun. CURRENTrelease is perf-fontfor-candidate target
+7f6cae264539df31bd216caf5f1e1e7605267baf71866805fd44595a8792aad8,
+NOT oldfbd debugunion/8a474baseline. Genuine33a527format stillcurrent.
+No activeengineer/review afterGO. Nextspeeddirection: measure macro/token
+allocation hotpaths from currentrelease before choosing secondoptimization.
+Userarchitecturediagrams requested; visual describes currentsource and marks
+mid-document incrementalresume as PLANNED/unsupported, not shippedfeature.

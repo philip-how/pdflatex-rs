@@ -164,3 +164,18 @@ instrumentation described above (removed), and the correctness script is
   "everything got faster" statement.
 * No merge, no PR, no main/sibling push, no format rebuild, no new waiver, no
   second optimisation.
+
+## Independent review and manager integration
+
+Focused HIGH review GO at exact `34e450f`; report
+`/var/tmp/review-fontfor-34e450f/REVIEW.md`. Thirty focused tests and nine
+fresh controls passed. Supplied hashes/statistics were verified; independent
+retained auxiliary union checks closed the evidence gap for these actual runs.
+The unexplained ifx-control slowdown remains disclosed; no universal speedup
+or no-regression claim is made.
+
+The manager merged the exact reviewed engine tree and hardened the report-local
+verifier's expected/observed auxiliary key-set checks, candidate/oracle equality,
+and eleven-suffix collection. This fixes a possible false pass for missing
+expected output files in future runs. Existing raw artifacts were preserved;
+no engine/gate change or repeated full suite accompanied helper hardening.
