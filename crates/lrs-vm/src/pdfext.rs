@@ -400,10 +400,16 @@ impl Vm {
                     Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, path).into_bytes(),
                     None => Vec::new(),
                 };
-                self.note_raw_file_observation(RawFileObservation::new(
-                    "pdffilemoddate",
+                let (target, role) = crate::classify_raw_file_observation(
+                    &self.state.job_name,
                     &name,
-                    path,
+                    path.as_deref(),
+                );
+                self.note_raw_file_observation(RawFileObservation::new(
+                    crate::RawFileUtility::FileModDate,
+                    &name,
+                    target,
+                    role,
                     0,
                     0,
                     &result,
@@ -416,10 +422,16 @@ impl Vm {
                 let name = String::from_utf8_lossy(&s).into_owned();
                 let (path, size) = pdfutil::file_size_observed(&name);
                 let result = size.map(|n| n.to_string().into_bytes()).unwrap_or_default();
-                self.note_raw_file_observation(RawFileObservation::new(
-                    "pdffilesize",
+                let (target, role) = crate::classify_raw_file_observation(
+                    &self.state.job_name,
                     &name,
-                    path,
+                    path.as_deref(),
+                );
+                self.note_raw_file_observation(RawFileObservation::new(
+                    crate::RawFileUtility::FileSize,
+                    &name,
+                    target,
+                    role,
                     0,
                     0,
                     &result,
@@ -434,10 +446,16 @@ impl Vm {
                     let name = String::from_utf8_lossy(&s).into_owned();
                     let (path, digest) = pdfutil::md5_file_observed(&name);
                     let result = digest.unwrap_or_default();
-                    self.note_raw_file_observation(RawFileObservation::new(
-                        "pdfmdfivesum file",
+                    let (target, role) = crate::classify_raw_file_observation(
+                        &self.state.job_name,
                         &name,
-                        path,
+                        path.as_deref(),
+                    );
+                    self.note_raw_file_observation(RawFileObservation::new(
+                        crate::RawFileUtility::Md5File,
+                        &name,
+                        target,
+                        role,
                         0,
                         0,
                         &result,
@@ -488,10 +506,16 @@ impl Vm {
                 } else {
                     let (path, dump) = pdfutil::file_dump_observed(&name, offset, length);
                     let result = dump.unwrap_or_default();
-                    self.note_raw_file_observation(RawFileObservation::new(
-                        "pdffiledump",
+                    let (target, role) = crate::classify_raw_file_observation(
+                        &self.state.job_name,
                         &name,
-                        path,
+                        path.as_deref(),
+                    );
+                    self.note_raw_file_observation(RawFileObservation::new(
+                        crate::RawFileUtility::FileDump,
+                        &name,
+                        target,
+                        role,
                         offset,
                         length,
                         &result,

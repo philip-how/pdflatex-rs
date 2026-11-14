@@ -16,20 +16,22 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufWriter, Seek, Write};
 use std::path::{Path, PathBuf};
 
-pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT5";
-pub(crate) const LOADED_CAPSULE_VERSION: u32 = 5;
+pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT6";
+pub(crate) const LOADED_CAPSULE_VERSION: u32 = 6;
 pub(crate) const LOADED_PROFILE_NAME: &str =
     "loaded-format-stable-vmode-latex-article-oneaux";
-pub(crate) const LOADED_PROFILE_VERSION: u32 = 3;
-/// The `-r3` suffix marks the repaired raw-file utility observation exclusion
-/// (on top of the r2 source/history/auxiliary-acquisition contract).
+pub(crate) const LOADED_PROFILE_VERSION: u32 = 4;
+/// The `-r4` suffix marks persisted per-receipt raw-file dependency
+/// validation and original-observation auxiliary ownership (on top of the r3
+/// capture-time revalidation and r2 source/history/auxiliary-acquisition
+/// contract).  No V5 frame or payload is accepted.
 pub(crate) const LOADED_ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v5-loaded-format-oneaux-r3"
+    "/schema-33/checkpoint-v6-loaded-format-oneaux-r4"
 );
 
-const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR5";
+const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR6";
 const LOADED_FRAME_HEADER_LEN: usize = 8 + 8 + 32;
 
 /// The LaTeX main auxiliary write register.  Binding the open stream id to
@@ -152,6 +154,10 @@ pub(crate) struct LoadedCheckpointCapsule {
     pub boundary: LoadedBoundaryReport,
     pub source: SourceIdentity,
     pub file_history: Vec<FileIdentity>,
+    /// Per-request raw-file utility receipts, including their original
+    /// target/ownership identity.  Resume re-observes every external receipt
+    /// before State is restored.
+    pub raw_files: Vec<crate::RawFileObservation>,
     pub dependencies: Vec<Dependency>,
     pub format: LoadedFormatIdentity,
     pub host: HostIdentity,
@@ -550,27 +556,43 @@ fn check_loaded_state(
     failures
 }
 
+/// Canonical byte identity of a present path, matching the stamp made when
+/// the primitive executed.
+fn canonical_target_bytes(path: &Path) -> Vec<u8> {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    crate::observation_path_bytes(&canonical)
+}
+
+/// Resolve a stored request through the ordinary lookup seam and return its
+/// current canonical byte identity.  This is used only to check that an
+/// original owned-aux spelling still denotes the same captured output; it is
+/// never used to *infer* original ownership.
+fn current_request_target(request: &str) -> Option<Vec<u8>> {
+    crate::pdfutil::find_input(request).map(|path| canonical_target_bytes(&path))
+}
+
 /// Re-run one recorded file utility against the current disk.  The result
 /// bytes are computed through the same pdfutil path as the primitive, so the
 /// comparison covers size, MD5 bytes, modification date and dumped bytes
-/// (including the offset/length range).
+/// (including the offset/length range).  The returned path is canonicalized
+/// so it can be compared with the observation-time stamp.
 fn reproduce_raw_observation(
     vm: &Vm,
     observation: &crate::RawFileObservation,
-) -> (Option<PathBuf>, Vec<u8>) {
-    match observation.utility {
-        "pdfmdfivesum file" => {
+) -> (Option<Vec<u8>>, Vec<u8>) {
+    let (path, result) = match observation.utility {
+        crate::RawFileUtility::Md5File => {
             let (path, digest) = crate::pdfutil::md5_file_observed(&observation.request);
             (path, digest.unwrap_or_default())
         }
-        "pdffilesize" => {
+        crate::RawFileUtility::FileSize => {
             let (path, size) = crate::pdfutil::file_size_observed(&observation.request);
             (
                 path,
                 size.map(|n| n.to_string().into_bytes()).unwrap_or_default(),
             )
         }
-        "pdffilemoddate" => {
+        crate::RawFileUtility::FileModDate => {
             let path = crate::pdfutil::find_input(&observation.request);
             let result = match &path {
                 Some(path) => {
@@ -580,7 +602,7 @@ fn reproduce_raw_observation(
             };
             (path, result)
         }
-        "pdffiledump" => {
+        crate::RawFileUtility::FileDump => {
             if observation.length == 0 {
                 (None, Vec::new())
             } else {
@@ -592,48 +614,105 @@ fn reproduce_raw_observation(
                 (path, dump.unwrap_or_default())
             }
         }
-        _ => (None, Vec::new()),
+    };
+    (path.as_deref().map(canonical_target_bytes), result)
+}
+
+/// The exact live auxiliary output this capture/validation can own, if any:
+/// exactly one created-new output stream whose opened and created canonical
+/// paths are `$cwd/<job>.aux`.
+fn live_main_aux_target(vm: &Vm) -> Option<Vec<u8>> {
+    let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
+    ids.sort_unstable();
+    if ids.len() != 1 || vm.host.created_out_files.len() != 1 {
+        return None;
     }
+    let id = ids[0];
+    if !vm.host.open_out_created_new.get(&id).copied().unwrap_or(false) {
+        return None;
+    }
+    let name = vm.host.open_out_paths.get(&id)?;
+    let opened = canonical(Path::new(name)).ok()?;
+    let created = canonical(Path::new(&vm.host.created_out_files[0])).ok()?;
+    if opened != created {
+        return None;
+    }
+    let cwd = std::env::current_dir().ok()?;
+    let aux_name = format!("{}.aux", vm.state.job_name);
+    if opened.parent() != Some(cwd.as_path())
+        || opened.file_name().and_then(|name| name.to_str()) != Some(aux_name.as_str())
+    {
+        return None;
+    }
+    Some(crate::observation_path_bytes(&opened))
+}
+
+fn raw_file_role_failure(observation: &crate::RawFileObservation) -> Option<String> {
+    match (&observation.target, &observation.role) {
+        (crate::RawFileTarget::Present(target), crate::RawFileRole::OwnedAux { expected }) => {
+            if target != expected {
+                Some(format!(
+                    "{} observation for {:?} carries an owned-aux target that disagrees \
+                     with its original expected auxiliary identity",
+                    observation.utility.as_str(),
+                    observation.request
+                ))
+            } else if !Path::new(&crate::observation_path(expected)).is_absolute() {
+                Some(format!(
+                    "{} observation for {:?} has a non-absolute original auxiliary identity",
+                    observation.utility.as_str(),
+                    observation.request
+                ))
+            } else {
+                None
+            }
+        }
+        (crate::RawFileTarget::Missing, crate::RawFileRole::OwnedAux { expected }) => {
+            if !Path::new(&crate::observation_path(expected)).is_absolute() {
+                Some(format!(
+                    "{} observation for {:?} has a non-absolute original auxiliary identity",
+                    observation.utility.as_str(),
+                    observation.request
+                ))
+            } else {
+                None
+            }
+        }
+        (crate::RawFileTarget::Missing, crate::RawFileRole::External)
+        | (crate::RawFileTarget::Present(_), crate::RawFileRole::External) => None,
+    }
+}
+
+fn external_receipt_failure(
+    observation: &crate::RawFileObservation,
+    now_path: Option<Vec<u8>>,
+    now_result: &[u8],
+) -> Option<String> {
+    let expected_path = match &observation.target {
+        crate::RawFileTarget::Missing => None,
+        crate::RawFileTarget::Present(target) => Some(target.clone()),
+    };
+    if now_path != expected_path
+        || now_result.len() != observation.result_len
+        || sha256(now_result) != observation.result_sha256
+    {
+        return Some(format!(
+            "pre-capture {} observation for {:?} no longer matches the current file \
+             (path, bytes or metadata changed); the retained result cannot be bound to \
+             this disk state",
+            observation.utility.as_str(),
+            observation.request
+        ));
+    }
+    None
 }
 
 /// The one captured auxiliary is an output this run owns.  TeX may probe its
-/// size/date/anchor state before later writes; native execution has the same
-/// early snapshot in State, and the captured durable prefix binds the file
-/// itself.  Excluding that single output target keeps the revalidation bound
-/// to externally supplied inputs rather than rejecting normal aux growth.
-fn observation_targets_main_aux(vm: &Vm, observation: &crate::RawFileObservation) -> bool {
-    let aux_name = format!("{}.aux", vm.state.job_name);
-    let Ok(cwd) = std::env::current_dir() else {
-        return false;
-    };
-    let aux_path = cwd.join(&aux_name);
-    if let Some(path) = &observation.path {
-        if path == &aux_path {
-            return true;
-        }
-        if let (Ok(path), Ok(aux)) = (canonical(path), canonical(&aux_path)) {
-            return path == aux;
-        }
-        return false;
-    }
-    if observation.request == aux_name || observation.request == format!("./{aux_name}") {
-        return true;
-    }
-    crate::pdfutil::find_input(&observation.request).is_some_and(|path| {
-        path == aux_path
-            || canonical(&path)
-                .ok()
-                .zip(canonical(&aux_path).ok())
-                .is_some_and(|(path, aux)| path == aux)
-    })
-}
-
-/// The loaded profile does not claim identity of every original raw read.
-/// It binds normalized input lines and current disk identities, and for the
-/// four file utilities that exposed raw bytes/metadata it stores the actual
-/// observed result in this runtime ledger and re-observes it here.  A
-/// post-observation trailing-space/CRLF change (the F2-R case) therefore
-/// disagrees before State is consumed or a capsule is written.
+/// size/date/digest/anchor state before later writes; native execution has the
+/// same early snapshot in State, and capture validates the opened canonical
+/// path and durable prefix.  The exemption is granted only to a receipt whose
+/// ORIGINAL observation named that same auxiliary, never by re-resolving an
+/// arbitrary old spelling at capture.
 pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
     if vm.raw_file_observation_overflow {
@@ -644,24 +723,158 @@ pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
         ));
         return failures;
     }
+    let live_aux = live_main_aux_target(vm);
     for observation in &vm.raw_file_observations {
-        if observation_targets_main_aux(vm, observation) {
+        if let Some(detail) = raw_file_role_failure(observation) {
+            failures.push(BoundaryViolation::RawFile(detail));
             continue;
         }
-        let (path, result) = reproduce_raw_observation(vm, observation);
-        if path != observation.path
-            || result.len() != observation.result_len
-            || sha256(&result) != observation.result_sha256
-        {
-            failures.push(BoundaryViolation::RawFile(format!(
-                "pre-capture {} observation for {:?} no longer matches the current file \
-                 (path, bytes or metadata changed); the retained result cannot be bound to \
-                 this disk state",
-                observation.utility, observation.request
-            )));
+        match &observation.role {
+            crate::RawFileRole::OwnedAux { expected } => {
+                // When no single created-new aux output is live, the
+                // structural capture boundary (open-stream/aux ownership
+                // checks) owns the refusal reason; the post-capture aux
+                // agreement below still binds the exemption to the capsule.
+                if let Some(live_aux) = &live_aux {
+                    if live_aux != expected {
+                        failures.push(BoundaryViolation::RawFile(format!(
+                            "{} observation for {:?} was stamped for the auxiliary at {}, \
+                             but the captured auxiliary is {}",
+                            observation.utility.as_str(),
+                            observation.request,
+                            Path::new(&crate::observation_path(expected)).display(),
+                            Path::new(&crate::observation_path(live_aux)).display()
+                        )));
+                        continue;
+                    }
+                }
+                // An original owned-aux spelling must still denote that same
+                // controlled output.  A retargeted alias or replaced path is
+                // not allowed to inherit the exemption.
+                match current_request_target(&observation.request) {
+                    Some(now) if &now == expected => {}
+                    _ => failures.push(BoundaryViolation::RawFile(format!(
+                        "{} observation for {:?} originally owned the auxiliary at {}, but \
+                         the request now resolves elsewhere or is missing; the exemption \
+                         cannot be transferred to a new external file",
+                        observation.utility.as_str(),
+                        observation.request,
+                        Path::new(&crate::observation_path(expected)).display()
+                    ))),
+                }
+            }
+            crate::RawFileRole::External => {
+                let (path, result) = reproduce_raw_observation(vm, observation);
+                if let Some(detail) =
+                    external_receipt_failure(observation, path, &result)
+                {
+                    failures.push(BoundaryViolation::RawFile(detail));
+                }
+            }
         }
     }
     failures
+}
+
+/// After `capture_aux` has validated the one opened/created/prefix-bound
+/// auxiliary, every persisted owned-aux receipt must name exactly that
+/// canonical target.  This is the agreement between the exemption's original
+/// identity and the capsule's actual auxiliary binding.
+fn check_owned_aux_receipts_agree(
+    receipts: &[crate::RawFileObservation],
+    aux: &AuxStreamIdentity,
+) -> Vec<BoundaryViolation> {
+    let aux_path = match canonical(Path::new(&aux.path)) {
+        Ok(path) => crate::observation_path_bytes(&path),
+        Err(_) => {
+            return vec![BoundaryViolation::RawFile(format!(
+                "captured auxiliary {:?} has no canonical identity for raw-file receipts",
+                aux.path
+            ))]
+        }
+    };
+    let mut failures = Vec::new();
+    for observation in receipts {
+        if let crate::RawFileRole::OwnedAux { expected } = &observation.role {
+            if expected != &aux_path {
+                failures.push(BoundaryViolation::RawFile(format!(
+                    "{} observation for {:?} was stamped for auxiliary {}, but capture \
+                     bound {}",
+                    observation.utility.as_str(),
+                    observation.request,
+                    Path::new(&crate::observation_path(expected)).display(),
+                    Path::new(&crate::observation_path(&aux_path)).display()
+                )));
+            }
+        }
+    }
+    failures
+}
+
+/// Resume-time validation of the persisted receipts.  External receipts are
+/// re-observed through the same pdfutil seam before any State is restored or
+/// any log/aux append handle is published: missing-to-present,
+/// present-to-missing, retarget, byte/digest, modification-date and
+/// dump-range changes all refuse.  Owned-aux receipts are exempt from result
+/// comparison only after the captured auxiliary path/prefix has been
+/// validated, and only while the original spelling still denotes that exact
+/// path.
+fn validate_raw_file_receipts(
+    receipts: &[crate::RawFileObservation],
+    vm: &Vm,
+    aux_path: &Path,
+) -> Result<(), CheckpointError> {
+    let aux_bytes = crate::observation_path_bytes(aux_path);
+    let mut failures = Vec::new();
+    for observation in receipts {
+        if let Some(detail) = raw_file_role_failure(observation) {
+            failures.push(detail);
+            continue;
+        }
+        match &observation.role {
+            crate::RawFileRole::OwnedAux { expected } => {
+                if expected != &aux_bytes {
+                    failures.push(format!(
+                        "{} observation for {:?} was stamped for auxiliary {}, but the \
+                         capsule's validated auxiliary is {}",
+                        observation.utility.as_str(),
+                        observation.request,
+                        Path::new(&crate::observation_path(expected)).display(),
+                        aux_path.display()
+                    ));
+                    continue;
+                }
+                match current_request_target(&observation.request) {
+                    Some(now) if &now == expected => {}
+                    _ => failures.push(format!(
+                        "{} observation for {:?} originally owned the auxiliary at {}, but \
+                         the request now resolves elsewhere or is missing; the exemption \
+                         cannot be transferred to a new external file",
+                        observation.utility.as_str(),
+                        observation.request,
+                        Path::new(&crate::observation_path(expected)).display()
+                    )),
+                }
+            }
+            crate::RawFileRole::External => {
+                let (path, result) = reproduce_raw_observation(vm, observation);
+                if let Some(detail) =
+                    external_receipt_failure(observation, path, &result)
+                {
+                    failures.push(detail);
+                }
+            }
+        }
+    }
+    if failures.is_empty() {
+        return Ok(());
+    }
+    Err(CheckpointError::UnsupportedBoundary(
+        failures
+            .into_iter()
+            .map(BoundaryViolation::RawFile)
+            .collect(),
+    ))
 }
 
 fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
@@ -1085,6 +1298,10 @@ fn capture_loaded_runtime(
     let file_history = capture_file_history(&vm.state, &source_canonical, &vm.host)?;
     let host = host_identity(vm);
     let aux = capture_aux(vm, &out_dir, &job_name)?;
+    let receipt_failures = check_owned_aux_receipts_agree(&vm.raw_file_observations, &aux);
+    if !receipt_failures.is_empty() {
+        return Err(CheckpointError::UnsupportedBoundary(receipt_failures));
+    }
     Ok((
         out_dir,
         job_name,
@@ -1141,6 +1358,7 @@ pub(crate) fn capture_loaded(
         aux,
     ) = capture_loaded_runtime(vm, source_path)?;
 
+    let raw_files = vm.raw_file_observations.clone();
     let interaction = vm.state.interaction;
     let etex = vm.state.etex;
     let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
@@ -1156,6 +1374,7 @@ pub(crate) fn capture_loaded(
         boundary: boundary.clone(),
         source,
         file_history,
+        raw_files,
         dependencies,
         format,
         host,
@@ -1187,7 +1406,7 @@ pub(crate) fn encode_loaded(
 pub(crate) fn decode_loaded(bytes: &[u8]) -> Result<LoadedCheckpointCapsule, CheckpointError> {
     if bytes.len() < LOADED_FRAME_HEADER_LEN || &bytes[..8] != LOADED_FRAME_MAGIC {
         return Err(CheckpointError::InvalidCapsule(
-            "invalid V5 loaded-format capsule framing".to_string(),
+            "invalid V6 loaded-format capsule framing".to_string(),
         ));
     }
     let len = u64::from_le_bytes(bytes[8..16].try_into().expect("fixed frame length"));
@@ -1213,7 +1432,7 @@ pub(crate) fn write_loaded_capsule(
 fn check_loaded_header(capsule: &LoadedCheckpointCapsule) -> Result<(), CheckpointError> {
     if capsule.magic != LOADED_CAPSULE_MAGIC {
         return Err(CheckpointError::InvalidCapsule(
-            "magic bytes are not LRSCKPT4".to_string(),
+            "magic bytes are not LRSCKPT6".to_string(),
         ));
     }
     if capsule.version != LOADED_CAPSULE_VERSION {
@@ -1589,6 +1808,7 @@ pub(crate) fn resume_loaded_and_finish(
         boundary,
         source,
         file_history,
+        raw_files,
         dependencies,
         format,
         host,
@@ -1663,6 +1883,12 @@ pub(crate) fn resume_loaded_and_finish(
     // canonical identity and durable prefix are validated before any append
     // handle is opened.
     let aux_path = validate_aux(&aux, &out_dir, &job_name)?;
+    // Re-observe every persisted raw-file receipt before any State is
+    // restored, any append handle is opened, or the lookup guard is
+    // published.  The captured aux path/prefix has just been validated, so
+    // the narrow owned-output exemption is bound to the original observation
+    // identity rather than to a later spelling resolution.
+    validate_raw_file_receipts(&raw_files, vm, &aux_path)?;
 
     let restored = restore_loaded_state(state, &boundary, &format, &aux)?;
     validate_restored_file_history(&restored, &file_history, source_path)?;

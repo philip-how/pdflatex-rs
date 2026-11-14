@@ -46,6 +46,7 @@ pub mod tracing;
 
 use cmd::*;
 use eqtb::*;
+use serde::{Deserialize, Serialize};
 use host::Host;
 use ids::*;
 use token::*;
@@ -359,20 +360,146 @@ pub struct State {
     pub split_bot_mark: Option<TokenList>,
 }
 
-/// Runtime-only receipt of a pdfTeX file utility that exposed raw bytes or
-/// metadata already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
+/// The four pdfTeX file utilities whose results expose raw bytes or
+/// metadata.  A typed enum is persisted in the loaded capsule instead of a
+/// borrowed diagnostic string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileUtility {
+    Md5File,
+    FileSize,
+    FileModDate,
+    FileDump,
+}
+
+impl RawFileUtility {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            RawFileUtility::Md5File => "pdfmdfivesum file",
+            RawFileUtility::FileSize => "pdffilesize",
+            RawFileUtility::FileModDate => "pdffilemoddate",
+            RawFileUtility::FileDump => "pdffiledump",
+        }
+    }
+}
+
+/// The target identity actually observed by a utility, stamped when the
+/// primitive executes.  A present target is the canonical path resolved at
+/// observation time; it is never reconstructed later from an old spelling.
+/// Paths are byte strings so a non-UTF-8 canonical target is preserved.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileTarget {
+    Missing,
+    Present(Vec<u8>),
+}
+
+/// Whether the original observation named the run's own main auxiliary.
+///
+/// The exemption belongs to the original request/target/ownership, not to
+/// whatever the request happens to resolve to at capture.  `expected` is the
+/// canonical auxiliary path when it existed, or the canonical parent joined
+/// with the job's auxiliary file name when the probe saw a missing file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileRole {
+    External,
+    OwnedAux { expected: Vec<u8> },
+}
+
+#[cfg(unix)]
+pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    path.as_os_str().as_bytes().to_vec()
+}
+
+#[cfg(not(unix))]
+pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
+    path.to_string_lossy().into_owned().into_bytes()
+}
+
+#[cfg(unix)]
+pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStringExt;
+    std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
+    std::path::PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// Stamp the original target and auxiliary ownership of a utility request at
+/// the moment the primitive executes.  A missing request is recognized as the
+/// job's own auxiliary only by its exact logical name plus canonical parent;
+/// arbitrary missing names stay external even if they later alias the aux.
+pub(crate) fn classify_raw_file_observation(
+    job_name: &str,
+    request: &str,
+    path: Option<&std::path::Path>,
+) -> (RawFileTarget, RawFileRole) {
+    let aux_name = format!("{job_name}.aux");
+    let cwd = std::env::current_dir().ok();
+    if let Some(path) = path {
+        let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let owned_aux = cwd
+            .as_ref()
+            .and_then(|cwd| std::fs::canonicalize(cwd.join(&aux_name)).ok())
+            .is_some_and(|aux| aux == canonical);
+        let bytes = observation_path_bytes(&canonical);
+        let role = if owned_aux {
+            RawFileRole::OwnedAux {
+                expected: bytes.clone(),
+            }
+        } else {
+            RawFileRole::External
+        };
+        return (RawFileTarget::Present(bytes), role);
+    }
+
+    let role = cwd
+        .and_then(|cwd| missing_owned_aux_identity(&cwd, &aux_name, request))
+        .map(|expected| RawFileRole::OwnedAux { expected })
+        .unwrap_or(RawFileRole::External);
+    (RawFileTarget::Missing, role)
+}
+
+fn missing_owned_aux_identity(
+    cwd: &std::path::Path,
+    aux_name: &str,
+    request: &str,
+) -> Option<Vec<u8>> {
+    // Match `find_input`'s quote handling, then use only the request's
+    // logical parent plus file name.  The file itself is missing; no symlink
+    // or kpathsea resolution is allowed to create the identity later.
+    let cleaned: String = request.chars().filter(|&c| c != '"').collect();
+    let path = std::path::Path::new(&cleaned);
+    if path.file_name().and_then(|name| name.to_str()) != Some(aux_name) {
+        return None;
+    }
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let parent = std::fs::canonicalize(parent).ok()?;
+    let cwd = std::fs::canonicalize(cwd).ok()?;
+    (parent == cwd).then(|| observation_path_bytes(&parent.join(aux_name)))
+}
+
+/// Receipt of a pdfTeX file utility that exposed raw bytes or metadata
+/// already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
 /// `\pdffilesize`, `\pdffilemoddate`).  The loaded checkpoint profile cannot
-/// reconstruct these results from normalized input lines, so it re-observes
-/// the same request at capture and refuses if the current path/bytes/metadata
-/// no longer produce the exact result retained in State.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// reconstruct these results from normalized input lines, so the receipt is
+/// persisted in the capsule: capture re-observes it at the live boundary and
+/// fresh resume re-observes it before restoring or appending anything.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct RawFileObservation {
-    /// Primitive name in the diagnostic.
-    pub utility: &'static str,
-    /// Requested file name after the primitive's normal expansion.
+    /// Which utility produced the result.
+    pub utility: RawFileUtility,
+    /// Requested file name after the primitive's normal expansion.  This is
+    /// the primitive's token-string spelling, not a path identity.
     pub request: String,
-    /// Exact path resolved by the utility, or `None` for a missing file.
-    pub path: Option<std::path::PathBuf>,
+    /// Canonical target actually observed (or a missing result).
+    pub target: RawFileTarget,
+    /// Original ownership stamped at observation time.
+    pub role: RawFileRole,
     /// `\pdffiledump` offset (zero for the other utilities).
     pub offset: usize,
     /// `\pdffiledump` length (zero for the other utilities).
@@ -384,9 +511,10 @@ pub(crate) struct RawFileObservation {
 
 impl RawFileObservation {
     pub(crate) fn new(
-        utility: &'static str,
+        utility: RawFileUtility,
         request: &str,
-        path: Option<std::path::PathBuf>,
+        target: RawFileTarget,
+        role: RawFileRole,
         offset: usize,
         length: usize,
         result: &[u8],
@@ -394,7 +522,8 @@ impl RawFileObservation {
         Self {
             utility,
             request: request.to_string(),
-            path,
+            target,
+            role,
             offset,
             length,
             result_len: result.len(),
