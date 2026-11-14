@@ -293,3 +293,16 @@ A parallel low-memory history is one candidate route, not a proof of the
 unique smallest solution. Phase 0 should first identify an actual allocation/
 write mismatch and its responsible source/native call paths, including glue
 specifications, before a format/schema or broad arena change is proposed.
+
+## Superseding Phase 0 result
+
+See `../physical-word-event-comparison-2026-11-14/REPORT.md`: the paired
+INITEX experiment measured the missing glue-spec allocation/final free,
+parent/child copy-order difference, and destination initialization difference.
+The suggested observer-only follow-up is no longer an unanswered experiment.
+The size table above describes bare WEB definitions, not this configured
+SyncTeX-enabled oracle: directly observed glue/kern nodes are four words and
+boxes nine words. Source glue specifications remain four words. A future
+physical model must use generated/configured source sizes and account for
+shared specification lifetime outside NodeArena. No production compatibility
+model or case acceptance is established by these research artifacts.

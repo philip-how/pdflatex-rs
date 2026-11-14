@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked 2026-11-14T01:04:55Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T01:21:39Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -908,7 +908,7 @@ Need measured native/reference event divergence including glue specs before
 any parallel source-memory model/schema decision. No unique-minimal-route or
 full-allocator necessity proof. All108results/source554/0/25 unchanged.
 
-Active Phase0 event comparison (2026-11-14T01:06Z Saturday paid allowed):
+COMPLETED Phase0 event comparison (2026-11-14T01:07–01:22Z Saturday):
 node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3A9761a667-34ce-4f6e-a0d5-6ef4e93c6b39
 20–30min/cap35; compare first source/native alloc/free/write event divergence
 on tiny paired INITEX input, at most one reduced genuine-format twin. Include
@@ -920,3 +920,25 @@ format seed, new format, productionfix, broadbuild/corpus/review. Deliver
 measured divergence/callpaths or precise blocker and smallest next engineering
 step. Monday00:55 pause enabled/bound/future reverified01:06:17 beforelaunch;
 hardstop inbrief. Completion wakes/no polling. 106/108 checkpoint unchanged.
+
+## Phase0 conclusion: concrete architecture boundary
+
+b450a95 physical-word-event-comparison-2026-11-14 merged; manager verified
+all15 evidence hashes. Paired INITEX both exit0, no format-state conflation.
+Source firsthskip allocs shared GlueSpec4 then SyncTeX glueNODE4 then box9;
+native only inline-spec Glue/BoxNode. Copy source parent-box then childglue,
+no specalloc, native child before parent with inline valuecopy. Last-owner
+specfree has no nativeevent. XYZ sourcewords leftuntouched vsnativeNULL_FLAG.
+The minimal callback-only observer is already disproved; do NOT delegate
+another observer-only experiment predicted to fail on these exactinputs.
+Reference SyncTeX adds2words to measured box/glue/kern/math/penalty classes;
+bareWEB size table is NOT configuredoracle map. Need actual generatedsource
+sizes for othertypes before physicalmodel. Low-pool GlueSpec identity/refcounts,
+parent-before-child copy ordering, complete write history and INITEX/format
+physicalstate are implementation dependencies, not a destination-only fix.
+No source/format/gate change; current engine554/0/25, corpus106/108 unchanged.
+No active paid children/reviews at completion. Next meaningful work requires
+choosing whether to prioritize cross-cutting shared-spec/source-memory
+compatibility now or defer this strictRED while pursuing other trial work.
+Neither choice waives14505 or turns08149NOVERDICT into a pass. Onlyfont6 has
+user deferral. Preserve these limits and avoid repeated diagnostic-only loops.
