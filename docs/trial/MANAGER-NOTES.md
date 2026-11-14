@@ -2377,3 +2377,27 @@ format/timingrerun. Budget20–35min/cap45,HARDSTOPMonday00:55inbrief. ActualUTC
 2026-11-14T17:22:31Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. No active
 paidengineer/duplicate review/polling; completionwakes.
+
+## V8 genuine second-pass profile approved and merged
+
+799132c3 HIGH GO exact803b913e93f58238de3de168f4711aa6f83a09f4 closesF1/F2.
+/var/tmp/review-v8-803b913e/REVIEW.md: independent32loaded/17checkpoint and
+organic equalempty/nonemptyphase refusals,1100samephaserepeatsdedup,1025
+unique+duplicate stickyoverflow, unchangedalias/missingretargetrefusals,
+matchedmtime utilities and trueeditedpass2exactlogPDFaux. All9repairmanifest
+entries/count573/0/58/provenance verified; no newblocker. Mergedexactfeature
+--no-ff6cf9b50e; stagedproduction/testtreebyteidentical toapprovedhead, all9
+manifestentriesreverified. No redundantfullsuite/timing. Current573/0/58/
+schema33. V8r2 privatearticle/oneaux/prefirstshipout/closedresources only;
+postopenownauxutilitiesunsupported. No broadpackage/editor/API/performance
+approval. OldV2V3V6V7 unchanged. Corpus106passes+2acceptedlimitations/font6
+deferral unchanged. ActualUTC17:29:39Z Saturdayallowed.
+
+Next bounded verification: genuine multipass package fixture derivedfrom
+geometry/amsmath/graphicx readinesspositive, twoactual unreadsuffix edits
+reusing ONEcapture with explicitcaller prefixreset outsideengine; compare
+each with cleaneditedpass2 fromSAMEpass1aux. Onepinnedofficialmemoir example
+attempt, honestboundary refusal ifblindtext shipsbefore returningmainfile.
+No guardwidening/sourceacceptance/performanceclaim, no forcedpositive or
+changedtypesetmaterial tofitprofile. Diagnosticcopies/markersmustbeexplicit
+and ordinaryPDFaux equivalence checked. Docs/evidenceonly, no corpuscredit.
