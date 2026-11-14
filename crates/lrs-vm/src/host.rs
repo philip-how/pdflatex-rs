@@ -92,6 +92,10 @@ pub struct Host {
     pub log_file: Option<BufWriter<File>>,
     /// Output streams opened with `\openout` (stream numbers 0..=17).
     pub open_out: HashMap<u8, BufWriter<File>>,
+    /// Names of all `\openout` files created in this process.  Closed
+    /// streams leave `open_out`, but their durable side effect remains; the
+    /// experimental checkpoint profile rejects any entry here.
+    pub(crate) created_out_files: Vec<String>,
     /// Input streams opened with `\openin`.
     pub open_in: HashMap<u8, ReadStream>,
     pub year: i32,
@@ -119,6 +123,7 @@ impl Host {
             term: BufWriter::new(std::io::stdout()),
             log_file: None,
             open_out: HashMap::new(),
+            created_out_files: Vec::new(),
             open_in: HashMap::new(),
             year: 0,
             month: 0,
@@ -260,6 +265,22 @@ impl Host {
         Ok(())
     }
 
+    /// Reopen an existing log for append after the checkpoint transaction
+    /// validated its exact committed prefix.  The caller must never use this
+    /// before validation: `File::create` would truncate the committed bytes.
+    pub(crate) fn open_log_append(&mut self, name: &str) -> std::io::Result<()> {
+        self.log_file = Some(BufWriter::new(
+            std::fs::OpenOptions::new().append(true).open(name)?,
+        ));
+        Ok(())
+    }
+
+    /// The checkpoint capsule records `SOURCE_DATE_EPOCH` presence/value; the
+    /// fresh process must restore that launch configuration, not re-read it.
+    pub(crate) fn checkpoint_set_source_date_epoch(&mut self, value: Option<i64>) {
+        self.source_date_epoch = value;
+    }
+
     pub fn flush_log(&mut self) {
         if let Some(f) = self.log_file.as_mut() {
             let _ = f.flush();
@@ -298,8 +319,19 @@ impl Host {
 
     /// `\openout` (§1370-1374): create a text output stream.
     pub fn open_out_file(&mut self, stream: u8, name: &str) -> std::io::Result<()> {
+        // A checkpoint resume is a fail-closed transaction: it may create new
+        // paths, but it must not truncate a pre-existing file it cannot
+        // restore if an unrecorded continuation lookup later rejects the run.
+        if crate::checkpoint::checkpoint_deny_existing_output(name) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::AlreadyExists,
+                "output path already exists",
+            ));
+        }
         let file = BufWriter::new(File::create(name)?);
+        crate::checkpoint::checkpoint_record_created_output(name);
         self.open_out.insert(stream, file);
+        self.created_out_files.push(name.to_string());
         Ok(())
     }
 
@@ -342,16 +374,33 @@ impl Host {
         // `find_input_file` (texmfmp.c) and kpathsea accept any readable
         // non-directory, including device files such as `/dev/null`; the
         // pdf* file primitives must see those too, not only regular files.
-        if readable_input(p) {
+        let result = if readable_input(p) {
             let display = local_display(name);
-            return Some((p.to_path_buf(), display));
-        }
-        let found = kpse()?.find(name, format)?;
-        if !readable_input(&found) {
+            Some((p.to_path_buf(), display))
+        } else {
+            // Keep missing lookups on the guarded path: `?` here would
+            // return before the closed-contract check.
+            kpse()
+                .and_then(|kpse| kpse.find(name, format))
+                .and_then(|found| {
+                    if readable_input(&found) {
+                        let display = local_display(&found.to_string_lossy());
+                        Some((found, display))
+                    } else {
+                        None
+                    }
+                })
+        };
+        // Experimental checkpoint resume restricts every resolver event to
+        // the capsule's recorded lookup closure (including recorded absences).
+        if !crate::checkpoint::checkpoint_host_lookup(
+            format,
+            name.as_bytes(),
+            result.as_ref().map(|(path, _)| path.as_path()),
+        ) {
             return None;
         }
-        let display = local_display(&found.to_string_lossy());
-        Some((found, display))
+        result
     }
 
     /// Byte-name lookup for `\pdfobj file`: the source renders a TeX token
@@ -370,6 +419,9 @@ impl Host {
             let exact = Path::new(std::ffi::OsStr::from_bytes(name));
             if readable_input(exact) {
                 let display = local_display(&exact.to_string_lossy());
+                if !crate::checkpoint::checkpoint_host_lookup(format, name, Some(exact)) {
+                    return None;
+                }
                 return Some((exact.to_path_buf(), display));
             }
             // Try the format's suffix spellings without decoding the name.
@@ -382,8 +434,14 @@ impl Host {
                 let path = Path::new(std::ffi::OsStr::from_bytes(&variant));
                 if readable_input(path) {
                     let display = local_display(&path.to_string_lossy());
+                    if !crate::checkpoint::checkpoint_host_lookup(format, name, Some(path)) {
+                        return None;
+                    }
                     return Some((path.to_path_buf(), display));
                 }
+            }
+            if !crate::checkpoint::checkpoint_host_lookup(format, name, None) {
+                return None;
             }
             None
         }

@@ -187,6 +187,18 @@ pub(crate) struct PdfMarks {
 }
 
 impl PdfMarks {
+    /// True only before any annotation/link/destination work.  A running
+    /// link or page-local mark list is runtime-only and unsupported by the
+    /// initial checkpoint profile.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.annots.is_empty()
+            && self.links.is_empty()
+            && self.dests.is_empty()
+            && self.link_stack.is_empty()
+            && self.appended.is_empty()
+            && self.generation == 0
+    }
+
     /// `<Reset PDF mark lists>` at page start.  The link stack is *not*
     /// page-local in the source and stays live across pages.  Appended link
     /// nodes were flushed at the end of the previous page write; a running

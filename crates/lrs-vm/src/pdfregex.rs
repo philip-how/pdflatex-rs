@@ -173,6 +173,15 @@ impl Default for MatchState {
 }
 
 impl MatchState {
+    /// True only for the C-global initial shape.  `\pdfmatch`/`\pdflastmatch`
+    /// results are process state and are not in the structural checkpoint.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.sub_match_count == DEFAULT_SUB_MATCH_COUNT
+            && self.pmatch.is_empty()
+            && self.match_string.is_none()
+            && !self.last_match_succeeded
+    }
+
     /// `matchstrings` (`utils.c:814-857`).  Returns the expansion bytes plus,
     /// on a pattern-compile error, the warning body that the caller must emit
     /// before the `-1` result is used.

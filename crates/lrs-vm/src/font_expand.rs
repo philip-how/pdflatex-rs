@@ -73,6 +73,13 @@ impl FontExpandStore {
         self.entries.clear();
     }
 
+    /// True only before any `\pdffontexpand`/auto-expansion entry exists.
+    /// The checkpoint profile rejects a live expansion store rather than
+    /// pretending the dumped font metrics cover it.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// `pdf_font_type[f] <> new_font_type` after the first shipped character.
     pub fn mark_used(&mut self, font: FontId) {
         self.entry(font).used = true;

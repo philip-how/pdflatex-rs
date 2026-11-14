@@ -1,0 +1,25 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\$=3
+\catcode`\&=4 \catcode`\^=7 \catcode`\_=8 \catcode`\~=13 \catcode`\^^I=10
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\hsize=180pt \vsize=80pt \parindent=0pt
+\font\tenrm=cmr10
+\def\later{PAGE-TWO-MACRO}
+\count255=4242
+\everyjob={\message{REPLAYED-EVERYJOB}}
+\tenrm Text before checkpoint.
+\par
+\let\checkpointhere=\relax
+\checkpointhere
+\openin1=missing-r1.tex \closein1
+\setbox0=\vbox{\hbox{\tenrm Before box content}}
+\message{AFTER-CHECKPOINT: \later/\the\count255}
+\openout1=\jobname.aux
+\write1{AUX: \later/\the\count255}
+\closeout1
+\tenrm Text after checkpoint from \later/\the\count255.
+\par
+\vfill\penalty-10000
+\shipout\vbox{\hbox{\tenrm \later\ \the\count255}}
+\end

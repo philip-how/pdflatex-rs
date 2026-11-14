@@ -590,7 +590,57 @@ pub struct DescriptorState {
     pub charset: BTreeSet<Vec<u8>>,
 }
 
+/// The experimental checkpoint profile records a closed lookup contract
+/// instead of pretending the source hash covers fonts and map files.
+/// Rendering the first page after resume re-runs the same lookups; every key
+/// the supported continuation may request is captured here, including absent
+/// virtual-font probes (recorded as negative dependencies).
+pub(crate) fn checkpoint_font_dependencies(
+    fonts: &[crate::fonts::FontInfo],
+) -> Vec<(crate::checkpoint::DependencyKind, Vec<u8>)> {
+    use crate::checkpoint::DependencyKind::*;
+
+    let mut out = vec![(FontMap, b"pdftex.map".to_vec())];
+    let mut map = crate::pdf::font::FontMap::default();
+    let mut events = Vec::new();
+    ensure_default_map(&mut map, &mut events);
+    for info in fonts.iter().skip(1) {
+        out.push((Tfm, format!("{}{}.tfm", info.area, info.name).into_bytes()));
+        // `ensure_vf_kind` probes this exact key at the first shipout even
+        // when no virtual font exists, so absence is part of the contract.
+        out.push((VirtualFont, format!("{}.vf", info.name).into_bytes()));
+        let Some(entry) = map.get(&info.name) else {
+            continue;
+        };
+        if let Some(file) = &entry.font_file {
+            out.push((Type1Font, file.clone()));
+        }
+        if let Some(enc) = &entry.encoding_file {
+            out.push((Encoding, enc.clone()));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    out.dedup();
+    out
+}
+
 impl FontCache {
+    /// True only before the default map read and any face/descriptor work.
+    /// All of this is runtime-only; the initial checkpoint profile asserts
+    /// the default instead of pretending `FormatState` captured it.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.map.default_pending
+            && self.map.slots.is_empty()
+            && self.map.tfm_entries.is_empty()
+            && self.map.ps_entries.is_empty()
+            && self.faces.is_empty()
+            && self.replacement_faces.is_empty()
+            && self.descriptors.is_empty()
+            && self.used_tags.is_empty()
+            && self.warnings.is_empty()
+            && self.map_events.is_empty()
+    }
+
     /// Resolve and cache the face for one VM font record.  The map lookup is
     /// pinned to this font id: a later map mutation cannot change a face that
     /// has already been used, but a newly loaded font record performs a fresh

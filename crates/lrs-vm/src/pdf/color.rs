@@ -77,6 +77,12 @@ fn saved_content(mut data: Vec<u8>) -> Vec<u8> {
 }
 
 impl ColorStacks {
+    /// True only for the uninitialized C-global shape: no stack exists and
+    /// no shipout has set `page_mode`.  The checkpoint profile asserts this
+    /// instead of serializing color runtime state.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.stacks.is_empty() && !self.page_mode
+    }
     /// `init_colorstacks`: stack 0 exists as soon as any stack operation or
     /// page start consults the table.
     fn ensure_init(&mut self) {

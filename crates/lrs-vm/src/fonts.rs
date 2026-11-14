@@ -110,6 +110,13 @@ impl FontCodeStore {
         self.bindings.clear();
     }
 
+    /// True only for the post-`Vm::new` shape: no code table has been
+    /// allocated and no font is bound.  The experimental checkpoint profile
+    /// asserts this instead of serializing `pdf_font_*_base`.
+    pub(crate) fn is_unbound(&self) -> bool {
+        self.tables.is_empty() && self.bindings.is_empty()
+    }
+
     /// `init_font_base` for an unbound font: lazily allocate the 0/0/1000
     /// defaults.  `copy_expand_params` calls this on the base font before
     /// aliasing an expanded font.
