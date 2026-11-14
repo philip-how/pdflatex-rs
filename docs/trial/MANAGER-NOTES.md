@@ -1555,3 +1555,18 @@ SHA710b38bdf248edb09c9bf3976e776ea99873893f491c1b6b4f7b7fbfa546f00c.
 Next meaningful gap is genuine loaded-format LaTeX paragraph boundary: actual
 savegroups/openaux/dependencies/runtime coverage before firstshipout, not a
 claim current INITEX profile already supports it.
+
+Next paid DeepSeek research fromd0c0d78 (no production change authorized):
+node:delegated-task:command%3Amcp%3Adee9ea1e-23b7-424f-ae91-e08abaf5b00a%3Adelegate-task%3Ac1477d52-ac05-4460-a417-1327a4092073
+Actual genuine-loaded a527schema33 simpleLaTeXarticle stableparagraph BEFORE
+firstshipout: measure exactrefusals/groups/openaux/runtime/inputhistory and
+serializecoverage, not guess. ONEcfgtest StateDTO/bincode/restore continuation
+diagnostic with retainedVm/Host permitted ONLY labelledsameprocess; compare
+logPDFaux with separateuninterruptedarticle. Auxflush/path/offset/handle
+replacement experiment tied to actualarticle if practical. First actualmissing
+state observable if red, exactremainingVm/Hostrequirements if green. Concrete
+smallestnextfresh-processslice, no broadtransaction/editorrewrite/guardloosening.
+25–35min/cap45,5minsetupcheckpoint, no fullsuite108/formatbuild/benchmark,
+one own target/no retainedchanges. Testhooks remainunmerged forlaterreview.
+ActualUTC07:08:59Z Saturdayallowed; nextMonday00:55pause enabled/bound verified
+beforelaunch, HARDSTOPinbrief. No otherengineer/review, no polling.
