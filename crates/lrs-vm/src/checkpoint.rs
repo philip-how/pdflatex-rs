@@ -945,12 +945,12 @@ pub(crate) fn capture(
         .map_err(|error| CheckpointError::io(&log_canonical, error))?;
     let pdf_path = out_dir.join(format!("{}.pdf", vm.state.job_name));
     let aux_path = out_dir.join(format!("{}.aux", vm.state.job_name));
-    if pdf_path.exists() {
+    if std::fs::symlink_metadata(&pdf_path).is_ok() {
         return Err(CheckpointError::OutputExists {
             path: display_path(&pdf_path),
         });
     }
-    if aux_path.exists() {
+    if std::fs::symlink_metadata(&aux_path).is_ok() {
         return Err(CheckpointError::OutputExists {
             path: display_path(&aux_path),
         });
@@ -1281,12 +1281,12 @@ pub(crate) fn resume_and_finish(
 
     let pdf_path = out_dir.join(format!("{}.pdf", capsule.job_name));
     let aux_path = out_dir.join(format!("{}.aux", capsule.job_name));
-    if pdf_path.exists() {
+    if std::fs::symlink_metadata(&pdf_path).is_ok() {
         return Err(CheckpointError::OutputExists {
             path: display_path(&pdf_path),
         });
     }
-    if aux_path.exists() {
+    if std::fs::symlink_metadata(&aux_path).is_ok() {
         return Err(CheckpointError::OutputExists {
             path: display_path(&aux_path),
         });
