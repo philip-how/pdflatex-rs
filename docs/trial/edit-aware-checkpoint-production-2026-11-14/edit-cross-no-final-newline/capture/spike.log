@@ -1,0 +1,28 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**/var/tmp/edit-aware-production-evidence-2026-11-14/edit-cross-no-final-newline/src/spike.tex
+(/var/tmp/edit-aware-production-evidence-2026-11-14/edit-cross-no-final-newline/src/spike.tex
+Underfull \hbox (badness 10000) in paragraph at lines 11--12
+[]\tenrm Text before checkpoint.
+
+\hbox(6.94444+1.94444)x180.0, glue set 23.24176 []
+
+PREFIX-MARKER-ONCE INSERTED-SUFFIX-LINE-ONE INSERTED-SUFFIX-LINE-TWO AFTER-CHECKPOINT-EDITED: PAGE-TWO-MACRO/4242
+Underfull \hbox (badness 10000) in paragraph at lines 22--23
+[]\tenrm Edited text after checkpoint from
+
+\hbox(6.94444+1.94444)x180.0, glue set 4.97083 []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 22--23
+\tenrm PAGE-TWO-MACRO/4242.
+
+\hbox(7.5+2.5)x180.0 []
+
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+\openout1 = `spike.aux'.
+
+] [0] )
+Output written on spike.pdf (2 pages, 17840 bytes).

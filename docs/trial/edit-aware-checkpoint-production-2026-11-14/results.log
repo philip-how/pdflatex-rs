@@ -1,0 +1,94 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/edit-aware-prod-target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 15 tests
+test checkpoint::tests::absent_vf_and_lookup_environment_are_revalidated_before_append ... valid-new-vf-r1: rejected: RESUME-REJECT: DependencyMismatch { kind: VirtualFont, name: "cmr10.vf (recorded absent at capture, now resolves to cmr10.vf)" }
+lookup-root-r1: rejected: RESUME-REJECT: DependencyMismatch { kind: Tfm, name: "cmr10.tfm" }
+ok
+test checkpoint::tests::boundary_rejects_live_group_conditional_macro_stream_and_font_runtime ... live-group: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: group: eqtb save stack has 2 entries (a group is open); group: eqtb current level 2 is not top level; group: eqtb current group 1 is not bottom level; scanner: a scanner/assignment/csname operation is in progress
+conditional: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: conditional: conditional nesting is 1; conditional: per-file conditional/group bookkeeping is not at its zero boundary
+macro-level: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: input: input stack has 3 levels, expected terminal + one file; input: top input is Macro(CsId(1299)), not the one main file; input: top input holds a live token list; input: top input file index 5 does not match in_open 1; input: buffer cursor is inconsistent: start=0 loc=6 limit=0 buffer=154
+open-input-stream: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: input: a \read stream is open; host: 1 input streams are open
+prior-output-effect: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: output: output files were already created: ["spike.tmp"]
+font-runtime: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: font: pdf_font_attr runtime store is not empty
+ok
+test checkpoint::tests::capsule_identity_corruption_and_output_controls_are_fail_closed ... wrong-engine: rejected: RESUME-REJECT: IncompatibleEngine { expected: "lrs-vm/0.1.0/schema-33/checkpoint-v2-r1", found: "other-engine/schema-33" }
+wrong-profile: rejected: RESUME-REJECT: IncompatibleProfile { expected: "inittex-stable-vmode-prefirstshipout v1", found: "other-profile v1" }
+wrong-version: rejected: RESUME-REJECT: UnsupportedVersion { expected: 2, found: 3 }
+changed-dependency: rejected: RESUME-REJECT: DependencyMismatch { kind: Tfm, name: "cmr10.tfm" }
+changed-log-policy: rejected: RESUME-REJECT: EnvironmentMismatch { detail: "LRS_LOG_OPENOUT effective policy differs from capture" }
+changed-log-prefix: rejected: RESUME-REJECT: LogMismatch { detail: "log /var/tmp/edit-aware-production-evidence-2026-11-14/capsule-controls/capture/spike.log has 432 bytes, captured prefix has 433; refusing to truncate or replay" }
+ok
+test checkpoint::tests::changed_source_is_rejected_before_side_effects ... changed-source: rejected: RESUME-REJECT: SourceMismatch { detail: "source bytes changed (captured 742 B / 6c58b2ff7ef364f7d9fcf459eee639c374d64d881b56fbd88dc00af8076cb8a4, found 766 B / 448173de4849a816eca68750443664b9a1e7dfd4a16b1ece2d598c9932015892)" }
+ok
+test checkpoint::tests::checkpoint_process_helper ... ok
+test checkpoint::tests::edit_aware_capture_rejects_unsupported_profile_inputs ... ok
+test checkpoint::tests::edit_aware_crosscases_crlf_trailing_spaces_and_no_final_newline ... edit-cross-crlf: prefix=481 B next_line=15 original=796 B edited=846 B
+edit-cross-trailing-spaces: prefix=472 B next_line=15 original=777 B edited=826 B
+edit-cross-no-final-newline: prefix=466 B next_line=15 original=770 B edited=819 B
+edit-cross-reverse-delete: prefix=466 B next_line=15 original=820 B edited=771 B
+ok
+test checkpoint::tests::edit_aware_prefix_reuse_matches_clean_edited_rebuild ... edit-aware V3 capsule: prefix=466 B next_line=15 lines=25 source=771 B
+edit-aware hashes: original log=fef37eb44b20ec44ab2bd9a57e7cc500e81b7dfca2c1cf6d00588b61412e9f89 pdf=e00c1c92a7e09882cb307ec48a00a3a169acf34cfbf979af892efc3104a5d08d aux=b4bc37c008f0d4690ffcb44c6c01207b216effb3f6d71ff69c493d307780922e
+edit-aware hashes: edited log=aa01876302949a08f6942491380a198617c2091e7bfbd186ded7c79d196638e6 pdf=97ec9b6d278ad7b71a9703dcf5ca4fc5033c872db326297354f9748e70ec3127 aux=65d2f0eae65e52003e28fa6053d15ce9e29ca21ff096fe917df67f561a2a10d5
+edit-aware hashes: resumed log=aa01876302949a08f6942491380a198617c2091e7bfbd186ded7c79d196638e6 pdf=97ec9b6d278ad7b71a9703dcf5ca4fc5033c872db326297354f9748e70ec3127 aux=65d2f0eae65e52003e28fa6053d15ce9e29ca21ff096fe917df67f561a2a10d5 capsule=c7e3c7d692b9c67cb19aba8a7dce3243d5b5545c1ad15ea709d9a73fa446ba33
+ok
+test checkpoint::tests::edit_aware_preserves_closed_resources_and_output_ownership ... edit-neg-env: refused: EDIT-RESUME-REJECT: EnvironmentMismatch { detail: "LRS_LOG_OPENOUT effective policy differs from capture" }
+edit-neg-resource: refused: EDIT-RESUME-REJECT: DependencyMismatch { kind: Tfm, name: "cmr10.tfm" }
+edit-neg-absent-vf: refused: EDIT-RESUME-REJECT: DependencyMismatch { kind: VirtualFont, name: "cmr10.vf (recorded absent at capture, now resolves to cmr10.vf)" }
+edit-neg-existing-output: refused: EDIT-RESUME-REJECT: OutputExists { path: "/var/tmp/edit-aware-production-evidence-2026-11-14/edit-neg-existing-output/capture/spike.pdf" }
+edit-neg-late-lookup: refused: EDIT-RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tex `missing-edit.tex`" }
+edit-owned-output: second open accepted and matched
+ok
+test checkpoint::tests::edit_aware_rejects_raw_prefix_cursor_and_capsule_association_changes ... edit-neg-consumed-whitespace: refused: EDIT-RESUME-REJECT: SourceMismatch { detail: "raw consumed/buffered source prefix changed" }
+edit-neg-current-buffer: refused: EDIT-RESUME-REJECT: SourceMismatch { detail: "raw consumed/buffered source prefix changed" }
+edit-neg-bad-cursor: refused: EDIT-RESUME-REJECT: UnsupportedBoundary([Input("buffer cursor is inconsistent: start=86 loc=103 limit=101 buffer=162")])
+edit-neg-prefix-digest: refused: EDIT-RESUME-REJECT: SourceMismatch { detail: "raw consumed/buffered source prefix changed" }
+edit-neg-next-line: refused: EDIT-RESUME-REJECT: InvalidCapsule("prefix cursor/line count does not match the captured file state")
+edit-neg-source-length: refused: EDIT-RESUME-REJECT: InvalidCapsule("prefix length exceeds the captured source length")
+edit-neg-profile: refused: EDIT-RESUME-REJECT: IncompatibleProfile { expected: "inittex-stable-vmode-prefirstshipout-edit-prefix v1", found: "other-edit-profile v1" }
+edit-neg-version: refused: EDIT-RESUME-REJECT: UnsupportedVersion { expected: 3, found: 4 }
+edit-neg-engine: refused: EDIT-RESUME-REJECT: IncompatibleEngine { expected: "lrs-vm/0.1.0/schema-33/checkpoint-v3-edit-prefix", found: "other-engine/schema-33" }
+edit-neg-tcx: refused: EDIT-RESUME-REJECT: IncompatibleProfile { expected: "inittex-stable-vmode-prefirstshipout-edit-prefix v1 with identity xord and no TCX", found: "TCX /tmp/other.tcx" }
+edit-neg-source-path: refused: EDIT-RESUME-REJECT: SourceMismatch { detail: "resume source /var/tmp/edit-aware-production-evidence-2026-11-14/edit-neg-source-path/src/spike-other.tex does not match captured /var/tmp/edit-aware-production-evidence-2026-11-14/edit-neg-source-path/src/spike.tex" }
+edit-neg-frame-corruption: refused: EDIT-DECODE-REJECT: InvalidCapsule("edit-aware capsule integrity check failed")
+edit-neg-truncated: refused: EDIT-DECODE-REJECT: InvalidCapsule("edit-aware capsule integrity check failed")
+ok
+test checkpoint::tests::future_font_and_input_lookups_are_closed_by_the_contract ... future-font-r1: rejected: RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tfm `cmss10.tfm`" }
+future-input-r1: rejected: RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tex `extra.tex`" }
+future-missing-r1: rejected: RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tex `missing-r1.tex`" }
+ok
+test checkpoint::tests::independent_process_checkpoint_resume_matches_uninterrupted ... independent checkpoint evidence: capsule=486477 B baseline=871 B log=871 B pdf=17299 B aux=25 B; resume stdout: running 1 test
+test checkpoint::tests::checkpoint_process_helper ... RESUME-OK: job=spike boundary=mode=1 nest=0 input_levels=2 files=1 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/edit-aware-production-evidence-2026-11-14/green/capture/spike.log pdf=/var/tmp/edit-aware-production-evidence-2026-11-14/green/capture/spike.pdf aux=/var/tmp/edit-aware-production-evidence-2026-11-14/green/capture/spike.aux
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 236 filtered out; finished in 0.12s
+ok
+test checkpoint::tests::rejected_capture_leaves_vm_usable_and_matches_uninterrupted ... ok
+test checkpoint::tests::repeated_attempt_owned_output_matches_and_rolls_back_on_late_refusal ... ok
+test checkpoint::tests::shipped_page_boundary_is_rejected_as_the_spike_regression ... post-shipout: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: page: 1 pages already shipped; page: PDF document runtime already exists; pdf: PDF object runtime is not empty; font: PDF font/map cache has live entries; font: font expansion runtime state is live; font: virtual-font packet runtime state is live; pdf: PDF color/graphics/regex/mark/metadata runtime is not at its initial value; pdf: a PDF runtime scalar is not at its initial value
+ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 222 filtered out; finished in 12.52s
+

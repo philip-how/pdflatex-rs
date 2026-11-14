@@ -1,0 +1,40 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running tests/format.rs (/var/tmp/edit-aware-prod-target/debug/deps/format-b9c2bedd3de81d82)
+
+running 1 test
+real-format glyph map: 5617 unique entries (5404 numeric, 213 raw, 0 undefined; 953 tfm keys)
+primitive leaders: Meaning { cmd: 31, payload: Int(100), level: Level(1) }
+primitive cleaders: Meaning { cmd: 31, payload: Int(101), level: Level(1) }
+primitive xleaders: Meaning { cmd: 31, payload: Int(102), level: Level(1) }
+primitive shipout: Meaning { cmd: 112, payload: ProtectedMacro(TokenList([Token(3584), Token(8045), Token(32227), Token(379), Token(7447), Token(6043), Token(637), Token(5725), Token(32228), Token(5960), Token(32222)])), level: Level(1) }
+primitive unskip: Meaning { cmd: 25, payload: Int(10), level: Level(1) }
+primitive unkern: Meaning { cmd: 25, payload: Int(11), level: Level(1) }
+primitive unpenalty: Meaning { cmd: 25, payload: Int(12), level: Level(1) }
+primitive tex_unskip:D: Meaning { cmd: 25, payload: Int(10), level: Level(1) }
+primitive pdfmapfile: Meaning { cmd: 59, payload: Int(29), level: Level(1) }
+primitive pdfmapline: Meaning { cmd: 59, payload: Int(30), level: Level(1) }
+test actual_real_format_map_and_primitives ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 26 filtered out; finished in 0.54s
+
