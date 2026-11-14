@@ -2623,3 +2623,38 @@ fallback. Next boundary consume recheck; if GO merge exact reviewed source with
 staged production identity check, preserve notes, push trial without redundant
 full-suite repetition. If HOLD, manager fixes small finding then one recheck.
 Corpus106 verified passes + two accepted limitations; font-six scope unchanged.
+
+## V9 independent GO consumed and exact source merged
+
+Actual UTC 2026-11-14T20:27:57Z, Saturday allowed. Review bd06443a COMPLETE
+GO for exact503ffba2361050c56e300b9e61a57d1e0f52d518; standalone
+/var/tmp/review-v9-503ffba2/REVIEW.md read in full. F1 closed and P3 adequate.
+Independent34 loaded +1 State unit pass using retained helpers (no independent
+compile); identical reserved-object capsule is accepted by held production and
+refused by repair before effects. Negative counters, actual after-capture edit,
+no-preload refusal/rollback and both manifests/all944 raw entries checked.
+Supplied574/0/60 suite accounting verified, not redundantly repeated.
+
+Merged --no-ff as a3323011ba9597672493ed301707ab1417315ec0. Staged and final
+crates/scripts/bench/Cargo/vendor/.cargo tree equals exact reviewed503ffba2;
+manager notes preserved. Current native574 passed/0 failed/60 ignored, schema33.
+V9 remains private closed-resource positive-HMODE/one empty VMODE parent,
+default clang/delim, pre-first-shipout oneaux. Memoir diagnostic preloads cmtt8;
+no untouched memoir/general HMODE/API/performance claim. Corpus106 verified
+passes plus accepted14505 compatibility and08149 verification limitations;
+font-six deferral unchanged. No active review/engineer remains.
+
+Next bounded work: pre-first-shipout PDF runtime ownership/snapshot diagnostic
+toward the measured hyperref blocker. Reuse prior v7-package-readiness row3,
+not another broad package matrix. Measure current genuine hyperref boundary
+and isolate equivalent PDF primitive runtime with one aux; test-only byte
+roundtrip of State PLUS actually live object buffers/document config/metadata
+into reconstructed stores, compared with uninterrupted output. State-only
+negative control must truly reset missing runtime, not retain original stores.
+If scope cannot reconstruct runtime within budget, report first actual missing
+owner/invariant, not a guessed green result. Same-process is diagnostic only;
+no fresh-process support inferred. Hyperref second .out stream/raw receipts
+remain a separate required ownership slice. No production guards/profile/schema/
+format/API change, no full suite108/reference/timing campaign. Restore scratch
+source before committing report/fixtures/diagnostic patch. Concrete smallest
+next private profile contract only after evidence.
