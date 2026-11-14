@@ -885,3 +885,15 @@ or format DTO. Three-word shadow cannot simply read nonexistent bytes; no
 Rust padding/unsafe guesses. Need concrete safe indexed-history feasibility
 assessment before production work, not assumed full allocator rewrite.
 14505 remainsRED;08149NOVERDICT;font6-only user deferral unchanged.
+
+Active bounded feasibility research (2026-11-14T00:55Z Saturday allowed):
+node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3Ab9abca63-534b-4954-b640-f92c3f53f6ee
+20–30min/cap35, no polling. Concrete native-safe physical-word state design:
+map actual allocation/free/copy/write/format seams and source pool users
+outside NodeArena; establish reconstructible initial state vs discarded
+history. Optional tiny standalone safe-Rust source allocator mechanics
+prototype, no production patch, oracle-seeded constants or fake integration.
+No repeat debug/full-paper/corpus/build. Return scoped implementation route
+and precise blockers/next runnable criteria, not abstract shadow language.
+Enabled/bound Monday2026-11-16T00:55 pause verified00:55:44 BEFORE launch;
+hardstop in brief. No scope exception, format change, gate change or acceptance.
