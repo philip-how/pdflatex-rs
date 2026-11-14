@@ -112,6 +112,23 @@ impl<'de> serde::Deserialize<'de> for TokenTable {
     }
 }
 
+impl TokenTable {
+    /// Number of owned token lists in the table.
+    pub(crate) fn len(&self) -> usize {
+        self.lists.len()
+    }
+
+    /// True when the table owns no token list.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.lists.is_empty()
+    }
+
+    /// Read-only access to one owned list by table index.
+    pub(crate) fn get(&self, index: usize) -> Option<&TokenList> {
+        self.lists.get(index)
+    }
+}
+
 /// Owned resolution table used while restoring a format snapshot.
 ///
 /// Every table entry is exactly one `TokenList`; references clone that

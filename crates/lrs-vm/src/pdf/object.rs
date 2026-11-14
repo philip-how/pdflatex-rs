@@ -190,6 +190,48 @@ pub struct PdfObjectTable {
     pub last_xform: i32,
 }
 
+/// Crate-private serialized view of the runtime part of one object slot.
+///
+/// `PdfPersistentSlot` keeps kind/definitions/identifiers/flags inside the
+/// schema-33 `FormatState`; emitted bodies, written/scheduled status,
+/// object-stream membership and the rejected form marker are runtime-only.
+/// The private pre-first-shipout checkpoint profile captures this runtime
+/// subset beside the persistent table and validates the two together.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct PdfObjectRuntimeSlot {
+    pub body: Option<Vec<u8>>,
+    pub used: bool,
+    pub scheduled: bool,
+    pub rejected: bool,
+    /// `(container, zero-based index, debug prefix)` from `ObjStreamMembership`.
+    pub os: Option<(PdfObjId, u32, bool)>,
+}
+
+/// Crate-private serialized view of the whole runtime object store.
+///
+/// `dest_names`, completed object streams and the write log are represented
+/// so a profile can refuse any non-empty value explicitly instead of silently
+/// dropping an owner.  The accepted pre-first-shipout subset has all three
+/// empty; the active object stream and per-slot bodies are captured.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct PdfObjectRuntimeTable {
+    pub object_stream_level: i32,
+    pub object_streams_enabled: bool,
+    pub stream_compress_level: i32,
+    pub dest_names: Vec<(Vec<u8>, PdfObjId)>,
+    pub active_stream: Option<(PdfObjId, Vec<PdfObjId>)>,
+    pub completed_streams: Vec<(PdfObjId, Vec<PdfObjId>, i32)>,
+    pub write_log: Vec<PdfObjectWriteRecord>,
+    pub slots: Vec<PdfObjectRuntimeSlot>,
+}
+
+/// Crate-private typed copy of one runtime write-order record.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum PdfObjectWriteRecord {
+    Object(PdfObjId),
+    ObjectStream(PdfObjId),
+}
+
 struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
@@ -294,6 +336,388 @@ impl ObjectStore {
             && self.active_stream.is_none()
             && self.completed_streams.is_empty()
             && self.write_log.is_empty()
+    }
+
+    /// Capture the runtime object table for the private pre-first-shipout
+    /// checkpoint profile.  Persistent kind/identifier/flags remain in the
+    /// `FormatState` DTO; this is the runtime half.
+    pub(crate) fn capture_runtime_table(&self) -> PdfObjectRuntimeTable {
+        PdfObjectRuntimeTable {
+            object_stream_level: self.object_stream_level,
+            object_streams_enabled: self.object_streams_enabled,
+            stream_compress_level: self.stream_compress_level,
+            dest_names: self.dest_names.clone(),
+            active_stream: self
+                .active_stream
+                .as_ref()
+                .map(|stream| (stream.object, stream.members.clone())),
+            completed_streams: self.completed_streams.clone(),
+            write_log: self
+                .write_log
+                .iter()
+                .map(|record| match record {
+                    PdfWriteRecord::Object(id) => PdfObjectWriteRecord::Object(*id),
+                    PdfWriteRecord::ObjectStream(id) => PdfObjectWriteRecord::ObjectStream(*id),
+                })
+                .collect(),
+            slots: self
+                .slots
+                .iter()
+                .map(|slot| PdfObjectRuntimeSlot {
+                    body: slot.body.clone(),
+                    used: slot.used,
+                    scheduled: slot.scheduled,
+                    rejected: slot.rejected,
+                    os: slot.os.map(|os| (os.container, os.index, os.debug_prefix)),
+                })
+                .collect(),
+        }
+    }
+
+    /// Persistent kind of an object number, as restored from `FormatState`.
+    pub(crate) fn persistent_kind(&self, id: PdfObjId) -> Option<PdfObjectKind> {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .map(|slot| slot.kind)
+    }
+
+    /// Runtime body of an object number after a successful table application.
+    pub(crate) fn object_body(&self, id: PdfObjId) -> Option<&[u8]> {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .and_then(|slot| slot.body.as_deref())
+    }
+
+    /// Runtime written status after a successful table application.
+    pub(crate) fn object_used(&self, id: PdfObjId) -> bool {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .is_some_and(|slot| slot.used)
+    }
+
+    /// Validate a runtime table against this persistent object table without
+    /// changing either side.  The rules are the measured pre-first-shipout
+    /// subset: only Raw/Other slots plus an unwritten reserved Page slot,
+    /// bodies only inside the one active object stream, and no named
+    /// destinations, completed streams or write-log records.
+    pub(crate) fn validate_runtime_table(
+        &self,
+        table: &PdfObjectRuntimeTable,
+    ) -> Result<(), String> {
+        if table.slots.len() != self.slots.len() {
+            return Err(format!(
+                "object runtime has {} slots for persistent table {}",
+                table.slots.len(),
+                self.slots.len()
+            ));
+        }
+        if !table.dest_names.is_empty() {
+            return Err(format!(
+                "named-destination table has {} live entries",
+                table.dest_names.len()
+            ));
+        }
+        if !table.completed_streams.is_empty() {
+            return Err(format!(
+                "{} completed object streams are outside the accepted subset",
+                table.completed_streams.len()
+            ));
+        }
+        if !table.write_log.is_empty() {
+            return Err(format!(
+                "{} object write-log records are outside the accepted subset",
+                table.write_log.len()
+            ));
+        }
+        if !(0..=3).contains(&table.object_stream_level)
+            || table.object_streams_enabled != (table.object_stream_level > 0)
+        {
+            return Err(format!(
+                "object-stream configuration level={} enabled={} is inconsistent",
+                table.object_stream_level, table.object_streams_enabled
+            ));
+        }
+        if !(0..=9).contains(&table.stream_compress_level) {
+            return Err(format!(
+                "object-stream compression level {} is outside 0..=9",
+                table.stream_compress_level
+            ));
+        }
+        if self.xform_count != 0 || self.last_xform != 0 {
+            return Err(format!(
+                "form-object counters xform_count={} last_xform={} are outside the accepted subset",
+                self.xform_count, self.last_xform
+            ));
+        }
+        if self.user_count < 0 || self.last_obj < 0 {
+            return Err(format!(
+                "raw-object counters user_count={} last_obj={} are negative",
+                self.user_count, self.last_obj
+            ));
+        }
+        let raw_slots = self
+            .slots
+            .iter()
+            .filter(|slot| slot.kind == PdfObjectKind::Raw)
+            .count();
+        if self.user_count as usize != raw_slots {
+            return Err(format!(
+                "raw-object counter {} does not match {} persistent Raw slots",
+                self.user_count, raw_slots
+            ));
+        }
+        if raw_slots == 0 {
+            if self.last_obj != 0 {
+                return Err(format!(
+                    "last raw object {} exists without a Raw slot",
+                    self.last_obj
+                ));
+            }
+        } else {
+            let last = self.last_obj as usize;
+            if last == 0
+                || last > self.slots.len()
+                || self.slots[last - 1].kind != PdfObjectKind::Raw
+            {
+                return Err(format!(
+                    "last raw object {} does not name a persistent Raw slot",
+                    self.last_obj
+                ));
+            }
+        }
+
+        for (index, (slot, runtime)) in self.slots.iter().zip(&table.slots).enumerate() {
+            let id = PdfObjId(index as u32 + 1);
+            if slot.raw.is_some() != (slot.kind == PdfObjectKind::Raw) {
+                return Err(format!(
+                    "object {id:?} raw definition is inconsistent with kind {:?}",
+                    slot.kind
+                ));
+            }
+            if slot.form.is_some() || slot.ximage.is_some() {
+                return Err(format!(
+                    "object {id:?} carries a form/image definition outside the accepted subset"
+                ));
+            }
+            if slot.defined || slot.annot {
+                return Err(format!(
+                    "object {id:?} persistent defined={} annot={} is outside the accepted subset",
+                    slot.defined, slot.annot
+                ));
+            }
+            match slot.kind {
+                PdfObjectKind::Raw | PdfObjectKind::Other => {
+                    if slot.ident.is_some() {
+                        return Err(format!(
+                            "object {id:?} ({:?}) has a persistent identifier outside the accepted subset",
+                            slot.kind
+                        ));
+                    }
+                }
+                PdfObjectKind::Page => {
+                    if !matches!(&slot.ident, Some(PdfObjIdentifier::Num(_))) {
+                        return Err(format!(
+                            "reserved Page object {id:?} has no numeric persistent identifier"
+                        ));
+                    }
+                    if runtime.body.is_some()
+                        || runtime.used
+                        || runtime.scheduled
+                        || runtime.rejected
+                        || runtime.os.is_some()
+                    {
+                        return Err(format!(
+                            "reserved Page object {id:?} has live runtime state"
+                        ));
+                    }
+                    continue;
+                }
+                other => {
+                    return Err(format!(
+                        "object {id:?} kind {:?} is outside the accepted subset",
+                        other
+                    ));
+                }
+            }
+            if runtime.scheduled || runtime.rejected {
+                return Err(format!(
+                    "object {id:?} runtime scheduled={} rejected={} is outside the accepted subset",
+                    runtime.scheduled, runtime.rejected
+                ));
+            }
+            match (runtime.used, runtime.body.is_some(), runtime.os) {
+                (false, false, None) => {}
+                (true, true, Some(_)) => {}
+                (false, true, _) => {
+                    return Err(format!("object {id:?} has a body but is not marked used"));
+                }
+                (true, false, _) => {
+                    return Err(format!(
+                        "object {id:?} is marked used without a complete body"
+                    ));
+                }
+                (true, true, None) => {
+                    return Err(format!(
+                        "object {id:?} has a standalone body but no write-log record"
+                    ));
+                }
+                (false, false, Some(_)) => {
+                    return Err(format!(
+                        "object {id:?} has object-stream membership without a written body"
+                    ));
+                }
+            }
+        }
+
+        let debug_prefix = table.stream_compress_level == 0;
+        match &table.active_stream {
+            None => {
+                if table.slots.iter().enumerate().any(|(index, slot)| {
+                    slot.os.is_some() && self.slots[index].kind != PdfObjectKind::Page
+                }) {
+                    return Err(
+                        "object-stream membership exists without an active container".to_string(),
+                    );
+                }
+            }
+            Some((container, members)) => {
+                if !table.object_streams_enabled {
+                    return Err(
+                        "active object stream exists while object streams are disabled".to_string(),
+                    );
+                }
+                let container_index = container
+                    .0
+                    .checked_sub(1)
+                    .map(|index| index as usize)
+                    .filter(|index| *index < self.slots.len())
+                    .ok_or_else(|| {
+                        format!("active object-stream container {container:?} is out of range")
+                    })?;
+                if self.slots[container_index].kind != PdfObjectKind::Other {
+                    return Err(format!(
+                        "active object-stream container {container:?} has persistent kind {:?}",
+                        self.slots[container_index].kind
+                    ));
+                }
+                let container_runtime = &table.slots[container_index];
+                if container_runtime.body.is_some()
+                    || container_runtime.used
+                    || container_runtime.scheduled
+                    || container_runtime.rejected
+                    || container_runtime.os.is_some()
+                {
+                    return Err(format!(
+                        "active object-stream container {container:?} has live member runtime"
+                    ));
+                }
+                if members.is_empty() {
+                    return Err("active object stream has no members".to_string());
+                }
+                let mut seen = std::collections::BTreeSet::new();
+                for (index, member) in members.iter().enumerate() {
+                    if member == container {
+                        return Err(format!(
+                            "object-stream container {container:?} lists itself as a member"
+                        ));
+                    }
+                    if !seen.insert(*member) {
+                        return Err(format!(
+                            "object-stream container {container:?} lists member {member:?} twice"
+                        ));
+                    }
+                    let member_index = member
+                        .0
+                        .checked_sub(1)
+                        .map(|value| value as usize)
+                        .filter(|value| *value < self.slots.len())
+                        .ok_or_else(|| {
+                            format!(
+                                "object-stream container {container:?} lists out-of-range member \
+                                 {member:?}"
+                            )
+                        })?;
+                    if self.slots[member_index].kind == PdfObjectKind::Page {
+                        return Err(format!(
+                            "object-stream member {member:?} is a reserved Page object"
+                        ));
+                    }
+                    let runtime = &table.slots[member_index];
+                    if !runtime.used || runtime.body.is_none() {
+                        return Err(format!(
+                            "object-stream member {member:?} has no complete body"
+                        ));
+                    }
+                    if runtime.os != Some((*container, index as u32, debug_prefix)) {
+                        return Err(format!(
+                            "object-stream member {member:?} membership {:?} differs from \
+                             container {container:?} order/index/debug {}",
+                            runtime.os, index
+                        ));
+                    }
+                }
+                for (index, runtime) in table.slots.iter().enumerate() {
+                    if let Some((container_id, member_index, debug)) = runtime.os {
+                        if container_id != *container
+                            || member_index as usize >= members.len()
+                            || members[member_index as usize] != PdfObjId(index as u32 + 1)
+                            || debug != debug_prefix
+                        {
+                            return Err(format!(
+                                "object {} has stale object-stream membership {:?}",
+                                index + 1,
+                                runtime.os
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Validate and apply a runtime table onto a persistent table restored
+    /// from `FormatState`.  This is the only publication seam; a rejected
+    /// table leaves the store unchanged.
+    pub(crate) fn apply_runtime_table(
+        &mut self,
+        table: &PdfObjectRuntimeTable,
+    ) -> Result<(), String> {
+        self.validate_runtime_table(table)?;
+        self.object_stream_level = table.object_stream_level;
+        self.object_streams_enabled = table.object_streams_enabled;
+        self.stream_compress_level = table.stream_compress_level;
+        self.dest_names = table.dest_names.clone();
+        self.active_stream = table
+            .active_stream
+            .as_ref()
+            .map(|(object, members)| ObjStreamBuild {
+                object: *object,
+                members: members.clone(),
+            });
+        self.completed_streams = table.completed_streams.clone();
+        self.write_log = table
+            .write_log
+            .iter()
+            .map(|record| match record {
+                PdfObjectWriteRecord::Object(id) => PdfWriteRecord::Object(*id),
+                PdfObjectWriteRecord::ObjectStream(id) => PdfWriteRecord::ObjectStream(*id),
+            })
+            .collect();
+        for (slot, runtime) in self.slots.iter_mut().zip(&table.slots) {
+            slot.body = runtime.body.clone();
+            slot.used = runtime.used;
+            slot.scheduled = runtime.scheduled;
+            slot.rejected = runtime.rejected;
+            slot.os = runtime
+                .os
+                .map(|(container, index, debug_prefix)| ObjStreamMembership {
+                    container,
+                    index,
+                    debug_prefix,
+                });
+        }
+        Ok(())
     }
 
     pub fn new() -> ObjectStore {
@@ -512,9 +936,8 @@ impl ObjectStore {
 
     fn record_write(&mut self, id: PdfObjId, os_level: i32, body: Option<Vec<u8>>) {
         let index = id.0 as usize - 1;
-        let compressed = self.object_streams_enabled
-            && os_level > 0
-            && self.object_stream_level >= os_level;
+        let compressed =
+            self.object_streams_enabled && os_level > 0 && self.object_stream_level >= os_level;
         if compressed {
             if self.active_stream.is_none() {
                 let container = self.reserve(PdfObjectKind::Other);
@@ -1323,14 +1746,7 @@ impl ObjectStore {
         minor: i32,
     ) -> Result<Vec<u8>, String> {
         if self.object_streams_enabled {
-            self.finish_object_streams(
-                catalog,
-                info,
-                trailer_toks,
-                trailer_id,
-                major,
-                minor,
-            )
+            self.finish_object_streams(catalog, info, trailer_toks, trailer_id, major, minor)
         } else {
             self.finish_conventional(catalog, info, trailer_toks, trailer_id, major, minor)
         }
@@ -1607,9 +2023,7 @@ impl ObjectStore {
         out.extend_from_slice(format!("{xref_number} 0 obj\n").as_bytes());
         out.extend_from_slice(&final_body);
         out.extend_from_slice(b"\nendobj\n");
-        out.extend_from_slice(
-            format!("startxref\n{}\n%%EOF\n", offsets[xref_number]).as_bytes(),
-        );
+        out.extend_from_slice(format!("startxref\n{}\n%%EOF\n", offsets[xref_number]).as_bytes());
         Ok(out)
     }
 }
@@ -1912,12 +2326,11 @@ mod tests {
         let def = restored.form_def(1).expect("restored form");
         assert_eq!((def.width, def.height, def.depth), (10, 20, 3));
         assert_eq!(def.box_node, crate::ids::NodeId(42));
-        assert!(
-            def.attr
-                .as_ref()
-                .unwrap()
-                .ptr_eq(&def.resources.as_ref().unwrap())
-        );
+        assert!(def
+            .attr
+            .as_ref()
+            .unwrap()
+            .ptr_eq(&def.resources.as_ref().unwrap()));
     }
 
     #[test]
@@ -2211,19 +2624,27 @@ mod tests {
         assert_eq!(standalone.number(), 3, "level 3 exceeds fixed level 2");
         let second = store.add_level(PdfObjectKind::Other, b"<< /C 3 >>".to_vec(), 2);
         assert_eq!(second.number(), 4);
-        let catalog = store.add_level(
-            PdfObjectKind::Other,
-            b"<< /Type /Catalog >>".to_vec(),
-            1,
-        );
+        let catalog = store.add_level(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec(), 1);
         assert_eq!(catalog.number(), 5);
         let bytes = store.finish(catalog, None, None, None, 1, 7).unwrap();
         let text = String::from_utf8_lossy(&bytes);
-        assert!(text.contains("2 0 obj\n<<\n/Type /ObjStm\n/N 3\n"), "{text}");
-        assert!(text.contains("3 0 obj\n<< /B 2 >>"), "level-3 object is standalone");
+        assert!(
+            text.contains("2 0 obj\n<<\n/Type /ObjStm\n/N 3\n"),
+            "{text}"
+        );
+        assert!(
+            text.contains("3 0 obj\n<< /B 2 >>"),
+            "level-3 object is standalone"
+        );
         assert!(text.contains("/Type /XRef"), "{text}");
-        assert!(text.contains("/Size 7"), "xref object numbers include container/xref: {text}");
-        assert!(!text.contains("\nxref\n"), "no conventional xref with os_enable");
+        assert!(
+            text.contains("/Size 7"),
+            "xref object numbers include container/xref: {text}"
+        );
+        assert!(
+            !text.contains("\nxref\n"),
+            "no conventional xref with os_enable"
+        );
     }
 
     #[test]
@@ -2237,11 +2658,7 @@ mod tests {
                 1,
             );
         }
-        let catalog = store.add_level(
-            PdfObjectKind::Other,
-            b"<< /Type /Catalog >>".to_vec(),
-            3,
-        );
+        let catalog = store.add_level(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec(), 3);
         let bytes = store.finish(catalog, None, None, None, 1, 7).unwrap();
         let text = String::from_utf8_lossy(&bytes);
         assert!(text.contains("/Type /ObjStm"), "{text}");
@@ -2271,14 +2688,8 @@ mod tests {
         let mut restored = restored;
         let object = restored.add_level(PdfObjectKind::Other, b"<< /C 3 >>".to_vec(), 1);
         assert_eq!(object.number(), next, "reload starts a fresh buffer");
-        let catalog = restored.add_level(
-            PdfObjectKind::Other,
-            b"<< /Type /Catalog >>".to_vec(),
-            1,
-        );
-        let bytes = restored
-            .finish(catalog, None, None, None, 1, 7)
-            .unwrap();
+        let catalog = restored.add_level(PdfObjectKind::Other, b"<< /Type /Catalog >>".to_vec(), 1);
+        let bytes = restored.finish(catalog, None, None, None, 1, 7).unwrap();
         // A reloaded format reconfigures at its first output, so this direct
         // unit path stays conventional and the old container is a free entry.
         let text = String::from_utf8_lossy(&bytes);
@@ -2286,7 +2697,8 @@ mod tests {
     }
 
     #[test]
-    fn written_objects_keep_expanded_tokens_for_a_later_dump() {        // Only the rendered body is runtime state.  A dump still stores the
+    fn written_objects_keep_expanded_tokens_for_a_later_dump() {
+        // Only the rendered body is runtime state.  A dump still stores the
         // real expanded definition, never the rendered bytes; source
         // `delete_toks` would leave a freed/NULL list here, which the port
         // deliberately keeps as its bounded recovery.

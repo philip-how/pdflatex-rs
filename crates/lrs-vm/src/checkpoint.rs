@@ -1973,12 +1973,28 @@ pub(crate) mod test_hook {
     }
 
     enum Mode {
-        Capture { capsule: PathBuf },
-        CaptureEdit { capsule: PathBuf },
-        CaptureLoaded { capsule: PathBuf },
-        CaptureLoadedEdit { capsule: PathBuf },
-        CaptureLoadedAux { capsule: PathBuf },
-        CaptureLoadedPara { capsule: PathBuf },
+        Capture {
+            capsule: PathBuf,
+        },
+        CaptureEdit {
+            capsule: PathBuf,
+        },
+        CaptureLoaded {
+            capsule: PathBuf,
+        },
+        CaptureLoadedEdit {
+            capsule: PathBuf,
+        },
+        CaptureLoadedAux {
+            capsule: PathBuf,
+        },
+        CaptureLoadedPara {
+            capsule: PathBuf,
+        },
+        CaptureLoadedPdf {
+            capsule: PathBuf,
+            corrupt_geometry: bool,
+        },
         /// Test-only validation probe: run the loaded capture validator at the
         /// marker but consume/write nothing, then continue in the same VM.
         ProbeLoaded,
@@ -2036,6 +2052,22 @@ pub(crate) mod test_hook {
         arm(trigger, source, Mode::CaptureLoadedPara { capsule });
     }
 
+    pub(crate) fn arm_capture_loaded_pdf(
+        trigger: CsId,
+        source: PathBuf,
+        capsule: PathBuf,
+        corrupt_geometry: bool,
+    ) {
+        arm(
+            trigger,
+            source,
+            Mode::CaptureLoadedPdf {
+                capsule,
+                corrupt_geometry,
+            },
+        );
+    }
+
     pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::ProbeLoaded);
     }
@@ -2053,9 +2085,10 @@ pub(crate) mod test_hook {
     /// complete profile from live state.
     pub(crate) fn step(vm: &mut Vm) {
         let matches = ARMED.with(|armed| {
-            armed.borrow().as_ref().is_some_and(|armed| {
-                armed.trigger == vm.cur_cs && vm.cur_cmd == crate::cmd::RELAX
-            })
+            armed
+                .borrow()
+                .as_ref()
+                .is_some_and(|armed| armed.trigger == vm.cur_cs && vm.cur_cmd == crate::cmd::RELAX)
         });
         if !matches {
             return;
@@ -2064,16 +2097,17 @@ pub(crate) mod test_hook {
             return;
         };
         let result: Result<(usize, String), CheckpointError> = match &armed.mode {
-            Mode::Capture { capsule: path } => capture(vm, &armed.source)
-                .and_then(|(capsule, boundary)| {
-                    write_capsule(path, &capsule)
-                        .map(|bytes| (bytes, boundary.to_string()))
-                }),
-            Mode::CaptureEdit { capsule: path } => edit_aware::capture(vm, &armed.source)
-                .and_then(|(capsule, boundary)| {
+            Mode::Capture { capsule: path } => {
+                capture(vm, &armed.source).and_then(|(capsule, boundary)| {
+                    write_capsule(path, &capsule).map(|bytes| (bytes, boundary.to_string()))
+                })
+            }
+            Mode::CaptureEdit { capsule: path } => {
+                edit_aware::capture(vm, &armed.source).and_then(|(capsule, boundary)| {
                     edit_aware::write_capsule(path, &capsule)
                         .map(|bytes| (bytes, boundary.to_string()))
-                }),
+                })
+            }
             Mode::CaptureLoaded { capsule: path } => loaded::capture_loaded(vm, &armed.source)
                 .and_then(|(capsule, boundary)| {
                     loaded::write_loaded_capsule(path, &capsule)
@@ -2088,12 +2122,10 @@ pub(crate) mod test_hook {
                 )
             }
             Mode::CaptureLoadedAux { capsule: path } => {
-                loaded_aux::capture_loaded_aux(vm, &armed.source).and_then(
-                    |(capsule, boundary)| {
-                        loaded_aux::write_loaded_aux_capsule(path, &capsule)
-                            .map(|bytes| (bytes, boundary.to_string()))
-                    },
-                )
+                loaded_aux::capture_loaded_aux(vm, &armed.source).and_then(|(capsule, boundary)| {
+                    loaded_aux::write_loaded_aux_capsule(path, &capsule)
+                        .map(|bytes| (bytes, boundary.to_string()))
+                })
             }
             Mode::CaptureLoadedPara { capsule: path } => {
                 loaded_para::capture_loaded_para(vm, &armed.source).and_then(
@@ -2103,8 +2135,26 @@ pub(crate) mod test_hook {
                     },
                 )
             }
-            Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
-                .map(|(_, boundary)| (0, boundary.to_string())),
+            Mode::CaptureLoadedPdf {
+                capsule: path,
+                corrupt_geometry,
+            } => {
+                if *corrupt_geometry && !loaded_pdf::corrupt_first_startlink_geometry(vm) {
+                    Err(CheckpointError::InvalidCapsule(
+                        "test hook found no StartLink geometry to corrupt".to_string(),
+                    ))
+                } else {
+                    loaded_pdf::capture_loaded_pdf(vm, &armed.source).and_then(
+                        |(capsule, boundary)| {
+                            loaded_pdf::write_loaded_pdf_capsule(path, &capsule)
+                                .map(|bytes| (bytes, boundary.to_string()))
+                        },
+                    )
+                }
+            }
+            Mode::ProbeLoaded => {
+                loaded::validate_loaded_capture(vm).map(|(_, boundary)| (0, boundary.to_string()))
+            }
             Mode::RejectContinue => {
                 capture(vm, &armed.source).map(|(_, boundary)| (0, boundary.to_string()))
             }
@@ -2126,6 +2176,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoadedEdit { .. }
                         | Mode::CaptureLoadedAux { .. }
                         | Mode::CaptureLoadedPara { .. }
+                        | Mode::CaptureLoadedPdf { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -2149,6 +2200,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoadedEdit { .. }
                         | Mode::CaptureLoadedAux { .. }
                         | Mode::CaptureLoadedPara { .. }
+                        | Mode::CaptureLoadedPdf { .. }
                 ) {
                     std::process::exit(20);
                 }
@@ -2162,6 +2214,7 @@ mod loaded;
 mod loaded_aux;
 mod loaded_edit;
 mod loaded_para;
+mod loaded_pdf;
 
 #[cfg(test)]
 mod tests;
