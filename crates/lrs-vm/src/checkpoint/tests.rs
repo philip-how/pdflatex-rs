@@ -4,6 +4,7 @@
 
 use super::edit_aware;
 use super::loaded;
+use super::loaded_edit;
 use super::*;
 use crate::pdfstate::PdfState;
 use std::fs;
@@ -1867,7 +1868,10 @@ fn loaded_checkpoint_process_helper() {
     // Ordinary-baseline and ordinary-negative roles must not pay checkpoint
     // instrumentation.  Capture/resume/probe are the explicit tracked opt-in
     // and select it here, before the format load.
-    let tracked = matches!(role.as_str(), "capture" | "probe" | "resume");
+    let tracked = matches!(
+        role.as_str(),
+        "capture" | "probe" | "resume" | "capture-edit-loaded" | "resume-edit-loaded"
+    );
     let mut vm = if tracked {
         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
     } else {
@@ -1903,6 +1907,16 @@ fn loaded_checkpoint_process_helper() {
             test_hook::arm_capture_loaded(trigger, source.clone(), capsule);
             vm.run(source.to_str().expect("utf-8 source path"));
             eprintln!("loaded capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "capture-edit-loaded" | "capture-edit-loaded-ordinary" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_capture_loaded_edit(trigger, source.clone(), capsule);
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("loaded-edit capture helper returned without reaching the marker");
             std::process::exit(31);
         }
         "probe" => {
@@ -1974,6 +1988,60 @@ fn loaded_checkpoint_process_helper() {
                 }
                 Err(error) => {
                     eprintln!("RESUME-LOADED-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        "resume-edit-loaded" | "resume-edit-loaded-ordinary" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-edit capsule");
+            let capsule = match loaded_edit::decode_loaded_edit(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-EDIT-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            let result =
+                loaded_edit::resume_loaded_edit_and_finish(&mut vm, capsule, &source);
+            if role == "resume-edit-loaded-ordinary" {
+                match result {
+                    Err(CheckpointError::TrackingDisabled) => {
+                        eprintln!("TRACKING-DISABLED: ordinary loaded-edit resume refused");
+                        std::process::exit(43)
+                    }
+                    Ok(_) => {
+                        eprintln!("ordinary loaded-edit resume unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    Err(error) => {
+                        eprintln!(
+                            "ordinary loaded-edit resume did not report TrackingDisabled: {error:?}"
+                        );
+                        std::process::exit(45);
+                    }
+                }
+            }
+            match result {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "loaded-edit resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-EDIT-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-LOADED-EDIT-REJECT: {error:?}");
                     std::process::exit(40);
                 }
             }
@@ -4086,4 +4154,1018 @@ fn loaded_raw_observation_overflow_is_sticky_and_refuses() {
         )),
         "overflow did not refuse for the raw-file reason: {failures:?}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// V7 loaded-format main-file suffix-edit profile
+// ---------------------------------------------------------------------------
+
+const LOADED_EDIT_MARKER_BLOCK: &str = "\\catcode`\\|=13 \\let|=\\relax\n|\n";
+
+fn loaded_edit_source_with(suffix: &str, prelude: &str) -> String {
+    let prefix_block = format!(
+        "{prelude}\\typeout{{PREFIX-MARKER-ONCE}}\n\\everyjob{{\\typeout{{REPLAYED-EVERYJOB}}}}\n{LOADED_EDIT_MARKER_BLOCK}"
+    );
+    let base = LATEX_LOADED_ARTICLE.replacen(LOADED_EDIT_MARKER_BLOCK, &prefix_block, 1);
+    let marker = "\n|\n";
+    let index = base.find(marker).expect("loaded edit marker") + marker.len();
+    format!("{}{suffix}\n{}", &base[..index], &base[index..])
+}
+
+fn loaded_edit_source(suffix: &str) -> String {
+    loaded_edit_source_with(suffix, "")
+}
+
+const LOADED_EDIT_SUFFIX_ORIGINAL: &str = concat!(
+    "Second paragraph writes a label\\label{sec:first} and references \\ref{sec:first}.\n",
+    "\\typeout{AFTER-CHECKPOINT: \\savedmacro/\\the\\savedcount/\\thepage}\n",
+    "\\noindent ",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "\n",
+);
+
+const LOADED_EDIT_SUFFIX_EDITED: &str = concat!(
+    "\\typeout{INSERTED-EDITED-LINE}\n",
+    "Second paragraph with EDITED text writes a label\\label{sec:edited} and references \\ref{sec:edited}.\n",
+    "\\typeout{AFTER-CHECKPOINT-EDITED: \\savedmacro/\\the\\savedcount/\\thepage}\n",
+    "\\noindent ",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "\n",
+);
+
+fn loaded_edit_command(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Command {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_LOADED_ROLE", role)
+        .env("LRS_LOADED_SOURCE", source)
+        .env("LRS_LOADED_FORMAT", format)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_LOADED_CAPSULE", capsule);
+    }
+    command
+}
+
+fn loaded_edit_helper(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Output {
+    loaded_edit_command(role, dir, source, format, capsule)
+        .output()
+        .expect("spawn loaded-edit checkpoint helper")
+}
+
+fn loaded_edit_capture_case(
+    name: &str,
+    source_text: &str,
+    format: &Path,
+) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
+    let root = test_root(name);
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, source_text).expect("write article source");
+    let dir = make_job_dir(&root, "capture");
+    let capsule = dir.join("loaded-edit.cap");
+    let capture = loaded_edit_helper(
+        "capture-edit-loaded",
+        &dir,
+        &source,
+        format,
+        Some(&capsule),
+    );
+    require_success(&capture, &format!("{name} capture"));
+    (root, source, dir, capsule)
+}
+
+fn rewrite_loaded_edit_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded_edit::LoadedEditCapsule),
+) {
+    let bytes = fs::read(path).expect("read loaded-edit capsule");
+    let mut capsule = loaded_edit::decode_loaded_edit(&bytes).expect("decode loaded-edit capsule");
+    mutate(&mut capsule);
+    let encoded = loaded_edit::encode_loaded_edit(&capsule).expect("encode loaded-edit capsule");
+    fs::write(dest, encoded).expect("write loaded-edit capsule");
+}
+
+fn warning_line_fragment(log: &[u8]) -> String {
+    let text = String::from_utf8_lossy(log);
+    let start = text
+        .find("Overfull \\hbox")
+        .or_else(|| text.find("Underfull \\hbox"))
+        .expect("expected a box warning in the loaded-edit fixture");
+    let rest = &text[start..];
+    let line = rest.split('\n').next().unwrap_or(rest);
+    line.split("in paragraph at lines ")
+        .nth(1)
+        .unwrap_or(line)
+        .to_string()
+}
+
+fn assert_loaded_edit_failure(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: &Path,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+) {
+    let rejected = loaded_edit_helper("resume-edit-loaded", dir, source, format, Some(capsule));
+    assert_eq!(
+        rejected.status.code(),
+        Some(40),
+        "expected refusal `{needle}`, got stdout={} stderr={}",
+        String::from_utf8_lossy(&rejected.stdout),
+        stderr(&rejected)
+    );
+    assert!(
+        stderr(&rejected).contains(needle),
+        "expected refusal `{needle}`, got: {}",
+        stderr(&rejected)
+    );
+    assert!(
+        !dir.join("article.pdf").exists(),
+        "refusal happened after PDF creation"
+    );
+    assert_eq!(read(&dir.join("article.log")), captured_log, "log changed");
+    assert_eq!(read(&dir.join("article.aux")), captured_aux, "aux changed");
+    eprintln!("REFUSAL-OK: {needle}");
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_edit_suffix_reuse_matches_clean_edited_rebuild() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-edit-green");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    let original_text = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+    let edited_text = loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED);
+    let original_bytes = original_text.clone().into_bytes();
+    let edited_bytes = edited_text.clone().into_bytes();
+    fs::write(&source, &original_bytes).expect("write original source");
+    let backup = root.join("original-source.tex");
+    fs::write(&backup, &original_bytes).expect("write original backup evidence");
+
+    let baseline_original_dir = make_job_dir(&root, "baseline-original");
+    let baseline_original = loaded_edit_helper(
+        "run",
+        &baseline_original_dir,
+        &source,
+        &format,
+        None,
+    );
+    require_success(&baseline_original, "uninterrupted original baseline");
+    let baseline_original_log = read(&baseline_original_dir.join("article.log"));
+    let baseline_original_pdf = read(&baseline_original_dir.join("article.pdf"));
+    let baseline_original_aux = read(&baseline_original_dir.join("article.aux"));
+
+    // Unchanged-source V6 capture must retain its complete-source contract
+    // after the same on-disk suffix edit.
+    let v6_dir = make_job_dir(&root, "v6-unchanged");
+    let v6_capsule = v6_dir.join("loaded.cap");
+    let v6_capture = loaded_helper("capture", &v6_dir, &source, &format, Some(&v6_capsule));
+    require_success(&v6_capture, "V6 unchanged capture");
+    let v6_log = read(&v6_dir.join("article.log"));
+
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("loaded-edit.cap");
+    let capture = loaded_edit_helper(
+        "capture-edit-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&capture, "loaded-edit V7 capture");
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    assert!(baseline_original_log.starts_with(&captured_log));
+    assert!(baseline_original_aux.starts_with(&captured_aux));
+    assert!(!capture_dir.join("article.pdf").exists(), "capture wrote a PDF");
+
+    let capsule_bytes = read(&capsule_path);
+    let capsule = loaded_edit::decode_loaded_edit(&capsule_bytes).expect("decode V7 capsule");
+    assert_eq!(capsule.magic, loaded_edit::LOADED_EDIT_CAPSULE_MAGIC);
+    assert_eq!(capsule.version, loaded_edit::LOADED_EDIT_CAPSULE_VERSION);
+    assert_eq!(capsule.profile, loaded_edit::LOADED_EDIT_PROFILE_NAME);
+    assert_eq!(capsule.profile_version, loaded_edit::LOADED_EDIT_PROFILE_VERSION);
+    assert_eq!(capsule.engine, loaded_edit::LOADED_EDIT_ENGINE_IDENTITY);
+    assert_eq!(capsule.source.sha256, sha256(&original_bytes));
+    assert_eq!(capsule.source.len, original_bytes.len() as u64);
+    assert_eq!(capsule.state.files[0].next, capsule.prefix.next_line as usize);
+    assert_eq!(
+        capsule.state.files[0].lines.len() as u64,
+        capsule.prefix.line_count
+    );
+    assert!(capsule.prefix.next_line >= 1);
+    assert!(capsule.prefix.next_line < capsule.prefix.line_count);
+    assert_eq!(
+        capsule.prefix.sha256,
+        sha256(&original_bytes[..capsule.prefix.len as usize])
+    );
+    assert_eq!(
+        capsule.prefix.end_line_char,
+        capsule.state.eqtb.int_par(crate::END_LINE_CHAR_CODE)
+    );
+    assert!(capsule.host.translate_display.is_none());
+    assert_eq!(
+        capsule.host.xord,
+        (0..=255u8).collect::<Vec<u8>>(),
+        "V7 profile requires identity xord"
+    );
+    eprintln!(
+        "loaded-edit V7 capsule: prefix={} B next_line={} lines={} source={} B",
+        capsule.prefix.len,
+        capsule.prefix.next_line,
+        capsule.prefix.line_count,
+        capsule.source.len
+    );
+
+    // Actual on-disk suffix edit after capture.  Only bytes after the current
+    // buffered line change: text replacement, label change and an inserted
+    // line (line-number shift).
+    fs::write(&source, &edited_bytes).expect("edit source suffix");
+    let baseline_edited_dir = make_job_dir(&root, "baseline-edited");
+    let baseline_edited = loaded_edit_helper(
+        "run",
+        &baseline_edited_dir,
+        &source,
+        &format,
+        None,
+    );
+    require_success(&baseline_edited, "clean rebuild of edited source");
+    let baseline_edited_log = read(&baseline_edited_dir.join("article.log"));
+    let baseline_edited_pdf = read(&baseline_edited_dir.join("article.pdf"));
+    let baseline_edited_aux = read(&baseline_edited_dir.join("article.aux"));
+    assert_ne!(baseline_original_log, baseline_edited_log);
+    assert_ne!(baseline_original_pdf, baseline_edited_pdf);
+    assert_ne!(baseline_original_aux, baseline_edited_aux);
+
+    // Resume needs only the capsule and the current edited source: the
+    // original bytes are removed from disk while the fresh process runs.
+    fs::remove_file(&backup).expect("remove original backup before resume");
+    assert!(!backup.exists());
+    let resume = loaded_edit_helper(
+        "resume-edit-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&resume, "fresh tracked loaded-edit resume");
+    fs::write(&backup, &original_bytes).expect("restore original backup evidence");
+    assert!(String::from_utf8_lossy(&resume.stdout).contains("RESUME-LOADED-EDIT-OK"));
+    let resumed_log = read(&capture_dir.join("article.log"));
+    let resumed_pdf = read(&capture_dir.join("article.pdf"));
+    let resumed_aux = read(&capture_dir.join("article.aux"));
+    assert_eq!(
+        resumed_log,
+        baseline_edited_log,
+        "resumed log differs from clean edited rebuild: {}",
+        diff(&resumed_log, &baseline_edited_log)
+    );
+    assert_eq!(
+        resumed_pdf,
+        baseline_edited_pdf,
+        "resumed PDF differs from clean edited rebuild: {}",
+        diff(&resumed_pdf, &baseline_edited_pdf)
+    );
+    assert_eq!(
+        resumed_aux,
+        baseline_edited_aux,
+        "resumed aux differs from clean edited rebuild: {}",
+        diff(&resumed_aux, &baseline_edited_aux)
+    );
+    assert_ne!(baseline_original_log, resumed_log);
+    assert_ne!(baseline_original_pdf, resumed_pdf);
+    assert_ne!(baseline_original_aux, resumed_aux);
+    assert!(
+        resumed_aux.starts_with(&captured_aux),
+        "captured auxiliary prefix was not preserved"
+    );
+    assert_eq!(
+        &resumed_aux[captured_aux.len()..],
+        &baseline_edited_aux[captured_aux.len()..],
+        "auxiliary suffix bytes differ from clean edited rebuild"
+    );
+    for line in baseline_edited_aux.split_inclusive(|&byte| byte == b'\n') {
+        assert!(
+            resumed_aux
+                .windows(line.len())
+                .any(|window| window == line),
+            "auxiliary line missing from resumed output: {:?}",
+            String::from_utf8_lossy(line)
+        );
+    }
+
+    let log_text = String::from_utf8_lossy(&resumed_log);
+    assert_eq!(
+        count_bytes(&resumed_log, b"PREFIX-MARKER-ONCE"),
+        1,
+        "the saved prefix was replayed"
+    );
+    assert_eq!(
+        count_bytes(&resumed_log, b"REPLAYED-EVERYJOB"),
+        0,
+        "\\everyjob was replayed"
+    );
+    assert_eq!(
+        count_bytes(&resumed_log, b"This is lrs-vm"),
+        1,
+        "startup banner was replayed"
+    );
+    assert_eq!(
+        count_bytes(&resumed_log, b"entering extended mode"),
+        1,
+        "startup sequence was replayed"
+    );
+    assert!(
+        log_text.contains("AFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1"),
+        "saved macro/register/page continuation missing: {log_text}"
+    );
+    let original_warning = warning_line_fragment(&baseline_original_log);
+    let edited_warning = warning_line_fragment(&baseline_edited_log);
+    assert_ne!(
+        original_warning, edited_warning,
+        "inserted line did not shift the warning line numbers"
+    );
+    assert_eq!(
+        warning_line_fragment(&resumed_log),
+        edited_warning,
+        "resumed warning line numbers differ from the clean edited rebuild"
+    );
+
+    // Unchanged V6 profile: the same suffix edit must still be refused by the
+    // complete-source contract, with captured files preserved.
+    let v6_rejected = loaded_helper("resume", &v6_dir, &source, &format, Some(&v6_capsule));
+    assert_eq!(v6_rejected.status.code(), Some(40));
+    assert!(
+        stderr(&v6_rejected).contains("SourceMismatch"),
+        "V6 edited-source rejection: {}",
+        stderr(&v6_rejected)
+    );
+    assert!(!v6_dir.join("article.pdf").exists());
+    assert_eq!(read(&v6_dir.join("article.log")), v6_log);
+
+    // Frames are family-exclusive in both directions.
+    assert!(loaded::decode_loaded(&capsule_bytes).is_err());
+    let v6_bytes = read(&v6_capsule);
+    assert!(loaded_edit::decode_loaded_edit(&v6_bytes).is_err());
+
+    let mut results = String::new();
+    results.push_str("loaded-format LaTeX suffix-edit fresh-process checkpoint\n");
+    results.push_str("independent_processes=true\n");
+    results.push_str("same_vm_reuse=false\n");
+    results.push_str("original_source_backup_absent_during_resume=true\n");
+    results.push_str(&format!(
+        "format={} bytes={} sha256={}\n",
+        format.display(),
+        read(&format).len(),
+        hex(&sha256(&read(&format)))
+    ));
+    results.push_str(&format!(
+        "capsule={} bytes={} sha256={}\n",
+        capsule_path.display(),
+        capsule_bytes.len(),
+        hex(&sha256(&capsule_bytes))
+    ));
+    results.push_str(&format!(
+        "prefix_bytes={} next_line={} line_count={} prefix_sha256={}\n",
+        capsule.prefix.len,
+        capsule.prefix.next_line,
+        capsule.prefix.line_count,
+        hex(&capsule.prefix.sha256)
+    ));
+    results.push_str(&format!(
+        "original_source bytes={} sha256={}\n",
+        original_bytes.len(),
+        hex(&sha256(&original_bytes))
+    ));
+    results.push_str(&format!(
+        "edited_source bytes={} sha256={}\n",
+        edited_bytes.len(),
+        hex(&sha256(&edited_bytes))
+    ));
+    results.push_str(&format!(
+        "boundary={}\n",
+        capsule.boundary
+    ));
+    for (label, bytes) in [
+        ("captured_log", &captured_log),
+        ("captured_aux_prefix", &captured_aux),
+        ("original_log", &baseline_original_log),
+        ("original_pdf", &baseline_original_pdf),
+        ("original_aux", &baseline_original_aux),
+        ("edited_log", &baseline_edited_log),
+        ("edited_pdf", &baseline_edited_pdf),
+        ("edited_aux", &baseline_edited_aux),
+        ("resumed_log", &resumed_log),
+        ("resumed_pdf", &resumed_pdf),
+        ("resumed_aux", &resumed_aux),
+    ] {
+        results.push_str(&format!(
+            "{label} bytes={} sha256={}\n",
+            bytes.len(),
+            hex(&sha256(bytes))
+        ));
+    }
+    results.push_str(&format!(
+        "warning_lines original={original_warning} edited={edited_warning}\n"
+    ));
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS.txt"), &results).expect("write RESULTS.txt");
+    println!("{results}");
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_edit_crosscases_crlf_trailing_spaces_and_no_final_newline() {
+    fn run_case(
+        format: &Path,
+        name: &str,
+        original_text: &str,
+        edited_text: &str,
+    ) {
+        let root = test_root(name);
+        let source = root.join("src").join("article.tex");
+        fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+        fs::write(&source, original_text).expect("write crosscase original");
+        let original_bytes = original_text.as_bytes().to_vec();
+
+        let baseline_original_dir = make_job_dir(&root, "baseline-original");
+        require_success(
+            &loaded_edit_helper("run", &baseline_original_dir, &source, format, None),
+            &format!("{name} original baseline"),
+        );
+        let original_log = read(&baseline_original_dir.join("article.log"));
+        let original_pdf = read(&baseline_original_dir.join("article.pdf"));
+        let original_aux = read(&baseline_original_dir.join("article.aux"));
+
+        let (_, _, capture_dir, capsule_path) =
+            loaded_edit_capture_case(name, original_text, format);
+        let captured_log = read(&capture_dir.join("article.log"));
+        let captured_aux = read(&capture_dir.join("article.aux"));
+        assert!(original_log.starts_with(&captured_log));
+        let capsule =
+            loaded_edit::decode_loaded_edit(&read(&capsule_path)).expect("decode crosscase capsule");
+        assert_eq!(
+            capsule.prefix.sha256,
+            sha256(&original_bytes[..capsule.prefix.len as usize]),
+            "{name}: prefix digest"
+        );
+
+        fs::write(&source, edited_text).expect("crosscase edit");
+        let baseline_edited_dir = make_job_dir(&root, "baseline-edited");
+        require_success(
+            &loaded_edit_helper("run", &baseline_edited_dir, &source, format, None),
+            &format!("{name} edited baseline"),
+        );
+        let edited_log = read(&baseline_edited_dir.join("article.log"));
+        let edited_pdf = read(&baseline_edited_dir.join("article.pdf"));
+        let edited_aux = read(&baseline_edited_dir.join("article.aux"));
+        assert_ne!(original_log, edited_log, "{name}: edit did not change log");
+        assert_ne!(original_pdf, edited_pdf, "{name}: edit did not change PDF");
+        assert_ne!(original_aux, edited_aux, "{name}: edit did not change aux");
+
+        let resume = loaded_edit_helper(
+            "resume-edit-loaded",
+            &capture_dir,
+            &source,
+            format,
+            Some(&capsule_path),
+        );
+        require_success(&resume, &format!("{name} resume"));
+        let resumed_log = read(&capture_dir.join("article.log"));
+        let resumed_pdf = read(&capture_dir.join("article.pdf"));
+        let resumed_aux = read(&capture_dir.join("article.aux"));
+        assert_eq!(edited_log, resumed_log, "{name}: log differs");
+        assert_eq!(edited_pdf, resumed_pdf, "{name}: PDF differs");
+        assert_eq!(edited_aux, resumed_aux, "{name}: aux differs");
+        assert!(
+            resumed_aux.starts_with(&captured_aux),
+            "{name}: captured aux prefix not preserved"
+        );
+        assert!(
+            String::from_utf8_lossy(&resumed_log).contains("AFTER-CHECKPOINT"),
+            "{name}: edited continuation missing"
+        );
+        println!(
+            "{name}: prefix={} B next_line={} original={} B edited={} B",
+            capsule.prefix.len,
+            capsule.prefix.next_line,
+            original_bytes.len(),
+            edited_text.len()
+        );
+    }
+
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+
+    let crlf_original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL).replace('\n', "\r\n");
+    let crlf_edited = loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED).replace('\n', "\r\n");
+    run_case(&format, "loaded-edit-cross-crlf", &crlf_original, &crlf_edited);
+
+    let spaced_original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL)
+        .replacen("\\savedcount=42\n", "\\savedcount=42   \n", 1)
+        .replacen(
+            "Second paragraph writes a label",
+            "Second paragraph writes a label   ",
+            1,
+        );
+    let spaced_edited = loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)
+        .replacen("\\savedcount=42\n", "\\savedcount=42   \n", 1)
+        .replacen(
+            "Second paragraph with EDITED text writes a label",
+            "Second paragraph with EDITED text writes a label   ",
+            1,
+        );
+    run_case(
+        &format,
+        "loaded-edit-cross-trailing-spaces",
+        &spaced_original,
+        &spaced_edited,
+    );
+
+    let no_final_original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+    let no_final_edited = loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED);
+    run_case(
+        &format,
+        "loaded-edit-cross-no-final-newline",
+        no_final_original.trim_end_matches('\n'),
+        no_final_edited.trim_end_matches('\n'),
+    );
+
+    // Reverse direction: the captured suffix is the edited one and the
+    // on-disk edit restores the original.  This is a net suffix deletion.
+    run_case(
+        &format,
+        "loaded-edit-cross-reverse-delete",
+        &loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED),
+        &loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL),
+    );
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_edit_negatives_are_fail_closed_before_append() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+
+    // A. Consumed/buffered raw-prefix bytes changed.  Fresh capture per case.
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-prefix", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        let mut changed = original.clone();
+        changed = changed.replacen("First paragraph", "First  paragraph", 1);
+        changed = changed.replace(LOADED_EDIT_SUFFIX_ORIGINAL, LOADED_EDIT_SUFFIX_EDITED);
+        fs::write(&source, changed).expect("edit consumed prefix");
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "raw consumed/buffered main source prefix changed",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-buffer", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        let changed = original.replacen("\n|\n", "\n| \n", 1);
+        fs::write(&source, changed).expect("edit buffered marker line");
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "raw consumed/buffered main source prefix changed",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
+    // B. Prefix/cursor/state association mutated in the capsule.
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-cursor", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let bad = dir.join("bad-cursor.cap");
+        rewrite_loaded_edit_capsule(&capsule, &bad, |capsule| {
+            capsule.prefix.next_line += 1;
+        });
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &bad,
+            "prefix cursor does not match",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-prefix-state", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let bad = dir.join("bad-prefix.cap");
+        rewrite_loaded_edit_capsule(&capsule, &bad, |capsule| {
+            capsule.prefix.sha256[0] ^= 0x01;
+        });
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &bad,
+            "raw consumed/buffered main source prefix changed",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
+    // C. Changed non-main package FileData record.
+    {
+        let root = test_root("loaded-edit-neg-package");
+        let source = root.join("src").join("article.tex");
+        fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+        let text = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL).replacen(
+            "\\begin{document}",
+            "\\usepackage{loadededitpkg}\n\\begin{document}",
+            1,
+        );
+        fs::write(&source, &text).expect("write package fixture");
+        let dir = make_job_dir(&root, "capture");
+        fs::write(
+            dir.join("loadededitpkg.sty"),
+            "\\newcommand{\\pkgmarker}{PKG-ORIGINAL}\n",
+        )
+        .expect("write local package");
+        let capsule = dir.join("loaded-edit.cap");
+        require_success(
+            &loaded_edit_helper(
+                "capture-edit-loaded",
+                &dir,
+                &source,
+                &format,
+                Some(&capsule),
+            ),
+            "package negative capture",
+        );
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        let edited = loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED).replacen(
+            "\\begin{document}",
+            "\\usepackage{loadededitpkg}\n\\begin{document}",
+            1,
+        );
+        fs::write(&source, edited).expect("edit suffix");
+        fs::write(
+            dir.join("loadededitpkg.sty"),
+            "\\newcommand{\\pkgmarker}{PKG-CHANGED}\n",
+        )
+        .expect("change local package");
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "DependencyMismatch",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
+    // D. Source path / environment / log / aux identity changes.
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (root, _, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-source-path", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        let other = root.join("src").join("other.tex");
+        fs::write(&other, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("other source");
+        assert_loaded_edit_failure(
+            &dir,
+            &other,
+            &format,
+            &capsule,
+            "does not match captured",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-env", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let exe = std::env::current_exe().expect("current exe");
+        let rejected = Command::new(exe)
+            .arg("--exact")
+            .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+            .arg("--nocapture")
+            .arg("--test-threads=1")
+            .current_dir(&dir)
+            .env("LRS_LOADED_ROLE", "resume-edit-loaded")
+            .env("LRS_LOADED_SOURCE", &source)
+            .env("LRS_LOADED_FORMAT", &format)
+            .env("LRS_LOADED_CAPSULE", &capsule)
+            .env("SOURCE_DATE_EPOCH", "1763000001")
+            .env("FORCE_SOURCE_DATE", "1")
+            .output()
+            .expect("spawn env mismatch");
+        assert_eq!(rejected.status.code(), Some(40));
+        assert!(stderr(&rejected).contains("EnvironmentMismatch"), "{}", stderr(&rejected));
+        assert!(!dir.join("article.pdf").exists());
+        assert_eq!(read(&dir.join("article.log")), captured_log);
+        assert_eq!(read(&dir.join("article.aux")), captured_aux);
+        eprintln!("REFUSAL-OK: EnvironmentMismatch");
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-log", &original, &format);
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let mut altered_log = read(&dir.join("article.log"));
+        altered_log.extend_from_slice(b"ALTERED-LOG\n");
+        fs::write(dir.join("article.log"), &altered_log).expect("alter log");
+        let rejected = loaded_edit_helper(
+            "resume-edit-loaded",
+            &dir,
+            &source,
+            &format,
+            Some(&capsule),
+        );
+        assert_eq!(rejected.status.code(), Some(40));
+        assert!(stderr(&rejected).contains("LogMismatch"), "{}", stderr(&rejected));
+        assert!(!dir.join("article.pdf").exists());
+        assert_eq!(read(&dir.join("article.log")), altered_log);
+        assert_eq!(read(&dir.join("article.aux")), captured_aux);
+        eprintln!("REFUSAL-OK: LogMismatch");
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-aux-prefix", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        fs::write(dir.join("article.aux"), b"\\relax ALTERED\n").expect("alter aux");
+        let altered_aux = read(&dir.join("article.aux"));
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "AuxMismatch",
+            &captured_log,
+            &altered_aux,
+        );
+    }
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-aux-stream", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let bad = dir.join("bad-stream.cap");
+        rewrite_loaded_edit_capsule(&capsule, &bad, |capsule| {
+            capsule.aux.id = 2;
+        });
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &bad,
+            "AuxMismatch",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
+    // E. Incompatible capsule identity/frame.
+    {
+        let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+        let (_, source, dir, capsule) =
+            loaded_edit_capture_case("loaded-edit-neg-version", &original, &format);
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(&source, loaded_edit_source(LOADED_EDIT_SUFFIX_EDITED)).expect("edit suffix");
+        let bad = dir.join("bad-version.cap");
+        rewrite_loaded_edit_capsule(&capsule, &bad, |capsule| {
+            capsule.version = 6;
+        });
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &bad,
+            "UnsupportedVersion",
+            &captured_log,
+            &captured_aux,
+        );
+        let bad_engine = dir.join("bad-engine.cap");
+        rewrite_loaded_edit_capsule(&capsule, &bad_engine, |capsule| {
+            capsule.engine = "lrs-vm/0.1.0/schema-33/checkpoint-v6-loaded-format-oneaux-r4"
+                .to_string();
+        });
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &bad_engine,
+            "IncompatibleEngine",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+
+    // F. A saved raw-file observation of the main source becomes stale when
+    // the suffix edit changes the observed size.  The main-file receipt is not
+    // exempted to make the demo pass.
+    {
+        let root = test_root("loaded-edit-neg-raw-main");
+        let source = root.join("src").join("article.tex");
+        fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+        let prelude = format!("\\edef\\observedsize{{\\pdffilesize{{{}}}}}", source.display());
+        let original = loaded_edit_source_with(LOADED_EDIT_SUFFIX_ORIGINAL, &prelude);
+        fs::write(&source, &original).expect("write raw-observation source");
+        let dir = make_job_dir(&root, "capture");
+        let capsule = dir.join("loaded-edit.cap");
+        require_success(
+            &loaded_edit_helper(
+                "capture-edit-loaded",
+                &dir,
+                &source,
+                &format,
+                Some(&capsule),
+            ),
+            "raw main observation capture",
+        );
+        let captured_log = read(&dir.join("article.log"));
+        let captured_aux = read(&dir.join("article.aux"));
+        fs::write(
+            &source,
+            loaded_edit_source_with(LOADED_EDIT_SUFFIX_EDITED, &prelude),
+        )
+        .expect("edit suffix");
+        assert_loaded_edit_failure(
+            &dir,
+            &source,
+            &format,
+            &capsule,
+            "RawFile",
+            &captured_log,
+            &captured_aux,
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let keep = b"UNRELATED-KEEP-FILE\n";
+    let late_suffix = concat!(
+        "\\makeatletter\n",
+        "\\immediate\\write\\@mainaux{ATTEMPT-AUX-LINE}\n",
+        "\\makeatother\n",
+        "\\immediate\\openout2=\\jobname.extra\n",
+        "\\immediate\\write2{EXTRA-OWNED-FIRST}\n",
+        "\\immediate\\closeout2\n",
+        "\\immediate\\openout2=\\jobname.extra\n",
+        "\\immediate\\write2{EXTRA-OWNED-SECOND}\n",
+        "\\immediate\\closeout2\n",
+        "\\openin1=late-unknown-lookup.tex \\closein1\n",
+    );
+    let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+    let edited = loaded_edit_source(late_suffix);
+    let (root, source, dir, capsule) =
+        loaded_edit_capture_case("loaded-edit-late-rollback", &original, &format);
+    let captured_log = read(&dir.join("article.log"));
+    let captured_aux = read(&dir.join("article.aux"));
+    fs::write(&source, edited).expect("late lookup edit");
+    fs::write(dir.join("keep.txt"), keep).expect("write keep file");
+    let resume = loaded_edit_helper(
+        "resume-edit-loaded",
+        &dir,
+        &source,
+        &format,
+        Some(&capsule),
+    );
+    assert_eq!(resume.status.code(), Some(40));
+    let text = stderr(&resume);
+    assert!(
+        text.contains("unrecorded continuation lookup") && text.contains("late-unknown-lookup.tex"),
+        "wrong late-lookup rejection: {text}"
+    );
+    assert!(!dir.join("article.pdf").exists(), "partial PDF survived");
+    assert!(
+        !dir.join("article.extra").exists(),
+        "attempt-created output survived rollback"
+    );
+    assert_eq!(read(&dir.join("article.log")), captured_log);
+    assert_eq!(read(&dir.join("article.aux")), captured_aux);
+    assert_eq!(read(&dir.join("keep.txt")), keep);
+    eprintln!("REFUSAL-OK: ContinuationLookup with log/aux rollback");
+
+    // Ordinary Vm::new refuses both capture and resume before source/log/aux
+    // inspection.  A sentinel PDF proves the tracking refusal comes first.
+    let original = loaded_edit_source(LOADED_EDIT_SUFFIX_ORIGINAL);
+    let (_, _, ord_dir, ord_capsule) =
+        loaded_edit_capture_case("loaded-edit-ordinary", &original, &format);
+    let captured_log = read(&ord_dir.join("article.log"));
+    let captured_aux = read(&ord_dir.join("article.aux"));
+    let sentinel = b"ORDINARY-SENTINEL-PDF";
+    fs::write(ord_dir.join("article.pdf"), sentinel).expect("sentinel PDF");
+
+    let missing_source = ord_dir.join("does-not-exist.tex");
+    let ordinary_resume = loaded_edit_helper(
+        "resume-edit-loaded-ordinary",
+        &ord_dir,
+        &missing_source,
+        &format,
+        Some(&ord_capsule),
+    );
+    assert_eq!(
+        ordinary_resume.status.code(),
+        Some(43),
+        "ordinary resume did not refuse for tracking: {}",
+        stderr(&ordinary_resume)
+    );
+    assert_eq!(read(&ord_dir.join("article.log")), captured_log);
+    assert_eq!(read(&ord_dir.join("article.aux")), captured_aux);
+    assert_eq!(read(&ord_dir.join("article.pdf")), sentinel);
+    eprintln!("REFUSAL-OK: TrackingDisabled resume");
+
+    let ordinary_source = ord_dir.join("ordinary.tex");
+    fs::write(&ordinary_source, &original).expect("ordinary source");
+    let ordinary_capture_dir = make_job_dir(&root, "ordinary-capture");
+    let ordinary_capture = loaded_edit_helper(
+        "capture-edit-loaded-ordinary",
+        &ordinary_capture_dir,
+        &ordinary_source,
+        &format,
+        Some(&ordinary_capture_dir.join("ordinary.cap")),
+    );
+    assert_eq!(
+        ordinary_capture.status.code(),
+        Some(20),
+        "ordinary capture did not refuse for tracking: {}",
+        stderr(&ordinary_capture)
+    );
+    assert!(
+        stderr(&ordinary_capture).contains("checkpoint tracking is not enabled"),
+        "ordinary capture wrong reason: {}",
+        stderr(&ordinary_capture)
+    );
+    eprintln!("REFUSAL-OK: TrackingDisabled capture");
+    assert_eq!(read(&ord_dir.join("article.log")), captured_log);
+    assert_eq!(read(&ord_dir.join("article.aux")), captured_aux);
+    assert_eq!(read(&ord_dir.join("article.pdf")), sentinel);
 }
