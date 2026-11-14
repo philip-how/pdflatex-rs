@@ -51,7 +51,7 @@ validity condition.
   rejected).
 - The process cwd is the output directory, bound into the capsule. Job names
   are simple stems; paths must be UTF-8. `SOURCE_DATE_EPOCH`,
-  `FORCE_SOURCE_DATE` and the shell-escape policy status are recorded and
+  `FORCE_SOURCE_DATE`, effective `LRS_LOG_OPENOUT`, and shell-escape policy status are recorded and
   must match on resume.
 
 ### Explicitly rejected
@@ -68,8 +68,11 @@ variants) and occur before any capsule/output write.
 
 ## Capsule
 
-A distinct bincode envelope (`LRSCKPT1`, version 1, engine identity, profile
-id/version) around the existing schema-33 `FormatState`. It contains:
+A distinct V2 frame (`LRSCKFR2`, payload length, SHA-256 of payload) validates
+accidental corruption before bincode decoding. The payload carries `LRSCKPT1`,
+envelope version 2, explicit engine identity and profile id/version around the
+existing schema-33 `FormatState`. This is an integrity digest, not authentication.
+It contains:
 
 - structural state, token/node/font identity, buffered source and cursors,
   eqtb/save stack (empty), page builder and pre-first-shipout material;
@@ -130,3 +133,13 @@ engine/profile/version, corrupt capsule, changed dependency, changed log
 prefix, existing PDF, live group, conditional, macro input level, open input
 stream, prior output effect, non-default font runtime, and a shipped page.
 No speed or incremental-edit claim is made.
+
+## Review status (manager follow-up)
+
+HOLD: R1 future font/input/VF lookup closure is not yet enforced; the original
+dependency paragraph describes captured files, not a complete continuation
+contract. No fail-closed dependency acceptance is claimed pending repair.
+Manager repaired R2 effective log policy validation and R3 framed integrity.
+All seven focused tests pass, including real changed-policy processes and a
+decodable one-bit saved-register corruption; both leave outputs unchanged.
+Envelope V1 evidence remains historical and is not V2 acceptance evidence.

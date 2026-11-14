@@ -159,3 +159,18 @@ role environment variable is set.
   adversarial integrity mechanism.
 - No speedup, memory, or incremental-edit latency claim. Mid-document resume
   in ordinary `load_format` remains unsupported.
+
+## Manager review follow-up — 2026-11-14
+
+HIGH review of 1152d0e is **HOLD**, report
+`/var/tmp/review-checkpoint-1152d0e/REVIEW.md`. R1 future dependency/negative VF
+lookup closure remains open. R2 omitted effective `LRS_LOG_OPENOUT` validation
+and R3 silent decodable payload corruption were repaired by the manager:
+V2 framing validates SHA-256 before decoding; effective log policy is captured
+and checked using the same function as ordinary openout. All seven focused
+checkpoint tests passed on the repaired source, including changed launch
+values `0`/`false` and a one-bit saved-register mutation that remains valid
+bincode. Rejections preserve log/PDF/aux. No full-suite rerun at this step.
+The 563/0/25 result and V1 capsule hashes above remain historical evidence.
+No source has merged into trial, and no dependency completeness claim is made
+until R1 repair and a fresh focused HIGH recheck.

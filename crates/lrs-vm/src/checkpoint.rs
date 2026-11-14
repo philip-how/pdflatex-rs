@@ -29,7 +29,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 pub(crate) const CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT1";
-pub(crate) const CAPSULE_VERSION: u32 = 1;
+pub(crate) const CAPSULE_VERSION: u32 = 2;
 pub(crate) const PROFILE_NAME: &str = "inittex-stable-vmode-prefirstshipout";
 pub(crate) const PROFILE_VERSION: u32 = 1;
 /// Bound into every capsule.  This is an explicit engine/envelope identity,
@@ -38,7 +38,7 @@ pub(crate) const PROFILE_VERSION: u32 = 1;
 pub(crate) const ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v1"
+    "/schema-33/checkpoint-v2"
 );
 
 const FORMAT_IDENT_INITEX: &str = " (INITEX)";
@@ -222,6 +222,7 @@ pub(crate) struct HostIdentity {
     pub xprn: Vec<bool>,
     pub source_date_epoch: Option<i64>,
     pub force_source_date: bool,
+    pub log_openout_enabled: bool,
     pub shell_escape_status: i32,
 }
 
@@ -911,6 +912,7 @@ fn host_identity(vm: &Vm) -> HostIdentity {
         xprn: vm.host.xprn.to_vec(),
         source_date_epoch: vm.host.source_date_epoch(),
         force_source_date: Host::force_source_date(),
+        log_openout_enabled: crate::io::log_openout_enabled(),
         shell_escape_status: vm.shell_escape.status(),
     }
 }
@@ -990,12 +992,37 @@ pub(crate) fn capture(
     Ok((capsule, boundary))
 }
 
+// V2 framing detects accidental corruption before bincode interprets any saved
+// state. This is an integrity check, not authentication or a signature.
+const FRAME_MAGIC: &[u8; 8] = b"LRSCKFR2";
+const FRAME_HEADER_LEN: usize = 8 + 8 + 32;
+
 pub(crate) fn encode(capsule: &CheckpointCapsule) -> Result<Vec<u8>, CheckpointError> {
-    bincode::serialize(capsule).map_err(|error| CheckpointError::Serialize(error.to_string()))
+    let payload = bincode::serialize(capsule)
+        .map_err(|error| CheckpointError::Serialize(error.to_string()))?;
+    let mut bytes = Vec::with_capacity(FRAME_HEADER_LEN + payload.len());
+    bytes.extend_from_slice(FRAME_MAGIC);
+    bytes.extend_from_slice(&(payload.len() as u64).to_le_bytes());
+    bytes.extend_from_slice(&sha256(&payload));
+    bytes.extend_from_slice(&payload);
+    Ok(bytes)
 }
 
 pub(crate) fn decode(bytes: &[u8]) -> Result<CheckpointCapsule, CheckpointError> {
-    bincode::deserialize(bytes).map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
+    if bytes.len() < FRAME_HEADER_LEN || &bytes[..8] != FRAME_MAGIC {
+        return Err(CheckpointError::InvalidCapsule(
+            "invalid V2 capsule framing".to_string(),
+        ));
+    }
+    let len = u64::from_le_bytes(bytes[8..16].try_into().expect("fixed frame length"));
+    let payload = &bytes[FRAME_HEADER_LEN..];
+    if len != payload.len() as u64 || bytes[16..48] != sha256(payload) {
+        return Err(CheckpointError::InvalidCapsule(
+            "capsule integrity check failed".to_string(),
+        ));
+    }
+    bincode::deserialize(payload)
+        .map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
 }
 
 pub(crate) fn write_capsule(
@@ -1107,6 +1134,11 @@ fn validate_environment(
     if Host::force_source_date() != host.force_source_date {
         return Err(CheckpointError::EnvironmentMismatch {
             detail: "FORCE_SOURCE_DATE differs from capture".to_string(),
+        });
+    }
+    if crate::io::log_openout_enabled() != host.log_openout_enabled {
+        return Err(CheckpointError::EnvironmentMismatch {
+            detail: "LRS_LOG_OPENOUT effective policy differs from capture".to_string(),
         });
     }
     if vm.shell_escape.status() != host.shell_escape_status {

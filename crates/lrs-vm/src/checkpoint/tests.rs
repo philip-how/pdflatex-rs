@@ -67,6 +67,16 @@ fn make_job_dir(root: &Path, name: &str) -> PathBuf {
 }
 
 fn run_helper(role: &str, dir: &Path, source: &Path, capsule: Option<&Path>) -> Output {
+    run_helper_with_log_policy(role, dir, source, capsule, None)
+}
+
+fn run_helper_with_log_policy(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    capsule: Option<&Path>,
+    policy: Option<&str>,
+) -> Output {
     let exe = std::env::current_exe().expect("current test executable");
     let mut command = Command::new(exe);
     command
@@ -79,9 +89,13 @@ fn run_helper(role: &str, dir: &Path, source: &Path, capsule: Option<&Path>) -> 
         .env("LRS_CHECKPOINT_SOURCE", source)
         .env_remove("SOURCE_DATE_EPOCH")
         .env_remove("FORCE_SOURCE_DATE")
-        .env_remove("LRS_MAX_PRINT_LINE");
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
     if let Some(capsule) = capsule {
         command.env("LRS_CHECKPOINT_CAPSULE", capsule);
+    }
+    if let Some(policy) = policy {
+        command.env("LRS_LOG_OPENOUT", policy);
     }
     command.output().expect("spawn checkpoint helper")
 }
@@ -345,7 +359,7 @@ fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
     let captured_log = read(&capture_dir.join("spike.log"));
     let good = decode(&read(&capsule_path)).expect("decode captured capsule");
 
-    let cases: [(&str, Box<dyn Fn(&mut CheckpointCapsule)>, &str); 5] = [
+    let cases: [(&str, Box<dyn Fn(&mut CheckpointCapsule)>, &str); 6] = [
         (
             "wrong-engine",
             Box::new(|capsule| capsule.engine = "other-engine/schema-33".to_string()),
@@ -372,6 +386,11 @@ fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
                 dependency.sha256[0] ^= 0xff;
             }),
             "DependencyMismatch",
+        ),
+        (
+            "changed-log-policy",
+            Box::new(|capsule| capsule.host.log_openout_enabled = false),
+            "EnvironmentMismatch",
         ),
         (
             "changed-log-prefix",
@@ -406,6 +425,47 @@ fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
             "{name} changed the committed log"
         );
     }
+
+    for policy in ["0", "false"] {
+        let resume = run_helper_with_log_policy(
+            "resume",
+            &capture_dir,
+            &source,
+            Some(&capsule_path),
+            Some(policy),
+        );
+        assert_eq!(
+            resume.status.code(),
+            Some(40),
+            "changed launch policy accepted"
+        );
+        assert!(stderr(&resume).contains("LRS_LOG_OPENOUT"));
+        assert_artifacts_absent(&capture_dir, "spike");
+        assert_eq!(read(&capture_dir.join("spike.log")), captured_log);
+    }
+
+    // Flip a register byte that remains valid bincode: framing must catch it
+    // before restore, log append or any future output creation.
+    let mut bytes = encode(&good).expect("encode good capsule");
+    let register = 4242_i32.to_le_bytes();
+    let index = bytes[FRAME_HEADER_LEN..]
+        .windows(register.len())
+        .position(|window| window == register)
+        .expect("saved register bytes")
+        + FRAME_HEADER_LEN;
+    bytes[index] ^= 1;
+    assert!(bincode::deserialize::<CheckpointCapsule>(&bytes[FRAME_HEADER_LEN..]).is_ok());
+    let corrupt = capture_dir.join("one-bit.cap");
+    fs::write(&corrupt, bytes).expect("write corrupt capsule");
+    let resume = run_helper("resume", &capture_dir, &source, Some(&corrupt));
+    assert_eq!(
+        resume.status.code(),
+        Some(40),
+        "decodable corruption accepted"
+    );
+    assert!(stderr(&resume).contains("integrity check failed"));
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(read(&capture_dir.join("spike.log")), captured_log);
 
     let truncated = capture_dir.join("truncated.cap");
     let mut bytes = encode(&good).expect("encode good capsule");

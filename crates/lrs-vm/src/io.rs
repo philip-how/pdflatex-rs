@@ -444,7 +444,7 @@ impl FileName {
     }
 }
 
-fn log_openout_enabled() -> bool {
+pub(crate) fn log_openout_enabled() -> bool {
     // `texmf.cnf`'s log_openout defaults to true in TeX Live.  The trace
     // oracle runs with that default; allow it to be turned off explicitly.
     std::env::var("LRS_LOG_OPENOUT")
