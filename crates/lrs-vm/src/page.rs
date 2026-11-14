@@ -1161,7 +1161,7 @@ impl Vm {
         }
         let (loc, len, index) = {
             let input = self.cur_input();
-            (input.loc, input.list.len(), input.index)
+            (input.loc, input.token_list_len(), input.index)
         };
         if loc < len || (index != OUTPUT_TEXT && index != crate::token::BACKED_UP) {
             self.print_err("Unbalanced output routine");
@@ -1173,7 +1173,7 @@ impl Vm {
             loop {
                 let (loc, len) = {
                     let input = self.cur_input();
-                    (input.loc, input.list.len())
+                    (input.loc, input.token_list_len())
                 };
                 if loc >= len {
                     break;

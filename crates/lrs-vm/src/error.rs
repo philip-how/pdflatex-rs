@@ -269,7 +269,7 @@ impl Vm {
         if !(current
             || level.state != LexState::TokenList
             || level.index != BACKED_UP
-            || level.loc < level.list.len())
+            || level.loc < level.token_list_len())
         {
             return false;
         }
@@ -319,7 +319,7 @@ impl Vm {
             PARAMETER => self.print_nl("<argument> "),
             U_TEMPLATE | V_TEMPLATE => self.print_nl("<template> "),
             BACKED_UP => {
-                if level.loc >= level.list.len() {
+                if level.loc >= level.token_list_len() {
                     self.print_nl("<recently read> ");
                 } else {
                     self.print_nl("<to be read again> ");
@@ -379,7 +379,11 @@ impl Vm {
 
     fn pseudoprint_token_list(&mut self, level: &InputState) {
         let _l = self.begin_pseudoprint();
-        self.show_token_list(level.list.as_slice(), 0, Some(level.loc), 100_000);
+        if let Some(token) = level.backed_up_token {
+            self.show_token_list(std::slice::from_ref(&token), 0, Some(level.loc), 100_000);
+        } else {
+            self.show_token_list(level.list.as_slice(), 0, Some(level.loc), 100_000);
+        }
     }
 
     // §313: print two lines using the pseudoprinted information.

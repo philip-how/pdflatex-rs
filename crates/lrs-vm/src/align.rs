@@ -520,7 +520,7 @@ impl Vm {
             if level.index == V_TEMPLATE {
                 return level.state == LexState::TokenList;
             }
-            if !(level.state == LexState::TokenList && level.loc >= level.list.len()) {
+            if !(level.state == LexState::TokenList && level.loc >= level.token_list_len()) {
                 return false;
             }
         }
