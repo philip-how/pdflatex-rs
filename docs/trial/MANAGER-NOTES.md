@@ -20,6 +20,28 @@ Trial may proceed beyond this checkpoint with explicit limitations; next
 independent work is PLAN speed/checkpoint readiness, grounded in current
 reviewed engine554/0/25 and schema33, without repeating full108.
 
+## Storage maintenance (user-authorized, 2026-11-14)
+
+User reported nearly full storage and explicitly asked to clear old/unnecessary
+stuff. Root had8.4GiB free, /tmp tmpfs100% full. Removed ONLY190 >=2h-old
+inactive target/{debug,release}/incremental directories under latex-rs
+worktrees and latex-rs-build-tmp; about62.17GiB regenerable compiler cache.
+Active t3-431161b2-573b2cf0938416d3 checkout/targets entirely excluded. No
+source/worktree/history/deps/library/testbinary/release/format/evidence deletion.
+Relocated /tmp/opencode,/tmp/m1rev,/tmp/review-m38-rereview into
+/home/philip/.cache/latex-rs-tmp-archive-2026-11-14/; kept SAME original paths
+as symlinks. Verified every copied regular file SHA256/size/mode/mtime and
+symlink target before removing old copies, plus source unchanged duringcopy.
+No process cwd/executable/open-file under these retired trees at preflight.
+Maintenance manifests: /home/philip/.cache/latex-rs-storage-maintenance-2026-11-14/
+(incremental-candidates/removed.json, relocations and per-tree manifestJSON).
+Final root68GiB free; /tmp2.1GiB free,37%used. Active engineer notified to
+exclude maintenance-overlap benchmark samples and resume afterward.
+Continue TMPDIR=/var/tmp. New build targets should normally use
+CARGO_INCREMENTAL=0; avoid redundant full targets/profile builds. Keep
+retained executable/test/library artifacts and evidence. Old incremental
+caches rebuild if needed; their deletion does not invalidate existing binaries.
+
 ## Pricing boundary and active work
 
 COMPLETED speed baseline (launched 2026-11-14T01:55Z):
