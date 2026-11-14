@@ -3,7 +3,7 @@
 Status: **research spike only — no production checkpoint feature, no CLI
 surface, no format/schema/golden change, no incremental-edit support claim.**
 
-- Work window: 2026-11-14T03:55Z–2026-11-14T04:2xZ Saturday (paid window).
+- Work window: 2026-11-14T03:55Z–2026-11-14T04:13Z Saturday (paid window).
 - Base: `667c695` (`engine 85b210d` content; released binaries/formats untouched).
 - Engine under test: current release `6381f0ccf08ae070d9146f3005e737226867278bf334a7a4b4b12e9542ebed95`
   and source tree at the base commit; both earlier reviewed performance
