@@ -2495,3 +2495,24 @@ weakeningolderprofileguards. Mustprove independentfreshVmHost memoir
 continuation AND unreadsuffixedit exactcleanpass2 and meaningfulnegative
 cases; State roundtrip alone insufficient. No aftershipout/PDFtransaction/
 publicAPI/arbitraryHmode scope. OnecoherentHIGHreviewafteractualdelta.
+
+One DeepSeek separateprivateopenparagraph profileimplementation from42c77632:
+node:delegated-task:command%3Amcp%3A2e659130-81c0-41c0-9bd1-094a0a04fdc9%3Adelegate-task%3A2358de57-a74f-4a0d-82f5-c4006dda8415
+Newfamily(e.g.V9) positiveHMODE/onesavedemptyVMODEparent/pendingparagraph,
+empty-topskip-page/pre-firstshipout, closedreturnedmain/no groups/math/input
+frames; perlevelsemanticcontext captured/checked, firstslice refuseany
+nonzero clang orSomedelim. Explicit pendingPDFwhatsit/image/import/runtime
+refusals. ReuseV8r2mainauxinput/output/rawphaseownership andV7localformatprep;
+olderprofileguards/layouts/schema33/ordinaryCLI unchanged. Independentfresh
+VmHost memoir nativepass1/pass2capture->resume AND unreadsuffix textappended
+tostillopenfirstparagraph beforeimplicitpar mustmatchcleaneditedpass2exact.
+No additionalpar/shortening/package/sourcechanges toforceV8. Actualruntime
+missingstateblocker preservedifprooffails. Meaningfulnegative/retry/rollback
+controls andonefinalnative+focused actualcounts; no timing108/reference/
+formatbuild. OnecoherentSolHIGH afteractualdelta, no selfGO.
+Budget55–75min/cap90/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T18:27:39Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verifiedbeforelaunch. Disk25GiB
+free, oneownincremental0target/jobs1/var/tmp, no cleanup/retainedoverwrites.
+No otheractiveengineer/review/polling; completionwakes. Current573/0/58/
+schema33, no openparagraph/freshrestart supportclaim untilproof/review.
