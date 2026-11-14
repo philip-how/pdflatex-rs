@@ -1,0 +1,18 @@
+REFUSAL-OK: ContinuationLookup with log/aux rollback
+REFUSAL-OK: TrackingDisabled resume
+REFUSAL-OK: TrackingDisabled capture
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: prefix cursor does not match
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: EnvironmentMismatch
+REFUSAL-OK: LogMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: UnsupportedVersion
+REFUSAL-OK: IncompatibleEngine
+REFUSAL-OK: RawFile
+loaded-edit V7 capsule: prefix=325 B next_line=11 lines=18 source=678 B

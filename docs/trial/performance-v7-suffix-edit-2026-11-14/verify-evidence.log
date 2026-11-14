@@ -1,0 +1,93 @@
+PASS test binary sha256 matches the measured executable
+PASS genuine format sha256 matches the reused immutable format
+PASS predeclared 2 warmups and 7 timed repetitions
+PASS six warmup records retained
+PASS no warmup discarded
+PASS tiny: predeclared loop count
+PASS tiny: source prefix length
+PASS tiny: retained original.log hash
+PASS tiny: retained original.aux hash
+PASS tiny: retained edited.log hash
+PASS tiny: retained edited.aux hash
+PASS tiny: retained resume.log hash
+PASS tiny: retained resume.aux hash
+PASS tiny: acceptance resume==edited
+PASS tiny: acceptance original differs
+PASS tiny: acceptance one page
+PASS tiny: acceptance zero error lines
+PASS tiny: seven timed samples
+PASS tiny: every sample uses the predeclared count
+PASS tiny: no timed sample discarded
+PASS tiny: all timed exits zero
+PASS tiny: capture reached boundary
+PASS tiny: every resume reported success
+PASS tiny: every sample prefix/output accepted
+PASS tiny: capture never wrote PDF
+PASS tiny: every timed output one page
+PASS tiny: every timed log has zero error lines
+PASS tiny: captured log prefix size constant
+PASS tiny: captured aux prefix size constant
+PASS tiny: every resume hash equals the accepted artifact
+PASS tiny: raw ratio lists retain all seven pairs
+PASS tiny: reported medians recompute
+PASS tiny: ratio-of-medians and median paired ratio recompute
+PASS tiny: no break-even when resume is not faster
+PASS prefix-100k: predeclared loop count
+PASS prefix-100k: source prefix length
+PASS prefix-100k: retained original.log hash
+PASS prefix-100k: retained original.aux hash
+PASS prefix-100k: retained edited.log hash
+PASS prefix-100k: retained edited.aux hash
+PASS prefix-100k: retained resume.log hash
+PASS prefix-100k: retained resume.aux hash
+PASS prefix-100k: acceptance resume==edited
+PASS prefix-100k: acceptance original differs
+PASS prefix-100k: acceptance one page
+PASS prefix-100k: acceptance zero error lines
+PASS prefix-100k: seven timed samples
+PASS prefix-100k: every sample uses the predeclared count
+PASS prefix-100k: no timed sample discarded
+PASS prefix-100k: all timed exits zero
+PASS prefix-100k: capture reached boundary
+PASS prefix-100k: every resume reported success
+PASS prefix-100k: every sample prefix/output accepted
+PASS prefix-100k: capture never wrote PDF
+PASS prefix-100k: every timed output one page
+PASS prefix-100k: every timed log has zero error lines
+PASS prefix-100k: captured log prefix size constant
+PASS prefix-100k: captured aux prefix size constant
+PASS prefix-100k: every resume hash equals the accepted artifact
+PASS prefix-100k: raw ratio lists retain all seven pairs
+PASS prefix-100k: reported medians recompute
+PASS prefix-100k: ratio-of-medians and median paired ratio recompute
+PASS prefix-100k: break-even formula recomputes
+PASS prefix-1m: predeclared loop count
+PASS prefix-1m: source prefix length
+PASS prefix-1m: retained original.log hash
+PASS prefix-1m: retained original.aux hash
+PASS prefix-1m: retained edited.log hash
+PASS prefix-1m: retained edited.aux hash
+PASS prefix-1m: retained resume.log hash
+PASS prefix-1m: retained resume.aux hash
+PASS prefix-1m: acceptance resume==edited
+PASS prefix-1m: acceptance original differs
+PASS prefix-1m: acceptance one page
+PASS prefix-1m: acceptance zero error lines
+PASS prefix-1m: seven timed samples
+PASS prefix-1m: every sample uses the predeclared count
+PASS prefix-1m: no timed sample discarded
+PASS prefix-1m: all timed exits zero
+PASS prefix-1m: capture reached boundary
+PASS prefix-1m: every resume reported success
+PASS prefix-1m: every sample prefix/output accepted
+PASS prefix-1m: capture never wrote PDF
+PASS prefix-1m: every timed output one page
+PASS prefix-1m: every timed log has zero error lines
+PASS prefix-1m: captured log prefix size constant
+PASS prefix-1m: captured aux prefix size constant
+PASS prefix-1m: every resume hash equals the accepted artifact
+PASS prefix-1m: raw ratio lists retain all seven pairs
+PASS prefix-1m: reported medians recompute
+PASS prefix-1m: ratio-of-medians and median paired ratio recompute
+PASS prefix-1m: break-even formula recomputes
+PASS all committed measurement consistency checks

@@ -1,0 +1,30 @@
+
+running 1 test
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... loaded-format LaTeX suffix-edit fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+original_source_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/home/philip/.cache/latex-rs-v7-suffix-2026-11-14/focused-v7/loaded-edit-green/capture/loaded-edit.cap bytes=8108548 sha256=dd90c97337a96e56db37464aff5aa457e10c2b7784ea6e2ce9e96527e08c58e0
+prefix_bytes=325 next_line=11 line_count=18 prefix_sha256=b74f41140c79d648592b4e372d28deba02c429748ecb6f309f12904963782c5e
+original_source bytes=678 sha256=c67ce9cc118726f638847d21de56207bed14b706b0f896abe743637d10c8d9d0
+edited_source bytes=735 sha256=4857ff6169dc8aaa3f2194444d07b3e6b52e8b7be76e0403018e1741db982560
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=11 input_index=1 start=96 loc=97 limit=97 token_len=0 backed_up=false input_line=11 input_first=98 buffer_sha256=9956b354e065bbb32d9d73e8a5e4a34192b006bfc5d40d20ea9471fc418b3ad3 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2012 sha256=45acb86c228fed87f4ad3d6e2d15942eb0f6603cd3c612c4aa427e4e3d601f8e
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original_log bytes=3158 sha256=a3f16991229a1217c802a79adf71898fc7c671c2b46ef3defcdbcb91f8e3dbbf
+original_pdf bytes=28698 sha256=c050036cb7ee7a4e4903aa5c6fbad79e5bbdd0134372891c7cf2167da705e233
+original_aux bytes=100 sha256=64882d7f769dcdf27d55ad8d68323ee68a70ab4eb49c9b5ae96c293aac6430d0
+edited_log bytes=3126 sha256=96e0b3059f24e1ecabab9c5b63483a7071878a81a457886a572a34d909dfdb58
+edited_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+edited_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+resumed_log bytes=3126 sha256=96e0b3059f24e1ecabab9c5b63483a7071878a81a457886a572a34d909dfdb58
+resumed_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+resumed_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+warning_lines original=12--15 edited=13--16
+evidence_root=/home/philip/.cache/latex-rs-v7-suffix-2026-11-14/focused-v7/loaded-edit-green
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.57s
+

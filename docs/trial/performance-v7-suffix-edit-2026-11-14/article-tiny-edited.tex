@@ -1,0 +1,21 @@
+\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount; \textbf{bold text} loads the bold face before capture.
+
+\newcount\prefixcount
+\prefixcount=0
+\loop\ifnum\prefixcount<0 \advance\prefixcount by 1 \repeat
+\typeout{PREFIX-MARKER-ONCE}
+\everyjob{\typeout{REPLAYED-EVERYJOB}}
+\catcode`\|=13 \let|=\relax
+|
+\typeout{INSERTED-EDITED-LINE}
+Second paragraph with EDITED text writes a label\label{sec:edited} and references \ref{sec:edited}.
+\typeout{AFTER-CHECKPOINT-EDITED: \savedmacro/\the\savedcount/\thepage}
+\typeout{PREFIX-COUNT=\the\prefixcount}
+\noindent AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+
+\end{document}
