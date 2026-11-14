@@ -34,11 +34,13 @@ pub(crate) const PROFILE_NAME: &str = "inittex-stable-vmode-prefirstshipout";
 pub(crate) const PROFILE_VERSION: u32 = 1;
 /// Bound into every capsule.  This is an explicit engine/envelope identity,
 /// not a claim that a static string covers arbitrary source revisions; any
-/// change to the profile or state contract must bump the version.
+/// change to the profile or state contract must bump the version.  The
+/// `-r1` suffix marks the closed continuation-lookup contract (recorded
+/// absences and resolver enforcement) added on top of envelope V2.
 pub(crate) const ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v2"
+    "/schema-33/checkpoint-v2-r1"
 );
 
 const FORMAT_IDENT_INITEX: &str = " (INITEX)";
