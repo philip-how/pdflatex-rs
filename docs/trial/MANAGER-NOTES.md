@@ -1898,3 +1898,30 @@ Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. Oneowntarget
 incremental0/jobs1/TMPDIRvar/tmp, disk50GiBfree/retainedartifactsimmutable.
 One coherentSolHIGH after actualdelta; no otherengineer/review orpolling.
 Currentmergede3b442f/full573/0/45/schema33 until reviewedoptimizationmerge.
+
+## Opt-in tracking candidate complete; HIGH pending
+
+3e7bf4da COMPLETE featureorigin/t3/opt-in-checkpoint-tracking exact
+083e577cfe5186d500e5cd47d0f09f675a3a1ebc GitHubverified; all14manifesthashes
+checked. Report performance-loaded-checkpoint-optin-2026-11-14/REPORT.md.
+Constructor-selectedDisableddefault/Enabledprivatefactory, no lateenablesetter.
+Ordinaryformat skipscanonicalSHA and utilities skipreceiptconstruction before
+expensivework. Loadedcapture/resume TrackingDisabled beforehistory/output.
+loaded_format_loaded separatesunrepresentablenonUTFidentity fromneverloaded.
+Successfulload resetledger/preservepolicy; handlerrebuild movedpreStatecommit
+sofailedloadleavesoldstate. ClaimedV2V3V6layouts/format33 unchanged; UNMERGED.
+Suppliedfinalnative573/0/47 (two newoptinignored), loadedfocused21/0 plus
+ordinarytracked1/0. Untimed6PDF/auxunion/fontsCMap/strictoracle/status pass.
+PairedcurrentV6c641df56vsnewbd33e191: startup54.170→47.701ms paired.880,
+hello-6.273ms/long-8.116/gx-8.736/rawutils-21.232(.789), real.991/.983.
+csnameanomalypersists(primary.969, replica medians1.095 paired.985), nofixedclaim.
+
+One NEW coherentSolHIGH optimization/mode+evidence review:
+node:delegated-task:command%3Amcp%3A14deeb3a-8aff-4889-8c20-47c474a79482%3Adelegate-task%3Ae84b3804-b98f-4297-8062-51634d35adb8
+Exact083e577 against61a2ba8; failclosedcompletetrackinglifetime, ordinaryskipwork/
+semantics, load_formatfailure/resetpublication, freshcheckpointoldcontrols,
+samplemath/hash/verifiertruth. Focusedindependent only/no fullsuite108/format/
+timingrepeat. Budget25–40min/cap50,HARDSTOPMonday00:55inbrief. ActualUTC12:29:51Z
+Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No activepaid
+DeepSeekengineer/otherreview; completionwakes/no polling. Currentmerged
+e3b442f/full573/0/45/schema33 until reviewedcandidate integration.
