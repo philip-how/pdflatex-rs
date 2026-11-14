@@ -1,0 +1,208 @@
+{
+  "meta": {
+    "started_utc": "2026-11-14T13:39:14Z",
+    "source_sha": "e23b4dc34a2035ab1582f3ee8b10f9952da76734",
+    "test_binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+    "test_binary_sha256": "99f41e3e1c678056a1c945e50538952e5a2922fe62ed07bc303ff54254f4d395",
+    "test_binary_bytes": 6608648,
+    "test_name": "checkpoint::tests::loaded_checkpoint_process_helper",
+    "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "format_bytes": 11326570,
+    "fixtures": [
+      {
+        "name": "tiny",
+        "count": 0,
+        "original_sha256": "c2ee15b7ec601da5546af5b22bf65c31f21ba5aba3723accd8c1e02cc82dbfba",
+        "edited_sha256": "093a334a16ae083feff5e1f4481a75451cfcb674678a51f52b89b2b3a89c0496"
+      },
+      {
+        "name": "prefix-100k",
+        "count": 100000,
+        "original_sha256": "5aa4a71c15889733b9715f9914c072eec4ec87733bb325f7529b27c4d30c63b7",
+        "edited_sha256": "12b5944453a28086b727afb3092fc2a50625a9284fad293219cc3c9a9b619fd4"
+      },
+      {
+        "name": "prefix-1m",
+        "count": 1000000,
+        "original_sha256": "425dfc8f03155030f4ad2631002419f93f293ba741b6138b3363506926c77f26",
+        "edited_sha256": "81460d212b6c19b475a98f52e75dacaa0f7c8152b9089e96bd6eba3dd3927d23"
+      }
+    ],
+    "source_date_epoch": "1763000000",
+    "cpu_affinity": 3,
+    "reps": 7,
+    "warmups": 2,
+    "environment": {
+      "SOURCE_DATE_EPOCH": "1763000000",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TMPDIR": "/var/tmp"
+    },
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "kernel": "6.17.0-41-generic",
+    "disk_free_bytes": 45142843392,
+    "note": "caption+resume includes fresh OS process, format load, capsule decode/validate/restore and output; full is ordinary untracked native.  Synthetic prefix loops are not general package/editor performance evidence."
+  },
+  "fixtures": {
+    "tiny": {
+      "fixture": "tiny",
+      "count": 0,
+      "prefix_bytes": 422,
+      "prefix_sha256": "edde8d23c8ecd4c5a899536ef20682c2998c102ed72eac9492919ec55b0a396f",
+      "capsule_bytes": 8108431,
+      "capsule_sha256": "456f13cb653e3cd9616f8474b61904845383388af730655d190e0b486835111f",
+      "captured_log_prefix_bytes": 1979,
+      "captured_log_prefix_sha256": "ad1f09d3ee9ec2bdeaab418d083fcf709f398329dc2dd1862a7eb4aeda393dc8",
+      "captured_aux_prefix_bytes": 8,
+      "captured_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+      "original": {
+        "log_bytes": 3066,
+        "log_sha256": "8c9d54ac37d395b6ce41a6dcb5efa1c0290d6dac8ec8908a24d66ce1a485e593",
+        "pdf_bytes": 28660,
+        "pdf_sha256": "5f46ea19c2095e834af3fd17634e4c17c91397d2eccb76d2492296fdf48ce674",
+        "aux_bytes": 66,
+        "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "edited": {
+        "log_bytes": 3034,
+        "log_sha256": "55f38fa911629563e597e81ec9ec27c4d384f8dd76e193a6ba64c4aa9778fe56",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resume": {
+        "log_bytes": 3034,
+        "log_sha256": "55f38fa911629563e597e81ec9ec27c4d384f8dd76e193a6ba64c4aa9778fe56",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resumed_equals_edited": true,
+      "original_differs": true,
+      "warning_original": "15--19",
+      "warning_edited": "16--20"
+    },
+    "prefix-100k": {
+      "fixture": "prefix-100k",
+      "count": 100000,
+      "prefix_bytes": 427,
+      "prefix_sha256": "bbaf796997c708fa50cd0448b938aa66a704973e5611a8d575f04845c50b9914",
+      "capsule_bytes": 8108472,
+      "capsule_sha256": "3165604f66b7800e8e9d4dcf4170b6b3d232718a93474e4f1259b0a8014fdb71",
+      "captured_log_prefix_bytes": 1979,
+      "captured_log_prefix_sha256": "ad1f09d3ee9ec2bdeaab418d083fcf709f398329dc2dd1862a7eb4aeda393dc8",
+      "captured_aux_prefix_bytes": 8,
+      "captured_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+      "original": {
+        "log_bytes": 3071,
+        "log_sha256": "69b1e31d95f505de332a97b2653396eeb9ec72652a6c8da85b95e727aa803840",
+        "pdf_bytes": 28660,
+        "pdf_sha256": "5f46ea19c2095e834af3fd17634e4c17c91397d2eccb76d2492296fdf48ce674",
+        "aux_bytes": 66,
+        "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "edited": {
+        "log_bytes": 3039,
+        "log_sha256": "2937e67c1778d04ff4d55cc139cfbca46c78885200868c4acc759b00fe797b03",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resume": {
+        "log_bytes": 3039,
+        "log_sha256": "2937e67c1778d04ff4d55cc139cfbca46c78885200868c4acc759b00fe797b03",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resumed_equals_edited": true,
+      "original_differs": true,
+      "warning_original": "15--19",
+      "warning_edited": "16--20"
+    },
+    "prefix-1m": {
+      "fixture": "prefix-1m",
+      "count": 1000000,
+      "prefix_bytes": 428,
+      "prefix_sha256": "52691e11051e488baddcdd4b485e017143dde08fd5261df099da1de9eae180c3",
+      "capsule_bytes": 8108465,
+      "capsule_sha256": "8cf4c05aaeaae99b0c94221aba13990716a07f1079fa4132ffd8a24f10b0d59e",
+      "captured_log_prefix_bytes": 1979,
+      "captured_log_prefix_sha256": "ad1f09d3ee9ec2bdeaab418d083fcf709f398329dc2dd1862a7eb4aeda393dc8",
+      "captured_aux_prefix_bytes": 8,
+      "captured_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+      "original": {
+        "log_bytes": 3072,
+        "log_sha256": "70f261e3b89f8c571dc4570d83ed78e4b5957fe86b8e60ad7e9d8daee38e8382",
+        "pdf_bytes": 28660,
+        "pdf_sha256": "5f46ea19c2095e834af3fd17634e4c17c91397d2eccb76d2492296fdf48ce674",
+        "aux_bytes": 66,
+        "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "edited": {
+        "log_bytes": 3040,
+        "log_sha256": "78e3168edf39a12d2d90375fe73cc6d421066c847d5ac5e8988caccb112627f1",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resume": {
+        "log_bytes": 3040,
+        "log_sha256": "78e3168edf39a12d2d90375fe73cc6d421066c847d5ac5e8988caccb112627f1",
+        "pdf_bytes": 29380,
+        "pdf_sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87",
+        "aux_bytes": 67,
+        "aux_sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f",
+        "pdf_exists": true,
+        "aux_exists": true,
+        "error_lines": 0,
+        "pages": 1
+      },
+      "resumed_equals_edited": true,
+      "original_differs": true,
+      "warning_original": "15--19",
+      "warning_edited": "16--20"
+    }
+  },
+  "started_utc": "2026-11-14T13:39:14Z"
+}
