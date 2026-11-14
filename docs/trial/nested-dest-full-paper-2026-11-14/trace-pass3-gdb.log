@@ -1,0 +1,223 @@
+Breakpoint 1 at 0xbc8bb: file pdftex0.c, line 23351.
+Breakpoint 2 at 0xbcb20: file pdftex0.c, line 23374.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt)
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/fontenc.sty) (./preprint.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/eso-pic/eso-pic.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)))
+(./fancyhdr.sty) (./natbib.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty)
+(./math_commands.tex
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty
+For additional information on amsmath, use the `?' option.
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/algorithms/algorithm.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/float/float.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/algorithms/algorithmic.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty))
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/wrapfig/wrapfig.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/needspace/needspace.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/placeins/placeins.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/adjustbox/adjustbox.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/xkeyval/xkeyval.tex
+(/home/philip/.TinyTeX/texmf-dist/tex/generic/xkeyval/xkvutils.tex)))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/adjustbox/adjcalc.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/adjustbox/trimclip.sty
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/collectbox/collectbox.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/adjustbox/tc-pdftex.def))
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/ifoddpage/ifoddpage.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/varwidth/varwidth.sty)
+==> First Aid for varwidth.sty applied!
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/rotating.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/multirow/multirow.sty)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty)
+(./sections/tables/status.tex) (./sections/tables/solved-numbers.tex)
+(./sections/tables/chance-numbers.tex) (./notes/authors.tex)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/t1ptm.fd)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+(./main.aux)
+(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+
+Package epstopdf Warning: Shell escape feature is not enabled.
+
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))
+(./main.out) (./main.out)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/t1pcr.fd)
+(./sections/00-abstract.tex) (./sections/01-introduction.tex [1{/home/philip/.T
+inyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{/home/philip/.TinyTeX/texm
+f-dist/fonts/enc/dvips/base/8r.enc}]) (./sections/03-benchmark.tex [2]
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd)
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) [3 <./figures/pro
+tocol.pdf>] [4 <./figures/modes.pdf>]) (./sections/04-baselines.tex
+(./sections/tables/tests.tex) [5]
+Underfull \vbox (badness 10000) has occurred while \output is active [6 <./figu
+res/tests.pdf>]) (./sections/05-results.tex [7] [8 <./figures/notes-weights.pdf
+>]) (./sections/02-related-work.tex
+Underfull \vbox (badness 1242) has occurred while \output is active [9 <./figur
+es/plane-luna.pdf>]) (./sections/06-discussion.tex
+Underfull \vbox (badness 7291) has occurred while \output is active [10])
+(./sections/07-ai-use.tex) (./sections/08-ethics.tex
+Underfull \vbox (badness 10000) has occurred while \output is active [11])
+(./sections/09-reproducibility.tex) (./notes/acknowledgments.tex) (./main.bbl
+Underfull \vbox (badness 1275) has occurred while \output is active [12]
+Underfull \hbox (badness 10000) in paragraph at lines 94--101
+[]\T1/ptm/m/n/10 Artificial Anal-y-sis.  GPT-6 Luna (high) vs GLM-5.3-Flash: mo
+del com-par-
+
+Underfull \hbox (badness 10000) in paragraph at lines 94--101
+\T1/ptm/m/n/10 i-son.  []$\T1/pcr/m/n/10 https : / / artificialanalysis . ai / 
+models / comparisons /
+[13] [14] [15] [16]
+Underfull \hbox (badness 7151) in paragraph at lines 575--581
+[]\T1/ptm/m/n/10 Tristan Tomilin, Meng Fang, Yudi Zhang, and Mykola Pech-enizki
+y.  COOM: A
+
+Underfull \hbox (badness 3769) in paragraph at lines 575--581
+\T1/ptm/m/n/10 game bench-mark for con-tin-ual re-in-force-ment learn-ing.  In 
+\T1/ptm/m/it/10 Ad-vances in Neu-ral In-
+
+Underfull \hbox (badness 5274) in paragraph at lines 575--581
+\T1/ptm/m/it/10 for-ma-tion Pro-cess-ing Sys-tems 36 (NeurIPS) Datasets and Ben
+ch-marks Track\T1/ptm/m/n/10 , 2023.
+
+Underfull \hbox (badness 10000) in paragraph at lines 575--581
+\T1/ptm/m/n/10 URL []$\T1/pcr/m/n/10 https : / / proceedings . neurips . cc / p
+aper _ files / paper / 2023 /
+
+Underfull \hbox (badness 10000) in paragraph at lines 575--581
+\T1/pcr/m/n/10 hash / d61d9f4fe4357296cb658795fd7999f0-[]Abstract-[]Datasets _ 
+and _
+[17] [18]) (./sections/A4-benchmark-details.tex
+Underfull \hbox (badness 1721) in paragraph at lines 19--19
+[]|\T1/ptm/m/n/9 Taught by GLM-5.3
+
+LaTeX Warning: `!h' float specifier changed to `!ht'.
+
+[19] [20 <./figures/taskid.pdf>] [21]) (./sections/A1-schedules.tex
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd)
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+[22]) (./sections/A2-prompts.tex [23] (./sections/A2-generated.tex
+Underfull \hbox (badness 1810) in paragraph at lines 55--55
+[]\T1/ptm/m/n/10 Table 4: []Where the bench-mark's code keeps ev-ery other text
+ a learner is shown: the
+)) (./sections/A6-harness-details.tex [24] [25] [26])
+(./sections/A7-what-persists.tex
+Underfull \hbox (badness 8170) in paragraph at lines 17--17
+[]|\T1/ptm/m/n/9 program li-brary
+
+Underfull \hbox (badness 1478) in paragraph at lines 17--17
+[]|\T1/ptm/m/n/9 one Python pro-gram per task,
+
+Underfull \hbox (badness 1226) in paragraph at lines 17--17
+\T1/ptm/m/n/9 kept only if it re-pro-duces ev-
+
+Underfull \hbox (badness 1308) in paragraph at lines 20--20
+[]|\T1/ptm/m/n/9 a con-sol-i-dated mem-ory, skills,
+
+Underfull \hbox (badness 4266) in paragraph at lines 20--20
+[]|\T1/ptm/m/n/9 a sched-uled con-sol-i-da-tion
+[27]
+Underfull \vbox (badness 6078) has occurred while \output is active [28]
+Underfull \vbox (badness 2875) has occurred while \output is active [29])
+(./sections/A8-ablations.tex [30] [31] (./sections/tables/tests-notes.tex)
+(./sections/tables/tests-glm.tex)
+Underfull \vbox (badness 1024) has occurred while \output is active [32]
+(./sections/tables/ablations-arc1.tex)) (./sections/A3-related-work-table.tex)
+(./sections/A10-trained.tex
+Underfull \vbox (badness 10000) has occurred while \output is active [33]
+[34ZDEST name=table.8? p=27570 type=0 named=1 idref=4413174
+ZDESTRAW w=268435455 h=87283 d=268435455 raw4=87285
+ZDESTPOS x=22538971 y=58990479 curh=22538971 curv=58990479 parent=27577
+ZDESTPARENT w=0 d=0 h=0
+ZDESTENV margin=0 pageheight=52099153 matrix_used=1 top[a=0 b=1 c=-1 d=0 e=24216780 f=-16041654]
+ZRECTFINAL p=27570 left=31020823 top=-222833619 right=299543561 bottom=45601836
+] [35] (./sections/tables/solved-budget.tex)
+(./sections/tables/tests-absolute.tex) [36 <./figures/weight-updates.pdf>]
+(./sections/tables/tests-users.tex)
+Underfull \vbox (badness 10000) has occurred while \output is active [37 <./fig
+ures/weight-losses.pdf>] [38]) (./sections/A5-results.tex [39 <./figures/forget
+ting.pdf>] [40 <./figures/luna-cost.pdf>] (./sections/tables/tests-luna.tex))
+(./sections/A9-held-out.tex [41]
+Underfull \vbox (badness 6641) has occurred while \output is active [42]
+(./sections/tables/held-out.tex) [43]) (./sections/A11-tracks.tex [44] [45]
+
+LaTeX Warning: `h' float specifier changed to `ht'.
+
+[46] [47]) (./sections/A12-costs.tex [48 <./figures/tests-arc2.pdf>] [49 <./fig
+ures/tests-arc3.pdf>] (./sections/tables/inference-pricing.tex) [50 <./figures/
+inference-cost.pdf>] (./sections/tables/experiment-costs.tex)) [51] (./main.aux
+) )
+(see the transcript file for additional information)</home/philip/.TinyTeX/texm
+f-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb></home/philip/.TinyTeX/texmf-d
+ist/fonts/type1/public/amsfonts/cm/cmmi10.pfb></home/philip/.TinyTeX/texmf-dist
+/fonts/type1/public/amsfonts/cm/cmmi6.pfb></home/philip/.TinyTeX/texmf-dist/fon
+ts/type1/public/amsfonts/cm/cmmi7.pfb></home/philip/.TinyTeX/texmf-dist/fonts/t
+ype1/public/amsfonts/cm/cmmi9.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1
+/public/amsfonts/cm/cmr10.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/pub
+lic/amsfonts/cm/cmr6.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/a
+msfonts/cm/cmr7.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfon
+ts/cm/cmsy10.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/
+cm/cmsy5.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/c
+msy6.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7
+.pfb></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb
+></home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.p
+fb></home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/courier/ucrr8a.pfb></home/
+philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></home/philip/.Tiny
+TeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></home/philip/.TinyTeX/texmf-di
+st/fonts/type1/urw/times/utmri8a.pfb>
+Output written on main.pdf (51 pages, 1480610 bytes).
+SyncTeX written on main.synctex.gz.
+Transcript written on main.log.
+[Inferior 1 (process 838150) exited normally]

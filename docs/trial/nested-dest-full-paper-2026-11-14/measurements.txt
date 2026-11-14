@@ -1,0 +1,31 @@
+[34ZDEST name=table.8? p=27570 type=0 named=1 idref=4413174
+ZDESTRAW w=268435455 h=87283 d=268435455 raw4=87285
+ZDESTPOS x=22538971 y=58990479 curh=22538971 curv=58990479 parent=27577
+ZDESTPARENT w=0 d=0 h=0
+ZDESTENV margin=0 pageheight=52099153 matrix_used=1 top[a=0 b=1 c=-1 d=0 e=24216780 f=-16041654]
+ZRECTFINAL p=27570 left=31020823 top=-222833619 right=299543561 bottom=45601836
+ilip/.TinyTeX/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc}ZDEST name=table.1? p=2135 type=0 named=1 idref=4615133
+ZDESTRAW w=268435455 h=842 d=268435455 raw4=844
+ZDESTPOS x=36244998 y=44639296 curh=36244998 curv=44639296 parent=2142
+ZDESTPARENT w=0 d=0 h=0
+ZDESTENV margin=0 pageheight=52099153 matrix_used=1 top[a=0 b=1 c=-1 d=0 e=27949137 f=-12259819]
+ZRECTFINAL p=2135 left=20488438 top=-240321481 right=288924735 bottom=28113974
+# oracle/debug pass PDFs: pass1 38383894f01ed3890d0b0beb5e21c52dbecc9908a5ee544149cdc5dfa85370ce
+# pass2/3 (and traced pass3) db8cdaf87143f7dd6cbe70d5f61ca885226d9b49c222d9a2bc510f81895697a3
+# aux pass1 ccfc426594b8f65135f6c5e08a9037f8322941a56eb24899880767c4dfd0c0ef
+# aux pass2/3 272aeab930c63f1add316a89caaaf169e3f8c53faf77b13fb70b5b6c5daedc8b
+# serialization: X = left/65781.76 = 471.57180045045925 ; Y = (52099153-top)/65781.76 = 4179.468168683842
+# reduced: X = 20488438/65781.76 = 311.46077575303553 ; Y = (52099153-(-240321481))/65781.76 = 4445.314841074487
+# Priority-2 allocation probe attempt (preserved blocker): alloc-2135.gdb used `finish` inside
+# a conditional zgetnode breakpoint command list; GDB returned to znewwhatsit and the command
+# list did not resume/continue, so no ALLOC7/ALLOC2135 lines were produced and no memory was written.
+# Priority-2 working evidence: destination allocation raw words are already present at
+# znewwhatsit allocation (s=19,w=7), before scanner writes: p=353 268435455/356/268435455,
+# p=763 268435455/459/131072, p=1517 268435455/1520/268435455, p=1563 268435455/1566/268435455,
+# p=1996/1989/1982 0/0/0; explicit FITR p=1982 later 655360/1310720/327680.
+# word1 aliases free-list rlink (info(p+1)/link(p+1)); empty_flag=max_halfword=268435455;
+# get_node found: link(r):=null clears word0 only.
+# Perturbation (scratch copy only): extra \pdfdest probe.extra before the twin content.
+# unperturbed 2nd/3rd pass: table.1 do_dest p=577 raw 268435455/459/131072; alloc p=763 same;
+# perturbed 2nd pass: table.1 do_dest p=1000 raw 268435455/764/268435455; alloc p=761 same;
+# p1/p2 0/0/0, explicit FITR 655360/1310720/327680 unchanged; serialized table.1 311.462/4445.315.
