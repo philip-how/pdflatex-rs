@@ -2548,3 +2548,28 @@ ActualUTC2026-11-14T19:09:17Z Saturdayallowed; pause75b3d8e5 enabled/bound
 managerc5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verifiedbeforelaunch.
 No activepaidengineer/duplicate review/polling; completionwakes. Current
 merged573/0/58/schema33/corpus106passes+2limitations/font6unchanged.
+
+## V9 review completed HOLD; manager repairing actual-State PDF validation
+
+Actual UTC 2026-11-14T20:08Z, Saturday allowed. Original HIGH reviewer resumed
+after quota reset and completed; no replacement or duplicate review launched.
+Exact fc2b56bb is HOLD: restore checks fresh placeholder PDF State, then accepts
+nonempty persistent object State from a correctly re-encoded capsule. Reviewer
+reproduced accepted reserved Raw object and output change. Capture already
+refuses that live State. Report /var/tmp/review-v9-fc2b56bb/REVIEW.md.
+Independent 34 loaded +17 checkpoint controls passed; own actual after-capture
+suffix edit matches clean edited output in disclosed cmtt8-preloaded variant.
+P3: committed edited test captures already-edited source; fix actual ordering.
+Correct historical fixture sizes, capsule hash, runtime capsule requirement and
+shared-validator extraction description; preserve all old raw evidence.
+
+Manager making small coherent fix directly in completed engineer checkout
+t3-353dc698-68b4ca7e6c3bd8e8 on same feature branch, root stays unmerged. Shared
+State-only PDF object/image/counter/cache/import predicate at capture+restore,
+serialized forbidden-table preflight before restore can reopen image paths.
+Correctly reframed unchanged-report negative regressions, actual edit-after-
+capture test, one own incremental=0 target /var/tmp/v9-state-repair-target,
+red/green and one final native suite. Disk23GiB free; preserve original target,
+binaries, formats and evidence. Next boundary: push tested repair/evidence,
+then one NEW scoped HIGH recheck; no merge before GO. No performance/108/format
+build, no new support/waiver. Merged573/0/58 and schema33 unchanged.
