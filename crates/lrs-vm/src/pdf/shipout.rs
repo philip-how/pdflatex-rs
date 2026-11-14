@@ -665,27 +665,47 @@ impl Vm {
         while let Some(base) = self.font_expand.auto_expand_base(resource_font) {
             resource_font = base;
         }
-        let info = self.font(resource_font).clone();
-        let x_height = self.font_param(resource_font, 5).unwrap_or(0);
-        let face_result = self.pdf_font_cache.face(resource_font, &info);
+        // The map/face lookup still runs on every call, in source order, so a
+        // first use of a sharing size performs its own `fmlookup` and any
+        // warning/failure appears at the same glyph.  The owned `FontInfo`
+        // snapshot is only needed when this call creates the resource.
+        let existing = {
+            let info = &self.state.fonts[resource_font.0 as usize];
+            self.pdf_doc
+                .as_ref()
+                .expect("initialized")
+                .font_resource(&info.name)
+        };
+        let face_result = {
+            let info = &self.state.fonts[resource_font.0 as usize];
+            self.pdf_font_cache.face(resource_font, info)
+        };
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
             font: resource_font,
             name: e.0.clone(),
         })?;
-        let canonical = self
-            .pdf_doc
-            .as_ref()
-            .expect("initialized")
-            .canonical_font(&info.name)
-            .unwrap_or(resource_font.0);
-        let object = self.pdf_doc.as_mut().expect("initialized").use_font(
-            &mut self.state.pdf_objects,
-            canonical,
-            face.clone(),
-            info.clone(),
-            x_height,
-        );
+        let (canonical, object) = match existing {
+            Some(resource) => resource,
+            None => {
+                let info = self.font(resource_font).clone();
+                let x_height = self.font_param(resource_font, 5).unwrap_or(0);
+                let canonical = self
+                    .pdf_doc
+                    .as_ref()
+                    .expect("initialized")
+                    .canonical_font(&info.name)
+                    .unwrap_or(resource_font.0);
+                let object = self.pdf_doc.as_mut().expect("initialized").use_font(
+                    &mut self.state.pdf_objects,
+                    canonical,
+                    face,
+                    info,
+                    x_height,
+                );
+                (canonical, object)
+            }
+        };
         self.pdf_doc
             .as_mut()
             .expect("initialized")
