@@ -17,9 +17,9 @@
 //! lookups still refuse, and there is no public CLI/primitive/API.
 
 use super::loaded::{
-    check_fresh_loaded_vm, open_loaded_aux_append, restore_loaded_state, rollback_loaded_resume,
-    validate_aux, validate_raw_file_receipts, AuxStreamIdentity, FileIdentity,
-    LoadedBoundaryReport,
+    check_fresh_loaded_vm, check_fresh_prepared_resume_vm, open_loaded_aux_append,
+    restore_loaded_state, rollback_loaded_resume, validate_aux, validate_raw_file_receipts,
+    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport,
 };
 use super::*;
 use crate::eqtb::END_LINE_CHAR_CODE;
@@ -669,13 +669,47 @@ fn validate_restored_edit_history(
     Ok(())
 }
 
-/// Resume the V7 loaded-edit capsule in a fresh tracked VM.  The only source
-/// argument is the current on-disk file; no old-source copy or separate plan
-/// exists.
+/// Resume the V7 loaded-edit capsule in a fresh tracked VM whose format was
+/// already loaded by the ordinary full-decode route.  This remains the
+/// control/fallback entry.
 pub(crate) fn resume_loaded_edit_and_finish(
     vm: &mut Vm,
     capsule: LoadedEditCapsule,
     source_path: &Path,
+) -> Result<ResumeOutcome, CheckpointError> {
+    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ false)
+}
+
+/// Private V7 fresh-resume entry.  The VM has deliberately not called
+/// `load_format`; this path validates the capsule's exact canonical
+/// path/length/full-file SHA-256 and the format framing, rebuilds handlers
+/// through the ordinary registry, and never materialises the format `State`.
+/// The ordinary full-load control above still exists and is tested alongside.
+pub(crate) fn resume_loaded_edit_from_fresh_format(
+    vm: &mut Vm,
+    capsule: LoadedEditCapsule,
+    source_path: &Path,
+) -> Result<ResumeOutcome, CheckpointError> {
+    check_loaded_edit_header(&capsule)?;
+    if !vm.tracks_loaded_checkpoints() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    if vm.loaded_format_loaded || vm.loaded_format.is_some() {
+        return Err(CheckpointError::FormatMismatch {
+            detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
+        });
+    }
+    let etex = capsule.state.etex;
+    vm.load_format_resume_identity(&capsule.format, etex)
+        .map_err(|detail| CheckpointError::FormatMismatch { detail })?;
+    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ true)
+}
+
+fn resume_loaded_edit_body(
+    vm: &mut Vm,
+    capsule: LoadedEditCapsule,
+    source_path: &Path,
+    prepared: bool,
 ) -> Result<ResumeOutcome, CheckpointError> {
     check_loaded_edit_header(&capsule)?;
     let LoadedEditCapsule {
@@ -694,7 +728,11 @@ pub(crate) fn resume_loaded_edit_and_finish(
         state,
         ..
     } = capsule;
-    check_fresh_loaded_vm(vm, &format, state.interaction)?;
+    if prepared {
+        check_fresh_prepared_resume_vm(vm, &format)?;
+    } else {
+        check_fresh_loaded_vm(vm, &format, state.interaction)?;
+    }
     let out_dir = output_dir()?;
     if display_path(&out_dir) != captured_output_dir {
         return Err(CheckpointError::EnvironmentMismatch {
