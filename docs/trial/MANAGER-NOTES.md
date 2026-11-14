@@ -1441,3 +1441,30 @@ no fullsuite/108/formatbuild. ActualUTC06:15:29Z Saturdayallowed; futureMonday
 00:55 pause enabled/bound verified BEFORElaunch, HARDSTOPinbrief.
 No activeDeepSeekengineer. Awaitcompletion withoutpolling/duplicatereview.
 Current merged engine12c0253/full566/0/25/schema33; edit source remainsUNMERGED.
+
+## Edit-plan review HOLD repaired by manager; focused recheck pending
+
+HIGH56ed91f3 COMPLETE HOLD60a11e5; /var/tmp/review-edit-60a11e/REVIEW.md.
+Positive editedreuse and11focusedtests independently pass. R1 P2 plan wasn't
+associated with the actual capsule passed to resume: normalized-line equality
+could hide a different consumed raw prefix/TCX. R2 P2 malformedcursor control
+was masked by LogMismatch after positive completed outputs. Fresh review
+control confirmed actual cursor rejection; original evidence claim corrected.
+
+Manager fixed both on feature t3/test-edit-aware-prefix-reuse exact
+7b75001d06faca701664593afe84fb00b1891087, pushed GitHub. EditPlan fingerprints
+exact capsule encode; edited resume checks association BEFORErestore/output.
+New real two-capture samepath/consumedwhitespace test verifies normalized
+source equal but rawhash different; planA/capsuleB refuses specifically and
+preserves B's files. Cursor test now has fresh capture/noPDFaux and requires
+UnsupportedBoundary plus buffer-cursor reason, unchanged prefix/capsule.
+All12focusedcheckpointtests pass. No production change/fullsuite/corpus/format
+run. Separate repair evidence23manifestentries+manifest alltracked; original
+evidence preserved. Script updated12tests/separatedocs/crosscapsulearchive.
+
+One NEW focused SolHIGH R1/R2 recheck exact7b75001 (not broadduplicate):
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3Ad84da923-dc44-449b-97ba-f373c8ca724f
+Budget15–25min/cap35; actualUTC06:21:42Z Saturdayopen, Monday00:55pause
+enabled/bound/future verified before launch, HARDSTOPinbrief. No activeDeepSeek.
+Awaitcompletion withoutpolls. Current production12c0253/full566/0/25/schema33;
+editprototype stillUNMERGED and no publicediting capability claim.
