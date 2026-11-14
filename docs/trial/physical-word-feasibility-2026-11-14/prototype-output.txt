@@ -1,0 +1,8 @@
+prior payload (synthetic) = (?, 87283, 268435455)
+dest reuse p=103 raw w/h/d = (268435455, 87283, 268435455)
+width aliases rlink/empty_flag; height/depth are inherited payload
+control payload (synthetic) = (?, 459, 131072)
+control dest p=103 raw w/h/d = (268435455, 459, 131072)
+same typed Dest, h/d differ: 87283 vs 459
+ligature p=38 adjacent low word class=10 (glue type 10)
+OK: allocator/raw-word mechanics only; no engine integration shown.
