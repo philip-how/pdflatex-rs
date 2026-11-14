@@ -256,9 +256,11 @@ selected negative captures, full-suite and retained-format logs.
 Ignored `.log/.pdf/.aux` evidence is force-added so a fresh checkout verifies
 it. A `git archive HEAD` extraction of the evidence directory independently
 passed both `sha256sum -c MANIFEST.sha256` and `sha256sum -c HASHES.sha256`
-(96 files, all tracked). No retained unrelated target/binary/evidence was
-deleted or overwritten; the build used one own target under `/var/tmp` with
-`CARGO_INCREMENTAL=0`.
+(96 files, all tracked). `git diff --check` reports only intentional CRLF/
+trailing-space fixture bytes and TeX log whitespace in that evidence; the
+source, script and report diff check is clean. No retained unrelated
+target/binary/evidence was deleted or overwritten; the build used one own
+target under `/var/tmp` with `CARGO_INCREMENTAL=0`.
 
 Delivery: own feature branch `t3/edit-aware-checkpoint`, base
 `4c2ad662c16b34a0f797924a4c623c361e5a1a59`, source/test commit
