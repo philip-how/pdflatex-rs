@@ -719,6 +719,32 @@ fn check_open_paragraph_state(
 
 fn check_paragraph_payloads(state: &State) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
+    // Check the actual State at both capture and restore. A pristine fresh
+    // Vm only proves that the destination runtime is unused, not that the
+    // capsule's persistent PDF tables are within this profile.
+    if !state.pdf_objects.runtime_is_empty() {
+        failures.push(BoundaryViolation::Pdf(
+            "PDF object runtime is not empty".to_string(),
+        ));
+    }
+    if !state.pdf_images.is_empty()
+        || state.pdf_images.count() != 0
+        || state.pdf_images.last() != 0
+    {
+        failures.push(BoundaryViolation::Pdf(
+            "PDF image table or counters are not empty".to_string(),
+        ));
+    }
+    if !state.pdf_image_data.is_empty() {
+        failures.push(BoundaryViolation::Pdf(
+            "decoded PDF image bytes are not empty".to_string(),
+        ));
+    }
+    if !state.pdf_imports.is_empty() {
+        failures.push(BoundaryViolation::Pdf(
+            "included PDF source cache is not empty".to_string(),
+        ));
+    }
     let mut pdf_whatsits = 0usize;
     for (_, node) in state.nodes.live_nodes() {
         if matches!(node, Node::Whatsit(crate::nodes::Whatsit::Pdf(_))) {
@@ -928,6 +954,23 @@ fn restore_loaded_para_state(
         return Err(CheckpointError::InvalidCapsule(
             "captured current semantic context is not the supported open paragraph".to_string(),
         ));
+    }
+    // Refuse forbidden serialized tables before generic format restore can
+    // reopen image paths. Counters alone are also outside the empty profile.
+    // Ordinary .lfmt restoration and older checkpoint families are unchanged.
+    let mut failures = Vec::new();
+    if state.pdf_objects != crate::pdf::object::PdfObjectTable::default() {
+        failures.push(BoundaryViolation::Pdf(
+            "capsule PDF object table is not empty".to_string(),
+        ));
+    }
+    if state.pdf_images != crate::pdf::image::ImageTable::default() {
+        failures.push(BoundaryViolation::Pdf(
+            "capsule PDF image table is not empty".to_string(),
+        ));
+    }
+    if !failures.is_empty() {
+        return Err(CheckpointError::UnsupportedBoundary(failures));
     }
     let mut restored = state.restore().map_err(CheckpointError::Restore)?;
     crate::dump::validate_font_param_tables(&restored)
@@ -1221,4 +1264,41 @@ pub(crate) fn validate_loaded_para_capture(
     let format = validate_loaded_format_identity(vm)?;
     let boundary = validate_loaded_para_boundary(vm, &format)?;
     Ok((format, boundary))
+}
+
+#[cfg(test)]
+mod payload_tests {
+    use super::*;
+
+    // The same State-only validator is called on capture and on the State
+    // restored from a capsule; a pristine placeholder VM cannot stand in for it.
+    #[test]
+    fn paragraph_payloads_reject_pdf_stores_and_caches() {
+        let mut state = State::new(3, true);
+        assert!(check_paragraph_payloads(&state).is_empty());
+        state.pdf_objects.reserve_raw();
+        assert!(check_paragraph_payloads(&state).iter().any(|f|
+            matches!(f, BoundaryViolation::Pdf(s) if s.contains("object runtime"))));
+
+        let mut state = State::new(3, true);
+        state.pdf_images.set_last(1);
+        assert!(check_paragraph_payloads(&state).iter().any(|f|
+            matches!(f, BoundaryViolation::Pdf(s) if s.contains("image table"))));
+
+        let mut state = State::new(3, true);
+        state.pdf_image_data.insert(0, vec![1, 2, 3]);
+        assert!(check_paragraph_payloads(&state).iter().any(|f|
+            matches!(f, BoundaryViolation::Pdf(s) if s.contains("image bytes"))));
+
+        let mut state = State::new(3, true);
+        let source = crate::pdf::import::SourceDocument {
+            doc: lopdf::Document::new(), map: Default::default(),
+            queue: Vec::new(), written: Default::default(),
+        };
+        state.pdf_imports = crate::pdf::import::SourceCache::from_loaded(vec![
+            (b"test.pdf".to_vec(), None, source),
+        ]);
+        assert!(check_paragraph_payloads(&state).iter().any(|f|
+            matches!(f, BoundaryViolation::Pdf(s) if s.contains("included PDF source"))));
+    }
 }

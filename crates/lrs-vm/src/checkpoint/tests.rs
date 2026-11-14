@@ -7714,6 +7714,7 @@ fn loaded_para_open_paragraph_second_pass_edit() {
     fs::copy(&pass1_dir.join("trims-example.aux"), edit_capture_dir.join("trims-example.aux"))
         .expect("seed edit capture pass1 aux");
     let edit_capsule_path = edit_capture_dir.join("loaded-para.cap");
+    fs::write(&source, PARA_MARKED).expect("restore original source before capture");
     let edit_capture = loaded_para_helper(
         "capture-para-loaded",
         &edit_capture_dir,
@@ -7722,8 +7723,9 @@ fn loaded_para_open_paragraph_second_pass_edit() {
         Some(&edit_capsule_path),
     );
     require_success(&edit_capture, "V9 capture before edit");
-    // Capture happened before the suffix edit in this directory; the current
-    // source is now edited but the prefix bytes are unchanged.
+    let pre_edit_capsule = read(&edit_capsule_path);
+    fs::write(&source, PARA_EDITED).expect("edit unread suffix after capture exited");
+    // Resume the unchanged original-source capsule against the actual edit.
     let edit_resume = loaded_para_helper(
         "resume-para-loaded-fresh",
         &edit_capture_dir,
@@ -7732,6 +7734,7 @@ fn loaded_para_open_paragraph_second_pass_edit() {
         Some(&edit_capsule_path),
     );
     require_success(&edit_resume, "fresh V9 edited resume");
+    assert_eq!(read(&edit_capsule_path), pre_edit_capsule, "resume changed capsule bytes");
     let edited_log = read(&edit_capture_dir.join("trims-example.log"));
     let edited_pdf = read(&edit_capture_dir.join("trims-example.pdf"));
     let edited_aux = read(&edit_capture_dir.join("trims-example.aux"));
@@ -7905,6 +7908,30 @@ fn loaded_para_negatives_are_fail_closed() {
     let format_bytes = read(&format);
 
     let cases: Vec<(&str, Box<dyn FnOnce(&mut loaded_para::LoadedParaCapsule)>, &str)> = vec![
+        ("state-pdf-object", Box::new(|c| {
+            c.state.pdf_objects.slots.push(crate::pdf::object::PdfPersistentSlot {
+                kind: crate::pdf::object::PdfObjectKind::Raw,
+                raw: None, form: None, ximage: None, ident: None,
+                defined: false, annot: false,
+            });
+            c.state.pdf_objects.user_count = 1;
+            c.state.pdf_objects.last_obj = 1;
+        }), "capsule PDF object table is not empty"),
+        ("state-pdf-user-count", Box::new(|c| c.state.pdf_objects.user_count = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-last-object", Box::new(|c| c.state.pdf_objects.last_obj = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-form-count", Box::new(|c| c.state.pdf_objects.xform_count = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-last-form", Box::new(|c| c.state.pdf_objects.last_xform = 1), "capsule PDF object table is not empty"),
+        ("state-image-count", Box::new(|c| c.state.pdf_images.count = 1), "capsule PDF image table is not empty"),
+        ("state-image-last", Box::new(|c| c.state.pdf_images.last = 1), "capsule PDF image table is not empty"),
+        ("state-image-entry", Box::new(|c| {
+            c.state.pdf_images.entries.push(crate::pdf::image::ImageEntry {
+                name: b"checkpoint-forbidden-nonexistent-image.png".to_vec(),
+                kind: crate::pdf::image::PdfImageKind::Png, color: 0,
+                width: 1, height: 1, x_res: 72, y_res: 72, pages: 1,
+                colorspace_ref: 0, group_ref: 0, rotate: 0, orig_x: 0,
+                orig_y: 0, pdf: None,
+            });
+        }), "capsule PDF image table is not empty"),
         ("current-clang", Box::new(|c| c.boundary.current.clang = 1), "supported open paragraph"),
         ("saved-clang", Box::new(|c| c.boundary.saved[0].clang = 1), "empty vertical parent"),
         ("current-delim", Box::new(|c| c.boundary.current.delim_present = true), "supported open paragraph"),
