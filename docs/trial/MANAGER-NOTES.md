@@ -1723,3 +1723,32 @@ freshpositive/focusedcontrols; no full108/workspace/reference/formatbuild/benchm
 Budget30–45min/cap60/5minsetup; HARDSTOPMonday00:55inbrief. ActualUTC10:09:05Z
 Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No otheractive
 engineer/review, no polling. Currentmerged00d5b74/full571/0/25; loadedunmerged.
+
+## Raw-file ledger candidate complete; HIGH scope recheck pending
+
+a8547805 COMPLETE ownorigin/t3/guard-raw-file-observations exact
+3415cace9ed4483e3757175387cab25da1f311ec GitHubverified, source486fb47afc60249e4dce40ba83cf607d7f1e7b47;
+laterdelta docs/evidence only. Parentverified21manifestentries inclreport.
+Suppliedloaded14/0/native572/0/39. Exactreviewrawsemanticrepro capture20,
+sameVMcancontinue; fourutilities/missingqueries trackedactualrequest/path/result
+inruntimeledger, replayedatcapture; stringMD5/zerodumpunrecorded,1024overflow
+refuses. Originalnormalreader unchanged; notrawinputprovenance receipts.
+Profile/engine r3/v3 rejects r2, V5DTO/format33 unchangedclaimed.
+
+CONTRACT concerns for recheck: ledger NOTserialized; report excludes utility-only
+files changed AFTERcapture. Capturedauxexemption cancurrentlyuseCURRENTpath
+resolution; need verify unrelated/missingrequestlateraliasaux notexempted.
+No automatic acceptance of dependency/invalidation weakening. KnownFileData
+history stillrawcheckedatresume; normalizedinput alone isn'tallrawsemantics.
+
+One NEW focused SolHIGH actualcontract/F2-R recheck:
+node:delegated-task:command%3Amcp%3Aade1e59e-c312-48e1-9295-4e974d8ebd85%3Adelegate-task%3Ad8290376-3e54-4462-92c4-e8bda24bba96
+Exact3415cac. Fourutilityobservation/missing/overflow/reset, auxexemptionoriginal
+identity, capture→changeutility-onlyfile→freshresume andscope, previousclosed
+controls/ordinarybehavior. Focused25–40min/cap50,no fullsuite/108/formatbuild.
+First attempted orchestration script had an unescaped backtick in its JS task
+literal and failed BEFORE delegate invocation; no task was launched. Corrected
+brief launched once asabove, no duplicate. ActualUTC10:44:25Z Saturdayallowed;
+pauseenabled/bound/futureverifiedbeforelaunch,HARDSTOPMonday00:55inbrief.
+No activeDeepSeekengineer; awaitcompletion/no polling. Currentmergedsource
+00d5b74/full571/0/25/schema33; all loadedprofilecode remainsUNMERGED.
