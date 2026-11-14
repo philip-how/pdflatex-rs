@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "started_utc": "2026-11-14T17:59:41Z",
+  "finished_utc": "2026-11-14T18:21:38Z",
+  "base_commit": "72f1bca6e88599a316b34508ccdb4fe4879a472f",
+  "branch": "t3/memoir-horizontal-state",
+  "scope": "bounded research/verification; docs/fixtures/evidence/diagnostic patch only; no production source/profile/schema/API/guard change in the committed tree",
+  "identities": {
+    "retained_helper": {
+      "path": "/var/tmp/v8-receipt-manager-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "bytes": 82780008,
+      "sha256": "e7a8b047d0c008cba4b15cfa5bce2614580d305ebe04549d2458bc898c60e393"
+    },
+    "format": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "bytes": 11326570,
+      "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+      "schema": 33
+    },
+    "pinned_memoir_source": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/sources/cases/ctan-memoir-trims/trims-example.tex",
+      "bytes": 586,
+      "sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df"
+    },
+    "fixtures": {
+      "case-a-base.tex": {"bytes": 808, "sha256": "e8151516d78f2b08e8187012d39066fc8a4025dd92982314be2ce2df876632be"},
+      "case-a-edit-second-label.tex": {"bytes": 912, "sha256": "9712f8a2b7b365aa141c3f6aef27ed425526e1f7f743f2864bf7f139966ff83c"},
+      "case-b-trims-unmarked.tex": {"bytes": 586, "sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df"},
+      "case-b-trims-marked.tex": {"bytes": 738, "sha256": "0880d5ba28b6e7aeb7cd6b9fe208400bd5a3497c6447263eb59e147c0ad0a4c3"}
+    },
+    "diagnostic_patch": {
+      "path": "docs/trial/memoir-horizontal-state-2026-11-14/diagnostic.patch",
+      "sha256": "9a65a94e71215fcd49cb1962a4b20a8e450adb7ec047239efe8e269750f59ae9",
+      "applies_to": "72f1bca6e88599a316b34508ccdb4fe4879a472f",
+      "compiled_test_binary": {
+        "path": "/var/tmp/horiz-state-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+        "bytes": 83509000,
+        "sha256": "8779c2a86abf8a487b085fa62a2310f4a1d48d00a6f37a61f8e604ff2bdfd98f"
+      }
+    }
+  },
+  "part_a": {
+    "purpose": "one real aux-changing unread-suffix edit reusing a fresh V8 capsule",
+    "capture_boundary": {
+      "raw": "mode=1 input_levels=2 files=22 active_file=0 file_next=20 input_index=1 start=58 loc=59 limit=59 token_len=0 backed_up=false input_line=20 input_first=60 buffer_sha256=a3a6fa47c5dc1159c6c58fe7ba507dddae7fde25705cf5faff13fe56c8261558 page_contents=2 page_head=true page_total=5737873 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3",
+      "mode": 1,
+      "nest_levels": 0,
+      "total_pages": 0,
+      "page_contents": 2,
+      "page_total": 5737873,
+      "input_levels": 2,
+      "input_line": 20,
+      "marker_line": 20,
+      "clang": 0,
+      "cond_depth": 0,
+      "save_depth": 0,
+      "group_level": 1
+    },
+    "capsule": {
+      "path": "/var/tmp/v8-horizontal-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+      "bytes": 8779966,
+      "sha256": "1eb44a86670a67a9721c074850cc65b7508aef1e81a066e965c99bb0a5b2db33",
+      "retained_external_not_committed": true
+    },
+    "captured_log_prefix": {"bytes": 7430, "sha256": "83b252ac19032fc1438fc18f9dde7934f4c1a6dea92c252564d5fc48d5f27801"},
+    "captured_aux_prefix": {"bytes": 8, "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335", "text": "\\relax \n"},
+    "input_aux_baseline": {"bytes": 171, "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"},
+    "runs": {
+      "pass1": {"log": {"bytes": 8169, "sha256": "03011102664e9379c769fb10dd140b2b8357c9becdc161a99f9980455fc6f380"}, "pdf": {"bytes": 82004, "sha256": "b2e8ab1d882f3e117b7cb81a6f58d47ed07986f5195bdd5cd5996998c1fc2bd7"}, "aux": {"bytes": 171, "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"}},
+      "pass2_original": {"log": {"bytes": 8042, "sha256": "28d3577c84ae606369036cb38fc04534aa5fe5591ed11cd8dfea8d19de562e4c"}, "pdf": {"bytes": 72353, "sha256": "d71fdfd8d440a386ac0fa71b5eea7d505091432971ad54e87cf42846f79e7d11"}, "aux": {"bytes": 171, "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"}},
+      "clean_edited_pass2": {"log": {"bytes": 8124, "sha256": "9b328525aab614611a278f44f8ea60d78b5b809fa86ccbd6fbdd07a22ddd99cc"}, "pdf": {"bytes": 72564, "sha256": "951625e28ea80c2d2209bcbf23380cf96c589fa6e012df8ba02304a63fc3bce8"}, "aux": {"bytes": 216, "sha256": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694", "contains_newlabel_sec_second": true}},
+      "fresh_resume": {"log": {"bytes": 8124, "sha256": "9b328525aab614611a278f44f8ea60d78b5b809fa86ccbd6fbdd07a22ddd99cc"}, "pdf": {"bytes": 72564, "sha256": "951625e28ea80c2d2209bcbf23380cf96c589fa6e012df8ba02304a63fc3bce8"}, "aux": {"bytes": 216, "sha256": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694"}}
+    },
+    "checks": {
+      "pass1_genuine_sec_first_aux": true,
+      "natural_returned_main_positive_vertical_pre_shipout_boundary": true,
+      "real_disk_edit_after_capture": true,
+      "edit_adds_label_sec_second_and_real_ref_sec_first": true,
+      "edited_aux_differs_original_pass2": true,
+      "edited_aux_contains_newlabel_sec_second": true,
+      "fresh_resume_log_equals_clean_edited_pass2": true,
+      "fresh_resume_pdf_equals_clean_edited_pass2": true,
+      "fresh_resume_aux_equals_clean_edited_pass2": true,
+      "all_aux_filenames_equal": ["article.aux"],
+      "capsule_constant_before_after_resume": true,
+      "prefix_marker_once": 1,
+      "replayed_everyjob_zero": 0,
+      "startup_banner_once": 1,
+      "ref_before_found_once": 1,
+      "saved_macro_register_page_marker_used": true,
+      "caller_restored_captured_log_and_aux_prefix_outside_engine": true,
+      "no_source_copy_or_pass1_aux_in_resume_dir": true,
+      "resume_input_baseline_from_capsule_not_disk_backup": true
+    },
+    "honest_refusal_before_correction": {
+      "attempt": "suffix reference to the brand-new sec:second label (undefined in pass 2)",
+      "exact_observed_text": "RESUME-LOADED-AUX-FRESH-REJECT: ContinuationLookup { format: \"continuation\", name: \"article\", detail: \"unrecorded continuation lookup for tfm `cmbx10.tfm`\" }",
+      "cause": "LaTeX undefined-reference fallback prints bold ??, loading cmbx10 after the checkpoint; cmbx10 was not in the captured dependency ledger",
+      "resolved_by": "final edit references the already-defined sec:first and still adds the new label; no guard or ledger was widened"
+    },
+    "note": "This is a native clean-edited comparison, not a new pdfTeX parity proof, not a performance/amortization claim, and not a PDF-transaction or hyperref result."
+  },
+  "part_b": {
+    "purpose": "pending-horizontal-paragraph State roundtrip and exact additional-state audit",
+    "source": "pinned official ctan-memoir-trims example; marked diagnostic copy only adds one \\typeout and the active-character marker after the first \\blindtext, before its first \\newpage; no text shortened, no paragraph break/package change",
+    "boundary": {
+      "raw": "mode=102 nest=1 cur_list_mode=102 cur_head=true cur_tail=true cur_head_id=Some(NodeId(2)) cur_tail_id=Some(NodeId(669)) prev_graf=8585216 prev_depth=-65536000 space_factor=3000 clang=0 delim=None mode_line=18 incompleat_noad=None math_target=None nest0_mode=Some(1) nest0_head=None nest0_tail=None nest0_prev_graf=Some(0) nest0_prev_depth=Some(0) nest0_space_factor=Some(1000) page_contents=0 page_head=true page_tail=Some(NodeId(5)) page_total=589824 total_pages=0 output_active=false input_levels=2 frames=[\"Terminal:idx0:1-64[0]@0\", \"File(0):idx1:65-66[0]@20\"] input_line=20 input_token_len=0 backed_up=false files=31 in_open=1 cond=0 save=0 group=1 param=0 pstack=0 nodes=669 fonts=43 page_ins=0 marks=0 hold=(None, None) insert_stack=0 box_specs=0",
+      "mode": 102,
+      "interpretation": "positive horizontal mode, one saved parent vertical level, paragraph list still in cur_list; no positive vertical mode, no shipped page",
+      "cur_list": {
+        "mode": 102,
+        "head": "NodeId(2)",
+        "tail": "NodeId(669)",
+        "prev_graf": 8585216,
+        "prev_graf_decoded": {"language_low16": 0, "prevgraf_high16": 131},
+        "prev_depth": -65536000,
+        "space_factor": 3000,
+        "clang": 0,
+        "delim_ptr": null,
+        "mode_line": 18,
+        "incompleat_noad": null,
+        "math_target": null
+      },
+      "saved_parent_vertical": {
+        "level": 0,
+        "mode": 1,
+        "head": null,
+        "tail": null,
+        "prev_graf": 0,
+        "prev_depth": 0,
+        "space_factor": 1000,
+        "clang": 0,
+        "delim_ptr": null
+      },
+      "page": {"page_contents": 0, "page_head": true, "page_tail": "NodeId(5)", "page_total": 589824, "total_pages": 0, "page_ins": 0, "marks": 0, "hold": null, "insert_stack": 0, "output_active": false},
+      "input": {"levels": 2, "frames": ["Terminal", "File(0)"], "line": 20, "token_len": 0, "backed_up": false, "files": 31, "in_open": 1},
+      "grouping": {"cond_depth": 0, "save_depth": 0, "group_level": 1, "param_stack": 0, "pstack": 0, "box_specs": 0},
+      "nodes": 669,
+      "fonts": 43,
+      "pdf_whatsits": 0
+    },
+    "host": {
+      "open_out_streams": [1],
+      "open_out_paths": ["trims-example.aux"],
+      "created_new": [false],
+      "created_out_files": 1,
+      "open_in": 0,
+      "log_file_open": true,
+      "translate": null,
+      "xord_identity": true,
+      "xprn_identity": false,
+      "loaded_input_reads": 0,
+      "loaded_output_opens": 0,
+      "loaded_event_seq": 0,
+      "raw_file_observations": 0
+    },
+    "vm_runtime": {
+      "pdf_doc_present": false,
+      "pdf_object_runtime_empty": true,
+      "pdf_images": 0,
+      "pdf_image_bytes": 0,
+      "pdf_font_cache_pristine": true,
+      "font_codes_empty": true,
+      "font_attrs_empty": true,
+      "font_expand_empty": true,
+      "vf_empty": true,
+      "color_pristine": true,
+      "graphics_pristine": true,
+      "marks_pristine": true,
+      "meta_pristine": true,
+      "regex_pristine": true,
+      "pdf_pending_objects": 0,
+      "pdf_form_active": 0,
+      "doing_leaders": false
+    },
+    "native_baseline": {
+      "marked_vs_unmarked_pdf_equal": true,
+      "marked_vs_unmarked_aux_equal": true,
+      "pdf": {"bytes": 29876, "sha256": "e0c33e3e0f5858f77ccfefeeaca0687b964285f03c17e08e62a22046c6b7ac14"},
+      "aux": {"bytes": 245, "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28", "matches_prior_verified_reference": true},
+      "unmarked_log_differs_only_by_diagnostic_line_and_shifted_lines": true
+    },
+    "roundtrip": {
+      "unaugmented": {
+        "fired": true,
+        "format_state_bytes": 10114113,
+        "skipped_live": {"cur_clang": 0, "cur_delim": null, "nest0_clang": 0, "nest0_delim": null},
+        "skipped_restored_defaults": {"cur_clang": 0, "cur_delim": null, "nest0_clang": 0, "nest0_delim": null},
+        "scalar_diffs": [],
+        "input_backed_up": false,
+        "pdf_whatsits": 0,
+        "log_equal": true,
+        "pdf_equal": true,
+        "aux_equal": true,
+        "aux_filenames": ["trims-example.aux"],
+        "baseline_log": {"bytes": 17602, "sha256": "9fbfc9dd915150ecc3ffe4f989aea5b3a7329299eec891d30ebb6393b8402386"},
+        "target_log": {"bytes": 17602, "sha256": "9fbfc9dd915150ecc3ffe4f989aea5b3a7329299eec891d30ebb6393b8402386"},
+        "target_pdf": {"bytes": 29876, "sha256": "e0c33e3e0f5858f77ccfefeeaca0687b964285f03c17e08e62a22046c6b7ac14"},
+        "target_aux": {"bytes": 245, "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"}
+      },
+      "augmented_explicit_skipped_field_restore": {
+        "fired": true,
+        "format_state_bytes": 10114107,
+        "applied": true,
+        "scalar_diffs": [],
+        "log_equal": true,
+        "pdf_equal": true,
+        "aux_equal": true,
+        "target_log": {"bytes": 17598, "sha256": "6b57f58a1c24d950d1adba7ccc33f30e6f9fcea962cbff868d116fe063c8dd02"},
+        "target_pdf": {"bytes": 29876, "sha256": "e0c33e3e0f5858f77ccfefeeaca0687b964285f03c17e08e62a22046c6b7ac14"},
+        "target_aux": {"bytes": 245, "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"}
+      },
+      "conclusion": "the existing FormatState DTO restores the pending paragraph, saved parent vertical level, page builder, input frames, grouping and all scalar state exactly at this measured boundary; unaugmented roundtrip already reproduces complete log/PDF/aux, because the two serde-skipped nest fields are at their serde defaults here and all Vm/Host runtime stores are untouched/pristine. This is same-process/same-Vm ownership evidence only, not a fresh-process resume."
+    },
+    "serde_and_runtime_audit": {
+      "format_state_covers_every_state_field_except": ["pdf_image_data", "pdf_imports"],
+      "serde_skipped_in_state": {
+        "SemanticNest::clang": "i32, current and saved levels; all 0 at this boundary",
+        "SemanticNest::delim_ptr": "Option<NodeId>, current and saved levels; all None at this boundary",
+        "InputState::backed_up_token": "materialised as a one-token TokenList by FormatInputState::capture; boundary false"
+      },
+      "lossy_node_capture": {
+        "PdfWhatsit::Annot.geometry": "dropped by capture_format",
+        "PdfWhatsit::StartLink.geometry": "dropped by capture_format",
+        "PdfWhatsit::Dest geometry": "not retained by the typed whatsit",
+        "actual_boundary": "0 PDF whatsits; not exercised"
+      },
+      "runtime_only_not_in_state": [
+        "pdf_image_data bytes",
+        "pdf_imports SourceCache",
+        "PdfDocument",
+        "pdf_font_cache",
+        "font_codes",
+        "pdf_font_attrs",
+        "font_expand",
+        "pdf_vf",
+        "pdf_color",
+        "pdf_graphics",
+        "pdf_marks",
+        "pdf_meta",
+        "pdf_regex",
+        "pdf_pending_objects",
+        "pdf_form_active",
+        "doing_leaders",
+        "Host open_out/open_in/log handles",
+        "loaded input-read/output-open/receipt provenance ledgers"
+      ],
+      "actual_runtime_state": "all listed runtime stores pristine/empty and pdf_doc absent; Host has only the pre-existing aux output stream and the log open",
+      "ordinary_load_scrub": "dump.rs scrub_loaded_state clears input, nest, cur_list, page and related runtime; the checkpoint restore path bypasses that scrub. The V8 capture guard, not the DTO, is what rejects this horizontal boundary."
+    },
+    "smallest_separate_private_horizontal_profile": {
+      "name_suggestion": "loaded-format-open-paragraph-pre-first-shipout",
+      "required_shape": [
+        "mode == HMODE (102), cur_list.mode == HMODE, cur_list.head/tail present",
+        "nest == [one saved VMODE level] with saved head/tail empty",
+        "total_pages == 0, output_active == false, pdf_doc absent",
+        "page_contents == 0 (PAGE_EMPTY) with page_head/page_total topskip only; no page_ins/marks/hold/insert_stack",
+        "save_depth == 0, group_level == 1, cond_depth == 0, param_stack/pstack/box_specs empty, scanner/alignment clear",
+        "input terminal+main, no backed-up token, no pseudo/read/token-list level",
+        "Host one pre-existing aux output stream and log open, no other output/input streams, identity xord/no TCX",
+        "PDF object runtime, font cache/codes/attrs/expand/vf, color/graphics/marks/meta/regex pristine",
+        "pdf_whatsits == 0, pdf_image_data empty, pdf_imports empty",
+        "current and saved nest clang == 0 and delim_ptr == None for the first slice"
+      ],
+      "side_fields_needed_if_generalised": [
+        "per-level clang (current + each saved nest) in the capsule boundary report",
+        "per-level delim_ptr, or fail closed when any is Some",
+        "explicit pdf_whatsit_geometry_present=false predicate (or serialize link/annot geometry)",
+        "image/PDF-import emptiness predicate and reopen-hash contract if later allowed"
+      ],
+      "unsupported_matrix": [
+        "any clang != 0 or delim_ptr != None",
+        "open math group / incompleat noad / math target",
+        "hyperref PDF annot/link/dest whatsit geometry",
+        "images, included PDFs or any pdf_image_data/pdf_imports",
+        "any shipout or non-empty PDF object/font/color/graphics runtime",
+        "save stack/group level > 1, conditionals, parameter/pstack, box specs, alignment",
+        "read/pseudo/token-list input, backed-up token, more than the main aux output",
+        "after first shipout, PDF transaction, multiple aux files, non-identity xord/TCX"
+      ],
+      "independent_fresh_vm_host_obligations": [
+        "V8-style aux input baseline, owned output prefix and log prefix append; caller reset outside engine",
+        "source prefix and every non-main FileData hash revalidation, no source/aux backup used by resume",
+        "restore State, revalidate the complete boundary report and exact page/input/group shape",
+        "assert every runtime store pristine (or rebuild deterministically and prove it), rebuild handlers from the format",
+        "bind format identity and engine identity; do not replay everyjob; prefix marker once",
+        "continue the same source suffix and compare complete log/PDF/all aux with a clean native pass from the same pass-1 aux",
+        "do not claim this fixed hyperref: PDF document/object, second stream and receipt ownership remain future work"
+      ]
+    }
+  },
+  "limitations": [
+    "Part A is a native clean-edited comparison, not pdfTeX parity, not performance, not hyperref/PDF-object support.",
+    "Part B is same-process/same-Vm State ownership evidence only; Host, Vm runtime, PDF document and fresh-process/edit reuse are not proven.",
+    "The measured boundary does not exercise non-zero clang or non-None delim_ptr; those remain reject-or-extend fields.",
+    "No production profile, schema, guard, API, source or format change is committed; no full suite/108/reference/timing campaign was run.",
+    "Current merged accounting remains supplied: 106 verified full passes + two accepted limitations; font-six deferral unchanged."
+  ]
+}

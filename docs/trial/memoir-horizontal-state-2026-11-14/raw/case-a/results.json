@@ -1,0 +1,237 @@
+{
+ "identities": {
+  "helper": {
+   "path": "/var/tmp/v8-receipt-manager-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+   "bytes": 82780008,
+   "sha256": "e7a8b047d0c008cba4b15cfa5bce2614580d305ebe04549d2458bc898c60e393"
+  },
+  "format": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "bytes": 11326570,
+   "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "base": {
+   "bytes": 808,
+   "sha256": "e8151516d78f2b08e8187012d39066fc8a4025dd92982314be2ce2df876632be"
+  },
+  "edit": {
+   "bytes": 912,
+   "sha256": "9712f8a2b7b365aa141c3f6aef27ed425526e1f7f743f2864bf7f139966ff83c"
+  }
+ },
+ "case_a": {
+  "pass1": {
+   "run": {
+    "run": "pass1",
+    "role": "run",
+    "exit": 0,
+    "stdout_sha256": "edc60df7f82ceef72b12373daeb96dcacb564ae28360d4cd4cafceccd91744fe",
+    "stdout_bytes": 2442,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_text": "",
+    "stdout_text": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(./article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))\n\nLaTeX Warning: Reference `sec:first' on page 1 undefined on input line 14.\n\nREF-BEFORE: MISSING\nPREFIX-MARKER-ONCE\nAFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\nOutput written on article.pdf (1 page, 82004 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 1.02s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 8169,
+    "sha256": "03011102664e9379c769fb10dd140b2b8357c9becdc161a99f9980455fc6f380"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 82004,
+    "sha256": "b2e8ab1d882f3e117b7cb81a6f58d47ed07986f5195bdd5cd5996998c1fc2bd7"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   },
+   "aux_mtime_ns": 1794679645216524893,
+   "aux_text": "\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Opening}{1}{}\\protected@file@percent }\n\\newlabel{sec:first}{{1}{1}{}{section.1}{}}\n\\gdef \\@abspage@last{1}\n"
+  },
+  "pass2_original": {
+   "run": {
+    "run": "pass2-original",
+    "role": "run",
+    "exit": 0,
+    "stdout_sha256": "1de8050b8f99fe8c9744fffc67070c574b0ba892d072dda8ee039c19c3b74db7",
+    "stdout_bytes": 2269,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_text": "",
+    "stdout_text": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/var/tmp/v8-horizontal-2026-11-14/case-a/src/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./article.aux)\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))\nREF-BEFORE: FOUND\nPREFIX-MARKER-ONCE\nAFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux) )\nOutput written on article.pdf (1 page, 72353 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 1.02s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 8042,
+    "sha256": "28d3577c84ae606369036cb38fc04534aa5fe5591ed11cd8dfea8d19de562e4c"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 72353,
+    "sha256": "d71fdfd8d440a386ac0fa71b5eea7d505091432971ad54e87cf42846f79e7d11"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "capture": {
+   "run": {
+    "run": "capture",
+    "role": "capture-aux-loaded",
+    "exit": 0,
+    "stdout_sha256": "5b79dfc5b9673c0529500616da9323ba973be35909bd87ba6e5ccbba70b78f80",
+    "stdout_bytes": 1915,
+    "stderr_sha256": "43be72132b5d99bedc4d27408a1efc4bee0ec8f4e48546ae1668059ae95cff7c",
+    "stderr_bytes": 402,
+    "stderr_text": "checkpoint-test: captured 8779966 bytes at mode=1 input_levels=2 files=22 active_file=0 file_next=20 input_index=1 start=58 loc=59 limit=59 token_len=0 backed_up=false input_line=20 input_first=60 buffer_sha256=a3a6fa47c5dc1159c6c58fe7ba507dddae7fde25705cf5faff13fe56c8261558 page_contents=2 page_head=true page_total=5737873 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+    "stdout_text": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/var/tmp/v8-horizontal-2026-11-14/case-a/src/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./article.aux)\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg"
+   },
+   "capsule": {
+    "path": "/var/tmp/v8-horizontal-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+    "bytes": 8779966,
+    "sha256": "1eb44a86670a67a9721c074850cc65b7508aef1e81a066e965c99bb0a5b2db33"
+   },
+   "log_prefix": {
+    "bytes": 7430,
+    "sha256": "83b252ac19032fc1438fc18f9dde7934f4c1a6dea92c252564d5fc48d5f27801"
+   },
+   "aux_prefix": {
+    "bytes": 8,
+    "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+    "text": "\\relax \n"
+   },
+   "input_aux": {
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   },
+   "boundary": {
+    "raw": "mode=1 input_levels=2 files=22 active_file=0 file_next=20 input_index=1 start=58 loc=59 limit=59 token_len=0 backed_up=false input_line=20 input_first=60 buffer_sha256=a3a6fa47c5dc1159c6c58fe7ba507dddae7fde25705cf5faff13fe56c8261558 page_contents=2 page_head=true page_total=5737873 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3",
+    "mode": 1,
+    "input_levels": 2,
+    "files": 22,
+    "active_file": 0,
+    "file_next": 20,
+    "input_index": 1,
+    "start": 58,
+    "loc": 59,
+    "limit": 59,
+    "token_len": 0,
+    "backed_up": "false",
+    "input_line": 20,
+    "input_first": 60,
+    "buffer_sha256": "a3a6fa47c5dc1159c6c58fe7ba507dddae7fde25705cf5faff13fe56c8261558",
+    "page_contents": 2,
+    "page_head": "true",
+    "page_total": 5737873,
+    "total_pages": 0,
+    "clang": 0,
+    "cond_depth": 0,
+    "save_depth": 0,
+    "group_level": 1,
+    "interaction": 3
+   },
+   "marker_line": 20,
+   "no_pdf": true
+  },
+  "clean_edited": {
+   "run": {
+    "run": "clean-edited",
+    "role": "run",
+    "exit": 0,
+    "stdout_sha256": "06fee654fa1114d9afe54b9baa1fa65c1bdf3f2ad5b1f218c81dbdcffe505191",
+    "stdout_bytes": 2351,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_text": "",
+    "stdout_text": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/var/tmp/v8-horizontal-2026-11-14/case-a/src/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./article.aux)\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))\nREF-BEFORE: FOUND\nPREFIX-MARKER-ONCE\nAFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\nOutput written on article.pdf (1 page, 72564 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 1.02s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 8124,
+    "sha256": "9b328525aab614611a278f44f8ea60d78b5b809fa86ccbd6fbdd07a22ddd99cc"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 72564,
+    "sha256": "951625e28ea80c2d2209bcbf23380cf96c589fa6e012df8ba02304a63fc3bce8"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 216,
+    "sha256": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694"
+   },
+   "aux_text": "\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Opening}{1}{}\\protected@file@percent }\n\\newlabel{sec:first}{{1}{1}{}{section.1}{}}\n\\newlabel{sec:second}{{1}{1}{}{section.1}{}}\n\\gdef \\@abspage@last{1}\n"
+  },
+  "resume": {
+   "run": {
+    "run": "resume-edit",
+    "role": "resume-aux-loaded-fresh",
+    "exit": 0,
+    "stdout_sha256": "2251c4dfce1700e42a426b2d437daa15e4512da06481af1c8aeda6049e72621c",
+    "stdout_bytes": 886,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_text": "",
+    "stdout_text": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... AFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\nOutput written on article.pdf (1 page, 72564 bytes).\nTranscript written on article.log.RESUME-LOADED-AUX-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=22 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/v8-horizontal-2026-11-14/case-a/pass2-capture/article.log pdf=/var/tmp/v8-horizontal-2026-11-14/case-a/pass2-capture/article.pdf aux=/var/tmp/v8-horizontal-2026-11-14/case-a/pass2-capture/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 0.38s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 8124,
+    "sha256": "9b328525aab614611a278f44f8ea60d78b5b809fa86ccbd6fbdd07a22ddd99cc"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 72564,
+    "sha256": "951625e28ea80c2d2209bcbf23380cf96c589fa6e012df8ba02304a63fc3bce8"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 216,
+    "sha256": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694"
+   },
+   "caller_reset": {
+    "removed_known_outputs": [],
+    "restored_log_prefix_sha256": "83b252ac19032fc1438fc18f9dde7934f4c1a6dea92c252564d5fc48d5f27801",
+    "restored_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+    "outside_engine": true
+   },
+   "capsule_sha256_before": "1eb44a86670a67a9721c074850cc65b7508aef1e81a066e965c99bb0a5b2db33",
+   "capsule_sha256_after": "1eb44a86670a67a9721c074850cc65b7508aef1e81a066e965c99bb0a5b2db33",
+   "log_equal_clean": true,
+   "pdf_equal_clean": true,
+   "aux_equal_clean": true,
+   "aux_differs_original_pass2": true,
+   "counts": {
+    "PREFIX-MARKER-ONCE": 1,
+    "REPLAYED-EVERYJOB": 0,
+    "This is lrs-vm": 1,
+    "REF-BEFORE: FOUND": 1,
+    "AFTER-CHECKPOINT": 1
+   }
+  },
+  "diff": {
+   "aux_orig2_vs_clean": {
+    "orig2": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f",
+    "clean": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694",
+    "equal": false
+   },
+   "aux_orig2_vs_resume": {
+    "orig2": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f",
+    "resume": "94b5ca5f4bf97c33edffe6017c42f986961032dd73da4fafcefc35f38d97f694",
+    "equal": false
+   }
+  }
+ },
+ "checks": [
+  "pass1 genuine sec:first aux",
+  "capture natural returned-main positive-vertical pre-shipout",
+  "real disk edit adds sec:second label",
+  "fresh resume equals clean edited pass2",
+  "edited aux differs original and contains new label",
+  "prefix once, everyjob zero, saved state used"
+ ]
+}

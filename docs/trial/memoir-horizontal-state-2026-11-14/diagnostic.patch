@@ -1,0 +1,699 @@
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index ee875b51..355a7a0d 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -40,6 +40,10 @@ impl Vm {
+             // builds; the profile checks below are the validity condition.
+             #[cfg(test)]
+             crate::checkpoint::test_hook::step(self);
++            // Test-only pending-horizontal-paragraph State roundtrip probe.
++            // Compiled out of every production build.
++            #[cfg(test)]
++            crate::snapshot::pending_para_probe::step(self);
+             if self.reswitch {
+                 self.reswitch = false;
+             } else {
+diff --git a/crates/lrs-vm/src/fonts.rs b/crates/lrs-vm/src/fonts.rs
+index eccd69c1..9451b4d7 100644
+--- a/crates/lrs-vm/src/fonts.rs
++++ b/crates/lrs-vm/src/fonts.rs
+@@ -110,6 +110,13 @@ impl FontCodeStore {
+         self.bindings.clear();
+     }
+ 
++    /// Test-only runtime predicate for the pending-paragraph probe: no code
++    /// table or binding survived format load.
++    #[cfg(test)]
++    pub(crate) fn runtime_is_empty(&self) -> bool {
++        self.tables.is_empty() && self.bindings.iter().all(Option::is_none)
++    }
++
+     /// True only for the post-`Vm::new` shape: no code table has been
+     /// allocated and no font is bound.  The experimental checkpoint profile
+     /// asserts this instead of serializing `pdf_font_*_base`.
+diff --git a/crates/lrs-vm/src/snapshot.rs b/crates/lrs-vm/src/snapshot.rs
+index 5da6cdf7..62be23f4 100644
+--- a/crates/lrs-vm/src/snapshot.rs
++++ b/crates/lrs-vm/src/snapshot.rs
+@@ -778,6 +778,405 @@ impl FormatState {
+     }
+ }
+ 
++/// Scratch, `#[cfg(test)]`-only diagnostic for the pending-horizontal-
++/// paragraph boundary measured on the pinned memoir example.  It is not a
++/// production checkpoint profile and is never compiled into a normal build.
++#[cfg(test)]
++pub(crate) mod pending_para_probe {
++    use super::FormatState;
++    use crate::cmd::{HMODE, RELAX};
++    use crate::ids::CsId;
++    use crate::nodes::{Node, Whatsit};
++    use crate::{State, Vm};
++    use std::cell::RefCell;
++
++    #[derive(Clone, Debug, Default)]
++    pub(crate) struct Report {
++        pub fired: bool,
++        pub error: Option<String>,
++        pub boundary: String,
++        pub bytes: usize,
++        pub augmented: bool,
++        pub scalar_diffs: Vec<String>,
++        pub skipped_live: String,
++        pub skipped_restored: String,
++        pub input_backed_up: bool,
++        pub pdf_whatsits: usize,
++        pub host: String,
++        pub runtime: String,
++    }
++
++    struct Armed {
++        trigger: CsId,
++        augmented: bool,
++    }
++
++    thread_local! {
++        static ARMED: RefCell<Option<Armed>> = const { RefCell::new(None) };
++        static REPORT: RefCell<Report> = RefCell::new(Report {
++            fired: false,
++            error: None,
++            boundary: String::new(),
++            bytes: 0,
++            augmented: false,
++            scalar_diffs: Vec::new(),
++            skipped_live: String::new(),
++            skipped_restored: String::new(),
++            input_backed_up: false,
++            pdf_whatsits: 0,
++            host: String::new(),
++            runtime: String::new(),
++        });
++    }
++
++    pub(crate) fn arm(trigger: CsId, augmented: bool) {
++        ARMED.with(|armed| {
++            *armed.borrow_mut() = Some(Armed { trigger, augmented })
++        });
++        REPORT.with(|report| *report.borrow_mut() = Report::default());
++    }
++
++    pub(crate) fn report() -> Report {
++        REPORT.with(|report| report.borrow().clone())
++    }
++
++    fn scalar(state: &State) -> Vec<(String, i64)> {
++        let mut values = vec![
++            ("mode".to_string(), state.mode as i64),
++            ("cur_list.mode".to_string(), state.cur_list.mode as i64),
++            ("cur_list.prev_depth".to_string(), state.cur_list.prev_depth as i64),
++            ("cur_list.space_factor".to_string(), state.cur_list.space_factor as i64),
++            ("cur_list.prev_graf".to_string(), state.cur_list.prev_graf as i64),
++            ("cur_list.mode_line".to_string(), state.cur_list.mode_line as i64),
++            ("cur_list.head".to_string(), state.cur_list.head.map_or(-1, |id| id.0 as i64)),
++            ("cur_list.tail".to_string(), state.cur_list.tail.map_or(-1, |id| id.0 as i64)),
++            ("nest.len".to_string(), state.nest.len() as i64),
++            ("page_contents".to_string(), state.page_contents as i64),
++            ("page_total".to_string(), state.page_total as i64),
++            ("page_goal".to_string(), state.page_goal as i64),
++            ("page_depth".to_string(), state.page_depth as i64),
++            ("page_head".to_string(), state.page_head.map_or(-1, |id| id.0 as i64)),
++            ("page_tail".to_string(), state.page_tail.map_or(-1, |id| id.0 as i64)),
++            ("total_pages".to_string(), state.total_pages as i64),
++            ("output_active".to_string(), state.output_active as i64),
++            ("input_stack.len".to_string(), state.input_stack.len() as i64),
++            ("in_open".to_string(), state.in_open as i64),
++            ("files.len".to_string(), state.files.len() as i64),
++            ("files0.next".to_string(), state.files.first().map_or(-1, |f| f.next as i64)),
++            ("cond.depth".to_string(), state.cond.depth() as i64),
++            ("save_depth".to_string(), state.eqtb.save_stack.len() as i64),
++            ("group_level".to_string(), state.eqtb.cur_level.get() as i64),
++            ("param_stack.len".to_string(), state.param_stack.len() as i64),
++            ("pstack.len".to_string(), state.pstack.len() as i64),
++            ("box_specs.len".to_string(), state.box_specs.len() as i64),
++            ("box_contexts.len".to_string(), state.box_contexts.len() as i64),
++            ("align_stack.len".to_string(), state.align_stack.len() as i64),
++            ("scanner_status".to_string(), state.scanner_status as i64),
++            ("align_state".to_string(), state.align_state as i64),
++            ("after_token".to_string(), state.after_token.is_some() as i64),
++            ("cur_cmd".to_string(), state.cur_cmd as i64),
++            ("cur_chr".to_string(), state.cur_chr as i64),
++            ("cur_cs".to_string(), state.cur_cs.0 as i64),
++            ("log_opened".to_string(), state.log_opened as i64),
++            ("selector".to_string(), state.selector as i64),
++            ("term_offset".to_string(), state.term_offset as i64),
++            ("file_offset".to_string(), state.file_offset as i64),
++            ("tally".to_string(), state.tally as i64),
++            ("dead_cycles".to_string(), state.dead_cycles as i64),
++            ("last_penalty".to_string(), state.last_penalty as i64),
++            ("last_kern".to_string(), state.last_kern as i64),
++            ("last_node_type".to_string(), state.last_node_type as i64),
++            ("last_badness".to_string(), state.last_badness as i64),
++            ("insert_penalties".to_string(), state.insert_penalties as i64),
++            ("mag_set".to_string(), state.mag_set as i64),
++            ("nodes.live".to_string(), state.nodes.live_count() as i64),
++            ("fonts.len".to_string(), state.fonts.len() as i64),
++            ("font_param_tables.len".to_string(), state.font_param_tables.len() as i64),
++            ("hyph.cur_lang".to_string(), state.hyph.cur_lang as i64),
++            ("pdf.random_seed".to_string(), state.pdf.random_seed as i64),
++        ];
++        for (index, nest) in state.nest.iter().enumerate() {
++            values.push((format!("nest{index}.mode"), nest.mode as i64));
++            values.push((format!("nest{index}.prev_depth"), nest.prev_depth as i64));
++            values.push((format!("nest{index}.space_factor"), nest.space_factor as i64));
++            values.push((format!("nest{index}.prev_graf"), nest.prev_graf as i64));
++            values.push((format!("nest{index}.mode_line"), nest.mode_line as i64));
++            values.push((format!("nest{index}.head"), nest.head.map_or(-1, |id| id.0 as i64)));
++            values.push((format!("nest{index}.tail"), nest.tail.map_or(-1, |id| id.0 as i64)));
++        }
++        values
++    }
++
++    fn skipped(state: &State) -> String {
++        let mut parts = vec![format!(
++            "cur_clang={} cur_delim={:?}",
++            state.cur_list.clang,
++            state.cur_list.delim_ptr.map(|id| id.0)
++        )];
++        for (index, nest) in state.nest.iter().enumerate() {
++            parts.push(format!(
++                "nest{index}_clang={} nest{index}_delim={:?}",
++                nest.clang,
++                nest.delim_ptr.map(|id| id.0)
++            ));
++        }
++        parts.join(" ")
++    }
++
++    fn count_pdf_whatsits(state: &State) -> usize {
++        state
++            .nodes
++            .live_nodes()
++            .filter(|(_, node)| matches!(node, Node::Whatsit(Whatsit::Pdf(_))))
++            .count()
++    }
++
++    fn host_report(vm: &Vm) -> String {
++        let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
++        ids.sort_unstable();
++        let paths: Vec<String> = ids
++            .iter()
++            .filter_map(|id| vm.host.open_out_paths.get(id).cloned())
++            .collect();
++        format!(
++            "open_out={:?} paths={:?} created_new={:?} created_out_files={} open_in={} log_file={} translate={:?} xord_identity={} xprn_identity={}",
++            ids,
++            paths,
++            ids.iter()
++                .map(|id| vm.host.open_out_created_new.get(id).copied().unwrap_or(false))
++                .collect::<Vec<_>>(),
++            vm.host.created_out_files.len(),
++            vm.host.open_in.len(),
++            vm.host.log_file.is_some(),
++            vm.host.translate_display,
++            vm.host.xord == std::array::from_fn::<u8, 256, _>(|i| i as u8),
++            vm.host.xprn == std::array::from_fn::<bool, 256, _>(|i| (32..=126).contains(&i)),
++        )
++    }
++
++    fn runtime_report(vm: &Vm) -> String {
++        format!(
++            "pdf_doc={} pdf_objects_empty={} pdf_images={} pdf_image_bytes={} pdf_font_cache_pristine={} font_codes_empty={} font_attrs_empty={} font_expand_empty={} vf_empty={} color_pristine={} graphics_pristine={} marks_pristine={} meta_pristine={} regex_pristine={} pdf_pending_objects={} pdf_form_active={} doing_leaders={} loaded_reads={} output_opens={} event_seq={} raw_observations={}",
++            vm.pdf_doc.is_some(),
++            vm.pdf_objects.runtime_is_empty(),
++            vm.pdf_images.len(),
++            vm.pdf_image_data.len(),
++            vm.pdf_font_cache.is_pristine(),
++            vm.font_codes.runtime_is_empty(),
++            vm.pdf_font_attrs.is_empty(),
++            vm.font_expand.is_empty(),
++            vm.pdf_vf.is_empty(),
++            vm.pdf_color.is_pristine(),
++            vm.pdf_graphics.is_pristine(),
++            vm.pdf_marks.is_pristine(),
++            vm.pdf_meta.is_pristine(),
++            vm.pdf_regex.is_pristine(),
++            vm.pdf_pending_objects.len(),
++            vm.pdf_form_active.len(),
++            vm.doing_leaders,
++            vm.loaded_input_reads.len(),
++            vm.loaded_output_opens.len(),
++            vm.loaded_event_seq,
++            vm.raw_file_observations.len(),
++        )
++    }
++
++    fn boundary_report(vm: &Vm) -> String {
++        let top = vm.input_stack.last();
++        let frames: Vec<String> = vm
++            .input_stack
++            .iter()
++            .map(|level| {
++                format!(
++                    "{:?}:idx{}:{}-{}[{}]@{}",
++                    level.name,
++                    level.index,
++                    level.start,
++                    level.limit,
++                    level.token_list_len(),
++                    level.line
++                )
++            })
++            .collect();
++        let nest0 = vm.nest.first();
++        format!(
++            "mode={} nest={} cur_list_mode={} cur_head={} cur_tail={} cur_head_id={:?} cur_tail_id={:?} prev_graf={} prev_depth={} space_factor={} clang={} delim={:?} mode_line={} incompleat_noad={:?} math_target={:?} nest0_mode={:?} nest0_head={:?} nest0_tail={:?} nest0_prev_graf={:?} nest0_prev_depth={:?} nest0_space_factor={:?} page_contents={} page_head={} page_tail={:?} page_total={} total_pages={} output_active={} input_levels={} frames={:?} input_line={} input_token_len={} backed_up={} files={} in_open={} cond={} save={} group={} param={} pstack={} nodes={} fonts={} page_ins={} marks={} hold={:?} insert_stack={} box_specs={}",
++            vm.mode,
++            vm.nest.len(),
++            vm.cur_list.mode,
++            vm.cur_list.head.is_some(),
++            vm.cur_list.tail.is_some(),
++            vm.cur_list.head,
++            vm.cur_list.tail,
++            vm.cur_list.prev_graf,
++            vm.cur_list.prev_depth,
++            vm.cur_list.space_factor,
++            vm.cur_list.clang,
++            vm.cur_list.delim_ptr.map(|id| id.0),
++            vm.cur_list.mode_line,
++            vm.cur_list.incompleat_noad,
++            vm.cur_list.math_target,
++            nest0.map(|nest| nest.mode),
++            nest0.and_then(|nest| nest.head),
++            nest0.and_then(|nest| nest.tail),
++            nest0.map(|nest| nest.prev_graf),
++            nest0.map(|nest| nest.prev_depth),
++            nest0.map(|nest| nest.space_factor),
++            vm.page_contents,
++            vm.page_head.is_some(),
++            vm.page_tail,
++            vm.page_total,
++            vm.total_pages,
++            vm.output_active,
++            vm.input_stack.len(),
++            frames,
++            top.map_or(-1, |level| level.line),
++            top.map_or(0, |level| level.token_list_len()),
++            top.and_then(|level| level.backed_up_token).is_some(),
++            vm.files.len(),
++            vm.in_open,
++            vm.cond.depth(),
++            vm.eqtb.save_stack.len(),
++            vm.eqtb.cur_level.get(),
++            vm.param_stack.len(),
++            vm.pstack.len(),
++            vm.nodes.live_count(),
++            vm.fonts.len(),
++            vm.page_ins.len(),
++            vm.mark_classes.len(),
++            (vm.hold_head, vm.hold_tail),
++            vm.insert_stack.len(),
++            vm.box_specs.len(),
++        )
++    }
++
++    fn fail(report: &mut Report, detail: String) {
++        eprintln!("pending-para-probe: refused: {detail}");
++        report.error = Some(detail);
++    }
++
++    /// Called at the top of `main_control` before the next token is fetched.
++    /// The trigger is only the call-site selector; the pending-paragraph
++    /// shape is checked from live state and a mismatch refuses rather than
++    /// pretending the measured boundary exists.
++    pub(crate) fn step(vm: &mut Vm) {
++        let armed = ARMED.with(|armed| {
++            let mut armed = armed.borrow_mut();
++            if armed.as_ref().is_some_and(|armed| {
++                armed.trigger == vm.cur_cs && vm.cur_cmd == RELAX
++            }) {
++                armed.take()
++            } else {
++                None
++            }
++        });
++        let Some(armed) = armed else {
++            return;
++        };
++        let boundary = boundary_report(vm);
++        let host = host_report(vm);
++        let runtime = runtime_report(vm);
++        let mut report = Report {
++            fired: false,
++            error: None,
++            boundary: boundary.clone(),
++            bytes: 0,
++            augmented: armed.augmented,
++            scalar_diffs: Vec::new(),
++            skipped_live: String::new(),
++            skipped_restored: String::new(),
++            input_backed_up: false,
++            pdf_whatsits: count_pdf_whatsits(&vm.state),
++            host: host.clone(),
++            runtime: runtime.clone(),
++        };
++        if vm.mode != HMODE
++            || vm.nest.is_empty()
++            || vm.cur_list.mode != HMODE
++            || vm.cur_list.head.is_none()
++            || vm.total_pages != 0
++            || vm.output_active
++            || vm.pdf_doc.is_some()
++        {
++            fail(
++                &mut report,
++                format!("not the measured pending-horizontal pre-shipout shape: {boundary}"),
++            );
++            REPORT.with(|slot| *slot.borrow_mut() = report);
++            return;
++        }
++
++        let live_scalars = scalar(&vm.state);
++        let live_skipped = skipped(&vm.state);
++        let live_cur_clang = vm.cur_list.clang;
++        let live_cur_delim = vm.cur_list.delim_ptr;
++        let live_nest_clangs: Vec<i32> = vm.nest.iter().map(|nest| nest.clang).collect();
++        let live_nest_delims: Vec<_> = vm.nest.iter().map(|nest| nest.delim_ptr).collect();
++        report.input_backed_up = vm
++            .input_stack
++            .last()
++            .and_then(|level| level.backed_up_token)
++            .is_some();
++        report.skipped_live = live_skipped;
++
++        let interaction = vm.state.interaction;
++        let etex = vm.state.etex;
++        let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
++        let format = FormatState::capture(live);
++        let bytes = bincode::serialize(&format).expect("pending-paragraph probe serialization");
++        let decoded: FormatState =
++            bincode::deserialize(&bytes).expect("pending-paragraph probe deserialization");
++        let mut restored = decoded.restore().expect("pending-paragraph probe restore");
++
++        let restored_scalars = scalar(&restored);
++        report.scalar_diffs = live_scalars
++            .iter()
++            .zip(&restored_scalars)
++            .filter(|((name, before), (after_name, after))| {
++                name == after_name && before != after
++            })
++            .map(|((name, before), (_, after))| format!("{name}: {before} -> {after}"))
++            .collect();
++        report.skipped_restored = skipped(&restored);
++
++        if armed.augmented {
++            // Only the two fields the source marks `#[serde(skip)]` are put
++            // back.  This is the declared test-only diagnostic restoration.
++            restored.cur_list.clang = live_cur_clang;
++            restored.cur_list.delim_ptr = live_cur_delim;
++            for (nest, clang, delim) in restored
++                .nest
++                .iter_mut()
++                .zip(live_nest_clangs.iter().copied())
++                .zip(live_nest_delims.iter().copied())
++                .map(|((nest, clang), delim)| (nest, clang, delim))
++            {
++                nest.clang = clang;
++                nest.delim_ptr = delim;
++            }
++        }
++        vm.state = restored;
++
++        report.fired = true;
++        report.bytes = bytes.len();
++        eprintln!(
++            "pending-para-probe: fired augmented={} bytes={} boundary={}",
++            armed.augmented, bytes.len(), boundary
++        );
++        eprintln!(
++            "pending-para-probe: skipped live={} restored_defaults={} applied={}",
++            report.skipped_live, report.skipped_restored, armed.augmented
++        );
++        eprintln!(
++            "pending-para-probe: scalar_diffs={:?} input_backed_up={} pdf_whatsits={}",
++            report.scalar_diffs, report.input_backed_up, report.pdf_whatsits
++        );
++        eprintln!("pending-para-probe: host={host}");
++        eprintln!("pending-para-probe: runtime={runtime}");
++        REPORT.with(|slot| *slot.borrow_mut() = report);
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -1680,3 +2079,255 @@ mod tests {
+         );
+     }
+ }
++
++/// Scratch test for the measured pending-horizontal-paragraph boundary.
++/// This is not a production profile: it proves same-process/same-Vm State
++/// ownership only, with Host and all Vm runtime stores deliberately untouched.
++#[cfg(test)]
++mod pending_para_tests {
++    use super::pending_para_probe;
++    use crate::Vm;
++    use std::path::{Path, PathBuf};
++
++    const FORMAT: &str =
++        "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt";
++    const MARKED: &str = include_str!(
++        "../../../docs/trial/memoir-horizontal-state-2026-11-14/fixtures/case-b-trims-marked.tex"
++    );
++    const UNMARKED: &str = include_str!(
++        "../../../docs/trial/memoir-horizontal-state-2026-11-14/fixtures/case-b-trims-unmarked.tex"
++    );
++
++    fn sha(data: &[u8]) -> String {
++        use sha2::{Digest, Sha256};
++        let mut hasher = Sha256::new();
++        hasher.update(data);
++        format!("{:x}", hasher.finalize())
++    }
++
++    fn run_in(dir: &Path, source: &Path, arm: Option<bool>) -> pending_para_probe::Report {
++        std::fs::create_dir_all(dir).expect("create run dir");
++        let original = std::env::current_dir().expect("current dir");
++        std::env::set_current_dir(dir).expect("enter run dir");
++        let mut vm = Vm::new(crate::cmd::BATCH_MODE, false).expect("test VM startup");
++        vm.load_format(FORMAT).expect("load retained genuine format");
++        vm.state.pdf.start_epoch = 0;
++        vm.state.pdf.random_seed = 0;
++        if let Some(augmented) = arm {
++            vm.state.cur_cs = crate::ids::CsId::NONE;
++            let trigger =
++                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
++            pending_para_probe::arm(trigger, augmented);
++        }
++        vm.run(source.to_str().expect("utf-8 source path"));
++        std::env::set_current_dir(original).expect("restore current dir");
++        assert!(
++            !vm.exit_failure(),
++            "engine failed: fatal={} history={} errors={}",
++            vm.fatal,
++            vm.history,
++            vm.error_count
++        );
++        if arm.is_some() {
++            pending_para_probe::report()
++        } else {
++            pending_para_probe::Report::default()
++        }
++    }
++
++    fn first_difference(a: &[u8], b: &[u8]) -> String {
++        if let Some(index) = a.iter().zip(b).position(|(x, y)| x != y) {
++            format!(
++                "first difference at byte {index} ({} vs {} bytes, {} vs {})",
++                a.len(),
++                b.len(),
++                sha(a),
++                sha(b)
++            )
++        } else {
++            format!(
++                "length differs ({} vs {} bytes, {} vs {})",
++                a.len(),
++                b.len(),
++                sha(a),
++                sha(b)
++            )
++        }
++    }
++
++    fn read(path: &Path) -> Vec<u8> {
++        std::fs::read(path).expect("artifact")
++    }
++
++    #[test]
++    fn native_pending_horizontal_paragraph_state_roundtrip() {
++        let augmented = std::env::var("LRS_HORIZONTAL_AUGMENTED")
++            .map(|value| value == "1")
++            .unwrap_or(false);
++        let mode = if augmented { "augmented" } else { "unaugmented" };
++        let root = PathBuf::from(
++            std::env::var("LRS_HORIZONTAL_ROOT")
++                .unwrap_or_else(|_| "/var/tmp/horiz-state-evidence".to_string()),
++        )
++        .join(mode);
++        let _ = std::fs::remove_dir_all(&root);
++        let pass1 = root.join("pass1");
++        let baseline_dir = root.join("baseline");
++        let unmarked_dir = root.join("unmarked");
++        let target_dir = root.join("target");
++        let src_dir = root.join("src");
++        for dir in [&pass1, &baseline_dir, &unmarked_dir, &target_dir, &src_dir] {
++            std::fs::create_dir_all(dir).expect("create scratch dir");
++        }
++        std::fs::write(src_dir.join("trims-example.tex"), MARKED).expect("write marked source");
++        std::fs::write(pass1.join("trims-example.tex"), UNMARKED).expect("write unmarked source");
++
++        // Genuine pass 1: unmarked source, no auxiliary input yet.
++        let p1 = run_in(&pass1, Path::new("trims-example.tex"), None);
++        assert!(!p1.fired, "probe must not be armed in pass 1");
++        let pass1_aux = read(&pass1.join("trims-example.aux"));
++        assert!(
++            pass1_aux == read(&pass1.join("trims-example.aux")),
++            "pass1 aux stable"
++        );
++
++        for dir in [&baseline_dir, &unmarked_dir, &target_dir] {
++            std::fs::copy(
++                pass1.join("trims-example.aux"),
++                dir.join("trims-example.aux"),
++            )
++            .expect("seed pass1 aux");
++        }
++        std::fs::write(unmarked_dir.join("trims-example.tex"), UNMARKED)
++            .expect("write unmarked pass2 source");
++
++        // Ordinary marked and unmarked pass 2 from the same pass1 aux.
++        let baseline = run_in(&baseline_dir, &src_dir.join("trims-example.tex"), None);
++        assert!(!baseline.fired);
++        let unmarked = run_in(
++            &unmarked_dir,
++            &unmarked_dir.join("trims-example.tex"),
++            None,
++        );
++        assert!(!unmarked.fired);
++
++        let baseline_log = read(&baseline_dir.join("trims-example.log"));
++        let baseline_pdf = read(&baseline_dir.join("trims-example.pdf"));
++        let baseline_aux = read(&baseline_dir.join("trims-example.aux"));
++        let unmarked_log = read(&unmarked_dir.join("trims-example.log"));
++        let unmarked_pdf = read(&unmarked_dir.join("trims-example.pdf"));
++        let unmarked_aux = read(&unmarked_dir.join("trims-example.aux"));
++        assert_eq!(
++            baseline_pdf, unmarked_pdf,
++            "marked native PDF differs from unmarked: {}",
++            first_difference(&baseline_pdf, &unmarked_pdf)
++        );
++        assert_eq!(
++            baseline_aux, unmarked_aux,
++            "marked native aux differs from unmarked: {}",
++            first_difference(&baseline_aux, &unmarked_aux)
++        );
++        println!(
++            "pending-para: native marked baseline PDF/aux equal unmarked; log_equal={} pdf={}B {} aux={}B {}",
++            baseline_log == unmarked_log,
++            baseline_pdf.len(),
++            sha(&baseline_pdf),
++            baseline_aux.len(),
++            sha(&baseline_aux)
++        );
++
++        // Uninterrupted baseline artifacts must remain independently
++        // recoverable even when the roundtrip target fails.
++        std::fs::write(root.join("baseline.log"), &baseline_log).unwrap();
++        std::fs::write(root.join("baseline.pdf"), &baseline_pdf).unwrap();
++        std::fs::write(root.join("baseline.aux"), &baseline_aux).unwrap();
++
++        let probe = run_in(
++            &target_dir,
++            &src_dir.join("trims-example.tex"),
++            Some(augmented),
++        );
++        if let Some(error) = &probe.error {
++            panic!("probe refused: {error}");
++        }
++        assert!(probe.fired, "probe never fired at the marker");
++
++        let target_log = read(&target_dir.join("trims-example.log"));
++        let target_pdf = read(&target_dir.join("trims-example.pdf"));
++        let target_aux = read(&target_dir.join("trims-example.aux"));
++        for (name, bytes) in [
++            ("target.log", &target_log),
++            ("target.pdf", &target_pdf),
++            ("target.aux", &target_aux),
++        ] {
++            std::fs::write(root.join(name), bytes).unwrap();
++        }
++        std::fs::write(
++            root.join("probe.txt"),
++            format!(
++                "augmented={}\nfired={}\nbytes={}\nboundary={}\nskipped_live={}\nskipped_restored={}\nscalar_diffs={:?}\ninput_backed_up={}\npdf_whatsits={}\nhost={}\nruntime={}\n",
++                probe.augmented,
++                probe.fired,
++                probe.bytes,
++                probe.boundary,
++                probe.skipped_live,
++                probe.skipped_restored,
++                probe.scalar_diffs,
++                probe.input_backed_up,
++                probe.pdf_whatsits,
++                probe.host,
++                probe.runtime,
++            ),
++        )
++        .unwrap();
++
++        let log_equal = baseline_log == target_log;
++        let pdf_equal = baseline_pdf == target_pdf;
++        let aux_equal = baseline_aux == target_aux;
++        let mut aux_names_baseline: Vec<String> = std::fs::read_dir(&baseline_dir)
++            .unwrap()
++            .filter_map(|entry| {
++                let path = entry.ok()?.path();
++                if path.extension().is_some_and(|ext| ext == "aux") {
++                    Some(path.file_name()?.to_string_lossy().into_owned())
++                } else {
++                    None
++                }
++            })
++            .collect();
++        let mut aux_names_target: Vec<String> = std::fs::read_dir(&target_dir)
++            .unwrap()
++            .filter_map(|entry| {
++                let path = entry.ok()?.path();
++                if path.extension().is_some_and(|ext| ext == "aux") {
++                    Some(path.file_name()?.to_string_lossy().into_owned())
++                } else {
++                    None
++                }
++            })
++            .collect();
++        aux_names_baseline.sort();
++        aux_names_target.sort();
++        assert_eq!(
++            aux_names_baseline, aux_names_target,
++            "aux filename set differs"
++        );
++        println!(
++            "pending-para: {} roundtrip log_equal={} pdf_equal={} aux_equal={} aux_files={:?}",
++            mode, log_equal, pdf_equal, aux_equal, aux_names_target
++        );
++        if !log_equal || !pdf_equal || !aux_equal {
++            panic!(
++                "{} State roundtrip differs from uninterrupted native run: log={} pdf={} aux={} scalar_diffs={:?} skipped_live={} skipped_restored={} root={}",
++                mode,
++                if log_equal { "equal".to_string() } else { first_difference(&baseline_log, &target_log) },
++                if pdf_equal { "equal".to_string() } else { first_difference(&baseline_pdf, &target_pdf) },
++                if aux_equal { "equal".to_string() } else { first_difference(&baseline_aux, &target_aux) },
++                probe.scalar_diffs,
++                probe.skipped_live,
++                probe.skipped_restored,
++                root.display()
++            );
++        }
++    }
++}

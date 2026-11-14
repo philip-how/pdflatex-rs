@@ -1,0 +1,3 @@
+OBSERVED FIRST-ATTEMPT REFUSAL (self-reference to the brand-new label):
+RESUME-LOADED-AUX-FRESH-REJECT: ContinuationLookup { format: "continuation", name: "article", detail: "unrecorded continuation lookup for tfm `cmbx10.tfm`" }
+Cause: undefined \ref fell back to bold ?? after the checkpoint; cmbx10 was not in the captured dependency ledger. The final edit references the already-defined sec:first instead. The first scratch was replaced; the assertion text above is the exact observed refusal.
