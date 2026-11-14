@@ -1672,3 +1672,30 @@ no full108/formatbuild/reference/benchmark. Budget40–55min/cap70,5minsetup,
 HARDSTOPMonday2026-11-16T00:55Z inbrief. ActualUTC08:25:15Z Saturdayallowed,
 pauseenabled/bound/futurereverifiedbeforelaunch. No otherengineer/review;
 completionwakes/no polling. Currentmerged00d5b74/full571/0/25 unchanged.
+
+## V4 repair candidate complete; exact-head HIGH recheck pending
+
+4b22f5d9 COMPLETE ownorigin/t3/repair-v4-review-findings exact
+d43aba92fd931c89ff92f546e1696236d3b40716 (GitHubverified), testedsource
+b0b11458a8c897bbdb4e54dd5b54944510e3f7d4, laterdelta docs/evidence only.
+Parentverified16newmanifesthashes. Report LATEX-LOADED-FORMAT-CHECKPOINT-REPAIRS-
+2026-11-14.md; oldevidenceuntouched. Suppliedloaded10/0/native572/0/35;
+notworkspace618native. FramingnowLRSCKFR5/LRSCKPT5 envelope5/profile2,
+oldV4rejectedbeforebincode; V2V3/format33 unchangedclaimed.
+F1canonicalspellingbinding+validatedcanonicalappend, F2currentdisktranslated
+linecomparisonagainstretainedFileData (NOTnormalreaderrawprovenancetracking),
+F3perrecordpath/index/order/main/linehash/next+buffer/line/endlineassociation,
+F5localacquisitionofbothhandlesbeforeVm/guardpublication. ManagerF4retained.
+Freshpositive logPDFaux exact andoriginalreviewcontrols suppliedgreen.
+AllremainUNMERGED untilindependentrecheck; reportnotselfGO.
+
+One NEW focused SolHIGH coherentF1–F5 recheck:
+node:delegated-task:command%3Amcp%3A22e54199-97a7-4e4d-b972-025a74d0ff9f%3Adelegate-task%3A8a0f8cee-8e01-4cfe-ba0f-6d128d43d478
+Exactd43aba9 againstpriorHOLD5a37fca/manager7f44a7e; actualaliasretarget,
+executedhistoryversusdisktranslation/provenancescope, restoredtext/buffer,
+normalUTF8pathbehavior, inprocessfailedappend+retry/threadguard lifecycle.
+Focusedindependentcontrols/suppliedsuiteaccounting, no fullsuite/108/formatbuild.
+Budget25–40min/cap50,HARDSTOPMonday00:55inbrief. ActualUTC09:58:49ZSaturday
+allowed (weekday06–10blockdoesNOTapply); pauseenabled/bound/futureverified
+beforelaunch. No activeDeepSeekengineer orotherreview. Completionwakes,
+no polling/duplicates. Currentmergedcompiled00d5b74/full571/0/25/schema33.
