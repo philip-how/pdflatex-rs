@@ -1699,3 +1699,27 @@ Budget25–40min/cap50,HARDSTOPMonday00:55inbrief. ActualUTC09:58:49ZSaturday
 allowed (weekday06–10blockdoesNOTapply); pauseenabled/bound/futureverified
 beforelaunch. No activeDeepSeekengineer orotherreview. Completionwakes,
 no polling/duplicates. Currentmergedcompiled00d5b74/full571/0/25/schema33.
+
+## Loaded recheck HOLD: remaining raw-file semantic gap
+
+HIGH8a0f8cee COMPLETE HOLD exactd43aba9; /var/tmp/review-loaded-d43aba92/REVIEW.md.
+F1/F3/F4/F5 independentlyclose; loaded10/0 andV2V3 16/0 plusfreshcontrols pass.
+F2-R nowP2: package rawtrailing-space/CRLFchange preservesnormalizedlines, but
+saved pdfmdfivesum file result retainsOLDrawdigest. Genuinecapsulecapture/resume
+succeedyetcleanCURRENTnativePDFprintsNEWdigest. ClosedFIFOonlycoordinates
+completedprecapturechange; notobserverrace/forgedcapsule. Normalizedcomparison
+alone cannotcertifyallrawfileobservations. Source/historyclaims remainHOLD.
+
+One paidDeepSeek boundedremainingF2-R repair:
+node:delegated-task:command%3Amcp%3A22e54199-97a7-4e4d-b972-025a74d0ff9f%3Adelegate-task%3Aa8547805-50c7-4bb7-b88e-dae58eb7c9a8
+Explicitdependentmerged43aba9 into preparedtrial. Eitheractualinitialread/raw
+observationreceiptbinding, OR explicitlyenforcedprivateprofileexclusionafter
+unrepresentedrawfileutility bytes/metadataobservations (reviewerallowsbounded
+exclusion). No sourcegrep/normalized==rawclaim; cover md5file/filedump/filesize/
+filemoddate/missingqueries, stringmd5normal. Actualreviewrawsemanticrepro must
+refuseorcorrectlybind; normalized-onlychange controlhonest. PreserveclosedF1/F3/
+F4/F5/V2V3/schema33, ordinaryTeXbehavior. Onefinalnativefullsuiteactual and
+freshpositive/focusedcontrols; no full108/workspace/reference/formatbuild/benchmark.
+Budget30–45min/cap60/5minsetup; HARDSTOPMonday00:55inbrief. ActualUTC10:09:05Z
+Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No otheractive
+engineer/review, no polling. Currentmerged00d5b74/full571/0/25; loadedunmerged.
