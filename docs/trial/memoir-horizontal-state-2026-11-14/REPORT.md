@@ -170,7 +170,11 @@ native log, PDF and `trims-example.aux` byte-for-byte.  The augmented run
 puts back the two `#[serde(skip)]` fields explicitly and is equally exact,
 but it changes nothing here because both were at their serde defaults.  No
 first-wrong-field RED was observed; the scalar comparison reported no
-differences.  The full logs/PDFs/aux and `probe.txt` for both modes are in
+differences.  The six-byte capsule-size difference between the two
+invocations is consistent with the different absolute source-root path
+lengths embedded in the input/file records, not with different restored
+scalar state; both runs report no scalar diff and identical outputs.  The
+full logs/PDFs/aux and `probe.txt` for both modes are in
 `raw/case-b/{unaugmented,augmented}/`; the unchanged baseline copies are
 kept independently.
 
