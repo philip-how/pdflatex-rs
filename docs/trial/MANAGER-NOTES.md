@@ -2722,3 +2722,38 @@ fixture fresh restart plus semantic negatives, original State-only red retained.
 No suffix-edit/second-pass/second-output/public/PDF transaction claim in this
 first runtime ownership slice. Hyperref .out ownership remains later required.
 Merged574/0/60/schema33/corpus limitations unchanged until reviewed code.
+
+## Active V10 private PDF-shell fresh-restart implementation
+
+One DeepSeek implementation task from75ec3df6 (enginea3323011):
+node:delegated-task:command%3Amcp%3Ad9c52044-2d13-4f98-8995-1be56ae33e30%3Adelegate-task%3A29c1cb9b-787b-409e-b8c9-9b7ddbe3108b
+Separate private family/profile, unchanged source, positive stable VMODE, ONE
+CREATED-NEW mainaux, pre-first-shipout PDF shell. Full owned runtime/token/
+object association and semantic checks; no message-based guard filtering or
+blind promotion of length-only diagnostic helper. Older profiles/pristine
+guards/layouts/schema33/ordinary path unchanged. Reject forbidden image tables
+before State restore reopens files; validate actual restored State+runtime, not
+fresh placeholder. Local format/runtime construction and append acquisition
+before publication; retry/late-lookup rollback unchanged. Normal-stack proof
+required; prior64MiB test-harness workaround is not production acceptance.
+
+NEW valid OpenAction dictionary/link fixture must run separate native, capture
+OS exit and fresh tracked Vm/Host resume, complete log/PDF/all aux exact plus
+actual PDF dictionary/link semantics. Correctly framed actual-runtime/State
+negatives, failure atomicity, compatible old controls, one final native suite
+with actual counts. State-only red retained. No suffix edits/second pass/second
+output/hyperref/public/general PDF or filesystem transaction/performance claim.
+Hyperref .out and dual-input/output receipt/alias/append ownership remain later
+required Host slice. No full108/format/release/reference corpus campaign.
+
+One own incremental=0 target/jobs1/TMPDIRvar/tmp; disk18GiB free, preserve all
+retained targets/helpers/format/evidence, no cleanup. Small source then evidence
+commits, only own branch push; complete tracked/archive-verified manifest. No
+child/review/PR/main/sibling push or manager/PLAN edits, no selfGO; one coherent
+HIGH only after actual delta. Budget60–80min/cap100/setup5–10min. ActualUTC
+2026-11-14T21:02:00Z Saturday allowed; pause75b3d8e5 reverified enabled/bound
+managerc5ec5f34.../nextRunAtMonday2026-11-16T00:55Z BEFORE launch. HARD STOP in
+brief, no running-task polling/waits/provider fallback; completion wakes.
+Next boundary inspect exact code/proof and request one HIGH review, or consume
+concrete UNVERIFIED blocker instead of broadening scope. Current merged
+574/0/60/schema33/corpus106 passes+two limitations/font-six scope unchanged.
