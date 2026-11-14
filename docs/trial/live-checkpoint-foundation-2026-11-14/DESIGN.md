@@ -1,90 +1,132 @@
 # Live checkpoint foundation (PLAN milestone 5, first slice)
 
 Status: **crate-private experimental prototype; no CLI flag, no TeX primitive,
-no `.lfmt` schema change, no general incremental-edit support.**
+no magic package/CS name, no public API, no `.lfmt` schema change, no general
+incremental-edit support, no speed claim.**
 
 Base `f1470c4`, current engine `85b210d`, schema 33. The research spike
 (`c02b111`) is referenced for its measurements only; its guard is not used
 verbatim and its same-Vm roundtrip is not the acceptance proof.
 
-## V1 profile: `inittex-stable-vmode-prefirstshipout`
+## Supported profile: `inittex-stable-vmode-prefirstshipout` v1
 
-A checkpoint may be captured only when **all** of these hold. They are
-recomputed from live state; a test-only trigger only selects the call site.
+Capture is allowed only when **all** of these hold. They are recomputed from
+live state. The test-only trigger only selects the call site; it is not a
+validity condition.
+
+### Accepted boundary
 
 - INITEX (`vm.ini`, `format_ident == " (INITEX)"`), e-TeX enabled, batch
   interaction. No loaded format.
 - Positive outer vertical mode (`mode == VMODE`), empty `nest`, current
-  contribution list empty (`cur_list.head/tail == None`). The page builder may
-  hold an unshipped page (`page_contents` empty or `BOX_THERE`).
-- **No live groups:** `eqtb.save_stack` empty, `cur_level == ONE`,
+  contribution list empty (`cur_list.head/tail == None`). The page builder
+  may hold an unshipped page (`page_contents` empty or `BOX_THERE`, with
+  `page_head` consistent).
+- No live groups: `eqtb.save_stack` empty, `cur_level == ONE`,
   `cur_group == BOTTOM_LEVEL`, `cur_boundary == 0`. This explicitly checks the
-  gap the spike left open; ordinary LaTeX (which opens document groups and aux
-  streams before first shipout) is therefore **rejected**, not claimed.
-- No conditionals: `cond.depth() == 0`, `NORMAL_LIMIT`, per-file group/if
-  bookkeeping at its top-level zero boundary.
-- Exact input profile: terminal + exactly one `File` level; one `FileData`;
-  top level not a token list, no backed-up token, no pseudo file, no `\read`
-  stream, no forced EOF, positions in buffer range.
-- No alignment/box-spec context, no scanner state, no `\afterassignment`, no
-  primitives payload/reswitch/cancel boundary, no discretionaries, eqno,
-  scan-toks, leaders, name/csname scan.
-- No output routine active, no inserts/marks, `clang == 0`, `delim_ptr` absent.
-- No PDF document, empty object runtime, no shipped page (`total_pages == 0`),
-  no images/imports, no PDF form traversal.
-- Every uncaptured Vm/PDF runtime store must be at its post-`Vm::new` default:
-  font codes/expansion/attributes/VF cache/color/graphics/regex/marks/metadata,
-  image config, transparent groups, last-annot/link, savepos, counters. These
-  are asserted, not serialized.
-- Host `open_out`/`open_in` empty; shell policy recorded (this engine executes
-  no shell command); output directory is the process cwd and must match on
-  resume.
+  gap the spike left open. LaTeX article flow opens document groups and an aux
+  stream before the first shipout, so ordinary LaTeX is **rejected**, not
+  claimed.
+- No conditionals: `cond.depth() == 0`, `NORMAL_LIMIT`, and the per-file
+  group/if bookkeeping at its zero boundary.
+- Exact input profile: terminal + exactly one `File` level; one `FileData`
+  record; top level is not a token list, has no backed-up token, no pseudo
+  file, no `\read` stream, no forced EOF; buffer cursor is in range. The
+  buffered lines are compared with the current source bytes through the same
+  split/TCX path used by `start_input`, so a mid-run edit cannot produce a
+  hybrid capsule.
+- No live alignment/box-spec context, scanner, `\afterassignment`, primitive
+  payload, reswitch, cancel-boundary, discretionary, eqno, scan-toks, leader,
+  or name/csname scan.
+- No output routine active, inserts/held insertions, marks, live `delim_ptr`.
+  `cur_list.clang` is explicitly captured (see below).
+- No PDF document, no shipped page (`total_pages == 0`), empty PDF object,
+  image and import runtime, no PDF form traversal.
+- Every uncaptured Vm/PDF runtime store is asserted at its post-`Vm::new`
+  default: font code bindings, expansion, attributes, VF packets, font/map
+  cache, color, graphics, regex, marks, metadata, annotation/link counters,
+  savepos counters, image config, transparent groups, shipping flags.
+- Host `open_out`/`open_in` empty, and no `\openout` file has been created at
+  all (closed streams leave a durable effect, so they are recorded and
+  rejected).
+- The process cwd is the output directory, bound into the capsule. Job names
+  are simple stems; paths must be UTF-8. `SOURCE_DATE_EPOCH`,
+  `FORCE_SOURCE_DATE` and the shell-escape policy status are recorded and
+  must match on resume.
 
-Rejections are typed and happen before any capsule/output write. Capture
-success ends that VM session at the boundary (the test hook exits the OS
-process); a rejected capture leaves the VM usable and all outputs untouched.
+### Explicitly rejected
+
+Open save group (including ordinary LaTeX document groups), conditionals,
+macro/token-list input levels, alignment, marks/inserts, output routine,
+open or previously-created output files, open input streams, any shipped page,
+PDF object/document/image/import runtime, non-default font/PDF runtime
+(attributes, expansion, codes, VF, map/face cache), changed source, changed
+TFM/map/Type1/encoding dependency, wrong engine/profile/envelope version,
+corrupt capsule, mismatched log prefix, and pre-existing PDF/aux output.
+Rejections are typed (`BoundaryViolation` categories or `CheckpointError`
+variants) and occur before any capsule/output write.
 
 ## Capsule
 
-Distinct bincode envelope (`LRSCKPT1`, envelope version 1, engine id, profile
-id/version). It contains:
+A distinct bincode envelope (`LRSCKPT1`, version 1, engine identity, profile
+id/version) around the existing schema-33 `FormatState`. It contains:
 
-- `FormatState` (existing schema-33 DTO) for structural state, token/node/font
-  identity, buffered source + cursors, eqtb/save stack (empty), page builder.
+- structural state, token/node/font identity, buffered source and cursors,
+  eqtb/save stack (empty), page builder and pre-first-shipout material;
 - source canonical path, full SHA-256 and length; full source equality is
-  required, edits after capture are unsupported.
-- committed log path, byte length and exact prefix bytes; log prefix is a
-  transaction record, not replayed terminal output.
-- Host printing/TCX/clock configuration needed for deterministic continuation
-  (year/month/day/time, max print line, TCX display/maps, SOURCE_DATE_EPOCH
-  presence/value and FORCE_SOURCE_DATE).
-- a dependency allowlist: the source, each loaded font's TFM, `pdftex.map`
-  (if resolvable) and the Type1/encoding files its entries reference for the
-  loaded fonts. Path + SHA-256 are validated on resume; a changed/missing
-  dependency rejects rather than being assumed unchanged.
+  required (editing after capture is unsupported);
+- committed log path, exact byte length and prefix bytes;
+- host clock/printing/TCX configuration needed for deterministic
+  continuation (`year/month/day/time`, max print line, TCX display and maps,
+  `SOURCE_DATE_EPOCH` value/presence, `FORCE_SOURCE_DATE`, shell status);
+- a dependency allowlist: each loaded font's TFM, `pdftex.map`, and the
+  Type1/encoding files the default map selects for those fonts. Path and
+  SHA-256 are revalidated on resume. A missing/changed dependency rejects.
 
 Loaded font metrics stay in `State`; deferred map/PFB dependencies are the
 explicit allowlist above. No OS handle or function pointer is serialized.
 
-## Resume
+### Runtime fields the spike omitted
 
-`checkpoint::resume_and_finish` validates envelope, source, dependencies,
-environment, output-directory binding, log identity and absence of pre-existing
-PDF/aux before touching outputs. Then it restores `State` without
-`load_format` scrub, reapplies Host configuration, opens the log in append
-mode at the committed prefix, and runs a dedicated `main_control_resume` loop
-that skips the `everyjob` injection, followed by the normal
-`final_cleanup`/`close_files_and_terminate`. Startup banner, first input line
-and executed tokens are not replayed; only the logged prefix is reconstructed
-on disk. Ordinary compile/`load_format` behavior is unchanged.
+`SemanticNest::clang` and `delim_ptr` are `#[serde(skip)]` to keep `.lfmt`
+bytes stable. Independent restore exposed this: `recover_clang` infers
+`prev_graf % 65536`, which is wrong at a vertical boundary after a paragraph
+(`prev_graf` holds the previous line count). V1 captures the exact live
+`clang` in the boundary report and reapplies it after restore; `delim_ptr` is
+required to be absent. `ObjectStore` uses an explicit empty-runtime predicate;
+font/PDF C-global stores are asserted default. The post-shipout spike failure
+is retained as a rejected checkpoint, not a repaired PDF transaction.
+
+## Resume and I/O contract
+
+`checkpoint::resume_and_finish` validates, in order: envelope magic/version/
+engine/profile, fresh-Vm shape, output-directory binding, job/log identity,
+full source identity, dependency allowlist, host environment, exact log
+prefix, and absence of PDF/aux. Only after all of that does it restore
+`State` (no `load_format` scrub), revalidate the restored boundary, apply the
+recorded Host configuration, open the log with append (no truncate), and run
+a dedicated `main_control_resume` loop that skips `\everyjob`, followed by
+the normal `final_cleanup` and `close_files_and_terminate`.
+
+- The startup banner, first input line, executed tokens and `\everyjob` are
+  not replayed. The log prefix is written back only as file bytes; the
+  terminal does not receive the prefix again.
+- A rejected resume leaves the log, PDF, aux and source untouched. A rejected
+  capture leaves the Vm usable (tested by continuing the run and comparing
+  log/PDF/aux with an uninterrupted run).
+- A successful capture consumes the session at the boundary; the private test
+  hook exits the OS process immediately so no finalisation can append to the
+  committed log prefix or create output.
 
 ## Evidence
 
-Separate OS processes (test-binary helper): uninterrupted, capture, fresh-Vm
-resume. The source typesets before capture, defines a macro/register used
-after capture, opens/writes aux only after capture, and ships PDF. Final
-log/PDF/aux bytes must match. Negative controls cover changed source, wrong
-engine/profile/version, corrupted capsule, live group, conditional, macro
-input level, open stream, non-default font runtime, and a shipped page. The
-spike's post-shipout loss is retained as a rejected checkpoint. No speed
-claim and no incremental-edit claim.
+`scripts/checkpoint/run-checkpoint-evidence.sh` runs seven focused controls
+with separate OS processes (uninterrupted, capture, fresh-Vm resume) and
+archives the artifacts under `docs/trial/live-checkpoint-foundation-2026-11-14/
+evidence/`. The source typesets before capture, defines a macro/register used
+later, writes aux only after capture, and emits a PDF. Final log/PDF/aux bytes
+match the uninterrupted run. Negative controls cover changed source, wrong
+engine/profile/version, corrupt capsule, changed dependency, changed log
+prefix, existing PDF, live group, conditional, macro input level, open input
+stream, prior output effect, non-default font runtime, and a shipped page.
+No speed or incremental-edit claim is made.

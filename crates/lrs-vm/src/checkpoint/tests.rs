@@ -36,18 +36,17 @@ const SOURCE: &str = r#"\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\$=3
 
 fn variant_source(before_boundary: &str) -> String {
     let marker = "\\tenrm Text before checkpoint.";
-    SOURCE.replacen(
-        marker,
-        &format!("{before_boundary}\n{marker}"),
-        1,
-    )
+    SOURCE.replacen(marker, &format!("{before_boundary}\n{marker}"), 1)
 }
 
 fn test_root(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!(
-        "lrs-checkpoint-foundation-{}-{name}",
-        std::process::id()
-    ));
+    let root = match std::env::var_os("LRS_CHECKPOINT_EVIDENCE_ROOT") {
+        Some(base) => PathBuf::from(base).join(name),
+        None => std::env::temp_dir().join(format!(
+            "lrs-checkpoint-foundation-{}-{name}",
+            std::process::id()
+        )),
+    };
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("create test root");
     root
@@ -67,12 +66,7 @@ fn make_job_dir(root: &Path, name: &str) -> PathBuf {
     dir
 }
 
-fn run_helper(
-    role: &str,
-    dir: &Path,
-    source: &Path,
-    capsule: Option<&Path>,
-) -> Output {
+fn run_helper(role: &str, dir: &Path, source: &Path, capsule: Option<&Path>) -> Output {
     let exe = std::env::current_exe().expect("current test executable");
     let mut command = Command::new(exe);
     command
@@ -112,7 +106,11 @@ fn read(path: &Path) -> Vec<u8> {
 
 fn diff(a: &[u8], b: &[u8]) -> String {
     if let Some(index) = a.iter().zip(b).position(|(x, y)| x != y) {
-        format!("first difference at byte {index} ({} vs {} bytes)", a.len(), b.len())
+        format!(
+            "first difference at byte {index} ({} vs {} bytes)",
+            a.len(),
+            b.len()
+        )
     } else {
         format!("length differs ({} vs {} bytes)", a.len(), b.len())
     }
@@ -131,7 +129,9 @@ fn checkpoint_process_helper() {
         return;
     };
     let source = PathBuf::from(std::env::var("LRS_CHECKPOINT_SOURCE").expect("source env"));
-    let capsule = std::env::var("LRS_CHECKPOINT_CAPSULE").ok().map(PathBuf::from);
+    let capsule = std::env::var("LRS_CHECKPOINT_CAPSULE")
+        .ok()
+        .map(PathBuf::from);
 
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.ini = true;
@@ -271,6 +271,15 @@ fn independent_process_checkpoint_resume_matches_uninterrupted() {
         !log_text.contains("REPLAYED-EVERYJOB"),
         "resume replayed the everyjob token list"
     );
+    let resumed_terminal = format!(
+        "{}{}",
+        String::from_utf8_lossy(&resume.stdout),
+        String::from_utf8_lossy(&resume.stderr)
+    );
+    assert!(
+        !resumed_terminal.contains("This is lrs-vm"),
+        "resume replayed the startup banner on the terminal: {resumed_terminal}"
+    );
     assert!(
         log_text.contains("AFTER-CHECKPOINT: PAGE-TWO-MACRO/4242"),
         "post-checkpoint macro/register continuation missing from log"
@@ -314,6 +323,7 @@ fn changed_source_is_rejected_before_side_effects() {
         text.contains("SourceMismatch") || text.contains("source mismatch"),
         "wrong rejection: {text}"
     );
+    println!("changed-source: rejected: {}", text.trim());
     assert_artifacts_absent(&capture_dir, "spike");
     assert_eq!(
         read(&capture_dir.join("spike.log")),
@@ -388,6 +398,7 @@ fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
             text.contains(expected),
             "{name} produced the wrong rejection: {text}"
         );
+        println!("{name}: rejected: {}", text.trim());
         assert_artifacts_absent(&capture_dir, "spike");
         assert_eq!(
             read(&capture_dir.join("spike.log")),
@@ -403,7 +414,8 @@ fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
     let resume = run_helper("resume", &capture_dir, &source, Some(&truncated));
     assert_eq!(resume.status.code(), Some(40), "truncated capsule accepted");
     assert!(
-        stderr(&resume).contains("InvalidCapsule") || stderr(&resume).contains("invalid checkpoint"),
+        stderr(&resume).contains("InvalidCapsule")
+            || stderr(&resume).contains("invalid checkpoint"),
         "wrong corruption rejection: {}",
         stderr(&resume)
     );
@@ -480,7 +492,11 @@ fn boundary_rejects_live_group_conditional_macro_stream_and_font_runtime() {
             "{name} produced the wrong boundary rejection: {}",
             stderr(&capture)
         );
-        assert!(!capsule_path.exists(), "{name} wrote a capsule on rejection");
+        println!("{name}: rejected: {}", stderr(&capture).trim());
+        assert!(
+            !capsule_path.exists(),
+            "{name} wrote a capsule on rejection"
+        );
         assert_artifacts_absent(&capture_dir, "spike");
     }
 }
@@ -505,9 +521,11 @@ fn shipped_page_boundary_is_rejected_as_the_spike_regression() {
     );
     let text = stderr(&capture);
     assert!(
-        text.contains("pages already shipped") || text.contains("PDF document runtime already exists"),
+        text.contains("pages already shipped")
+            || text.contains("PDF document runtime already exists"),
         "post-shipout rejection lacks the concrete PDF/page reason: {text}"
     );
+    println!("post-shipout: rejected: {}", text.trim());
     assert!(!capsule_path.exists());
     assert!(
         !capture_dir.join("spike.pdf").exists(),

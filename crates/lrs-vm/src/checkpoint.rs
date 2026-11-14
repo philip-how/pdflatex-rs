@@ -23,7 +23,7 @@ use crate::eqtb::{Level, PDF_OUTPUT_CODE};
 use crate::host::Host;
 use crate::nodes::{PAGE_BOX_THERE, PAGE_EMPTY};
 use crate::snapshot::FormatState;
-use crate::{InputName, LexState, State, Vm, NORMAL, READ_CLOSED};
+use crate::{InputName, LexState, NORMAL, READ_CLOSED, State, Vm};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -35,8 +35,11 @@ pub(crate) const PROFILE_VERSION: u32 = 1;
 /// Bound into every capsule.  This is an explicit engine/envelope identity,
 /// not a claim that a static string covers arbitrary source revisions; any
 /// change to the profile or state contract must bump the version.
-pub(crate) const ENGINE_IDENTITY: &str =
-    concat!("lrs-vm/", env!("CARGO_PKG_VERSION"), "/schema-33/checkpoint-v1");
+pub(crate) const ENGINE_IDENTITY: &str = concat!(
+    "lrs-vm/",
+    env!("CARGO_PKG_VERSION"),
+    "/schema-33/checkpoint-v1"
+);
 
 const FORMAT_IDENT_INITEX: &str = " (INITEX)";
 
@@ -72,16 +75,24 @@ impl std::fmt::Display for CheckpointError {
                 }
                 Ok(())
             }
-            CheckpointError::InvalidCapsule(detail) => write!(f, "invalid checkpoint capsule: {detail}"),
+            CheckpointError::InvalidCapsule(detail) => {
+                write!(f, "invalid checkpoint capsule: {detail}")
+            }
             CheckpointError::UnsupportedVersion { expected, found } => write!(
                 f,
                 "unsupported checkpoint envelope version {found} (expected {expected})"
             ),
             CheckpointError::IncompatibleEngine { expected, found } => {
-                write!(f, "checkpoint engine mismatch: capsule {found}, running {expected}")
+                write!(
+                    f,
+                    "checkpoint engine mismatch: capsule {found}, running {expected}"
+                )
             }
             CheckpointError::IncompatibleProfile { expected, found } => {
-                write!(f, "checkpoint profile mismatch: capsule {found}, supported {expected}")
+                write!(
+                    f,
+                    "checkpoint profile mismatch: capsule {found}, supported {expected}"
+                )
             }
             CheckpointError::SourceMismatch { detail } => {
                 write!(f, "checkpoint source mismatch: {detail}")
@@ -102,8 +113,12 @@ impl std::fmt::Display for CheckpointError {
                 write!(f, "checkpoint output already exists: {path}")
             }
             CheckpointError::Restore(detail) => write!(f, "checkpoint restore failed: {detail}"),
-            CheckpointError::Io { path, message } => write!(f, "checkpoint I/O error {path}: {message}"),
-            CheckpointError::Serialize(message) => write!(f, "checkpoint serialization failed: {message}"),
+            CheckpointError::Io { path, message } => {
+                write!(f, "checkpoint I/O error {path}: {message}")
+            }
+            CheckpointError::Serialize(message) => {
+                write!(f, "checkpoint serialization failed: {message}")
+            }
         }
     }
 }
@@ -355,9 +370,9 @@ fn check_state(state: &State) -> Vec<BoundaryViolation> {
             "current vertical contribution list is mid-append".to_string(),
         ));
     }
-    if state.cur_list.clang != 0 || state.cur_list.delim_ptr.is_some() {
+    if state.cur_list.delim_ptr.is_some() {
         failures.push(BoundaryViolation::Mode(
-            "runtime clang/delim_ptr is live (serde-skipped state)".to_string(),
+            "runtime delim_ptr is live (serde-skipped state)".to_string(),
         ));
     }
 
@@ -496,13 +511,19 @@ fn check_state(state: &State) -> Vec<BoundaryViolation> {
         )));
     }
     if state.pseudo_files.iter().any(|file| !file.is_empty()) {
-        failures.push(BoundaryViolation::Input("pseudo-file input is live".to_string()));
+        failures.push(BoundaryViolation::Input(
+            "pseudo-file input is live".to_string(),
+        ));
     }
     if state.read_open.iter().any(|&value| value != READ_CLOSED) {
-        failures.push(BoundaryViolation::Input("a \\read stream is open".to_string()));
+        failures.push(BoundaryViolation::Input(
+            "a \\read stream is open".to_string(),
+        ));
     }
     if state.force_eof {
-        failures.push(BoundaryViolation::Input("forced end-of-file is live".to_string()));
+        failures.push(BoundaryViolation::Input(
+            "forced end-of-file is live".to_string(),
+        ));
     }
     if let Some(file) = state.files.first() {
         if file.next > file.lines.len() {
@@ -526,7 +547,9 @@ fn check_state(state: &State) -> Vec<BoundaryViolation> {
     }
 
     if state.output_active {
-        failures.push(BoundaryViolation::Output("output routine is active".to_string()));
+        failures.push(BoundaryViolation::Output(
+            "output routine is active".to_string(),
+        ));
     }
     if !state.insert_stack.is_empty()
         || state.hold_head.is_some()
@@ -710,7 +733,8 @@ fn check_runtime(vm: &Vm) -> Vec<BoundaryViolation> {
         || !vm.pdf_meta.is_pristine()
     {
         failures.push(BoundaryViolation::Pdf(
-            "PDF color/graphics/regex/mark/metadata runtime is not at its initial value".to_string(),
+            "PDF color/graphics/regex/mark/metadata runtime is not at its initial value"
+                .to_string(),
         ));
     }
     if vm.pdf_last_annot != 0
@@ -760,16 +784,31 @@ pub(crate) fn validate_boundary(vm: &Vm) -> Result<BoundaryReport, CheckpointErr
 }
 
 fn output_dir() -> Result<PathBuf, CheckpointError> {
-    std::env::current_dir()
+    let path = std::env::current_dir()
         .and_then(|path| std::fs::canonicalize(path))
-        .map_err(|error| CheckpointError::io(Path::new("."), error))
+        .map_err(|error| CheckpointError::io(Path::new("."), error))?;
+    if path.to_str().is_none() {
+        return Err(CheckpointError::EnvironmentMismatch {
+            detail: "output directory is not valid UTF-8".to_string(),
+        });
+    }
+    Ok(path)
 }
 
-fn source_identity(source_path: &Path, files: &[crate::FileData]) -> Result<SourceIdentity, CheckpointError> {
+fn source_identity(
+    source_path: &Path,
+    files: &[crate::FileData],
+    host: &Host,
+) -> Result<SourceIdentity, CheckpointError> {
     let canonical_path = canonical(source_path)?;
-    let file = files.first().ok_or_else(|| {
-        CheckpointError::source("no open FileData record".to_string())
-    })?;
+    if canonical_path.to_str().is_none() {
+        return Err(CheckpointError::source(
+            "source path is not valid UTF-8".to_string(),
+        ));
+    }
+    let file = files
+        .first()
+        .ok_or_else(|| CheckpointError::source("no open FileData record".to_string()))?;
     let live = canonical(Path::new(&file.display)).map_err(|_| {
         CheckpointError::source(format!(
             "live input display {:?} is not a resolvable path",
@@ -783,8 +822,18 @@ fn source_identity(source_path: &Path, files: &[crate::FileData]) -> Result<Sour
             live.display()
         )));
     }
-    let bytes =
-        std::fs::read(&canonical_path).map_err(|error| CheckpointError::io(&canonical_path, error))?;
+    let bytes = std::fs::read(&canonical_path)
+        .map_err(|error| CheckpointError::io(&canonical_path, error))?;
+    // Bind the identity to the bytes the interpreter actually buffered, not
+    // only to whatever is on disk at capture time.  `read_file_lines` is the
+    // same split/TCX path used by `start_input`; a mid-run edit that left the
+    // old lines in `FileData` must reject instead of checkpointing a hybrid.
+    let disk_lines = host.read_file_lines(&canonical_path);
+    if disk_lines != file.lines {
+        return Err(CheckpointError::source(
+            "buffered source lines differ from the current source bytes".to_string(),
+        ));
+    }
     Ok(SourceIdentity {
         path: canonical_path.display().to_string(),
         len: bytes.len() as u64,
@@ -822,6 +871,12 @@ fn dependency_for(
         }
     })?;
     let canonical = canonical(&resolved)?;
+    if canonical.to_str().is_none() {
+        return Err(CheckpointError::DependencyUnavailable {
+            kind,
+            name: String::from_utf8_lossy(&name).into_owned(),
+        });
+    }
     let bytes =
         std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?;
     Ok(Dependency {
@@ -869,7 +924,7 @@ pub(crate) fn capture(
     source_path: &Path,
 ) -> Result<(CheckpointCapsule, BoundaryReport), CheckpointError> {
     let boundary = validate_boundary(vm)?;
-    let source = source_identity(source_path, &vm.state.files)?;
+    let source = source_identity(source_path, &vm.state.files, &vm.host)?;
     let out_dir = output_dir()?;
     if !simple_job_name(&vm.state.job_name) {
         return Err(CheckpointError::UnsupportedBoundary(vec![
@@ -886,8 +941,8 @@ pub(crate) fn capture(
         ]));
     }
     vm.host.flush_log();
-    let log_prefix =
-        std::fs::read(&log_canonical).map_err(|error| CheckpointError::io(&log_canonical, error))?;
+    let log_prefix = std::fs::read(&log_canonical)
+        .map_err(|error| CheckpointError::io(&log_canonical, error))?;
     let pdf_path = out_dir.join(format!("{}.pdf", vm.state.job_name));
     let aux_path = out_dir.join(format!("{}.aux", vm.state.job_name));
     if pdf_path.exists() {
@@ -940,8 +995,7 @@ pub(crate) fn encode(capsule: &CheckpointCapsule) -> Result<Vec<u8>, CheckpointE
 }
 
 pub(crate) fn decode(bytes: &[u8]) -> Result<CheckpointCapsule, CheckpointError> {
-    bincode::deserialize(bytes)
-        .map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
+    bincode::deserialize(bytes).map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
 }
 
 pub(crate) fn write_capsule(
@@ -980,8 +1034,16 @@ fn check_header(capsule: &CheckpointCapsule) -> Result<(), CheckpointError> {
     Ok(())
 }
 
-fn validate_source_identity(identity: &SourceIdentity, source_path: &Path) -> Result<(), CheckpointError> {
+fn validate_source_identity(
+    identity: &SourceIdentity,
+    source_path: &Path,
+) -> Result<(), CheckpointError> {
     let canonical = canonical(source_path)?;
+    if canonical.to_str().is_none() {
+        return Err(CheckpointError::source(
+            "resume source path is not valid UTF-8".to_string(),
+        ));
+    }
     if display_path(&canonical) != identity.path {
         return Err(CheckpointError::source(format!(
             "resume source {} does not match captured {}",
@@ -989,7 +1051,8 @@ fn validate_source_identity(identity: &SourceIdentity, source_path: &Path) -> Re
             identity.path
         )));
     }
-    let bytes = std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?;
+    let bytes =
+        std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?;
     if bytes.len() as u64 != identity.len || sha256(&bytes) != identity.sha256 {
         return Err(CheckpointError::source(format!(
             "source bytes changed (captured {} B / {}, found {} B / {})",
@@ -1019,8 +1082,8 @@ fn validate_dependencies(
                 name: String::from_utf8_lossy(&dependency.name).into_owned(),
             });
         }
-        let bytes = std::fs::read(&canonical)
-            .map_err(|error| CheckpointError::io(&canonical, error))?;
+        let bytes =
+            std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?;
         if bytes.len() as u64 != dependency.len || sha256(&bytes) != dependency.sha256 {
             return Err(CheckpointError::DependencyMismatch {
                 kind: dependency.kind,
@@ -1031,7 +1094,11 @@ fn validate_dependencies(
     Ok(())
 }
 
-fn validate_environment(vm: &Vm, host: &HostIdentity, out_dir: &Path) -> Result<(), CheckpointError> {
+fn validate_environment(
+    vm: &Vm,
+    host: &HostIdentity,
+    out_dir: &Path,
+) -> Result<(), CheckpointError> {
     if vm.host.source_date_epoch() != host.source_date_epoch {
         return Err(CheckpointError::EnvironmentMismatch {
             detail: "SOURCE_DATE_EPOCH differs from capture".to_string(),
@@ -1101,10 +1168,7 @@ fn check_fresh_vm(vm: &Vm) -> Result<(), CheckpointError> {
     Ok(())
 }
 
-fn restore_state(
-    state: FormatState,
-    boundary: &BoundaryReport,
-) -> Result<State, CheckpointError> {
+fn restore_state(state: FormatState, boundary: &BoundaryReport) -> Result<State, CheckpointError> {
     let mut restored = state.restore().map_err(CheckpointError::Restore)?;
     // `SemanticNest::clang` and `delim_ptr` are serde-skipped to keep the
     // schema-33 `.lfmt` bytes stable.  A format load discards the nest, but a
@@ -1202,8 +1266,8 @@ pub(crate) fn resume_and_finish(
             ),
         });
     }
-    let log_bytes =
-        std::fs::read(&log_canonical).map_err(|error| CheckpointError::io(&log_canonical, error))?;
+    let log_bytes = std::fs::read(&log_canonical)
+        .map_err(|error| CheckpointError::io(&log_canonical, error))?;
     if log_bytes != capsule.log.prefix || log_bytes.len() as u64 != capsule.log.len {
         return Err(CheckpointError::LogMismatch {
             detail: format!(
@@ -1287,11 +1351,13 @@ pub(crate) mod test_hook {
     }
 
     fn arm(trigger: CsId, source: PathBuf, mode: Mode) {
-        ARMED.with(|armed| *armed.borrow_mut() = Some(Armed {
-            trigger,
-            source,
-            mode,
-        }));
+        ARMED.with(|armed| {
+            *armed.borrow_mut() = Some(Armed {
+                trigger,
+                source,
+                mode,
+            })
+        });
         OUTCOME.with(|outcome| *outcome.borrow_mut() = Outcome::default());
     }
 
@@ -1337,9 +1403,7 @@ pub(crate) mod test_hook {
                             outcome.captured_bytes = bytes;
                             outcome.boundary = boundary.to_string();
                         });
-                        eprintln!(
-                            "checkpoint-test: captured {bytes} bytes at {boundary}"
-                        );
+                        eprintln!("checkpoint-test: captured {bytes} bytes at {boundary}");
                         if matches!(armed.mode, Mode::Capture { .. }) {
                             // The capture session ends exactly at the boundary;
                             // no finalisation may append to the committed log
