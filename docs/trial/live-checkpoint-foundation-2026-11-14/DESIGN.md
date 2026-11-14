@@ -61,10 +61,15 @@ macro/token-list input levels, alignment, marks/inserts, output routine,
 open or previously-created output files, open input streams, any shipped page,
 PDF object/document/image/import runtime, non-default font/PDF runtime
 (attributes, expansion, codes, VF, map/face cache), changed source, changed
-TFM/map/Type1/encoding dependency, wrong engine/profile/envelope version,
-corrupt capsule, mismatched log prefix, and pre-existing PDF/aux output.
-Rejections are typed (`BoundaryViolation` categories or `CheckpointError`
-variants) and occur before any capsule/output write.
+TFM/map/Type1/encoding/VF dependency, a recorded absent VF becoming present,
+a future font/map/input or unknown/missing continuation lookup, changed lookup
+roots/ordering, an attempt to truncate a pre-existing `\openout` path, wrong
+engine/profile/envelope version, corrupt capsule, mismatched log prefix, and
+pre-existing PDF/aux output. Rejections are typed (`BoundaryViolation`
+categories or `CheckpointError` variants) and occur before any capsule/output
+write. A continuation lookup outside the recorded key set aborts the run and
+restores the uncommitted log append to the captured prefix; only files newly
+created by the refused attempt are removed.
 
 ## Capsule
 
@@ -82,9 +87,12 @@ It contains:
 - host clock/printing/TCX configuration needed for deterministic
   continuation (`year/month/day/time`, max print line, TCX display and maps,
   `SOURCE_DATE_EPOCH` value/presence, `FORCE_SOURCE_DATE`, shell status);
-- a dependency allowlist: each loaded font's TFM, `pdftex.map`, and the
-  Type1/encoding files the default map selects for those fonts. Path and
-  SHA-256 are revalidated on resume. A missing/changed dependency rejects.
+- a closed continuation lookup contract: `pdftex.map`, each loaded font's
+  TFM, the map-selected Type1/encoding files, and each loaded font's
+  `<name>.vf` probe as a positive path/SHA-256 dependency or a recorded
+  absence. A missing/changed/appearing entry rejects. The same key set is
+  enforced in the resolver during resume, so a future font/map/input lookup
+  (or an unknown/missing file) cannot slip past the full-source equality.
 
 Loaded font metrics stay in `State`; deferred map/PFB dependencies are the
 explicit allowlist above. No OS handle or function pointer is serialized.
@@ -104,12 +112,17 @@ is retained as a rejected checkpoint, not a repaired PDF transaction.
 
 `checkpoint::resume_and_finish` validates, in order: envelope magic/version/
 engine/profile, fresh-Vm shape, output-directory binding, job/log identity,
-full source identity, dependency allowlist, host environment, exact log
-prefix, and absence of PDF/aux. Only after all of that does it restore
-`State` (no `load_format` scrub), revalidate the restored boundary, apply the
-recorded Host configuration, open the log with append (no truncate), and run
-a dedicated `main_control_resume` loop that skips `\everyjob`, followed by
-the normal `final_cleanup` and `close_files_and_terminate`.
+full source identity, the complete lookup contract (including recorded
+absences), host environment, exact log prefix, and absence of PDF/aux. Only
+after all of that does it restore `State` (no `load_format` scrub), revalidate
+the restored boundary, apply the recorded Host configuration, open the log
+with append (no truncate), and run a dedicated `main_control_resume` loop
+that skips `\everyjob`, followed by the normal `final_cleanup` and
+`close_files_and_terminate`. During the resumed loop every resolver event is
+checked against the recorded key set. An unrecorded future font/map/input or
+unknown/missing lookup aborts the continuation; the append is then restored
+to the exact captured prefix and only newly created output paths are removed.
+`\openout` may not truncate a pre-existing file during this transaction.
 
 - The startup banner, first input line, executed tokens and `\everyjob` are
   not replayed. The log prefix is written back only as file bytes; the
@@ -136,10 +149,10 @@ No speed or incremental-edit claim is made.
 
 ## Review status (manager follow-up)
 
-HOLD: R1 future font/input/VF lookup closure is not yet enforced; the original
-dependency paragraph describes captured files, not a complete continuation
-contract. No fail-closed dependency acceptance is claimed pending repair.
-Manager repaired R2 effective log policy validation and R3 framed integrity.
-All seven focused tests pass, including real changed-policy processes and a
-decodable one-bit saved-register corruption; both leave outputs unchanged.
-Envelope V1 evidence remains historical and is not V2 acceptance evidence.
+HOLD superseded by the R1 repair report (`REPORT-R1-2026-11-14.md`): the
+closed continuation lookup contract, recorded VF absence, future
+font/input/lookup-root refusals and separate `evidence-r1-2026-11-14/` are in
+place. Manager R2 effective log policy validation and R3 framed integrity are
+retained. The historical V1 `evidence/` directory is not V2/R1 acceptance
+evidence. One fresh independent Sol HIGH recheck of the exact head is still
+required before merge; no fail-closed acceptance is claimed here.

@@ -174,3 +174,11 @@ bincode. Rejections preserve log/PDF/aux. No full-suite rerun at this step.
 The 563/0/25 result and V1 capsule hashes above remain historical evidence.
 No source has merged into trial, and no dependency completeness claim is made
 until R1 repair and a fresh focused HIGH recheck.
+
+**R1 repaired 2026-11-14** at tested head `3e73c05`: see
+`REPORT-R1-2026-11-14.md`. The closed continuation lookup contract records
+positive TFM/map/Type1/encoding entries and negative VF probes, revalidates
+them before append, and enforces the same keys in the resolver during resume.
+Separate evidence is under `evidence-r1-2026-11-14/`; the V1 evidence above
+remains historical. The full suite on the repaired source is 565/0/25.
+One fresh Sol HIGH recheck is still required; this is not a merge GO.

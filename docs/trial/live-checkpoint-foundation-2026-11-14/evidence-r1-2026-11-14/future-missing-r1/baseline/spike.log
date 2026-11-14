@@ -1,0 +1,28 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**/var/tmp/live-checkpoint-evidence-r1/future-missing-r1/src/spike.tex
+(/var/tmp/live-checkpoint-evidence-r1/future-missing-r1/src/spike.tex
+Underfull \hbox (badness 10000) in paragraph at lines 11--12
+[]\tenrm Text before checkpoint.
+
+\hbox(6.94444+1.94444)x180.0, glue set 23.24176 []
+
+AFTER-CHECKPOINT: PAGE-TWO-MACRO/4242
+Underfull \hbox (badness 10000) in paragraph at lines 21--22
+[]\tenrm Text after checkpoint from
+
+\hbox(6.94444+1.94444)x180.0, glue set 12.60004 []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 21--22
+\tenrm PAGE-TWO-MACRO/4242.
+
+\hbox(7.5+2.5)x180.0 []
+
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+\openout1 = `spike.aux'.
+
+] [0] )
+Output written on spike.pdf (2 pages, 17299 bytes).
