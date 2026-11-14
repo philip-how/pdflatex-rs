@@ -2084,3 +2084,29 @@ Budget25–40min/cap50/setup5–10min, HARD STOP Monday00:55 in brief. ActualUTC
 2026-11-14T13:49:22Z Saturdayallowed, pause75b3d8e5 enabled/bound manager
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch. No
 other active engineer/review or polling; completion wakes.
+
+## Restart phase diagnosis consumed; measured redundancy selected
+
+3d837f94 COMPLETE docs-only origin/t3/diagnose-v7-restart-cost exact
+31daec979609a4b7680b99dc210a622e6847e017 verified, all5 manifest entries
+checked. Merged9aa7c1b; staged production tree unchanged. Manager recomputed
+phase/wall medians from raw spans, verified28 recorded outputs/exits match
+edited artifacts and actual final logs have no diagnostic stamps. Retained
+code path in dump.rs inspected: fullformatState decode/restore/scrub is then
+replaced by capsuleState, while exact format identity and handlers remain
+needed. Tiny diagnostic Vm18.907ms/format33.412ms/capsuleread2.422ms/decode
+12.212ms/resume16.207ms; format decode17.169+restore3.754+scrub1.823ms is
+materialized only to be discarded. Required formatSHA6.27ms/capsuleSHA4.47ms
+and source/aux/history/dependency checks remain intact; no duplicate samebyte
+hash found. Diagnostic measurements separate from original uninstrumented
+claims. Prefix1M restart phases within0.7ms; no generic realpackage claim.
+
+Next engineering slice: private resume-only exact-format validation/handler
+preparation without constructing discarded format State, subject to explicit
+proof that capture's successful full format validation + matching exact file
+SHA is sufficient under current non-hostile-capsule model. No ordinary load
+behavior change, no silent DTO-validation bypass or capsule trust expansion.
+Fallback keep full decode if required provenance/warning/validation semantics
+cannot be preserved. ActualUTC2026-11-14T14:17:15Z Saturday allowed; next
+Monday00:55 pause enabled/bound/future verified. Current573/0/51/schema33,
+no source optimization yet; no other active engineer/review.
