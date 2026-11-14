@@ -283,8 +283,8 @@ def summarize(samples: list[dict]) -> dict:
         if x["timed_out"] or x["discard"]:
             continue
         by_rep.setdefault(x["rep"], {})[x["engine"]] = x["wall_ns"] / 1e6
-    ratios = {v["candidate"] / v["baseline"] for v in by_rep.values()
-              if "baseline" in v and "candidate" in v}
+    ratios = [v["candidate"] / v["baseline"] for v in by_rep.values()
+              if "baseline" in v and "candidate" in v]
     paired = None
     if ratios:
         paired = {"n": len(ratios), "median": statistics.median(ratios),

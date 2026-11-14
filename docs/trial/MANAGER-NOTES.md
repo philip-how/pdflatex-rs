@@ -65,7 +65,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T03:40:55Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T03:52:37Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -1118,7 +1118,7 @@ jobs1/newtarget; preserve allretainedtargets. OneSolHIGH onlyafteractualdelta.
 Monday00:55 pause verified enabled/bound/future03:12:37 BEFORElaunch,hardstop
 inbrief. No polls/manualwake; completionwakes. Userquestions do NOT stopwork.
 
-## Inline back_input candidate complete; HIGH review ACTIVE
+## Inline back_input optimization reviewed GO and merged
 
 Candidate7370721b876f4f05e637e235286f854244378095, code/tested85b210d5eb333924d910dcc5189afdbf3f2f9710,
 origin/t3/measure-macro-token-allocation SHA verified; docs-only later5086c23/
@@ -1146,3 +1146,18 @@ structuralcapture/realformat semantics. Independentfocusedvalid+error
 oracles, suppliedsuite/stats inspect no fullrepeat; readonlyclean.
 HARDSTOPMonday00:55 inbrief; completionwakes/no polling. No activepaid
 DeepSeekengineer; awaitGO for source merge, no duplicatedreview.
+
+HIGHc0f4b31a COMPLETEGO exact7370721; /var/tmp/review-macro-7370721/REVIEW.md.
+Independent30units/29traces/10freshprograms/snapshotcontrols/genuine33load
+pass; all2168rawhashes/stats verified. SmallP3 pairedratiossetdedupbug fixed
+by manager in BOTH macro/font benchhelpers; [1,1,2]control n3median1 passes
+actualfullsummaryfunctions. Existingallratiosunique, publishedstatsunchanged.
+Exactreviewedenginetree merged4a111c6; no duplicatefullsuite/108run. CURRENT
+engine85b210d, full556/0/25, release perf-macro-2026-11-14-target/release/lrs-vm
+4114416B SHA6381f0ccf08ae070d9146f3005e737226867278bf334a7a4b4b12e9542ebed95.
+Genuine33a527formatunchanged. No activeengineer/review aftercompletion.
+NextPLANM5 checkpointspike mustbe distinctfromINITEXformatloading: liveVM
+input/eqtb/groups/layout/page/PDF/I/Ostate and dependency/invalidation boundary
+need audit; inlinebackup nowmaterializescorrectlyinFormatInputState but
+formatload STILLscrubslivejob anddelim_ptr runtime-only remains. No false
+claimofincrementaleditsupport or unsafeformatshim. Userquestionsdon'tpausework.

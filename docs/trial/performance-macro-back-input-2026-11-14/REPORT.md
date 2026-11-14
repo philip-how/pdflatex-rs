@@ -207,3 +207,19 @@ Raw evidence is outside git under
 * No merge, no PR, no main/trial/sibling push, no format rebuild, no new
   waiver, no second optimisation.  `MANAGER-NOTES.md` and `PLAN.md` are
   untouched.
+
+## Independent review and integration
+
+Focused HIGH review GO for exact7370721; report
+`/var/tmp/review-macro-7370721/REVIEW.md`. Independent30focused units,
+29tracefixtures,10freshprograms, snapshot controls and genuine33loading
+passed; all2168rawhashes/statistics verified. No engine blocker.
+
+The manager merged the exact tested/reviewed source and fixed the nonblocking
+report-helper set comprehension that discarded duplicate pair ratios, here
+and in the inherited font benchmark helper. A three-pair `[1,1,2]` control
+now correctly returns n=3 and median=1 rather than n=2 and median=1.5.
+All actual retained ratios are unique; published measurements are unchanged.
+Raw data and benchmark outputs were preserved, with no timed rerun, source
+change or repeated full suite. Snapshot review limitations remain explicit:
+public mid-document continuation is not implemented.
