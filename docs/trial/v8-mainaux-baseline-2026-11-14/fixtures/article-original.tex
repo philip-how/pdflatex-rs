@@ -1,0 +1,16 @@
+\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount, \textbf{bold text} loads the bold face, and references \ref{sec:first} from the pass-1 auxiliary before capture.
+\makeatletter\typeout{REF-BEFORE: \@ifundefined{r@sec:first}{MISSING}{FOUND}}\makeatother
+\everyjob{\typeout{REPLAYED-EVERYJOB}}
+\typeout{PREFIX-MARKER-ONCE}
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph writes a label\label{sec:first} and references \ref{sec:first}.
+\typeout{AFTER-CHECKPOINT: \savedmacro/\the\savedcount/\thepage}
+
+\end{document}

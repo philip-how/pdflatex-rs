@@ -1,0 +1,127 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/lib.rs (/var/tmp/v8-loaded-aux-target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 6 tests
+test checkpoint::tests::loaded_aux_early_probe_growth_remains_native_exact ... ok
+test checkpoint::tests::loaded_aux_exemption_is_bound_to_original_observation_identity ... ok
+test checkpoint::tests::loaded_aux_negatives_are_fail_closed ... REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input bytes changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input sha changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input length changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input line digest changed
+REFUSAL-OK: does not name a non-main
+V8-NEGATIVE-OK input file index is main
+REFUSAL-OK: input baseline
+V8-NEGATIVE-OK input path retarget
+REFUSAL-OK: opened stream
+V8-NEGATIVE-OK input open stream changed
+REFUSAL-OK: not ordered before
+V8-NEGATIVE-OK input order reversed
+REFUSAL-OK: AuxMismatch
+V8-NEGATIVE-OK output prefix bytes changed
+REFUSAL-OK: position
+V8-NEGATIVE-OK output position changed
+REFUSAL-OK: stream id
+V8-NEGATIVE-OK aux stream id changed
+REFUSAL-OK: file history record does not match
+V8-NEGATIVE-OK aux history length changed
+REFUSAL-OK: file history record does not match
+V8-NEGATIVE-OK aux history digest changed
+REFUSAL-OK: does not match the exact auxiliary input
+V8-NEGATIVE-OK input receipt result changed
+REFUSAL-OK: was Missing before
+V8-NEGATIVE-OK input receipt target missing
+REFUSAL-OK: durable output prefix
+V8-NEGATIVE-OK post-openout receipt refused
+REFUSAL-OK: receipt/phase counts differ
+V8-NEGATIVE-OK receipt phase count mismatch
+REFUSAL-OK: DependencyMismatch
+V8-NEGATIVE-OK non-main package history changed
+REFUSAL-OK: DependencyMismatch
+V8-NEGATIVE-OK dependency changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+V8-NEGATIVE-OK raw main prefix changed
+REFUSAL-OK: captured main translated lines do not match
+V8-NEGATIVE-OK restored current buffer changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK restored aux lines changed
+REFUSAL-OK: FormatMismatch
+V8-NEGATIVE-OK format digest changed
+REFUSAL-OK: IncompatibleEngine
+V8-NEGATIVE-OK engine identity changed
+REFUSAL-OK: IncompatibleProfile
+V8-NEGATIVE-OK profile version changed
+REFUSAL-OK: UnsupportedVersion
+V8-NEGATIVE-OK capsule version changed
+V8-NEGATIVE-OK frame integrity
+REFUSAL-OK: AuxMismatch
+V8-NEGATIVE-OK input-as-current-output refused
+V8-NEGATIVE-OK missing output prefix
+V8-NEGATIVE-OK tracking disabled
+V8-NEGATIVE-OK family exclusion
+V8-NEGATIVE-OK fresh append failure retry
+V8-NEGATIVE-OK late lookup rollback
+V8 negatives complete: 26 semantic mutations
+ok
+test checkpoint::tests::loaded_aux_opened_spelling_is_bound_to_validated_target ... ok
+test checkpoint::tests::loaded_aux_preopen_utilities_validate_and_postopen_refuses ... V8-UTILITIES-OK: filesize/md5/dump/date input baseline validated
+V8-POST-OPEN-REFUSED: checkpoint-test: boundary rejected: unsupported checkpoint boundary: raw-file: post-\openout pdffilesize observation for "article.aux" names this run's auxiliary output; the durable output prefix cannot certify its event-time bytes | 
+ok
+test checkpoint::tests::loaded_aux_second_pass_matches_clean_edited_rebuild ... V7-SECOND-PASS-REFUSED: checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/var/tmp/v8-final-focused-evidence/loaded-aux-second-pass/v7-refusal/article.aux" no longer translates to the lines actually read | 
+V8 capsule: input=66 B/b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 output_prefix=8 B next_line=12
+V8 genuine second-pass main-aux input baseline
+native_pass1=true
+capture_pass2=true
+fresh_process_resume=true
+original_source_or_aux_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/var/tmp/v8-final-focused-evidence/loaded-aux-second-pass/pass2-capture/loaded-aux.cap bytes=8109631 sha256=78216d286edaed0f9a34f427dab9cfa81290cd66c9e35bec2425b22236c24275
+pass1_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 shown=\relax \n\newlabel{sec:first}{{}{1}{}{}{}}\n\gdef \@abspage@last{1}\n
+aux_input_baseline file_index=4 bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 read_seq=0 open_seq=1
+aux_output_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 position=8 id=1 register=1
+prefix next_line=12 line_count=16 bytes=473 sha256=1cc7c9c5d082b9dfab6f75f6be50542d85f5f79144c92782d61f4bb2ecebf377
+original_source bytes=635 sha256=17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc
+edited_source bytes=718 sha256=78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3
+boundary=mode=1 input_levels=2 files=5 active_file=0 file_next=12 input_index=1 start=75 loc=76 limit=76 token_len=0 backed_up=false input_line=12 input_first=77 buffer_sha256=2fb86da6600bbac9844548c9766b4c72185e3b917d76f6043fb687e2a5f13ad2 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1984 sha256=9e0f7feb186639549667664b6f58cc309544d28a2f7acb72b6538dd1d4567a1b
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original2_log bytes=2595 sha256=ed84407949501d083b807d06d1b0243e0c819ea9fddbc1a0c76f6a0950bbe295
+original2_pdf bytes=28714 sha256=ea0b19db5f42ae69988dff814498494d2790236a0dbfeb2efb42705ca1833c77
+original2_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+clean_log bytes=2826 sha256=54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a
+clean_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+clean_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+resumed_log bytes=2826 sha256=54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a
+resumed_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+resumed_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+V7_refusal=checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/var/tmp/v8-final-focused-evidence/loaded-aux-second-pass/v7-refusal/article.aux" no longer translates to the lines actually read | 
+evidence_root=/var/tmp/v8-final-focused-evidence/loaded-aux-second-pass
+
+ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 42.14s
+
