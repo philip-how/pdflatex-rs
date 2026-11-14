@@ -1610,3 +1610,32 @@ beforelaunch, HARDSTOPinbrief. Relevantresearchhooks remainunreviewed unless
 explicitlyusedandcoveredbyfinalcoherentHIGH. Docsimportinitiallyskippedignored
 files; manager forceaddedall17manifestentries in c7e2f77, evidencecomplete.
 No otheractiveengineer/review. Completionwakes, no polling.
+
+## Loaded-format oneaux candidate complete; coherent HIGH pending
+
+be0cf977 COMPLETE featureorigin/t3/loaded-format-aux-checkpoint exact
+5a37fca7b49e4059665ae759760e4f538923c644 tested/pushed (GitHubSHAverified).
+Report LATEX-LOADED-FORMAT-CHECKPOINT-2026-11-14.md. Parentverifiedall13
+manifestentries inclreport. FullWORKSPACE618/0/30 supplied (not directly571
+native comparison); focusedloaded5/0 ignoredoptin, existingcheckpoint16/0/5ignored.
+V4frame/capsule separate, actualsuccessfulload_format provenance/hash/ident/
+interaction, fullsource+allFileDatahistory, onecapturedaux actualpath/id/@mainaux/
+durableprefix/position. Preferredtoken-frame-freeboundary inputlevels2/files4,
+no groups/cond/params/nest, unshippedfirstparagraph; pristinePDFruntime.
+FreshloadedVmHostresume exactnative log2916B/PDF28647B/aux66B, no replay,
+singlepassunresolvedref explicit. Auxprefix8B3345a075... restoredonlaterefusal,
+newoutputsremoved/otherfilespreserved. Dynamicauxreadbackexactpath allowed.
+Disclosed captureexisting-output detection POSTopenout mayfollowTeXtruncation;
+notpreopenfilesystemtransaction. V2/V3andformat33 unchangedclaimed. UNMERGED.
+
+One NEW batched SolHIGH entire coherent V4delta againstc7e2f77:
+node:delegated-task:command%3Amcp%3Aab342a50-81e3-45f8-ae97-f8d39bebd2e8%3Adelegate-task%3Acdcca175-af82-4700-bb40-ee0360747bdf
+Exact5a37fca. Freshprocess/formatloadprovenance/normalformatpathregressions,
+inputhistoryandruntime, capturedauxvsnewownership/path/append/rollback/dynamic
+readback, intendednegativeerrorreasons, V2V3compatibility. Sourceordinaryload
+nowhashesformat/canonicalizesUTF8path; no assumptionofzeronormaloverhead.
+Focusedindependentcontrols, inspect618workspaceaccounting not repeatfullsuite/
+108/formatbuild/benchmark. Budget30–45min/cap60, HARDSTOPMonday00:55 inbrief.
+ActualUTC08:13:50Z Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch.
+No otherengineer/review; completionwakes/no polls. Currentmergedsource00d5b74/
+full571/0/25/schema33; no618mainclaim beforeactualreview+merge.
