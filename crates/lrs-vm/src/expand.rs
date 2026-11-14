@@ -429,7 +429,7 @@ impl Vm {
         }
         // §398: feed the macro body and parameters to the scanner.
         while self.cur_input().state == LexState::TokenList
-            && self.cur_input().loc >= self.cur_input().list.len()
+            && self.cur_input().loc >= self.cur_input().token_list_len()
             && self.cur_input().index != V_TEMPLATE
         {
             self.end_token_list();
@@ -492,6 +492,7 @@ fn expand_no_expand(vm: &mut Vm) {
         let idx = vm.input_stack.len() - 1;
         let level = &mut vm.input_stack[idx];
         level.list = list;
+        level.backed_up_token = None;
         level.start = 0;
         level.loc = 0;
     }

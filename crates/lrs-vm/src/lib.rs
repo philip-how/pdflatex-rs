@@ -99,10 +99,38 @@ pub struct InputState {
     pub limit: usize,
     /// Token list id while `state == TokenList`.
     pub list: TokenList,
+    /// §325: a token pushed back by `back_input`.  TeX stores it as a
+    /// one-token temporary list; here it stays inline and `list` is then
+    /// unused, which avoids two heap allocations per backed-up token.
+    /// Runtime-only: format capture materialises the equivalent one-token
+    /// list, and format load has no backed-up levels.
+    pub backed_up_token: Option<Token>,
     pub name: InputName,
     pub line: i32,
     /// `etex.ch` §24.362: `\everyeof` has been inserted for this level.
     pub eof_seen: bool,
+}
+
+impl InputState {
+    /// Number of tokens available at this level (`list` or inline token).
+    #[inline]
+    pub fn token_list_len(&self) -> usize {
+        if self.backed_up_token.is_some() {
+            1
+        } else {
+            self.list.len()
+        }
+    }
+
+    /// Token `i` of this level, if any.
+    #[inline]
+    pub fn token_list_get(&self, i: usize) -> Option<Token> {
+        match self.backed_up_token {
+            Some(token) if i == 0 => Some(token),
+            Some(_) => None,
+            None => self.list.get(i).copied(),
+        }
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -512,6 +540,7 @@ impl State {
                 loc: 1,
                 limit: 0,
                 list: TokenList::default(),
+                backed_up_token: None,
                 name: InputName::Terminal,
                 line: 0,
                 eof_seen: false,

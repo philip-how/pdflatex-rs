@@ -410,6 +410,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
         loc: 1,
         limit: 0,
         list: TokenList::default(),
+        backed_up_token: None,
         name: InputName::Terminal,
         line: 0,
         eof_seen: false,

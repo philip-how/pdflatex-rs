@@ -11,7 +11,7 @@
 //! restores an equivalent one; this is a snapshot boundary, not a runtime
 //! representation change.
 
-use crate::ids::{TokenCapture, TokenRef, TokenResolver, TokenTable};
+use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver, TokenTable};
 use crate::token::Token;
 use crate::{FileData, InputName, InputState, LexState, State};
 
@@ -38,10 +38,18 @@ impl FormatInputState {
             loc,
             limit,
             list,
+            backed_up_token,
             name,
             line,
             eof_seen,
         } = value;
+        // §325 backed-up tokens are runtime-only.  Materialise the equivalent
+        // one-token list so the format representation and schema are
+        // unchanged; format load scrubs the input stack to a fresh document.
+        let list = match backed_up_token {
+            Some(token) => TokenList::new(vec![token]),
+            None => list,
+        };
         FormatInputState {
             state,
             index,
@@ -63,6 +71,7 @@ impl FormatInputState {
             loc: self.loc,
             limit: self.limit,
             list: resolver.resolve(self.list)?,
+            backed_up_token: None,
             name: self.name,
             line: self.line,
             eof_seen: self.eof_seen,
@@ -774,6 +783,24 @@ mod tests {
     use super::*;
     use crate::Vm;
     use crate::ids::{FontId, TokenList};
+
+    #[test]
+    fn backed_up_token_survives_structural_snapshot_as_one_token_list() {
+        let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup environment");
+        let token = crate::token::Token::other(b'x');
+        vm.cur_tok = token;
+        vm.back_input();
+        assert_eq!(vm.cur_input().backed_up_token, Some(token));
+
+        let format = FormatState::capture(vm.state);
+        let state = format.restore().unwrap();
+        let level = state.input_stack.last().expect("backed-up level");
+        assert_eq!(level.index, crate::token::BACKED_UP);
+        assert_eq!(level.backed_up_token, None);
+        assert_eq!(level.token_list_len(), 1);
+        assert_eq!(level.token_list_get(0), Some(token));
+        assert_eq!(level.loc, 0);
+    }
 
     #[test]
     fn persistent_font_param_aliases_survive_a_structural_snapshot() {

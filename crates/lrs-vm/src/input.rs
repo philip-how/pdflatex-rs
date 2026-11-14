@@ -49,6 +49,7 @@ impl Vm {
         lvl.index = self.in_open as u32;
         lvl.start = start;
         lvl.list = TokenList::default();
+        lvl.backed_up_token = None;
         lvl.name = name;
         lvl.line = 0;
         lvl.eof_seen = false;
@@ -453,13 +454,12 @@ impl Vm {
                 }
             } else {
                 // §340: input from a token list.
-                let (loc, list) = {
+                let (loc, len, token) = {
                     let lvl = self.cur_input();
-                    (lvl.loc, lvl.list.clone())
+                    (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
                 };
-                let len = list.len();
                 if loc < len {
-                    let t = list[loc];
+                    let t = token.expect("token-list position in range");
                     self.cur_input_mut().loc += 1;
                     match t.kind() {
                         TokenKind::Cs(cs) => {
@@ -469,15 +469,15 @@ impl Vm {
                             if self.cur_cmd >= OUTER_CALL {
                                 if self.cur_cmd == DONT_EXPAND {
                                     // §341: get next token suppressing expansion.
-                                    let (l, list) = {
+                                    let (l, len, next) = {
                                         let lvl = self.cur_input();
-                                        (lvl.loc, lvl.list.clone())
+                                        (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
                                     };
-                                    if l < list.len() {
-                                        let nt = list[l];
+                                    if l < len {
+                                        let nt = next.expect("token-list position in range");
                                         if let Some(cs2) = nt.cs_id() {
                                             self.cur_cs = cs2;
-                                            self.cur_input_mut().loc = list.len();
+                                            self.cur_input_mut().loc = len;
                                             self.cur_cmd = self.eqtb.eq_type(cs2.0 as usize);
                                             self.cur_chr = self.eqtb.equiv(cs2.0 as usize);
                                             if self.cur_cmd > MAX_COMMAND {
@@ -633,13 +633,12 @@ impl Vm {
     // §325: back_input.
     pub fn back_input(&mut self) {
         while self.cur_input().state == LexState::TokenList
-            && self.cur_input().loc >= self.cur_input().list.len()
+            && self.cur_input().loc >= self.cur_input().token_list_len()
             && self.cur_input().index != V_TEMPLATE
         {
             self.end_token_list();
         }
         let tok = self.cur_tok;
-        let list = TokenList::new(vec![tok]);
         if tok.is_brace() {
             if tok.is_left_brace() {
                 self.align_state -= 1;
@@ -652,7 +651,11 @@ impl Vm {
         let level = &mut self.input_stack[idx];
         level.state = LexState::TokenList;
         level.start = 0;
-        level.list = list;
+        // The token is stored inline; `list` is deliberately left as the
+        // inherited handle and is never consulted while `backed_up_token` is
+        // set.  This replaces TeX's temporary one-token list without changing
+        // the input-level stack, locations or printing.
+        level.backed_up_token = Some(tok);
         level.index = BACKED_UP;
         level.loc = 0;
     }
@@ -670,6 +673,7 @@ impl Vm {
         level.state = LexState::TokenList;
         level.start = 0;
         level.list = p;
+        level.backed_up_token = None;
         level.index = t;
         level.loc = 0;
         level.limit = param_ptr;
@@ -1159,6 +1163,25 @@ mod tests {
 
     fn u_template(byte: u8) -> TokenList {
         TokenList::new(vec![Token::other(byte)])
+    }
+
+    #[test]
+    fn nested_backed_up_tokens_keep_stack_order_without_allocated_lists() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let first = Token::other(b'a');
+        let second = Token::other(b'b');
+        vm.cur_tok = first;
+        vm.back_input();
+        vm.cur_tok = second;
+        vm.back_input();
+        let top = vm.input_stack.len() - 1;
+        assert_eq!(vm.input_stack[top].backed_up_token, Some(second));
+        assert_eq!(vm.input_stack[top].token_list_get(0), Some(second));
+        assert_eq!(vm.input_stack[top].token_list_len(), 1);
+        assert_eq!(vm.input_stack[top - 1].backed_up_token, Some(first));
+        assert_eq!(vm.input_stack[top - 1].token_list_get(0), Some(first));
+        vm.end_token_list();
+        assert_eq!(vm.cur_input().backed_up_token, Some(first));
     }
 
     #[test]
