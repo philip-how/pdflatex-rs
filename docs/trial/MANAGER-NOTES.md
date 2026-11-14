@@ -2069,3 +2069,18 @@ with production behavior unchanged, identify largest avoidable work before
 choosing one optimization. ActualUTC2026-11-14T13:47:53Z Saturday allowed;
 Monday00:55 hard pause remains enabled/bound/future. No active engineer/review
 after measurement completion, no polling or duplicate source review.
+
+One bounded DeepSeek restart-phase diagnosis from a5413ba:
+node:delegated-task:command%3Amcp%3A1de7ef75-3b7b-4f5b-8db5-10faf7ab00b6%3Adelegate-task%3A3d837f94-ce06-4fc6-8725-f31a0903aeb4
+Separate release diagnostic timing patch only, no net production/source/profile
+change or optimization. Attribute freshVm/format read/hash/decode/restore,
+capsule read/integrity/decode, validation, checkpoint State restore, append/
+guard, continuation/shipout/residual; nested times distinguished. Tiny plus
+optional1M,2warmups/n7, actual edited resume vs clean outputs exact, no changes
+to prior uninstrumented timing claims. Prove largest avoidable work/source
+seams before next optimization; no blind format validation bypass. Commit
+docs/repro patch/raw data only after restoring own source instrumentation.
+Budget25–40min/cap50/setup5–10min, HARD STOP Monday00:55 in brief. ActualUTC
+2026-11-14T13:49:22Z Saturdayallowed, pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch. No
+other active engineer/review or polling; completion wakes.
