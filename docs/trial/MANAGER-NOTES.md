@@ -65,7 +65,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T03:52:37Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T04:14:12Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -1162,7 +1162,7 @@ need audit; inlinebackup nowmaterializescorrectlyinFormatInputState but
 formatload STILLscrubslivejob anddelim_ptr runtime-only remains. No false
 claimofincrementaleditsupport or unsafeformatshim. Userquestionsdon'tpausework.
 
-Active paid checkpoint research spike (2026-11-14T03:55Z Saturdayallowed):
+COMPLETED paid checkpoint research spike (2026-11-14T03:55–04:13Z Saturday):
 node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A80906643-3218-4c03-9768-0077bf2a848d
 Base667c695/currentengine85b210d556/0/25/release6381f0/schema33a527format.
 25–35min/cap45; ONE narrow stableboundary contract, exhaustive State/Vm/Host
@@ -1177,3 +1177,31 @@ smallbuildCARGO_INCREMENTAL0/jobs1/TMPDIRvar/tmp. Source/format/oldartifacts
 immutable, no allocatorbug work. ActualUTC03:54:25 andMonday00:55pause
 enabled/bound/future verified BEFORElaunch; hardstop inbrief. Completion
 wakes/no polls, no subagents/reviews/PR/mainpush. Userquestionsdon'tpausework.
+
+## Checkpoint research result (no production feature)
+
+80906643/c02b111 COMPLETE on t3/checkpoint-continuation-spike. Manager
+verified15hashes and preserved ALL intended evidence including ignoredPDF/log
+files via docs-only import. CFG(test) source hooks (dispatch/object/snapshot)
+remain ONLY on featurec02b111, NOT merged into production/test tree yet.
+Currentengine stays85b210d556/0/25. Researchreport/test-hook.diff+commands
+identify the feature to reproduce tests; currentmain lacks those test hooks.
+
+Actual same-Vm State→FormatState→bincode→restore, WITHOUTload_formatscrub,
+at firststableVMODE/unshippedpage INITEXboundary passed identicallog/PDF/aux:
+484391bytes, PDF16562B13b247de..., log0bc791a8..., auxb4bc37c0....
+Contrasting afterpage1 probe differsPDF15434vs15101: ObjectStore formatcapture
+drops runtimebodies/used/write_log while PdfDocument retainsreferences.
+This proves in-place state roundtrip ONLY: runtime Vm/Host retained, notfresh
+process/fork/rollback/editreuse. No outputtransaction or elapsedtime claim.
+
+Manager caveats for nextimplementation: probe DOES NOT check eqtb save-group
+stack explicitly despite broadboundaryheading, and noPdfDocument/noobjects
+does NOT prove all fontcodes/expansion/attrs/VF/color/regex/Host configuration
+are empty/default. Preamble can mutate those BEFOREfirstshipout. RealLaTeX
+opensauxstreams/groups, so proposedemptyHost/no-group boundary currently
+excludes ordinaryarticleflow. Do NOT promote this spikeguard verbatim.
+Next meaningful slice: explicit fail-closed initial checkpoint/profile with
+independent-process continuation and log/output/dependency transaction;
+normalformatload/schema untouched, unsupported states rejected. No claim
+ofgeneralincrementaleditinguntil actualsafe reuse+invalidation demonstrated.

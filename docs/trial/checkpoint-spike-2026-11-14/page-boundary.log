@@ -1,0 +1,37 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/checkpoint-spike-target/debug/deps/lrs_vm-b763b1e9c83062f1)
+
+running 1 test
+test snapshot::tests::page_boundary_state_roundtrip_loses_prior_pdf_objects ... This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+entering extended mode
+This is lrs-vm, Version 0.1.0 (INITEX)
+ restricted \write18 enabled.
+entering extended mode
+checkpoint-probe: fired at mode=1 nest=0 input_levels=2 files=1 page_contents=0 page_head=false total_pages=1 cur_list_head=false clang=0 cond_depth=0 boundary; 483747 bytes captured/restored in place
+checkpoint-spike LIMITED: page-boundary PDF differs (15434 vs 15101 bytes), log_equal=false, first_log_diff=Some("line 13: Some(\"Output written on /var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)/spike.pdf (2 pages, 15434 bytes).\") vs Some(\"Output written on /var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)/spike.pdf (2 pages, 15101 bytes).\")"), boundary mode=1 nest=0 input_levels=2 files=1 page_contents=0 page_head=false total_pages=1 cur_list_head=false clang=0 cond_depth=0; evidence /var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 223 filtered out; finished in 0.16s
+

@@ -1,0 +1,565 @@
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index c2c5fa0..ace109f 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -23,6 +23,11 @@ impl Vm {
+             self.begin_token_list(every_job, EVERY_JOB_TEXT);
+         }
+         loop {
++            // Test-only spike hook: lets a focused test capture/restore the
++            // live `State` at a declared continuation boundary.  Compiled
++            // out of every production build.
++            #[cfg(test)]
++            crate::snapshot::checkpoint_probe::step(self);
+             if self.reswitch {
+                 self.reswitch = false;
+             } else {
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 799248f..c13c33d 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -369,6 +369,22 @@ impl ObjectStore {
+         })
+     }
+ 
++    /// Test-only boundary probe: true when no PDF object has been allocated,
++    /// written, buffered into an object stream, or named.  The continuation
++    /// spike uses this to fail closed before any runtime output split exists.
++    #[cfg(test)]
++    pub(crate) fn test_runtime_is_empty(&self) -> bool {
++        self.slots.is_empty()
++            && self.user_count == 0
++            && self.last_obj == 0
++            && self.dest_names.is_empty()
++            && self.object_stream_level == 0
++            && !self.object_streams_enabled
++            && self.active_stream.is_none()
++            && self.completed_streams.is_empty()
++            && self.write_log.is_empty()
++    }
++
+     /// Capture the format-persistent view.  Raw definitions survive as token
+     /// references; runtime bodies, page/font data and written status do not.
+     pub(crate) fn capture_table(&self, capture: &mut TokenCapture) -> PdfObjectTable {
+diff --git a/crates/lrs-vm/src/snapshot.rs b/crates/lrs-vm/src/snapshot.rs
+index 5da6cdf..d335031 100644
+--- a/crates/lrs-vm/src/snapshot.rs
++++ b/crates/lrs-vm/src/snapshot.rs
+@@ -778,6 +778,281 @@ impl FormatState {
+     }
+ }
+ 
++#[cfg(test)]
++pub(crate) mod checkpoint_probe {
++    use super::FormatState;
++    use crate::cmd::VMODE;
++    use crate::ids::CsId;
++    use crate::{InputName, LexState, State, Vm, NORMAL, READ_CLOSED};
++    use std::cell::RefCell;
++
++    #[derive(Default)]
++    struct Probe {
++        armed: bool,
++        trigger: Option<CsId>,
++        allow_existing_pdf: bool,
++        fired: bool,
++        captured_bytes: usize,
++        report: String,
++        error: Option<String>,
++    }
++
++    thread_local! {
++        static PROBE: RefCell<Probe> = RefCell::new(Probe::default());
++    }
++
++    pub(crate) fn arm(trigger: CsId) {
++        arm_with(trigger, false);
++    }
++
++    /// Diagnostic only: arms the same capture/restore at a boundary where a
++    /// PDF page has already been emitted.  This is expected to expose the
++    /// split runtime PDF state, so it is never used for the green proof.
++    pub(crate) fn arm_after_page(trigger: CsId) {
++        arm_with(trigger, true);
++    }
++
++    fn arm_with(trigger: CsId, allow_existing_pdf: bool) {
++        PROBE.with(|p| {
++            *p.borrow_mut() = Probe {
++                armed: true,
++                trigger: Some(trigger),
++                allow_existing_pdf,
++                ..Probe::default()
++            };
++        });
++    }
++
++    pub(crate) fn fired() -> bool {
++        PROBE.with(|p| p.borrow().fired)
++    }
++
++    pub(crate) fn captured_bytes() -> usize {
++        PROBE.with(|p| p.borrow().captured_bytes)
++    }
++
++    pub(crate) fn boundary_report() -> String {
++        PROBE.with(|p| p.borrow().report.clone())
++    }
++
++    pub(crate) fn error() -> Option<String> {
++        PROBE.with(|p| p.borrow().error.clone())
++    }
++
++    fn reject(failures: Vec<String>) {
++        let text = format!("continuation boundary rejected: {}", failures.join("; "));
++        eprintln!("checkpoint-probe: {text}");
++        PROBE.with(|p| {
++            let mut p = p.borrow_mut();
++            p.armed = false;
++            p.error = Some(text);
++        });
++    }
++
++    /// Called at the top of `main_control`, after the previous token was
++    /// fully dispatched and before the next token is fetched.  The test arms
++    /// this with the CsId of a harmless `\relax` alias placed immediately
++    /// after the intended boundary; the checks below are the declared
++    /// preconditions, not a best-effort guess.
++    pub(crate) fn step(vm: &mut Vm) {
++        let (armed, trigger, already_fired, allow_existing_pdf) = PROBE.with(|p| {
++            let p = p.borrow();
++            (p.armed, p.trigger, p.fired, p.allow_existing_pdf)
++        });
++        if !armed || already_fired || trigger != Some(vm.cur_cs) {
++            return;
++        }
++
++        let mut failures = Vec::new();
++        let s = &vm.state;
++        if s.mode != VMODE {
++            failures.push(format!("mode {} != VMODE", s.mode));
++        }
++        if !s.nest.is_empty() {
++            failures.push(format!("nest has {} saved levels", s.nest.len()));
++        }
++        if s.cur_list.mode != VMODE {
++            failures.push(format!("cur_list.mode {} != VMODE", s.cur_list.mode));
++        }
++        if s.cur_list.head.is_some() || s.cur_list.tail.is_some() {
++            failures.push("vertical contribution list is mid-append".to_string());
++        }
++        if !s.param_stack.is_empty() {
++            failures.push(format!("param_stack has {} entries", s.param_stack.len()));
++        }
++        if s.cond.depth() != 0 {
++            failures.push(format!("conditional nesting {}", s.cond.depth()));
++        }
++        if s.input_stack.len() > 2 {
++            failures.push(format!("input_stack has {} levels", s.input_stack.len()));
++        }
++        if s.input_stack
++            .first()
++            .is_some_and(|level| !matches!(level.name, InputName::Terminal))
++        {
++            failures.push("bottom input level is not the terminal".to_string());
++        }
++        let Some(top) = s.input_stack.last() else {
++            failures.push("input_stack is empty".to_string());
++            return reject(failures);
++        };
++        if !matches!(top.name, InputName::File(_)) {
++            failures.push(format!("top input is {:?}, not a file", top.name));
++        }
++        if top.state == LexState::TokenList || top.token_list_len() != 0 {
++            failures.push("top input still holds a token list".to_string());
++        }
++        if top.backed_up_token.is_some() {
++            failures.push("top input has a backed-up token".to_string());
++        }
++        if s.files.len() != 1 {
++            failures.push(format!("{} open file records", s.files.len()));
++        }
++        if !s.pseudo_files.is_empty() {
++            failures.push(format!("{} pseudo files", s.pseudo_files.len()));
++        }
++        if s.read_open.iter().any(|&v| v != READ_CLOSED) {
++            failures.push("a \\read stream is open".to_string());
++        }
++        if !s.box_specs.is_empty() || !s.box_contexts.is_empty() {
++            failures.push("box spec/context stack is live".to_string());
++        }
++        if !s.align_stack.is_empty()
++            || s.preamble.is_some()
++            || s.cur_align.is_some()
++            || s.cur_span.is_some()
++            || s.cur_loop.is_some()
++            || s.cur_head.is_some()
++            || s.cur_tail.is_some()
++        {
++            failures.push("alignment context is live".to_string());
++        }
++        if s.scanner_status != NORMAL {
++            failures.push(format!("scanner_status {}", s.scanner_status));
++        }
++        if s.align_state != 1_000_000 {
++            failures.push(format!("align_state {}", s.align_state));
++        }
++        if s.after_token.is_some() {
++            failures.push("\\afterassignment token pending".to_string());
++        }
++        if s.name_in_progress || s.is_in_csname {
++            failures.push("name/csname scan in progress".to_string());
++        }
++        if s.output_active {
++            failures.push("output routine active".to_string());
++        }
++        if !s.insert_stack.is_empty() {
++            failures.push("insertion stack is live".to_string());
++        }
++        if s.hold_head.is_some() || s.hold_tail.is_some() {
++            failures.push("held-over insertions present".to_string());
++        }
++        if !s.page_ins.is_empty() {
++            failures.push(format!("{} page insertion classes", s.page_ins.len()));
++        }
++        if s.top_mark.is_some()
++            || s.first_mark.is_some()
++            || s.bot_mark.is_some()
++            || !s.mark_classes.is_empty()
++            || s.split_first_mark.is_some()
++            || s.split_bot_mark.is_some()
++        {
++            failures.push("marks are live".to_string());
++        }
++        if s.cur_list.clang != 0 {
++            failures.push(format!("runtime clang {}", s.cur_list.clang));
++        }
++        if s.cur_list.delim_ptr.is_some() {
++            failures.push("serde-skipped delim_ptr is live".to_string());
++        }
++        if vm.primitive_payload.is_some() {
++            failures.push("primitive payload pending".to_string());
++        }
++        if vm.reswitch {
++            failures.push("reswitch pending".to_string());
++        }
++        if vm.cancel_boundary {
++            failures.push("cancel_boundary pending".to_string());
++        }
++        if !vm.disc_stack.is_empty() {
++            failures.push("discretionary assembly pending".to_string());
++        }
++        if !vm.eqno.is_empty() {
++            failures.push("eqno scanning pending".to_string());
++        }
++        if !vm.scan_toks_head.is_empty() {
++            failures.push("scan_toks collection pending".to_string());
++        }
++        if vm.doing_leaders {
++            failures.push("leader replication active".to_string());
++        }
++        if !vm.pdf_form_active.is_empty() || !vm.pdf_pending_objects.is_empty() {
++            failures.push("PDF form/page traversal active".to_string());
++        }
++        if !allow_existing_pdf {
++            if vm.pdf_doc.is_some() {
++                failures.push("PDF document runtime already exists".to_string());
++            }
++            if !vm.state.pdf_objects.test_runtime_is_empty() {
++                failures.push("PDF object runtime is not empty".to_string());
++            }
++        }
++        if !vm.host.open_out.is_empty() || !vm.host.open_in.is_empty() {
++            failures.push("Host stream table is not empty".to_string());
++        }
++        if !failures.is_empty() {
++            return reject(failures);
++        }
++
++        let report = format!(
++            "mode={} nest={} input_levels={} files={} page_contents={} page_head={} total_pages={} cur_list_head={} clang={} cond_depth={}",
++            s.mode,
++            s.nest.len(),
++            s.input_stack.len(),
++            s.files.len(),
++            s.page_contents,
++            s.page_head.is_some(),
++            s.total_pages,
++            s.cur_list.head.is_some(),
++            s.cur_list.clang,
++            s.cond.depth(),
++        );
++
++        // Capture the whole `State` exactly as the format DTO represents it,
++        // serialise/deserialise it, then restore it WITHOUT load_format's
++        // scrub.  The Vm runtime (Host, PDF document, font caches) is left
++        // untouched: this is an in-place roundtrip diagnostic, not an
++        // independent fork.
++        let interaction = vm.state.interaction;
++        let etex = vm.state.etex;
++        let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
++        let format = FormatState::capture(live);
++        let bytes = bincode::serialize(&format).expect("checkpoint probe serialization");
++        let decoded: FormatState =
++            bincode::deserialize(&bytes).expect("checkpoint probe deserialization");
++        let restored = decoded.restore().expect("checkpoint probe restore");
++        assert!(
++            !restored.fonts.is_empty(),
++            "checkpoint probe restored no nullfont"
++        );
++        vm.state = restored;
++
++        eprintln!(
++            "checkpoint-probe: fired at {} boundary; {} bytes captured/restored in place",
++            report,
++            bytes.len()
++        );
++        PROBE.with(|p| {
++            let mut p = p.borrow_mut();
++            p.armed = false;
++            p.fired = true;
++            p.captured_bytes = bytes.len();
++            p.report = report;
++        });
++    }
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -1679,4 +1954,235 @@ mod tests {
+                 .ptr_eq(&state.eqtb.toks_regs.get(1))
+         );
+     }
++
++    /// Focused continuation spike: capture the live State at a declared
++    /// between-paragraph boundary, restore it in place (no format scrub),
++    /// keep running, and compare the complete log/PDF/aux with an
++    /// uninterrupted run.  This is evidence for the *same-VM* case only; the
++    /// untouched Vm/Host runtime is a declared limitation, not a shipped
++    /// incremental-edit feature.
++    #[test]
++    fn native_checkpoint_roundtrip_before_first_shipout() {
++        use std::fs;
++        use std::path::PathBuf;
++
++        const SOURCE: &str = r#"\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\$=3
++\catcode`\&=4 \catcode`\^=7 \catcode`\_=8 \catcode`\~=13 \catcode`\^^I=10
++\pdfoutput=1
++\pdfpagewidth=200pt \pdfpageheight=100pt
++\pdfhorigin=10pt \pdfvorigin=10pt
++\hsize=180pt \vsize=80pt \parindent=0pt
++\font\tenrm=cmr10
++\def\later{PAGE-TWO-MACRO}
++\count255=4242
++\tenrm Text before checkpoint.
++\par
++\let\checkpointhere=\relax
++\checkpointhere
++\setbox0=\vbox{\hbox{\tenrm Before box content}}
++\message{AFTER-CHECKPOINT: \later/\the\count255}
++\openout1=\jobname.aux
++\write1{AUX: \later/\the\count255}
++\closeout1
++\tracingoutput=1
++\vfill\penalty-10000
++\tracingoutput=1
++\shipout\vbox{\hbox{\tenrm \later\ \the\count255}}
++\end
++"#;
++
++        let dir = std::env::temp_dir().join(format!(
++            "lrs-checkpoint-spike-{}-{:?}",
++            std::process::id(),
++            std::thread::current().id()
++        ));
++        let _ = fs::remove_dir_all(&dir);
++        fs::create_dir_all(&dir).expect("create checkpoint dir");
++        let tex: PathBuf = dir.join("spike.tex");
++        fs::write(&tex, SOURCE).expect("write source");
++        let job: PathBuf = dir.join("spike");
++        let input = tex.to_str().expect("utf-8 input path");
++
++        let run = |roundtrip: bool| -> (bool, usize, Option<String>, String) {
++            let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup");
++            vm.ini = true;
++            vm.job_name = job.to_string_lossy().into_owned();
++            // Freeze the only run-to-run PDF metadata inputs so a byte
++            // comparison measures continuation, not the clock.
++            vm.state.pdf.start_epoch = 0;
++            vm.state.pdf.random_seed = 0;
++            if roundtrip {
++                checkpoint_probe::arm(vm.id_lookup(b"checkpointhere"));
++            }
++            vm.run(input);
++            assert!(
++                !vm.exit_failure(),
++                "engine failed: fatal={} history={}",
++                vm.fatal,
++                vm.history
++            );
++            if roundtrip {
++                (
++                    checkpoint_probe::fired(),
++                    checkpoint_probe::captured_bytes(),
++                    checkpoint_probe::error(),
++                    checkpoint_probe::boundary_report(),
++                )
++            } else {
++                (false, 0, None, String::new())
++            }
++        };
++
++        let read = |ext: &str| fs::read(job.with_extension(ext)).expect("artifact");
++
++        run(false);
++        let baseline_log = read("log");
++        let baseline_pdf = read("pdf");
++        let baseline_aux = read("aux");
++        fs::write(dir.join("baseline.log"), &baseline_log).unwrap();
++        fs::write(dir.join("baseline.pdf"), &baseline_pdf).unwrap();
++        fs::write(dir.join("baseline.aux"), &baseline_aux).unwrap();
++
++        let (fired, captured_bytes, error, report) = run(true);
++        if let Some(error) = error {
++            panic!("{error}");
++        }
++        assert!(fired, "checkpoint probe never fired");
++        assert!(captured_bytes > 0, "checkpoint captured no bytes");
++
++        let roundtrip_log = read("log");
++        let roundtrip_pdf = read("pdf");
++        let roundtrip_aux = read("aux");
++        fs::write(dir.join("roundtrip.log"), &roundtrip_log).unwrap();
++        fs::write(dir.join("roundtrip.pdf"), &roundtrip_pdf).unwrap();
++        fs::write(dir.join("roundtrip.aux"), &roundtrip_aux).unwrap();
++
++        let diff = |a: &[u8], b: &[u8]| -> String {
++            if let Some(i) = a.iter().zip(b).position(|(x, y)| x != y) {
++                format!("first difference at byte {i} ({} vs {} bytes)", a.len(), b.len())
++            } else {
++                format!("length differs ({} vs {} bytes)", a.len(), b.len())
++            }
++        };
++        assert!(
++            baseline_log == roundtrip_log,
++            "log differs: {}",
++            diff(&baseline_log, &roundtrip_log)
++        );
++        assert!(
++            baseline_pdf == roundtrip_pdf,
++            "PDF differs: {}",
++            diff(&baseline_pdf, &roundtrip_pdf)
++        );
++        assert!(
++            baseline_aux == roundtrip_aux,
++            "aux differs: {}",
++            diff(&baseline_aux, &roundtrip_aux)
++        );
++        println!(
++            "checkpoint-spike PASS: {captured_bytes} bytes; log={} pdf={} aux={}; boundary {report}; evidence {}",
++            baseline_log.len(),
++            baseline_pdf.len(),
++            baseline_aux.len(),
++            dir.display()
++        );
++    }
++
++    /// Contrasting diagnostic at the *between-pages* boundary after page 1
++    /// has already been shipped.  The State DTO restores the persistent PDF
++    /// object table, but not the live bodies/used flags/ObjectStore write
++    /// log; `pdf_doc` keeps only references.  Capturing and restoring only
++    /// `State` therefore cannot reproduce the PDF.  This test asserts the
++    /// observed limitation so the green proof above is not overclaimed.
++    #[test]
++    fn page_boundary_state_roundtrip_loses_prior_pdf_objects() {
++        use std::fs;
++
++        const SOURCE: &str = r#"\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\$=3
++\catcode`\&=4 \catcode`\^=7 \catcode`\_=8 \catcode`\~=13 \catcode`\^^I=10
++\pdfoutput=1
++\pdfpagewidth=200pt \pdfpageheight=100pt
++\pdfhorigin=10pt \pdfvorigin=10pt
++\hsize=180pt \vsize=80pt \parindent=0pt
++\font\tenrm=cmr10
++\def\later{PAGE-TWO-MACRO}
++\count255=4242
++\tenrm Page one text.\par
++\vfill\penalty-10000
++\let\checkpointhere=\relax
++\checkpointhere
++\message{AFTER-CHECKPOINT: \later/\the\count255}
++\shipout\vbox{\hbox{\tenrm \later\ \the\count255}}
++\end
++"#;
++
++        let dir = std::env::temp_dir().join(format!(
++            "lrs-checkpoint-spike-page-{}-{:?}",
++            std::process::id(),
++            std::thread::current().id()
++        ));
++        let _ = fs::remove_dir_all(&dir);
++        fs::create_dir_all(&dir).expect("create checkpoint dir");
++        let tex = dir.join("spike.tex");
++        fs::write(&tex, SOURCE).expect("write source");
++        let job = dir.join("spike");
++        let input = tex.to_str().expect("utf-8 input path");
++
++        let run = |roundtrip: bool| -> (bool, String) {
++            let mut vm = Vm::new(crate::cmd::BATCH_MODE, true).expect("test startup");
++            vm.ini = true;
++            vm.job_name = job.to_string_lossy().into_owned();
++            vm.state.pdf.start_epoch = 0;
++            vm.state.pdf.random_seed = 0;
++            if roundtrip {
++                checkpoint_probe::arm_after_page(vm.id_lookup(b"checkpointhere"));
++            }
++            vm.run(input);
++            assert!(!vm.exit_failure(), "engine failed in page-boundary probe");
++            if roundtrip {
++                (
++                    checkpoint_probe::fired(),
++                    checkpoint_probe::boundary_report(),
++                )
++            } else {
++                (false, String::new())
++            }
++        };
++
++        run(false);
++        let baseline = fs::read(job.with_extension("pdf")).expect("baseline pdf");
++        let baseline_log = fs::read(job.with_extension("log")).expect("baseline log");
++        fs::write(dir.join("baseline.log"), &baseline_log).unwrap();
++        let (fired, report) = run(true);
++        assert!(fired, "page-boundary probe never fired");
++        let roundtrip = fs::read(job.with_extension("pdf")).expect("roundtrip pdf");
++        let roundtrip_log = fs::read(job.with_extension("log")).expect("roundtrip log");
++        fs::write(dir.join("roundtrip.log"), &roundtrip_log).unwrap();
++        let baseline_text = String::from_utf8_lossy(&baseline_log);
++        let roundtrip_text = String::from_utf8_lossy(&roundtrip_log);
++        let first_log_diff = baseline_text
++            .lines()
++            .zip(roundtrip_text.lines())
++            .position(|(a, b)| a != b)
++            .map(|i| {
++                format!(
++                    "line {}: {:?} vs {:?}",
++                    i + 1,
++                    baseline_text.lines().nth(i),
++                    roundtrip_text.lines().nth(i)
++                )
++            });
++        assert_ne!(
++            baseline, roundtrip,
++            "expected the State-only roundtrip to lose prior PDF object bodies"
++        );
++        println!(
++            "checkpoint-spike LIMITED: page-boundary PDF differs ({} vs {} bytes), log_equal={}, first_log_diff={:?}, boundary {report}; evidence {}",
++            baseline.len(),
++            roundtrip.len(),
++            baseline_log == roundtrip_log,
++            first_log_diff,
++            dir.display()
++        );
++    }
+ }

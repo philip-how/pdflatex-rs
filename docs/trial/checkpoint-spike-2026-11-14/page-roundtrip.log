@@ -1,0 +1,13 @@
+This is lrs-vm, Version 0.1.0 (INITEX)
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**/var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)/spike.tex
+(/var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)/spike.tex
+Underfull \hbox (badness 10000) in paragraph at lines 10--10
+[]\tenrm Page one text.
+
+\hbox(6.83331+1.94444)x180.0, glue set 35.12518 []
+
+[0{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] AFTER-CHECKPOINT: PAGE-TWO-MACRO/4242 [0] )
+Output written on /var/tmp/lrs-checkpoint-spike-page-987888-ThreadId(2)/spike.pdf (2 pages, 15101 bytes).
