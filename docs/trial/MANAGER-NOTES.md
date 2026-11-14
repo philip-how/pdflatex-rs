@@ -1501,3 +1501,35 @@ jobs1/TMPDIRvar/tmp; no retainedartifactchanges. NewcoherentHIGHbeforemerge.
 Budget40–55min/cap70,5mincheckpoint, HARDSTOPMonday00:55 inbrief. ActualUTC
 06:28:09Z Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch.
 No other activeengineer/review; completionwakes, no polling.
+
+## Compiled V3 edit-aware candidate complete; HIGH pending
+
+d7ca6a55 COMPLETE origin/t3/edit-aware-checkpoint exact
+fb93877f2f1347ae03a5825670324a2b965283b1 (GitHubverified), tested source
+00d5b7423c396c6623f5e735da1432867f080c7d; laterdelta docs/evidence only.
+Report EDIT-AWARE-CHECKPOINT-PRODUCTION-2026-11-14.md and newevidencedir.
+Manager verified95MANIFESTentries inclHASHESfile (all96filestracked perarchive).
+Supplied focused15/0, full571/0/25, onefinalsuite; retainedgenuine33a14707ec
+format actualmap/primitives test passed. Not newa527formatbuild/proof.
+
+V3 distinctframe/capsule/profile captures rawprefixlen/digest/firstunreadline/
+linecount/endlinechar from actualsource+VM. Freshresume requiresonlycapsule+
+currentsource, backupabsent during test. ExacteditedlogPDFaux vs cleanrebuild,
+differentoriginal, savedmacro/register4242/prefixonce/linewarningshift. CRLF/
+trailingspaces/no-finalnewline/netdeletion cases pass supplied. Freshnegative
+cursor/prefix/state/path/profile/env/resource/absentVF/frame/lateoutput controls.
+Sharedtypedresumebody replacesduplicatedcfgtestprototype; oldV2layout/frame/
+fullsourcecontract and .lfmt33 claimedunchanged. No publicCLI/ordinaryLaTeX/
+generalinput/editor/timingclaim. Source remainsUNMERGED pendingactualreview.
+
+One NEW batched SolHIGH for entire coherent V3delta against4c2ad66:
+node:delegated-task:command%3Amcp%3Adee9ea1e-23b7-424f-ae91-e08abaf5b00a%3Adelegate-task%3A2feb7c07-d81d-4245-9247-bfbd026b2548
+Exactfb93877, bodyassociation/rawprefix/cursor/TCX/lookahead/EOF, sharedV2
+compatibility and lookup/log/rollback, retainedcoverage notweakened, actual
+separateprocessproof andfreshnegativeerrorreasons. Focusedindependent only,
+suppliedsuiteaccounting no repeatfullsuite/108/formatbuild/benchmark. Budget
+30–45min/cap60, HARDSTOPMonday2026-11-16T00:55Z inbrief. ActualUTC07:02:10Z
+Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No activepaid
+DeepSeekengineer, no otherreview. Completionwakes; no polling/duplicates.
+Currenttrial stillproduction12c0253/full566historical+reviewedtestproof7b75001,
+schema33; no inferredfull571currentmain claim beforeV3merge.
