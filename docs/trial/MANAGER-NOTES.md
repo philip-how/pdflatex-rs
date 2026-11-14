@@ -2110,3 +2110,21 @@ Fallback keep full decode if required provenance/warning/validation semantics
 cannot be preserved. ActualUTC2026-11-14T14:17:15Z Saturday allowed; next
 Monday00:55 pause enabled/bound/future verified. Current573/0/51/schema33,
 no source optimization yet; no other active engineer/review.
+
+One DeepSeek measured V7-only restart optimization from7576a7a:
+node:delegated-task:command%3Amcp%3A1de7ef75-3b7b-4f5b-8db5-10faf7ab00b6%3Adelegate-task%3A6a5a75c1-efed-405e-9dd1-7dfdc51d9967
+Private resume format-preparation path avoids discarded format State only if
+legitimate successful capture validation plus exact unchanged-format bytes
+proves safe under current non-hostile-capsule contract. Explicit proof first;
+no ordinary load/V2V3V6 changes, handler/format header-footer/fullSHA/capsule
+State fontvalidation/runtime/freshness/warning effects preserved. Full decode
+fallback if proof fails; no silent validation bypass or hardcoded format.
+All prefix/history/aux/receipts/negative lookups/refusal ordering/late rollback
+retain. Fresh mode controls and one final native suite actual, old/new release
+matched CPU3 paired n7 tiny+1M, every output exact; no assumed speed win.
+One coherent independent Sol HIGH required after actualdelta, not self-GO.
+Budget45–60min/cap75/setup5–10min,HARDSTOPMonday00:55 in brief. ActualUTC
+2026-11-14T14:18:42Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch. Disk41GiB
+free, one own incremental0 target/jobs1/var/tmp. No other active engineer or
+review/polling. Current573/0/51/schema33 until reviewed candidate merge.
