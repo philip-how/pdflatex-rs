@@ -1397,3 +1397,21 @@ No publicCLI/ordinaryLaTeX/editreuse or speed claim; accepted rollback scope
 and exclusions in DESIGN remain. Corpus106verified+2acceptedlimitations and
 font6-only deferral unchanged. Next slice should demonstrate honest same-prefix
 suffix-edit reuse experimentally before general LaTeX/I/O widening.
+
+Next paid DeepSeek research/test-only slice launched from a782a7e:
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3A7faccb48-03fb-4db0-8e85-ad4aee6bf679
+Same-prefix suffix-edit reuse experiment. ActualUTC2026-11-14T06:00:22Z
+SATURDAY allowed (weekday06–10 rule does not apply). Pause enabled/bound/
+nextMonday2026-11-16T00:55 verified BEFORElaunch; hardstop inbrief.
+Budget25–35min/cap45, five-minute setup checkpoint. Audit actual buffered
+input/cursor/TCX/lookahead; ONE cfg(test) independent originalcapture → actual
+suffixedit → freshresume versus cleanEDITEDrebuild proof, changed output versus
+original, meaningful savedprefix/macros/registers not replayed. Enforced prefix/
+cursor identity; reject overlapping edits/resources/env before outputeffects.
+No capsule-hash rewrite or skipped validation pretending to establish reuse.
+Ordinary production unchanged-source checkpoint contract MUST stay unchanged.
+Narrow INITEX/resourceclosed scope; no LaTeX/API/generalinvalidation/speedclaim.
+If runnable setup blocked, preserve exact blocker/smallestchange rather than
+designloop. Focused only, one own target/no fullsuite108/formatbuild, no
+subagents/review/PR/mainpush. Completion wakes, no polling. All resulting
+experimental source unmerged pending manager assessment/review.
