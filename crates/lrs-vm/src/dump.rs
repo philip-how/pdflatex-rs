@@ -389,7 +389,36 @@ impl Vm {
     }
 }
 
+/// Validated format preparation stays local until checkpoint append handles
+/// and all state associations have been acquired successfully.
+pub(crate) struct ResumeFormatPreparation {
+    printable: [bool; 256],
+    handlers: crate::registry::Handlers,
+    identity: crate::checkpoint::LoadedFormatIdentity,
+}
+
+impl ResumeFormatPreparation {
+    pub(crate) fn publish(self, vm: &mut Vm) {
+        vm.host.xprn = self.printable;
+        vm.handlers = self.handlers;
+        vm.loaded_format = Some(self.identity);
+        vm.loaded_format_loaded = true;
+    }
+}
+
 impl Vm {
+    /// Explicit publication used only by the successful-preparation/reuse control.
+    #[cfg(test)]
+    pub(crate) fn load_format_resume_identity(
+        &mut self,
+        expected: &crate::checkpoint::LoadedFormatIdentity,
+        etex: bool,
+    ) -> Result<(), String> {
+        self.prepare_format_resume_identity(expected, etex)?
+            .publish(self);
+        Ok(())
+    }
+
     /// Private V7 fresh-resume preparation.  This is **not** a general format
     /// load and is never reachable from the ordinary CLI.
     ///
@@ -407,11 +436,11 @@ impl Vm {
     /// capsule `State` is restored and associated with `expected` later by the
     /// V7 resume body before any output effect.  The ordinary [`Vm::load_format`]
     /// remains the full-decode control/fallback.
-    pub(crate) fn load_format_resume_identity(
-        &mut self,
+    pub(crate) fn prepare_format_resume_identity(
+        &self,
         expected: &crate::checkpoint::LoadedFormatIdentity,
         etex: bool,
-    ) -> Result<(), String> {
+    ) -> Result<ResumeFormatPreparation, String> {
         if !self.tracks_loaded_checkpoints() {
             return Err(
                 "resume format preparation requires loaded-checkpoint tracking".to_string(),
@@ -492,11 +521,11 @@ impl Vm {
         // Handlers come from the current engine's registry constructor, never
         // from the capsule.  The scratch State is discarded exactly as before.
         let scratch = Vm::new(expected.interaction, etex).map_err(|error| error.to_string())?;
-        self.host.xprn = printable;
-        self.handlers = scratch.handlers;
-        self.loaded_format = Some(expected.clone());
-        self.loaded_format_loaded = true;
-        Ok(())
+        Ok(ResumeFormatPreparation {
+            printable,
+            handlers: scratch.handlers,
+            identity: expected.clone(),
+        })
     }
 }
 

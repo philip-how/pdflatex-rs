@@ -677,7 +677,7 @@ pub(crate) fn resume_loaded_edit_and_finish(
     capsule: LoadedEditCapsule,
     source_path: &Path,
 ) -> Result<ResumeOutcome, CheckpointError> {
-    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ false)
+    resume_loaded_edit_body(vm, capsule, source_path, None)
 }
 
 /// Private V7 fresh-resume entry.  The VM has deliberately not called
@@ -699,17 +699,20 @@ pub(crate) fn resume_loaded_edit_from_fresh_format(
             detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
         });
     }
+    // Reject dirty callers before even preparing handlers/format provenance.
+    check_fresh_prepared_resume_vm(vm)?;
     let etex = capsule.state.etex;
-    vm.load_format_resume_identity(&capsule.format, etex)
+    let prepared = vm
+        .prepare_format_resume_identity(&capsule.format, etex)
         .map_err(|detail| CheckpointError::FormatMismatch { detail })?;
-    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ true)
+    resume_loaded_edit_body(vm, capsule, source_path, Some(prepared))
 }
 
 fn resume_loaded_edit_body(
     vm: &mut Vm,
     capsule: LoadedEditCapsule,
     source_path: &Path,
-    prepared: bool,
+    prepared: Option<crate::dump::ResumeFormatPreparation>,
 ) -> Result<ResumeOutcome, CheckpointError> {
     check_loaded_edit_header(&capsule)?;
     let LoadedEditCapsule {
@@ -728,8 +731,8 @@ fn resume_loaded_edit_body(
         state,
         ..
     } = capsule;
-    if prepared {
-        check_fresh_prepared_resume_vm(vm, &format)?;
+    if prepared.is_some() {
+        check_fresh_prepared_resume_vm(vm)?;
     } else {
         check_fresh_loaded_vm(vm, &format, state.interaction)?;
     }
@@ -828,16 +831,21 @@ fn resume_loaded_edit_body(
     let aux_handle = open_loaded_aux_append(&aux_path)
         .map_err(|error| CheckpointError::io(&aux_path, error))?;
 
-    apply_host(vm, &host);
-    vm.host.log_file = Some(BufWriter::new(log_handle));
-    vm.state = restored;
-    vm.log_opened = true;
-    vm.log_name = log.log_name.clone();
     let aux_input_name = aux_path
         .file_name()
         .and_then(|value| value.to_str())
         .map(|value| value.as_bytes().to_vec())
         .ok_or_else(|| CheckpointError::InvalidCapsule("aux path has no file name".to_string()))?;
+    // All fallible pre-publication work is complete. In particular, failed
+    // append acquisition leaves format identity, handlers and Host unchanged.
+    if let Some(prepared) = prepared {
+        prepared.publish(vm);
+    }
+    apply_host(vm, &host);
+    vm.host.log_file = Some(BufWriter::new(log_handle));
+    vm.state = restored;
+    vm.log_opened = true;
+    vm.log_name = log.log_name.clone();
     install_loaded_lookup_guard(&dependencies, (aux_input_name, display_path(&aux_path)));
     let aux_open_name = display_path(&aux_path);
     vm.host

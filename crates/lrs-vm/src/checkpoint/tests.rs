@@ -1876,6 +1876,7 @@ fn loaded_checkpoint_process_helper() {
             | "capture-edit-loaded"
             | "resume-edit-loaded"
             | "resume-edit-loaded-fresh"
+            | "resume-edit-loaded-fresh-retry"
             | "resume-edit-loaded-fresh-auxfail"
             | "resume-edit-loaded-fresh-reuse"
     );
@@ -1889,6 +1890,7 @@ fn loaded_checkpoint_process_helper() {
         role.as_str(),
         "resume-edit-loaded-fresh"
             | "resume-edit-loaded-fresh-ordinary"
+            | "resume-edit-loaded-fresh-retry"
             | "resume-edit-loaded-fresh-auxfail"
             | "resume-edit-loaded-fresh-reuse"
     );
@@ -2062,6 +2064,51 @@ fn loaded_checkpoint_process_helper() {
                         std::process::exit(45);
                     }
                 }
+            }
+            if role == "resume-edit-loaded-fresh-retry" {
+                let before_state = vm.state.eqtb.meanings.clone();
+                let before_buffer = vm.state.buffer.clone();
+                let before_identity = (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex);
+                let before_printable = vm.host.xprn;
+                let before_handlers: Vec<_> = (0..128).map(|cmd| (
+                    vm.handlers.assign(cmd).map(|f| f as usize),
+                    vm.handlers.expand(cmd).map(|f| f as usize),
+                )).collect();
+                let before_raw = vm.raw_file_observations.clone();
+                let before_log = read(&std::env::current_dir().unwrap().join("article.log"));
+                let before_aux = read(&std::env::current_dir().unwrap().join("article.aux"));
+                loaded::arm_loaded_aux_append_failure();
+                let first = loaded_edit::resume_loaded_edit_from_fresh_format(
+                    &mut vm,
+                    loaded_edit::decode_loaded_edit(&bytes).expect("decode retry capsule"),
+                    &source,
+                );
+                assert!(matches!(first, Err(CheckpointError::Io { .. })), "{first:?}");
+                assert!(vm.state.files.is_empty());
+                assert_eq!(vm.state.input_stack.len(), 1);
+                assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
+                assert!(!vm.state.log_opened);
+                assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
+                assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
+                assert_eq!(vm.host.xprn, before_printable);
+                assert_eq!(vm.state.eqtb.meanings, before_state);
+                assert_eq!(vm.state.buffer, before_buffer);
+                assert_eq!((vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex), before_identity);
+                let after_handlers: Vec<_> = (0..128).map(|cmd| (
+                    vm.handlers.assign(cmd).map(|f| f as usize),
+                    vm.handlers.expand(cmd).map(|f| f as usize),
+                )).collect();
+                assert_eq!(after_handlers, before_handlers);
+                assert_eq!(vm.raw_file_observations, before_raw);
+                assert!(vm.host.log_file.is_none());
+                assert!(vm.host.open_out.is_empty());
+                assert!(vm.host.open_in.is_empty());
+                assert!(vm.host.created_out_files.is_empty());
+                LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
+                assert_eq!(read(&std::env::current_dir().unwrap().join("article.log")), before_log);
+                assert_eq!(read(&std::env::current_dir().unwrap().join("article.aux")), before_aux);
+                assert!(!std::env::current_dir().unwrap().join("article.pdf").exists());
+                eprintln!("FRESH-APPEND-FAILURE-UNCHANGED: retrying same VM");
             }
             if role == "resume-edit-loaded-fresh-auxfail" {
                 loaded::arm_loaded_aux_append_failure();
@@ -4780,6 +4827,7 @@ fn loaded_edit_fresh_format_resume_matches_full_load_control() {
     for (label, role) in [
         ("full", "resume-edit-loaded"),
         ("fresh", "resume-edit-loaded-fresh"),
+        ("fresh-retry", "resume-edit-loaded-fresh-retry"),
     ] {
         let dir = make_job_dir(&root, &format!("capture-{label}"));
         let capsule = dir.join("loaded-edit.cap");
@@ -4849,7 +4897,7 @@ fn loaded_edit_fresh_format_resume_matches_full_load_control() {
             "{label} warning line numbers differ from clean edited rebuild"
         );
         match *label {
-            "fresh" => assert!(String::from_utf8_lossy(&resumed.stdout)
+            "fresh" | "fresh-retry" => assert!(String::from_utf8_lossy(&resumed.stdout)
                 .contains("RESUME-LOADED-EDIT-FRESH-OK")),
             _ => assert!(String::from_utf8_lossy(&resumed.stdout)
                 .contains("RESUME-LOADED-EDIT-OK")),

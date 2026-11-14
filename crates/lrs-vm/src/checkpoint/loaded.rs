@@ -1524,21 +1524,18 @@ pub(super) fn check_fresh_loaded_vm(
     Ok(())
 }
 
-/// Fresh-VM check for the private V7 format-identity preparation.  The VM has
-/// no decoded format `State`; its placeholder `State` is verified fresh but
-/// is never used as format evidence.  The restored capsule `State` is
+/// Fresh-VM check before private V7 format-identity preparation/publication.
+/// The VM has no decoded format `State`; its placeholder `State` is verified
+/// fresh but is never used as format evidence.  The restored capsule `State` is
 /// associated with the bound format identity later by `check_loaded_state`,
 /// before any output/handle/guard publication.
-pub(super) fn check_fresh_prepared_resume_vm(
-    vm: &Vm,
-    format: &LoadedFormatIdentity,
-) -> Result<(), CheckpointError> {
+pub(super) fn check_fresh_prepared_resume_vm(vm: &Vm) -> Result<(), CheckpointError> {
     if !vm.tracks_loaded_checkpoints() {
         return Err(CheckpointError::TrackingDisabled);
     }
-    if vm.loaded_format.as_ref() != Some(format) {
+    if vm.loaded_format_loaded || vm.loaded_format.is_some() {
         return Err(CheckpointError::FormatMismatch {
-            detail: "fresh VM did not bind the capsule's exact format bytes".to_string(),
+            detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
         });
     }
     let mut failures = check_fresh_vm_state(vm);
