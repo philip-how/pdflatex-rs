@@ -2322,3 +2322,20 @@ Budget40–55min/cap70/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. No
 activepaidengineer/duplicate review/polling; completionwakes. Currentmerged
 573/0/53/schema33; no newmultipass/generalpackage/API/performanceclaim.
+
+## V8 review HOLD two receipt defects; manager scoped repair underway
+
+172a90ae HOLD exact7b80e1bf, /var/tmp/review-v8-7b80e1b/REVIEW.md. F1P2
+identicalpre/postopen rawreceipt dedup dropspostphase; F2P2 V8resume checks
+historicalinputresult butomits originalrequest targetrevalidation, accepting
+ownedauxaliasretarget. Review independent30loaded/17checkpoint, matchedmtime
+utilities and genuinepass2exactoutputs pass; no otherblocker. StillUNMERGED.
+Manager smallrepair directlyinfinishedfeaturecheckout t3-2b9ff0dd-f6421e52cd036191:
+dedup key receipt+phase; reusecurrentrequesttarget validationbeforeresult
+certification; add organicempty/nonemptycrossphase and aliaspositive/retarget/
+missing regressions; fix oldutilitypositive initialmtimeinstead ofnormalizing
+PRE-DATE. RuntimeRED onoriginalsource beingbuilt, thenonefinalnative+focused.
+V8engineidentityr2 plannedtorejectr1capsules thatcannotcertifyfixedproducer
+phase rule; frame/DTOlayoutunchanged, otherprofilesunchanged. No paidengineer
+orrevieweractive, no polling; managerworking. ActualUTC17:10:36Z Saturday
+allowed; nextpauseMonday00:55 remainsfuture. Managermerged573/0/53/schema33.
