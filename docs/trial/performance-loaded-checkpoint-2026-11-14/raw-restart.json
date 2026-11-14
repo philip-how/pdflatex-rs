@@ -1,0 +1,2006 @@
+{
+  "meta": {
+    "started_utc": "2026-11-14T11:53:24Z",
+    "source_sha": "de04df1900bbb8c6b56c4c2a8f751b4f339d60a1",
+    "test_binary": "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+    "test_binary_sha256": "57baf8303c5c37879bf13a223b782f606bbe8676b3cf4d5ded4c4e1a577a18f3",
+    "test_binary_bytes": 6427648,
+    "test_name": "checkpoint::tests::loaded_checkpoint_process_helper",
+    "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "fixture": "/home/philip/.t3/worktrees/latex-rs/t3-0da13b6b-855d16c5c6222a0c/docs/trial/performance-loaded-checkpoint-2026-11-14/article.tex",
+    "fixture_sha256": "d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298",
+    "fixture_bytes": 354,
+    "source_date_epoch": "1763000000",
+    "cpu_affinity": 3,
+    "reps": 7,
+    "warmups": 2,
+    "environment": {
+      "SOURCE_DATE_EPOCH": "1763000000",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TMPDIR": "/var/tmp"
+    },
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "kernel": "6.17.0-41-generic",
+    "disk_free_bytes": 52956016640,
+    "note": "capture+resume is unchanged-source restart, not editing; prefix copy is untimed preparation",
+    "finished_utc": "2026-11-14T11:53:27Z"
+  },
+  "warmups": [
+    {
+      "rep": 1000,
+      "order": "full-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1000",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1000/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 84523611,
+        "cpu_s": 0.083742,
+        "user_s": 0.069785,
+        "sys_s": 0.013956999999999999,
+        "maxrss_kb": 48252,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 540,
+            "1": 784,
+            "2": 400,
+            "3": 3789,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 3821
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3603,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4062
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1000/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 99217266,
+        "cpu_s": 0.098731,
+        "user_s": 0.080597,
+        "sys_s": 0.018134,
+        "maxrss_kb": 52168,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4205,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3718,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=c73a5656b194996c07460ae8551325dc9d6d1a309312c82e7bdec9d356ab9def page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1000/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 91191656,
+        "cpu_s": 0.09053800000000001,
+        "user_s": 0.065389,
+        "sys_s": 0.025148999999999998,
+        "maxrss_kb": 51572,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4206,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3918,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "bbb823cc60b0e9409aee176ceade5d74f2a67a6b97cefefb94d876236b6e3dce",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "e5089b9a68c142840eb3499d4d178d3533021acc44c86e4ac28667c1314c0a03",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "cae67189e4518424c0e2ba769fe1242787bd48f3865dd6d1431251e5f16a04bb",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "bbb823cc60b0e9409aee176ceade5d74f2a67a6b97cefefb94d876236b6e3dce",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 1001,
+      "order": "capture-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1001",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1001/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 100483692,
+        "cpu_s": 0.099425,
+        "user_s": 0.078335,
+        "sys_s": 0.021089999999999998,
+        "maxrss_kb": 52312,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 987,
+            "1": 400,
+            "2": 400,
+            "3": 4189,
+            "4": 1171,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4156,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=33f4e079f6c95a7612df3a765fba50a8479eff81155464e5c390f96a29aa17bb page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1001/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 117252225,
+        "cpu_s": 0.116369,
+        "user_s": 0.08828,
+        "sys_s": 0.028089,
+        "maxrss_kb": 51716,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4195,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1026,
+            "1": 400,
+            "2": 400,
+            "3": 3707,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r1001/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 84598838,
+        "cpu_s": 0.083704,
+        "user_s": 0.069754,
+        "sys_s": 0.013949999999999999,
+        "maxrss_kb": 48316,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4207,
+            "4": 1100,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4113,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "add29b6fb657db95512b9b685b5fe04e5f2b413c281b228e6fa0a0a72e512e73",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "fc9d1d579a9e9c62cb68e3f78370671bc3b33b39b11a9a8b2477dbbda073378f",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "2c544a9d14c0a81300ed052e255b557ff5040b6e0a0abac1f17b6063ac9fbd47",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "add29b6fb657db95512b9b685b5fe04e5f2b413c281b228e6fa0a0a72e512e73",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    }
+  ],
+  "samples": [
+    {
+      "rep": 0,
+      "order": "full-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0000",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0000/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 84570543,
+        "cpu_s": 0.08367,
+        "user_s": 0.061493,
+        "sys_s": 0.022177,
+        "maxrss_kb": 48320,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4177,
+            "4": 400,
+            "5": 400,
+            "6": 2410,
+            "7": 4011
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0000/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 101294204,
+        "cpu_s": 0.10036199999999999,
+        "user_s": 0.07527199999999999,
+        "sys_s": 0.025089999999999998,
+        "maxrss_kb": 52268,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4193,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3800,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 3880
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=80903d55b5ea8eb61cc6e7f392595be7e56022dfb465caf7ad09fdbc5a92582f page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0000/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 93276329,
+        "cpu_s": 0.09194,
+        "user_s": 0.07595099999999999,
+        "sys_s": 0.015989,
+        "maxrss_kb": 51548,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3894,
+            "4": 1324,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "6f63b39bc5ca03ca62aa0a904b4dcb64336f57194fabe4c6107f0984413e1622",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "ab94eed2b32a864d4a9b8bf9ef61f7ea4d6e9008109ae01f2375d5704e12188e",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "53fe201fbc65c1debfcc1f04cac7eda456dcf6ecce0e2d32eb2847f8414f70c3",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "6f63b39bc5ca03ca62aa0a904b4dcb64336f57194fabe4c6107f0984413e1622",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 1,
+      "order": "capture-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0001",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0001/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 101406560,
+        "cpu_s": 0.100414,
+        "user_s": 0.069286,
+        "sys_s": 0.031128,
+        "maxrss_kb": 52532,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 3,
+          "freq_mhz": {
+            "0": 3253,
+            "1": 400,
+            "2": 400,
+            "3": 3827,
+            "4": 1089,
+            "5": 400,
+            "6": 2509,
+            "7": 3912
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 893,
+            "1": 400,
+            "2": 2038,
+            "3": 3801,
+            "4": 2672,
+            "5": 400,
+            "6": 400,
+            "7": 4038
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=38eed240622e387a436f9937db771110003a2d42b5f28480e0ae499de50e0b0c page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0001/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 92347922,
+        "cpu_s": 0.09141099999999999,
+        "user_s": 0.067565,
+        "sys_s": 0.023846,
+        "maxrss_kb": 51492,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 2617,
+            "1": 400,
+            "2": 2038,
+            "3": 4205,
+            "4": 2672,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3737,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0001/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 83371531,
+        "cpu_s": 0.082426,
+        "user_s": 0.06752999999999999,
+        "sys_s": 0.014896,
+        "maxrss_kb": 48164,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 483,
+            "1": 400,
+            "2": 400,
+            "3": 4193,
+            "4": 1186,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4094,
+            "4": 1266,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "e19ef5e329a6c58b638a849818b9dcf6e1a5b02de2d9dcff44b761348069b376",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "ded74dcfdb50aee8bbb5683c771dc4625eff95214efe3171a48582e080add64d",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "53e34272a8998d117628c0b4d50d149e5325c1c1860d26b52bad82a028fc7c9d",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "e19ef5e329a6c58b638a849818b9dcf6e1a5b02de2d9dcff44b761348069b376",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 2,
+      "order": "full-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0002",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0002/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 86140372,
+        "cpu_s": 0.084927,
+        "user_s": 0.068941,
+        "sys_s": 0.015986,
+        "maxrss_kb": 48164,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 1727,
+            "3": 3813,
+            "4": 1369,
+            "5": 400,
+            "6": 400,
+            "7": 4009
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1165,
+            "1": 3786,
+            "2": 400,
+            "3": 4100,
+            "4": 400,
+            "5": 2804,
+            "6": 400,
+            "7": 3992
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0002/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 100892331,
+        "cpu_s": 0.099896,
+        "user_s": 0.07692,
+        "sys_s": 0.022976,
+        "maxrss_kb": 52368,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1165,
+            "1": 2413,
+            "2": 1819,
+            "3": 3897,
+            "4": 400,
+            "5": 2804,
+            "6": 400,
+            "7": 4082
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3872,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4006
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=d5fce938dbc4c015b092ef3e205d15a03234307472623ee05626d89d7a4c78ec page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0002/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 92069352,
+        "cpu_s": 0.091094,
+        "user_s": 0.071074,
+        "sys_s": 0.02002,
+        "maxrss_kb": 51572,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4198,
+            "4": 1232,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3412,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4128
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "a4c13c400d100e180df66b738226eec5c6081f9425d702361e495749f71a3c92",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "9754f5c7d316ac24a2c3a66d5511c9eebe90b4475d448139aef977257e3c471b",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "cb3ffdef9f1923560a8d437a4c3076f4187b45ab7ca9280c085e5af37984f88b",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "a4c13c400d100e180df66b738226eec5c6081f9425d702361e495749f71a3c92",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 3,
+      "order": "capture-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0003",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0003/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 102643657,
+        "cpu_s": 0.10171899999999999,
+        "user_s": 0.07553399999999999,
+        "sys_s": 0.026185,
+        "maxrss_kb": 52536,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1902,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 489,
+            "5": 400,
+            "6": 400,
+            "7": 4154
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1400,
+            "1": 2654,
+            "2": 1958,
+            "3": 3800,
+            "4": 724,
+            "5": 400,
+            "6": 400,
+            "7": 3821
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=1b7e36d01c6015e8da6caeacfac3e81d7c2bbe174bad0062e698e18200dbccbb page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0003/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 94135282,
+        "cpu_s": 0.0929,
+        "user_s": 0.068926,
+        "sys_s": 0.023974,
+        "maxrss_kb": 51476,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 2765,
+            "1": 2731,
+            "2": 1958,
+            "3": 4193,
+            "4": 2922,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3601,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 3992
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0003/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 85200865,
+        "cpu_s": 0.08421899999999999,
+        "user_s": 0.06516999999999999,
+        "sys_s": 0.019049,
+        "maxrss_kb": 48528,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 1146,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 2066,
+            "1": 400,
+            "2": 400,
+            "3": 4199,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 3815
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "9da408229a23daa296d17e57451d4d34c1377665fb63fd2509f700831052415c",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "e2fe081816bbf0f60e28fefbdeafd405c1d446e3a194405fbf894e6d300ec11a",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "d28e487af760e212d2ee8ec2c06978406934bf015641a0cf33a3cb85da899c5c",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "9da408229a23daa296d17e57451d4d34c1377665fb63fd2509f700831052415c",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 4,
+      "order": "full-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0004",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0004/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 85425760,
+        "cpu_s": 0.084183,
+        "user_s": 0.063385,
+        "sys_s": 0.020798,
+        "maxrss_kb": 48524,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4206,
+            "4": 568,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0004/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 101890968,
+        "cpu_s": 0.10064799999999999,
+        "user_s": 0.076732,
+        "sys_s": 0.023916,
+        "maxrss_kb": 52424,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4206,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 942,
+            "5": 400,
+            "6": 400,
+            "7": 3906
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=44fac3905737d28b30b67b9660d6bcc081f4839be55085d59fb5365d6cca3e67 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0004/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 93377452,
+        "cpu_s": 0.092109,
+        "user_s": 0.066078,
+        "sys_s": 0.026031,
+        "maxrss_kb": 51476,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 942,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3695,
+            "4": 1075,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "c18ae49699178ca86aa93251ad738bad079a2c68e38f485ae5b2ef6a0930e76b",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "8eaa0b26244173860a5d3e44cfc37a8c04d4a6eae3364d92d89a8d80ccd5ef88",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "00a3827d9981f5f761291f77dcaedfcfd8e1bb965b55e5c55e3ceffd206eaa39",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "c18ae49699178ca86aa93251ad738bad079a2c68e38f485ae5b2ef6a0930e76b",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 5,
+      "order": "capture-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0005",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0005/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 101720102,
+        "cpu_s": 0.100789,
+        "user_s": 0.077837,
+        "sys_s": 0.022952,
+        "maxrss_kb": 52196,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 1075,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1088,
+            "1": 400,
+            "2": 400,
+            "3": 3701,
+            "4": 400,
+            "5": 400,
+            "6": 2294,
+            "7": 3957
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=1cce783d258efb5fc5edf95e756f9af127e4932b6561ac97576ef155de5c68c4 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0005/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 93044618,
+        "cpu_s": 0.091988,
+        "user_s": 0.068991,
+        "sys_s": 0.022997,
+        "maxrss_kb": 51708,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1295,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 1101,
+            "5": 400,
+            "6": 400,
+            "7": 4172
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 1447,
+            "2": 400,
+            "3": 3612,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0005/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 83963214,
+        "cpu_s": 0.083038,
+        "user_s": 0.062028999999999994,
+        "sys_s": 0.021009,
+        "maxrss_kb": 48164,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 1447,
+            "2": 400,
+            "3": 4200,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4199,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 3904
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "4604c1153648616965fbf3b18a57f2ded525c3259b652bf5989ed1105ffbe40b",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "0e2b97ea5307ade5603f6437aa0eedd633a39d5523230649e692519e921a129a",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "a7672ef185cdfb4805c27e76d3ec6c4f70f69b3b2a5ce035b8fb57ed32940645",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "4604c1153648616965fbf3b18a57f2ded525c3259b652bf5989ed1105ffbe40b",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    },
+    {
+      "rep": 6,
+      "order": "full-first",
+      "root": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0006",
+      "prefix_prep": "none: fresh capture directory already holds the durable captured log/aux prefix",
+      "full": {
+        "role": "run",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0006/full",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 84244182,
+        "cpu_s": 0.083219,
+        "user_s": 0.067177,
+        "sys_s": 0.016042,
+        "maxrss_kb": 48588,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1679,
+            "1": 400,
+            "2": 400,
+            "3": 4085,
+            "4": 1251,
+            "5": 1600,
+            "6": 400,
+            "7": 4159
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4136,
+            "4": 400,
+            "5": 400,
+            "6": 400,
+            "7": 400
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "capture": {
+        "role": "capture",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0006/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 100852947,
+        "cpu_s": 0.099936,
+        "user_s": 0.07395299999999999,
+        "sys_s": 0.025983,
+        "maxrss_kb": 52184,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 4200,
+            "4": 1099,
+            "5": 400,
+            "6": 400,
+            "7": 4200
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3600,
+            "4": 400,
+            "5": 400,
+            "6": 2012,
+            "7": 4201
+          },
+          "other_engines": []
+        },
+        "stderr_tail": "checkpoint-test: captured 8107835 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=1b5f03bf6ad6c5f3b608266b17dc05f1168f8f6050b32f9aa65dd885b6e425ee page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n"
+      },
+      "resume": {
+        "role": "resume",
+        "cmd": [
+          "/home/philip/.cache/latex-rs-build-tmp/perf-loaded-candidate-2026-11-14-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "--exact",
+          "checkpoint::tests::loaded_checkpoint_process_helper",
+          "--nocapture",
+          "--test-threads=1"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-loaded-2026-11-14/restart/runs/r0006/capture",
+        "exit": 0,
+        "timed_out": false,
+        "wall_ns": 92371158,
+        "cpu_s": 0.09133399999999998,
+        "user_s": 0.06651499999999999,
+        "sys_s": 0.024818999999999997,
+        "maxrss_kb": 51528,
+        "discard": null,
+        "load_before": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 1675,
+            "1": 400,
+            "2": 400,
+            "3": 4091,
+            "4": 400,
+            "5": 400,
+            "6": 2856,
+            "7": 4130
+          },
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.26",
+            "0.52",
+            "0.71"
+          ],
+          "running": 1,
+          "freq_mhz": {
+            "0": 400,
+            "1": 400,
+            "2": 400,
+            "3": 3839,
+            "4": 1496,
+            "5": 400,
+            "6": 400,
+            "7": 4167
+          },
+          "other_engines": []
+        },
+        "stderr_tail": ""
+      },
+      "outputs": {
+        "full": {
+          "log_bytes": 2762,
+          "log_sha256": "6cfe33c8276be7d9572da67297bcc4a708914ab8d0132d856a801f6001995ccf",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        },
+        "capture": {
+          "log_bytes": 1977,
+          "log_sha256": "b5fa3178c0e997af7d26b39045f4caa1336665380ab6855334a3b1e5c4fcf22f",
+          "aux_bytes": 8,
+          "aux_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+          "capsule_bytes": 8107835,
+          "capsule_sha256": "20c0aabd0a63c48c02e9c1ed8ce5150d1d62c71860cf4654a17efa3a57fbdd77",
+          "pdf_exists": false
+        },
+        "resume": {
+          "log_bytes": 2762,
+          "log_sha256": "6cfe33c8276be7d9572da67297bcc4a708914ab8d0132d856a801f6001995ccf",
+          "pdf_bytes": 28647,
+          "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+          "aux_bytes": 66,
+          "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+        }
+      },
+      "prefixes_preserved": true,
+      "resume_matches_full": true,
+      "full_error_lines": 0,
+      "resume_error_lines": 0,
+      "full_pages": 1,
+      "resume_pages": 1
+    }
+  ],
+  "summary": {
+    "n": 7,
+    "full_ms": {
+      "n": 7,
+      "median": 84.570543,
+      "mean": 84.70235242857143,
+      "min": 83.371531,
+      "max": 86.140372,
+      "stdev": 0.9473153949009189,
+      "mad": 0.6303219999999925
+    },
+    "capture_ms": {
+      "n": 7,
+      "median": 101.40656,
+      "mean": 101.52868128571428,
+      "min": 100.852947,
+      "max": 102.643657,
+      "stdev": 0.6248354601561709,
+      "mad": 0.48440800000000195
+    },
+    "resume_ms": {
+      "n": 7,
+      "median": 93.044618,
+      "mean": 92.94601614285715,
+      "min": 92.069352,
+      "max": 94.135282,
+      "stdev": 0.7275572824093065,
+      "mad": 0.6734600000000057
+    },
+    "capture_plus_resume_ms": {
+      "n": 7,
+      "median": 194.570533,
+      "mean": 194.47469742857143,
+      "min": 192.961683,
+      "max": 196.778939,
+      "stdev": 1.3168603213452919,
+      "mad": 0.8160510000000158
+    },
+    "paired_restart_over_full": {
+      "n": 7,
+      "median": 2.3006891773179228,
+      "min": 2.240084161698303,
+      "max": 2.323988532728276
+    },
+    "overhead_ms": 109.99999000000001,
+    "overhead_pct": 130.06891773179228,
+    "capture_overhead_vs_full_ms": 16.836017,
+    "resume_overhead_vs_full_ms": 8.474075,
+    "all_prefixes_preserved": true,
+    "all_resume_matches_full": true,
+    "all_no_errors": true,
+    "all_pages_1": true
+  }
+}
