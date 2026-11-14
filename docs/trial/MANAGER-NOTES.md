@@ -1968,3 +1968,29 @@ Actual UTC12:42:36Z Saturday allowed; pause enabled/bound/nextRunAt verified
 before launch, disk47GiB free. One own incremental0 target/jobs1/var/tmp.
 No other engineer/review launched; completion wakes manager, no polling.
 Current merged 573/0/47 until new delta reviewed; no new support/speed claim.
+
+## Loaded-LaTeX suffix-edit candidate complete; independent HIGH pending
+
+f9bb6ce1 COMPLETE own feature origin/t3/loaded-format-suffix-edit-2026-11-14
+exact baf68f3087d33ab2f95c4026d6f9382837c7c021, GitHub SHA verified. Tested
+source040b4a75; manager verified crates/scripts/bench/Cargo/vendor diff to
+finalhead empty and all9 evidence manifest entries. V7 separate frame/profile
+for loaded article/oneaux unread main suffix; exact consumed+buffered raw
+prefix bound to State/cursor, retained V6 history/aux/receipts/rollback checks.
+Existing V2/V3/V6 identities and format33 unchanged. Supplied fresh-process
+actual suffix edit vs clean edited build log/PDF/aux byte-equal, original
+different, no backup/replay, warning lines12--15->13--16. Focused25/0, native
+573/0/51 (4newignored). Not manager acceptance or speed/general support claim.
+Candidate remains UNMERGED.
+
+One NEW coherent Sol HIGH review launched:
+node:delegated-task:command%3Amcp%3A1de7ef75-3b7b-4f5b-8db5-10faf7ab00b6%3Adelegate-task%3Ac1cd4951-c770-4948-acf3-90fe4598d947
+Exact baf68f3 vs2a4672b, independent prefix/state/cursor/receipt/aux binding,
+refusal ordering and rollback, actual fresh restart/edit/negative controls,
+V6 unchanged contract, evidence/count/provenance truth. Retained executable
+preferred, focused checks only; no fullsuite108/timing/format repeat.
+Budget30–45min/cap55, HARD STOP Monday00:55 in brief. ActualUTC
+2026-11-14T13:19:27Z Saturdayallowed; scheduled pause75b3d8e5 enabled/bound
+to manager c5ec5f34... and nextRunAt2026-11-16T00:55:00.000Z verified before
+launch. No paid engineer active or duplicate review; completion wakes, no
+polling. Current merged573/0/47 until candidate approved.
