@@ -2401,3 +2401,20 @@ attempt, honestboundary refusal ifblindtext shipsbefore returningmainfile.
 No guardwidening/sourceacceptance/performanceclaim, no forcedpositive or
 changedtypesetmaterial tofitprofile. Diagnosticcopies/markersmustbeexplicit
 and ordinaryPDFaux equivalence checked. Docs/evidenceonly, no corpuscredit.
+
+One DeepSeek docs-only multipass/repeatededitpilot from26d6cf24:
+node:delegated-task:command%3Amcp%3A2e659130-81c0-41c0-9bd1-094a0a04fdc9%3Adelegate-task%3A9f71afb1-fe6a-4687-999c-a4e65dcd942c
+Predeclare2cases: geometry/amsmath/graphicx fixture genuinepass1/pass2, ONE
+immutablecapture reusedfor2actualsuffix edits vs eachcleaneditedpass2 SAME
+pass1aux; explicitcaller prefixreset/PDFremoval outsideengine, no transaction/
+speedinference. Nativeprefixresolvedref/savedstate/replay markers, fulloutput
+byteunions. Onepinnedofficialmemoirtrims attempt; blindtext mayalreadyship
+beforemainreturn, reporthonestrefusal/noforcedpositive. Markerdiagnosticcopy
+nativePDFaux equivalence checked, originalsources/locks immutable. Prefer
+retainedapprovede7a8b047debughelper/no build; no source/guard/profilechange,
+fullsuite108/reference/timing/formatbuild, corpuscredit or broadsupportclaim.
+Budget20–30min/cap40/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T17:31:27Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk26GiB
+free, no cleanup; oneowntargetincremental0/jobs1/var/tmponlyifnecessary. No
+other activeengineer/review/polling; completionwakes. Current573/0/58/schema33.
