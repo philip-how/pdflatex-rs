@@ -542,8 +542,9 @@ fn local_display(name: &str) -> String {
 
 /// Split a file into lines the way `input_ln` sees it.  CR before LF is
 /// dropped, trailing blanks are not part of a line (§31), and every byte is
-/// mapped through the translate table (`xord`).
-fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<Vec<u8>> {
+/// mapped through the translate table (`xord`).  The live checkpoint profile
+/// reuses this exact split when it derives or validates a saved raw prefix.
+pub(crate) fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<Vec<u8>> {
     let mut lines = Vec::new();
     let mut cur = Vec::new();
     for &b in data {
