@@ -1978,6 +1978,7 @@ pub(crate) mod test_hook {
         CaptureLoaded { capsule: PathBuf },
         CaptureLoadedEdit { capsule: PathBuf },
         CaptureLoadedAux { capsule: PathBuf },
+        CaptureLoadedPara { capsule: PathBuf },
         /// Test-only validation probe: run the loaded capture validator at the
         /// marker but consume/write nothing, then continue in the same VM.
         ProbeLoaded,
@@ -2029,6 +2030,10 @@ pub(crate) mod test_hook {
 
     pub(crate) fn arm_capture_loaded_aux(trigger: CsId, source: PathBuf, capsule: PathBuf) {
         arm(trigger, source, Mode::CaptureLoadedAux { capsule });
+    }
+
+    pub(crate) fn arm_capture_loaded_para(trigger: CsId, source: PathBuf, capsule: PathBuf) {
+        arm(trigger, source, Mode::CaptureLoadedPara { capsule });
     }
 
     pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
@@ -2090,6 +2095,14 @@ pub(crate) mod test_hook {
                     },
                 )
             }
+            Mode::CaptureLoadedPara { capsule: path } => {
+                loaded_para::capture_loaded_para(vm, &armed.source).and_then(
+                    |(capsule, boundary)| {
+                        loaded_para::write_loaded_para_capsule(path, &capsule)
+                            .map(|bytes| (bytes, boundary.to_string()))
+                    },
+                )
+            }
             Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
                 .map(|(_, boundary)| (0, boundary.to_string())),
             Mode::RejectContinue => {
@@ -2112,6 +2125,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoaded { .. }
                         | Mode::CaptureLoadedEdit { .. }
                         | Mode::CaptureLoadedAux { .. }
+                        | Mode::CaptureLoadedPara { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -2134,6 +2148,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoaded { .. }
                         | Mode::CaptureLoadedEdit { .. }
                         | Mode::CaptureLoadedAux { .. }
+                        | Mode::CaptureLoadedPara { .. }
                 ) {
                     std::process::exit(20);
                 }
@@ -2146,6 +2161,7 @@ mod edit_aware;
 mod loaded;
 mod loaded_aux;
 mod loaded_edit;
+mod loaded_para;
 
 #[cfg(test)]
 mod tests;

@@ -1,0 +1,64 @@
+
+running 1 test
+test checkpoint::tests::loaded_para_negatives_are_fail_closed ... PARA-REFUSAL-OK: live vertical mode
+
+thread 'checkpoint::tests::loaded_para_negatives_are_fail_closed' (1711519) panicked at crates/lrs-vm/src/checkpoint/tests.rs:7512:5:
+assertion `left == right` failed: expected refusal `capsule PDF object table is not empty`, got stdout=
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... 
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 18--24
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 18--24
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 18--24
+\OT1/cmr/m/n/8 the length of words should match
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 27--27
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 27--27
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 27--27
+\OT1/cmr/m/n/8 the length of words should match
+[2]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 30--30
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 30--30
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 30--30
+\OT1/cmr/m/n/8 the length of words should match
+[3]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 33--33
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 33--33
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 33--33
+\OT1/cmr/m/n/8 the length of words should match
+[4] (./trims-example.aux) )
+(see the transcript file for additional information)
+Output written on trims-example.pdf (4 pages, 29883 bytes).
+Transcript written on trims-example.log.RESUME-LOADED-PARA-FRESH-OK: job=trims-example boundary=mode=102 nest=1 input_levels=2 files=31 page_contents=0 page_head=true total_pages=0 cur_list_empty=false clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/v9-state-repair-2026-11-14/red-evidence/loaded-para-negatives/capture/trims-example.log pdf=/var/tmp/v9-state-repair-2026-11-14/red-evidence/loaded-para-negatives/capture/trims-example.pdf aux=/var/tmp/v9-state-repair-2026-11-14/red-evidence/loaded-para-negatives/capture/trims-example.aux
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 274 filtered out; finished in 0.47s
+
+ stderr=
+  left: Some(0)
+ right: Some(40)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    checkpoint::tests::loaded_para_negatives_are_fail_closed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 274 filtered out; finished in 6.97s
+

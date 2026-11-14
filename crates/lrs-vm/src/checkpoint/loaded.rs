@@ -192,7 +192,7 @@ pub(crate) struct LoadedCheckpointCapsule {
     pub state: FormatState,
 }
 
-fn loaded_aux_register(state: &State) -> Option<i32> {
+pub(super) fn loaded_aux_register(state: &State) -> Option<i32> {
     let cs = state.eqtb.lookup(MAIN_AUX_REGISTER)?;
     match state.eqtb.payload(cs) {
         Payload::Int(value) | Payload::Char(value) => Some(*value),
@@ -219,7 +219,7 @@ pub(super) fn lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
 /// `FileData` record, with the configured `\endlinechar` at the buffer end.
 /// This associates the live cursor/buffer with the source/history contract
 /// instead of authenticating arbitrary State.
-fn check_loaded_input_line(state: &State) -> Vec<BoundaryViolation> {
+pub(super) fn check_loaded_input_line(state: &State) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
     let Some(top) = state.input_stack.last() else {
         return failures;
@@ -274,7 +274,7 @@ fn check_loaded_input_line(state: &State) -> Vec<BoundaryViolation> {
     failures
 }
 
-fn check_loaded_state(
+pub(super) fn check_loaded_state(
     state: &State,
     format: &LoadedFormatIdentity,
 ) -> Vec<BoundaryViolation> {
@@ -903,7 +903,7 @@ pub(super) fn validate_raw_file_receipts(
     ))
 }
 
-fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
+pub(super) fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
     failures.extend(check_raw_file_observations(vm));
     if vm.loaded_format.as_ref() != Some(format) {
@@ -1454,13 +1454,12 @@ pub(super) fn capture_loaded_runtime_with_aux(
     ))
 }
 
-/// Validate the live boundary and loaded-format identity without consuming or
-/// mutating State.  Capture calls this before it snapshots anything; the test
-/// probe uses the same function so a rejected raw-file observation can be
-/// followed by ordinary continuation in the same VM.
-pub(crate) fn validate_loaded_capture(
+/// Bind the successful loaded-format provenance without imposing the stable
+/// vertical-mode boundary.  The untouched V6 path uses this too, so the
+/// format-identity checks remain byte-for-byte the same for old callers.
+pub(super) fn validate_loaded_format_identity(
     vm: &Vm,
-) -> Result<(LoadedFormatIdentity, LoadedBoundaryReport), CheckpointError> {
+) -> Result<LoadedFormatIdentity, CheckpointError> {
     if !vm.tracks_loaded_checkpoints() {
         return Err(CheckpointError::TrackingDisabled);
     }
@@ -1492,6 +1491,17 @@ pub(crate) fn validate_loaded_capture(
             )),
         ]));
     }
+    Ok(format)
+}
+
+/// Validate the live boundary and loaded-format identity without consuming or
+/// mutating State.  Capture calls this before it snapshots anything; the test
+/// probe uses the same function so a rejected raw-file observation can be
+/// followed by ordinary continuation in the same VM.
+pub(crate) fn validate_loaded_capture(
+    vm: &Vm,
+) -> Result<(LoadedFormatIdentity, LoadedBoundaryReport), CheckpointError> {
+    let format = validate_loaded_format_identity(vm)?;
     let boundary = validate_loaded_boundary(vm, &format)?;
     Ok((format, boundary))
 }

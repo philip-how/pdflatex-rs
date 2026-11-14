@@ -6,6 +6,7 @@ use super::edit_aware;
 use super::loaded;
 use super::loaded_aux;
 use super::loaded_edit;
+use super::loaded_para;
 use super::*;
 use crate::pdfstate::PdfState;
 use std::fs;
@@ -1885,6 +1886,11 @@ fn loaded_checkpoint_process_helper() {
             | "resume-aux-loaded-fresh"
             | "resume-aux-loaded-fresh-retry"
             | "resume-aux-loaded-fresh-auxfail"
+            | "capture-para-loaded"
+            | "resume-para-loaded"
+            | "resume-para-loaded-fresh"
+            | "resume-para-loaded-fresh-retry"
+            | "resume-para-loaded-fresh-auxfail"
     );
     let mut vm = if tracked {
         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
@@ -1902,6 +1908,9 @@ fn loaded_checkpoint_process_helper() {
             | "resume-aux-loaded-fresh"
             | "resume-aux-loaded-fresh-retry"
             | "resume-aux-loaded-fresh-auxfail"
+            | "resume-para-loaded-fresh"
+            | "resume-para-loaded-fresh-retry"
+            | "resume-para-loaded-fresh-auxfail"
     );
     if !fresh_format_role {
         vm.load_format(format.to_str().expect("utf-8 format path"))
@@ -1970,6 +1979,16 @@ fn loaded_checkpoint_process_helper() {
             test_hook::arm_capture_loaded_aux(trigger, source.clone(), capsule);
             vm.run(source.to_str().expect("utf-8 source path"));
             eprintln!("loaded-aux capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "capture-para-loaded" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_capture_loaded_para(trigger, source.clone(), capsule);
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("loaded-para capture helper returned without reaching the marker");
             std::process::exit(31);
         }
         "probe" => {
@@ -2240,6 +2259,168 @@ fn loaded_checkpoint_process_helper() {
                 }
                 Err(error) => {
                     eprintln!("RESUME-LOADED-EDIT-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        "resume-para-loaded" | "resume-para-loaded-ordinary" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-para capsule");
+            let capsule = match loaded_para::decode_loaded_para(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-PARA-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            let result = loaded_para::resume_loaded_para_and_finish(&mut vm, capsule, &source);
+            if role == "resume-para-loaded-ordinary" {
+                match result {
+                    Err(CheckpointError::TrackingDisabled) => {
+                        eprintln!("TRACKING-DISABLED: ordinary loaded-para resume refused");
+                        std::process::exit(43)
+                    }
+                    Ok(_) => {
+                        eprintln!("ordinary loaded-para resume unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    Err(error) => {
+                        eprintln!("ordinary loaded-para resume wrong refusal: {error:?}");
+                        std::process::exit(45);
+                    }
+                }
+            }
+            match result {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "loaded-para resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-PARA-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-LOADED-PARA-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        role if role.starts_with("resume-para-loaded-fresh") => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-para capsule");
+            let capsule = match loaded_para::decode_loaded_para(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-PARA-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            if role == "resume-para-loaded-fresh-retry" {
+                let before_state = vm.state.eqtb.meanings.clone();
+                let before_buffer = vm.state.buffer.clone();
+                let before_identity =
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex);
+                let before_printable = vm.host.xprn;
+                let before_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                let before_raw = vm.raw_file_observations.clone();
+                let cwd = std::env::current_dir().unwrap();
+                let before_log = read(&cwd.join("trims-example.log"));
+                let before_aux = read(&cwd.join("trims-example.aux"));
+                loaded::arm_loaded_aux_append_failure();
+                let first = loaded_para::resume_loaded_para_from_fresh_format(
+                    &mut vm,
+                    loaded_para::decode_loaded_para(&bytes).expect("decode retry capsule"),
+                    &source,
+                );
+                assert!(matches!(first, Err(CheckpointError::Io { .. })), "{first:?}");
+                assert!(vm.state.files.is_empty());
+                assert_eq!(vm.state.input_stack.len(), 1);
+                assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
+                assert!(!vm.state.log_opened);
+                assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
+                assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
+                assert_eq!(vm.host.xprn, before_printable);
+                assert_eq!(vm.state.eqtb.meanings, before_state);
+                assert_eq!(vm.state.buffer, before_buffer);
+                assert_eq!(
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex),
+                    before_identity
+                );
+                let after_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                assert_eq!(after_handlers, before_handlers);
+                assert_eq!(vm.raw_file_observations, before_raw);
+                assert!(vm.host.log_file.is_none());
+                assert!(vm.host.open_out.is_empty());
+                assert!(vm.host.open_in.is_empty());
+                assert!(vm.host.created_out_files.is_empty());
+                LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
+                assert_eq!(read(&cwd.join("trims-example.log")), before_log);
+                assert_eq!(read(&cwd.join("trims-example.aux")), before_aux);
+                assert!(!cwd.join("trims-example.pdf").exists());
+                eprintln!("PARA-FRESH-APPEND-FAILURE-UNCHANGED: retrying same VM");
+            }
+            if role == "resume-para-loaded-fresh-auxfail" {
+                loaded::arm_loaded_aux_append_failure();
+            }
+            match loaded_para::resume_loaded_para_from_fresh_format(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if role == "resume-para-loaded-fresh-auxfail" {
+                        eprintln!("injected fresh aux failure unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "fresh para-resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-PARA-FRESH-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    if role == "resume-para-loaded-fresh-auxfail" {
+                        match error {
+                            CheckpointError::Io { .. } => {
+                                eprintln!("FRESH-AUX-FAILURE-OK: {error:?}");
+                                std::process::exit(47)
+                            }
+                            other => {
+                                eprintln!("fresh aux failure wrong refusal: {other:?}");
+                                std::process::exit(45);
+                            }
+                        }
+                    }
+                    eprintln!("RESUME-LOADED-PARA-FRESH-REJECT: {error:?}");
                     std::process::exit(40);
                 }
             }
@@ -7240,4 +7421,555 @@ fn loaded_aux_receipt_review_alias() {
         }
         eprintln!("REVIEW-ALIAS-OK: {label}");
     }
+}
+
+fn loaded_para_command(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Command {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_LOADED_ROLE", role)
+        .env("LRS_LOADED_SOURCE", source)
+        .env("LRS_LOADED_FORMAT", format)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_LOADED_CAPSULE", capsule);
+    }
+    command
+}
+
+fn loaded_para_helper(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Output {
+    loaded_para_command(role, dir, source, format, capsule)
+        .output()
+        .expect("spawn loaded-paragraph checkpoint helper")
+}
+
+fn rewrite_loaded_para_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded_para::LoadedParaCapsule),
+) {
+    let bytes = fs::read(path).expect("read loaded-para capsule");
+    let mut capsule =
+        loaded_para::decode_loaded_para(&bytes).expect("decode loaded-para capsule");
+    mutate(&mut capsule);
+    let encoded =
+        loaded_para::encode_loaded_para(&capsule).expect("encode loaded-para capsule");
+    fs::write(dest, encoded).expect("write loaded-para capsule");
+}
+
+fn bind_loaded_para_format(
+    capsule: &mut loaded_para::LoadedParaCapsule,
+    path: &Path,
+    bytes: &[u8],
+) {
+    let canonical = fs::canonicalize(path).expect("canonical format path");
+    capsule.format.path = canonical
+        .to_str()
+        .expect("utf-8 canonical format path")
+        .to_string();
+    capsule.format.len = bytes.len() as u64;
+    capsule.format.sha256 = sha256(bytes);
+}
+
+fn assert_loaded_para_failure(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: &Path,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+) {
+    let rejected = loaded_para_helper(
+        "resume-para-loaded-fresh",
+        dir,
+        source,
+        format,
+        Some(capsule),
+    );
+    assert_eq!(
+        rejected.status.code(),
+        Some(40),
+        "expected refusal `{needle}`, got stdout={} stderr={}",
+        String::from_utf8_lossy(&rejected.stdout),
+        stderr(&rejected)
+    );
+    assert!(
+        stderr(&rejected).contains(needle),
+        "expected refusal `{needle}`, got: {}",
+        stderr(&rejected)
+    );
+    assert!(!dir.join("trims-example.pdf").exists(), "refusal happened after PDF creation");
+    assert_eq!(read(&dir.join("trims-example.log")), captured_log, "log changed");
+    assert_eq!(read(&dir.join("trims-example.aux")), captured_aux, "aux changed");
+    eprintln!("PARA-REFUSAL-OK: {needle}");
+}
+
+const PARA_UNMARKED: &str = include_str!(
+    "../../../../docs/trial/loaded-open-paragraph-v9-2026-11-14/fixtures/case-v9-unmarked.tex"
+);
+const PARA_MARKED: &str = include_str!(
+    "../../../../docs/trial/loaded-open-paragraph-v9-2026-11-14/fixtures/case-v9-marked.tex"
+);
+const PARA_EDITED: &str = include_str!(
+    "../../../../docs/trial/loaded-open-paragraph-v9-2026-11-14/fixtures/case-v9-edited.tex"
+);
+
+fn para_late_lookup_source() -> String {
+    PARA_MARKED.replacen(
+        "|\n\\newpage",
+        "|\n\\openin1=late-unknown-lookup.tex \\closein1\n\\newpage",
+        1,
+    )
+}
+
+/// Primary V9 proof.  Native memoir pass 1 creates the genuine auxiliary;
+/// capture pass 2 reads it, records the V8 input baseline, and exits the OS
+/// process at the still-open first paragraph.  A fresh tracked VM resumes the
+/// exact State plus per-level context and reproduces the complete clean
+/// second pass.  A single unread-suffix edit then appends plain text to the
+/// same open paragraph and must match a clean edited pass 2 built from the
+/// same pass-1 auxiliary.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_para_open_paragraph_second_pass_edit() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    assert_eq!(
+        hex(&sha256(PARA_UNMARKED.as_bytes())),
+        "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+        "diagnostic copy is not the pinned memoir source"
+    );
+    let root = test_root("loaded-para-open-paragraph");
+    let source = root.join("src").join("trims-example.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, PARA_UNMARKED).expect("write unmarked pass1 source");
+
+    let pass1_dir = make_job_dir(&root, "pass1-native");
+    fs::copy(&source, pass1_dir.join("trims-example.tex")).expect("copy pass1 source");
+    let pass1 = loaded_para_helper(
+        "run",
+        &pass1_dir,
+        &pass1_dir.join("trims-example.tex"),
+        &format,
+        None,
+    );
+    require_success(&pass1, "native memoir first pass");
+    let pass1_aux = read(&pass1_dir.join("trims-example.aux"));
+    assert!(!pass1_aux.is_empty(), "native pass 1 produced an empty aux");
+
+    fs::write(&source, PARA_MARKED).expect("write marked pass2 source");
+
+    // Marked/unmarked PDF/aux equality with identical typeset material.
+    let unmarked_dir = make_job_dir(&root, "pass2-unmarked");
+    fs::copy(&pass1_dir.join("trims-example.aux"), unmarked_dir.join("trims-example.aux"))
+        .expect("seed unmarked aux");
+    let unmarked_path = unmarked_dir.join("trims-example.tex");
+    fs::write(&unmarked_path, PARA_UNMARKED).expect("write unmarked control source");
+    let unmarked = loaded_para_helper("run", &unmarked_dir, &unmarked_path, &format, None);
+    require_success(&unmarked, "unmarked pass 2 control");
+    let unmarked_pdf = read(&unmarked_dir.join("trims-example.pdf"));
+    let unmarked_aux = read(&unmarked_dir.join("trims-example.aux"));
+
+    // Clean marked original pass 2 from the same pass-1 auxiliary.
+    let original2_dir = make_job_dir(&root, "pass2-original");
+    fs::copy(&pass1_dir.join("trims-example.aux"), original2_dir.join("trims-example.aux"))
+        .expect("seed original pass1 aux");
+    let original2 = loaded_para_helper("run", &original2_dir, &source, &format, None);
+    require_success(&original2, "clean marked original second pass");
+    let original2_log = read(&original2_dir.join("trims-example.log"));
+    let original2_pdf = read(&original2_dir.join("trims-example.pdf"));
+    let original2_aux = read(&original2_dir.join("trims-example.aux"));
+    assert_eq!(original2_pdf, unmarked_pdf, "marked PDF differs from unmarked");
+    assert_eq!(original2_aux, unmarked_aux, "marked aux differs from unmarked");
+
+    // Capture the natural boundary in a separate process.
+    let capture_dir = make_job_dir(&root, "pass2-capture");
+    fs::copy(&pass1_dir.join("trims-example.aux"), capture_dir.join("trims-example.aux"))
+        .expect("seed capture pass1 aux");
+    let capsule_path = capture_dir.join("loaded-para.cap");
+    let capture = loaded_para_helper(
+        "capture-para-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&capture, "V9 open-paragraph capture");
+    assert!(!capture_dir.join("trims-example.pdf").exists(), "capture wrote a PDF");
+    let captured_log = read(&capture_dir.join("trims-example.log"));
+    let captured_aux = read(&capture_dir.join("trims-example.aux"));
+    assert_ne!(captured_aux, pass1_aux, "capture did not truncate the pass1 aux");
+    assert!(
+        original2_aux.starts_with(&captured_aux),
+        "captured NEW output prefix is not a prefix of the final aux"
+    );
+    let capsule_bytes = read(&capsule_path);
+    let capsule =
+        loaded_para::decode_loaded_para(&capsule_bytes).expect("decode V9 capsule");
+    assert_eq!(capsule.magic, loaded_para::LOADED_PARA_CAPSULE_MAGIC);
+    assert_eq!(capsule.version, loaded_para::LOADED_PARA_CAPSULE_VERSION);
+    assert_eq!(capsule.profile, loaded_para::LOADED_PARA_PROFILE_NAME);
+    assert_eq!(capsule.profile_version, loaded_para::LOADED_PARA_PROFILE_VERSION);
+    assert_eq!(capsule.engine, loaded_para::LOADED_PARA_ENGINE_IDENTITY);
+    assert_eq!(capsule.aux_input.bytes, pass1_aux, "input baseline is not pass1 aux");
+    assert_eq!(capsule.aux_input.sha256, sha256(&pass1_aux));
+    assert!(capsule.aux_input.read_seq < capsule.aux_input.open_seq);
+    assert_eq!(capsule.aux_input.open_stream, capsule.aux.id);
+    assert_eq!(capsule.aux_input.path, capsule.aux.path);
+    assert_eq!(capsule.boundary.mode, crate::cmd::HMODE);
+    assert_eq!(capsule.boundary.nest_levels, 1);
+    assert_eq!(capsule.boundary.current.mode, crate::cmd::HMODE);
+    assert!(capsule.boundary.current.head_present);
+    assert!(capsule.boundary.current.tail_present);
+    assert_eq!(capsule.boundary.current.clang, 0);
+    assert!(!capsule.boundary.current.delim_present);
+    assert_eq!(capsule.boundary.saved.len(), 1);
+    assert_eq!(capsule.boundary.saved[0].mode, crate::cmd::VMODE);
+    assert!(!capsule.boundary.saved[0].head_present);
+    assert!(!capsule.boundary.saved[0].tail_present);
+    assert_eq!(capsule.boundary.page_contents, crate::nodes::PAGE_EMPTY);
+    assert_eq!(capsule.boundary.total_pages, 0);
+    assert!(capsule.boundary.page_head);
+    assert!(capsule.boundary.paragraph_nodes > 0);
+    assert!(capsule.raw_phases.contains(&crate::RawFileObservationPhase::AuxInputBaseline));
+    assert!(!capsule.raw_phases.contains(&crate::RawFileObservationPhase::AuxOwnedOutput));
+    assert_eq!(capsule.aux.prefix, captured_aux);
+    assert_eq!(capsule.prefix.sha256, sha256(&PARA_MARKED.as_bytes()[..capsule.prefix.len as usize]));
+    eprintln!(
+        "V9 capsule: input={}B output={}B line={} paragraph_nodes={} boundary={}",
+        capsule.aux_input.len,
+        capsule.aux.len,
+        capsule.prefix.next_line,
+        capsule.boundary.paragraph_nodes,
+        capsule.boundary
+    );
+
+    // Original fresh-process resume in the capture directory.
+    let resume = loaded_para_helper(
+        "resume-para-loaded-fresh",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&resume, "fresh V9 original resume");
+    assert!(String::from_utf8_lossy(&resume.stdout).contains("RESUME-LOADED-PARA-FRESH-OK"));
+    let resumed_log = read(&capture_dir.join("trims-example.log"));
+    let resumed_pdf = read(&capture_dir.join("trims-example.pdf"));
+    let resumed_aux = read(&capture_dir.join("trims-example.aux"));
+    assert_eq!(resumed_log, original2_log, "resumed log differs: {}", diff(&resumed_log, &original2_log));
+    assert_eq!(resumed_pdf, original2_pdf, "resumed PDF differs: {}", diff(&resumed_pdf, &original2_pdf));
+    assert_eq!(resumed_aux, original2_aux, "resumed aux differs: {}", diff(&resumed_aux, &original2_aux));
+    assert_eq!(count_bytes(&resumed_log, b"PENDING-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&resumed_log, b"PENDING-REPLAYED-EVERYJOB"), 0);
+    assert_eq!(count_bytes(&resumed_log, b"This is lrs-vm"), 1);
+    eprintln!("V9 original fresh resume matches clean pass 2 in log/PDF/aux");
+
+    // One real unread-suffix edit: append plain current-font text after the
+    // marker and before the implicit \par in \newpage.  The marker line and
+    // every consumed/buffered byte stay unchanged.
+    assert_eq!(&PARA_EDITED.as_bytes()[..capsule.prefix.len as usize], &PARA_MARKED.as_bytes()[..capsule.prefix.len as usize]);
+    fs::write(&source, PARA_EDITED).expect("apply single unread-suffix edit");
+
+    // Clean edited pass 2 from the SAME genuine pass-1 auxiliary.
+    let clean_dir = make_job_dir(&root, "pass2-clean-edited");
+    fs::copy(&pass1_dir.join("trims-example.aux"), clean_dir.join("trims-example.aux"))
+        .expect("seed clean edited pass1 aux");
+    let clean = loaded_para_helper("run", &clean_dir, &source, &format, None);
+    require_success(&clean, "clean edited second pass");
+    let clean_log = read(&clean_dir.join("trims-example.log"));
+    let clean_pdf = read(&clean_dir.join("trims-example.pdf"));
+    let clean_aux = read(&clean_dir.join("trims-example.aux"));
+    assert_ne!(original2_pdf, clean_pdf, "edit did not change the PDF");
+
+    // A second capture process from the same pass-1 auxiliary, then resume
+    // from its captured NEW output prefix using only the capsule and the
+    // current edited source.
+    let edit_capture_dir = make_job_dir(&root, "pass2-capture-edit");
+    fs::copy(&pass1_dir.join("trims-example.aux"), edit_capture_dir.join("trims-example.aux"))
+        .expect("seed edit capture pass1 aux");
+    let edit_capsule_path = edit_capture_dir.join("loaded-para.cap");
+    fs::write(&source, PARA_MARKED).expect("restore original source before capture");
+    let edit_capture = loaded_para_helper(
+        "capture-para-loaded",
+        &edit_capture_dir,
+        &source,
+        &format,
+        Some(&edit_capsule_path),
+    );
+    require_success(&edit_capture, "V9 capture before edit");
+    let pre_edit_capsule = read(&edit_capsule_path);
+    fs::write(&source, PARA_EDITED).expect("edit unread suffix after capture exited");
+    // Resume the unchanged original-source capsule against the actual edit.
+    let edit_resume = loaded_para_helper(
+        "resume-para-loaded-fresh",
+        &edit_capture_dir,
+        &source,
+        &format,
+        Some(&edit_capsule_path),
+    );
+    require_success(&edit_resume, "fresh V9 edited resume");
+    assert_eq!(read(&edit_capsule_path), pre_edit_capsule, "resume changed capsule bytes");
+    let edited_log = read(&edit_capture_dir.join("trims-example.log"));
+    let edited_pdf = read(&edit_capture_dir.join("trims-example.pdf"));
+    let edited_aux = read(&edit_capture_dir.join("trims-example.aux"));
+    assert_eq!(edited_log, clean_log, "edited resumed log differs: {}", diff(&edited_log, &clean_log));
+    assert_eq!(edited_pdf, clean_pdf, "edited resumed PDF differs: {}", diff(&edited_pdf, &clean_pdf));
+    assert_eq!(edited_aux, clean_aux, "edited resumed aux differs: {}", diff(&edited_aux, &clean_aux));
+    assert_ne!(original2_pdf, edited_pdf);
+    assert_ne!(original2_aux, edited_aux);
+    assert_eq!(count_bytes(&edited_log, b"PENDING-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&edited_log, b"PENDING-REPLAYED-EVERYJOB"), 0);
+    eprintln!("V9 edited fresh resume matches clean edited pass 2 in log/PDF/aux");
+
+    // Same-VM append failure must leave the fresh VM and captured files
+    // unchanged, then retry the exact same capsule successfully.
+    let retry_dir = make_job_dir(&root, "pass2-capture-retry");
+    fs::copy(&pass1_dir.join("trims-example.aux"), retry_dir.join("trims-example.aux"))
+        .expect("seed retry aux");
+    let retry_capsule = retry_dir.join("loaded-para.cap");
+    let retry_capture = loaded_para_helper(
+        "capture-para-loaded",
+        &retry_dir,
+        &source,
+        &format,
+        Some(&retry_capsule),
+    );
+    require_success(&retry_capture, "V9 retry capture");
+    let retry = loaded_para_helper(
+        "resume-para-loaded-fresh-retry",
+        &retry_dir,
+        &source,
+        &format,
+        Some(&retry_capsule),
+    );
+    require_success(&retry, "V9 append-failure retry");
+    assert!(stderr(&retry).contains("PARA-FRESH-APPEND-FAILURE-UNCHANGED"));
+    assert_eq!(read(&retry_dir.join("trims-example.log")), clean_log);
+    assert_eq!(read(&retry_dir.join("trims-example.pdf")), clean_pdf);
+    assert_eq!(read(&retry_dir.join("trims-example.aux")), clean_aux);
+
+    // Late unrecorded lookup: rollback restores the captured NEW aux/log
+    // prefix, removes only attempt outputs, and keeps unrelated files.
+    let late_dir = make_job_dir(&root, "pass2-capture-late");
+    fs::copy(&pass1_dir.join("trims-example.aux"), late_dir.join("trims-example.aux"))
+        .expect("seed late aux");
+    let late_capsule = late_dir.join("loaded-para.cap");
+    let late_capture = loaded_para_helper(
+        "capture-para-loaded",
+        &late_dir,
+        &source,
+        &format,
+        Some(&late_capsule),
+    );
+    require_success(&late_capture, "V9 late-lookup capture");
+    let late_log = read(&late_dir.join("trims-example.log"));
+    let late_aux = read(&late_dir.join("trims-example.aux"));
+    let keep = b"UNRELATED-KEEP-FILE\n";
+    fs::write(late_dir.join("keep.txt"), keep).expect("write keep file");
+    fs::write(&source, para_late_lookup_source()).expect("late lookup source");
+    let late = loaded_para_helper(
+        "resume-para-loaded-fresh",
+        &late_dir,
+        &source,
+        &format,
+        Some(&late_capsule),
+    );
+    assert_eq!(late.status.code(), Some(40), "late lookup accepted");
+    let late_text = stderr(&late);
+    assert!(
+        late_text.contains("unrecorded continuation lookup")
+            && late_text.contains("late-unknown-lookup.tex"),
+        "wrong late-lookup rejection: {late_text}"
+    );
+    assert!(!late_dir.join("trims-example.pdf").exists());
+    assert_eq!(read(&late_dir.join("trims-example.log")), late_log);
+    assert_eq!(read(&late_dir.join("trims-example.aux")), late_aux);
+    assert_eq!(read(&late_dir.join("keep.txt")), keep);
+    eprintln!("REFUSAL-OK: V9 ContinuationLookup with log/aux rollback");
+
+    // Preserve every compared artifact separately.
+    let evidence = root.join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+    for (label, bytes) in [
+        ("pass1.aux", pass1_aux.as_slice()),
+        ("original2.log", original2_log.as_slice()),
+        ("original2.pdf", original2_pdf.as_slice()),
+        ("original2.aux", original2_aux.as_slice()),
+        ("captured.log", captured_log.as_slice()),
+        ("captured.aux", captured_aux.as_slice()),
+        ("resumed.log", resumed_log.as_slice()),
+        ("resumed.pdf", resumed_pdf.as_slice()),
+        ("resumed.aux", resumed_aux.as_slice()),
+        ("clean-edited.log", clean_log.as_slice()),
+        ("clean-edited.pdf", clean_pdf.as_slice()),
+        ("clean-edited.aux", clean_aux.as_slice()),
+        ("edited-resumed.log", edited_log.as_slice()),
+        ("edited-resumed.pdf", edited_pdf.as_slice()),
+        ("edited-resumed.aux", edited_aux.as_slice()),
+        ("late.log", late_log.as_slice()),
+        ("late.aux", late_aux.as_slice()),
+    ] {
+        fs::write(evidence.join(label), bytes).unwrap();
+    }
+    fs::write(evidence.join("capsule.sha256"), hex(&sha256(&capsule_bytes))).unwrap();
+    fs::write(evidence.join("format.sha256"), hex(&sha256(&read(&format)))).unwrap();
+    let mut results = String::new();
+    results.push_str("V9 loaded-format open paragraph pre-first-shipout\n");
+    results.push_str("native_pass1=true\ncapture_pass2_os_exit=true\nfresh_process_resume=true\n");
+    results.push_str("unread_suffix_edit=true\nsame_pass1_aux=true\ncaptured_new_prefix_used=true\n");
+    results.push_str(&format!("format={} bytes={} sha256={}\n", format.display(), read(&format).len(), hex(&sha256(&read(&format)))));
+    results.push_str(&format!("capsule bytes={} sha256={}\n", capsule_bytes.len(), hex(&sha256(&capsule_bytes))));
+    results.push_str(&format!("pass1_aux bytes={} sha256={}\n", pass1_aux.len(), hex(&sha256(&pass1_aux))));
+    results.push_str(&format!("aux_input bytes={} sha256={} read_seq={} open_seq={}\n", capsule.aux_input.len, hex(&capsule.aux_input.sha256), capsule.aux_input.read_seq, capsule.aux_input.open_seq));
+    results.push_str(&format!("aux_output bytes={} sha256={} prefix={:?}\n", capsule.aux.len, hex(&capsule.aux.sha256), String::from_utf8_lossy(&capsule.aux.prefix)));
+    results.push_str(&format!("prefix next_line={} line_count={} len={} sha256={}\n", capsule.prefix.next_line, capsule.prefix.line_count, capsule.prefix.len, hex(&capsule.prefix.sha256)));
+    results.push_str(&format!("marked_source sha256={}\nedited_source sha256={}\n", hex(&sha256(PARA_MARKED.as_bytes())), hex(&sha256(PARA_EDITED.as_bytes()))));
+    results.push_str(&format!("boundary={}\n", capsule.boundary));
+    for (label, bytes) in [
+        ("original2.log", &original2_log), ("original2.pdf", &original2_pdf), ("original2.aux", &original2_aux),
+        ("captured.log", &captured_log), ("captured.aux", &captured_aux),
+        ("resumed.log", &resumed_log), ("resumed.pdf", &resumed_pdf), ("resumed.aux", &resumed_aux),
+        ("clean-edited.log", &clean_log), ("clean-edited.pdf", &clean_pdf), ("clean-edited.aux", &clean_aux),
+        ("edited-resumed.log", &edited_log), ("edited-resumed.pdf", &edited_pdf), ("edited-resumed.aux", &edited_aux),
+    ] {
+        results.push_str(&format!("{label} bytes={} sha256={}\n", bytes.len(), hex(&sha256(bytes))));
+    }
+    fs::write(root.join("RESULTS.txt"), &results).expect("write RESULTS.txt");
+    println!("{results}");
+}
+
+/// V9 live-shape and capsule negatives.  Every capsule mutation is re-encoded
+/// with a valid frame digest, so the intended semantic validator must refuse,
+/// and every refusal happens before log/aux/PDF effects.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_para_negatives_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-para-negatives");
+    let source = root.join("src").join("trims-example.tex");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    fs::write(&source, PARA_UNMARKED).unwrap();
+    let pass1_dir = make_job_dir(&root, "pass1");
+    fs::copy(&source, pass1_dir.join("trims-example.tex")).unwrap();
+    require_success(&loaded_para_helper("run", &pass1_dir, &pass1_dir.join("trims-example.tex"), &format, None), "negative pass1");
+    fs::write(&source, PARA_MARKED).unwrap();
+
+    // Live negative: the same marker in vertical mode is not this profile.
+    let vmode_dir = make_job_dir(&root, "vmode-capture");
+    fs::copy(&pass1_dir.join("trims-example.aux"), vmode_dir.join("trims-example.aux")).unwrap();
+    let vmode_source = root.join("src").join("vmode.tex");
+    fs::write(
+        &vmode_source,
+        PARA_MARKED.replacen("\\catcode`\\|=13 \\let|=\\relax\n|", "\\par\n\\catcode`\\|=13 \\let|=\\relax\n|", 1),
+    )
+    .unwrap();
+    let vmode = loaded_para_helper("capture-para-loaded", &vmode_dir, &vmode_source, &format, Some(&vmode_dir.join("vmode.cap")));
+    assert_eq!(vmode.status.code(), Some(20), "vertical marker accepted: {}", stderr(&vmode));
+    assert!(stderr(&vmode).contains("not positive horizontal"), "wrong vertical refusal: {}", stderr(&vmode));
+    assert!(!vmode_dir.join("trims-example.pdf").exists());
+    eprintln!("PARA-REFUSAL-OK: live vertical mode");
+
+    // Capture a genuine capsule for semantic mutations.
+    let dir = make_job_dir(&root, "capture");
+    fs::copy(&pass1_dir.join("trims-example.aux"), dir.join("trims-example.aux")).unwrap();
+    let capsule = dir.join("base.cap");
+    require_success(&loaded_para_helper("capture-para-loaded", &dir, &source, &format, Some(&capsule)), "negative base capture");
+    let captured_log = read(&dir.join("trims-example.log"));
+    let captured_aux = read(&dir.join("trims-example.aux"));
+    let format_bytes = read(&format);
+
+    let cases: Vec<(&str, Box<dyn FnOnce(&mut loaded_para::LoadedParaCapsule)>, &str)> = vec![
+        ("state-pdf-object", Box::new(|c| {
+            c.state.pdf_objects.slots.push(crate::pdf::object::PdfPersistentSlot {
+                kind: crate::pdf::object::PdfObjectKind::Raw,
+                raw: None, form: None, ximage: None, ident: None,
+                defined: false, annot: false,
+            });
+            c.state.pdf_objects.user_count = 1;
+            c.state.pdf_objects.last_obj = 1;
+        }), "capsule PDF object table is not empty"),
+        ("state-pdf-user-count", Box::new(|c| c.state.pdf_objects.user_count = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-last-object", Box::new(|c| c.state.pdf_objects.last_obj = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-form-count", Box::new(|c| c.state.pdf_objects.xform_count = 1), "capsule PDF object table is not empty"),
+        ("state-pdf-last-form", Box::new(|c| c.state.pdf_objects.last_xform = 1), "capsule PDF object table is not empty"),
+        ("state-image-count", Box::new(|c| c.state.pdf_images.count = 1), "capsule PDF image table is not empty"),
+        ("state-image-last", Box::new(|c| c.state.pdf_images.last = 1), "capsule PDF image table is not empty"),
+        ("state-image-entry", Box::new(|c| {
+            c.state.pdf_images.entries.push(crate::pdf::image::ImageEntry {
+                name: b"checkpoint-forbidden-nonexistent-image.png".to_vec(),
+                kind: crate::pdf::image::PdfImageKind::Png, color: 0,
+                width: 1, height: 1, x_res: 72, y_res: 72, pages: 1,
+                colorspace_ref: 0, group_ref: 0, rotate: 0, orig_x: 0,
+                orig_y: 0, pdf: None,
+            });
+        }), "capsule PDF image table is not empty"),
+        ("current-clang", Box::new(|c| c.boundary.current.clang = 1), "supported open paragraph"),
+        ("saved-clang", Box::new(|c| c.boundary.saved[0].clang = 1), "empty vertical parent"),
+        ("current-delim", Box::new(|c| c.boundary.current.delim_present = true), "supported open paragraph"),
+        ("saved-delim", Box::new(|c| c.boundary.saved[0].delim_present = true), "empty vertical parent"),
+        ("nest-count", Box::new(|c| c.boundary.nest_levels = 2), "saved semantic levels"),
+        ("empty-parent-head", Box::new(|c| c.boundary.saved[0].head_present = true), "empty vertical parent"),
+        ("missing-paragraph-head", Box::new(|c| c.boundary.current.head_present = false), "supported open paragraph"),
+        ("digest", Box::new(|c| c.boundary.paragraph_digest[0] ^= 0x40), "boundary report differs"),
+        ("page-contents", Box::new(|c| c.boundary.page_contents = crate::nodes::PAGE_BOX_THERE), "boundary report differs"),
+        ("total-pages", Box::new(|c| c.boundary.total_pages = 1), "boundary report differs"),
+        ("aux-baseline-bytes", Box::new(|c| c.aux_input.bytes.push(b'X')), "input bytes/translation"),
+        ("phase-count", Box::new(|c| { c.raw_phases.pop(); }), "receipt/phase counts differ"),
+        ("format-sha", Box::new(|c| c.format.sha256[0] ^= 0x40), "format"),
+        ("late-prefix", Box::new(|c| c.prefix.sha256[0] ^= 0x40), "raw consumed/buffered"),
+    ];
+    for (name, mutate, needle) in cases {
+        let mutated = dir.join(format!("{name}.cap"));
+        rewrite_loaded_para_capsule(&capsule, &mutated, mutate);
+        if name == "format-sha" {
+            // Re-encoded capsules with a deliberately wrong full-file digest
+            // must be bound to the real path/length so only SHA-256 refuses.
+            let bytes = fs::read(&mutated).unwrap();
+            let mut decoded = loaded_para::decode_loaded_para(&bytes).unwrap();
+            bind_loaded_para_format(&mut decoded, &format, &format_bytes);
+            decoded.format.sha256[0] ^= 0x40;
+            fs::write(&mutated, loaded_para::encode_loaded_para(&decoded).unwrap()).unwrap();
+        }
+        assert_loaded_para_failure(&dir, &source, &format, &mutated, needle, &captured_log, &captured_aux);
+    }
+
+    // Old V8 still refuses this open-paragraph case (family separation in
+    // the other direction); V9 must not decode an old envelope.
+    let v8_dir = make_job_dir(&root, "v8-refusal");
+    fs::copy(&pass1_dir.join("trims-example.aux"), v8_dir.join("trims-example.aux")).unwrap();
+    let v8 = loaded_para_helper("capture-aux-loaded", &v8_dir, &source, &format, Some(&v8_dir.join("v8.cap")));
+    assert_eq!(v8.status.code(), Some(20), "V8 unexpectedly accepted open paragraph: {}", stderr(&v8));
+    assert!(stderr(&v8).contains("not positive vertical"), "wrong V8 refusal: {}", stderr(&v8));
+    assert!(loaded_para::decode_loaded_para(&read(&capsule)).is_ok());
+    eprintln!("PARA-REFUSAL-OK: unchanged V8 refuses the horizontal boundary");
+    let _ = root;
 }

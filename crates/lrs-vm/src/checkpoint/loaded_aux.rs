@@ -251,7 +251,7 @@ fn live_main_aux_output(
 /// Bind the exact auxiliary bytes read by this run to its `FileData` record
 /// and to the later output open.  All facts are taken from the read/open
 /// event ledgers recorded before the current disk file became output.
-fn capture_main_aux_baseline(
+pub(super) fn capture_main_aux_baseline(
     vm: &Vm,
     out_dir: &Path,
     job_name: &str,
@@ -480,7 +480,7 @@ fn check_baseline_receipt(
 /// event-time role.  External receipts keep the full V6 re-observation rule;
 /// auxiliary input receipts are recomputed from the tracked baseline; any
 /// post-openout auxiliary receipt is refused rather than exempted by path.
-fn validate_capture_receipts(
+pub(super) fn validate_capture_receipts(
     vm: &Vm,
     baseline: &AuxInputBaseline,
 ) -> Result<(), CheckpointError> {
@@ -566,7 +566,7 @@ fn validate_capture_receipts(
 /// Resume-time receipt validation.  Input-baseline results are checked against
 /// the capsule's already-executed bytes (the frame digest guards accidental
 /// corruption), not against the current disk file, which is now output.
-fn validate_resume_receipts(
+pub(super) fn validate_resume_receipts(
     vm: &Vm,
     receipts: &[RawFileObservation],
     phases: &[RawFileObservationPhase],
@@ -652,7 +652,7 @@ fn validate_resume_receipts(
 /// Structural association of the capsule input baseline with the owned output
 /// auxiliary, file history and restored State.  No disk input comparison is
 /// made: the current file is the output prefix validated separately.
-fn validate_aux_baseline(
+pub(super) fn validate_aux_baseline(
     baseline: &AuxInputBaseline,
     aux: &AuxStreamIdentity,
     history: &[FileIdentity],

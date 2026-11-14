@@ -1,0 +1,22 @@
+
+running 1 test
+test checkpoint::tests::loaded_para_negatives_are_fail_closed ... PARA-REFUSAL-OK: live vertical mode
+PARA-REFUSAL-OK: supported open paragraph
+PARA-REFUSAL-OK: empty vertical parent
+PARA-REFUSAL-OK: supported open paragraph
+PARA-REFUSAL-OK: empty vertical parent
+PARA-REFUSAL-OK: saved semantic levels
+PARA-REFUSAL-OK: empty vertical parent
+PARA-REFUSAL-OK: supported open paragraph
+PARA-REFUSAL-OK: boundary report differs
+PARA-REFUSAL-OK: boundary report differs
+PARA-REFUSAL-OK: boundary report differs
+PARA-REFUSAL-OK: input bytes/translation
+PARA-REFUSAL-OK: receipt/phase counts differ
+PARA-REFUSAL-OK: format
+PARA-REFUSAL-OK: raw consumed/buffered
+PARA-REFUSAL-OK: unchanged V8 refuses the horizontal boundary
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 273 filtered out; finished in 21.46s
+

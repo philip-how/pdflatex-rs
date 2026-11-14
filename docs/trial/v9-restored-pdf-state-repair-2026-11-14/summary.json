@@ -1,0 +1,118 @@
+{
+  "tested_code": "9585e9cb7fda397ddad62cea83c8bc677c5e4561",
+  "held_candidate": "fc2b56bb0dec64256f9558ac356dda8643da0d7b",
+  "finished_utc": "2026-11-14T20:19:28.908735+00:00",
+  "status": "repair tested; independent HIGH recheck pending; unmerged",
+  "native_suite": {
+    "sections": 24,
+    "passed": 574,
+    "failed": 0,
+    "ignored": 60
+  },
+  "focused": {
+    "unit": 1,
+    "loaded": 34,
+    "failed": 0,
+    "capsule_mutations_added": 8,
+    "para_refusals": 24
+  },
+  "baseline": {
+    "unit": {
+      "exit": 101,
+      "command": [
+        "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+        "--exact",
+        "checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches",
+        "--nocapture",
+        "--test-threads=1"
+      ]
+    },
+    "state-capsule": {
+      "exit": 101,
+      "command": [
+        "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+        "--exact",
+        "checkpoint::tests::loaded_para_negatives_are_fail_closed",
+        "--nocapture",
+        "--test-threads=1",
+        "--ignored"
+      ]
+    },
+    "binary_sha256": "a1430644bc444224f92523a8b71dfd88539396824114e7ccbb20acc322e131af"
+  },
+  "test_helper": {
+    "path": "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "bytes": 83856088,
+    "sha256": "57e06c76df8e0f8e652e276456e58d1aea1e108b9a1630bd2c1ababb4766a412"
+  },
+  "retained_original_helper": {
+    "path": "/var/tmp/v9-para-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "bytes": 83778792,
+    "sha256": "77676ac8e2ce21286a91ac26eac564f743a13a8f59e98282c3842151da809fac"
+  },
+  "retained_format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "capsules": {
+    "pass2-capture": {
+      "path": "/var/tmp/v9-state-repair-2026-11-14/green-evidence/loaded-para-open-paragraph/pass2-capture/loaded-para.cap",
+      "bytes": 10151580,
+      "sha256": "b8e10285ec2ddce257609052966c92046617e0892acbc5464155ebd2cba74ae4"
+    },
+    "pass2-capture-edit": {
+      "path": "/var/tmp/v9-state-repair-2026-11-14/green-evidence/loaded-para-open-paragraph/pass2-capture-edit/loaded-para.cap",
+      "bytes": 10151615,
+      "sha256": "3bce9415f85214861a0bac372538665801a26ece7b3be4a9c99901d738b3d786"
+    }
+  },
+  "actual_byte_comparisons": {
+    "original2=resumed.log": {
+      "byte_equal": true,
+      "sha256": "2dcff1fd1bd39441f99683f3887ded135800e8f4196a26c8064a5a2e1b526d16",
+      "bytes": 17685
+    },
+    "original2=resumed.pdf": {
+      "byte_equal": true,
+      "sha256": "8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b",
+      "bytes": 29876
+    },
+    "original2=resumed.aux": {
+      "byte_equal": true,
+      "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28",
+      "bytes": 245
+    },
+    "clean-edited=edited-resumed.log": {
+      "byte_equal": true,
+      "sha256": "4f30e281547902bd961cdf1dfb108052e2b6fcf072a4fae0e38050a06aaa8a66",
+      "bytes": 17689
+    },
+    "clean-edited=edited-resumed.pdf": {
+      "byte_equal": true,
+      "sha256": "afb9aa4a1150145209be40138cc6ef568cb6672b5a4aeea5042415674fb00fd0",
+      "bytes": 30428
+    },
+    "clean-edited=edited-resumed.aux": {
+      "byte_equal": true,
+      "sha256": "3685dfd0e03ec21dadeddbe240b494b05f4099fe07373b88bfb3fbc2936abe5d",
+      "bytes": 245
+    }
+  },
+  "original_and_edited_pdf_aux_differ": true,
+  "capture_edit_order": "source PARA_MARKED -> capture OS exit -> write PARA_EDITED -> resume identical capsule -> assert capsule bytes unchanged",
+  "historical_raw_files_unchanged": true,
+  "raw_manifest": {
+    "path": "/var/tmp/v9-state-repair-2026-11-14/raw-sha256.txt",
+    "bytes": 116842,
+    "sha256": "cf3d2a5ebb94308ed90c0655766520ae5d434f2b81810ed0fb342f983d74cdd7",
+    "entries": 944,
+    "self_excluded": true
+  },
+  "limits": [
+    "private V9 closed-resource one-aux pre-first-shipout/default semantic context only",
+    "cmtt8-preloaded diagnostic variant; no untouched memoir resource availability claim",
+    "no format rebuild/full108/performance/ordinary mode changes",
+    "corpus106 passes plus two accepted limitations; font-six only deferral"
+  ]
+}

@@ -1,0 +1,165 @@
+diff --git a/crates/lrs-vm/src/checkpoint/loaded_para.rs b/crates/lrs-vm/src/checkpoint/loaded_para.rs
+index 8973ec61..61e78163 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded_para.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded_para.rs
+@@ -719,6 +719,32 @@ fn check_open_paragraph_state(
+ 
+ fn check_paragraph_payloads(state: &State) -> Vec<BoundaryViolation> {
+     let mut failures = Vec::new();
++    // Check the actual State at both capture and restore. A pristine fresh
++    // Vm only proves that the destination runtime is unused, not that the
++    // capsule's persistent PDF tables are within this profile.
++    if !state.pdf_objects.runtime_is_empty() {
++        failures.push(BoundaryViolation::Pdf(
++            "PDF object runtime is not empty".to_string(),
++        ));
++    }
++    if !state.pdf_images.is_empty()
++        || state.pdf_images.count() != 0
++        || state.pdf_images.last() != 0
++    {
++        failures.push(BoundaryViolation::Pdf(
++            "PDF image table or counters are not empty".to_string(),
++        ));
++    }
++    if !state.pdf_image_data.is_empty() {
++        failures.push(BoundaryViolation::Pdf(
++            "decoded PDF image bytes are not empty".to_string(),
++        ));
++    }
++    if !state.pdf_imports.is_empty() {
++        failures.push(BoundaryViolation::Pdf(
++            "included PDF source cache is not empty".to_string(),
++        ));
++    }
+     let mut pdf_whatsits = 0usize;
+     for (_, node) in state.nodes.live_nodes() {
+         if matches!(node, Node::Whatsit(crate::nodes::Whatsit::Pdf(_))) {
+@@ -929,6 +955,23 @@ fn restore_loaded_para_state(
+             "captured current semantic context is not the supported open paragraph".to_string(),
+         ));
+     }
++    // Refuse forbidden serialized tables before generic format restore can
++    // reopen image paths. Counters alone are also outside the empty profile.
++    // Ordinary .lfmt restoration and older checkpoint families are unchanged.
++    let mut failures = Vec::new();
++    if state.pdf_objects != crate::pdf::object::PdfObjectTable::default() {
++        failures.push(BoundaryViolation::Pdf(
++            "capsule PDF object table is not empty".to_string(),
++        ));
++    }
++    if state.pdf_images != crate::pdf::image::ImageTable::default() {
++        failures.push(BoundaryViolation::Pdf(
++            "capsule PDF image table is not empty".to_string(),
++        ));
++    }
++    if !failures.is_empty() {
++        return Err(CheckpointError::UnsupportedBoundary(failures));
++    }
+     let mut restored = state.restore().map_err(CheckpointError::Restore)?;
+     crate::dump::validate_font_param_tables(&restored)
+         .map_err(|error| CheckpointError::Restore(format!("persistent font tables: {error}")))?;
+@@ -1222,3 +1265,40 @@ pub(crate) fn validate_loaded_para_capture(
+     let boundary = validate_loaded_para_boundary(vm, &format)?;
+     Ok((format, boundary))
+ }
++
++#[cfg(test)]
++mod payload_tests {
++    use super::*;
++
++    // The same State-only validator is called on capture and on the State
++    // restored from a capsule; a pristine placeholder VM cannot stand in for it.
++    #[test]
++    fn paragraph_payloads_reject_pdf_stores_and_caches() {
++        let mut state = State::new(3, true);
++        assert!(check_paragraph_payloads(&state).is_empty());
++        state.pdf_objects.reserve_raw();
++        assert!(check_paragraph_payloads(&state).iter().any(|f|
++            matches!(f, BoundaryViolation::Pdf(s) if s.contains("object runtime"))));
++
++        let mut state = State::new(3, true);
++        state.pdf_images.set_last(1);
++        assert!(check_paragraph_payloads(&state).iter().any(|f|
++            matches!(f, BoundaryViolation::Pdf(s) if s.contains("image table"))));
++
++        let mut state = State::new(3, true);
++        state.pdf_image_data.insert(0, vec![1, 2, 3]);
++        assert!(check_paragraph_payloads(&state).iter().any(|f|
++            matches!(f, BoundaryViolation::Pdf(s) if s.contains("image bytes"))));
++
++        let mut state = State::new(3, true);
++        let source = crate::pdf::import::SourceDocument {
++            doc: lopdf::Document::new(), map: Default::default(),
++            queue: Vec::new(), written: Default::default(),
++        };
++        state.pdf_imports = crate::pdf::import::SourceCache::from_loaded(vec![
++            (b"test.pdf".to_vec(), None, source),
++        ]);
++        assert!(check_paragraph_payloads(&state).iter().any(|f|
++            matches!(f, BoundaryViolation::Pdf(s) if s.contains("included PDF source"))));
++    }
++}
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index 70c7d18e..cc43c373 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -7714,6 +7714,7 @@ fn loaded_para_open_paragraph_second_pass_edit() {
+     fs::copy(&pass1_dir.join("trims-example.aux"), edit_capture_dir.join("trims-example.aux"))
+         .expect("seed edit capture pass1 aux");
+     let edit_capsule_path = edit_capture_dir.join("loaded-para.cap");
++    fs::write(&source, PARA_MARKED).expect("restore original source before capture");
+     let edit_capture = loaded_para_helper(
+         "capture-para-loaded",
+         &edit_capture_dir,
+@@ -7722,8 +7723,9 @@ fn loaded_para_open_paragraph_second_pass_edit() {
+         Some(&edit_capsule_path),
+     );
+     require_success(&edit_capture, "V9 capture before edit");
+-    // Capture happened before the suffix edit in this directory; the current
+-    // source is now edited but the prefix bytes are unchanged.
++    let pre_edit_capsule = read(&edit_capsule_path);
++    fs::write(&source, PARA_EDITED).expect("edit unread suffix after capture exited");
++    // Resume the unchanged original-source capsule against the actual edit.
+     let edit_resume = loaded_para_helper(
+         "resume-para-loaded-fresh",
+         &edit_capture_dir,
+@@ -7732,6 +7734,7 @@ fn loaded_para_open_paragraph_second_pass_edit() {
+         Some(&edit_capsule_path),
+     );
+     require_success(&edit_resume, "fresh V9 edited resume");
++    assert_eq!(read(&edit_capsule_path), pre_edit_capsule, "resume changed capsule bytes");
+     let edited_log = read(&edit_capture_dir.join("trims-example.log"));
+     let edited_pdf = read(&edit_capture_dir.join("trims-example.pdf"));
+     let edited_aux = read(&edit_capture_dir.join("trims-example.aux"));
+@@ -7905,6 +7908,30 @@ fn loaded_para_negatives_are_fail_closed() {
+     let format_bytes = read(&format);
+ 
+     let cases: Vec<(&str, Box<dyn FnOnce(&mut loaded_para::LoadedParaCapsule)>, &str)> = vec![
++        ("state-pdf-object", Box::new(|c| {
++            c.state.pdf_objects.slots.push(crate::pdf::object::PdfPersistentSlot {
++                kind: crate::pdf::object::PdfObjectKind::Raw,
++                raw: None, form: None, ximage: None, ident: None,
++                defined: false, annot: false,
++            });
++            c.state.pdf_objects.user_count = 1;
++            c.state.pdf_objects.last_obj = 1;
++        }), "capsule PDF object table is not empty"),
++        ("state-pdf-user-count", Box::new(|c| c.state.pdf_objects.user_count = 1), "capsule PDF object table is not empty"),
++        ("state-pdf-last-object", Box::new(|c| c.state.pdf_objects.last_obj = 1), "capsule PDF object table is not empty"),
++        ("state-pdf-form-count", Box::new(|c| c.state.pdf_objects.xform_count = 1), "capsule PDF object table is not empty"),
++        ("state-pdf-last-form", Box::new(|c| c.state.pdf_objects.last_xform = 1), "capsule PDF object table is not empty"),
++        ("state-image-count", Box::new(|c| c.state.pdf_images.count = 1), "capsule PDF image table is not empty"),
++        ("state-image-last", Box::new(|c| c.state.pdf_images.last = 1), "capsule PDF image table is not empty"),
++        ("state-image-entry", Box::new(|c| {
++            c.state.pdf_images.entries.push(crate::pdf::image::ImageEntry {
++                name: b"checkpoint-forbidden-nonexistent-image.png".to_vec(),
++                kind: crate::pdf::image::PdfImageKind::Png, color: 0,
++                width: 1, height: 1, x_res: 72, y_res: 72, pages: 1,
++                colorspace_ref: 0, group_ref: 0, rotate: 0, orig_x: 0,
++                orig_y: 0, pdf: None,
++            });
++        }), "capsule PDF image table is not empty"),
+         ("current-clang", Box::new(|c| c.boundary.current.clang = 1), "supported open paragraph"),
+         ("saved-clang", Box::new(|c| c.boundary.saved[0].clang = 1), "empty vertical parent"),
+         ("current-delim", Box::new(|c| c.boundary.current.delim_present = true), "supported open paragraph"),
