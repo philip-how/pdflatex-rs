@@ -21,12 +21,12 @@
 //! `.lfmt` schema and all older profiles are unchanged.
 
 use super::loaded::{
-    capture_loaded_runtime, check_fresh_loaded_vm, check_fresh_prepared_resume_vm,
-    check_loaded_environment, check_loaded_runtime_common, check_loaded_state,
-    check_raw_file_observations, loaded_aux_register, loaded_boundary_report,
-    open_loaded_aux_append, rollback_loaded_resume, validate_aux, validate_file_history,
-    validate_loaded_format_identity, validate_raw_file_receipts, validate_restored_file_history,
-    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport,
+    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport, capture_loaded_runtime,
+    check_fresh_loaded_vm, check_fresh_prepared_resume_vm, check_loaded_environment,
+    check_loaded_runtime_common, check_loaded_state, check_raw_file_observations,
+    loaded_aux_register, loaded_boundary_report, open_loaded_aux_append, rollback_loaded_resume,
+    validate_aux, validate_file_history, validate_loaded_format_identity,
+    validate_raw_file_receipts, validate_restored_file_history,
 };
 use super::*;
 use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver, TokenTable};
@@ -249,6 +249,34 @@ fn check_token_table(
     failures
 }
 
+/// Audit every PDF-owned token list, including retained boxes and raw object
+/// definitions. The catalog has its separate table; State PDF owners must
+/// also be associated with names in the actual restored interpreter.
+fn check_state_pdf_tokens(state: &State, objects: &ObjectStore) -> Vec<BoundaryViolation> {
+    let mut capture = TokenCapture::new();
+    for (_, node) in state.nodes.live_nodes() {
+        if matches!(node, Node::Whatsit(Whatsit::Pdf(_))) {
+            let _ = node.clone().capture_format(&mut capture);
+        }
+    }
+    let _ = objects.capture_table(&mut capture);
+    let tokens = capture.into_table();
+    let mut failures = Vec::new();
+    for index in 0..tokens.len() {
+        for token in tokens.get(index).expect("owned table index").as_slice() {
+            if let TokenKind::Cs(cs) = token.kind() {
+                if state.eqtb.name(cs).is_none() {
+                    failures.push(BoundaryViolation::Pdf(format!(
+                        "State PDF token list {index} names control sequence {} outside the restored eqtb",
+                        cs.0
+                    )));
+                }
+            }
+        }
+    }
+    failures
+}
+
 fn check_start_link_geometry(
     object: PdfObjId,
     width: i32,
@@ -276,15 +304,28 @@ fn check_page_pdf_whatsits(
     let mut failures = Vec::new();
     let mut last_start_link = None;
     let mut visited = 0usize;
+    let mut page_nodes = std::collections::HashSet::new();
     walk_list(
         state,
         objects,
         state.page_head,
         0,
         &mut visited,
+        &mut page_nodes,
         &mut last_start_link,
         &mut failures,
     );
+    // This profile supports pending PDF nodes only in the unshipped page.
+    // Box registers and other retained roots are not silently outside its
+    // validation boundary. Ordinary non-PDF boxes remain supported.
+    for (id, node) in state.nodes.live_nodes() {
+        if matches!(node, Node::Whatsit(Whatsit::Pdf(_))) && !page_nodes.contains(&id) {
+            failures.push(BoundaryViolation::Pdf(format!(
+                "PDF whatsit node {} outside the unshipped page list is unsupported",
+                id.0
+            )));
+        }
+    }
     (failures, last_start_link)
 }
 
@@ -294,6 +335,7 @@ fn walk_list(
     head: Option<crate::NodeId>,
     depth: usize,
     visited: &mut usize,
+    page_nodes: &mut std::collections::HashSet<crate::NodeId>,
     last_start_link: &mut Option<PdfObjId>,
     failures: &mut Vec<BoundaryViolation>,
 ) {
@@ -319,6 +361,7 @@ fn walk_list(
             )));
             return;
         };
+        page_nodes.insert(id);
         match node {
             Node::Whatsit(Whatsit::Pdf(whatsit)) => match whatsit {
                 PdfWhatsit::StartLink {
@@ -393,6 +436,7 @@ fn walk_list(
                     box_node.list,
                     depth + 1,
                     visited,
+                    page_nodes,
                     last_start_link,
                     failures,
                 );
@@ -407,6 +451,7 @@ fn walk_list(
                     *list,
                     depth + 1,
                     visited,
+                    page_nodes,
                     last_start_link,
                     failures,
                 );
@@ -422,6 +467,7 @@ fn walk_list(
                     *pre_break,
                     depth + 1,
                     visited,
+                    page_nodes,
                     last_start_link,
                     failures,
                 );
@@ -431,6 +477,7 @@ fn walk_list(
                     *post_break,
                     depth + 1,
                     visited,
+                    page_nodes,
                     last_start_link,
                     failures,
                 );
@@ -448,6 +495,7 @@ fn walk_list(
                         *nested,
                         depth + 1,
                         visited,
+                        page_nodes,
                         last_start_link,
                         failures,
                     );
@@ -464,7 +512,29 @@ fn check_runtime_targets(
     objects: &ObjectStore,
     shell: &LoadedPdfShell,
 ) -> Vec<BoundaryViolation> {
-    let mut failures = Vec::new();
+    let mut failures = check_state_pdf_tokens(state, objects);
+    let container = shell.objects.active_stream.as_ref().map(|stream| stream.0);
+    let mut writers = std::collections::HashMap::new();
+    for (id, node) in state.nodes.live_nodes() {
+        let object = match node {
+            Node::Whatsit(Whatsit::Pdf(
+                PdfWhatsit::StartLink { object, .. } | PdfWhatsit::Annot { object, .. },
+            )) => *object,
+            _ => continue,
+        };
+        if Some(object) == container {
+            failures.push(BoundaryViolation::Pdf(format!(
+                "pending PDF writer node {} claims active object-stream container {}",
+                id.0, object.0
+            )));
+        }
+        if let Some(prior) = writers.insert(object, id) {
+            failures.push(BoundaryViolation::Pdf(format!(
+                "pending PDF writer nodes {} and {} claim the same object {}",
+                prior.0, id.0, object.0
+            )));
+        }
+    }
     if shell.image_config.is_none() {
         failures.push(BoundaryViolation::Pdf(
             "frozen PDF image configuration is missing".to_string(),
@@ -1347,35 +1417,43 @@ mod unit_tests {
 
         let mut missing_body = table.clone();
         missing_body.slots[0].body = None;
-        assert!(state
-            .pdf_objects
-            .validate_runtime_table(&missing_body)
-            .unwrap_err()
-            .contains("used without a complete body"));
+        assert!(
+            state
+                .pdf_objects
+                .validate_runtime_table(&missing_body)
+                .unwrap_err()
+                .contains("used without a complete body")
+        );
 
         let mut stale_index = table.clone();
         stale_index.slots[0].os = Some((PdfObjId(2), 1, false));
-        assert!(state
-            .pdf_objects
-            .validate_runtime_table(&stale_index)
-            .unwrap_err()
-            .contains("membership"));
+        assert!(
+            state
+                .pdf_objects
+                .validate_runtime_table(&stale_index)
+                .unwrap_err()
+                .contains("membership")
+        );
 
         let mut duplicate = table.clone();
         duplicate.active_stream = Some((PdfObjId(2), vec![PdfObjId(1), PdfObjId(1)]));
-        assert!(state
-            .pdf_objects
-            .validate_runtime_table(&duplicate)
-            .unwrap_err()
-            .contains("twice"));
+        assert!(
+            state
+                .pdf_objects
+                .validate_runtime_table(&duplicate)
+                .unwrap_err()
+                .contains("twice")
+        );
 
         let mut self_container = table.clone();
         self_container.active_stream = Some((PdfObjId(1), vec![PdfObjId(1)]));
-        assert!(state
-            .pdf_objects
-            .validate_runtime_table(&self_container)
-            .unwrap_err()
-            .contains("container"));
+        assert!(
+            state
+                .pdf_objects
+                .validate_runtime_table(&self_container)
+                .unwrap_err()
+                .contains("container")
+        );
 
         let slot = PdfPersistentSlot {
             kind: PdfObjectKind::Dest,
@@ -1388,17 +1466,19 @@ mod unit_tests {
         };
         let mut forbidden = PdfObjectTable::default();
         forbidden.slots.push(slot);
-        assert!(validate_serialized_pdf_state(&{
-            let mut state = empty_state();
-            state.pdf_objects = crate::pdf::object::ObjectStore::from_table(
-                forbidden,
-                &TokenResolver::new(TokenCapture::new().into_table()),
-            )
-            .expect("empty resolver");
-            FormatState::capture(state)
-        })
-        .iter()
-        .any(|failure| format!("{failure}").contains("kind Dest")));
+        assert!(
+            validate_serialized_pdf_state(&{
+                let mut state = empty_state();
+                state.pdf_objects = crate::pdf::object::ObjectStore::from_table(
+                    forbidden,
+                    &TokenResolver::new(TokenCapture::new().into_table()),
+                )
+                .expect("empty resolver");
+                FormatState::capture(state)
+            })
+            .iter()
+            .any(|failure| format!("{failure}").contains("kind Dest"))
+        );
 
         let mut state = empty_state();
         let action = one_other_slot(&mut state);
@@ -1478,9 +1558,47 @@ mod unit_tests {
         startlink.page_contents = crate::nodes::PAGE_BOX_THERE;
         let (failures, last) = check_page_pdf_whatsits(&startlink, &startlink.pdf_objects);
         assert_eq!(last, Some(object));
-        assert!(failures
-            .iter()
-            .any(|failure| format!("{failure}").contains("scan-time dimensions")));
+        assert!(
+            failures
+                .iter()
+                .any(|failure| format!("{failure}").contains("scan-time dimensions"))
+        );
+    }
+
+    #[test]
+    fn state_pdf_tokens_and_non_page_roots_are_checked() {
+        let bad = TokenList::new(vec![Token::cs(CsId(10_000_000))]);
+        let mut state = empty_state();
+        state
+            .nodes
+            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal {
+                late: false,
+                mode: crate::nodes::LiteralMode::SetOrigin,
+                tokens: bad.clone(),
+            })));
+        assert!(
+            check_state_pdf_tokens(&state, &state.pdf_objects)
+                .iter()
+                .any(|f| format!("{f}").contains("outside the restored eqtb"))
+        );
+        assert!(
+            check_page_pdf_whatsits(&state, &state.pdf_objects)
+                .0
+                .iter()
+                .any(|f| format!("{f}").contains("outside the unshipped page list"))
+        );
+        let mut state = empty_state();
+        state.pdf_objects.add_raw(crate::pdf::object::RawObjectDef {
+            stream: false,
+            attr: Some(bad.clone()),
+            file: false,
+            data: bad,
+        });
+        assert!(
+            check_state_pdf_tokens(&state, &state.pdf_objects)
+                .iter()
+                .any(|f| format!("{f}").contains("outside the restored eqtb"))
+        );
     }
 
     #[test]
@@ -1490,9 +1608,11 @@ mod unit_tests {
         let list = TokenList::new(vec![Token::cs(CsId(10_000_000))]);
         let reference = capture.intern(&list);
         let tokens = capture.into_table();
-        assert!(check_token_table(&tokens, Some(reference), &state.eqtb)
-            .iter()
-            .any(|failure| format!("{failure}").contains("outside the restored eqtb")));
+        assert!(
+            check_token_table(&tokens, Some(reference), &state.eqtb)
+                .iter()
+                .any(|failure| format!("{failure}").contains("outside the restored eqtb"))
+        );
         assert!(check_token_table(&TokenCapture::new().into_table(), None, &state.eqtb).is_empty());
         let mut capture = TokenCapture::new();
         let _ = capture.intern(&TokenList::new(vec![Token::letter(b'x')]));

@@ -8,6 +8,7 @@ use super::loaded_aux;
 use super::loaded_edit;
 use super::loaded_para;
 use super::*;
+use crate::{nodes::Node, ids::TokenList, token::Token};
 use crate::pdfstate::PdfState;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8220,6 +8221,15 @@ fn run_loaded_pdf_capsule_case(
     assert_loaded_pdf_failure(dir, source, format, &mutated, needle, captured_log, captured_aux);
 }
 
+// Rebuild the saved State without changing the independent PDF-runtime DTO.
+fn edit_pdf_capsule_state(capsule: &mut loaded_pdf::LoadedPdfCapsule, f: impl FnOnce(&mut State)) {
+    let replacement = crate::snapshot::FormatState::capture(State::new(3, true));
+    let saved = std::mem::replace(&mut capsule.state, replacement);
+    let mut state = saved.restore().expect("restore genuine test State");
+    f(&mut state);
+    capsule.state = crate::snapshot::FormatState::capture(state);
+}
+
 /// Semantic negative controls on the actual captured V10 State/runtime.  Each
 /// mutation is re-framed with a recomputed digest so the semantic checks, not
 /// the integrity hash, own the refusal.  One stale-digest case verifies the
@@ -8262,6 +8272,97 @@ fn loaded_pdf_shell_negatives_and_retry_are_fail_closed() {
     let captured_log = read(&dir.join("article.log"));
     let captured_aux = read(&dir.join("article.aux"));
     assert!(!dir.join("article.pdf").exists());
+
+    for owner in ["action", "attr", "annot", "dest", "raw"] {
+        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+            &format!("pending-token-{owner}"), "State PDF token list",
+            &captured_log, &captured_aux, |capsule| {
+                let bad = TokenList::new(vec![Token::cs(crate::ids::CsId(10_000_000))]);
+                edit_pdf_capsule_state(capsule, |state| {
+                    if owner == "raw" {
+                        state.pdf_objects.add_raw(crate::pdf::object::RawObjectDef {
+                            stream: false, attr: None, file: false, data: bad,
+                        });
+                        return;
+                    }
+                    let id = state.nodes.live_nodes().find_map(|(id, node)| {
+                        matches!(node, Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                            crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)
+                    }).expect("pending link");
+                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
+                    if let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, attr, action } = link {
+                        match owner {
+                            "action" => action.kind = crate::pdf::link::PdfActionKind::User { tokens: bad },
+                            "attr" => *attr = Some(bad),
+                            "annot" => *link = crate::nodes::PdfWhatsit::Annot { object: *object, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: bad },
+                            "dest" => {
+                                let dest = crate::nodes::PdfWhatsit::Dest {
+                                    id: crate::pdf::link::PdfDestId::Name(bad),
+                                    dest_type: crate::pdf::link::PdfDestType::Xyz, zoom: None,
+                                    width: 0, height: 0, depth: 0,
+                                };
+                                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(dest)));
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                });
+                if owner == "annot" { capsule.pdf.last_link = 0; }
+                if owner == "raw" {
+                    capsule.pdf.objects.slots.push(crate::pdf::object::PdfObjectRuntimeSlot {
+                        body: None, used: false, scheduled: false, rejected: false, os: None,
+                    });
+                }
+                loaded_pdf::refresh_pdf_shell_digest(capsule);
+            });
+    }
+    for annot in [false, true] {
+        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+            if annot { "annot-container" } else { "link-container" },
+            "claims active object-stream container", &captured_log, &captured_aux, |capsule| {
+                let container = capsule.pdf.objects.active_stream.as_ref().unwrap().0;
+                edit_pdf_capsule_state(capsule, |state| {
+                    let id = state.nodes.live_nodes().find_map(|(id,node)| matches!(node,
+                        Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)).unwrap();
+                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
+                    let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, .. } = link else { unreachable!() };
+                    *object = container;
+                    if annot { *link = crate::nodes::PdfWhatsit::Annot { object: container, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: TokenList::default() }; }
+                });
+                capsule.pdf.last_link = if annot { 0 } else { container.0 as i32 };
+                loaded_pdf::refresh_pdf_shell_digest(capsule);
+            });
+    }
+    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+        "off-page-pdf", "outside the unshipped page list", &captured_log, &captured_aux, |capsule| {
+            edit_pdf_capsule_state(capsule, |state| {
+                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::Literal {
+                    late: false, mode: crate::nodes::LiteralMode::SetOrigin, tokens: TokenList::default(),
+                })));
+            });
+        });
+    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+        "duplicate-pending-writer", "claim the same object", &captured_log, &captured_aux, |capsule| {
+            edit_pdf_capsule_state(capsule, |state| {
+                let node = state.nodes.live_nodes().find_map(|(_,node)| matches!(node,
+                    Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(node.clone())).unwrap();
+                state.nodes.alloc(node);
+            });
+        });
+    // Genuine non-page owner: a retained box whose literal would be used later.
+    let boxed_source = root.join("src/boxed.tex");
+    let boxed_text = LATEX_LOADED_PDF_SHELL.replace("\\savedcount=4242", "\\savedcount=4242\n\\setbox0=\\hbox{\\pdfliteral{q Q}boxed}")
+        .replace("Second paragraph", "\\box0 Second paragraph");
+    fs::write(&boxed_source, boxed_text).unwrap();
+    let boxed_native_dir = make_job_dir(&root, "boxed-native");
+    require_success(&loaded_pdf_helper("run", &boxed_native_dir, &boxed_source, &format, None), "boxed native");
+    let boxed_dir = make_job_dir(&root, "boxed-capture");
+    let boxed_cap = boxed_dir.join("boxed.cap");
+    let boxed = loaded_pdf_helper("capture-pdf-loaded", &boxed_dir, &boxed_source, &format, Some(&boxed_cap));
+    assert_eq!(boxed.status.code(), Some(20), "{}", stderr(&boxed));
+    assert!(stderr(&boxed).contains("outside the unshipped page list"), "{}", stderr(&boxed));
+    assert!(!boxed_cap.exists());
+    assert!(!boxed_dir.join("article.pdf").exists());
 
     run_loaded_pdf_capsule_case(
         &dir,
@@ -8699,7 +8800,7 @@ fn loaded_pdf_shell_negatives_and_retry_are_fail_closed() {
 
     let mut results = String::new();
     results.push_str("V10 semantic negatives and rollback\n");
-    results.push_str("semantic_cases=23\n");
+    results.push_str("semantic_cases=32\n");
     results.push_str("geometry_capture_refusal=true\n");
     results.push_str("same_vm_append_failure_retry=true\n");
     results.push_str(&format!(
