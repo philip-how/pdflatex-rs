@@ -1878,3 +1878,23 @@ e3b442f/full573/0/45/schema33. ActualUTC11:58:19Z Saturdayallowed; disk50GiBfree
 nextMonday00:55pauseenabled/bound/futureverified. Next narrowoptimization:
 explicit internaltracking opt-in BEFOREexecution/formatload; defaultordinary
 load/utilities avoidcheckpointwork, captures mustrefuse missinghistory.
+
+One paidDeepSeek opt-inoptimization from61a2ba8:
+node:delegated-task:command%3Amcp%3A14deeb3a-8aff-4889-8c20-47c474a79482%3Adelegate-task%3A3e7bf4da-d234-4e79-b0d8-f2e764290f11
+DefaultVm ordinarytrackingdisabled; explicitprivateenable/initmode BEFORE
+formatload/job/prefix. Ordinaryload avoidsformatSHA/canonicalprovenance and
+utilityobservation construction/classification/hash/dedup. LoadedV6capture/
+resume requirecompletetrackedhistory; lateenable/capturemustrefuse, no lazily
+certifyingoldexecutedprefix. Successfulformatload resetledger/preservepolicy,
+failedload/newVm invariants tested. V2V3/V6/layout/format33 unchangedifpossible.
+KeepnonUTFordinaryload+allclosedraw/aux/provenancerefusals. Actualnormaloutputs
+andtrackedcheckpointfreshrestart exact; onefinalnativefullsuiteactual and
+focusedmode/loadedtests. PairedcurrentV6c641df56releasevsnewrelease ordinary
+timings startup/utility/maincontrols/macros/up2real, correctedauxunion/LISTstats,
+serialbuildbeforebench, no unrelatedmacro/codeoptimization/hosttuning.
+Reportunexplainedcsnameregressionifpersists; no restart/editwinclaim.
+Budget40–55min/cap70/5minsetup,HARDSTOPMonday00:55inbrief. ActualUTC11:58:19Z
+Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. Oneowntarget
+incremental0/jobs1/TMPDIRvar/tmp, disk50GiBfree/retainedartifactsimmutable.
+One coherentSolHIGH after actualdelta; no otherengineer/review orpolling.
+Currentmergede3b442f/full573/0/45/schema33 until reviewedoptimizationmerge.
