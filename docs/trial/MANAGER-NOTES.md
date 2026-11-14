@@ -2467,3 +2467,31 @@ c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk26GiB
 free, retainedhelperforA/oneownincremental0target/jobs1/var/tmpforBifneeded,
 no cleanup. Nootheractiveengineer/review/polling; completionwakes. Current
 573/0/58/schema33 unchanged until future reviewedproductiondelta.
+
+## Aux-changing reuse proof and pending paragraph State evidence consumed
+
+15d091c8 COMPLETE docs-onlyea6cbf012ba0f00b2c006dbd316bebb7675c5bad, origin
+verified/all53manifestentries. Manager read actualcompleteAclean/resume
+logPDFauxequal; aux216Bwithnewlabel vsoriginal171B, closingmeasuredgap.
+First self-referenceedit correctlyrefused newcmbx10lookup forbold??; scoped
+to undeclaredfontinthisfixture, not a banonnewlabels. Correctedreport wording
+and retainedFileData-records vs activeopenfiles; rehashedREPORTentryonly.
+Bunaugmented andaugmentedState roundtrips actualall3outputsbaseline/target
+exact, bothmarked/unmarkedPDFauxexact. No scalarwrongfield; cur/savedclang0
+anddelimNone mean skippedfieldsnotexercisednondefault. FormatState10.114MB,
+HMODE102/nest1 savedVMODEemptyheadtail, paragraphnodes2..669, pagecontents0/
+topskip/pageheadtrue/totalpages0, Hostoneexistingaux/PDFfontstorespristine.
+SameVmHost diagnosisONLY, notfreshrestart/editreuse. Docs-onlymerged, no
+productiontreechange/suite108/reference/timing/formatbuild/corpuscredit.
+Current573/0/58/schema33. ActualUTC18:24:39Z Saturdayallowed.
+
+Next narrow implementation: separate private loaded open-paragraph profile
+with exactmeasuredshape (positiveHMODE, onesavedemptyVMODEparent, empty/
+topskip-page/pre-firstshipout, closedmaininput/no groups/scanners/math).
+Capture/restore perlevelsemantic context or rejectnondefaultclang/delim;
+explicit rejectpendingPDFwhatsits/geometry/image/import/nonpristineruntime.
+ReuseV8r2 mainauxinput/outputphaseownership and V7 localformatprep without
+weakeningolderprofileguards. Mustprove independentfreshVmHost memoir
+continuation AND unreadsuffixedit exactcleanpass2 and meaningfulnegative
+cases; State roundtrip alone insufficient. No aftershipout/PDFtransaction/
+publicAPI/arbitraryHmode scope. OnecoherentHIGHreviewafteractualdelta.

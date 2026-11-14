@@ -63,7 +63,7 @@ was used:
    pre-first-shipout boundary and exited the OS process once.  The boundary
    was `mode=1`, `nest=0`, `total_pages=0`, `page_contents=2`,
    `page_total=5,737,873`, `input_levels=2`, `input_line=20` (the marker),
-   `clang=0`, `save_depth=0`, `group_level=1`.  22 file records were open;
+   `clang=0`, `save_depth=0`, `group_level=1`.  22 historical FileData records were retained (one active file);
    the first paragraph's material was already in the page builder.  The
    capsule is 8,779,966 B `1eb44a86…`; the captured log prefix is 7,430 B
    `83b252ac…`; the captured new aux output prefix is 8 B `\relax\n`,
@@ -114,8 +114,9 @@ name: "article", detail: "unrecorded continuation lookup for tfm `cmbx10.tfm`" }
 The exact refusal is preserved in
 [`raw/case-a/self-reference-refusal.txt`](raw/case-a/self-reference-refusal.txt).
 No guard or dependency ledger was widened; the final edit references the
-already-defined `sec:first` and still adds the new label.  A reference to a
-brand-new label remains outside this V8 dependency contract.
+already-defined `sec:first` and still adds the new label.  In this fixture, that brand-new-label reference requires an undeclared font,
+so that particular edit remains outside the captured dependency contract.
+This is not a general prohibition on new labels or references.
 
 ## Part B: measured pending-horizontal-paragraph State spike
 
