@@ -2831,3 +2831,30 @@ and report service constraint, no repeated automatic requests/provider switch.
 User informed of automated content classification, no claim of code defect.
 Current merged574/0/60/schema33, candidate576/0/62 supplied, corpus limits
 unchanged. Next boundary consume completed correctness review before merge.
+
+## Completed V10 review HOLD; manager repairing F1/F2/F3
+
+Actual UTC2026-11-14T23:07:04Z Saturday allowed; notes and completed report
+/var/tmp/review-v10-c6f24c85/REVIEW.md read fully. Clarified T3 review reported
+quota untilNov21; a subsequent completed review50cc2d05 supplied actual HOLD
+and independent execution. No replacement review launched while repairing.
+F1/P1: State-owned pending Link tokens can name unknown CsId; catalog-only
+check misses them. F2/P1: pending Link/Annot can claim active object-stream
+container. Both independently produce damaged PDFs, exit0. F3/P2: page-only
+scan misses PDF whatsits in retained boxes; boxed literal resumes although
+explicitly unsupported. Need actual token owner audit plus joint writer roles
+and comprehensive root coverage or explicit non-page root refusal.
+
+Manager making small coherent fix directly in completed engineer checkout
+t3-44a65405-255dcb858b50cbe2 on same feature, root remains unmerged. All live
+PDF-node token lists and raw object definitions captured via existing typed
+snapshot seams and checked against actual eqtb; catalog check retained.
+Pending writer cannot claim active container or share object with other writer.
+V10 conservatively refuses PDF nodes outside unshipped page, ordinary non-PDF
+boxes remain allowed. Framed semantic negatives cover action/attr/annot/dest/raw
+tokens, Link/Annot container claims, duplicate writers/non-page node, plus legal
+boxed-literal native/capture refusal. One own incremental=0 target/jobs1/var/tmp
+/v10-review-fix-target; preserve all retained binaries/evidence. Disk15GiB free.
+Next boundary final native+affected focused proof, feature push/archive evidence,
+then one scoped HIGH recheck if model available; no provider fallback.
+Merged574/0/60, candidate576/0/62 prior supplied; schema33/corpus limits unchanged.
