@@ -207,7 +207,8 @@ Measured ownership at that boundary:
   `validate_loaded_capture` accepts it without comparing the result bytes;
   the only role that can do that here is `OwnedAux`.  That classification is
   **inferred from the measured accept**, because an `External` observation
-  with the same Present target but now `result_len=0` would have refused.
+  with the same Present target but the current zero-byte file's size result
+  would have refused.
 
 `capture_loaded_edit` refuses exactly:
 

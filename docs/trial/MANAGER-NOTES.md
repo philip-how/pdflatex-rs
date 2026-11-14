@@ -2244,3 +2244,33 @@ Budget25–40min/cap50/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk35GiB
 free, one own incremental0 target/jobs1/var/tmp, no cleanup. No other active
 engineer/review orpolling; completionwakes. Current573/0/53/schema33.
+
+## Package/multipass readiness measured; main-aux baseline next
+
+b7c11477 COMPLETE docs-only607b403f04820c4720c8695190bd99ea9bfc52df GitHub
+verified, all36 manifestentries checked, stagedproduction unchanged before
+docs-onlymerge. Manager independentlyread row2clean/resumedlogPDFauxbyteequal
+and capturedprefixes; no fullsuite rerun. Report wording corrected to avoid
+claiming zero result length for filesize on a zero-byte file; ownershiprole
+remains source-inferred, not directly observed. Original rawresults unchanged.
+Fivefixturematrix allnativecompile. Plainfirstpasscontrolworks; geometry/
+amsmath/graphicx exactfixture fresh editedresume works (PDF94bae6f7...,63,672B).
+No broadpackage support/newcorpuscredit. Hyperref6refusals: livePDFdoc/object/
+metadata/scalars plus .out rawobservations and secondstream; microtype adds
+fontcodes/expansion/regex. Several independent uncapturedstores, no small
+singlehyperreffix. Genuineplainpass2 Stateboundarypasses, but currentdisk
+auxalreadytruncated0B vs retained3inputlines fromnativepass1(66B) causes
+filehistoryrefusal; created_new=false wouldnextrefuse. Postopenoutlimitation,
+not prevention. No guard-only refusal observed.
+
+Next bounded implementation: separate private main-aux INPUT BASELINE versus
+owned OUTPUT PREFIX profile, exact bytes/provenance captured at actualread
+before truncation, raw-observation phase/ownership bound to appropriate
+baseline, no disk reread/normalized-lines reconstruction pretendingrawproof.
+Allowpreexistingoutput onlyexactcanonicalmainaux with actualinputbaseline;
+allother guards/stores remain. Independent genuinepass1->pass2capture->edit
+->freshresume vs cleaneditedpass2 using SAMEpass1aux required, plus failure
+controls and oldprofile refusal. No ordinary tracking overhead/publicAPI.
+Current573/0/53/schema33. ActualUTC2026-11-14T16:11:58Z Saturdayallowed;
+nextMonday00:55pause enabled/bound/future verified, no otheractiveengineer
+orreview aftercompletedresearch.
