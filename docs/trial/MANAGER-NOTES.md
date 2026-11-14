@@ -2180,3 +2180,23 @@ newretry exactoutputs; one finalnative suite nowrunning oncommittedrepair.
 No paid engineer/reviewer active; no duplicate reviews/polling. Source not
 integrated into managerbranch; currentmerged573/0/51/schema33. ActualUTC
 first15:14:00Z Saturdayallowed; existing nextpauseMonday00:55 future.
+
+Manager F1 repair complete/pushed own feature origin/t3/v7-fresh-resume-format
+exact dbb9212c26af4f5ec64314a012bec3c7abbe1621, testedcode d2ad7e9bd825f3824ff32224f965d69227958563.
+Final native24sections573/0/53, finalsameVMretry/full/clean1/0 exact. Loaded27/0
+preceded final testwrapper cfg(test) restriction/commentcleanup (same test
+configuration); finalsource positive rerun and fullsuite passed. No count
+increase for extending existingtest. All11repairmanifestentries verified
+from freshgitarchive; featureclean and actualGitHubSHAequal. No newtiming
+campaign; earlierperformance remains pre-repairsource evidence. Current
+manager engine unchanged573/0/51/schema33; wholecandidate UNMERGED.
+
+One NEW coherentSolHIGH F1 recheck:
+node:delegated-task:command%3Amcp%3A1eab951e-db46-441f-b9ba-e96192e71699%3Adelegate-task%3Aa85ee209-8c0b-4d52-9e0f-9b49674778f2
+Exactdbb9212 vs15af100, localpreparation/immutableVM/earlyfreshness/allerrors
+beforecommit preserveStateHostidentityhandlersguard, intendedIO->sameVM
+retryexactoutputs and retainedreuse/refusals. Focusedchecks only/nofullsuite
+108/timing/formatrerun. Budget20–35min/cap45,HARDSTOPMonday00:55inbrief.
+ActualUTC2026-11-14T15:25:41Z Saturdayallowed; pause75b3d8e5 enabled/bound
+managerc5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch.
+No activepaidengineer/duplicate review; completionwakes/no polling.
