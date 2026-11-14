@@ -1484,3 +1484,20 @@ editing API/ordinaryLaTeX/timing claim. Ordinary compiled checkpoint still
 rejects ANYsourceedit. Next bounded slice: separate explicit versioned internal
 edit-aware capsule/profile storing prefix identity at capture, without caller
 supplying old source or pairing independentcapsules/plans; preserve oldprofile.
+
+Next paid DeepSeek implementation from4c2ad66:
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3Ad7ca6a55-8bb8-45cc-8a51-28fb945270f9
+ONE compiled crate-private versioned suffix-edit capsule/profile; prefixraw
+identity/cursor/translation metadata derived at capture, serialized with owned
+snapshot; resume needs onlycapsule+currentsource, NOToldsourcebackup or free
+plan/capsule pairing. Preserve ordinary full-source-equality profile unchanged,
+schema33/normaldispatch unchanged. Reuse exact reviewed narrow INITEX boundary,
+closedresources/absentVF and limitedrollback; no generalLaTeX/editor/PDFtransaction.
+Independent savedcapture→actualedit→freshresume vs cleanEDITEDrebuild exact
+logPDFaux, no replay, negativefreshcaptures with specificrefusals. Share resume
+preflight if practical without an unchecked bypass. One finalfullsuiteactual,
+no full108/formatbuild/referencecampaign/timingclaim. Own target incremental0,
+jobs1/TMPDIRvar/tmp; no retainedartifactchanges. NewcoherentHIGHbeforemerge.
+Budget40–55min/cap70,5mincheckpoint, HARDSTOPMonday00:55 inbrief. ActualUTC
+06:28:09Z Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch.
+No other activeengineer/review; completionwakes, no polling.
