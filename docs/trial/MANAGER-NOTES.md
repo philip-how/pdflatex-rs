@@ -4,6 +4,10 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Latest user direction — supersedes older pending-decision notes
 
+User clarified2026-11-14: continue actual project while answering questions;
+questions are steering, NOT a pause/cancellation. Answer briefly and resume
+authorized engineering independently, respecting pricing guards.
+
 2026-11-14: user explicitly accepts BOTH remaining corpus limitations:
 (1) no need to reproduce confirmed reference bug14505, (2) inspection-budget
 case08149 does not block progress. Exact wording and narrow scope recorded in
@@ -61,7 +65,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T02:43:31Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T03:12:37Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -1097,3 +1101,19 @@ No activeengineer/review afterGO. Nextspeeddirection: measure macro/token
 allocation hotpaths from currentrelease before choosing secondoptimization.
 Userarchitecturediagrams requested; visual describes currentsource and marks
 mid-document incrementalresume as PLANNED/unsupported, not shippedfeature.
+
+Active paid macro/token implementation (2026-11-14T03:13Z Saturday allowed):
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3Ac27a9f02-34f0-411d-af71-00d4f5f73e69
+Base7901fa7/currentengine52144a2, release7f6cae264539df31bd216caf5f1e1e7605267baf71866805fd44595a8792aad8
+(genuine33a527format unchanged). Measure actual input/back_input/macro_call
+Vec/Rc traffic oncsname/ifx+real14493; ONE evidence-backed ownership/allocation
+optimization ifsupported. No broadcache/globaltoken/fontidentity rewrite,
+sourcebehavior/expansion/error/trace/alignstate/formatlayout changes; ifnew
+schema/checkpointdesign needed, stop/reportscopeddecision. Finalfullsuiteonce,
+focusedmacro/input/reloadoracles, unchangedfixed/realPDFbytes/gates/ALL55raster
+andhardenedauxkeyunion. Paired current7frelease vsnewrelease n>=7/CPU3/frozen
+flags/warmcache, replicatekeygain/regression. No concurrentbench/buildagents.
+45–60min/cap75, five-minute checkpoints. TMPDIRvar/tmp,CARGO_INCREMENTAL0/
+jobs1/newtarget; preserve allretainedtargets. OneSolHIGH onlyafteractualdelta.
+Monday00:55 pause verified enabled/bound/future03:12:37 BEFORElaunch,hardstop
+inbrief. No polls/manualwake; completionwakes. Userquestions do NOT stopwork.
