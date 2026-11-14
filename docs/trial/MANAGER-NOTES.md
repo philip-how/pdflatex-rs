@@ -1415,3 +1415,29 @@ If runnable setup blocked, preserve exact blocker/smallestchange rather than
 designloop. Focused only, one own target/no fullsuite108/formatbuild, no
 subagents/review/PR/mainpush. Completion wakes, no polling. All resulting
 experimental source unmerged pending manager assessment/review.
+
+## Test-only suffix-edit experiment complete; focused HIGH pending
+
+7faccb48 COMPLETE exact60a11e51efdf2b9596e6b1e53d27ae7f3c00718c on
+origin/t3/test-edit-aware-prefix-reuse (actual GitHub SHA verified). Report
+docs/trial/EDIT-AWARE-PREFIX-REUSE-2026-11-14.md and evidence dir. Manager
+verified17manifest entries including HASHES.sha256 (18evidencefiles tracked).
+Source delta is cfg(test) only; production fullsourceidentity remains unchanged.
+Supplied11focusedtests/0failed; no fullsuite/corpus/formatbuild/timings.
+Originalcapture→actualsuffixedit→freshVmresume equals cleanEDITEDrebuild
+for log/PDF/aux, and all3 differ original uninterrupted outputs. Prefix466B,
+next_line15, physical25→26lines, warningnumbers21–22→22–23. Prefixmarkeronce,
+savedmacro/count4242 used; no replayed everyjob/startupbanner.
+Boundary binds raw consumed+buffered prefix through first unread physical
+line; validates restoredcurrentline/cursor/buffer/endlinechar, identityTCXonly.
+Ordinary INITEX/no-group/no-stream/resourceclosed restrictions still apply.
+
+One NEW focused SolHIGH review of test-only proof before any code merge:
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3A56ed91f3-4282-4185-b342-1a4d34e6596a
+Exact60a11e5 againsta782a7e; lineboundary/rawprefix/lookahead/cursor/TCX,
+plan-versus-capsule binding, realindependentreuse, negativecontrolsnotmaskedby
+staleoutputs, duplicatedresumehelpers/deps/rollback. Focusedonly20–30min/cap40,
+no fullsuite/108/formatbuild. ActualUTC06:15:29Z Saturdayallowed; futureMonday
+00:55 pause enabled/bound verified BEFORElaunch, HARDSTOPinbrief.
+No activeDeepSeekengineer. Awaitcompletion withoutpolling/duplicatereview.
+Current merged engine12c0253/full566/0/25/schema33; edit source remainsUNMERGED.
