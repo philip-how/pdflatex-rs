@@ -1,0 +1,70 @@
+--- unmarked2/trims-example.log
++++ marked2/trims-example.log
+@@ -446,15 +446,17 @@
+ Package babel Info: Main language set to 'english'.
+ 
+-Overfull \hbox (4.1168pt too wide) in paragraph at lines 18--18
++DIAG-AFTER-BLIND1: shipouts=0 page=1 vmode=NO
++
++Overfull \hbox (4.1168pt too wide) in paragraph at lines 18--21
+ []\OT1/cmr/m/n/8 Hello, here is some text with-
+  []
+ 
+ 
+-Overfull \hbox (3.65631pt too wide) in paragraph at lines 18--18
++Overfull \hbox (3.65631pt too wide) in paragraph at lines 18--21
+ \OT1/cmr/m/n/8 out a mean-ing. This text should
+  []
+ 
+ 
+-Overfull \hbox (6.81145pt too wide) in paragraph at lines 18--18
++Overfull \hbox (6.81145pt too wide) in paragraph at lines 18--21
+ \OT1/cmr/m/n/8 the length of words should match
+  []
+@@ -463,19 +465,4 @@
+ 
+ {/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]
+-Overfull \hbox (4.1168pt too wide) in paragraph at lines 21--21
+-[]\OT1/cmr/m/n/8 Hello, here is some text with-
+- []
+-
+-
+-Overfull \hbox (3.65631pt too wide) in paragraph at lines 21--21
+-\OT1/cmr/m/n/8 out a mean-ing. This text should
+- []
+-
+-
+-Overfull \hbox (6.81145pt too wide) in paragraph at lines 21--21
+-\OT1/cmr/m/n/8 the length of words should match
+- []
+-
+-[2]
+ Overfull \hbox (4.1168pt too wide) in paragraph at lines 24--24
+ []\OT1/cmr/m/n/8 Hello, here is some text with-
+@@ -492,5 +479,5 @@
+  []
+ 
+-[3]
++[2]
+ Overfull \hbox (4.1168pt too wide) in paragraph at lines 27--27
+ []\OT1/cmr/m/n/8 Hello, here is some text with-
+@@ -504,4 +491,19 @@
+ 
+ Overfull \hbox (6.81145pt too wide) in paragraph at lines 27--27
++\OT1/cmr/m/n/8 the length of words should match
++ []
++
++[3]
++Overfull \hbox (4.1168pt too wide) in paragraph at lines 30--30
++[]\OT1/cmr/m/n/8 Hello, here is some text with-
++ []
++
++
++Overfull \hbox (3.65631pt too wide) in paragraph at lines 30--30
++\OT1/cmr/m/n/8 out a mean-ing. This text should
++ []
++
++
++Overfull \hbox (6.81145pt too wide) in paragraph at lines 30--30
+ \OT1/cmr/m/n/8 the length of words should match
+  []

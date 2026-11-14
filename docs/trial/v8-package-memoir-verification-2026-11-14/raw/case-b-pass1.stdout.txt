@@ -1,0 +1,76 @@
+
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(./trims-example.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/memoir/memoir.cls
+Document Class: memoir 2025/11/04 v3.8.4b configurable book, report, article document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/xpatch/xpatch.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/expl3.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3packages/xparse/xparse.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/memoir/mem9.clo) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/dcolumn.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/delarray.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/tabularx.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/verbatim.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/shortvrb.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel-english/english.ldf))
+
+******************************************************
+Stock height and width: 421.10078pt by 298.75394pt
+Top and edge trims: 69.37454pt and 60.1246pt
+Page height and width: 273.71294pt by 179.25418pt
+Text height and width: 199pt by 113pt
+Spine and edge margins: 28.45274pt and 36.99042pt
+Upper and lower margins: 28.45274pt and 46.2602pt
+Headheight and headsep: 10pt and 8.45274pt
+Footskip: 10pt
+Columnsep and columnseprule: 10pt and 0pt
+Marginparsep and marginparwidth: 7pt and 22.99042pt
+Sidecapsep and sidecapwidth: 7pt and 50pt
+Sidebarhsep and sidebarwidth: 7pt and 50pt
+Sidebarvsep and sidebartopsep: 10pt and 0pt
+Sidebarheight: 166.99997pt
+Sidefoothsep and sidefootwidth: 7pt and 50pt
+Sidefootvsep and sidefootheight: 10pt and 166.99997pt
+******************************************************
+
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/blindtext/blindtext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/xspace.sty))
+No file trims-example.aux.
+
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 18--18
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 18--18
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 18--18
+\OT1/cmr/m/n/8 the length of words should match
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 21--21
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 21--21
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 21--21
+\OT1/cmr/m/n/8 the length of words should match
+[2]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 24--24
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 24--24
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 24--24
+\OT1/cmr/m/n/8 the length of words should match
+[3]
+Overfull \hbox (4.1168pt too wide) in paragraph at lines 27--27
+[]\OT1/cmr/m/n/8 Hello, here is some text with-
+
+Overfull \hbox (3.65631pt too wide) in paragraph at lines 27--27
+\OT1/cmr/m/n/8 out a mean-ing. This text should
+
+Overfull \hbox (6.81145pt too wide) in paragraph at lines 27--27
+\OT1/cmr/m/n/8 the length of words should match
+[4] (./trims-example.aux) )
+(see the transcript file for additional information)
+Output written on trims-example.pdf (4 pages, 29876 bytes).
+Transcript written on trims-example.log.ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 2.17s
+

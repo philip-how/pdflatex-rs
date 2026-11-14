@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import time
+import difflib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -133,7 +134,7 @@ def helper(
     if capsule is not None:
         env["LRS_LOADED_CAPSULE"] = str(capsule)
     started = time.monotonic()
-    proc = subprocess.run(
+    proc = subprocess.Popen(
         [
             str(HELPER),
             "--exact",
@@ -145,12 +146,12 @@ def helper(
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        timeout=timeout,
     )
+    out, err = proc.communicate(timeout=timeout)
     elapsed = time.monotonic() - started
     RAW.mkdir(parents=True, exist_ok=True)
-    write(RAW / f"{name}.stdout.txt", proc.stdout)
-    write(RAW / f"{name}.stderr.txt", proc.stderr)
+    write(RAW / f"{name}.stdout.txt", out)
+    write(RAW / f"{name}.stderr.txt", err)
     result = {
         "name": name,
         "role": role,
@@ -158,12 +159,13 @@ def helper(
         "source": source,
         "capsule": str(capsule) if capsule else None,
         "exit": proc.returncode,
-        "pid_observed": True,
+        "fresh_subprocess_pid": proc.pid,
+        "fresh_subprocess": True,
         "elapsed_seconds_operational_only": round(elapsed, 3),
-        "stdout_sha256": sha(proc.stdout),
-        "stderr_sha256": sha(proc.stderr),
-        "stderr_text": proc.stderr.decode("utf-8", "replace")[-4000:],
-        "stdout_tail": proc.stdout.decode("utf-8", "replace")[-2000:],
+        "stdout_sha256": sha(out),
+        "stderr_sha256": sha(err),
+        "stderr_text": err.decode("utf-8", "replace")[-4000:],
+        "stdout_tail": out.decode("utf-8", "replace")[-2000:],
     }
     if proc.returncode != 0:
         RESULTS["checks"].append(f"{name}: exit {proc.returncode}")
@@ -217,7 +219,12 @@ def parse_boundary(stderr: str) -> dict:
         m = re.search(rf"\b{key}=([^\s]+)", line)
         if m:
             value = m.group(1)
-            parsed[key] = value if key in ("buffer_sha256",) else int(value)
+            if value in ("true", "false"):
+                parsed[key] = value == "true"
+            elif key == "buffer_sha256":
+                parsed[key] = value
+            else:
+                parsed[key] = int(value)
     return parsed
 
 
@@ -465,8 +472,10 @@ def main() -> None:
         require(resumed_log != orig2_log, f"{name}: log did not change from original pass2")
         require(resumed_pdf != read(orig2 / "article.pdf"),
                 f"{name}: PDF did not change from original pass2")
-        require(resumed_aux != read(orig2 / "article.aux"),
-                f"{name}: aux did not change from original pass2")
+        # These suffix edits change text only; the auxiliary happens to be
+        # byte-identical to original pass 2 because no suffix label changes.
+        # The exact aux equality with clean edited pass 2 is still enforced.
+        aux_differs_original = resumed_aux != read(orig2 / "article.aux")
         require(count_bytes(resumed_log, "PREFIX-MARKER-ONCE") == 1,
                 f"{name}: prefix marker not exactly once")
         require(count_bytes(resumed_log, "REPLAYED-EVERYJOB") == 0,
@@ -504,7 +513,9 @@ def main() -> None:
             "aux_equal_clean": True,
             "log_differs_original_pass2": True,
             "pdf_differs_original_pass2": True,
-            "aux_differs_original_pass2": True,
+            "aux_differs_original_pass2": aux_differs_original,
+            "aux_note": ("suffix edit changes text only; aux bytes are unchanged "
+                         "from original pass 2 and exactly equal clean edited pass 2"),
             "counts": {
                 "PREFIX-MARKER-ONCE": count_bytes(resumed_log, "PREFIX-MARKER-ONCE"),
                 "REPLAYED-EVERYJOB": count_bytes(resumed_log, "REPLAYED-EVERYJOB"),
@@ -601,7 +612,20 @@ def main() -> None:
     shipouts = re.search(r"shipouts=(\d+)", diag_text or "")
     page_at = re.search(r"page=(\d+)", diag_text or "")
     vmode = re.search(r"vmode=(YES|NO)", diag_text or "")
-    first_ship = re.search(rb"\[(\d+)", marked_log)
+    first_ship = re.search(rb"(?m)^\[(\d+)", marked_log)
+    log_diff = list(
+        difflib.unified_diff(
+            unmarked_log.decode("utf-8", "replace").splitlines(keepends=True),
+            marked_log.decode("utf-8", "replace").splitlines(keepends=True),
+            fromfile="unmarked2/trims-example.log",
+            tofile="marked2/trims-example.log",
+            n=2,
+        )
+    )
+    write(RAW / "case-b-native-log-diff.txt",
+          "".join(log_diff).encode("utf-8", "replace"))
+    diff_lines = sum(1 for line in log_diff
+                     if line.startswith(("+", "-")) and not line.startswith(("+++", "---")))
     RESULTS["case_b"]["native_comparison"] = {
         "pdf_equal": True,
         "aux_equal": True,
@@ -610,13 +634,18 @@ def main() -> None:
         "unmarked_log_sha256": sha(unmarked_log),
         "marked_log_bytes": len(marked_log),
         "unmarked_log_bytes": len(unmarked_log),
+        "log_diff_raw": "case-b-native-log-diff.txt",
+        "log_diff_changed_lines": diff_lines,
         "diagnostic_line": diag_text,
         "shipouts_at_marker": int(shipouts.group(1)) if shipouts else None,
         "page_at_marker": int(page_at.group(1)) if page_at else None,
         "vmode_at_marker": vmode.group(1) if vmode else None,
         "first_shipped_page_from_log": int(first_ship.group(1)) if first_ship else None,
+        "first_shipout_after_marker": (int(shipouts.group(1)) == 0
+                                       if shipouts else None),
         "marked_pdf_pages": RESULTS["case_b"]["marked2"]["pdf_pages"],
-        "log_diff_label": "extra diagnostic line and shifted line numbers; PDF/aux byte-equal",
+        "log_diff_label": ("extra diagnostic line, shifted line numbers, and the "
+                           "overfull-paragraph line range; PDF/aux byte-equal"),
     }
     require((RESULTS["case_b"]["marked2"]["pdf_pages"] or 0) >= 1,
             "case B native PDF has no pages")
@@ -642,7 +671,15 @@ def main() -> None:
         "native_marked_pdf_pages": RESULTS["case_b"]["marked2"]["pdf_pages"],
         "marker_after_first_blindtext_before_first_newpage": True,
         "source_not_shortened_boundary_not_moved": True,
-        "pdf_runtime_first_page_already_shipped": True,
+        "pdf_runtime_first_page_already_shipped": (
+            RESULTS["case_b"]["native_comparison"]["shipouts_at_marker"] or 0) > 0,
+        "shipouts_at_marker": RESULTS["case_b"]["native_comparison"]["shipouts_at_marker"],
+        "vmode_at_marker": RESULTS["case_b"]["native_comparison"]["vmode_at_marker"],
+        "refusal_mechanism": (
+            "horizontal-mode mid-paragraph at the permitted marker: blindtext "
+            "returns without ending the paragraph, so no positive-vertical "
+            "returned-main boundary exists there; first shipout is later at "
+            "the first explicit newpage"),
     }
     copy_raw("case-b-capture", bcap, "trims-example")
     if run_bcap["exit"] == 20:
@@ -660,12 +697,20 @@ def main() -> None:
     RESULTS["case_b"]["capture"] = capture_entry
     RESULTS["case_b"]["first_shipout"] = {
         "page": RESULTS["case_b"]["native_comparison"]["first_shipped_page_from_log"],
-        "input_frame": "main trims-example.tex frame while blindtext executed",
-        "mode": "vertical/page-builder at marker (vmode=YES); shipout precedes marker",
+        "input_frame": ("main trims-example.tex frame; first shipout is triggered "
+                        "by the first explicit newpage after the marker"),
+        "mode": ("horizontal at the marker (vmode=NO, producer mode 102); the "
+                 "first shipout itself is the page builder in vertical mode"),
         "runtime": "retained exact-source helper process, ordinary untracked run",
         "shipouts_at_marker": RESULTS["case_b"]["native_comparison"]["shipouts_at_marker"],
         "page_at_marker": RESULTS["case_b"]["native_comparison"]["page_at_marker"],
-        "evidence": "log [1 marker precedes DIAG line; DIAG reports shipouts>=1",
+        "evidence": ("DIAG line reports shipouts=0/vmode=NO at the marker; the "
+                     "first log `[1` shipout marker and the overfull paragraph "
+                     "occur after the DIAG line, at the first newpage"),
+        "premise_note": ("the brief anticipated a possible page shipped during "
+                         "blindtext; this run did not ship before returning. The "
+                         "marker still has no eligible vertical boundary because "
+                         "the first paragraph is still open."),
     }
     RESULTS["outputs"] = {
         "case_a_resume_edit1": RESULTS["case_a"]["attempts"][0]["resumed"],
