@@ -2573,3 +2573,53 @@ red/green and one final native suite. Disk23GiB free; preserve original target,
 binaries, formats and evidence. Next boundary: push tested repair/evidence,
 then one NEW scoped HIGH recheck; no merge before GO. No performance/108/format
 build, no new support/waiver. Merged573/0/58 and schema33 unchanged.
+
+## V9 manager repair verified and pushed; one focused HIGH recheck running
+
+Actual UTC 2026-11-14T20:21:07Z, Saturday allowed. Held fc2b56bb repaired
+directly on completed feature checkout; source/test commit
+9585e9cb7fda397ddad62cea83c8bc677c5e4561. Pushed feature head
+503ffba2361050c56e300b9e61a57d1e0f52d518, origin SHA verified; clean tree.
+Later commits are docs/evidence only; engine tree identical to9585e9cb.
+Shared State-only validator now rejects actual objects, images/counters, image
+bytes and import cache at capture/restore. Serialized tables rejected BEFORE
+generic restore can reopen image files. Separate Vm-runtime checks retained;
+older profiles/ordinary path/schema33 unchanged. No V9 merge before GO.
+
+Red on held production plus new tests: unit fails object refusal; correctly
+framed unchanged-report reserved-object capsule resumes exit0/writes29883B PDF
+instead of refusal40. Green: one State unit plus34 loaded controls pass;
+eight added capsule cases and24 total V9 refusal checks. Final native suite
+574 passed/0 failed/60 ignored,24 sections (573/0/60 plus new unit). Actual
+original/resume and clean-edited/edited-resume complete log/PDF/aux bytes equal,
+original vs edited PDF/aux differ. Test now captures original, OS exits, writes
+real suffix edit, resumes identical capsule and asserts capsule unchanged.
+Retained original helper77676ac8 and genuine format a527f09a unchanged.
+New helper /var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+83856088B SHA57e06c76df8e0f8e652e276456e58d1aea1e108b9a1630bd2c1ababb4766a412.
+
+Report docs/trial/v9-restored-pdf-state-repair-2026-11-14/REPORT.md + summary.
+New33-entry and historical30-entry manifests verified from fresh git archive
+503ffba2. Ignored evidence paths were explicitly force-added before final
+archive verification. Old raw evidence untouched; metadata/ordering wording
+corrected, full capsule bytes explicitly required at runtime. Raw944-entry
+self-excluded manifest verified, /var/tmp/v9-state-repair-2026-11-14/
+raw-sha256.txt SHA cf3d2a5ebb94308ed90c0655766520ae5d434f2b81810ed0fb342f983d74cdd7.
+Non-UTF8 fixture filename preserved via byte-correct GNU checksum format.
+One own incremental=0 target; disk20GiB free. No retained cleanup/format build/
+108/performance run or support claim. Root remains573/0/58 until reviewed merge.
+
+One NEW scoped Sol HIGH recheck, original review completed and no duplicate:
+node:delegated-task:command%3Amcp%3Ad9c52044-2d13-4f98-8995-1be56ae33e30%3Adelegate-task%3Abd06443a-f30b-4f73-b444-b2362f8ddc0d
+Review exact503ffba2 vs heldfc2b56bb; actual State PDF validation before image
+restore/append/publication, image counters/cache coverage, correctly framed
+State negatives, actual post-capture edit ordering, old guards and metadata.
+Focused independent checks only, no full suite108/reference/format/timing
+campaign. Budget20–35min/cap45/setup5; HARD STOP Monday2026-11-16T00:55Z.
+Pause75b3d8e5 verified this turn enabled/bound managerc5ec5f34.../futureMonday.
+Capabilities refreshed once after prior quota error, Codex Sol HIGH available.
+Completion wakes: end turn, no running-task polling/waits/replacement/provider
+fallback. Next boundary consume recheck; if GO merge exact reviewed source with
+staged production identity check, preserve notes, push trial without redundant
+full-suite repetition. If HOLD, manager fixes small finding then one recheck.
+Corpus106 verified passes + two accepted limitations; font-six scope unchanged.
