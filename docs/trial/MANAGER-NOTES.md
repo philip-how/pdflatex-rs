@@ -1377,3 +1377,23 @@ scope semantics explicit. Budget15–25min/cap35; hardstopMonday00:55 inbrief.
 ActualUTC05:51:08/05:53:47 Saturday open; future pause enabled/bound verified.
 No activeDeepSeek engineer or other review. Await completion, no polling.
 Current merged production remains85b210d556/0/25/schema33; checkpoint unmerged.
+
+## Reviewed checkpoint foundation merged (current state)
+
+2026-11-14T05:58:26Z Saturday allowed. HIGH04fa73c0 COMPLETE GO exact12c0253:
+/var/tmp/review-r4-12c0253/REVIEW.md. R4 closed, ten focused tests and21
+independent fixture cases pass; previousR1–R3 conclusions retained. Manager
+recovered execsession97874 exit0, summed24sections566/0/25; full trace/reload
+passes. Log209c01d297fd689f088579f77c714141866f8200731370ed52933c36ee37fd76
+preserved in evidence-r4-2026-11-14 (manifest self-excluded). No repeat suite.
+
+Exact12c02537210397141681c3e0dd9230d98babea9d merged --no-ff as
+ff5dd8bc59afdd6c1e81b2900565fc4fdd7aff9f. Staged engine/scripts/bench/Cargo/
+vendor tree equals reviewed candidate exactly; merge clean, ownnotes preserved.
+CURRENT engine/source12c0253, full566/0/25, schema33 unchanged. Retained release
+6381f0 and genuinea527format are unchanged older artifacts, not rebuilt to
+claim this source. Capsule remains separateV2; private INITEX-only continuation.
+No publicCLI/ordinaryLaTeX/editreuse or speed claim; accepted rollback scope
+and exclusions in DESIGN remain. Corpus106verified+2acceptedlimitations and
+font6-only deferral unchanged. Next slice should demonstrate honest same-prefix
+suffix-edit reuse experimentally before general LaTeX/I/O widening.
