@@ -2295,3 +2295,30 @@ free, one ownincremental0target/jobs1/var/tmp, no cleanup. No otheractive
 engineer/review/polling. OnecoherentSolHIGH required afteractualdelta.
 Current573/0/53/schema33 until reviewedimplementation; no multipasssupport
 claim yet; existing106passes+2limitations/font6scope unchanged.
+
+## V8 genuine second-pass candidate complete; independent HIGH pending
+
+f1a4179d COMPLETE ownorigin/t3/loaded-aux-checkpoint-profile exact
+7b80e1bff35d1083fa6aeb6cc59df41b0c777656 GitHubverified. Testedsource
+50cf1211f470573af828e35707575deb3ba6f8f5; manager checkedemptycode taildiff
+and all10manifestentries. SeparateV8family; tracking-only one-readrawaux
+bytes/FileData/readmetadata/sequence and successfulopenoutevents, actual
+inputbaseline vs newoutputprefix, creatednewfalseonlyboundmainaux. Input
+phase rawreceiptsrecomputedfrombaseline; postopenownauxutilities deliberately
+refused. Oldprofilelayouts/format33/ordinarypath claimedunchanged. Candidate
+UNMERGED. Suppliednative573/0/56,loaded30/0,loaded_aux6/0. Genuinepass1aux66B
+readseq0->openseq1/new8Bprefix, fresh suffixresume logPDFaux exactsamepass1
+cleaneditedpass2. Utilitydatecontrol admitslogdifference frominitialmtime
+copydifference; reviewer asked tocontrolmtimes and distinguishevidencegap.
+
+One NEW coherentSolHIGH source+ownership review:
+node:delegated-task:command%3Amcp%3A2e659130-81c0-41c0-9bd1-094a0a04fdc9%3Adelegate-task%3A172a90ae-dccb-456d-85fa-58ecd2a9882b
+Exact7b80e1bf vs7c9fa2a0, actualread/open/rawreceiptphase/dedup/canonical
+identity/lifetime and outputcollision/Stateassociation/rollback/sameVMretry,
+oldprofile/ordinary behavior, genuine multipass exactoutputs andactualtests
+provenance. Focusedindependentonly/nofullsuite108/reference/timing/format.
+Budget40–55min/cap70/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T17:02:30Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. No
+activepaidengineer/duplicate review/polling; completionwakes. Currentmerged
+573/0/53/schema33; no newmultipass/generalpackage/API/performanceclaim.
