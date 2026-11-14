@@ -2804,3 +2804,30 @@ BEFORE launch; hard stop in brief. Completion wakes; end turn/no polling or
 duplicate/provider fallback. Next boundary consume GO/HOLD, fix small findings
 manager-side or merge exact reviewed tree only after GO. Current merged
 574/0/60/schema33 and106passes+two acceptedlimitations/font-six scope unchanged.
+
+## V10 review service failure; clarified same-model correctness review running
+
+Actual UTC2026-11-14T22:09:41Z Saturday allowed; notes read first. Initial
+review9e3b2c37 failed with automated possible-cybersecurity content flag, not a
+source GO/HOLD. Read failed thread: preliminary UTC/notes/source inspection
+occurred, no final findings/verdict. It was not an unstarted request, and no
+code acceptance can be inferred. task_cancel called on the replaced failed
+task, terminal status remained failed. No duplicate active review retained.
+Capabilities refreshed once after this orchestration error; same Codex
+gpt-6.1-sol/high remains available. No provider fallback.
+
+One NEW review request explicitly clarifies ordinary local TeX serialization/
+continuation correctness, unchanged exactc6f24c85/source1e7924e6, same full-delta
+scope and approval criteria, no reduced validators or source changes:
+node:delegated-task:command%3Amcp%3A4267b7e5-c3c0-4276-a5a1-497c90d6f54c%3Adelegate-task%3Aa632e6c4-3ef6-423a-a540-e4dab47f8904
+Actual restored-State/object/token/layout correctness, separate OS restart,
+valid PDF dictionaries/links, output-preserving refusals, append retry/lookup
+rollback, ordinary path and old-profile behavior, evidence limits all retained.
+Budget50–70min/cap85/setup5–10; hard stopMonday2026-11-16T00:55Z in brief;
+future pause verified earlier this session. Fresh own evidence, no retained
+writes/fullsuite108/reference/format/performance repetition. Completion wakes;
+end turn/no polling. If service blocks again, preserve UNMERGED pending review
+and report service constraint, no repeated automatic requests/provider switch.
+User informed of automated content classification, no claim of code defect.
+Current merged574/0/60/schema33, candidate576/0/62 supplied, corpus limits
+unchanged. Next boundary consume completed correctness review before merge.
