@@ -2448,3 +2448,22 @@ explicitlyaudited, no unsafe assumptions. SameHostroundtrip is diagnosis
 only, not independentrestart support; propose one concrete privateprofile
 slice onlyafterevidence. ActualUTC17:56:16Z Saturdayallowed; Monday00:55
 hardpause remainsenabled/bound/future, no otheractiveengineer/review.
+
+One DeepSeek docs-only two-part bounded probe from72f1bca6:
+node:delegated-task:command%3Amcp%3A2e659130-81c0-41c0-9bd1-094a0a04fdc9%3Adelegate-task%3A15d091c8-4a18-4256-9625-bc4713855168
+A: oneaux-changing label/ref suffixedit packagefixture freshpass2resume vs
+cleaneditedpass2 SAMEpass1aux, preserveactualPDFs separately/not overwrite.
+B: actualmemoir HMODE102/nest1/prefirstshipout main-file boundary ownership
+andFormatState->bincode->restore->SAMEVmHost continuation spike. Auditcurrent
+and savednest clang/delim_ptr/skips/paragraph/runtime ownership; preserveand
+reportrequiredskippedfields onlydiagnostically. No additionalpar/shortentext/
+packagechange tofitV8, no productionguardwidening or supportedcapsule.
+SameHostroundtripnotfreshrestart/editreuse. Concrete smallestprivateprofile
+contractonlyaftermeasuredproof; missingruntimeblockerhonest. No fullsuite108/
+reference/timing/formatbuild/sourceimplementation, no newcorpuscredit.
+Budget30–45min/cap55/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T17:57:59Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk26GiB
+free, retainedhelperforA/oneownincremental0target/jobs1/var/tmpforBifneeded,
+no cleanup. Nootheractiveengineer/review/polling; completionwakes. Current
+573/0/58/schema33 unchanged until future reviewedproductiondelta.
