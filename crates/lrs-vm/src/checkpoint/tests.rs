@@ -3,6 +3,7 @@
 //! test profile; the production CLI has no checkpoint path.
 
 use super::edit_aware;
+use super::loaded;
 use super::*;
 use crate::pdfstate::PdfState;
 use std::fs;
@@ -1764,4 +1765,677 @@ fn edit_aware_capture_rejects_unsupported_profile_inputs() {
     assert!(stderr(&capture).contains("TCX character translation"));
     assert!(!capsule.exists());
     assert_artifacts_absent(&dir, "spike");
+}
+
+// ---------------------------------------------------------------------------
+// Loaded-format, one-auxiliary-output profile (V4).
+// ---------------------------------------------------------------------------
+
+/// Minimal genuine article fixture.  The first paragraph is typeset before
+/// the capture marker; the label and reference are after the boundary.  The
+/// marker is the declared test site; the profile rejects a live token-list
+/// level at the boundary.
+pub(crate) const LATEX_LOADED_ARTICLE: &str = r#"\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount; \textbf{bold text} loads the bold face before capture.
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph writes a label\label{sec:first} and references \ref{sec:first}.
+
+\end{document}
+"#;
+
+fn loaded_source_with(suffix: &str) -> String {
+    let marker = "\n|\n";
+    let index = LATEX_LOADED_ARTICLE.find(marker).expect("marker") + marker.len();
+    format!(
+        "{}{suffix}\n{}",
+        &LATEX_LOADED_ARTICLE[..index],
+        &LATEX_LOADED_ARTICLE[index..]
+    )
+}
+
+fn loaded_source_pre_marker(prelude: &str) -> String {
+    let block = "\\catcode`\\|=13 \\let|=\\relax\n|\n";
+    LATEX_LOADED_ARTICLE.replacen(block, &format!("{prelude}\n"), 1)
+}
+
+fn loaded_helper(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Output {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_LOADED_ROLE", role)
+        .env("LRS_LOADED_SOURCE", source)
+        .env("LRS_LOADED_FORMAT", format)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_LOADED_CAPSULE", capsule);
+    }
+    command.output().expect("spawn loaded-format checkpoint helper")
+}
+
+/// Helper process body for the loaded-format profile.  It is a no-op when
+/// the role environment is absent.
+#[test]
+fn loaded_checkpoint_process_helper() {
+    let Ok(role) = std::env::var("LRS_LOADED_ROLE") else {
+        return;
+    };
+    let source = PathBuf::from(std::env::var("LRS_LOADED_SOURCE").expect("source env"));
+    let format = PathBuf::from(std::env::var("LRS_LOADED_FORMAT").expect("format env"));
+    let capsule = std::env::var("LRS_LOADED_CAPSULE").ok().map(PathBuf::from);
+
+    let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
+    vm.load_format(format.to_str().expect("utf-8 format path"))
+        .expect("load retained genuine schema-33 format");
+
+    match role.as_str() {
+        "run" => {
+            vm.run(source.to_str().expect("utf-8 source path"));
+            if vm.exit_failure() {
+                eprintln!(
+                    "loaded run failed: fatal={} history={} errors={}",
+                    vm.fatal, vm.history, vm.error_count
+                );
+                std::process::exit(30);
+            }
+        }
+        "capture" => {
+            let capsule = capsule.expect("capture capsule path");
+            // The marker is the active character `|`, bound to \relax just
+            // before the boundary.  Its CsId exists in the format's
+            // permanent active-character region, so it cannot collide with
+            // a stale or newly interned control sequence.
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            // The loaded format can leave a transient cur_cs pointing at the
+            // active-character slot; clear it so only a real marker read can
+            // match.
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_capture_loaded(trigger, source.clone(), capsule);
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("loaded capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "resume" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded capsule");
+            let capsule = match loaded::decode_loaded(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            match loaded::resume_loaded_and_finish(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "loaded resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-LOADED-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        other => panic!("unknown loaded checkpoint helper role {other}"),
+    }
+}
+
+fn retained_loaded_format() -> Option<PathBuf> {
+    std::env::var_os("LRS_CHECKPOINT_FORMAT")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let path = PathBuf::from(
+                "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            );
+            path.is_file().then_some(path)
+        })
+}
+
+fn rewrite_loaded_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded::LoadedCheckpointCapsule),
+) {
+    let bytes = fs::read(path).expect("read capsule");
+    let mut capsule = loaded::decode_loaded(&bytes).expect("decode capsule");
+    mutate(&mut capsule);
+    let encoded = loaded::encode_loaded(&capsule).expect("encode capsule");
+    fs::write(dest, encoded).expect("write capsule");
+}
+
+fn capture_loaded_case(
+    name: &str,
+    source_text: &str,
+    format: &Path,
+) -> (PathBuf, PathBuf, PathBuf, Output) {
+    let root = test_root(name);
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, source_text).expect("write article source");
+    let capture_dir = make_job_dir(&root, "capture");
+    fs::copy(&source, capture_dir.join("article.tex")).expect("copy fixture");
+    let capsule = capture_dir.join("loaded.cap");
+    let capture = loaded_helper("capture", &capture_dir, &source, format, Some(&capsule));
+    (root, source, capture_dir, capture)
+}
+
+/// Focused independent-process acceptance for the loaded-format profile.
+/// Requires the retained genuine schema-33 format; not run by the ordinary
+/// full suite.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_format_article_independent_process_resume() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-article-green");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_LOADED_ARTICLE).expect("write article fixture");
+
+    let baseline_dir = make_job_dir(&root, "baseline");
+    fs::copy(&source, baseline_dir.join("article.tex")).expect("copy baseline fixture");
+    let baseline = loaded_helper("run", &baseline_dir, &source, &format, None);
+    require_success(&baseline, "loaded uninterrupted baseline");
+    let baseline_log = read(&baseline_dir.join("article.log"));
+    let baseline_pdf = read(&baseline_dir.join("article.pdf"));
+    let baseline_aux = read(&baseline_dir.join("article.aux"));
+    assert!(!baseline_log.is_empty());
+    assert!(!baseline_pdf.is_empty());
+    assert!(!baseline_aux.is_empty());
+
+    // Capture in its own process, then exit at the boundary.  The capture
+    // process never finalises and never resumes in its own Vm/Host.
+    let capture_dir = make_job_dir(&root, "capture");
+    fs::copy(&source, capture_dir.join("article.tex")).expect("copy capture fixture");
+    let capsule_path = capture_dir.join("loaded.cap");
+    let capture = loaded_helper("capture", &capture_dir, &source, &format, Some(&capsule_path));
+    require_success(&capture, "loaded capture process");
+    assert!(capsule_path.exists(), "capture wrote no loaded capsule");
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    assert!(
+        captured_aux.starts_with(b"\\relax"),
+        "captured auxiliary prefix is not the LaTeX \\relax prefix: {:?}",
+        String::from_utf8_lossy(&captured_aux)
+    );
+    assert!(
+        baseline_log.starts_with(&captured_log),
+        "captured log is not a prefix of the uninterrupted log"
+    );
+    assert!(
+        baseline_aux.starts_with(&captured_aux),
+        "captured auxiliary is not a prefix of the final auxiliary"
+    );
+
+    // Fresh process, fresh Vm/Host, same genuine format loaded by path.  The
+    // resume path validates the loader's actual bytes, the complete source,
+    // the retained file history, all font dependencies, log/aux prefixes and
+    // the empty PDF runtime before opening any append handle.
+    let resume = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule_path));
+    require_success(&resume, "loaded fresh-process resume");
+    let final_log = read(&capture_dir.join("article.log"));
+    let final_pdf = read(&capture_dir.join("article.pdf"));
+    let final_aux = read(&capture_dir.join("article.aux"));
+    assert_eq!(
+        final_log,
+        baseline_log,
+        "resumed log differs from uninterrupted native: {}",
+        diff(&final_log, &baseline_log)
+    );
+    assert_eq!(
+        final_pdf,
+        baseline_pdf,
+        "resumed PDF differs from uninterrupted native: {}",
+        diff(&final_pdf, &baseline_pdf)
+    );
+    assert_eq!(
+        final_aux,
+        baseline_aux,
+        "resumed auxiliary differs from uninterrupted native: {}",
+        diff(&final_aux, &baseline_aux)
+    );
+    assert!(
+        baseline_aux.starts_with(&captured_aux),
+        "the captured auxiliary prefix was not preserved"
+    );
+
+    let mut results = String::new();
+    results.push_str("loaded-format LaTeX unchanged-source fresh-process checkpoint\n");
+    results.push_str("independent_processes=true\n");
+    results.push_str("same_vm_reuse=false\n");
+    results.push_str(&format!(
+        "format={} bytes={} sha256={}\n",
+        format.display(),
+        read(&format).len(),
+        hex(&sha256(&read(&format)))
+    ));
+    results.push_str(&format!(
+        "source={} bytes={} sha256={}\n",
+        source.display(),
+        read(&source).len(),
+        hex(&sha256(&read(&source)))
+    ));
+    let capsule_bytes = read(&capsule_path);
+    let captured_boundary = loaded::decode_loaded(&capsule_bytes)
+        .expect("decode captured loaded capsule")
+        .boundary;
+    results.push_str(&format!("boundary={captured_boundary}\n"));
+    results.push_str(&format!(
+        "captured_log bytes={} sha256={}\n",
+        captured_log.len(),
+        hex(&sha256(&captured_log))
+    ));
+    results.push_str(&format!(
+        "captured_aux_prefix bytes={} sha256={} hex={}\n",
+        captured_aux.len(),
+        hex(&sha256(&captured_aux)),
+        hex(&captured_aux)
+    ));
+    results.push_str(&format!(
+        "final_log bytes={} sha256={}\n",
+        final_log.len(),
+        hex(&sha256(&final_log))
+    ));
+    results.push_str(&format!(
+        "final_pdf bytes={} sha256={}\n",
+        final_pdf.len(),
+        hex(&sha256(&final_pdf))
+    ));
+    results.push_str(&format!(
+        "final_aux bytes={} sha256={}\n",
+        final_aux.len(),
+        hex(&sha256(&final_aux))
+    ));
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS.txt"), &results).expect("write loaded RESULTS.txt");
+    println!("{results}");
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_capsule_identity_corruption_and_format_binding_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let (root, source, capture_dir, capture) =
+        capture_loaded_case("loaded-corruption", LATEX_LOADED_ARTICLE, &format);
+    require_success(&capture, "loaded corruption capture");
+    let capsule = capture_dir.join("loaded.cap");
+    assert!(capsule.exists());
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+
+    // Frame magic: neither V2 nor V3 framing may decode a V4 capsule.
+    let mut bytes = read(&capsule);
+    bytes[0] ^= 0xff;
+    let bad_frame = root.join("bad-frame.cap");
+    fs::write(&bad_frame, &bytes).expect("write bad frame");
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_frame));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("invalid V4 loaded-format capsule framing"),
+        "{}",
+        stderr(&rejected)
+    );
+
+    // Payload integrity.
+    let mut bytes = read(&capsule);
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0x01;
+    let bad_payload = root.join("bad-payload.cap");
+    fs::write(&bad_payload, &bytes).expect("write bad payload");
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_payload));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("integrity check failed"),
+        "{}",
+        stderr(&rejected)
+    );
+
+    // Envelope version.
+    let bad_version = root.join("bad-version.cap");
+    rewrite_loaded_capsule(&capsule, &bad_version, |capsule| {
+        capsule.version = 3;
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_version));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("UnsupportedVersion"),
+        "{}",
+        stderr(&rejected)
+    );
+
+    // Format path/hash binding: a capsule cannot name a different format.
+    let bad_format = root.join("bad-format.cap");
+    rewrite_loaded_capsule(&capsule, &bad_format, |capsule| {
+        capsule.format.sha256[0] ^= 0xff;
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_format));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("FormatMismatch")
+            || stderr(&rejected).contains("format mismatch"),
+        "{}",
+        stderr(&rejected)
+    );
+
+    // The new capsule must not decode through the V2 decoder.
+    assert!(decode(&read(&capsule)).is_err());
+
+    assert!(!capture_dir.join("article.pdf").exists(), "unexpected PDF");
+    assert_eq!(read(&capture_dir.join("article.log")), captured_log);
+    assert_eq!(read(&capture_dir.join("article.aux")), captured_aux);
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let (root, source, capture_dir, capture) =
+        capture_loaded_case("loaded-negatives", LATEX_LOADED_ARTICLE, &format);
+    require_success(&capture, "loaded negatives capture");
+    let capsule = capture_dir.join("loaded.cap");
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+
+    let assert_preserved = |dir: &Path| {
+        assert!(!dir.join("article.pdf").exists(), "unexpected PDF");
+        assert_eq!(read(&dir.join("article.log")), captured_log);
+        assert_eq!(read(&dir.join("article.aux")), captured_aux);
+    };
+
+    // Changed source.
+    let changed_source = root.join("src").join("changed.tex");
+    fs::write(
+        &changed_source,
+        LATEX_LOADED_ARTICLE.replace("First paragraph", "Changed first paragraph"),
+    )
+    .expect("write changed source");
+    let rejected = loaded_helper("resume", &capture_dir, &changed_source, &format, Some(&capsule));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("SourceMismatch"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert_preserved(&capture_dir);
+
+    // Environment mismatch (SOURCE_DATE_EPOCH changed for the resume process).
+    let exe = std::env::current_exe().expect("current exe");
+    let rejected = Command::new(exe)
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(&capture_dir)
+        .env("LRS_LOADED_ROLE", "resume")
+        .env("LRS_LOADED_SOURCE", &source)
+        .env("LRS_LOADED_FORMAT", &format)
+        .env("LRS_LOADED_CAPSULE", &capsule)
+        .env("SOURCE_DATE_EPOCH", "1763000001")
+        .env("FORCE_SOURCE_DATE", "1")
+        .output()
+        .expect("spawn environment mismatch helper");
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("EnvironmentMismatch"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert_preserved(&capture_dir);
+
+    // Altered auxiliary prefix bytes.
+    fs::write(capture_dir.join("article.aux"), b"\\relax X\n").expect("alter aux");
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("AuxMismatch"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert!(capture_dir.join("article.aux").exists());
+    fs::write(capture_dir.join("article.aux"), &captured_aux).expect("restore aux");
+
+    // Dangling symlink at the captured auxiliary path.
+    fs::remove_file(capture_dir.join("article.aux")).expect("remove aux");
+    std::os::unix::fs::symlink("dangling-target", capture_dir.join("article.aux"))
+        .expect("dangling aux symlink");
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("AuxMismatch"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert!(
+        fs::symlink_metadata(capture_dir.join("article.aux"))
+            .expect("symlink still present")
+            .file_type()
+            .is_symlink()
+    );
+    fs::remove_file(capture_dir.join("article.aux")).expect("remove dangling symlink");
+    fs::write(capture_dir.join("article.aux"), &captured_aux).expect("restore aux");
+
+    // Altered stream id; the bound LaTeX \@mainaux register still says 1.
+    let bad_id = root.join("bad-id.cap");
+    rewrite_loaded_capsule(&capsule, &bad_id, |capsule| {
+        capsule.aux.id = 2;
+        capsule.aux.register_value = 2;
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_id));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("AuxMismatch") && stderr(&rejected).contains("register"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert_preserved(&capture_dir);
+
+    // Altered flushed position (no buffered tail contract).
+    let bad_position = root.join("bad-position.cap");
+    rewrite_loaded_capsule(&capsule, &bad_position, |capsule| {
+        capsule.aux.position -= 1;
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_position));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("AuxMismatch") && stderr(&rejected).contains("position"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert_preserved(&capture_dir);
+
+    // Altered auxiliary path (a different existing file).
+    let other = capture_dir.join("other.aux");
+    fs::write(&other, &captured_aux).expect("other aux");
+    let bad_path = root.join("bad-path.cap");
+    rewrite_loaded_capsule(&capsule, &bad_path, |capsule| {
+        capsule.aux.path = other.display().to_string();
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_path));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("AuxMismatch") && stderr(&rejected).contains("not article.aux"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert_eq!(read(&other), captured_aux);
+    assert_preserved(&capture_dir);
+
+    // Capture negatives: a missing auxiliary stream and a second open stream.
+    let closed_aux = loaded_source_pre_marker(
+        "\\makeatletter\\immediate\\closeout\\@mainaux\\makeatother\\catcode`\\|=13 \\let|=\\relax |",
+    );
+    let (_root, _source, _dir, capture) =
+        capture_loaded_case("loaded-no-aux-stream", &closed_aux, &format);
+    assert_eq!(capture.status.code(), Some(20));
+    assert!(
+        stderr(&capture).contains("output streams are open"),
+        "{}",
+        stderr(&capture)
+    );
+
+    let extra_stream = loaded_source_pre_marker(
+        "\\immediate\\openout2=\\jobname.extra\\catcode`\\|=13 \\let|=\\relax |",
+    );
+    let (_root, _source, _dir, capture) =
+        capture_loaded_case("loaded-extra-stream", &extra_stream, &format);
+    assert_eq!(capture.status.code(), Some(20));
+    assert!(
+        stderr(&capture).contains("output streams are open"),
+        "{}",
+        stderr(&capture)
+    );
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let cases: [(&str, &str, &str); 5] = [
+        (
+            "loaded-live-group",
+            "{\\catcode`\\|=13 \\let|=\\relax |}",
+            "eqtb save stack",
+        ),
+        (
+            "loaded-conditional",
+            "\\iftrue\\catcode`\\|=13 \\let|=\\relax |\\fi",
+            "conditional nesting",
+        ),
+        (
+            "loaded-pdf-object",
+            "\\pdfobj{<< /Type /Catalog >>}\\catcode`\\|=13 \\let|=\\relax |",
+            "PDF object runtime is not empty",
+        ),
+        (
+            "loaded-font-attr",
+            "\\font\\testfont=cmr10 \\pdffontattr\\testfont{/CHECK 1}\\catcode`\\|=13 \\let|=\\relax |",
+            "pdf_font_attr runtime store is not empty",
+        ),
+        (
+            "loaded-shipped-page",
+            "\\shipout\\vbox{}\\catcode`\\|=13 \\let|=\\relax |",
+            "pages already shipped",
+        ),
+    ];
+    for (name, prelude, expected) in cases {
+        let source_text = loaded_source_pre_marker(prelude);
+        let (root, _source, capture_dir, capture) =
+            capture_loaded_case(name, &source_text, &format);
+        let capsule = capture_dir.join("loaded.cap");
+        assert_eq!(
+            capture.status.code(),
+            Some(20),
+            "{name} boundary was accepted: {}",
+            stderr(&capture)
+        );
+        assert!(
+            stderr(&capture).contains(expected),
+            "{name} produced the wrong rejection: {}",
+            stderr(&capture)
+        );
+        assert!(!capsule.exists(), "{name} wrote a capsule on rejection");
+        assert!(
+            !capture_dir.join("article.pdf").exists(),
+            "{name} wrote a PDF on rejection"
+        );
+        let _ = root;
+    }
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let keep = b"UNRELATED-KEEP-FILE\n";
+    let suffix = r#"\makeatletter
+\immediate\write\@mainaux{ATTEMPT-AUX-LINE}
+\makeatother
+\immediate\openout2=\jobname.extra
+\immediate\write2{EXTRA-OWNED-FIRST}
+\immediate\closeout2
+\immediate\openout2=\jobname.extra
+\immediate\write2{EXTRA-OWNED-SECOND}
+\immediate\closeout2
+\openin1=late-unknown-lookup.tex \closein1"#;
+    let source_text = loaded_source_with(suffix);
+    let (root, source, capture_dir, capture) =
+        capture_loaded_case("loaded-late-rollback", &source_text, &format);
+    require_success(&capture, "loaded late-rollback capture");
+    let capsule = capture_dir.join("loaded.cap");
+    assert!(capsule.exists());
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    fs::write(capture_dir.join("keep.txt"), keep).expect("write unrelated keep file");
+
+    let resume = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
+    assert_eq!(resume.status.code(), Some(40), "late lookup accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("unrecorded continuation lookup") && text.contains("late-unknown-lookup.tex"),
+        "wrong late-lookup rejection: {text}"
+    );
+    assert!(!capture_dir.join("article.pdf").exists(), "partial PDF survived");
+    assert!(
+        !capture_dir.join("article.extra").exists(),
+        "attempt-created output survived rollback"
+    );
+    assert_eq!(
+        read(&capture_dir.join("article.aux")),
+        captured_aux,
+        "captured auxiliary prefix was not restored"
+    );
+    assert_eq!(
+        read(&capture_dir.join("article.log")),
+        captured_log,
+        "committed log prefix was not restored"
+    );
+    assert_eq!(
+        read(&capture_dir.join("keep.txt")),
+        keep,
+        "unrelated existing file changed"
+    );
+    let _ = root;
 }

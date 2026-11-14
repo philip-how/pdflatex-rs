@@ -366,6 +366,10 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// Provenance of the format actually read by the successful
+    /// `load_format` call in this process.  The checkpoint profile binds its
+    /// capsule to this identity instead of trusting a caller-supplied name.
+    pub(crate) loaded_format: Option<crate::checkpoint::LoadedFormatIdentity>,
     /// `-ini`: \dump is enabled (§1300).
     pub ini: bool,
     /// web2c's process-wide `shellenabledp`/`restrictedshell` policy.  Like
@@ -664,6 +668,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            loaded_format: None,
             ini: false,
             shell_escape: crate::shellescape::ShellEscapePolicy::default(),
             expr_had_error: false,
