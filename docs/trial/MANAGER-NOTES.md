@@ -65,7 +65,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T03:12:37Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T03:40:55Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -1102,7 +1102,7 @@ allocation hotpaths from currentrelease before choosing secondoptimization.
 Userarchitecturediagrams requested; visual describes currentsource and marks
 mid-document incrementalresume as PLANNED/unsupported, not shippedfeature.
 
-Active paid macro/token implementation (2026-11-14T03:13Z Saturday allowed):
+COMPLETED paid macro/token implementation (2026-11-14T03:14–03:40Z Saturday):
 node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3Ac27a9f02-34f0-411d-af71-00d4f5f73e69
 Base7901fa7/currentengine52144a2, release7f6cae264539df31bd216caf5f1e1e7605267baf71866805fd44595a8792aad8
 (genuine33a527format unchanged). Measure actual input/back_input/macro_call
@@ -1117,3 +1117,32 @@ flags/warmcache, replicatekeygain/regression. No concurrentbench/buildagents.
 jobs1/newtarget; preserve allretainedtargets. OneSolHIGH onlyafteractualdelta.
 Monday00:55 pause verified enabled/bound/future03:12:37 BEFORElaunch,hardstop
 inbrief. No polls/manualwake; completionwakes. Userquestions do NOT stopwork.
+
+## Inline back_input candidate complete; HIGH review ACTIVE
+
+Candidate7370721b876f4f05e637e235286f854244378095, code/tested85b210d5eb333924d910dcc5189afdbf3f2f9710,
+origin/t3/measure-macro-token-allocation SHA verified; docs-only later5086c23/
+7370721. Parentverified2168rawhashes, manifestd9f59ad9def46f6cb4516df89d453a6010dd190737f2493f096801da129c7baf.
+Raw /home/philip/.cache/latex-rs-perf-macro-2026-11-14/, reportlocal
+docs/trial/performance-macro-back-input-2026-11-14/REPORT.md.
+InputState new Option<Token> inlinebackups, unused inheritedRc retained;
+get_next uses token_list_len/get and copiedtoken. Align/page/error/expand
+consumers and noexpand/file/list replacements adapted. FormatInputState
+capture materializes equivalentone-tokenlist, restore/scrubNone, schema33
+unchanged claimed (requires HIGH onallconsumers/snapshot/tokenidentity).
+Full556/0/25 at85b210d incl80.4sreloadtraces,2newfocusedstate tests.
+Counters back_input allocs:csname6M/10.43M57.5%,ifx4M/5.43M73.7%,144932.38M/11.96M19.9%.
+Paired current7frelease vscandidate6381f0ccf08ae070d9146f3005e737226867278bf334a7a4b4b12e9542ebed95
+(4114416B) macro .897csname/.872ifx,14493 .963; keyratiosrepeated~3runs.
+Startup/long noiselevel, no universalno-regression/absoluteoldruncomparison.
+All5PDFs byteequalbaseline/retained, strictoracle55/55+real10/27,fontsCMap
+auxkeyunions/status pass supplied. Format a527 unchanged. NOTmergedtrial.
+
+One NEW focused SolHIGH review c0f4b31a (firstthisdelta),25–35min/cap40:
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3Ac0f4b31a-4b59-4000-b364-a30bcfdd6fa3
+Exact7370721vs7901fa7; ALLInputState/list/start/loc/limit consumers, macro
+noexpand/outer/protected/align/output/EOF/errorprinting/scantokens and
+structuralcapture/realformat semantics. Independentfocusedvalid+error
+oracles, suppliedsuite/stats inspect no fullrepeat; readonlyclean.
+HARDSTOPMonday00:55 inbrief; completionwakes/no polling. No activepaid
+DeepSeekengineer; awaitGO for source merge, no duplicatedreview.
