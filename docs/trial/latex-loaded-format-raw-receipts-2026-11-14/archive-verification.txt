@@ -1,0 +1,8 @@
+commit: e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109
+tested_source: e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109
+tree: d1c6ccf67a73277bfc5ca9403c6fc03bcf3e7b95
+fresh_git_archive_sha256_run1: 2bacc74861eac9bd0a13ea0885b18deff7cad2a9bd019285f7ff69e1ded7fcb0
+fresh_git_archive_sha256_run2: 2bacc74861eac9bd0a13ea0885b18deff7cad2a9bd019285f7ff69e1ded7fcb0
+fresh_archives_equal: yes
+archive_extracted_files: 3163
+archive_byte_compare: 3163 tree entries, 0 symlinks, 0 mismatches

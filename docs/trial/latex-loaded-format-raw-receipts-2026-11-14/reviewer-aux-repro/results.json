@@ -1,0 +1,10 @@
+{
+  "missing-redirect-aux": {
+    "capture": 20,
+    "stderr": "checkpoint-test: boundary rejected: unsupported checkpoint boundary: raw-file: pre-capture pdfmdfivesum file observation for \"alias.dat\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state\n"
+  },
+  "existing-redirect-aux": {
+    "capture": 20,
+    "stderr": "checkpoint-test: boundary rejected: unsupported checkpoint boundary: raw-file: pre-capture pdfmdfivesum file observation for \"alias.dat\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state\n"
+  }
+}
