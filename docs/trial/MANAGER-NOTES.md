@@ -14,15 +14,32 @@ one accepted verification limitation**. Strict outcomes remain14505FAIL and
 compile/all292passaux match. Existing font6 deferral unchanged. NO blanket
 waiver for other bugs/limits/regressions, no gate/harness/source changes.
 Stop further allocator/glue-identity/physical-memory reproduction work for
-14505; completed research retained. No active paid child or review, therefore
-no cancellation needed. Do not launch another observer/replay/design loop.
+14505; completed research retained. Those tasks are complete; do not launch
+another observer/replay/design loop. Current active speed task is below.
 Trial may proceed beyond this checkpoint with explicit limitations; next
 independent work is PLAN speed/checkpoint readiness, grounded in current
 reviewed engine554/0/25 and schema33, without repeating full108.
 
 ## Pricing boundary and active work
 
-UTC checked 2026-11-14T01:48:23Z, Saturday paid window OPEN. One-time pause
+User explicitly said keep going; speed baseline launched 2026-11-14T01:55Z:
+node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3A52837048-866a-4bf4-a6fc-c6d337ff8033
+One paid DeepSeek test engineer, no other agents/reviews. Current release
+performance baseline only, base431f458/runtime40c362d; one optimized -j1
+build isolated from all retained targets, genuine33 a527f09a format reused.
+Six fixed historical fixtures with current engines, alternating paired fresh
+processes, medians/MAD/CPU/RSS; correctness outside timed samples. Up to two
+real cases if practical, explicitly converged-aux one-pass measurements.
+Warm filesystem cache, matched flags/no-shell-escape, CPU affinity/load records;
+no host tuning. At most one separate post-timing profile if practical; read-only
+checkpoint API inventory, no incremental support assumed from format loading.
+No optimization/source/format/harness/guard changes yet, no broad corpus or
+suite repetition. 35–50min budget, cap60, five-minute setup checkpoint. Disk
+about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
+Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
+2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
+
+UTC checked 2026-11-14T01:56:11Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
