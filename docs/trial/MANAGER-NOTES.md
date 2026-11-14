@@ -1533,3 +1533,25 @@ Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No activepaid
 DeepSeekengineer, no otherreview. Completionwakes; no polling/duplicates.
 Currenttrial stillproduction12c0253/full566historical+reviewedtestproof7b75001,
 schema33; no inferredfull571currentmain claim beforeV3merge.
+
+## V3 internal edit-aware profile independently GO and merged
+
+HIGH2feb7c07 COMPLETE GO exactfb93877; /var/tmp/review-prod-fb93877/REVIEW.md.
+Independent15focused/0fail plus extra process controls: genuine two-capture
+rawprefix association, bufferlookahead/endlinechar, actual changedTFM, late
+lookup/pre-existingoutput rollback all pass; V2 fullsource unchanged. All96
+tracked evidence/hashfiles verified; supplied24sections571/0/25 checked.
+Exactfb93877f2f1347ae03a5825670324a2b965283b1 merged --no-ff as
+f26f73f0042ac2b80c867d9b2cedbe31b5a48ab6. Stagedengine/scripts/bench/Cargo/
+vendor tree equals reviewedcandidate exactly; clean merge, ownnotes preserved.
+CURRENT compiled source00d5b74/full571/0/25/schema33. SeparateV2ordinary
+fullsource andV3rawprefixedit profiles; bothcrateprivate, no CLI/editor/public
+feature. ActualLaTeX documents still rejected by INITEX/groups/streams/runtime
+constraints. No new benchmark/releaseartifactbuild/formatbuild/full108rerun.
+Retained6381f0release/a527format unchangedolderartifacts; a147format load was
+the explicit genuine33 proof supplied for this delta. Current testcase binary
+is /var/tmp/edit-aware-prod-target/debug/deps/lrs_vm-a7deaa6d1f4f3644,
+SHA710b38bdf248edb09c9bf3976e776ea99873893f491c1b6b4f7b7fbfa546f00c.
+Next meaningful gap is genuine loaded-format LaTeX paragraph boundary: actual
+savegroups/openaux/dependencies/runtime coverage before firstshipout, not a
+claim current INITEX profile already supports it.

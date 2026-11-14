@@ -273,3 +273,13 @@ re-verified after the final docs-only push; no PR was created.
 No self-GO. This is the actual coherent production delta for one batched
 focused Sol HIGH review; merge and any broader acceptance remain manager
 decisions.
+
+## Independent review and integration
+
+Batched HIGH **GO** exactfb93877f2f1347ae03a5825670324a2b965283b1:
+/var/tmp/review-prod-fb93877/REVIEW.md. Independent focused15/0 and extra
+local process controls passed. All96 evidence files/hash lists checked;
+supplied571/0/25 accounting verified. Reviewed engine/scripts/bench/Cargo/
+vendor tree merged unchanged asf26f73f. This approval remains restricted to
+compiled crate-private INITEX edit-prefix support and its documented rollback
+scope, not general LaTeX, editor integration or performance.
