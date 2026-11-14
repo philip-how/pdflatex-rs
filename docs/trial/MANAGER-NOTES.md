@@ -1639,3 +1639,36 @@ Focusedindependentcontrols, inspect618workspaceaccounting not repeatfullsuite/
 ActualUTC08:13:50Z Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch.
 No otherengineer/review; completionwakes/no polls. Currentmergedsource00d5b74/
 full571/0/25/schema33; no618mainclaim beforeactualreview+merge.
+
+## V4 HIGH HOLD: coherent provenance/append repair active
+
+HIGHcdcca175 COMPLETE HOLD exact5a37fca; /var/tmp/review-loaded-5a37fca7/REVIEW.md.
+F1 P1 aux.path validated but aux.name append canfollowretargetedparentalias
+andwriteunrelatedexistingfile (unchangedcapsule realrepro). F2 P1 currentdisk
+packagehash cancertifydifferentbytesfromthoseactuallyexecuted beforecapture.
+F3 P2 savedFileData/buffer notassociated withvalidateddisk/history; reframed
+storedtext changesrenderdespiteunchangedsourceidentity. F4 P2 normalformatload
+newUTF8canonicalpathrestriction regression. F5 P2 secondappendacquisitionfailure
+returnsafterVmstate/log/TLSguardpublication, callerthread/VM leftdirty.
+Independentloaded5/5 andV2V3 16/16 passed; nativefull572/0/30 supplied,
+legacy46 => workspace618/0/30. V4sourceUNMERGED, no supportapproval.
+
+Manager SMALLF4 repair exact7f44a7e13dd1d24250cae4bbd7f761471ab01cf5 on
+origin/t3/loaded-format-aux-checkpoint pushed. Ordinaryloadsuccess independent
+ofcanonicalUTF8representation; optionalprovenanceNone onunsupportedpath,
+checkpointprofilemustrefuseit, no lossyidentity. NewignoredUnix genuineschema33
+bytepathname+ASCIIlink ordinaryload/run regression passed1/0. Initialtest
+expectedarticle.pdf though helperwrites spike.tex; correctedspike.pdf assertion,
+rerunpasses. No fullsuiteafterF4. REVIEW-REPAIRS.md separatefromoldmanifest.
+
+One paidDeepSeek coherentF1/F2/F3/F5 implementation (not smallfixdelegate):
+node:delegated-task:command%3Amcp%3Aab342a50-81e3-45f8-ae97-f8d39bebd2e8%3Adelegate-task%3A4b22f5d9-5c96-4ca8-ac4a-b45186da68d1
+Explicitdependentmerge7f44a7e into preparedtrialcheckout. Actualbytesread/path/
+translationprovenance, FileData/restoredcurrentbufferassociation, validatedaux
+canonicalappendtarget andspellingbinding, acquirehandlesbeforestate/guardpublish
+plusinprocessfailure/retry tests. PreserveF4/oldV2V3/schema33/tinyV4scope.
+Freshoriginalreviewrepros/specificrefusals andonefinalnativefullsuiteactual;
+no full108/formatbuild/reference/benchmark. Budget40–55min/cap70,5minsetup,
+HARDSTOPMonday2026-11-16T00:55Z inbrief. ActualUTC08:25:15Z Saturdayallowed,
+pauseenabled/bound/futurereverifiedbeforelaunch. No otherengineer/review;
+completionwakes/no polling. Currentmerged00d5b74/full571/0/25 unchanged.
