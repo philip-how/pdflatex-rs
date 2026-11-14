@@ -593,7 +593,7 @@ fn canonical_target_bytes(path: &Path) -> Vec<u8> {
 /// current canonical byte identity.  This is used only to check that an
 /// original owned-aux spelling still denotes the same captured output; it is
 /// never used to *infer* original ownership.
-fn current_request_target(request: &str) -> Option<Vec<u8>> {
+pub(super) fn current_request_target(request: &str) -> Option<Vec<u8>> {
     crate::pdfutil::find_input(request).map(|path| canonical_target_bytes(&path))
 }
 

@@ -1059,10 +1059,15 @@ impl Vm {
         if self.loaded_checkpoint_tracking == LoadedCheckpointTracking::Disabled {
             return;
         }
-        if self.raw_file_observations.contains(&observation) {
+        let phase = self.raw_observation_phase(&observation);
+        // Equal bytes/results do not make observations from opposite sides of
+        // openout the same event. Keep receipt and phase identity together.
+        if self.raw_file_observations.iter()
+            .zip(&self.raw_file_observation_phases)
+            .any(|(saved, saved_phase)| saved == &observation && saved_phase == &phase)
+        {
             return;
         }
-        let phase = self.raw_observation_phase(&observation);
         if self.raw_file_observations.len() < 1024 {
             self.raw_file_observations.push(observation);
             self.raw_file_observation_phases.push(phase);

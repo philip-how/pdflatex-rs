@@ -20,7 +20,7 @@
 
 use super::loaded::{
     capture_loaded_runtime_with_aux, check_fresh_loaded_vm,
-    check_fresh_prepared_resume_vm, external_receipt_failure, lines_sha256,
+    check_fresh_prepared_resume_vm, current_request_target, external_receipt_failure, lines_sha256,
     loaded_output_context,
     open_loaded_aux_append, raw_file_role_failure, reproduce_raw_observation,
     restore_loaded_state, rollback_loaded_resume, validate_aux, AuxInputBaseline,
@@ -42,13 +42,15 @@ pub(crate) const LOADED_AUX_CAPSULE_VERSION: u32 = 8;
 pub(crate) const LOADED_AUX_PROFILE_NAME: &str =
     "loaded-format-stable-vmode-latex-article-mainaux-input-baseline";
 pub(crate) const LOADED_AUX_PROFILE_VERSION: u32 = 1;
-/// r1 covers the separate read-time auxiliary input baseline layered on the
+/// r2 requires phase-preserving receipt deduplication and original-request
+/// revalidation; older r1 captures cannot certify the stronger producer rule.
+/// The separate read-time auxiliary input baseline is layered on the
 /// reviewed V7 exact-format, raw-prefix edit, dependency, environment and
 /// one-main-auxiliary output contracts.
 pub(crate) const LOADED_AUX_ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v8-loaded-format-mainaux-input-baseline-r1"
+    "/schema-33/checkpoint-v8-loaded-format-mainaux-input-baseline-r2"
 );
 
 const LOADED_AUX_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR8";
@@ -601,6 +603,16 @@ fn validate_resume_receipts(
                         observation.request,
                         Path::new(&crate::observation_path(role_target)).display(),
                         Path::new(&baseline.path).display()
+                    ));
+                    continue;
+                }
+                // Historical bytes certify the result, but the original request
+                // must still name this owned aux, never an unrelated file.
+                if current_request_target(&observation.request).as_ref() != Some(role_target) {
+                    failures.push(format!(
+                        "{} observation for {:?}: request now resolves elsewhere or is missing; \
+                         the owned-aux exemption cannot be transferred to a new external file",
+                        observation.utility.as_str(), observation.request
                     ));
                     continue;
                 }

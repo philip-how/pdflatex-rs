@@ -7051,9 +7051,15 @@ fn loaded_aux_preopen_utilities_validate_and_postopen_refuses() {
     );
     let pass1_aux = read(&pass1_dir.join("article.aux"));
 
+    let input_modified = fs::metadata(pass1_dir.join("article.aux")).unwrap().modified().unwrap();
+    let preserve_input_mtime = |path: &Path| {
+        fs::File::options().write(true).open(path).unwrap()
+            .set_times(fs::FileTimes::new().set_modified(input_modified)).unwrap();
+    };
     let dir = make_job_dir(&root, "capture");
     fs::copy(&pass1_dir.join("article.aux"), dir.join("article.aux"))
         .expect("seed utility pass1 aux");
+    preserve_input_mtime(&dir.join("article.aux"));
     let capsule_path = dir.join("loaded-aux.cap");
     let capture = loaded_aux_helper(
         "capture-aux-loaded", &dir, &source, &format, Some(&capsule_path),
@@ -7104,6 +7110,7 @@ fn loaded_aux_preopen_utilities_validate_and_postopen_refuses() {
     let clean_dir = make_job_dir(&root, "clean-edited");
     fs::copy(&pass1_dir.join("article.aux"), clean_dir.join("article.aux"))
         .expect("seed clean utility aux");
+    preserve_input_mtime(&clean_dir.join("article.aux"));
     require_success(
         &loaded_aux_helper("run", &clean_dir, &source, &format, None),
         "clean utility edited pass2",
@@ -7115,25 +7122,7 @@ fn loaded_aux_preopen_utilities_validate_and_postopen_refuses() {
         "resume-aux-loaded-fresh", &dir, &source, &format, Some(&capsule_path),
     );
     require_success(&resume, "pre-open utility resume");
-    // The two copies of the pass-1 aux have different mtimes, so the
-    // explicitly requested PRE-DATE text legitimately differs; every other
-    // log byte and the PDF/aux are exact.
-    let normalize_pre_date = |bytes: &[u8]| -> String {
-        let text = String::from_utf8_lossy(bytes);
-        let mut out = String::new();
-        for line in text.split_inclusive('\n') {
-            if line.starts_with("PRE-DATE: ") {
-                out.push_str("PRE-DATE: <copy-mtime>\n");
-            } else {
-                out.push_str(line);
-            }
-        }
-        out
-    };
-    assert_eq!(
-        normalize_pre_date(&read(&dir.join("article.log"))),
-        normalize_pre_date(&clean_log)
-    );
+    assert_eq!(read(&dir.join("article.log")), clean_log);
     assert_eq!(read(&dir.join("article.pdf")), clean_pdf);
     assert_eq!(read(&dir.join("article.aux")), clean_aux);
     eprintln!("V8-UTILITIES-OK: filesize/md5/dump/date input baseline validated");
@@ -7160,4 +7149,95 @@ fn loaded_aux_preopen_utilities_validate_and_postopen_refuses() {
     );
     assert!(!post_capsule.exists());
     eprintln!("V8-POST-OPEN-REFUSED: {}", stderr(&rejected).replace('\n', " | "));
+}
+
+
+/// Equal results cannot erase the distinction between input and output phases.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_receipt_review_cross_phase() {
+    let Some(format) = retained_loaded_format() else { return; };
+    let root = test_root("loaded-aux-review-phase");
+    let source = root.join("article.tex");
+    let original = loaded_aux_original_source();
+    fs::write(&source, &original).unwrap();
+    let pass1 = make_job_dir(&root, "pass1");
+    require_success(&loaded_aux_helper("run", &pass1, &source, &format, None), "phase native pass1");
+    for (label, offset, flush) in [("empty", 999, false), ("nonempty", 0, true)] {
+        let pre = format!("\\typeout{{REVIEW-PRE: \\pdffiledump offset {offset} length 1 {{\\jobname.aux}}}}\n");
+        let mut post = String::new();
+        if flush {
+            post.push_str(&format!("\\makeatletter\\immediate\\write\\@mainaux{{\\@percentchar {}}}\\makeatother\n", "A".repeat(9000)));
+        }
+        post.push_str(&format!("\\typeout{{REVIEW-POST: \\pdffiledump offset {offset} length 1 {{\\jobname.aux}}}}\n"));
+        let text = original.replacen(r"\begin{document}", &format!("{pre}\\begin{{document}}\n{post}"), 1);
+        fs::write(&source, text).unwrap();
+        let dir = make_job_dir(&root, label);
+        fs::copy(pass1.join("article.aux"), dir.join("article.aux")).unwrap();
+        let capsule = dir.join("review.cap");
+        let rejected = loaded_aux_helper("capture-aux-loaded", &dir, &source, &format, Some(&capsule));
+        assert_eq!(rejected.status.code(), Some(20), "{label}: {}", stderr(&rejected));
+        assert!(stderr(&rejected).contains("durable output prefix cannot certify"), "{}", stderr(&rejected));
+        assert!(!capsule.exists());
+        assert!(!dir.join("article.pdf").exists());
+        eprintln!("REVIEW-CROSS-PHASE-REFUSED: {label}");
+    }
+}
+
+/// Original request spelling remains bound to the owned aux on restart.
+#[cfg(unix)]
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_receipt_review_alias() {
+    use std::os::unix::fs::symlink;
+    let Some(format) = retained_loaded_format() else { return; };
+    let root = test_root("loaded-aux-review-alias");
+    let source = root.join("article.tex");
+    let original = loaded_aux_original_source();
+    fs::write(&source, &original).unwrap();
+    let pass1 = make_job_dir(&root, "pass1");
+    require_success(&loaded_aux_helper("run", &pass1, &source, &format, None), "alias native pass1");
+    let text = original.replacen(r"\begin{document}", "\\typeout{REVIEW-ALIAS: \\pdfmdfivesum file {alias.dat}}\n\\begin{document}", 1);
+    fs::write(&source, &text).unwrap();
+    let mut cases = Vec::new();
+    for label in ["unchanged", "retarget", "missing"] {
+        let dir = make_job_dir(&root, label);
+        fs::copy(pass1.join("article.aux"), dir.join("article.aux")).unwrap();
+        symlink("article.aux", dir.join("alias.dat")).unwrap();
+        let capsule = dir.join("review.cap");
+        require_success(&loaded_aux_helper("capture-aux-loaded", &dir, &source, &format, Some(&capsule)), "alias capture");
+        let log = read(&dir.join("article.log"));
+        let aux = read(&dir.join("article.aux"));
+        cases.push((label, dir, capsule, log, aux));
+    }
+    fs::write(&source, edit_loaded_aux_text(&text)).unwrap();
+    let clean = make_job_dir(&root, "clean-edited");
+    fs::copy(pass1.join("article.aux"), clean.join("article.aux")).unwrap();
+    symlink("article.aux", clean.join("alias.dat")).unwrap();
+    require_success(&loaded_aux_helper("run", &clean, &source, &format, None), "alias clean edited pass2");
+    for (label, dir, capsule, log, aux) in cases {
+        if label == "unchanged" {
+            let old_engine = dir.join("old-r1.cap");
+            rewrite_loaded_aux_capsule(&capsule, &old_engine, |saved| {
+                saved.engine = saved.engine.replace("baseline-r2", "baseline-r1");
+            });
+            assert_loaded_aux_failure(&dir, &source, &format, &old_engine,
+                "IncompatibleEngine", &log, &aux);
+            require_success(&loaded_aux_helper("resume-aux-loaded-fresh", &dir, &source, &format, Some(&capsule)), "unchanged alias resume");
+            for suffix in ["log", "pdf", "aux"] {
+                assert_eq!(read(&dir.join(format!("article.{suffix}"))), read(&clean.join(format!("article.{suffix}"))));
+            }
+        } else {
+            fs::remove_file(dir.join("alias.dat")).unwrap();
+            let external = b"REVIEW UNRELATED EXTERNAL BYTES\n";
+            if label == "retarget" {
+                fs::write(dir.join("external.dat"), external).unwrap();
+                symlink("external.dat", dir.join("alias.dat")).unwrap();
+            }
+            assert_loaded_aux_failure(&dir, &source, &format, &capsule,
+                "request now resolves elsewhere or is missing", &log, &aux);
+            if label == "retarget" { assert_eq!(read(&dir.join("external.dat")), external); }
+        }
+        eprintln!("REVIEW-ALIAS-OK: {label}");
+    }
 }
