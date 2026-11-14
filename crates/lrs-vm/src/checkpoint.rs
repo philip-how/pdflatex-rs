@@ -1813,4 +1813,7 @@ pub(crate) mod test_hook {
 }
 
 #[cfg(test)]
+mod edit_reuse;
+
+#[cfg(test)]
 mod tests;

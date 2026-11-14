@@ -1,0 +1,16 @@
+65d2f0eae65e52003e28fa6053d15ce9e29ca21ff096fe917df67f561a2a10d5  ./edit-suffix-reuse/baseline-edited/spike.aux
+adf3258f1a2835537aee941152af056abfbd65fedb8f8d65421f5bec452330dd  ./edit-suffix-reuse/baseline-edited/spike.log
+97ec9b6d278ad7b71a9703dcf5ca4fc5033c872db326297354f9748e70ec3127  ./edit-suffix-reuse/baseline-edited/spike.pdf
+b4bc37c008f0d4690ffcb44c6c01207b216effb3f6d71ff69c493d307780922e  ./edit-suffix-reuse/baseline-original/spike.aux
+d3301a5c13e19fa301fc435a1ebbaa7d4eadcab097f3e506529c0b1c47f10b23  ./edit-suffix-reuse/baseline-original/spike.log
+e00c1c92a7e09882cb307ec48a00a3a169acf34cfbf979af892efc3104a5d08d  ./edit-suffix-reuse/baseline-original/spike.pdf
+0d92547869307e9875dd84cebffa2130465f6a2054246545709406d8cfbf7fb6  ./edit-suffix-reuse/capture/bad-cursor.cap
+6feba83a2b16ae659dbb75e108e4bd2864a322ab1332cd1bdf762e5827e6346a  ./edit-suffix-reuse/capture/bad-dependency.cap
+4257b6adf9ec2e636aa9e2e33f36878acc3183655b8263c978c5f3583138000d  ./edit-suffix-reuse/capture/checkpoint.cap
+65d2f0eae65e52003e28fa6053d15ce9e29ca21ff096fe917df67f561a2a10d5  ./edit-suffix-reuse/capture/spike.aux
+adf3258f1a2835537aee941152af056abfbd65fedb8f8d65421f5bec452330dd  ./edit-suffix-reuse/capture/spike.log
+97ec9b6d278ad7b71a9703dcf5ca4fc5033c872db326297354f9748e70ec3127  ./edit-suffix-reuse/capture/spike.pdf
+8b5de5dfc2a0a4e4a85b261163d4a086d861ae4042b0a8ca8d19872756abbea4  ./edit-suffix-reuse/original.tex
+16457f257cadde14a9a5a3ab20761dd87fc0482b0a1ea1bc0c142a5826260e79  ./edit-suffix-reuse/src/spike-other.tex
+16457f257cadde14a9a5a3ab20761dd87fc0482b0a1ea1bc0c142a5826260e79  ./edit-suffix-reuse/src/spike.tex
+7b57f86d73a6c02939e8e5f837bcbe8d0e53496b7452ea2b24825d183b911fba  ./results.log
