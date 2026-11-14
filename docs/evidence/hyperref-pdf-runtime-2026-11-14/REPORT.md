@@ -127,7 +127,7 @@ runtime_subset = ACCEPT doc=true slots=3 active=(2,[1]) catalog=Some(0)
 ```
 
 The marker copy compiled natively to a 1-page / 16,820 B PDF, 32 B aux and
-2,495 B log; it is a retained diagnostic fixture, not a new support claim.
+2,493 B log; it is a retained diagnostic fixture, not a new support claim.
 
 ## 3. Serialized State + live PDF runtime roundtrip
 
@@ -148,7 +148,7 @@ same `Vm`; this is **not** an independent-process or fresh-Vm resume.
 
 | run | log | PDF | aux |
 |---|---|---|---|
-| uninterrupted native | 2,495 B `576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32` | 16,820 B `f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b` | 32 B `fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9` |
+| uninterrupted native | 2,493 B `576ffb2b72d8e2ac720fb9609d514f0361dcab141b5b25ad18b9ead54e3b3c32` | 16,820 B `f6853f0b885b89b3f50287089fd7f42d4f6a3ee5c448243b52a82a8624e9a08b` | 32 B `fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9` |
 | full roundtrip (`apply_runtime=true`) | identical | identical | identical |
 | State-only (`apply_runtime=false`) | **differs** `381c2023...` (only `Output written ... 16820` → `16797`) | **differs** `6c6c70f8...` | identical |
 
@@ -157,7 +157,7 @@ The State-only restored values are measured in `raw/generic/state-only.stderr.tx
 last_link=0 image_config=None`.  Its PDF is not just a byte difference:
 
 - native: `/Size 16`, `/Root 13`; one `/ObjStm` with `N=9`, first member is the
-  31-byte action body; catalog contains `/PageMode/UseNone` and
+  56-byte raw action body; catalog contains `/PageMode/UseNone` and
   `/OpenAction 1 0 R`; the link annotation is object 3.
 - State-only: `/Size 18`, `/Root 15`; `/ObjStm` has `N=8`; the action body is
   gone, the catalog contains only `/Pages 10 0 R`, and the link annotation is
@@ -226,3 +226,25 @@ pre-first-shipout PDF-shell owner with exactly this shape:
 
 No production source, guard, schema, format or API change is part of this
 research.  No self-GO.
+
+## Manager evidence qualification (2026-11-14)
+
+The manager verified all 24 manifest entries from a fresh archive of `10e30dc6`,
+read actual complete native/full/State-only log/PDF/aux bytes, and verified both
+8,096,463-byte snapshots equal with the reported digest. Native/full equality
+and the State-only loss are confirmed. The actual log size is 2,493 bytes.
+
+The generic fixture's `openaction user{...}` passes annotation-style fields
+without an outer action dictionary. `write_action` emits user bytes verbatim;
+MuPDF reads native object 1 as the name `/Subtype`, not a dictionary. Its link
+annotation uses the appropriate inline fields, but the startup action is not a
+valid action dictionary. Thus these raw bytes prove runtime transfer and the
+State-only loss, **not a functioning OpenAction**. The next restart proof must
+use a valid dictionary (for example `user{<< /S /URI /URI (...) >>}` for
+OpenAction), inspect the actual dictionary/link structure, and preserve the
+original fixture/results as historical evidence. No native/reference engine
+change or source acceptance claim is implied by this qualification.
+
+The diagnostic runtime apply helper checks slot count, not the complete object
+graph/membership/token invariant required by a production private profile. It
+is a spike, not an approved implementation to promote verbatim.

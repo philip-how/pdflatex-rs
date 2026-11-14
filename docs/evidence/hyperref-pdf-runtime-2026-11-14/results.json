@@ -6,9 +6,9 @@
       "sha256": "694b2849cdae6a7320b665fab4b9745c3976accf17fef1eac41cc761994f9494"
     },
     "REPORT.md": {
-      "bytes": 14305,
+      "bytes": 15657,
       "path": "REPORT.md",
-      "sha256": "374109ab82c6b2b9e0b50116e73908e0bec035ba376b1c3f46ba7d2443606c64"
+      "sha256": "cde1a5a3f6a75c605037294bb32d8ccf83510de8aba0c23f847e8d102940faf4"
     },
     "commands.sh": {
       "bytes": 5026,
@@ -573,5 +573,12 @@
     ]
   },
   "status": "research/diagnostic only; no production profile/guard/schema/format/API change",
-  "title": "Pre-first-shipout PDF runtime ownership spike"
+  "title": "Pre-first-shipout PDF runtime ownership spike",
+  "fixture_qualification": {
+    "manager_verified": "24 archive manifest entries; complete output bytes and both snapshot bytes",
+    "generic_openaction": "raw user payload lacks outer dictionary; object 1 parses as name /Subtype, not action dictionary",
+    "proof_scope": "serialized runtime transfer only, not functioning OpenAction",
+    "next_fixture": "valid OpenAction dictionary plus actual PDF dictionary/link inspection",
+    "diagnostic_apply": "slot count only; production requires full cross-state/runtime validation"
+  }
 }

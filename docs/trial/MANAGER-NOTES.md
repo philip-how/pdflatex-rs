@@ -2687,3 +2687,38 @@ allowed, pause75b3d8e5 reverified enabled/bound managerc5ec5f34.../nextMonday
 review active. Completion wakes: end turn, no polling/waits/provider fallback.
 Next boundary consume evidence and choose one genuinely small implementation
 only after ownership proof. Merged574/0/60/schema33/corpus limits unchanged.
+
+## PDF runtime spike consumed; private fresh-restart slice selected
+
+Actual UTC 2026-11-14T20:57:49Z, Saturday allowed. Research25cb49a8 COMPLETE
+10e30dc65cf7cc4d850eab4bbd77b5a9aa4756d6 on own branch, remote verified.
+Docs-only merged d7b38b2d; production/test/harness/Cargo/vendor unchanged.
+Manager verified fresh-archive24 entries, actual complete native/full outputs
+equal, State-only PDF/log differ/aux equal, both retained8,096,463B snapshots
+byte-identical SHA09b17b386875638f1c5b2bd675dee671718ac5866a6bd8f4016cef18b8f552eb.
+SameVm/sameHost serialized/rebuilt-State+runtime proof ONLY, not restart.
+PDF-shell config/freeze flags, object bodies/used/OS-member order and active
+container, catalog/openaction, last_link and image config need capture. Actual
+hyperref2 streams/out receipts remain blocked; zero pages/PDF files at boundary.
+
+Manager caught fixture qualification: generic raw OpenAction lacks outer PDF
+dictionary; MuPDF object1 is name/Subtype, so raw-byte ownership proof valid but
+not functional-action acceptance. Correct log2493B and generic rawbody56B
+metadata, preserve raw outputs and original fixture, add explicit qualification.
+Next implementation must use valid action dictionary and inspect PDF semantics.
+Diagnostic apply helper validates length only; cannot promote blindly.
+
+Next smallest implementation: separate private loaded-format pre-first-shipout
+PDF-shell family, unchanged source only, positive stable VMODE, one created-new
+main aux using reviewed V6 ownership. Capture owned PDF DTO with complete
+persistent-object/runtime/token association and full shape validation, no pages/
+fonts/images/imports/outlines/dest-name tables/completed streams/second output.
+Restore into fresh Vm/Host in separate OS process with exact format/source/
+history/resources/receipts/log/aux binding, all runtime constructed/validated
+locally before append/publication; failure/retry/rollback invariants retained.
+New profile alone accepts declared PDF-shell subset; older pristine guards
+remain intact, no message-based failure filtering. Required valid-action/link
+fixture fresh restart plus semantic negatives, original State-only red retained.
+No suffix-edit/second-pass/second-output/public/PDF transaction claim in this
+first runtime ownership slice. Hyperref .out ownership remains later required.
+Merged574/0/60/schema33/corpus limitations unchanged until reviewed code.
