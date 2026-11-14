@@ -1,0 +1,52 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+warning: unused import: `PathBuf`
+  --> crates/lrs-vm/tests/linebreak_14043.rs:18:23
+   |
+18 | use std::path::{Path, PathBuf};
+   |                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lrs-vm` (test "linebreak_14043") generated 1 warning (run `cargo fix --test "linebreak_14043" -p lrs-vm` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-a285c523-79187cbfdc689123/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.61s
+  Executable unittests src/lib.rs (/var/tmp/lrs-obs-target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+  Executable unittests src/main.rs (/var/tmp/lrs-obs-target/debug/deps/lrs_vm-98c90cb570fa4d63)
+  Executable tests/array_rules.rs (/var/tmp/lrs-obs-target/debug/deps/array_rules-91bf6335a0841bc6)
+  Executable tests/article.rs (/var/tmp/lrs-obs-target/debug/deps/article-3f1ee0868d808ec0)
+  Executable tests/beamer.rs (/var/tmp/lrs-obs-target/debug/deps/beamer-202eb99c7e92ac3f)
+  Executable tests/display_align.rs (/var/tmp/lrs-obs-target/debug/deps/display_align-4ce29f47f3020db0)
+  Executable tests/driver.rs (/var/tmp/lrs-obs-target/debug/deps/driver-c3636944ec390235)
+  Executable tests/etex_middle.rs (/var/tmp/lrs-obs-target/debug/deps/etex_middle-0febbafd5c6e4e4a)
+  Executable tests/font6_ligature_known_gap.rs (/var/tmp/lrs-obs-target/debug/deps/font6_ligature_known_gap-b90a0f2cffdbe766)
+  Executable tests/format.rs (/var/tmp/lrs-obs-target/debug/deps/format-b9c2bedd3de81d82)
+  Executable tests/glyphtounicode.rs (/var/tmp/lrs-obs-target/debug/deps/glyphtounicode-6b39e4593b9ea834)
+  Executable tests/hot.rs (/var/tmp/lrs-obs-target/debug/deps/hot-972134357d00f986)
+  Executable tests/lastnodetype.rs (/var/tmp/lrs-obs-target/debug/deps/lastnodetype-50c53f9dce8f5cdf)
+  Executable tests/letterspacing.rs (/var/tmp/lrs-obs-target/debug/deps/letterspacing-aefd605f7f842fa6)
+  Executable tests/linebreak_05280.rs (/var/tmp/lrs-obs-target/debug/deps/linebreak_05280-6111024fd3865226)
+  Executable tests/linebreak_14043.rs (/var/tmp/lrs-obs-target/debug/deps/linebreak_14043-095c20e5d411e659)
+  Executable tests/pdf_shipout.rs (/var/tmp/lrs-obs-target/debug/deps/pdf_shipout-d8a119cf8ab7b488)
+  Executable tests/quoted_hyphenation.rs (/var/tmp/lrs-obs-target/debug/deps/quoted_hyphenation-6fff82468f5e3994)
+  Executable tests/shell_escape.rs (/var/tmp/lrs-obs-target/debug/deps/shell_escape-c552c4bf7f22fce5)
+  Executable tests/trace.rs (/var/tmp/lrs-obs-target/debug/deps/trace-e2514f5f062c2c65)

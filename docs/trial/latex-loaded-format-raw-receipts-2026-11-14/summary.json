@@ -1,0 +1,33 @@
+{
+  "tested_source": "e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109",
+  "branch": "t3/persist-observation-receipts",
+  "remote": "origin https://github.com/philip-how/latex-rs.git",
+  "focused_loaded": {
+    "passed": 20,
+    "failed": 0
+  },
+  "full_suite": {
+    "sections": 24,
+    "passed": 573,
+    "failed": 0,
+    "ignored": 45,
+    "exit": 0
+  },
+  "reviewer_aux_repro": {
+    "cases": 2,
+    "capture_refused_raw": 2
+  },
+  "reviewer_controls": {
+    "cases": 14,
+    "capture_refused_raw": 10,
+    "after_capture_resume_refused": 2,
+    "positives_native_equal": 2
+  },
+  "profile": {
+    "frame": "LRSCKFR6",
+    "capsule": "LRSCKPT6",
+    "version": 6,
+    "profile_version": 4,
+    "engine_suffix": "checkpoint-v6-loaded-format-oneaux-r4"
+  }
+}

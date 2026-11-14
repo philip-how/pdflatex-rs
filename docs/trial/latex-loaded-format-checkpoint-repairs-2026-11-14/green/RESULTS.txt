@@ -1,0 +1,12 @@
+loaded-format LaTeX unchanged-source fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/latex-loaded-repairs-evidence-2026-11-14/loaded-article-green/src/article.tex bytes=354 sha256=d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=88 loc=89 limit=89 token_len=0 backed_up=false input_line=9 input_first=90 buffer_sha256=cda8052788fe383a22b79711e113e0b570e3d8ac32ba7e133d8d3fe230f886d5 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1977 sha256=3cbf4ea4bc21fe209f313123d4a9a1c91432b8149b6996d36c5c1d076c9bbbe9
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2762 sha256=9ac7058f1e53b1a86d377b5ae0ff7e7f2a041919960a06d835abd44e15b652d3
+final_pdf bytes=28647 sha256=c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+final_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+evidence_root=/var/tmp/latex-loaded-repairs-evidence-2026-11-14/loaded-article-green

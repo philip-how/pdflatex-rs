@@ -1,0 +1,1410 @@
+diff --git a/crates/lrs-vm/src/checkpoint/loaded.rs b/crates/lrs-vm/src/checkpoint/loaded.rs
+index 0b37c17..373c0e7 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded.rs
+@@ -16,20 +16,22 @@ use serde::{Deserialize, Serialize};
+ use std::io::{BufWriter, Seek, Write};
+ use std::path::{Path, PathBuf};
+ 
+-pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT5";
+-pub(crate) const LOADED_CAPSULE_VERSION: u32 = 5;
++pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT6";
++pub(crate) const LOADED_CAPSULE_VERSION: u32 = 6;
+ pub(crate) const LOADED_PROFILE_NAME: &str =
+     "loaded-format-stable-vmode-latex-article-oneaux";
+-pub(crate) const LOADED_PROFILE_VERSION: u32 = 3;
+-/// The `-r3` suffix marks the repaired raw-file utility observation exclusion
+-/// (on top of the r2 source/history/auxiliary-acquisition contract).
++pub(crate) const LOADED_PROFILE_VERSION: u32 = 4;
++/// The `-r4` suffix marks persisted per-receipt raw-file dependency
++/// validation and original-observation auxiliary ownership (on top of the r3
++/// capture-time revalidation and r2 source/history/auxiliary-acquisition
++/// contract).  No V5 frame or payload is accepted.
+ pub(crate) const LOADED_ENGINE_IDENTITY: &str = concat!(
+     "lrs-vm/",
+     env!("CARGO_PKG_VERSION"),
+-    "/schema-33/checkpoint-v5-loaded-format-oneaux-r3"
++    "/schema-33/checkpoint-v6-loaded-format-oneaux-r4"
+ );
+ 
+-const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR5";
++const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR6";
+ const LOADED_FRAME_HEADER_LEN: usize = 8 + 8 + 32;
+ 
+ /// The LaTeX main auxiliary write register.  Binding the open stream id to
+@@ -152,6 +154,10 @@ pub(crate) struct LoadedCheckpointCapsule {
+     pub boundary: LoadedBoundaryReport,
+     pub source: SourceIdentity,
+     pub file_history: Vec<FileIdentity>,
++    /// Per-request raw-file utility receipts, including their original
++    /// target/ownership identity.  Resume re-observes every external receipt
++    /// before State is restored.
++    pub raw_files: Vec<crate::RawFileObservation>,
+     pub dependencies: Vec<Dependency>,
+     pub format: LoadedFormatIdentity,
+     pub host: HostIdentity,
+@@ -550,27 +556,43 @@ fn check_loaded_state(
+     failures
+ }
+ 
++/// Canonical byte identity of a present path, matching the stamp made when
++/// the primitive executed.
++fn canonical_target_bytes(path: &Path) -> Vec<u8> {
++    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
++    crate::observation_path_bytes(&canonical)
++}
++
++/// Resolve a stored request through the ordinary lookup seam and return its
++/// current canonical byte identity.  This is used only to check that an
++/// original owned-aux spelling still denotes the same captured output; it is
++/// never used to *infer* original ownership.
++fn current_request_target(request: &str) -> Option<Vec<u8>> {
++    crate::pdfutil::find_input(request).map(|path| canonical_target_bytes(&path))
++}
++
+ /// Re-run one recorded file utility against the current disk.  The result
+ /// bytes are computed through the same pdfutil path as the primitive, so the
+ /// comparison covers size, MD5 bytes, modification date and dumped bytes
+-/// (including the offset/length range).
++/// (including the offset/length range).  The returned path is canonicalized
++/// so it can be compared with the observation-time stamp.
+ fn reproduce_raw_observation(
+     vm: &Vm,
+     observation: &crate::RawFileObservation,
+-) -> (Option<PathBuf>, Vec<u8>) {
+-    match observation.utility {
+-        "pdfmdfivesum file" => {
++) -> (Option<Vec<u8>>, Vec<u8>) {
++    let (path, result) = match observation.utility {
++        crate::RawFileUtility::Md5File => {
+             let (path, digest) = crate::pdfutil::md5_file_observed(&observation.request);
+             (path, digest.unwrap_or_default())
+         }
+-        "pdffilesize" => {
++        crate::RawFileUtility::FileSize => {
+             let (path, size) = crate::pdfutil::file_size_observed(&observation.request);
+             (
+                 path,
+                 size.map(|n| n.to_string().into_bytes()).unwrap_or_default(),
+             )
+         }
+-        "pdffilemoddate" => {
++        crate::RawFileUtility::FileModDate => {
+             let path = crate::pdfutil::find_input(&observation.request);
+             let result = match &path {
+                 Some(path) => {
+@@ -580,7 +602,7 @@ fn reproduce_raw_observation(
+             };
+             (path, result)
+         }
+-        "pdffiledump" => {
++        crate::RawFileUtility::FileDump => {
+             if observation.length == 0 {
+                 (None, Vec::new())
+             } else {
+@@ -592,48 +614,105 @@ fn reproduce_raw_observation(
+                 (path, dump.unwrap_or_default())
+             }
+         }
+-        _ => (None, Vec::new()),
+-    }
++    };
++    (path.as_deref().map(canonical_target_bytes), result)
+ }
+ 
+-/// The one captured auxiliary is an output this run owns.  TeX may probe its
+-/// size/date/anchor state before later writes; native execution has the same
+-/// early snapshot in State, and the captured durable prefix binds the file
+-/// itself.  Excluding that single output target keeps the revalidation bound
+-/// to externally supplied inputs rather than rejecting normal aux growth.
+-fn observation_targets_main_aux(vm: &Vm, observation: &crate::RawFileObservation) -> bool {
++/// The exact live auxiliary output this capture/validation can own, if any:
++/// exactly one created-new output stream whose opened and created canonical
++/// paths are `$cwd/<job>.aux`.
++fn live_main_aux_target(vm: &Vm) -> Option<Vec<u8>> {
++    let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
++    ids.sort_unstable();
++    if ids.len() != 1 || vm.host.created_out_files.len() != 1 {
++        return None;
++    }
++    let id = ids[0];
++    if !vm.host.open_out_created_new.get(&id).copied().unwrap_or(false) {
++        return None;
++    }
++    let name = vm.host.open_out_paths.get(&id)?;
++    let opened = canonical(Path::new(name)).ok()?;
++    let created = canonical(Path::new(&vm.host.created_out_files[0])).ok()?;
++    if opened != created {
++        return None;
++    }
++    let cwd = std::env::current_dir().ok()?;
+     let aux_name = format!("{}.aux", vm.state.job_name);
+-    let Ok(cwd) = std::env::current_dir() else {
+-        return false;
+-    };
+-    let aux_path = cwd.join(&aux_name);
+-    if let Some(path) = &observation.path {
+-        if path == &aux_path {
+-            return true;
++    if opened.parent() != Some(cwd.as_path())
++        || opened.file_name().and_then(|name| name.to_str()) != Some(aux_name.as_str())
++    {
++        return None;
++    }
++    Some(crate::observation_path_bytes(&opened))
++}
++
++fn raw_file_role_failure(observation: &crate::RawFileObservation) -> Option<String> {
++    match (&observation.target, &observation.role) {
++        (crate::RawFileTarget::Present(target), crate::RawFileRole::OwnedAux { expected }) => {
++            if target != expected {
++                Some(format!(
++                    "{} observation for {:?} carries an owned-aux target that disagrees \
++                     with its original expected auxiliary identity",
++                    observation.utility.as_str(),
++                    observation.request
++                ))
++            } else if !Path::new(&crate::observation_path(expected)).is_absolute() {
++                Some(format!(
++                    "{} observation for {:?} has a non-absolute original auxiliary identity",
++                    observation.utility.as_str(),
++                    observation.request
++                ))
++            } else {
++                None
++            }
+         }
+-        if let (Ok(path), Ok(aux)) = (canonical(path), canonical(&aux_path)) {
+-            return path == aux;
++        (crate::RawFileTarget::Missing, crate::RawFileRole::OwnedAux { expected }) => {
++            if !Path::new(&crate::observation_path(expected)).is_absolute() {
++                Some(format!(
++                    "{} observation for {:?} has a non-absolute original auxiliary identity",
++                    observation.utility.as_str(),
++                    observation.request
++                ))
++            } else {
++                None
++            }
+         }
+-        return false;
++        (crate::RawFileTarget::Missing, crate::RawFileRole::External)
++        | (crate::RawFileTarget::Present(_), crate::RawFileRole::External) => None,
+     }
+-    if observation.request == aux_name || observation.request == format!("./{aux_name}") {
+-        return true;
++}
++
++fn external_receipt_failure(
++    observation: &crate::RawFileObservation,
++    now_path: Option<Vec<u8>>,
++    now_result: &[u8],
++) -> Option<String> {
++    let expected_path = match &observation.target {
++        crate::RawFileTarget::Missing => None,
++        crate::RawFileTarget::Present(target) => Some(target.clone()),
++    };
++    if now_path != expected_path
++        || now_result.len() != observation.result_len
++        || sha256(now_result) != observation.result_sha256
++    {
++        return Some(format!(
++            "pre-capture {} observation for {:?} no longer matches the current file \
++             (path, bytes or metadata changed); the retained result cannot be bound to \
++             this disk state",
++            observation.utility.as_str(),
++            observation.request
++        ));
+     }
+-    crate::pdfutil::find_input(&observation.request).is_some_and(|path| {
+-        path == aux_path
+-            || canonical(&path)
+-                .ok()
+-                .zip(canonical(&aux_path).ok())
+-                .is_some_and(|(path, aux)| path == aux)
+-    })
++    None
+ }
+ 
+-/// The loaded profile does not claim identity of every original raw read.
+-/// It binds normalized input lines and current disk identities, and for the
+-/// four file utilities that exposed raw bytes/metadata it stores the actual
+-/// observed result in this runtime ledger and re-observes it here.  A
+-/// post-observation trailing-space/CRLF change (the F2-R case) therefore
+-/// disagrees before State is consumed or a capsule is written.
++/// The one captured auxiliary is an output this run owns.  TeX may probe its
++/// size/date/digest/anchor state before later writes; native execution has the
++/// same early snapshot in State, and capture validates the opened canonical
++/// path and durable prefix.  The exemption is granted only to a receipt whose
++/// ORIGINAL observation named that same auxiliary, never by re-resolving an
++/// arbitrary old spelling at capture.
+ pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
+     let mut failures = Vec::new();
+     if vm.raw_file_observation_overflow {
+@@ -644,26 +723,160 @@ pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
+         ));
+         return failures;
+     }
++    let live_aux = live_main_aux_target(vm);
+     for observation in &vm.raw_file_observations {
+-        if observation_targets_main_aux(vm, observation) {
++        if let Some(detail) = raw_file_role_failure(observation) {
++            failures.push(BoundaryViolation::RawFile(detail));
+             continue;
+         }
+-        let (path, result) = reproduce_raw_observation(vm, observation);
+-        if path != observation.path
+-            || result.len() != observation.result_len
+-            || sha256(&result) != observation.result_sha256
+-        {
+-            failures.push(BoundaryViolation::RawFile(format!(
+-                "pre-capture {} observation for {:?} no longer matches the current file \
+-                 (path, bytes or metadata changed); the retained result cannot be bound to \
+-                 this disk state",
+-                observation.utility, observation.request
+-            )));
++        match &observation.role {
++            crate::RawFileRole::OwnedAux { expected } => {
++                // When no single created-new aux output is live, the
++                // structural capture boundary (open-stream/aux ownership
++                // checks) owns the refusal reason; the post-capture aux
++                // agreement below still binds the exemption to the capsule.
++                if let Some(live_aux) = &live_aux {
++                    if live_aux != expected {
++                        failures.push(BoundaryViolation::RawFile(format!(
++                            "{} observation for {:?} was stamped for the auxiliary at {}, \
++                             but the captured auxiliary is {}",
++                            observation.utility.as_str(),
++                            observation.request,
++                            Path::new(&crate::observation_path(expected)).display(),
++                            Path::new(&crate::observation_path(live_aux)).display()
++                        )));
++                        continue;
++                    }
++                }
++                // An original owned-aux spelling must still denote that same
++                // controlled output.  A retargeted alias or replaced path is
++                // not allowed to inherit the exemption.
++                match current_request_target(&observation.request) {
++                    Some(now) if &now == expected => {}
++                    _ => failures.push(BoundaryViolation::RawFile(format!(
++                        "{} observation for {:?} originally owned the auxiliary at {}, but \
++                         the request now resolves elsewhere or is missing; the exemption \
++                         cannot be transferred to a new external file",
++                        observation.utility.as_str(),
++                        observation.request,
++                        Path::new(&crate::observation_path(expected)).display()
++                    ))),
++                }
++            }
++            crate::RawFileRole::External => {
++                let (path, result) = reproduce_raw_observation(vm, observation);
++                if let Some(detail) =
++                    external_receipt_failure(observation, path, &result)
++                {
++                    failures.push(BoundaryViolation::RawFile(detail));
++                }
++            }
+         }
+     }
+     failures
+ }
+ 
++/// After `capture_aux` has validated the one opened/created/prefix-bound
++/// auxiliary, every persisted owned-aux receipt must name exactly that
++/// canonical target.  This is the agreement between the exemption's original
++/// identity and the capsule's actual auxiliary binding.
++fn check_owned_aux_receipts_agree(
++    receipts: &[crate::RawFileObservation],
++    aux: &AuxStreamIdentity,
++) -> Vec<BoundaryViolation> {
++    let aux_path = match canonical(Path::new(&aux.path)) {
++        Ok(path) => crate::observation_path_bytes(&path),
++        Err(_) => {
++            return vec![BoundaryViolation::RawFile(format!(
++                "captured auxiliary {:?} has no canonical identity for raw-file receipts",
++                aux.path
++            ))]
++        }
++    };
++    let mut failures = Vec::new();
++    for observation in receipts {
++        if let crate::RawFileRole::OwnedAux { expected } = &observation.role {
++            if expected != &aux_path {
++                failures.push(BoundaryViolation::RawFile(format!(
++                    "{} observation for {:?} was stamped for auxiliary {}, but capture \
++                     bound {}",
++                    observation.utility.as_str(),
++                    observation.request,
++                    Path::new(&crate::observation_path(expected)).display(),
++                    Path::new(&crate::observation_path(&aux_path)).display()
++                )));
++            }
++        }
++    }
++    failures
++}
++
++/// Resume-time validation of the persisted receipts.  External receipts are
++/// re-observed through the same pdfutil seam before any State is restored or
++/// any log/aux append handle is published: missing-to-present,
++/// present-to-missing, retarget, byte/digest, modification-date and
++/// dump-range changes all refuse.  Owned-aux receipts are exempt from result
++/// comparison only after the captured auxiliary path/prefix has been
++/// validated, and only while the original spelling still denotes that exact
++/// path.
++fn validate_raw_file_receipts(
++    receipts: &[crate::RawFileObservation],
++    vm: &Vm,
++    aux_path: &Path,
++) -> Result<(), CheckpointError> {
++    let aux_bytes = crate::observation_path_bytes(aux_path);
++    let mut failures = Vec::new();
++    for observation in receipts {
++        if let Some(detail) = raw_file_role_failure(observation) {
++            failures.push(detail);
++            continue;
++        }
++        match &observation.role {
++            crate::RawFileRole::OwnedAux { expected } => {
++                if expected != &aux_bytes {
++                    failures.push(format!(
++                        "{} observation for {:?} was stamped for auxiliary {}, but the \
++                         capsule's validated auxiliary is {}",
++                        observation.utility.as_str(),
++                        observation.request,
++                        Path::new(&crate::observation_path(expected)).display(),
++                        aux_path.display()
++                    ));
++                    continue;
++                }
++                match current_request_target(&observation.request) {
++                    Some(now) if &now == expected => {}
++                    _ => failures.push(format!(
++                        "{} observation for {:?} originally owned the auxiliary at {}, but \
++                         the request now resolves elsewhere or is missing; the exemption \
++                         cannot be transferred to a new external file",
++                        observation.utility.as_str(),
++                        observation.request,
++                        Path::new(&crate::observation_path(expected)).display()
++                    )),
++                }
++            }
++            crate::RawFileRole::External => {
++                let (path, result) = reproduce_raw_observation(vm, observation);
++                if let Some(detail) =
++                    external_receipt_failure(observation, path, &result)
++                {
++                    failures.push(detail);
++                }
++            }
++        }
++    }
++    if failures.is_empty() {
++        return Ok(());
++    }
++    Err(CheckpointError::UnsupportedBoundary(
++        failures
++            .into_iter()
++            .map(BoundaryViolation::RawFile)
++            .collect(),
++    ))
++}
++
+ fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
+     let mut failures = Vec::new();
+     failures.extend(check_raw_file_observations(vm));
+@@ -1085,6 +1298,10 @@ fn capture_loaded_runtime(
+     let file_history = capture_file_history(&vm.state, &source_canonical, &vm.host)?;
+     let host = host_identity(vm);
+     let aux = capture_aux(vm, &out_dir, &job_name)?;
++    let receipt_failures = check_owned_aux_receipts_agree(&vm.raw_file_observations, &aux);
++    if !receipt_failures.is_empty() {
++        return Err(CheckpointError::UnsupportedBoundary(receipt_failures));
++    }
+     Ok((
+         out_dir,
+         job_name,
+@@ -1141,6 +1358,7 @@ pub(crate) fn capture_loaded(
+         aux,
+     ) = capture_loaded_runtime(vm, source_path)?;
+ 
++    let raw_files = vm.raw_file_observations.clone();
+     let interaction = vm.state.interaction;
+     let etex = vm.state.etex;
+     let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
+@@ -1156,6 +1374,7 @@ pub(crate) fn capture_loaded(
+         boundary: boundary.clone(),
+         source,
+         file_history,
++        raw_files,
+         dependencies,
+         format,
+         host,
+@@ -1187,7 +1406,7 @@ pub(crate) fn encode_loaded(
+ pub(crate) fn decode_loaded(bytes: &[u8]) -> Result<LoadedCheckpointCapsule, CheckpointError> {
+     if bytes.len() < LOADED_FRAME_HEADER_LEN || &bytes[..8] != LOADED_FRAME_MAGIC {
+         return Err(CheckpointError::InvalidCapsule(
+-            "invalid V5 loaded-format capsule framing".to_string(),
++            "invalid V6 loaded-format capsule framing".to_string(),
+         ));
+     }
+     let len = u64::from_le_bytes(bytes[8..16].try_into().expect("fixed frame length"));
+@@ -1213,7 +1432,7 @@ pub(crate) fn write_loaded_capsule(
+ fn check_loaded_header(capsule: &LoadedCheckpointCapsule) -> Result<(), CheckpointError> {
+     if capsule.magic != LOADED_CAPSULE_MAGIC {
+         return Err(CheckpointError::InvalidCapsule(
+-            "magic bytes are not LRSCKPT4".to_string(),
++            "magic bytes are not LRSCKPT6".to_string(),
+         ));
+     }
+     if capsule.version != LOADED_CAPSULE_VERSION {
+@@ -1589,6 +1808,7 @@ pub(crate) fn resume_loaded_and_finish(
+         boundary,
+         source,
+         file_history,
++        raw_files,
+         dependencies,
+         format,
+         host,
+@@ -1663,6 +1883,12 @@ pub(crate) fn resume_loaded_and_finish(
+     // canonical identity and durable prefix are validated before any append
+     // handle is opened.
+     let aux_path = validate_aux(&aux, &out_dir, &job_name)?;
++    // Re-observe every persisted raw-file receipt before any State is
++    // restored, any append handle is opened, or the lookup guard is
++    // published.  The captured aux path/prefix has just been validated, so
++    // the narrow owned-output exemption is bound to the original observation
++    // identity rather than to a later spelling resolution.
++    validate_raw_file_receipts(&raw_files, vm, &aux_path)?;
+ 
+     let restored = restore_loaded_state(state, &boundary, &format, &aux)?;
+     validate_restored_file_history(&restored, &file_history, source_path)?;
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index 7248308..ed328c8 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -2151,7 +2151,28 @@ fn loaded_capsule_identity_corruption_and_format_binding_are_fail_closed() {
+     let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&bad_frame));
+     assert_eq!(rejected.status.code(), Some(40));
+     assert!(
+-        stderr(&rejected).contains("invalid V5 loaded-format capsule framing"),
++        stderr(&rejected).contains("invalid V6 loaded-format capsule framing"),
++        "{}",
++        stderr(&rejected)
++    );
++
++    // An old V5 frame is rejected by the frame identity before any bincode
++    // payload decoding.  A new serialized receipt list must never be read
++    // through the previous layout.
++    let mut old_frame = read(&capsule);
++    old_frame[..8].copy_from_slice(b"LRSCKFR5");
++    let old_v5_frame = root.join("old-v5-frame.cap");
++    fs::write(&old_v5_frame, &old_frame).expect("write V5 frame");
++    let rejected = loaded_helper(
++        "resume",
++        &capture_dir,
++        &source,
++        &format,
++        Some(&old_v5_frame),
++    );
++    assert_eq!(rejected.status.code(), Some(40));
++    assert!(
++        stderr(&rejected).contains("invalid V6 loaded-format capsule framing"),
+         "{}",
+         stderr(&rejected)
+     );
+@@ -2189,7 +2210,7 @@ fn loaded_capsule_identity_corruption_and_format_binding_are_fail_closed() {
+     let old_engine = root.join("old-engine.cap");
+     rewrite_loaded_capsule(&capsule, &old_engine, |capsule| {
+         capsule.engine =
+-            "lrs-vm/0.1.0/schema-33/checkpoint-v5-loaded-format-oneaux-r2".to_string();
++            "lrs-vm/0.1.0/schema-33/checkpoint-v6-loaded-format-oneaux-r3".to_string();
+     });
+     let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&old_engine));
+     assert_eq!(rejected.status.code(), Some(40));
+@@ -2347,7 +2368,7 @@ fn loaded_raw_file_observation_revalidation_detects_post_observation_change() {
+     assert!(
+         vm.raw_file_observations
+             .iter()
+-            .any(|observation| observation.utility == "pdfmdfivesum file"),
++            .any(|observation| observation.utility == crate::RawFileUtility::Md5File),
+         "the actual primitive did not record its file observation"
+     );
+     assert!(
+@@ -2462,15 +2483,19 @@ fn loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load() {
+     let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+     assert!(vm.raw_file_observations.is_empty());
+     vm.note_raw_file_observation(crate::RawFileObservation::new(
+-        "pdffilesize",
++        crate::RawFileUtility::FileSize,
+         "probe.tex",
+-        None,
++        crate::RawFileTarget::Missing,
++        crate::RawFileRole::External,
+         0,
+         0,
+         b"12",
+     ));
+     assert_eq!(vm.raw_file_observations.len(), 1);
+-    assert_eq!(vm.raw_file_observations[0].utility, "pdffilesize");
++    assert_eq!(
++        vm.raw_file_observations[0].utility,
++        crate::RawFileUtility::FileSize
++    );
+     assert_eq!(vm.raw_file_observations[0].result_len, 2);
+     vm.load_format(format.to_str().expect("utf-8 format path"))
+         .expect("load format");
+@@ -3191,3 +3216,579 @@ fn loaded_append_acquisition_failure_keeps_vm_and_thread_reusable() {
+     assert_eq!(read(&capture_dir.join("article.pdf")), baseline_pdf);
+     assert_eq!(read(&capture_dir.join("article.aux")), baseline_aux);
+ }
++
++// ---------------------------------------------------------------------------
++// Persisted raw-file receipts and original-observation aux ownership (V6).
++// ---------------------------------------------------------------------------
++
++#[cfg(unix)]
++fn make_fifo(path: &Path) {
++    use std::os::unix::ffi::OsStrExt as _;
++    let fifo = std::ffi::CString::new(path.as_os_str().as_bytes()).expect("fifo path");
++    // SAFETY: the pointer names a NUL-terminated path in this test directory.
++    assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
++}
++
++#[cfg(unix)]
++fn capture_with_post_observation_edit(
++    name: &str,
++    prelude: &str,
++    format: &Path,
++    prepare: impl FnOnce(&Path),
++    mutate: impl FnOnce(&Path) + Send + 'static,
++) -> (PathBuf, PathBuf, PathBuf, Output) {
++    use std::io::Write as _;
++
++    let root = test_root(name);
++    let source_text = loaded_source_with_prelude(&format!(
++        "{prelude}\n\\openin2=sync.pipe \\closein2"
++    ));
++    let source = root.join("src").join("article.tex");
++    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
++    fs::write(&source, source_text).expect("write source");
++    let capture_dir = make_job_dir(&root, "capture");
++    fs::copy(&source, capture_dir.join("article.tex")).expect("copy fixture");
++    prepare(&capture_dir);
++    let fifo = capture_dir.join("sync.pipe");
++    make_fifo(&fifo);
++    let writer_dir = capture_dir.clone();
++    let writer = std::thread::spawn(move || {
++        let mut handle = std::fs::OpenOptions::new()
++            .write(true)
++            .open(&fifo)
++            .expect("open capture fifo");
++        mutate(&writer_dir);
++        handle.write_all(b"go\n").expect("release capture fifo");
++    });
++    let capsule = capture_dir.join("loaded.cap");
++    let capture = loaded_helper("capture", &capture_dir, &source, format, Some(&capsule));
++    writer.join().expect("capture fifo writer");
++    (root, source, capture_dir, capture)
++}
++
++/// R1: an aux exemption belongs to the original observation's target and
++/// ownership.  An originally missing arbitrary alias that later redirects to
++/// the aux, and an existing external alias retargeted to the aux, must both
++/// refuse capture before a capsule or PDF exists.  The disk change is complete
++/// before capture; the FIFO only schedules it after the observation.
++#[cfg(unix)]
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_aux_exemption_is_bound_to_original_observation_identity() {
++    use std::os::unix::fs::symlink;
++
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    let prelude = "\\edef\\rawprobe{\\pdfmdfivesum file {alias.dat}}";
++
++    for (name, external) in [
++        ("loaded-aux-original-missing-alias", false),
++        ("loaded-aux-original-external-alias", true),
++    ] {
++        let (root, _source, capture_dir, capture) = capture_with_post_observation_edit(
++            name,
++            prelude,
++            &format,
++            |dir| {
++                let keep = b"UNRELATED-KEEP\n";
++                fs::write(dir.join("keep.txt"), keep).expect("write keep file");
++                if external {
++                    fs::write(dir.join("probe.dat"), b"ORIGINAL-EXTERNAL\n")
++                        .expect("write external probe");
++                    symlink("probe.dat", dir.join("alias.dat")).expect("external alias");
++                }
++            },
++            move |dir| {
++                if dir.join("alias.dat").is_symlink() {
++                    fs::remove_file(dir.join("alias.dat")).expect("remove original alias");
++                }
++                symlink("article.aux", dir.join("alias.dat")).expect("retarget alias to aux");
++            },
++        );
++        let rejection = stderr(&capture);
++        assert_eq!(capture.status.code(), Some(20), "{name}: {rejection}");
++        assert!(
++            rejection.contains("raw-file:"),
++            "{name}: capture did not refuse for the intended raw-file reason: {rejection}"
++        );
++        assert!(
++            !capture_dir.join("loaded.cap").exists(),
++            "{name}: refusal wrote a capsule"
++        );
++        assert!(
++            !capture_dir.join("article.pdf").exists(),
++            "{name}: refusal wrote a PDF"
++        );
++        assert!(
++            capture_dir.join("article.log").is_file() && capture_dir.join("article.aux").is_file(),
++            "{name}: refusal removed the live log/aux prefix"
++        );
++        assert_eq!(
++            read(&capture_dir.join("keep.txt")),
++            b"UNRELATED-KEEP\n",
++            "{name}: unrelated file changed"
++        );
++        let _ = root;
++    }
++}
++
++/// A genuine early probe of the run-owned main auxiliary followed by normal
++/// auxiliary growth remains within the narrow owned-output exemption: capture
++/// and fresh resume are exact against an uninterrupted native run.
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_aux_early_probe_growth_remains_native_exact() {
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    let root = test_root("loaded-aux-early-probe");
++    let source_text =
++        loaded_source_with_prelude("\\edef\\rawprobe{\\pdffilesize{article.aux}}");
++    let source = root.join("src").join("article.tex");
++    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
++    fs::write(&source, &source_text).expect("write source");
++
++    let capture_dir = make_job_dir(&root, "capture");
++    fs::copy(&source, capture_dir.join("article.tex")).expect("copy capture fixture");
++    let capsule = capture_dir.join("loaded.cap");
++    require_success(
++        &loaded_helper("capture", &capture_dir, &source, &format, Some(&capsule)),
++        "aux early-probe capture",
++    );
++    let captured_aux = read(&capture_dir.join("article.aux"));
++
++    let baseline = make_job_dir(&root, "baseline");
++    fs::copy(&source, baseline.join("article.tex")).expect("copy baseline fixture");
++    require_success(
++        &loaded_helper("run", &baseline, &source, &format, None),
++        "aux early-probe native",
++    );
++    require_success(
++        &loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule)),
++        "aux early-probe fresh resume",
++    );
++    assert!(read(&capture_dir.join("article.aux")).starts_with(&captured_aux));
++    assert_eq!(
++        read(&capture_dir.join("article.log")),
++        read(&baseline.join("article.log")),
++        "aux early-probe resume log differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.pdf")),
++        read(&baseline.join("article.pdf")),
++        "aux early-probe resume PDF differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.aux")),
++        read(&baseline.join("article.aux")),
++        "aux early-probe resume aux differs from native"
++    );
++}
++
++/// A genuinely missing standard aux probe is recognized from the job's own
++/// logical aux name/parent at observation time, then remains exempt while the
++/// run creates and grows that output.
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_missing_own_aux_probe_growth_remains_native_exact() {
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    let root = test_root("loaded-missing-aux-probe");
++    let source_text = LATEX_LOADED_ARTICLE.replacen(
++        "\\begin{document}",
++        "\\edef\\rawprobe{\\pdffilesize{article.aux}}\n\\begin{document}",
++        1,
++    );
++    let source = root.join("src").join("article.tex");
++    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
++    fs::write(&source, &source_text).expect("write source");
++
++    let capture_dir = make_job_dir(&root, "capture");
++    fs::copy(&source, capture_dir.join("article.tex")).expect("copy capture fixture");
++    let capsule = capture_dir.join("loaded.cap");
++    require_success(
++        &loaded_helper("capture", &capture_dir, &source, &format, Some(&capsule)),
++        "missing aux probe capture",
++    );
++    let baseline = make_job_dir(&root, "baseline");
++    fs::copy(&source, baseline.join("article.tex")).expect("copy baseline fixture");
++    require_success(
++        &loaded_helper("run", &baseline, &source, &format, None),
++        "missing aux probe native",
++    );
++    require_success(
++        &loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule)),
++        "missing aux probe fresh resume",
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.log")),
++        read(&baseline.join("article.log")),
++        "missing aux probe resume log differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.pdf")),
++        read(&baseline.join("article.pdf")),
++        "missing aux probe resume PDF differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.aux")),
++        read(&baseline.join("article.aux")),
++        "missing aux probe resume aux differs from native"
++    );
++}
++
++/// An originally owned aux alias must not transfer its exemption after the
++/// alias is retargeted to a new external file.
++#[cfg(unix)]
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_retargeted_owned_aux_alias_refuses_before_append() {
++    use std::os::unix::fs::symlink;
++
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    let root = test_root("loaded-owned-aux-alias-retarget");
++    let source_text =
++        loaded_source_with_prelude("\\edef\\rawprobe{\\pdffilesize{alias.aux}}");
++    let source = root.join("src").join("article.tex");
++    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
++    fs::write(&source, &source_text).expect("write source");
++    let capture_dir = make_job_dir(&root, "capture");
++    fs::copy(&source, capture_dir.join("article.tex")).expect("copy fixture");
++    symlink("article.aux", capture_dir.join("alias.aux")).expect("owned aux alias");
++    let capsule = capture_dir.join("loaded.cap");
++    require_success(
++        &loaded_helper("capture", &capture_dir, &source, &format, Some(&capsule)),
++        "owned aux alias capture",
++    );
++    let captured_log = read(&capture_dir.join("article.log"));
++    let captured_aux = read(&capture_dir.join("article.aux"));
++    let external = capture_dir.join("external.dat");
++    fs::write(&external, b"EXTERNAL-UNRELATED\n").expect("external");
++    fs::remove_file(capture_dir.join("alias.aux")).expect("remove alias");
++    symlink("external.dat", capture_dir.join("alias.aux")).expect("retarget alias");
++    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
++    let text = stderr(&rejected);
++    assert_eq!(rejected.status.code(), Some(40), "{text}");
++    assert!(text.contains("RawFile"), "wrong refusal: {text}");
++    assert!(!capture_dir.join("article.pdf").exists(), "unexpected PDF");
++    assert_eq!(read(&capture_dir.join("article.log")), captured_log);
++    assert_eq!(read(&capture_dir.join("article.aux")), captured_aux);
++    assert_eq!(read(&external), b"EXTERNAL-UNRELATED\n");
++}
++
++fn capture_raw_receipt_case(
++    name: &str,
++    prelude: &str,
++    format: &Path,
++    prepare: impl FnOnce(&Path),
++) -> (PathBuf, PathBuf, PathBuf) {
++    let root = test_root(name);
++    let source_text = loaded_source_with_prelude(prelude);
++    let source = root.join("src").join("article.tex");
++    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
++    fs::write(&source, source_text).expect("write source");
++    let capture_dir = make_job_dir(&root, "capture");
++    fs::copy(&source, capture_dir.join("article.tex")).expect("copy fixture");
++    prepare(&capture_dir);
++    let capsule = capture_dir.join("loaded.cap");
++    require_success(
++        &loaded_helper("capture", &capture_dir, &source, format, Some(&capsule)),
++        name,
++    );
++    (source, capture_dir, capsule)
++}
++
++fn assert_raw_resume_refusal(
++    name: &str,
++    source: &Path,
++    dir: &Path,
++    capsule: &Path,
++    format: &Path,
++    captured_log: &[u8],
++    captured_aux: &[u8],
++    capsule_bytes: &[u8],
++) {
++    let rejected = loaded_helper("resume", dir, source, format, Some(capsule));
++    let text = stderr(&rejected);
++    assert_eq!(rejected.status.code(), Some(40), "{name}: {text}");
++    assert!(
++        text.contains("RawFile"),
++        "{name}: wrong refusal reason: {text}"
++    );
++    assert!(!dir.join("article.pdf").exists(), "{name}: wrote a PDF");
++    assert_eq!(
++        read(&dir.join("article.log")),
++        captured_log,
++        "{name}: refusal appended to the log"
++    );
++    assert_eq!(
++        read(&dir.join("article.aux")),
++        captured_aux,
++        "{name}: refusal appended to the aux"
++    );
++    assert_eq!(read(capsule), capsule_bytes, "{name}: capsule changed");
++    assert_eq!(
++        read(&dir.join("keep.txt")),
++        b"UNRELATED-KEEP\n",
++        "{name}: unrelated file changed"
++    );
++}
++
++/// F2-R at the dependency level: utility-only observations are persisted and
++/// revalidated by a fresh resume before any append.  The four utilities cover
++/// bytes/digest, size, observed dump range and modification date; missing to
++/// present is covered separately.
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_utility_receipts_refuse_post_capture_changes_before_append() {
++    use std::time::{Duration, SystemTime};
++
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    struct Case {
++        name: &'static str,
++        prelude: &'static str,
++        prepare: fn(&Path),
++        mutate: fn(&Path),
++    }
++    fn probe(dir: &Path) {
++        fs::write(dir.join("probe.dat"), b"OLD-RAW-BYTES\n").expect("probe");
++    }
++    fn keep(dir: &Path) {
++        fs::write(dir.join("keep.txt"), b"UNRELATED-KEEP\n").expect("keep");
++    }
++    let cases = [
++        Case {
++            name: "loaded-receipt-md5-change",
++            prelude: "\\edef\\rawprobe{\\pdfmdfivesum file {probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                probe(dir);
++            },
++            mutate: |dir| fs::write(dir.join("probe.dat"), b"NEW-RAW-BYTES\n").unwrap(),
++        },
++        Case {
++            name: "loaded-receipt-md5-remove",
++            prelude: "\\edef\\rawprobe{\\pdfmdfivesum file {probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                probe(dir);
++            },
++            mutate: |dir| fs::remove_file(dir.join("probe.dat")).unwrap(),
++        },
++        Case {
++            name: "loaded-receipt-missing-appears",
++            prelude: "\\edef\\rawprobe{\\pdfmdfivesum file {missing-probe.dat}}",
++            prepare: keep,
++            mutate: |dir| fs::write(dir.join("missing-probe.dat"), b"LATE\n").unwrap(),
++        },
++        Case {
++            name: "loaded-receipt-size-change",
++            prelude: "\\edef\\rawprobe{\\pdffilesize{probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                probe(dir);
++            },
++            mutate: |dir| {
++                let mut bytes = fs::read(dir.join("probe.dat")).unwrap();
++                bytes.extend_from_slice(b"X");
++                fs::write(dir.join("probe.dat"), bytes).unwrap();
++            },
++        },
++        Case {
++            name: "loaded-receipt-dump-range-change",
++            prelude: "\\edef\\rawprobe{\\pdffiledump offset 0 length 3 {probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                probe(dir);
++            },
++            mutate: |dir| fs::write(dir.join("probe.dat"), b"NEW-RAW-BYTES\n").unwrap(),
++        },
++        Case {
++            name: "loaded-receipt-path-retarget",
++            prelude: "\\edef\\rawprobe{\\pdfmdfivesum file {probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                fs::write(dir.join("original.dat"), b"SAME-RAW-BYTES\n").expect("original");
++                fs::write(dir.join("other.dat"), b"SAME-RAW-BYTES\n").expect("other");
++                std::os::unix::fs::symlink("original.dat", dir.join("probe.dat"))
++                    .expect("probe symlink");
++            },
++            mutate: |dir| {
++                fs::remove_file(dir.join("probe.dat")).unwrap();
++                std::os::unix::fs::symlink("other.dat", dir.join("probe.dat")).unwrap();
++            },
++        },
++        Case {
++            name: "loaded-receipt-moddate-change",
++            prelude: "\\edef\\rawprobe{\\pdffilemoddate{probe.dat}}",
++            prepare: |dir| {
++                keep(dir);
++                probe(dir);
++            },
++            mutate: |dir| {
++                let path = dir.join("probe.dat");
++                let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
++                let modified = fs::metadata(&path).unwrap().modified().unwrap()
++                    + Duration::from_secs(120);
++                file.set_times(
++                    std::fs::FileTimes::new()
++                        .set_modified(SystemTime::from(modified)),
++                )
++                .unwrap();
++            },
++        },
++    ];
++    for case in cases {
++        let (source, dir, capsule) =
++            capture_raw_receipt_case(case.name, case.prelude, &format, case.prepare);
++        let captured_log = read(&dir.join("article.log"));
++        let captured_aux = read(&dir.join("article.aux"));
++        let capsule_bytes = read(&capsule);
++        (case.mutate)(&dir);
++        assert_raw_resume_refusal(
++            case.name,
++            &source,
++            &dir,
++            &capsule,
++            &format,
++            &captured_log,
++            &captured_aux,
++            &capsule_bytes,
++        );
++    }
++}
++
++/// Unchanged external receipts remain a normal positive after a fresh restart,
++/// and an untouched capsule whose stored receipt digest is mutated reaches the
++/// raw-file guard rather than a log transaction mismatch.
++#[test]
++#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
++fn loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard() {
++    let Some(format) = retained_loaded_format() else {
++        return;
++    };
++    let prelude = "\\edef\\rawprobe{\\pdfmdfivesum file {probe.dat}}";
++    let (source, capture_dir, capsule) = capture_raw_receipt_case(
++        "loaded-receipt-unchanged",
++        prelude,
++        &format,
++        |dir| {
++            fs::write(dir.join("probe.dat"), b"STABLE-RAW-BYTES\n").expect("probe");
++            fs::write(dir.join("keep.txt"), b"UNRELATED-KEEP\n").expect("keep");
++        },
++    );
++    let root = capture_dir.parent().unwrap().join("native");
++    fs::create_dir_all(&root).expect("native dir");
++    fs::copy(&source, root.join("article.tex")).expect("native source");
++    fs::write(root.join("probe.dat"), b"STABLE-RAW-BYTES\n").expect("native probe");
++    require_success(
++        &loaded_helper("run", &root, &source, &format, None),
++        "unchanged receipt native",
++    );
++    require_success(
++        &loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule)),
++        "unchanged receipt fresh resume",
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.log")),
++        read(&root.join("article.log")),
++        "unchanged receipt log differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.pdf")),
++        read(&root.join("article.pdf")),
++        "unchanged receipt PDF differs from native"
++    );
++    assert_eq!(
++        read(&capture_dir.join("article.aux")),
++        read(&root.join("article.aux")),
++        "unchanged receipt aux differs from native"
++    );
++
++    // Fresh capture, then a correctly re-framed capsule mutation.  The stored
++    // observation no longer matches the unchanged disk.
++    let (source, dir, capsule) = capture_raw_receipt_case(
++        "loaded-receipt-mutation",
++        prelude,
++        &format,
++        |dir| {
++            fs::write(dir.join("probe.dat"), b"STABLE-RAW-BYTES\n").expect("probe");
++            fs::write(dir.join("keep.txt"), b"UNRELATED-KEEP\n").expect("keep");
++        },
++    );
++    let captured_log = read(&dir.join("article.log"));
++    let captured_aux = read(&dir.join("article.aux"));
++    let mutated = dir.parent().unwrap().join("mutated.cap");
++    rewrite_loaded_capsule(&capsule, &mutated, |capsule| {
++        capsule.raw_files[0].result_sha256[0] ^= 0xff;
++    });
++    let mutated_bytes = read(&mutated);
++    let rejected = loaded_helper("resume", &dir, &source, &format, Some(&mutated));
++    let text = stderr(&rejected);
++    assert_eq!(rejected.status.code(), Some(40), "{text}");
++    assert!(
++        text.contains("RawFile") && !text.contains("LogMismatch"),
++        "re-framed receipt did not reach the raw-file guard: {text}"
++    );
++    assert_eq!(read(&dir.join("article.log")), captured_log);
++    assert_eq!(read(&dir.join("article.aux")), captured_aux);
++    assert!(!dir.join("article.pdf").exists());
++    assert_eq!(read(&mutated), mutated_bytes);
++}
++
++/// The receipt ledger stays bounded.  A distinct-request overflow is sticky
++/// and refuses at the same live boundary before any capsule/State work; a
++/// successful format load is the only reset covered by the existing test.
++#[test]
++fn loaded_raw_observation_overflow_is_sticky_and_refuses() {
++    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
++    for index in 0..1024 {
++        vm.note_raw_file_observation(crate::RawFileObservation::new(
++            crate::RawFileUtility::FileSize,
++            &format!("missing-{index}.dat"),
++            crate::RawFileTarget::Missing,
++            crate::RawFileRole::External,
++            0,
++            0,
++            b"",
++        ));
++    }
++    assert_eq!(vm.raw_file_observations.len(), 1024);
++    assert!(!vm.raw_file_observation_overflow);
++    vm.note_raw_file_observation(crate::RawFileObservation::new(
++        crate::RawFileUtility::FileSize,
++        "one-too-many.dat",
++        crate::RawFileTarget::Missing,
++        crate::RawFileRole::External,
++        0,
++        0,
++        b"",
++    ));
++    assert!(vm.raw_file_observation_overflow);
++    assert_eq!(vm.raw_file_observations.len(), 1024);
++    // Duplicate suppression does not clear a sticky overflow.
++    vm.note_raw_file_observation(crate::RawFileObservation::new(
++        crate::RawFileUtility::FileSize,
++        "missing-0.dat",
++        crate::RawFileTarget::Missing,
++        crate::RawFileRole::External,
++        0,
++        0,
++        b"",
++    ));
++    assert!(vm.raw_file_observation_overflow);
++    let failures = loaded::check_raw_file_observations(&vm);
++    assert!(
++        failures.iter().any(|failure| matches!(
++            failure,
++            BoundaryViolation::RawFile(detail) if detail.contains("more than 1024")
++        )),
++        "overflow did not refuse for the raw-file reason: {failures:?}"
++    );
++}
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index f88dded..e11939b 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -46,6 +46,7 @@ pub mod tracing;
+ 
+ use cmd::*;
+ use eqtb::*;
++use serde::{Deserialize, Serialize};
+ use host::Host;
+ use ids::*;
+ use token::*;
+@@ -359,20 +360,146 @@ pub struct State {
+     pub split_bot_mark: Option<TokenList>,
+ }
+ 
+-/// Runtime-only receipt of a pdfTeX file utility that exposed raw bytes or
+-/// metadata already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
++/// The four pdfTeX file utilities whose results expose raw bytes or
++/// metadata.  A typed enum is persisted in the loaded capsule instead of a
++/// borrowed diagnostic string.
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub(crate) enum RawFileUtility {
++    Md5File,
++    FileSize,
++    FileModDate,
++    FileDump,
++}
++
++impl RawFileUtility {
++    pub(crate) fn as_str(self) -> &'static str {
++        match self {
++            RawFileUtility::Md5File => "pdfmdfivesum file",
++            RawFileUtility::FileSize => "pdffilesize",
++            RawFileUtility::FileModDate => "pdffilemoddate",
++            RawFileUtility::FileDump => "pdffiledump",
++        }
++    }
++}
++
++/// The target identity actually observed by a utility, stamped when the
++/// primitive executes.  A present target is the canonical path resolved at
++/// observation time; it is never reconstructed later from an old spelling.
++/// Paths are byte strings so a non-UTF-8 canonical target is preserved.
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub(crate) enum RawFileTarget {
++    Missing,
++    Present(Vec<u8>),
++}
++
++/// Whether the original observation named the run's own main auxiliary.
++///
++/// The exemption belongs to the original request/target/ownership, not to
++/// whatever the request happens to resolve to at capture.  `expected` is the
++/// canonical auxiliary path when it existed, or the canonical parent joined
++/// with the job's auxiliary file name when the probe saw a missing file.
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++pub(crate) enum RawFileRole {
++    External,
++    OwnedAux { expected: Vec<u8> },
++}
++
++#[cfg(unix)]
++pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
++    use std::os::unix::ffi::OsStrExt;
++    path.as_os_str().as_bytes().to_vec()
++}
++
++#[cfg(not(unix))]
++pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
++    path.to_string_lossy().into_owned().into_bytes()
++}
++
++#[cfg(unix)]
++pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
++    use std::os::unix::ffi::OsStringExt;
++    std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()))
++}
++
++#[cfg(not(unix))]
++pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
++    std::path::PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
++}
++
++/// Stamp the original target and auxiliary ownership of a utility request at
++/// the moment the primitive executes.  A missing request is recognized as the
++/// job's own auxiliary only by its exact logical name plus canonical parent;
++/// arbitrary missing names stay external even if they later alias the aux.
++pub(crate) fn classify_raw_file_observation(
++    job_name: &str,
++    request: &str,
++    path: Option<&std::path::Path>,
++) -> (RawFileTarget, RawFileRole) {
++    let aux_name = format!("{job_name}.aux");
++    let cwd = std::env::current_dir().ok();
++    if let Some(path) = path {
++        let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
++        let owned_aux = cwd
++            .as_ref()
++            .and_then(|cwd| std::fs::canonicalize(cwd.join(&aux_name)).ok())
++            .is_some_and(|aux| aux == canonical);
++        let bytes = observation_path_bytes(&canonical);
++        let role = if owned_aux {
++            RawFileRole::OwnedAux {
++                expected: bytes.clone(),
++            }
++        } else {
++            RawFileRole::External
++        };
++        return (RawFileTarget::Present(bytes), role);
++    }
++
++    let role = cwd
++        .and_then(|cwd| missing_owned_aux_identity(&cwd, &aux_name, request))
++        .map(|expected| RawFileRole::OwnedAux { expected })
++        .unwrap_or(RawFileRole::External);
++    (RawFileTarget::Missing, role)
++}
++
++fn missing_owned_aux_identity(
++    cwd: &std::path::Path,
++    aux_name: &str,
++    request: &str,
++) -> Option<Vec<u8>> {
++    // Match `find_input`'s quote handling, then use only the request's
++    // logical parent plus file name.  The file itself is missing; no symlink
++    // or kpathsea resolution is allowed to create the identity later.
++    let cleaned: String = request.chars().filter(|&c| c != '"').collect();
++    let path = std::path::Path::new(&cleaned);
++    if path.file_name().and_then(|name| name.to_str()) != Some(aux_name) {
++        return None;
++    }
++    let parent = path
++        .parent()
++        .filter(|parent| !parent.as_os_str().is_empty())
++        .unwrap_or_else(|| std::path::Path::new("."));
++    let parent = std::fs::canonicalize(parent).ok()?;
++    let cwd = std::fs::canonicalize(cwd).ok()?;
++    (parent == cwd).then(|| observation_path_bytes(&parent.join(aux_name)))
++}
++
++/// Receipt of a pdfTeX file utility that exposed raw bytes or metadata
++/// already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
+ /// `\pdffilesize`, `\pdffilemoddate`).  The loaded checkpoint profile cannot
+-/// reconstruct these results from normalized input lines, so it re-observes
+-/// the same request at capture and refuses if the current path/bytes/metadata
+-/// no longer produce the exact result retained in State.
+-#[derive(Clone, Debug, PartialEq, Eq)]
++/// reconstruct these results from normalized input lines, so the receipt is
++/// persisted in the capsule: capture re-observes it at the live boundary and
++/// fresh resume re-observes it before restoring or appending anything.
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+ pub(crate) struct RawFileObservation {
+-    /// Primitive name in the diagnostic.
+-    pub utility: &'static str,
+-    /// Requested file name after the primitive's normal expansion.
++    /// Which utility produced the result.
++    pub utility: RawFileUtility,
++    /// Requested file name after the primitive's normal expansion.  This is
++    /// the primitive's token-string spelling, not a path identity.
+     pub request: String,
+-    /// Exact path resolved by the utility, or `None` for a missing file.
+-    pub path: Option<std::path::PathBuf>,
++    /// Canonical target actually observed (or a missing result).
++    pub target: RawFileTarget,
++    /// Original ownership stamped at observation time.
++    pub role: RawFileRole,
+     /// `\pdffiledump` offset (zero for the other utilities).
+     pub offset: usize,
+     /// `\pdffiledump` length (zero for the other utilities).
+@@ -384,9 +511,10 @@ pub(crate) struct RawFileObservation {
+ 
+ impl RawFileObservation {
+     pub(crate) fn new(
+-        utility: &'static str,
++        utility: RawFileUtility,
+         request: &str,
+-        path: Option<std::path::PathBuf>,
++        target: RawFileTarget,
++        role: RawFileRole,
+         offset: usize,
+         length: usize,
+         result: &[u8],
+@@ -394,7 +522,8 @@ impl RawFileObservation {
+         Self {
+             utility,
+             request: request.to_string(),
+-            path,
++            target,
++            role,
+             offset,
+             length,
+             result_len: result.len(),
+diff --git a/crates/lrs-vm/src/pdfext.rs b/crates/lrs-vm/src/pdfext.rs
+index 3cd33e4..3de9b02 100644
+--- a/crates/lrs-vm/src/pdfext.rs
++++ b/crates/lrs-vm/src/pdfext.rs
+@@ -400,10 +400,16 @@ impl Vm {
+                     Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, path).into_bytes(),
+                     None => Vec::new(),
+                 };
++                let (target, role) = crate::classify_raw_file_observation(
++                    &self.state.job_name,
++                    &name,
++                    path.as_deref(),
++                );
+                 self.note_raw_file_observation(RawFileObservation::new(
+-                    "pdffilemoddate",
++                    crate::RawFileUtility::FileModDate,
+                     &name,
+-                    path,
++                    target,
++                    role,
+                     0,
+                     0,
+                     &result,
+@@ -416,10 +422,16 @@ impl Vm {
+                 let name = String::from_utf8_lossy(&s).into_owned();
+                 let (path, size) = pdfutil::file_size_observed(&name);
+                 let result = size.map(|n| n.to_string().into_bytes()).unwrap_or_default();
++                let (target, role) = crate::classify_raw_file_observation(
++                    &self.state.job_name,
++                    &name,
++                    path.as_deref(),
++                );
+                 self.note_raw_file_observation(RawFileObservation::new(
+-                    "pdffilesize",
++                    crate::RawFileUtility::FileSize,
+                     &name,
+-                    path,
++                    target,
++                    role,
+                     0,
+                     0,
+                     &result,
+@@ -434,10 +446,16 @@ impl Vm {
+                     let name = String::from_utf8_lossy(&s).into_owned();
+                     let (path, digest) = pdfutil::md5_file_observed(&name);
+                     let result = digest.unwrap_or_default();
++                    let (target, role) = crate::classify_raw_file_observation(
++                        &self.state.job_name,
++                        &name,
++                        path.as_deref(),
++                    );
+                     self.note_raw_file_observation(RawFileObservation::new(
+-                        "pdfmdfivesum file",
++                        crate::RawFileUtility::Md5File,
+                         &name,
+-                        path,
++                        target,
++                        role,
+                         0,
+                         0,
+                         &result,
+@@ -488,10 +506,16 @@ impl Vm {
+                 } else {
+                     let (path, dump) = pdfutil::file_dump_observed(&name, offset, length);
+                     let result = dump.unwrap_or_default();
++                    let (target, role) = crate::classify_raw_file_observation(
++                        &self.state.job_name,
++                        &name,
++                        path.as_deref(),
++                    );
+                     self.note_raw_file_observation(RawFileObservation::new(
+-                        "pdffiledump",
++                        crate::RawFileUtility::FileDump,
+                         &name,
+-                        path,
++                        target,
++                        role,
+                         offset,
+                         length,
+                         &result,

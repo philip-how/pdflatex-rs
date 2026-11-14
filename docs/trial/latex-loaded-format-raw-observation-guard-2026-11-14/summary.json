@@ -1,0 +1,36 @@
+{
+  "exe": "/var/tmp/latex-raw-obs-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+  "exe_sha256": "cb5eb7fe23ae0dd8ef35367ee43805ad48c198569b7ef5beeb68ad48cabfa02b",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "raw_semantic": {
+    "capture_exit": 20,
+    "capsule_written": false,
+    "pdf_written": false,
+    "old_md5": "CCEB4031FE6E443175B06DEC8086E9CB",
+    "new_md5": "D02F760290628D7BD70F0CA795E18DFC",
+    "old_bytes": 25,
+    "new_bytes": 29,
+    "normalized_equal": true,
+    "stderr": "checkpoint-test: boundary rejected: unsupported checkpoint boundary: raw-file: pre-capture pdffilesize observation for \"reviewpkg.sty\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state; raw-file: pre-capture pdfmdfivesum file observation for \"reviewpkg.sty\" no longer matches the current file (path, bytes or metadata changed); the retained result cannot be bound to this disk state"
+  },
+  "normalized_main": {
+    "capture_exit": 0,
+    "resume_exit": 0,
+    "native_exit": 0,
+    "pdf_equal": true,
+    "aux_equal": true,
+    "source_bytes_before": 384,
+    "source_bytes_after": 440,
+    "normalized_equal": true,
+    "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+    "aux_sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+    "stderr": "checkpoint-test: captured 8107012 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=11 input_index=1 start=70 loc=71 limit=71 token_len=0 backed_up=false input_line=11 input_first=72 buffer_sha256=6cd323c3b78b21cb6da0a61caffcaade0a8bd34afd7cf71de87932d19ca41fc4 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3"
+  },
+  "string_md5": {
+    "capture_exit": 0,
+    "resume_exit": 0,
+    "pdf_sha256": "c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3",
+    "stderr": "checkpoint-test: captured 8107165 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=10 input_index=1 start=65 loc=66 limit=66 token_len=0 backed_up=false input_line=10 input_first=67 buffer_sha256=d174ec1bfa11c3d04cb97b1eddf9bebec139d06d05588bec2fb7fcf93883db47 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3"
+  }
+}

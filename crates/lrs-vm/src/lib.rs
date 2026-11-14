@@ -46,6 +46,7 @@ pub mod tracing;
 
 use cmd::*;
 use eqtb::*;
+use serde::{Deserialize, Serialize};
 use host::Host;
 use ids::*;
 use token::*;
@@ -359,6 +360,178 @@ pub struct State {
     pub split_bot_mark: Option<TokenList>,
 }
 
+/// The four pdfTeX file utilities whose results expose raw bytes or
+/// metadata.  A typed enum is persisted in the loaded capsule instead of a
+/// borrowed diagnostic string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileUtility {
+    Md5File,
+    FileSize,
+    FileModDate,
+    FileDump,
+}
+
+impl RawFileUtility {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            RawFileUtility::Md5File => "pdfmdfivesum file",
+            RawFileUtility::FileSize => "pdffilesize",
+            RawFileUtility::FileModDate => "pdffilemoddate",
+            RawFileUtility::FileDump => "pdffiledump",
+        }
+    }
+}
+
+/// The target identity actually observed by a utility, stamped when the
+/// primitive executes.  A present target is the canonical path resolved at
+/// observation time; it is never reconstructed later from an old spelling.
+/// Paths are byte strings so a non-UTF-8 canonical target is preserved.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileTarget {
+    Missing,
+    Present(Vec<u8>),
+}
+
+/// Whether the original observation named the run's own main auxiliary.
+///
+/// The exemption belongs to the original request/target/ownership, not to
+/// whatever the request happens to resolve to at capture.  `expected` is the
+/// canonical auxiliary path when it existed, or the canonical parent joined
+/// with the job's auxiliary file name when the probe saw a missing file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileRole {
+    External,
+    OwnedAux { expected: Vec<u8> },
+}
+
+#[cfg(unix)]
+pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    path.as_os_str().as_bytes().to_vec()
+}
+
+#[cfg(not(unix))]
+pub(crate) fn observation_path_bytes(path: &std::path::Path) -> Vec<u8> {
+    path.to_string_lossy().into_owned().into_bytes()
+}
+
+#[cfg(unix)]
+pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
+    use std::os::unix::ffi::OsStringExt;
+    std::path::PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()))
+}
+
+#[cfg(not(unix))]
+pub(crate) fn observation_path(bytes: &[u8]) -> std::path::PathBuf {
+    std::path::PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// Stamp the original target and auxiliary ownership of a utility request at
+/// the moment the primitive executes.  A missing request is recognized as the
+/// job's own auxiliary only by its exact logical name plus canonical parent;
+/// arbitrary missing names stay external even if they later alias the aux.
+pub(crate) fn classify_raw_file_observation(
+    job_name: &str,
+    request: &str,
+    path: Option<&std::path::Path>,
+) -> (RawFileTarget, RawFileRole) {
+    let aux_name = format!("{job_name}.aux");
+    let cwd = std::env::current_dir().ok();
+    if let Some(path) = path {
+        let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        let owned_aux = cwd
+            .as_ref()
+            .and_then(|cwd| std::fs::canonicalize(cwd.join(&aux_name)).ok())
+            .is_some_and(|aux| aux == canonical);
+        let bytes = observation_path_bytes(&canonical);
+        let role = if owned_aux {
+            RawFileRole::OwnedAux {
+                expected: bytes.clone(),
+            }
+        } else {
+            RawFileRole::External
+        };
+        return (RawFileTarget::Present(bytes), role);
+    }
+
+    let role = cwd
+        .and_then(|cwd| missing_owned_aux_identity(&cwd, &aux_name, request))
+        .map(|expected| RawFileRole::OwnedAux { expected })
+        .unwrap_or(RawFileRole::External);
+    (RawFileTarget::Missing, role)
+}
+
+fn missing_owned_aux_identity(
+    cwd: &std::path::Path,
+    aux_name: &str,
+    request: &str,
+) -> Option<Vec<u8>> {
+    // Match `find_input`'s quote handling, then use only the request's
+    // logical parent plus file name.  The file itself is missing; no symlink
+    // or kpathsea resolution is allowed to create the identity later.
+    let cleaned: String = request.chars().filter(|&c| c != '"').collect();
+    let path = std::path::Path::new(&cleaned);
+    if path.file_name().and_then(|name| name.to_str()) != Some(aux_name) {
+        return None;
+    }
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let parent = std::fs::canonicalize(parent).ok()?;
+    let cwd = std::fs::canonicalize(cwd).ok()?;
+    (parent == cwd).then(|| observation_path_bytes(&parent.join(aux_name)))
+}
+
+/// Receipt of a pdfTeX file utility that exposed raw bytes or metadata
+/// already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
+/// `\pdffilesize`, `\pdffilemoddate`).  The loaded checkpoint profile cannot
+/// reconstruct these results from normalized input lines, so the receipt is
+/// persisted in the capsule: capture re-observes it at the live boundary and
+/// fresh resume re-observes it before restoring or appending anything.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct RawFileObservation {
+    /// Which utility produced the result.
+    pub utility: RawFileUtility,
+    /// Requested file name after the primitive's normal expansion.  This is
+    /// the primitive's token-string spelling, not a path identity.
+    pub request: String,
+    /// Canonical target actually observed (or a missing result).
+    pub target: RawFileTarget,
+    /// Original ownership stamped at observation time.
+    pub role: RawFileRole,
+    /// `\pdffiledump` offset (zero for the other utilities).
+    pub offset: usize,
+    /// `\pdffiledump` length (zero for the other utilities).
+    pub length: usize,
+    /// Length and digest of the exact bytes the utility returned.
+    pub result_len: usize,
+    pub result_sha256: [u8; 32],
+}
+
+impl RawFileObservation {
+    pub(crate) fn new(
+        utility: RawFileUtility,
+        request: &str,
+        target: RawFileTarget,
+        role: RawFileRole,
+        offset: usize,
+        length: usize,
+        result: &[u8],
+    ) -> Self {
+        Self {
+            utility,
+            request: request.to_string(),
+            target,
+            role,
+            offset,
+            length,
+            result_len: result.len(),
+            result_sha256: crate::checkpoint::sha256(result),
+        }
+    }
+}
+
 /// The interpreter: serializable `State` plus the host services that must
 /// never go into a format snapshot.
 pub struct Vm {
@@ -366,6 +539,10 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// Provenance of the format actually read by the successful
+    /// `load_format` call in this process.  The checkpoint profile binds its
+    /// capsule to this identity instead of trusting a caller-supplied name.
+    pub(crate) loaded_format: Option<crate::checkpoint::LoadedFormatIdentity>,
     /// `-ini`: \dump is enabled (§1300).
     pub ini: bool,
     /// web2c's process-wide `shellenabledp`/`restrictedshell` policy.  Like
@@ -488,6 +665,16 @@ pub struct Vm {
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
+    /// Bounded list of pre-capture raw-file utility observations in this
+    /// runtime.  This is deliberately outside serializable `State`: it records
+    /// what the process actually observed, and a format load starts with an
+    /// empty ledger.  The loaded checkpoint profile re-observes each request at
+    /// capture instead of pretending that normalized line equality also binds
+    /// the raw bytes/metadata an earlier utility returned.
+    pub(crate) raw_file_observations: Vec<RawFileObservation>,
+    /// Set if a document exceeded the bounded observation ledger.  Capture
+    /// then refuses rather than dropping a receipt it cannot revalidate.
+    pub(crate) raw_file_observation_overflow: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -664,6 +851,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            loaded_format: None,
             ini: false,
             shell_escape: crate::shellescape::ShellEscapePolicy::default(),
             expr_had_error: false,
@@ -703,6 +891,8 @@ impl Vm {
             pdf_shipping_page: false,
             pdf_cur_page_height: 0,
             pdf_aborted: false,
+            raw_file_observations: Vec::new(),
+            raw_file_observation_overflow: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -725,6 +915,21 @@ impl Vm {
         policy: crate::shellescape::ShellEscapePolicy,
     ) {
         self.shell_escape = policy;
+    }
+
+    /// Record one raw-file utility observation.  Identical repeated requests
+    /// are deduplicated; the ledger is bounded so an ordinary TeX loop cannot
+    /// make checkpoint bookkeeping unbounded.  Overflow is itself a refusal
+    /// condition at capture.
+    pub(crate) fn note_raw_file_observation(&mut self, observation: RawFileObservation) {
+        if self.raw_file_observations.contains(&observation) {
+            return;
+        }
+        if self.raw_file_observations.len() < 1024 {
+            self.raw_file_observations.push(observation);
+        } else {
+            self.raw_file_observation_overflow = true;
+        }
     }
 
     // ---------------------------------------------------------------
