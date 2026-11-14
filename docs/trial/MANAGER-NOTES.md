@@ -1778,3 +1778,33 @@ Budget40–55min/cap70/5minsetup, HARDSTOPMonday00:55inbrief. ActualUTC10:52:25Z
 Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. Nootheractive
 engineer/review; completionwakes/no polling. Currentmergedsource00d5b74/
 full571/0/25/schema33; loadedcandidate stillUNMERGED.
+
+## Persisted raw-receipt V6 candidate complete; HIGH pending
+
+6d7815a8 COMPLETE ownorigin/t3/persist-observation-receipts exact
+525d9644f24b5118e2dd193c74ffe249060acbcc GitHubverified; testedsource
+e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109, laterdelta docs/evidence only.
+Parentverifiedall10manifestentries inclreport. Report underlatex-loaded-format-
+raw-receipts-2026-11-14; branchheadline mentionsstaleintermediate16725d4 but
+sourceprovenance clear; final525d964 usedforreview. Suppliedloaded20/0/native
+24sections573/0/45 (one newnonignored overflow test), no618workspaceclaim.
+
+NewLRSCKFR6/LRSCKPT6/envelope6/profile4/engine-r4 owns typedserialized
+utility/targetcanonicalbytes/missing/ORIGINALauxrole/request/args/resultdigest.
+Role stampedatprimitiveexecution, missingauxexactname+canonicalparent only;
+externalaliaslateraux noownershiptransfer. Externalreceipts reobservedcapture
+ANDresumebeforeState/handles/guard. Genuineownedauxrole agreesactualcaptured
+creatednewstream/path/prefix. Unknownfuturelookups stillrefused, rawreceipts
+notnewlookupallowlist. OldV5rejects, format33/V2V3 unchangedclaimed. Exact
+reviewerauxcasesnowcapture20; aftercapturechange/remove nowresume40 supplied.
+Actualcontract requiresindependentrecheck; no selfGO/source merge.
+
+One NEW focusedSolHIGH coherent originalidentity+persistence delta:
+node:delegated-task:command%3Amcp%3A14deeb3a-8aff-4889-8c20-47c474a79482%3Adelegate-task%3Ae92f347f-ba01-413c-8903-d8534c17d064
+Exact525d964. Auxoriginalrole/missing/external/retarget, persistedexternal
+change/remove/appear/date/range/pathvalidation BEFOREeffects, capturedcontext/
+semanticmetadata/version, oldclosedF1/F3/F4/F5, focusednativeproof/suiteaccounting.
+No fullsuite/108/formatbuild/benchmark repeat. Budget25–40min/cap50,HARDSTOP
+Monday00:55inbrief. ActualUTC11:24:29ZSaturdayallowed; pauseenabled/bound/
+futureverifiedbeforelaunch. No activeDeepSeekengineer/otherreview. Completion
+wakes/no polling. Currentmergedsource00d5b74/full571/0/25/schema33 unchanged.
