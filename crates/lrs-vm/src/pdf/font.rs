@@ -590,10 +590,11 @@ pub struct DescriptorState {
     pub charset: BTreeSet<Vec<u8>>,
 }
 
-/// The experimental checkpoint profile records this allowlist instead of
-/// pretending the source hash covers fonts and map files.  Rendering the
-/// first page after resume re-runs the same lookups; every lookup key is
-/// captured here and revalidated by path and SHA-256.
+/// The experimental checkpoint profile records a closed lookup contract
+/// instead of pretending the source hash covers fonts and map files.
+/// Rendering the first page after resume re-runs the same lookups; every key
+/// the supported continuation may request is captured here, including absent
+/// virtual-font probes (recorded as negative dependencies).
 pub(crate) fn checkpoint_font_dependencies(
     fonts: &[crate::fonts::FontInfo],
 ) -> Vec<(crate::checkpoint::DependencyKind, Vec<u8>)> {
@@ -605,6 +606,9 @@ pub(crate) fn checkpoint_font_dependencies(
     ensure_default_map(&mut map, &mut events);
     for info in fonts.iter().skip(1) {
         out.push((Tfm, format!("{}{}.tfm", info.area, info.name).into_bytes()));
+        // `ensure_vf_kind` probes this exact key at the first shipout even
+        // when no virtual font exists, so absence is part of the contract.
+        out.push((VirtualFont, format!("{}.vf", info.name).into_bytes()));
         let Some(entry) = map.get(&info.name) else {
             continue;
         };

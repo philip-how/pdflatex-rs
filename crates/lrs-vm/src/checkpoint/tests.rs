@@ -77,6 +77,17 @@ fn run_helper_with_log_policy(
     capsule: Option<&Path>,
     policy: Option<&str>,
 ) -> Output {
+    run_helper_with_env(role, dir, source, capsule, policy, &[])
+}
+
+fn run_helper_with_env(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    capsule: Option<&Path>,
+    policy: Option<&str>,
+    extra_env: &[(&str, &str)],
+) -> Output {
     let exe = std::env::current_exe().expect("current test executable");
     let mut command = Command::new(exe);
     command
@@ -96,6 +107,9 @@ fn run_helper_with_log_policy(
     }
     if let Some(policy) = policy {
         command.env("LRS_LOG_OPENOUT", policy);
+    }
+    for (name, value) in extra_env {
+        command.env(name, value);
     }
     command.output().expect("spawn checkpoint helper")
 }
@@ -559,6 +573,204 @@ fn boundary_rejects_live_group_conditional_macro_stream_and_font_runtime() {
         );
         assert_artifacts_absent(&capture_dir, "spike");
     }
+}
+
+#[test]
+fn future_font_and_input_lookups_are_closed_by_the_contract() {
+    // R1 reference control: a font first requested after capture.  The
+    // capsule has no key for it, so inserting a local shadow TFM must not be
+    // able to change the resumed PDF.  The refusal restores the log prefix.
+    let root = test_root("future-font-r1");
+    let source = write_source(
+        &root,
+        &SOURCE.replacen(
+            "\\setbox0=",
+            "\\font\\future=cmss10 \\future FUTURE FONT.\\par\n\\setbox0=",
+            1,
+        ),
+    );
+    let baseline_dir = make_job_dir(&root, "baseline");
+    let baseline = run_helper("run", &baseline_dir, &source, None);
+    require_success(&baseline, "future-font uninterrupted baseline");
+    assert!(!read(&baseline_dir.join("spike.pdf")).is_empty());
+
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "future-font capture",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    let installed = Host::find_file("cmr10.tfm", lrs_kpse::Format::Tfm)
+        .expect("installed cmr10.tfm")
+        .0;
+    fs::copy(installed, capture_dir.join("cmss10.tfm")).expect("shadow cmss10.tfm");
+
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "future font was accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("ContinuationLookup") && text.contains("unrecorded continuation lookup"),
+        "wrong future-font rejection: {text}"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "future-font refusal changed the committed log"
+    );
+    println!("future-font-r1: rejected: {}", text.trim());
+
+    // A future \input is outside the one-main-file profile.  Changing the
+    // external file after capture must be rejected, not silently consumed.
+    let root = test_root("future-input-r1");
+    let source = write_source(
+        &root,
+        &SOURCE.replacen("\\setbox0=", "\\input extra.tex\n\\setbox0=", 1),
+    );
+    let baseline_dir = make_job_dir(&root, "baseline");
+    fs::write(baseline_dir.join("extra.tex"), b"ORIGINAL EXTERNAL.\\par\n").expect("extra");
+    require_success(
+        &run_helper("run", &baseline_dir, &source, None),
+        "future-input baseline",
+    );
+    let capture_dir = make_job_dir(&root, "capture");
+    fs::write(capture_dir.join("extra.tex"), b"ORIGINAL EXTERNAL.\\par\n").expect("extra");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "future-input capture",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    fs::write(capture_dir.join("extra.tex"), b"CHANGED EXTERNAL.\\par\n").expect("extra edit");
+
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "future input was accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("unrecorded continuation lookup") && text.contains("tex `extra.tex`"),
+        "wrong future-input rejection: {text}"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "future-input refusal changed the committed log"
+    );
+    println!("future-input-r1: rejected: {}", text.trim());
+
+    // A future lookup that would merely miss is also outside the contract;
+    // the baseline treats a missing \openin as non-fatal, so this exercises
+    // rollback after the continuation has run to completion.
+    let root = test_root("future-missing-r1");
+    let source = write_source(
+        &root,
+        &SOURCE.replacen(
+            "\\setbox0=",
+            "\\openin1=missing-r1.tex \\closein1\n\\setbox0=",
+            1,
+        ),
+    );
+    let baseline_dir = make_job_dir(&root, "baseline");
+    require_success(
+        &run_helper("run", &baseline_dir, &source, None),
+        "future-missing baseline",
+    );
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "future-missing capture",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "unrecorded missing lookup accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("unrecorded continuation lookup") && text.contains("missing-r1.tex"),
+        "wrong unrecorded-missing rejection: {text}"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(read(&capture_dir.join("spike.log")), captured_log);
+    println!("future-missing-r1: rejected: {}", text.trim());
+}
+
+#[test]
+fn absent_vf_and_lookup_environment_are_revalidated_before_append() {
+    // R1 reference control: cmr10.vf is a recorded absence.  Making a valid
+    // VF appear after capture must reject before the committed log append.
+    let root = test_root("valid-new-vf-r1");
+    let source = write_source(&root, SOURCE);
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "valid-new-vf capture",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    fs::write(
+        capture_dir.join("cmr10.vf"),
+        [0xf7, 0xca, 0, 0, 0, 0, 0, 0, 0xa0, 0, 0, 0xf8],
+    )
+    .expect("valid VF bytes");
+
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "new valid VF was accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("DependencyMismatch")
+            && text.contains("VirtualFont")
+            && text.contains("recorded absent"),
+        "wrong VF-presence rejection: {text}"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "VF-presence refusal changed the committed log"
+    );
+    println!("valid-new-vf-r1: rejected: {}", text.trim());
+
+    // The recorded TFM key must resolve through the same lookup roots and
+    // ordering on resume.  A shadow path is a mismatch even with identical
+    // bytes, and is detected before append.
+    let root = test_root("lookup-root-r1");
+    let source = write_source(&root, SOURCE);
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "lookup-root capture",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    let shadow = root.join("shadow");
+    fs::create_dir_all(&shadow).expect("shadow dir");
+    let installed = Host::find_file("cmr10.tfm", lrs_kpse::Format::Tfm)
+        .expect("installed cmr10.tfm")
+        .0;
+    fs::copy(installed, shadow.join("cmr10.tfm")).expect("shadow TFM");
+    let shadow_value = shadow.display().to_string();
+    let resume = run_helper_with_env(
+        "resume",
+        &capture_dir,
+        &source,
+        Some(&capsule_path),
+        None,
+        &[("TFMFONTS", &shadow_value)],
+    );
+    assert_eq!(resume.status.code(), Some(40), "shadow lookup root accepted");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("DependencyMismatch") && text.contains("Tfm") && text.contains("cmr10.tfm"),
+        "wrong lookup-root rejection: {text}"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "lookup-root refusal changed the committed log"
+    );
+    println!("lookup-root-r1: rejected: {}", text.trim());
 }
 
 #[test]

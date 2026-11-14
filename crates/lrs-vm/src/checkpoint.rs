@@ -56,6 +56,15 @@ pub(crate) enum CheckpointError {
     DependencyMismatch { kind: DependencyKind, name: String },
     EnvironmentMismatch { detail: String },
     LogMismatch { detail: String },
+    /// A continuation attempted a resolver lookup that the capsule did not
+    /// bind.  The profile is a closed lookup contract: a future font, map,
+    /// input or other file request is rejected rather than trusted because
+    /// the source bytes are unchanged.
+    ContinuationLookup {
+        format: String,
+        name: String,
+        detail: String,
+    },
     OutputExists { path: String },
     Restore(String),
     Io { path: String, message: String },
@@ -109,6 +118,14 @@ impl std::fmt::Display for CheckpointError {
             CheckpointError::LogMismatch { detail } => {
                 write!(f, "checkpoint log transaction refused: {detail}")
             }
+            CheckpointError::ContinuationLookup {
+                format,
+                name,
+                detail,
+            } => write!(
+                f,
+                "checkpoint continuation lookup refused: {format} `{name}`: {detail}"
+            ),
             CheckpointError::OutputExists { path } => {
                 write!(f, "checkpoint output already exists: {path}")
             }
@@ -173,6 +190,10 @@ pub(crate) enum DependencyKind {
     FontMap,
     Type1Font,
     Encoding,
+    /// Negative entries use an empty `Dependency.path` and zero hash/length to
+    /// record a lookup that *must stay absent* (the first shipout probes
+    /// `<font>.vf` even when the font has no virtual font).
+    VirtualFont,
 }
 
 impl std::fmt::Display for DependencyKind {
@@ -183,6 +204,7 @@ impl std::fmt::Display for DependencyKind {
             DependencyKind::FontMap => "font-map",
             DependencyKind::Type1Font => "type1-font",
             DependencyKind::Encoding => "encoding",
+            DependencyKind::VirtualFont => "virtual-font",
         };
         f.write_str(text)
     }
@@ -202,10 +224,17 @@ pub(crate) struct Dependency {
     pub kind: DependencyKind,
     /// The exact lookup key bytes used before resolution.
     pub name: Vec<u8>,
-    /// Canonical resolved path at capture time.
+    /// Canonical resolved path at capture time.  Empty only for a recorded
+    /// absent [`DependencyKind::VirtualFont`] lookup.
     pub path: String,
     pub len: u64,
     pub sha256: [u8; 32],
+}
+
+impl Dependency {
+    fn is_recorded_absence(&self) -> bool {
+        self.path.is_empty()
+    }
 }
 
 /// Host launch/printing state that is not part of `State` but affects the
@@ -857,6 +886,9 @@ fn resolve_dependency(kind: DependencyKind, name: &[u8], source: &Path) -> Optio
         DependencyKind::Encoding => {
             Host::find_file_bytes(name, lrs_kpse::Format::Enc).map(|(path, _)| path)
         }
+        DependencyKind::VirtualFont => {
+            Host::find_file_bytes(name, lrs_kpse::Format::Vf).map(|(path, _)| path)
+        }
     }
 }
 
@@ -865,12 +897,25 @@ fn dependency_for(
     name: Vec<u8>,
     source: &Path,
 ) -> Result<Dependency, CheckpointError> {
-    let resolved = resolve_dependency(kind, &name, source).ok_or_else(|| {
-        CheckpointError::DependencyUnavailable {
+    let resolved = resolve_dependency(kind, &name, source);
+    let Some(resolved) = resolved else {
+        // A missing VF is a real continuation lookup: record its absence so
+        // resume can reject the file appearing later.  Every other looked-up
+        // dependency is required for the supported continuation.
+        if kind == DependencyKind::VirtualFont {
+            return Ok(Dependency {
+                kind,
+                name,
+                path: String::new(),
+                len: 0,
+                sha256: [0; 32],
+            });
+        }
+        return Err(CheckpointError::DependencyUnavailable {
             kind,
             name: String::from_utf8_lossy(&name).into_owned(),
-        }
-    })?;
+        });
+    };
     let canonical = canonical(&resolved)?;
     if canonical.to_str().is_none() {
         return Err(CheckpointError::DependencyUnavailable {
@@ -1097,11 +1142,30 @@ fn validate_dependencies(
     source_path: &Path,
 ) -> Result<(), CheckpointError> {
     for dependency in dependencies {
-        let resolved = resolve_dependency(dependency.kind, &dependency.name, source_path)
-            .ok_or_else(|| CheckpointError::DependencyUnavailable {
-                kind: dependency.kind,
-                name: String::from_utf8_lossy(&dependency.name).into_owned(),
-            })?;
+        let resolved = resolve_dependency(dependency.kind, &dependency.name, source_path);
+        if dependency.is_recorded_absence() {
+            if dependency.kind != DependencyKind::VirtualFont {
+                return Err(CheckpointError::InvalidCapsule(format!(
+                    "only a virtual-font lookup may be recorded absent, found {}",
+                    dependency.kind
+                )));
+            }
+            if let Some(resolved) = resolved {
+                return Err(CheckpointError::DependencyMismatch {
+                    kind: dependency.kind,
+                    name: format!(
+                        "{} (recorded absent at capture, now resolves to {})",
+                        String::from_utf8_lossy(&dependency.name),
+                        resolved.display()
+                    ),
+                });
+            }
+            continue;
+        }
+        let resolved = resolved.ok_or_else(|| CheckpointError::DependencyUnavailable {
+            kind: dependency.kind,
+            name: String::from_utf8_lossy(&dependency.name).into_owned(),
+        })?;
         let canonical = canonical(&resolved)?;
         if display_path(&canonical) != dependency.path {
             return Err(CheckpointError::DependencyMismatch {
@@ -1239,6 +1303,216 @@ fn restore_state(state: FormatState, boundary: &BoundaryReport) -> Result<State,
     Ok(restored)
 }
 
+fn format_name(format: lrs_kpse::Format) -> &'static str {
+    use lrs_kpse::Format;
+    match format {
+        Format::Tex => "tex",
+        Format::Tfm => "tfm",
+        Format::Vf => "vf",
+        Format::Type1 => "type1",
+        Format::Enc => "enc",
+        Format::Map => "map",
+        Format::Fmt => "fmt",
+        Format::Cnf => "cnf",
+        Format::Bib => "bib",
+        Format::Bst => "bst",
+        Format::Pk => "pk",
+        Format::OpenType => "opentype",
+        Format::TrueType => "truetype",
+        Format::Afm => "afm",
+        Format::Base => "base",
+        Format::Gf => "gf",
+        Format::Mf => "mf",
+        Format::Mp => "mp",
+        Format::Mft => "mft",
+        Format::Ofm => "ofm",
+        Format::Ovf => "ovf",
+        Format::Web2c => "web2c",
+    }
+}
+
+fn dependency_format(kind: DependencyKind) -> lrs_kpse::Format {
+    match kind {
+        DependencyKind::Source | DependencyKind::Tfm => lrs_kpse::Format::Tfm,
+        DependencyKind::FontMap => lrs_kpse::Format::Map,
+        DependencyKind::Type1Font => lrs_kpse::Format::Type1,
+        DependencyKind::Encoding => lrs_kpse::Format::Enc,
+        DependencyKind::VirtualFont => lrs_kpse::Format::Vf,
+    }
+}
+
+#[derive(Clone, Debug)]
+struct LookupRule {
+    format: lrs_kpse::Format,
+    name: Vec<u8>,
+    /// `None` is a recorded absence; a present entry must resolve to exactly
+    /// this canonical path (the bytes were already revalidated by
+    /// [`validate_dependencies`] before execution began).
+    path: Option<String>,
+}
+
+struct LookupGuard {
+    rules: Vec<LookupRule>,
+    violation: Option<String>,
+}
+
+thread_local! {
+    static LOOKUP_GUARD: std::cell::RefCell<Option<LookupGuard>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Install the closed continuation lookup contract.  It is active only while
+/// `resume_and_finish` executes restored work; ordinary runs and capture are
+/// untouched.
+fn install_lookup_guard(dependencies: &[Dependency]) {
+    let mut rules: Vec<LookupRule> = dependencies
+        .iter()
+        .filter(|dependency| dependency.kind != DependencyKind::Source)
+        .map(|dependency| LookupRule {
+            format: dependency_format(dependency.kind),
+            name: dependency.name.clone(),
+            path: if dependency.is_recorded_absence() {
+                None
+            } else {
+                Some(dependency.path.clone())
+            },
+        })
+        .collect();
+    rules.sort_by(|a, b| {
+        format_name(a.format)
+            .cmp(format_name(b.format))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    rules.dedup_by(|a, b| a.format == b.format && a.name == b.name);
+    LOOKUP_GUARD.with(|guard| {
+        *guard.borrow_mut() = Some(LookupGuard {
+            rules,
+            violation: None,
+        })
+    });
+}
+
+fn clear_lookup_guard() {
+    LOOKUP_GUARD.with(|guard| *guard.borrow_mut() = None);
+}
+
+fn lookup_violation() -> Option<String> {
+    LOOKUP_GUARD.with(|guard| {
+        guard
+            .borrow()
+            .as_ref()
+            .and_then(|guard| guard.violation.clone())
+    })
+}
+
+/// Resolver seam used by [`Host::find_file`] and [`Host::find_file_bytes`].
+/// Returns false when the lookup is outside the capsule's recorded contract;
+/// the caller then behaves as if the file was missing, and
+/// `resume_and_finish` turns the recorded violation into a checkpoint error
+/// with the log restored to its committed prefix.
+pub(crate) fn checkpoint_host_lookup(
+    format: lrs_kpse::Format,
+    name: &[u8],
+    resolved: Option<&Path>,
+) -> bool {
+    LOOKUP_GUARD.with(|guard| {
+        let mut guard = guard.borrow_mut();
+        let Some(guard) = guard.as_mut() else {
+            return true;
+        };
+        let Some(rule) = guard
+            .rules
+            .iter()
+            .find(|rule| rule.format == format && rule.name == name)
+        else {
+            guard.violation = Some(format!(
+                "unrecorded continuation lookup for {} `{}`",
+                format_name(format),
+                String::from_utf8_lossy(name)
+            ));
+            return false;
+        };
+        match (&rule.path, resolved) {
+            (None, None) => true,
+            (None, Some(path)) => {
+                guard.violation = Some(format!(
+                    "{} `{}` was absent at capture but now resolves to {}",
+                    format_name(format),
+                    String::from_utf8_lossy(name),
+                    path.display()
+                ));
+                false
+            }
+            (Some(expected), Some(path)) => match canonical(path) {
+                Ok(canonical) if display_path(&canonical) == *expected => true,
+                Ok(canonical) => {
+                    guard.violation = Some(format!(
+                        "{} `{}` resolves to {}, captured {}",
+                        format_name(format),
+                        String::from_utf8_lossy(name),
+                        canonical.display(),
+                        expected
+                    ));
+                    false
+                }
+                Err(error) => {
+                    guard.violation = Some(format!(
+                        "{} `{}` cannot be canonicalized: {error}",
+                        format_name(format),
+                        String::from_utf8_lossy(name)
+                    ));
+                    false
+                }
+            },
+            (Some(expected), None) => {
+                guard.violation = Some(format!(
+                    "{} `{}` no longer resolves (captured {expected})",
+                    format_name(format),
+                    String::from_utf8_lossy(name)
+                ));
+                false
+            }
+        }
+    })
+}
+
+/// During a checkpoint resume a `\openout` may only create a new path.  A
+/// pre-existing path is refused because the resume transaction cannot restore
+/// its bytes if the continuation is later rejected (for example by an
+/// unrecorded lookup).
+pub(crate) fn checkpoint_deny_existing_output(name: &str) -> bool {
+    LOOKUP_GUARD.with(|guard| {
+        let mut guard = guard.borrow_mut();
+        let Some(guard) = guard.as_mut() else {
+            return false;
+        };
+        if std::fs::symlink_metadata(name).is_ok() {
+            guard.violation = Some(format!(
+                "output path `{name}` already exists; checkpoint resume may only create new files"
+            ));
+            return true;
+        }
+        false
+    })
+}
+
+fn rollback_uncommitted_resume(vm: &mut Vm, log_path: &Path, log_prefix: &[u8]) {
+    vm.host.open_out.clear();
+    vm.host.flush_log();
+    vm.host.log_file = None;
+    // Every removed path was absent before execution: PDF/aux are prevalidated
+    // absent, and `openout` refuses pre-existing names while the guard is
+    // active.
+    let created = std::mem::take(&mut vm.host.created_out_files);
+    for name in created {
+        let _ = std::fs::remove_file(&name);
+    }
+    let _ = std::fs::remove_file(log_path.with_extension("pdf"));
+    let _ = std::fs::remove_file(log_path.with_extension("aux"));
+    let _ = std::fs::write(log_path, log_prefix);
+}
+
+
 fn apply_host(vm: &mut Vm, host: &HostIdentity) {
     vm.host.year = host.year;
     vm.host.month = host.month;
@@ -1333,11 +1607,31 @@ pub(crate) fn resume_and_finish(
     vm.state = restored;
     vm.log_opened = true;
     vm.log_name = capsule.log.log_name.clone();
+    install_lookup_guard(&capsule.dependencies);
     vm.main_control_resume();
+    if let Some(detail) = lookup_violation() {
+        rollback_uncommitted_resume(vm, &log_canonical, &capsule.log.prefix);
+        clear_lookup_guard();
+        return Err(CheckpointError::ContinuationLookup {
+            format: "continuation".to_string(),
+            name: capsule.job_name.clone(),
+            detail,
+        });
+    }
     if !vm.fatal {
         vm.final_cleanup();
     }
+    if let Some(detail) = lookup_violation() {
+        rollback_uncommitted_resume(vm, &log_canonical, &capsule.log.prefix);
+        clear_lookup_guard();
+        return Err(CheckpointError::ContinuationLookup {
+            format: "continuation".to_string(),
+            name: capsule.job_name.clone(),
+            detail,
+        });
+    }
     vm.close_files_and_terminate();
+    clear_lookup_guard();
     Ok(ResumeOutcome {
         job_name: capsule.job_name,
         log_path: log_canonical,
