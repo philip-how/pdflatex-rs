@@ -1268,3 +1268,39 @@ accounting, no full suite/108 repeat. Budget30–45min cap60; hard stop Monday
 2026-11-16T00:55Z included. Pause reverified enabled/bound/next before launch.
 No paid DeepSeek engineer active; await completion without polling or duplicate
 review. Current merged engine still85b210d, full556/0/25, release6381f0/a527format.
+
+## Checkpoint HIGH HOLD and bounded dependency repair
+
+HIGH887759c9 completed HOLD exact1152d0e. Report and independent repros:
+/var/tmp/review-checkpoint-1152d0e/REVIEW.md (manifest alongside).
+R1 P1: continuation font/input lookups and absent VF are not closed over;
+valid future cmss10 TFM shadowing and absent-to-present valid cmr10.vf both
+resume successfully with changed output. Future input scope not enforced.
+R2 P2: changed effective LRS_LOG_OPENOUT changes resumed log unnoticed.
+R3 P2: decodable one-bit saved-register corruption changes4242 to4243.
+Independent seven tests passed; supplied563/0/25 and all45 hashes verified.
+
+Manager repaired SMALL R2/R3 directly on completed feature as ad5515e0b8e6e2b9f1b5d07ee0e87bb5e50f07c7
+(origin/t3/live-checkpoint-foundation, pushed). Shared ordinary io helper for
+effective log setting; capture/check pre-append. V2 frame LRSCKFR2/length/SHA256
+validates payload BEFORE decoding, engine identity checkpoint-v2; .lfmt33
+unchanged. Tests cover actual resume env0/false plus decodable one-bit register
+mutation; all seven focused tests pass. Existing V1 evidence remains historical,
+docs explicitly HOLD; no full suite rerun and no source merged to trial.
+Initial cargo/rustfmt commands failed PATH lookup; used /home/philip/.cargo/bin
+and retained /var/tmp/live-checkpoint-target successfully. No artifact removal.
+
+One paid DeepSeek substantive R1 repair launched after UTC05:09Z/notes and
+enabled/bound/nextMonday00:55 pause verification (Saturday allowed):
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3Ae288805e-76b0-4a17-8845-3ccbd0ccb078
+Explicit dependent base ad5515e to merge into its prepared checkout. Budget
+35–50min/cap60, five-minute setup checkpoint, HARDSTOP2026-11-16T00:55Z.
+Require enforceable bounded future-resource/negative-lookup closure BEFORE
+append/output; no positive-only list, lexical regex, unchecked manifest,
+fixture hardcoding, silent after-effects failure, or general PDF/Host rewrite.
+If bounded closure is impractical, preserve runnable reds and exact blocker;
+do not force green. Preserve manager R2/R3 fixes, new separate evidence,
+focused actual review repros and one final full suite if a coherent fix lands.
+No full108/format build, no subagents/review/PR/mainpush, no polling.
+Needs one fresh Sol HIGH recheck after actual repair, not duplicate review now.
+Current merged production remains85b210d556/0/25/schema33 unchanged.
