@@ -121,7 +121,9 @@ package/font/name special case, no unsafe code.
   tests), log SHA-256
   `d071f274072cf7a279e8ed944f86aadf0d4b4ec5f65ff8240a057cb9d0e273a5`.
   The focused `--test trace` run also passed both `trace_logs` and the
-  80.4 s `format_reload_equivalence`.
+  80.4 s `format_reload_equivalence`.  A preceding full suite on the same
+  tests before rustfmt line wrapping is retained as
+  `logs/full-suite.log`; the count above is the exact-head run.
 * Two new regression tests cover only the new runtime state:
   nested backed-up levels keep stack order and pop correctly without a list;
   a structural format capture/restore of a backed-up level restores an
