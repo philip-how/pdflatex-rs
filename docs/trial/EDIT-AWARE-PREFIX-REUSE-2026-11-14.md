@@ -167,3 +167,32 @@ outputs.
 - `scripts/checkpoint/run-edit-reuse-evidence.sh` — runnable reproduction.
 - `docs/trial/edit-aware-prefix-reuse-2026-11-14/` — evidence and
   self-excluded manifest.
+
+## Manager repairs after focused HIGH HOLD (2026-11-14)
+
+Review of exact60a11e5: /var/tmp/review-edit-60a11e/REVIEW.md. The positive
+reuse result passed independently; two material corrections were required.
+
+R1: EditPlan now stores SHA-256 of the exact capsule encoding and validates
+that fingerprint against the capsule supplied to edited resume before other
+restoration/output work. This binds all original source/TCX/state fields,
+not just normalized lines. A new actual two-capture in-process test creates
+capsules A and B at the same source path, adding consumed trailing spaces for
+B so normalized lines/cursors agree while raw source hashes differ. Pairing
+plan A with capsule B rejects for the capsule-association reason and preserves
+B's log/capsule bytes, with no PDF/aux created.
+
+R2 evidence correction: the original malformed-cursor control above was
+masked by LogMismatch after the successful resumed run. It did not prove
+cursor validation. The repaired test makes its own fresh capture with exact
+log prefix and absent PDF/aux, then changes loc to limit+2. It explicitly
+requires UnsupportedBoundary and "buffer cursor is inconsistent", and checks
+unchanged log/capsule plus absent PDF/aux. Historical evidence is retained.
+
+All **12 focused checkpoint tests passed** on the repaired source, including
+the positive edited-rebuild equality and ordinary unchanged-source tests.
+New evidence: edit-aware-prefix-reuse-repair-2026-11-14/, results.log and
+self-excluded MANIFEST.sha256. All intended files are force-added. Script now
+uses that separate directory and expects12tests, preserving original evidence.
+No full-suite/corpus/format run, no production-source behavior or schema change.
+The repairs remain unmerged pending one fresh focused HIGH recheck.

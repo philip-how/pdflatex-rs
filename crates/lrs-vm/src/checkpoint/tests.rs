@@ -1214,8 +1214,8 @@ fn edited_unread_suffix_reuses_consumed_prefix_in_fresh_process() {
     );
 
     // Negative controls.  Every refusal must leave the committed log, the
-    // capsule and the (absent) PDF/aux exactly as the successful capture left
-    // them.
+    // capsule and the completed PDF/aux exactly as the successful resume left
+    // them. Cursor validation below uses its own fresh capture instead.
     let assert_refused = |label: &str,
                           output: &Output,
                           expected_code: i32,
@@ -1297,8 +1297,20 @@ fn edited_unread_suffix_reuses_consumed_prefix_in_fresh_process() {
     );
     fs::write(&source, &edited_bytes).expect("restore valid edited source");
 
-    let bad_cursor = capture_dir.join("bad-cursor.cap");
-    rewrite_capsule(&capsule_path, &bad_cursor, |capsule| {
+    // Use a new capture with its exact unappended prefix and no PDF/aux, so
+    // cursor validation cannot be masked by LogMismatch or OutputExists.
+    let cursor_dir = make_job_dir(&root, "fresh-cursor-capture");
+    let cursor_capsule = cursor_dir.join("checkpoint.cap");
+    fs::write(&source, &original_bytes).expect("restore original for fresh capture");
+    require_success(
+        &run_helper("capture", &cursor_dir, &source, Some(&cursor_capsule)),
+        "fresh cursor capture",
+    );
+    let cursor_log = read(&cursor_dir.join("spike.log"));
+    let cursor_bytes = read(&cursor_capsule);
+    fs::write(&source, &edited_bytes).expect("edit fresh cursor source");
+    let bad_cursor = cursor_dir.join("bad-cursor.cap");
+    rewrite_capsule(&cursor_capsule, &bad_cursor, |capsule| {
         let top = capsule
             .state
             .input_stack
@@ -1306,16 +1318,21 @@ fn edited_unread_suffix_reuses_consumed_prefix_in_fresh_process() {
             .expect("captured input level");
         top.loc = top.limit + 2;
     });
-    let refused = run_helper_edit(&capture_dir, &source, &bad_cursor, &original_path, None);
-    assert_refused(
-        "malformed cursor mapping",
-        &refused,
-        40,
-        &resumed_log,
-        &resumed_pdf,
-        &resumed_aux,
-        &capsule_bytes,
+    let refused = run_helper_edit(&cursor_dir, &source, &bad_cursor, &original_path, None);
+    assert_eq!(refused.status.code(), Some(40));
+    assert!(
+        stderr(&refused).contains("UnsupportedBoundary"),
+        "{}",
+        stderr(&refused)
     );
+    assert!(
+        stderr(&refused).contains("buffer cursor is inconsistent"),
+        "{}",
+        stderr(&refused)
+    );
+    assert_eq!(read(&cursor_dir.join("spike.log")), cursor_log);
+    assert_eq!(read(&cursor_capsule), cursor_bytes);
+    assert_artifacts_absent(&cursor_dir, "spike");
 
     let bad_dependency = capture_dir.join("bad-dependency.cap");
     rewrite_capsule(&capsule_path, &bad_dependency, |capsule| {
@@ -1387,4 +1404,54 @@ fn edited_unread_suffix_reuses_consumed_prefix_in_fresh_process() {
         "edit-reuse controls: prefix/current-line/before-boundary/malformed-cursor/\
          changed-resource/changed-env/changed-path/production-resume all refused"
     );
+}
+
+#[test]
+fn edit_plan_rejects_a_different_capsule_with_equal_normalized_source() {
+    let root = test_root("edit-plan-cross-capsule");
+    let original = edit_source(EDIT_SUFFIX_ORIGINAL).into_bytes();
+    let edited = edit_source(EDIT_SUFFIX_EDITED).into_bytes();
+    let source = write_source(&root, std::str::from_utf8(&original).unwrap());
+    let dir_a = make_job_dir(&root, "capture-a");
+    let cap_a = dir_a.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &dir_a, &source, Some(&cap_a)),
+        "capture A",
+    );
+    let a = decode(&read(&cap_a)).unwrap();
+    let plan = edit_reuse::EditPlan::new(&a, &original, &edited, &source).unwrap();
+
+    // Actual second capture at the same source path. Host trims the extra
+    // raw spaces, so normalized input lines and the current cursor coincide.
+    let original_b = std::str::from_utf8(&original).unwrap().replacen(
+        "\\count255=4242\n",
+        "\\count255=4242  \n",
+        1,
+    );
+    assert_ne!(original_b.as_bytes(), original.as_slice());
+    fs::write(&source, original_b.as_bytes()).unwrap();
+    let dir_b = make_job_dir(&root, "capture-b");
+    let cap_b = dir_b.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &dir_b, &source, Some(&cap_b)),
+        "capture B",
+    );
+    let b = decode(&read(&cap_b)).unwrap();
+    assert_eq!(a.state.files[0].lines, b.state.files[0].lines);
+    assert_eq!(a.state.files[0].next, b.state.files[0].next);
+    assert_ne!(a.source.sha256, b.source.sha256);
+    let log_b = read(&dir_b.join("spike.log"));
+    let bytes_b = read(&cap_b);
+    fs::write(&source, &edited).unwrap();
+    let mut vm = Vm::new(BATCH_MODE, true).unwrap();
+    vm.ini = true;
+    let result = edit_reuse::resume_edited_and_finish(&mut vm, b, &source, &plan);
+    assert!(
+        matches!(result, Err(CheckpointError::SourceMismatch { ref detail })
+        if detail.contains("edit plan belongs to a different capsule")),
+        "{result:?}"
+    );
+    assert_eq!(read(&dir_b.join("spike.log")), log_b);
+    assert_eq!(read(&cap_b), bytes_b);
+    assert_artifacts_absent(&dir_b, "spike");
 }

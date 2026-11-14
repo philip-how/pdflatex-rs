@@ -7,7 +7,7 @@ set -euo pipefail
 ROOT=$(git rev-parse --show-toplevel)
 TARGET=${CARGO_TARGET_DIR:-/var/tmp/edit-reuse-target}
 EVIDENCE=${LRS_CHECKPOINT_EVIDENCE_ROOT:-/var/tmp/edit-reuse-evidence}
-DOCS="$ROOT/docs/trial/edit-aware-prefix-reuse-2026-11-14"
+DOCS="$ROOT/docs/trial/edit-aware-prefix-reuse-repair-2026-11-14"
 export PATH="$HOME/.cargo/bin:$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
 export TMPDIR=${TMPDIR:-/var/tmp}
 export CARGO_INCREMENTAL=0
@@ -21,14 +21,15 @@ CARGO_TARGET_DIR="$TARGET" LRS_CHECKPOINT_EVIDENCE_ROOT="$EVIDENCE" \
   cargo test -j1 -p lrs-vm --lib checkpoint:: -- \
   --test-threads=1 --nocapture 2>&1 | tee "$EVIDENCE/results.log"
 
-if ! grep -q "test result: ok. 11 passed; 0 failed" "$EVIDENCE/results.log"; then
-  echo "edit-reuse evidence: focused checkpoint controls did not report 11 passed" >&2
+if ! grep -q "test result: ok. 12 passed; 0 failed" "$EVIDENCE/results.log"; then
+  echo "edit-reuse evidence: focused checkpoint controls did not report 12 passed" >&2
   exit 1
 fi
 
 rm -rf "$DOCS"
 mkdir -p "$DOCS"
 cp -a "$EVIDENCE/edit-suffix-reuse" "$DOCS/"
+cp -a "$EVIDENCE/edit-plan-cross-capsule" "$DOCS/"
 cp "$EVIDENCE/results.log" "$DOCS/results.log"
 (
   cd "$DOCS"

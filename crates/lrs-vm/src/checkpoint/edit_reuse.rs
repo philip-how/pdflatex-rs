@@ -37,6 +37,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
 pub(crate) struct EditPlan {
+    capsule_sha: [u8; 32],
     source_path: PathBuf,
     original_len: u64,
     original_sha: [u8; 32],
@@ -164,6 +165,7 @@ impl EditPlan {
             ));
         }
         Ok(Self {
+            capsule_sha: sha256(&encode(capsule)?),
             source_path: canonical_source,
             original_len: original.len() as u64,
             original_sha: sha256(original),
@@ -197,6 +199,13 @@ impl EditPlan {
             self.original_lines.len(),
             self.edited_lines.len()
         )
+    }
+
+    fn validate_capsule(&self, capsule: &CheckpointCapsule) -> Result<(), CheckpointError> {
+        if sha256(&encode(capsule)?) != self.capsule_sha {
+            return Err(reject("edit plan belongs to a different capsule"));
+        }
+        Ok(())
     }
 
     fn validate_disk(&self, source_path: &Path) -> Result<(), CheckpointError> {
@@ -335,6 +344,7 @@ pub(crate) fn resume_edited_and_finish(
     plan: &EditPlan,
 ) -> Result<ResumeOutcome, CheckpointError> {
     check_header(&capsule)?;
+    plan.validate_capsule(&capsule)?;
     check_fresh_vm(vm)?;
     let out_dir = output_dir()?;
     if display_path(&out_dir) != capsule.output_dir {
