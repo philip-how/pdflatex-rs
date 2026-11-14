@@ -1804,6 +1804,13 @@ fn loaded_source_pre_marker(prelude: &str) -> String {
     LATEX_LOADED_ARTICLE.replacen(block, &format!("{prelude}\n"), 1)
 }
 
+/// Insert an ordinary pre-capture expansion immediately before the live
+/// marker, keeping the marker in place.
+fn loaded_source_with_prelude(prelude: &str) -> String {
+    let block = "\\catcode`\\|=13 \\let|=\\relax\n|\n";
+    LATEX_LOADED_ARTICLE.replacen(block, &format!("{prelude}\n{block}"), 1)
+}
+
 fn loaded_command(
     role: &str,
     dir: &Path,
@@ -1888,6 +1895,28 @@ fn loaded_checkpoint_process_helper() {
             vm.run(source.to_str().expect("utf-8 source path"));
             eprintln!("loaded capture helper returned without reaching the marker");
             std::process::exit(31);
+        }
+        "probe" => {
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_probe_loaded(trigger, source.clone());
+            vm.run(source.to_str().expect("utf-8 source path"));
+            let outcome = test_hook::outcome();
+            match outcome.rejection {
+                Some(reason) => eprintln!("PROBE-LOADED-REJECT: {reason}"),
+                None => {
+                    eprintln!("probe-loaded did not reject the raw observation");
+                    std::process::exit(31);
+                }
+            }
+            if vm.exit_failure() {
+                eprintln!(
+                    "probe-loaded continuation failed: fatal={} history={} errors={}",
+                    vm.fatal, vm.history, vm.error_count
+                );
+                std::process::exit(32);
+            }
         }
         "resume" => {
             let capsule_path = capsule.expect("resume capsule path");
@@ -2154,6 +2183,34 @@ fn loaded_capsule_identity_corruption_and_format_binding_are_fail_closed() {
         stderr(&rejected)
     );
 
+    // The r3 compatibility identity explicitly rejects capsules captured
+    // before raw-file utility observations were revalidated.  No silent
+    // decode into the current profile contract.
+    let old_engine = root.join("old-engine.cap");
+    rewrite_loaded_capsule(&capsule, &old_engine, |capsule| {
+        capsule.engine =
+            "lrs-vm/0.1.0/schema-33/checkpoint-v5-loaded-format-oneaux-r2".to_string();
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&old_engine));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("IncompatibleEngine"),
+        "{}",
+        stderr(&rejected)
+    );
+
+    let old_profile = root.join("old-profile.cap");
+    rewrite_loaded_capsule(&capsule, &old_profile, |capsule| {
+        capsule.profile_version = 2;
+    });
+    let rejected = loaded_helper("resume", &capture_dir, &source, &format, Some(&old_profile));
+    assert_eq!(rejected.status.code(), Some(40));
+    assert!(
+        stderr(&rejected).contains("IncompatibleProfile"),
+        "{}",
+        stderr(&rejected)
+    );
+
     // Format path/hash binding: a capsule cannot name a different format.
     let bad_format = root.join("bad-format.cap");
     rewrite_loaded_capsule(&capsule, &bad_format, |capsule| {
@@ -2174,6 +2231,258 @@ fn loaded_capsule_identity_corruption_and_format_binding_are_fail_closed() {
     assert!(!capture_dir.join("article.pdf").exists(), "unexpected PDF");
     assert_eq!(read(&capture_dir.join("article.log")), captured_log);
     assert_eq!(read(&capture_dir.join("article.aux")), captured_aux);
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_raw_file_utility_observations_are_bound_and_string_md5_is_ordinary() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let utility_cases: [(&str, &str, &str); 5] = [
+        (
+            "loaded-raw-md5-file",
+            "\\edef\\rawprobe{\\pdfmdfivesum file {article.tex}}",
+            "pdfmdfivesum file",
+        ),
+        (
+            "loaded-raw-filedump",
+            "\\edef\\rawprobe{\\pdffiledump offset 0 length 1 {article.tex}}",
+            "pdffiledump",
+        ),
+        (
+            "loaded-raw-filesize",
+            "\\edef\\rawprobe{\\pdffilesize{article.tex}}",
+            "pdffilesize",
+        ),
+        (
+            "loaded-raw-filemoddate",
+            "\\edef\\rawprobe{\\pdffilemoddate{article.tex}}",
+            "pdffilemoddate",
+        ),
+        (
+            "loaded-raw-missing-size",
+            "\\edef\\rawprobe{\\pdffilesize{no-such-raw-probe.tex}}",
+            "pdffilesize",
+        ),
+    ];
+    for (name, prelude, utility) in utility_cases {
+        let source_text = loaded_source_with_prelude(prelude);
+        let (_root, source, capture_dir, capture) =
+            capture_loaded_case(name, &source_text, &format);
+        require_success(&capture, &format!("{name} capture"));
+        let capsule = capture_dir.join("loaded.cap");
+        assert!(capsule.exists(), "{name} capture wrote no capsule");
+        let resume = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
+        require_success(&resume, &format!("{name} fresh-process resume"));
+        assert!(
+            capture_dir.join("article.pdf").exists(),
+            "{name} resume wrote no PDF"
+        );
+        // The observation itself is retained in the private runtime ledger;
+        // the positive case proves an unchanged disk result is representable
+        // and does not make ordinary capture impossible.
+        assert!(
+            !stderr(&capture).contains("raw-file:"),
+            "{name} retained observation leaked into the wrong case: {}",
+            stderr(&capture)
+        );
+        let _ = utility;
+    }
+
+    // String MD5 is an ordinary expansion over the token string, not a raw
+    // file observation, and must not poison the private checkpoint profile.
+    let source_text =
+        loaded_source_with_prelude("\\edef\\rawprobe{\\pdfmdfivesum{ordinary-string}}");
+    let (_root, source, capture_dir, capture) =
+        capture_loaded_case("loaded-string-md5", &source_text, &format);
+    require_success(&capture, "string-md5 capture");
+    let capsule = capture_dir.join("loaded.cap");
+    assert!(capsule.exists(), "string-md5 capture wrote no capsule");
+    let resume = loaded_helper("resume", &capture_dir, &source, &format, Some(&capsule));
+    require_success(&resume, "string-md5 fresh-process resume");
+    assert!(
+        capture_dir.join("article.pdf").exists(),
+        "string-md5 resume wrote no PDF"
+    );
+}
+
+/// The positive utilities above are revalidated at capture.  Change the raw
+/// file after the utility observed it but before capture; the retained digest
+/// (or size/date/dumped range) must no longer match the current disk.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_raw_file_observation_revalidation_detects_post_observation_change() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    struct CwdGuard(PathBuf);
+    impl Drop for CwdGuard {
+        fn drop(&mut self) {
+            let _ = std::env::set_current_dir(&self.0);
+        }
+    }
+
+    let root = test_root("loaded-raw-revalidate");
+    let probe = root.join("probe.dat");
+    fs::write(&probe, b"OLD-RAW-BYTES\n").expect("write raw probe");
+    let source_text = loaded_source_with_prelude(&format!(
+        "\\edef\\rawprobe{{\\pdfmdfivesum file {{{}}}}}",
+        probe.display()
+    ));
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, &source_text).expect("write source");
+    let job_dir = make_job_dir(&root, "job");
+    fs::copy(&source, job_dir.join("article.tex")).expect("copy fixture");
+
+    let previous = std::env::current_dir().expect("current dir");
+    std::env::set_current_dir(&job_dir).expect("enter job dir");
+    let _guard = CwdGuard(previous);
+    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+    vm.load_format(format.to_str().expect("utf-8 format path"))
+        .expect("load retained format");
+    vm.run(source.to_str().expect("utf-8 source path"));
+    assert!(!vm.exit_failure(), "observation run failed");
+    assert!(
+        vm.raw_file_observations
+            .iter()
+            .any(|observation| observation.utility == "pdfmdfivesum file"),
+        "the actual primitive did not record its file observation"
+    );
+    assert!(
+        loaded::check_raw_file_observations(&vm).is_empty(),
+        "unchanged raw probe was rejected"
+    );
+
+    // Same normalized lines, different raw bytes.
+    fs::write(&probe, b"OLD-RAW-BYTES   \r\n").expect("change raw probe");
+    let failures = loaded::check_raw_file_observations(&vm);
+    assert!(
+        failures.iter().any(|failure| matches!(
+            failure,
+            BoundaryViolation::RawFile(detail)
+                if detail.contains("pre-capture pdfmdfivesum file")
+                    && detail.contains("no longer matches")
+        )),
+        "missing raw-file revalidation refusal: {failures:?}"
+    );
+}
+
+/// A rejected raw-file observation happens in the validator before State is
+/// consumed.  Change the observed package's raw trailing spaces/CRLF at a
+/// closed FIFO boundary, probe the same live boundary in-process, continue
+/// the ordinary run, and compare its final log/PDF/aux with an uninterrupted
+/// native run over the current bytes.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_raw_file_refusal_leaves_the_same_vm_usable() {
+    use std::io::Write as _;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let root = test_root("loaded-raw-probe");
+    let source_text = loaded_source_with_prelude(
+        "\\input{reviewpkg.sty}\n\
+         \\edef\\rawprobe{\\pdfmdfivesum file {reviewpkg.sty}}\n\
+         \\openin2=sync.pipe \\closein2",
+    );
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, &source_text).expect("write probe source");
+
+    let probe_dir = make_job_dir(&root, "probe");
+    fs::copy(&source, probe_dir.join("article.tex")).expect("copy probe fixture");
+    let package = probe_dir.join("reviewpkg.sty");
+    let old = b"\\def\\reviewword{OLDWORD}\n";
+    let new = b"\\def\\reviewword{OLDWORD}   \r\n";
+    fs::write(&package, old).expect("write old package");
+    let fifo = probe_dir.join("sync.pipe");
+    let fifo_c = std::ffi::CString::new(fifo.as_os_str().as_bytes()).expect("fifo path");
+    // SAFETY: the pointer names a NUL-terminated path in this test directory.
+    assert_eq!(unsafe { libc::mkfifo(fifo_c.as_ptr(), 0o600) }, 0);
+
+    let writer = {
+        let fifo = fifo.clone();
+        let package = package.clone();
+        std::thread::spawn(move || {
+            let mut handle = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&fifo)
+                .expect("open probe fifo");
+            fs::write(&package, new).expect("replace package after observation");
+            handle.write_all(b"go\n").expect("release probe fifo");
+        })
+    };
+    let probe = loaded_command("probe", &probe_dir, &source, &format, None)
+        .output()
+        .expect("spawn loaded raw-observation probe");
+    writer.join().expect("probe fifo writer");
+    require_success(&probe, "loaded raw-observation probe");
+    let rejection = stderr(&probe);
+    assert!(
+        rejection.contains("PROBE-LOADED-REJECT")
+            && rejection.contains("raw-file:")
+            && rejection.contains("pdfmdfivesum file")
+            && rejection.contains("no longer matches"),
+        "probe did not report the intended rejection: {rejection}"
+    );
+
+    let native_dir = make_job_dir(&root, "native");
+    fs::copy(&source, native_dir.join("article.tex")).expect("copy native fixture");
+    fs::write(native_dir.join("reviewpkg.sty"), new).expect("write native package");
+    fs::write(native_dir.join("sync.pipe"), b"go\n").expect("write native sync file");
+    let native = loaded_helper("run", &native_dir, &source, &format, None);
+    require_success(&native, "probe native baseline");
+    assert_eq!(
+        read(&probe_dir.join("article.log")),
+        read(&native_dir.join("article.log")),
+        "continuation after refusal changed the log"
+    );
+    assert_eq!(
+        read(&probe_dir.join("article.pdf")),
+        read(&native_dir.join("article.pdf")),
+        "continuation after refusal changed the PDF"
+    );
+    assert_eq!(
+        read(&probe_dir.join("article.aux")),
+        read(&native_dir.join("article.aux")),
+        "continuation after refusal changed the auxiliary"
+    );
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+    assert!(vm.raw_file_observations.is_empty());
+    vm.note_raw_file_observation(crate::RawFileObservation::new(
+        "pdffilesize",
+        "probe.tex",
+        None,
+        0,
+        0,
+        b"12",
+    ));
+    assert_eq!(vm.raw_file_observations.len(), 1);
+    assert_eq!(vm.raw_file_observations[0].utility, "pdffilesize");
+    assert_eq!(vm.raw_file_observations[0].result_len, 2);
+    vm.load_format(format.to_str().expect("utf-8 format path"))
+        .expect("load format");
+    assert!(
+        vm.raw_file_observations.is_empty(),
+        "format load did not reset the runtime observation ledger"
+    );
+    let other = Vm::new(BATCH_MODE, false).expect("other VM");
+    assert!(
+        other.raw_file_observations.is_empty(),
+        "an unrelated VM inherited a raw-file observation"
+    );
 }
 
 #[test]

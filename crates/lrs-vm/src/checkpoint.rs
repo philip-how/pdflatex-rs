@@ -233,6 +233,7 @@ pub(crate) enum BoundaryViolation {
     Output(String),
     Pdf(String),
     Runtime(String),
+    RawFile(String),
     Font(String),
     Host(String),
     Identity(String),
@@ -251,6 +252,7 @@ impl std::fmt::Display for BoundaryViolation {
             BoundaryViolation::Output(detail) => ("output", detail),
             BoundaryViolation::Pdf(detail) => ("pdf", detail),
             BoundaryViolation::Runtime(detail) => ("runtime", detail),
+            BoundaryViolation::RawFile(detail) => ("raw-file", detail),
             BoundaryViolation::Font(detail) => ("font", detail),
             BoundaryViolation::Host(detail) => ("host", detail),
             BoundaryViolation::Identity(detail) => ("identity", detail),
@@ -1964,6 +1966,9 @@ pub(crate) mod test_hook {
         Capture { capsule: PathBuf },
         CaptureEdit { capsule: PathBuf },
         CaptureLoaded { capsule: PathBuf },
+        /// Test-only validation probe: run the loaded capture validator at the
+        /// marker but consume/write nothing, then continue in the same VM.
+        ProbeLoaded,
         RejectContinue,
     }
 
@@ -2006,6 +2011,10 @@ pub(crate) mod test_hook {
         arm(trigger, source, Mode::CaptureLoaded { capsule });
     }
 
+    pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
+        arm(trigger, source, Mode::ProbeLoaded);
+    }
+
     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::RejectContinue);
     }
@@ -2045,6 +2054,8 @@ pub(crate) mod test_hook {
                     loaded::write_loaded_capsule(path, &capsule)
                         .map(|bytes| (bytes, boundary.to_string()))
                 }),
+            Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
+                .map(|(_, boundary)| (0, boundary.to_string())),
             Mode::RejectContinue => {
                 capture(vm, &armed.source).map(|(_, boundary)| (0, boundary.to_string()))
             }

@@ -20,14 +20,13 @@ pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT5";
 pub(crate) const LOADED_CAPSULE_VERSION: u32 = 5;
 pub(crate) const LOADED_PROFILE_NAME: &str =
     "loaded-format-stable-vmode-latex-article-oneaux";
-pub(crate) const LOADED_PROFILE_VERSION: u32 = 2;
-/// The `-r2` suffix marks the repaired source/history/auxiliary-acquisition
-/// contract (opened-spelling binding, per-record translated-line provenance,
-/// restored buffer association, and setup handles acquired before publish).
+pub(crate) const LOADED_PROFILE_VERSION: u32 = 3;
+/// The `-r3` suffix marks the repaired raw-file utility observation exclusion
+/// (on top of the r2 source/history/auxiliary-acquisition contract).
 pub(crate) const LOADED_ENGINE_IDENTITY: &str = concat!(
     "lrs-vm/",
     env!("CARGO_PKG_VERSION"),
-    "/schema-33/checkpoint-v5-loaded-format-oneaux-r2"
+    "/schema-33/checkpoint-v5-loaded-format-oneaux-r3"
 );
 
 const LOADED_FRAME_MAGIC: &[u8; 8] = b"LRSCKFR5";
@@ -551,8 +550,123 @@ fn check_loaded_state(
     failures
 }
 
+/// Re-run one recorded file utility against the current disk.  The result
+/// bytes are computed through the same pdfutil path as the primitive, so the
+/// comparison covers size, MD5 bytes, modification date and dumped bytes
+/// (including the offset/length range).
+fn reproduce_raw_observation(
+    vm: &Vm,
+    observation: &crate::RawFileObservation,
+) -> (Option<PathBuf>, Vec<u8>) {
+    match observation.utility {
+        "pdfmdfivesum file" => {
+            let (path, digest) = crate::pdfutil::md5_file_observed(&observation.request);
+            (path, digest.unwrap_or_default())
+        }
+        "pdffilesize" => {
+            let (path, size) = crate::pdfutil::file_size_observed(&observation.request);
+            (
+                path,
+                size.map(|n| n.to_string().into_bytes()).unwrap_or_default(),
+            )
+        }
+        "pdffilemoddate" => {
+            let path = crate::pdfutil::find_input(&observation.request);
+            let result = match &path {
+                Some(path) => {
+                    crate::pdfutil::file_mod_date(&vm.pdf, &vm.host, path).into_bytes()
+                }
+                None => Vec::new(),
+            };
+            (path, result)
+        }
+        "pdffiledump" => {
+            if observation.length == 0 {
+                (None, Vec::new())
+            } else {
+                let (path, dump) = crate::pdfutil::file_dump_observed(
+                    &observation.request,
+                    observation.offset,
+                    observation.length,
+                );
+                (path, dump.unwrap_or_default())
+            }
+        }
+        _ => (None, Vec::new()),
+    }
+}
+
+/// The one captured auxiliary is an output this run owns.  TeX may probe its
+/// size/date/anchor state before later writes; native execution has the same
+/// early snapshot in State, and the captured durable prefix binds the file
+/// itself.  Excluding that single output target keeps the revalidation bound
+/// to externally supplied inputs rather than rejecting normal aux growth.
+fn observation_targets_main_aux(vm: &Vm, observation: &crate::RawFileObservation) -> bool {
+    let aux_name = format!("{}.aux", vm.state.job_name);
+    let Ok(cwd) = std::env::current_dir() else {
+        return false;
+    };
+    let aux_path = cwd.join(&aux_name);
+    if let Some(path) = &observation.path {
+        if path == &aux_path {
+            return true;
+        }
+        if let (Ok(path), Ok(aux)) = (canonical(path), canonical(&aux_path)) {
+            return path == aux;
+        }
+        return false;
+    }
+    if observation.request == aux_name || observation.request == format!("./{aux_name}") {
+        return true;
+    }
+    crate::pdfutil::find_input(&observation.request).is_some_and(|path| {
+        path == aux_path
+            || canonical(&path)
+                .ok()
+                .zip(canonical(&aux_path).ok())
+                .is_some_and(|(path, aux)| path == aux)
+    })
+}
+
+/// The loaded profile does not claim identity of every original raw read.
+/// It binds normalized input lines and current disk identities, and for the
+/// four file utilities that exposed raw bytes/metadata it stores the actual
+/// observed result in this runtime ledger and re-observes it here.  A
+/// post-observation trailing-space/CRLF change (the F2-R case) therefore
+/// disagrees before State is consumed or a capsule is written.
+pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
+    if vm.raw_file_observation_overflow {
+        failures.push(BoundaryViolation::RawFile(
+            "more than 1024 distinct pre-capture raw-file utility observations cannot be \
+             represented by this profile"
+                .to_string(),
+        ));
+        return failures;
+    }
+    for observation in &vm.raw_file_observations {
+        if observation_targets_main_aux(vm, observation) {
+            continue;
+        }
+        let (path, result) = reproduce_raw_observation(vm, observation);
+        if path != observation.path
+            || result.len() != observation.result_len
+            || sha256(&result) != observation.result_sha256
+        {
+            failures.push(BoundaryViolation::RawFile(format!(
+                "pre-capture {} observation for {:?} no longer matches the current file \
+                 (path, bytes or metadata changed); the retained result cannot be bound to \
+                 this disk state",
+                observation.utility, observation.request
+            )));
+        }
+    }
+    failures
+}
+
 fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
+    failures.extend(check_raw_file_observations(vm));
     if vm.loaded_format.as_ref() != Some(format) {
         failures.push(BoundaryViolation::Identity(
             "running VM did not load the capsule's exact format bytes".to_string(),
@@ -984,10 +1098,13 @@ fn capture_loaded_runtime(
     ))
 }
 
-pub(crate) fn capture_loaded(
-    vm: &mut Vm,
-    source_path: &Path,
-) -> Result<(LoadedCheckpointCapsule, LoadedBoundaryReport), CheckpointError> {
+/// Validate the live boundary and loaded-format identity without consuming or
+/// mutating State.  Capture calls this before it snapshots anything; the test
+/// probe uses the same function so a rejected raw-file observation can be
+/// followed by ordinary continuation in the same VM.
+pub(crate) fn validate_loaded_capture(
+    vm: &Vm,
+) -> Result<(LoadedFormatIdentity, LoadedBoundaryReport), CheckpointError> {
     let format = vm.loaded_format.clone().ok_or_else(|| {
         CheckpointError::UnsupportedBoundary(vec![BoundaryViolation::Environment(
             "VM has not successfully loaded a format".to_string(),
@@ -1003,6 +1120,14 @@ pub(crate) fn capture_loaded(
         ]));
     }
     let boundary = validate_loaded_boundary(vm, &format)?;
+    Ok((format, boundary))
+}
+
+pub(crate) fn capture_loaded(
+    vm: &mut Vm,
+    source_path: &Path,
+) -> Result<(LoadedCheckpointCapsule, LoadedBoundaryReport), CheckpointError> {
+    let (format, boundary) = validate_loaded_capture(vm)?;
     let (source, _) = source_snapshot(source_path, &vm.state.files, &vm.host)?;
     let (
         out_dir,

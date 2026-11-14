@@ -352,6 +352,12 @@ impl Vm {
         self.pdf_pending_objects.clear();
         self.pdf_last_ximage_pages = 0;
         self.pdf_last_ximage_colordepth = 0;
+        // Raw-file utility receipts describe observations made by this runtime.
+        // A successful format load starts a fresh document/runtime, so it
+        // starts an empty ledger too; nothing in the dumped format carries an
+        // earlier process's utility results.
+        self.raw_file_observations.clear();
+        self.raw_file_observation_overflow = false;
         self.pdf_transparent_page_group = self.state.pdf_images.transparent_group();
         self.pdf_transparent_page_group_written = false;
         self.pdf_page_group_val = None;
