@@ -149,6 +149,14 @@ incremental re-typesetting, and native Rust accelerators for hot packages.
 4. **Corpus parity.**  Corpus of at least 100 documents across classes and
    common packages (sources from arXiv and CTAN examples, unmodified).
    Exit: 100% gate-level on the corpus.  Fix the engine, never documents.
+   **User scope amendment (2026-11-14):** the current 108-document checkpoint
+   may proceed with the two explicitly accepted limitations documented in
+   [USER-ACCEPTED-CORPUS-LIMITATIONS-2026-11-14.md](USER-ACCEPTED-CORPUS-LIMITATIONS-2026-11-14.md):
+   the confirmed reference-memory bug in 14505 and inspection-budget no-verdict
+   in 08149. Keep their strict FAIL/NO VERDICT results and the full inventory.
+   Report 106 verified full passes + two accepted limitations; do not claim
+   literal 100% gate parity or require a memory-compatibility rewrite for
+   14505. This is not a general waiver for other differences or regressions.
 5. **Speed.**  Snapshot load time, incremental re-typesetting from
    checkpoints (designed in a spike after milestone 2, before state
    representation is frozen), guarded accelerators, parallelism.

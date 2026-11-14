@@ -2,9 +2,27 @@
 
 Direction lives in PLAN.md. Current state here; history/evidence in trial reports.
 
+## Latest user direction — supersedes older pending-decision notes
+
+2026-11-14: user explicitly accepts BOTH remaining corpus limitations:
+(1) no need to reproduce confirmed reference bug14505, (2) inspection-budget
+case08149 does not block progress. Exact wording and narrow scope recorded in
+USER-ACCEPTED-CORPUS-LIMITATIONS-2026-11-14.md and PLAN scope amendment.
+Report **106 verified full passes + one accepted compatibility limitation +
+one accepted verification limitation**. Strict outcomes remain14505FAIL and
+08149NOVERDICT; do NOT relabel108pass or claim literal100% parity. All108
+compile/all292passaux match. Existing font6 deferral unchanged. NO blanket
+waiver for other bugs/limits/regressions, no gate/harness/source changes.
+Stop further allocator/glue-identity/physical-memory reproduction work for
+14505; completed research retained. No active paid child or review, therefore
+no cancellation needed. Do not launch another observer/replay/design loop.
+Trial may proceed beyond this checkpoint with explicit limitations; next
+independent work is PLAN speed/checkpoint readiness, grounded in current
+reviewed engine554/0/25 and schema33, without repeating full108.
+
 ## Pricing boundary and active work
 
-UTC checked 2026-11-14T01:21:39Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T01:48:23Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
