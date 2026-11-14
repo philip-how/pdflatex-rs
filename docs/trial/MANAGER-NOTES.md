@@ -1205,3 +1205,35 @@ Next meaningful slice: explicit fail-closed initial checkpoint/profile with
 independent-process continuation and log/output/dependency transaction;
 normalformatload/schema untouched, unsupported states rejected. No claim
 ofgeneralincrementaleditinguntil actualsafe reuse+invalidation demonstrated.
+
+## Active checkpoint implementation (2026-11-14T04:20Z)
+
+One paid DeepSeek engineer launched from f1470c4:
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A93df297a-31e4-434d-9fed-05b9a3735721
+Task ID for cancellation: 93df297a-31e4-434d-9fed-05b9a3735721.
+Feature t3/live-checkpoint-foundation, isolated checkout
+/home/philip/.t3/worktrees/latex-rs/t3-738ce1e1-98fd84febd1aa9bf.
+Paid window open Saturday; pause verified BEFORE launch at 04:17:52Z:
+enabled, bound to this manager, next 2026-11-16T00:55:00.000Z. Hard stop
+included in brief. Budget 45–60 minutes, cap 75; no running-task polling.
+
+Build ONE crate-private experimental, fail-closed checkpoint profile with
+independent OS-process continuation. Stable outer vertical mode before first
+shipout; strict save-group/input/conditional/alignment/runtime/I/O guards.
+Separate versioned envelope, no ordinary format/schema change. Preserve or
+reject every State/Vm/Host field; validate source/path/environment/dependencies
+before output effects. Log prefix/position transaction; fresh Vm resumes real
+scanner/dispatcher without format-load scrub or replaying already-run input.
+Baseline versus independent capture/resume must match final log/PDF/aux bytes;
+unsupported/corrupt/changed-source cases must reject without damaging output.
+Current INITEX-only empty-stream scope excludes ordinary LaTeX documents.
+No edit reuse, public CLI, general PDF transaction, or incremental speed claim.
+
+Unreviewed spike hooks c02b111 may be imported explicitly into this feature;
+final coherent Sol HIGH review must cover them plus all new implementation.
+If missing state prevents the bounded proof, preserve exact failure and stop
+rather than expanding into a generic Host/PDF/editor rewrite. Final full Rust
+suite once, focused negative/continuation controls; no full 108 rerun or genuine
+format build. One target, CARGO_INCREMENTAL=0, jobs=1, TMPDIR=/var/tmp; retain
+all existing binaries/formats/evidence. No subagents/review/PR/main push.
+Completion wakes manager; no duplicate implementation or review launched.
