@@ -175,7 +175,7 @@ The 563/0/25 result and V1 capsule hashes above remain historical evidence.
 No source has merged into trial, and no dependency completeness claim is made
 until R1 repair and a fresh focused HIGH recheck.
 
-**R1 repaired 2026-11-14** at tested head `3e73c05`: see
+**R1 repaired 2026-11-14** at tested head `cc02b90`: see
 `REPORT-R1-2026-11-14.md`. The closed continuation lookup contract records
 positive TFM/map/Type1/encoding entries and negative VF probes, revalidates
 them before append, and enforces the same keys in the resolver during resume.

@@ -33,7 +33,7 @@ open-input-stream: rejected: checkpoint-test: boundary rejected: unsupported che
 prior-output-effect: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: output: output files were already created: ["spike.tmp"]
 font-runtime: rejected: checkpoint-test: boundary rejected: unsupported checkpoint boundary: font: pdf_font_attr runtime store is not empty
 ok
-test checkpoint::tests::capsule_identity_corruption_and_output_controls_are_fail_closed ... wrong-engine: rejected: RESUME-REJECT: IncompatibleEngine { expected: "lrs-vm/0.1.0/schema-33/checkpoint-v2", found: "other-engine/schema-33" }
+test checkpoint::tests::capsule_identity_corruption_and_output_controls_are_fail_closed ... wrong-engine: rejected: RESUME-REJECT: IncompatibleEngine { expected: "lrs-vm/0.1.0/schema-33/checkpoint-v2-r1", found: "other-engine/schema-33" }
 wrong-profile: rejected: RESUME-REJECT: IncompatibleProfile { expected: "inittex-stable-vmode-prefirstshipout v1", found: "other-profile v1" }
 wrong-version: rejected: RESUME-REJECT: UnsupportedVersion { expected: 2, found: 3 }
 changed-dependency: rejected: RESUME-REJECT: DependencyMismatch { kind: Tfm, name: "cmr10.tfm" }
@@ -47,7 +47,7 @@ test checkpoint::tests::future_font_and_input_lookups_are_closed_by_the_contract
 future-input-r1: rejected: RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tex `extra.tex`" }
 future-missing-r1: rejected: RESUME-REJECT: ContinuationLookup { format: "continuation", name: "spike", detail: "unrecorded continuation lookup for tex `missing-r1.tex`" }
 ok
-test checkpoint::tests::independent_process_checkpoint_resume_matches_uninterrupted ... independent checkpoint evidence: capsule=486362 B baseline=843 B log=843 B pdf=17299 B aux=25 B; resume stdout: running 1 test
+test checkpoint::tests::independent_process_checkpoint_resume_matches_uninterrupted ... independent checkpoint evidence: capsule=486365 B baseline=843 B log=843 B pdf=17299 B aux=25 B; resume stdout: running 1 test
 test checkpoint::tests::checkpoint_process_helper ... RESUME-OK: job=spike boundary=mode=1 nest=0 input_levels=2 files=1 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/live-checkpoint-evidence-r1/green/capture/spike.log pdf=/var/tmp/live-checkpoint-evidence-r1/green/capture/spike.pdf aux=/var/tmp/live-checkpoint-evidence-r1/green/capture/spike.aux
 ok
 
