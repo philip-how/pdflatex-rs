@@ -1850,3 +1850,31 @@ Budget35–50min/cap65,5minsetup, HARDSTOPMonday00:55inbrief. ActualUTC11:33:31Z
 Saturdayallowed/pauseenabled/bound/futureverifiedbeforelaunch. No otheractive
 engineer/review/no polling; completionwakes. Currentmerged573/0/45/schema33,
 V6unchangedarticleonly; performanceunknown untilmeasured.
+
+## Loaded overhead measured; opt-in tracking is next
+
+0793ef49 COMPLETE docs-only8c8d9c41716be6b7fca0b37c81c3b278cccb79d2,
+origin/t3/measure-checkpoint-overhead verified. All12manifesthashes checked;
+report-only feature merged2582160, source unchanged. Manager independently
+recomputed all9pairedratios and7restartpairs fromrawsamples; verificationJSON
+allpass andhardenedauxunion/list-ratios helpers inspected. Corrected rawutility
+paired rounding1.267→1.266 (actual1.2664895); reportmanifesthash updated only.
+Baseline source00d5b74 release7e09d135... vs V6e3b442f/de04df1releasec641df56...,
+serialbuilds/matchedgenuinea527format/CPU3/warmcache, n7fixed/n5real. Ordinary
+startup48.307→54.652ms paired1.133 (+6.345ms), hello+7.114ms, long55p+7.169ms;
+formatcanonicalization/full11.3MB SHA cost on everyordinaryload. Rawutility2002
+calls +20.701ms, indicative~7.2us/call beyondstartupdelta. 14493/02010 paired
+1.014 each. Macrocsname unexplainedregression1.049primary/1.169replica with
+widebins; ifx~1.005primary/1.009replica. Don'tdismissasnoise/no-regression.
+
+PrivateV6 same releaseTESThelper tinyunchanged354Barticle: full84.571ms,
+capture101.407ms/resume93.045ms, pair194.571ms/2.301x/+110ms, capsule8,107,835B.
+All7samples logPDFaux exact/fullprefixpreserved/noerrors. This is slowerthan
+fullrun onsmallfixture, NOTeditingbenefit or measuredphasebreakdown.
+All6ordinaryPDFs baselinecandidatebyteequal/strictoracle55long+10/27real etc,
+fonts/CMap/text/auxunions/statusprobe pass; raw1482filesimmutablecache retained.
+No sourceoptimization/fullsuite108/formatbuild done. Currentcompiledstill
+e3b442f/full573/0/45/schema33. ActualUTC11:58:19Z Saturdayallowed; disk50GiBfree,
+nextMonday00:55pauseenabled/bound/futureverified. Next narrowoptimization:
+explicit internaltracking opt-in BEFOREexecution/formatload; defaultordinary
+load/utilities avoidcheckpointwork, captures mustrefuse missinghistory.
