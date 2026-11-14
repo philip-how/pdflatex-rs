@@ -559,6 +559,13 @@ pub struct SourceCache {
 }
 
 impl SourceCache {
+    /// True only before any included PDF was opened.  The initial checkpoint
+    /// profile excludes imports entirely; their lopdf documents and object
+    /// identity maps are not serializable.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty() && self.released.is_none()
+    }
+
     /// `find_add_document` (`pdftoepdf.cc:186-226`).  Reuse an open document
     /// without touching its copied-object map; reuse a released document only
     /// when the file has not changed, then the caller starts with an empty

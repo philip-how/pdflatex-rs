@@ -68,6 +68,13 @@ impl FontAttrStore {
         self.attrs.clear();
         self.nobuiltin.clear();
     }
+
+    /// True only before any `\pdffontattr`/`\pdfnobuiltintounicode` call.
+    /// Runtime C arrays are not in the structural state; the checkpoint
+    /// profile asserts this default instead of dropping the values.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.attrs.is_empty() && self.nobuiltin.is_empty()
+    }
 }
 
 impl Vm {

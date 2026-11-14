@@ -86,6 +86,22 @@ fn outline_list_count(outlines: &BTreeMap<PdfObjId, OutlineEntry>, p: PdfObjId) 
 }
 
 impl PdfMetadata {
+    /// True only while every document-level token list/outline slot is unset.
+    /// Metadata assigned before a checkpoint is runtime-only in this engine;
+    /// the profile rejects it instead of pretending it was captured.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.info_toks.is_none()
+            && self.catalog_toks.is_none()
+            && self.names_toks.is_none()
+            && self.trailer_toks.is_none()
+            && self.trailer_id_toks.is_none()
+            && self.catalog_openaction.is_none()
+            && self.outlines.is_empty()
+            && self.first_outline.is_none()
+            && self.last_outline.is_none()
+            && self.parent_outline.is_none()
+    }
+
     /// The initial `\pdfoutline` list insertion and count-based return-to-parent
     /// algorithm (`pdftex.web:34995-35030`).  `entry` has already been inserted in
     /// `outlines` under `entry.object`.

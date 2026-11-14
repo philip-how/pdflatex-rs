@@ -1,0 +1,632 @@
+//! Independent-process evidence and fail-closed controls for the
+//! experimental checkpoint profile.  These tests are compiled only in the
+//! test profile; the production CLI has no checkpoint path.
+
+use super::*;
+use crate::pdfstate::PdfState;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const SOURCE: &str = r#"\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\$=3
+\catcode`\&=4 \catcode`\^=7 \catcode`\_=8 \catcode`\~=13 \catcode`\^^I=10
+\pdfoutput=1
+\pdfpagewidth=200pt \pdfpageheight=100pt
+\pdfhorigin=10pt \pdfvorigin=10pt
+\hsize=180pt \vsize=80pt \parindent=0pt
+\font\tenrm=cmr10
+\def\later{PAGE-TWO-MACRO}
+\count255=4242
+\everyjob={\message{REPLAYED-EVERYJOB}}
+\tenrm Text before checkpoint.
+\par
+\let\checkpointhere=\relax
+\checkpointhere
+\setbox0=\vbox{\hbox{\tenrm Before box content}}
+\message{AFTER-CHECKPOINT: \later/\the\count255}
+\openout1=\jobname.aux
+\write1{AUX: \later/\the\count255}
+\closeout1
+\tenrm Text after checkpoint from \later/\the\count255.
+\par
+\vfill\penalty-10000
+\shipout\vbox{\hbox{\tenrm \later\ \the\count255}}
+\end
+"#;
+
+fn variant_source(before_boundary: &str) -> String {
+    let marker = "\\tenrm Text before checkpoint.";
+    SOURCE.replacen(marker, &format!("{before_boundary}\n{marker}"), 1)
+}
+
+fn test_root(name: &str) -> PathBuf {
+    let root = match std::env::var_os("LRS_CHECKPOINT_EVIDENCE_ROOT") {
+        Some(base) => PathBuf::from(base).join(name),
+        None => std::env::temp_dir().join(format!(
+            "lrs-checkpoint-foundation-{}-{name}",
+            std::process::id()
+        )),
+    };
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).expect("create test root");
+    root
+}
+
+fn write_source(root: &Path, source: &str) -> PathBuf {
+    let src = root.join("src");
+    fs::create_dir_all(&src).expect("create source dir");
+    let path = src.join("spike.tex");
+    fs::write(&path, source).expect("write source");
+    path
+}
+
+fn make_job_dir(root: &Path, name: &str) -> PathBuf {
+    let dir = root.join(name);
+    fs::create_dir_all(&dir).expect("create job dir");
+    dir
+}
+
+fn run_helper(role: &str, dir: &Path, source: &Path, capsule: Option<&Path>) -> Output {
+    run_helper_with_log_policy(role, dir, source, capsule, None)
+}
+
+fn run_helper_with_log_policy(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    capsule: Option<&Path>,
+    policy: Option<&str>,
+) -> Output {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .arg("--exact")
+        .arg("checkpoint::tests::checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_CHECKPOINT_ROLE", role)
+        .env("LRS_CHECKPOINT_SOURCE", source)
+        .env_remove("SOURCE_DATE_EPOCH")
+        .env_remove("FORCE_SOURCE_DATE")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_CHECKPOINT_CAPSULE", capsule);
+    }
+    if let Some(policy) = policy {
+        command.env("LRS_LOG_OPENOUT", policy);
+    }
+    command.output().expect("spawn checkpoint helper")
+}
+
+fn require_success(output: &Output, what: &str) {
+    assert!(
+        output.status.success(),
+        "{what} failed with {:?}\nstdout:\n{}\nstderr:\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+fn stderr(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn read(path: &Path) -> Vec<u8> {
+    fs::read(path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()))
+}
+
+fn diff(a: &[u8], b: &[u8]) -> String {
+    if let Some(index) = a.iter().zip(b).position(|(x, y)| x != y) {
+        format!(
+            "first difference at byte {index} ({} vs {} bytes)",
+            a.len(),
+            b.len()
+        )
+    } else {
+        format!("length differs ({} vs {} bytes)", a.len(), b.len())
+    }
+}
+
+fn assert_artifacts_absent(dir: &Path, job: &str) {
+    assert!(!dir.join(format!("{job}.pdf")).exists(), "unexpected PDF");
+    assert!(!dir.join(format!("{job}.aux")).exists(), "unexpected aux");
+}
+
+/// Helper process body.  When the role environment variable is absent this
+/// is an ordinary (passing) no-op, so the test harness can enumerate it.
+#[test]
+fn checkpoint_process_helper() {
+    let Ok(role) = std::env::var("LRS_CHECKPOINT_ROLE") else {
+        return;
+    };
+    let source = PathBuf::from(std::env::var("LRS_CHECKPOINT_SOURCE").expect("source env"));
+    let capsule = std::env::var("LRS_CHECKPOINT_CAPSULE")
+        .ok()
+        .map(PathBuf::from);
+
+    let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+    vm.ini = true;
+    vm.state.pdf = PdfState::default();
+    vm.job_name = "spike".to_string();
+
+    match role.as_str() {
+        "run" => {
+            vm.run(source.to_str().expect("utf-8 source path"));
+            if vm.exit_failure() {
+                eprintln!(
+                    "run failed: fatal={} history={} errors={}",
+                    vm.fatal, vm.history, vm.error_count
+                );
+                std::process::exit(30);
+            }
+        }
+        "capture" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger = vm.id_lookup(b"checkpointhere");
+            test_hook::arm_capture(trigger, source.clone(), capsule);
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("capture helper returned without reaching the trigger");
+            std::process::exit(31);
+        }
+        "reject_continue" => {
+            let trigger = vm.id_lookup(b"checkpointhere");
+            test_hook::arm_reject_continue(trigger, source.clone());
+            vm.run(source.to_str().expect("utf-8 source path"));
+            let outcome = test_hook::outcome();
+            if outcome.rejection.is_none() {
+                eprintln!("reject_continue helper never rejected: {outcome:?}");
+                std::process::exit(32);
+            }
+            if vm.exit_failure() {
+                eprintln!("reject_continue continued run failed");
+                std::process::exit(33);
+            }
+            println!("REJECT-CONTINUE: {:?}", outcome.rejection);
+        }
+        "resume" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read capsule");
+            let capsule = match decode(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("RESUME-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            match resume_and_finish(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        other => panic!("unknown checkpoint helper role {other}"),
+    }
+}
+
+#[test]
+fn independent_process_checkpoint_resume_matches_uninterrupted() {
+    let root = test_root("green");
+    let source = write_source(&root, SOURCE);
+    let baseline_dir = make_job_dir(&root, "baseline");
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+
+    let baseline = run_helper("run", &baseline_dir, &source, None);
+    require_success(&baseline, "uninterrupted baseline");
+    let baseline_log = read(&baseline_dir.join("spike.log"));
+    let baseline_pdf = read(&baseline_dir.join("spike.pdf"));
+    let baseline_aux = read(&baseline_dir.join("spike.aux"));
+    assert!(!baseline_log.is_empty());
+    assert!(!baseline_pdf.is_empty());
+    assert!(!baseline_aux.is_empty());
+
+    let capture = run_helper("capture", &capture_dir, &source, Some(&capsule_path));
+    require_success(&capture, "capture process");
+    assert!(capsule_path.exists(), "capture wrote no capsule");
+    let captured_log = read(&capture_dir.join("spike.log"));
+    assert!(
+        baseline_log.starts_with(&captured_log),
+        "capture log is not the baseline prefix: {}",
+        diff(&baseline_log, &captured_log)
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+    let capture_stderr = String::from_utf8_lossy(&capture.stderr);
+    assert!(
+        capture_stderr.contains("captured"),
+        "capture helper did not report a capture: {capture_stderr}"
+    );
+
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    require_success(&resume, "fresh-VM resume process");
+    let resumed_log = read(&capture_dir.join("spike.log"));
+    let resumed_pdf = read(&capture_dir.join("spike.pdf"));
+    let resumed_aux = read(&capture_dir.join("spike.aux"));
+    assert_eq!(
+        baseline_log,
+        resumed_log,
+        "resumed log differs: {}",
+        diff(&baseline_log, &resumed_log)
+    );
+    assert_eq!(
+        baseline_pdf,
+        resumed_pdf,
+        "resumed PDF differs: {}",
+        diff(&baseline_pdf, &resumed_pdf)
+    );
+    assert_eq!(
+        baseline_aux,
+        resumed_aux,
+        "resumed aux differs: {}",
+        diff(&baseline_aux, &resumed_aux)
+    );
+    let log_text = String::from_utf8_lossy(&resumed_log);
+    assert!(
+        !log_text.contains("REPLAYED-EVERYJOB"),
+        "resume replayed the everyjob token list"
+    );
+    let resumed_terminal = format!(
+        "{}{}",
+        String::from_utf8_lossy(&resume.stdout),
+        String::from_utf8_lossy(&resume.stderr)
+    );
+    assert!(
+        !resumed_terminal.contains("This is lrs-vm"),
+        "resume replayed the startup banner on the terminal: {resumed_terminal}"
+    );
+    assert!(
+        log_text.contains("AFTER-CHECKPOINT: PAGE-TWO-MACRO/4242"),
+        "post-checkpoint macro/register continuation missing from log"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&resumed_aux),
+        "AUX: PAGE-TWO-MACRO/4242\n",
+        "aux was not written only after the checkpoint"
+    );
+    println!(
+        "independent checkpoint evidence: capsule={} B baseline={} B log={} B pdf={} B aux={} B; resume stdout: {}",
+        fs::metadata(&capsule_path).map(|m| m.len()).unwrap_or(0),
+        baseline_log.len(),
+        baseline_log.len(),
+        baseline_pdf.len(),
+        baseline_aux.len(),
+        String::from_utf8_lossy(&resume.stdout).trim()
+    );
+}
+
+#[test]
+fn changed_source_is_rejected_before_side_effects() {
+    let root = test_root("source-change");
+    let source = write_source(&root, SOURCE);
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "capture process",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+
+    let mut edited = read(&source);
+    edited.extend_from_slice(b"% edit after checkpoint\n");
+    fs::write(&source, edited).expect("edit source");
+
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "resume was not rejected");
+    let text = stderr(&resume);
+    assert!(
+        text.contains("SourceMismatch") || text.contains("source mismatch"),
+        "wrong rejection: {text}"
+    );
+    println!("changed-source: rejected: {}", text.trim());
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "rejected resume changed the committed log"
+    );
+}
+
+#[test]
+fn capsule_identity_corruption_and_output_controls_are_fail_closed() {
+    let root = test_root("capsule-controls");
+    let source = write_source(&root, SOURCE);
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    require_success(
+        &run_helper("capture", &capture_dir, &source, Some(&capsule_path)),
+        "capture process",
+    );
+    let captured_log = read(&capture_dir.join("spike.log"));
+    let good = decode(&read(&capsule_path)).expect("decode captured capsule");
+
+    let cases: [(&str, Box<dyn Fn(&mut CheckpointCapsule)>, &str); 6] = [
+        (
+            "wrong-engine",
+            Box::new(|capsule| capsule.engine = "other-engine/schema-33".to_string()),
+            "IncompatibleEngine",
+        ),
+        (
+            "wrong-profile",
+            Box::new(|capsule| capsule.profile = "other-profile".to_string()),
+            "IncompatibleProfile",
+        ),
+        (
+            "wrong-version",
+            Box::new(|capsule| capsule.version = CAPSULE_VERSION + 1),
+            "UnsupportedVersion",
+        ),
+        (
+            "changed-dependency",
+            Box::new(|capsule| {
+                let dependency = capsule
+                    .dependencies
+                    .iter_mut()
+                    .find(|dependency| dependency.kind == DependencyKind::Tfm)
+                    .expect("TFM dependency");
+                dependency.sha256[0] ^= 0xff;
+            }),
+            "DependencyMismatch",
+        ),
+        (
+            "changed-log-policy",
+            Box::new(|capsule| capsule.host.log_openout_enabled = false),
+            "EnvironmentMismatch",
+        ),
+        (
+            "changed-log-prefix",
+            Box::new(|capsule| capsule.log.prefix.push(b'X')),
+            "LogMismatch",
+        ),
+    ];
+
+    for (name, mutate, expected) in cases {
+        let mut capsule = decode(&read(&capsule_path)).expect("decode good capsule");
+        mutate(&mut capsule);
+        let bytes = encode(&capsule).expect("encode mutated capsule");
+        let bad = capture_dir.join(format!("{name}.cap"));
+        fs::write(&bad, bytes).expect("write mutated capsule");
+        let resume = run_helper("resume", &capture_dir, &source, Some(&bad));
+        assert_eq!(
+            resume.status.code(),
+            Some(40),
+            "{name} was not rejected: {}",
+            stderr(&resume)
+        );
+        let text = stderr(&resume);
+        assert!(
+            text.contains(expected),
+            "{name} produced the wrong rejection: {text}"
+        );
+        println!("{name}: rejected: {}", text.trim());
+        assert_artifacts_absent(&capture_dir, "spike");
+        assert_eq!(
+            read(&capture_dir.join("spike.log")),
+            captured_log,
+            "{name} changed the committed log"
+        );
+    }
+
+    for policy in ["0", "false"] {
+        let resume = run_helper_with_log_policy(
+            "resume",
+            &capture_dir,
+            &source,
+            Some(&capsule_path),
+            Some(policy),
+        );
+        assert_eq!(
+            resume.status.code(),
+            Some(40),
+            "changed launch policy accepted"
+        );
+        assert!(stderr(&resume).contains("LRS_LOG_OPENOUT"));
+        assert_artifacts_absent(&capture_dir, "spike");
+        assert_eq!(read(&capture_dir.join("spike.log")), captured_log);
+    }
+
+    // Flip a register byte that remains valid bincode: framing must catch it
+    // before restore, log append or any future output creation.
+    let mut bytes = encode(&good).expect("encode good capsule");
+    let register = 4242_i32.to_le_bytes();
+    let index = bytes[FRAME_HEADER_LEN..]
+        .windows(register.len())
+        .position(|window| window == register)
+        .expect("saved register bytes")
+        + FRAME_HEADER_LEN;
+    bytes[index] ^= 1;
+    assert!(bincode::deserialize::<CheckpointCapsule>(&bytes[FRAME_HEADER_LEN..]).is_ok());
+    let corrupt = capture_dir.join("one-bit.cap");
+    fs::write(&corrupt, bytes).expect("write corrupt capsule");
+    let resume = run_helper("resume", &capture_dir, &source, Some(&corrupt));
+    assert_eq!(
+        resume.status.code(),
+        Some(40),
+        "decodable corruption accepted"
+    );
+    assert!(stderr(&resume).contains("integrity check failed"));
+    assert_artifacts_absent(&capture_dir, "spike");
+    assert_eq!(read(&capture_dir.join("spike.log")), captured_log);
+
+    let truncated = capture_dir.join("truncated.cap");
+    let mut bytes = encode(&good).expect("encode good capsule");
+    bytes.truncate(bytes.len() / 2);
+    fs::write(&truncated, bytes).expect("write truncated capsule");
+    let resume = run_helper("resume", &capture_dir, &source, Some(&truncated));
+    assert_eq!(resume.status.code(), Some(40), "truncated capsule accepted");
+    assert!(
+        stderr(&resume).contains("InvalidCapsule")
+            || stderr(&resume).contains("invalid checkpoint"),
+        "wrong corruption rejection: {}",
+        stderr(&resume)
+    );
+
+    let stale_pdf = capture_dir.join("spike.pdf");
+    fs::write(&stale_pdf, b"stale output must not be touched").expect("write stale PDF");
+    let resume = run_helper("resume", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(resume.status.code(), Some(40), "existing PDF accepted");
+    assert!(
+        stderr(&resume).contains("OutputExists") || stderr(&resume).contains("already exists"),
+        "wrong output-state rejection: {}",
+        stderr(&resume)
+    );
+    assert_eq!(
+        read(&stale_pdf),
+        b"stale output must not be touched",
+        "rejected resume touched the existing PDF"
+    );
+    assert_eq!(
+        read(&capture_dir.join("spike.log")),
+        captured_log,
+        "output-state rejection changed the committed log"
+    );
+}
+
+#[test]
+fn boundary_rejects_live_group_conditional_macro_stream_and_font_runtime() {
+    let cases: [(&str, &str, &str); 6] = [
+        (
+            "live-group",
+            "{\\let\\checkpointhere=\\relax\\checkpointhere}",
+            "eqtb save stack",
+        ),
+        (
+            "conditional",
+            "\\iftrue\\let\\checkpointhere=\\relax\\checkpointhere\\fi",
+            "conditional nesting",
+        ),
+        (
+            "macro-level",
+            "\\def\\cpt{\\let\\checkpointhere=\\relax\\checkpointhere}\\cpt",
+            "top input holds a live token list",
+        ),
+        (
+            "open-input-stream",
+            "\\openin1=../src/spike.tex",
+            "input streams are open",
+        ),
+        (
+            "prior-output-effect",
+            "\\immediate\\openout1=\\jobname.tmp \\immediate\\closeout1",
+            "output files were already created",
+        ),
+        (
+            "font-runtime",
+            "\\pdffontattr\\tenrm{/CHECK 1}\n\\let\\checkpointhere=\\relax\\checkpointhere",
+            "pdf_font_attr runtime store is not empty",
+        ),
+    ];
+    for (name, prelude, expected) in cases {
+        let root = test_root(name);
+        let source = write_source(&root, &variant_source(prelude));
+        let capture_dir = make_job_dir(&root, "capture");
+        let capsule_path = capture_dir.join("checkpoint.cap");
+        let capture = run_helper("capture", &capture_dir, &source, Some(&capsule_path));
+        assert_eq!(
+            capture.status.code(),
+            Some(20),
+            "{name} boundary was accepted: {}",
+            stderr(&capture)
+        );
+        assert!(
+            stderr(&capture).contains(expected),
+            "{name} produced the wrong boundary rejection: {}",
+            stderr(&capture)
+        );
+        println!("{name}: rejected: {}", stderr(&capture).trim());
+        assert!(
+            !capsule_path.exists(),
+            "{name} wrote a capsule on rejection"
+        );
+        assert_artifacts_absent(&capture_dir, "spike");
+    }
+}
+
+#[test]
+fn shipped_page_boundary_is_rejected_as_the_spike_regression() {
+    let root = test_root("shipped-page");
+    let source = write_source(
+        &root,
+        &variant_source(
+            "\\tenrm Page one text.\\par\n\\vfill\\penalty-10000\n\\let\\checkpointhere=\\relax\\checkpointhere",
+        ),
+    );
+    let capture_dir = make_job_dir(&root, "capture");
+    let capsule_path = capture_dir.join("checkpoint.cap");
+    let capture = run_helper("capture", &capture_dir, &source, Some(&capsule_path));
+    assert_eq!(
+        capture.status.code(),
+        Some(20),
+        "post-shipout boundary was accepted: {}",
+        stderr(&capture)
+    );
+    let text = stderr(&capture);
+    assert!(
+        text.contains("pages already shipped")
+            || text.contains("PDF document runtime already exists"),
+        "post-shipout rejection lacks the concrete PDF/page reason: {text}"
+    );
+    println!("post-shipout: rejected: {}", text.trim());
+    assert!(!capsule_path.exists());
+    assert!(
+        !capture_dir.join("spike.pdf").exists(),
+        "a rejected post-shipout boundary must not leave a candidate PDF"
+    );
+    assert_artifacts_absent(&capture_dir, "spike");
+}
+
+#[test]
+fn rejected_capture_leaves_vm_usable_and_matches_uninterrupted() {
+    let root = test_root("reject-continue");
+    let source = write_source(
+        &root,
+        &variant_source(
+            "{\\let\\checkpointhere=\\relax\\checkpointhere}\n\\let\\checkpointhere=\\relax\n\\checkpointhere",
+        ),
+    );
+    let baseline_dir = make_job_dir(&root, "baseline");
+    let continue_dir = make_job_dir(&root, "continue");
+    let baseline = run_helper("run", &baseline_dir, &source, None);
+    require_success(&baseline, "uninterrupted baseline");
+    let continued = run_helper("reject_continue", &continue_dir, &source, None);
+    require_success(&continued, "reject-and-continue process");
+    assert!(
+        stderr(&continued).contains("eqtb save stack"),
+        "reject-and-continue did not report the group invariant: {}",
+        stderr(&continued)
+    );
+    assert_eq!(
+        read(&baseline_dir.join("spike.log")),
+        read(&continue_dir.join("spike.log")),
+        "rejected capture damaged the continued run's log"
+    );
+    assert_eq!(
+        read(&baseline_dir.join("spike.pdf")),
+        read(&continue_dir.join("spike.pdf")),
+        "rejected capture damaged the continued run's PDF"
+    );
+    assert_eq!(
+        read(&baseline_dir.join("spike.aux")),
+        read(&continue_dir.join("spike.aux")),
+        "rejected capture damaged the continued run's aux"
+    );
+}

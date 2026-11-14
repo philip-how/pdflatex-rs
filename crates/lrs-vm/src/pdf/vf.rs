@@ -571,6 +571,13 @@ impl VfStore {
         self.kinds.clear();
         self.fonts.clear();
     }
+
+    /// True only before any VF packet was decoded (`vf_*` C arrays empty).
+    /// The checkpoint profile rejects deferred VF state, not just open
+    /// streams or PDF objects.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.kinds.is_empty() && self.fonts.is_empty()
+    }
 }
 
 #[cfg(test)]
