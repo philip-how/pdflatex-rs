@@ -1237,3 +1237,34 @@ suite once, focused negative/continuation controls; no full 108 rerun or genuine
 format build. One target, CARGO_INCREMENTAL=0, jobs=1, TMPDIR=/var/tmp; retain
 all existing binaries/formats/evidence. No subagents/review/PR/main push.
 Completion wakes manager; no duplicate implementation or review launched.
+
+## Independent-process checkpoint candidate: completed, review pending
+
+Engineer 93df297a completed 2026-11-14T04:58Z. Exact source/test tree
+684b29d77e869e16799a63eeac92957d9167ca01, report head 7fd7ef4.
+Manager preserved 24 ignored manifest-listed log/PDF/aux artifacts in feature
+commit 1152d0e5d86a13dd9609697d2e8fed05aa95be46; source unchanged, GitHub
+origin/t3/live-checkpoint-foundation pushed. All 45 hashes verify from the
+evidence directory. Initial manager hash command used repository cwd instead
+of evidence cwd and failed paths; corrected cwd passes all entries.
+
+Supplied full suite 563/0/25 (556 + 7 checkpoint tests), same schema33.
+Independent baseline/capture/fresh-process resume outputs identical:
+log983eee9b... (837 B), PDF e00c1c92... (17299 B), auxb4bc37c0... (25 B),
+capsule d8ec7bd4... (486221 B). Private INITEX-only profile; ordinary LaTeX,
+source edits, open streams, prior shipout/PDF runtime remain unsupported.
+Independent restart found skipped SemanticNest::clang; capsule stores live
+clang explicitly and rejects delim_ptr. Static version identity is disclosed,
+not a build hash/signature. Dependency/log/unsupported-state coverage requires
+HIGH review before source merge. No production merge or incremental claim.
+
+One NEW Sol HIGH review of the whole delta against f1470c4:
+node:delegated-task:command%3Amcp%3A591f13fa-446f-43fa-bfa9-73278ea0d3b6%3Adelegate-task%3A887759c9-96de-4c6a-900f-f4953b8e3079
+Exact candidate1152d0e, including all unreviewed spike-derived code. Focus on
+complete live-state/default-runtime boundary, source/dependency/lookup identity,
+log/output failure atomicity, actual independent continuation, ordinary CLI
+behavior and format preservation. Focused independent controls; supplied suite
+accounting, no full suite/108 repeat. Budget30–45min cap60; hard stop Monday
+2026-11-16T00:55Z included. Pause reverified enabled/bound/next before launch.
+No paid DeepSeek engineer active; await completion without polling or duplicate
+review. Current merged engine still85b210d, full556/0/25, release6381f0/a527format.
