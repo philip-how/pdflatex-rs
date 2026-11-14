@@ -6,6 +6,8 @@ This report is not a self-GO.
 - First actual UTC: **2026-11-14T12:43:26Z** (Saturday; paid window allowed).
 - Prepared checkout: manager trial `2a4672b`, containing reviewed opt-in
   tracking merge `248a527` (tested source `083e577`).
+- Tested source head: `040b4a75d0c36519fc4e1eca477d699ec588f863`
+  (tree `7b3bf0ee2bf4c01a9186e999a8ffcb3b8eb0f7b3`); final commits after that head are docs/evidence only.
 - Branch: this feature branch (`t3/loaded-format-suffix-edit-2026-11-14`),
   pushed only to its own origin ref. No trial/main/sibling push, no children,
   reviews, PRs, new worktrees, format rebuild or corpus rerun.
