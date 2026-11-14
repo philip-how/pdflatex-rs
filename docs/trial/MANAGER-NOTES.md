@@ -1832,3 +1832,21 @@ hash updated only; historicalproof/source unchanged. Retained old optimized
 ActualUTC11:33:31Z Saturdayallowed; nextMonday00:55pauseenabled/bound verified.
 Next measurement should establish normal-load/utility overhead and bounded
 checkpoint cost before broadening loadedformat editreuse.
+
+Next paidDeepSeek measurement-only task fromde04df1:
+node:delegated-task:command%3Amcp%3A14deeb3a-8aff-4889-8c20-47c474a79482%3Adelegate-task%3A0793ef49-793d-4d4a-a2b6-fa10edf95381
+Paired optimized normalcompile beforeloadedprofile00d5b74 versus currente3b442f;
+baseline readonlyretained t3-bed229f8-d40869584d38f7de sourceequalityverified
+beforeoneowntargetbuild, candidateownpreparedcheckout/target. No shellworktrees/
+sourceoptimization/formatbuild/fullsuite108. Startup/hello/long/gx/macros andup
+to2realexistingcases plusoneutilityworkload, matchedflags/genuinea527format,
+alternatingpairs/warmups/n>=7(real5)/CPU3/environment, hardenedauxkeyunion/
+PDFfontsCMapverificationoutsidetiming. Allbuildsserialbeforebench, no competing
+agents. Disk51GiBfree atlaunch; incremental0/jobs1/TMPDIRvar/tmp.
+Optional releaseTESThelper unchangedarticle fullrun/capture/freshresumecost,
+samewrapperbothsides/exactoutputs, prefixrestoreprepoutsidetimingdisclosed,
+notincrementaleditbenefit. Ifsetup>10min blocked preserveexactprobe/blocker.
+Budget35–50min/cap65,5minsetup, HARDSTOPMonday00:55inbrief. ActualUTC11:33:31Z
+Saturdayallowed/pauseenabled/bound/futureverifiedbeforelaunch. No otheractive
+engineer/review/no polling; completionwakes. Currentmerged573/0/45/schema33,
+V6unchangedarticleonly; performanceunknown untilmeasured.
