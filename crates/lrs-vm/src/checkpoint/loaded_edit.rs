@@ -19,7 +19,7 @@
 use super::loaded::{
     check_fresh_loaded_vm, check_fresh_prepared_resume_vm, open_loaded_aux_append,
     restore_loaded_state, rollback_loaded_resume, validate_aux, validate_raw_file_receipts,
-    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport,
+    AuxInputBaseline, AuxStreamIdentity, FileIdentity, LoadedBoundaryReport,
 };
 use super::*;
 use crate::eqtb::END_LINE_CHAR_CODE;
@@ -75,7 +75,7 @@ pub(crate) struct LoadedEditCapsule {
     pub state: FormatState,
 }
 
-fn identity_xord() -> [u8; 256] {
+pub(super) fn identity_xord() -> [u8; 256] {
     std::array::from_fn(|index| index as u8)
 }
 
@@ -254,7 +254,7 @@ fn capture_refusal(
 /// Capture the raw prefix from the live main `FileData` cursor and the disk
 /// bytes, after proving the disk translation is exactly the lines the
 /// interpreter retained.  A refused capture consumes nothing.
-fn capture_prefix(vm: &Vm, raw: &[u8]) -> Result<EditPrefixIdentity, CheckpointError> {
+pub(super) fn capture_prefix(vm: &Vm, raw: &[u8]) -> Result<EditPrefixIdentity, CheckpointError> {
     if vm.host.translate_display.is_some() {
         return Err(capture_refusal(
             BoundaryViolation::Host,
@@ -396,7 +396,7 @@ pub(crate) fn capture_loaded_edit(
     Ok((capsule, boundary))
 }
 
-fn validate_profile_host(host: &HostIdentity) -> Result<(), CheckpointError> {
+pub(super) fn validate_profile_host(host: &HostIdentity) -> Result<(), CheckpointError> {
     if host.translate_display.is_some() || host.xord.as_slice() != identity_xord().as_slice() {
         return Err(CheckpointError::IncompatibleProfile {
             expected: format!(
@@ -415,7 +415,7 @@ fn validate_profile_host(host: &HostIdentity) -> Result<(), CheckpointError> {
 /// Validate the capsule's internal main-file association and the current
 /// source's immutable raw prefix.  Returns the current translated lines; only
 /// `[next_line..]` may be installed after restore.
-fn validate_edit_source(
+pub(super) fn validate_edit_source(
     source: &SourceIdentity,
     prefix: &EditPrefixIdentity,
     history: &[FileIdentity],
@@ -532,11 +532,12 @@ fn validate_edit_source(
 /// Full V6 equality for every non-main package/dependency file record, plus
 /// the main record's path/flags association.  The main bytes are deliberately
 /// not compared here: `validate_edit_source` owns the immutable prefix.
-fn validate_non_main_history(
+pub(super) fn validate_non_main_history(
     source: &SourceIdentity,
     history: &[FileIdentity],
     source_path: &Path,
     host: &Host,
+    aux_input: Option<&AuxInputBaseline>,
 ) -> Result<(), CheckpointError> {
     let source_canonical = canonical(source_path)?;
     if history[0].path != display_path(&source_canonical)
@@ -560,6 +561,21 @@ fn validate_non_main_history(
         }
         if position == 0 {
             continue;
+        }
+        if let Some(baseline) = aux_input {
+            if position == baseline.file_index {
+                if identity.path != baseline.path
+                    || identity.len != baseline.len
+                    || identity.sha256 != baseline.sha256
+                    || identity.lines_sha256 != baseline.lines_sha256
+                {
+                    return Err(CheckpointError::InvalidCapsule(
+                        "main auxiliary history record disagrees with the bound input baseline"
+                            .to_string(),
+                    ));
+                }
+                continue;
+            }
         }
         let path = canonical(Path::new(&identity.path))?;
         if display_path(&path) != identity.path {
@@ -589,7 +605,7 @@ fn validate_non_main_history(
 /// Associate the restored main record with the prefix and current source, and
 /// every other record with its bound history.  No log/auxiliary handle has been
 /// published when this runs.
-fn validate_restored_edit_history(
+pub(super) fn validate_restored_edit_history(
     state: &State,
     history: &[FileIdentity],
     prefix: &EditPrefixIdentity,
@@ -764,7 +780,7 @@ fn resume_loaded_edit_body(
 
     validate_profile_host(&host)?;
     let current_lines = validate_edit_source(&source, &prefix, &file_history, &state, source_path)?;
-    validate_non_main_history(&source, &file_history, source_path, &vm.host)?;
+    validate_non_main_history(&source, &file_history, source_path, &vm.host, None)?;
     validate_dependencies(&dependencies, source_path)?;
     validate_environment(vm, &host, &out_dir)?;
 

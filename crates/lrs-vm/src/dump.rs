@@ -375,6 +375,11 @@ impl Vm {
         // earlier process's utility results.
         self.raw_file_observations.clear();
         self.raw_file_observation_overflow = false;
+        self.raw_file_observation_phases.clear();
+        self.loaded_input_reads.clear();
+        self.loaded_input_read_overflow = false;
+        self.loaded_output_opens.clear();
+        self.loaded_event_seq = 0;
         self.pdf_transparent_page_group = self.state.pdf_images.transparent_group();
         self.pdf_transparent_page_group_written = false;
         self.pdf_page_group_val = None;

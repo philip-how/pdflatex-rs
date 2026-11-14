@@ -74,6 +74,32 @@ pub(crate) struct AuxStreamIdentity {
     pub register_value: i32,
 }
 
+/// V8-only proof that the pre-existing main auxiliary was this run's input
+/// before `\openout` truncated it.  The exact bytes, canonical identity and
+/// read-time metadata come from the ordinary `start_input` seam, not from a
+/// later disk read or from normalized `FileData` lines.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct AuxInputBaseline {
+    /// `FileData` record the read produced.
+    pub file_index: usize,
+    /// Canonical path of the file actually read.
+    pub path: String,
+    /// Raw bytes actually read.
+    pub bytes: Vec<u8>,
+    pub len: u64,
+    pub sha256: [u8; 32],
+    /// Modification time in seconds observed at the read.
+    pub modified: Option<i64>,
+    /// Digest of the translated lines the read produced.
+    pub lines_sha256: [u8; 32],
+    /// Runtime order of the input read.
+    pub read_seq: u64,
+    /// Runtime order of the successful `\openout` that truncated that path.
+    pub open_seq: u64,
+    /// Stream id of that output open; must equal the captured `@mainaux` id.
+    pub open_stream: u8,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct LoadedBoundaryReport {
     pub mode: i32,
@@ -576,7 +602,7 @@ fn current_request_target(request: &str) -> Option<Vec<u8>> {
 /// comparison covers size, MD5 bytes, modification date and dumped bytes
 /// (including the offset/length range).  The returned path is canonicalized
 /// so it can be compared with the observation-time stamp.
-fn reproduce_raw_observation(
+pub(super) fn reproduce_raw_observation(
     vm: &Vm,
     observation: &crate::RawFileObservation,
 ) -> (Option<Vec<u8>>, Vec<u8>) {
@@ -647,7 +673,7 @@ fn live_main_aux_target(vm: &Vm) -> Option<Vec<u8>> {
     Some(crate::observation_path_bytes(&opened))
 }
 
-fn raw_file_role_failure(observation: &crate::RawFileObservation) -> Option<String> {
+pub(super) fn raw_file_role_failure(observation: &crate::RawFileObservation) -> Option<String> {
     match (&observation.target, &observation.role) {
         (crate::RawFileTarget::Present(target), crate::RawFileRole::OwnedAux { expected }) => {
             if target != expected {
@@ -683,7 +709,7 @@ fn raw_file_role_failure(observation: &crate::RawFileObservation) -> Option<Stri
     }
 }
 
-fn external_receipt_failure(
+pub(super) fn external_receipt_failure(
     observation: &crate::RawFileObservation,
     now_path: Option<Vec<u8>>,
     now_result: &[u8],
@@ -1107,8 +1133,17 @@ fn capture_file_history(
     state: &State,
     source_canonical: &Path,
     host: &Host,
+    aux_input: Option<&AuxInputBaseline>,
 ) -> Result<Vec<FileIdentity>, CheckpointError> {
     let mut history = Vec::with_capacity(state.files.len());
+    if let Some(baseline) = aux_input {
+        if baseline.file_index == 0 || baseline.file_index >= state.files.len() {
+            return Err(CheckpointError::source(
+                "main auxiliary input baseline does not name a non-main FileData record"
+                    .to_string(),
+            ));
+        }
+    }
     for (index, file) in state.files.iter().enumerate() {
         let path = canonical(Path::new(&file.display)).map_err(|_| {
             CheckpointError::source(format!(
@@ -1122,6 +1157,34 @@ fn capture_file_history(
                 path.display(),
                 source_canonical.display()
             )));
+        }
+        if let Some(baseline) = aux_input {
+            if index == baseline.file_index {
+                if display_path(&path) != baseline.path {
+                    return Err(CheckpointError::source(format!(
+                        "main auxiliary history record {index} {} does not match the \
+                         actually read input {}",
+                        path.display(),
+                        baseline.path
+                    )));
+                }
+                if lines_sha256(&file.lines) != baseline.lines_sha256 {
+                    return Err(CheckpointError::source(format!(
+                        "main auxiliary history record {index} differs from the actually \
+                         read input lines"
+                    )));
+                }
+                history.push(FileIdentity {
+                    index,
+                    path: baseline.path.clone(),
+                    len: baseline.len,
+                    sha256: baseline.sha256,
+                    main: false,
+                    lines_sha256: baseline.lines_sha256,
+                    next: file.next,
+                });
+                continue;
+            }
         }
         let bytes =
             std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
@@ -1154,6 +1217,7 @@ fn capture_aux(
     vm: &mut Vm,
     out_dir: &Path,
     job_name: &str,
+    aux_input: Option<&AuxInputBaseline>,
 ) -> Result<AuxStreamIdentity, CheckpointError> {
     let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
     ids.sort_unstable();
@@ -1217,12 +1281,44 @@ fn capture_aux(
         ]));
     }
     if !vm.host.open_out_created_new.get(&id).copied().unwrap_or(false) {
-        return Err(CheckpointError::UnsupportedBoundary(vec![
-            BoundaryViolation::Output(format!(
-                "auxiliary {} already existed before \\openout; pre-existing collision refused",
-                path.display()
-            )),
-        ]));
+        // V8 may accept exactly one pre-existing main auxiliary, and only
+        // when the live input-baseline record proves this run read that same
+        // canonical path before the successful open.  Every other
+        // pre-existing output collision remains refused.
+        let bound = aux_input.is_some_and(|baseline| {
+            display_path(&path) == baseline.path
+                && baseline.open_stream == id
+                && baseline.read_seq < baseline.open_seq
+        });
+        if !bound {
+            return Err(CheckpointError::UnsupportedBoundary(vec![
+                BoundaryViolation::Output(format!(
+                    "auxiliary {} already existed before \\openout; pre-existing collision \
+                     refused without a bound main-aux input baseline",
+                    path.display()
+                )),
+            ]));
+        }
+    } else if let Some(baseline) = aux_input {
+        if display_path(&path) != baseline.path {
+            return Err(CheckpointError::UnsupportedBoundary(vec![
+                BoundaryViolation::Output(format!(
+                    "auxiliary input baseline {} does not match created output {}",
+                    baseline.path,
+                    path.display()
+                )),
+            ]));
+        }
+    }
+    if let Some(baseline) = aux_input {
+        if baseline.open_stream != id {
+            return Err(CheckpointError::UnsupportedBoundary(vec![
+                BoundaryViolation::Output(format!(
+                    "auxiliary input baseline names open stream {}, captured stream is {id}",
+                    baseline.open_stream
+                )),
+            ]));
+        }
     }
     let writer = vm
         .host
@@ -1268,6 +1364,17 @@ fn capture_aux(
     })
 }
 
+/// Validate and derive the ordinary output context shared by capture paths.
+pub(super) fn loaded_output_context(vm: &Vm) -> Result<(PathBuf, String), CheckpointError> {
+    let out_dir = output_dir()?;
+    if !simple_job_name(&vm.state.job_name) {
+        return Err(CheckpointError::UnsupportedBoundary(vec![
+            BoundaryViolation::Identity("job name is not a simple file stem".to_string()),
+        ]));
+    }
+    Ok((out_dir, vm.state.job_name.clone()))
+}
+
 pub(super) fn capture_loaded_runtime(
     vm: &mut Vm,
     source_path: &Path,
@@ -1285,13 +1392,28 @@ pub(super) fn capture_loaded_runtime(
     ),
     CheckpointError,
 > {
-    let out_dir = output_dir()?;
-    if !simple_job_name(&vm.state.job_name) {
-        return Err(CheckpointError::UnsupportedBoundary(vec![
-            BoundaryViolation::Identity("job name is not a simple file stem".to_string()),
-        ]));
-    }
-    let job_name = vm.state.job_name.clone();
+    capture_loaded_runtime_with_aux(vm, source_path, None)
+}
+
+pub(super) fn capture_loaded_runtime_with_aux(
+    vm: &mut Vm,
+    source_path: &Path,
+    aux_input: Option<&AuxInputBaseline>,
+) -> Result<
+    (
+        PathBuf,
+        String,
+        String,
+        PathBuf,
+        Vec<u8>,
+        Vec<Dependency>,
+        Vec<FileIdentity>,
+        HostIdentity,
+        AuxStreamIdentity,
+    ),
+    CheckpointError,
+> {
+    let (out_dir, job_name) = loaded_output_context(vm)?;
     let log_name = format!("{job_name}.log");
     let log_path = out_dir.join(&log_name);
     let log_canonical = canonical(&log_path)?;
@@ -1311,9 +1433,10 @@ pub(super) fn capture_loaded_runtime(
         std::fs::read(&log_canonical).map_err(|error| CheckpointError::io(&log_canonical, error))?;
     let dependencies = collect_dependencies(source_path, &vm.state.fonts)?;
     let source_canonical = canonical(source_path)?;
-    let file_history = capture_file_history(&vm.state, &source_canonical, &vm.host)?;
+    let file_history =
+        capture_file_history(&vm.state, &source_canonical, &vm.host, aux_input)?;
     let host = host_identity(vm);
-    let aux = capture_aux(vm, &out_dir, &job_name)?;
+    let aux = capture_aux(vm, &out_dir, &job_name, aux_input)?;
     let receipt_failures = check_owned_aux_receipts_agree(&vm.raw_file_observations, &aux);
     if !receipt_failures.is_empty() {
         return Err(CheckpointError::UnsupportedBoundary(receipt_failures));

@@ -527,6 +527,15 @@ impl Host {
         let data = std::fs::read(path).unwrap_or_default();
         split_lines(&data, true, &self.xord)
     }
+
+    /// Same read/translation seam as [`read_file_lines`], also returning the
+    /// exact raw bytes that were read.  Used only by the crate-private V8
+    /// main-aux input-baseline tracking; ordinary input never calls it.
+    pub(crate) fn read_file_lines_with_bytes(&self, path: &Path) -> (Vec<u8>, Vec<Vec<u8>>) {
+        let data = std::fs::read(path).unwrap_or_default();
+        let lines = split_lines(&data, true, &self.xord);
+        (data, lines)
+    }
 }
 
 /// `a_make_name_string`/`pack_file_name` display convention: a relative

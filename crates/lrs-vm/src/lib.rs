@@ -532,6 +532,54 @@ impl RawFileObservation {
     }
 }
 
+/// Event-time role of a raw-file utility receipt relative to this run's own
+/// main-auxiliary output.  The V8 profile must not inherit a later
+/// path-only exemption: an observation made while the pass-1 auxiliary was
+/// still input has to be validated against the bytes actually read, while an
+/// observation made after `\openout` names this run's output and cannot be
+/// certified from a durable prefix alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum RawFileObservationPhase {
+    /// The request did not name the job's main auxiliary.
+    NotAux,
+    /// The auxiliary was still the pre-existing input file at this event.
+    AuxInputBaseline,
+    /// This run had already opened/truncated the auxiliary output.
+    AuxOwnedOutput,
+}
+
+/// Maximum exact raw bytes the V8 profile retains for one main-aux input
+/// baseline.  Larger inputs set a sticky overflow refusal instead of growing
+/// the capsule without bound.
+pub(crate) const MAX_LOADED_AUX_INPUT_BYTES: usize = 1_048_576;
+/// Bound on tracked input-read/output-open events retained per runtime.
+pub(crate) const MAX_LOADED_INPUT_EVENTS: usize = 1024;
+
+/// One main-auxiliary input read recorded at the ordinary `start_input` seam.
+/// This is runtime-only evidence of the bytes this process actually read; it
+/// is never reconstructed later from the (possibly truncated) disk file.
+#[derive(Clone, Debug)]
+pub(crate) struct LoadedInputRead {
+    pub file_index: usize,
+    pub display: String,
+    pub canonical: std::path::PathBuf,
+    pub len: u64,
+    pub sha256: [u8; 32],
+    pub modified: Option<i64>,
+    pub bytes: Vec<u8>,
+    pub seq: u64,
+}
+
+/// One successful `\openout`, recorded at the actual open event so the V8
+/// profile can order the auxiliary input read before the same path became
+/// this run's output.
+#[derive(Clone, Debug)]
+pub(crate) struct LoadedOutputOpen {
+    pub stream: u8,
+    pub canonical: Vec<u8>,
+    pub seq: u64,
+}
+
 /// Checkpoint instrumentation policy selected when the VM is created.
 ///
 /// Ordinary compilation must not pay for the crate-private loaded-checkpoint
@@ -708,6 +756,21 @@ pub struct Vm {
     /// Set if a document exceeded the bounded observation ledger.  Capture
     /// then refuses rather than dropping a receipt it cannot revalidate.
     pub(crate) raw_file_observation_overflow: bool,
+    /// Event-time role paired positionally with `raw_file_observations`.
+    /// Runtime-only; a format load clears both ledgers.  Ordinary VMs never
+    /// populate either.
+    pub(crate) raw_file_observation_phases: Vec<RawFileObservationPhase>,
+    /// Main-auxiliary input reads recorded at `start_input` while tracking is
+    /// enabled.  V8 capture binds one exact read to the retained `FileData`
+    /// record before the same path is truncated by `\openout`.
+    pub(crate) loaded_input_reads: Vec<LoadedInputRead>,
+    /// Sticky refusal if the bounded read/event storage overflowed.
+    pub(crate) loaded_input_read_overflow: bool,
+    /// Successful `\openout` events, used only to order/associate the V8
+    /// auxiliary input baseline with the output open that truncated it.
+    pub(crate) loaded_output_opens: Vec<LoadedOutputOpen>,
+    /// Monotonic runtime event sequence for tracked reads/opens.
+    pub(crate) loaded_event_seq: u64,
 }
 
 impl std::ops::Deref for Vm {
@@ -958,6 +1021,11 @@ impl Vm {
             pdf_aborted: false,
             raw_file_observations: Vec::new(),
             raw_file_observation_overflow: false,
+            raw_file_observation_phases: Vec::new(),
+            loaded_input_reads: Vec::new(),
+            loaded_input_read_overflow: false,
+            loaded_output_opens: Vec::new(),
+            loaded_event_seq: 0,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -994,11 +1062,120 @@ impl Vm {
         if self.raw_file_observations.contains(&observation) {
             return;
         }
+        let phase = self.raw_observation_phase(&observation);
         if self.raw_file_observations.len() < 1024 {
             self.raw_file_observations.push(observation);
+            self.raw_file_observation_phases.push(phase);
         } else {
             self.raw_file_observation_overflow = true;
         }
+    }
+
+    /// Stamp whether an auxiliary-named receipt predates this run's own
+    /// `\openout` (input baseline) or follows it (owned output).  The same
+    /// canonical path is insufficient: only the actual open event separates
+    /// the two roles.
+    fn raw_observation_phase(
+        &self,
+        observation: &RawFileObservation,
+    ) -> RawFileObservationPhase {
+        let RawFileRole::OwnedAux { expected } = &observation.role else {
+            return RawFileObservationPhase::NotAux;
+        };
+        if self
+            .loaded_output_opens
+            .iter()
+            .any(|open| &open.canonical == expected)
+        {
+            RawFileObservationPhase::AuxOwnedOutput
+        } else {
+            RawFileObservationPhase::AuxInputBaseline
+        }
+    }
+
+    /// Whether `start_input` should record exact bytes for this file.  The
+    /// profile is deliberately narrow: only `$cwd/<job>.aux` is tracked, so
+    /// ordinary package/source reads are not copied or hashed even in tracked
+    /// mode.  The caller still pays this check only when tracking is enabled.
+    pub(crate) fn loaded_aux_input_candidate(
+        &self,
+        path: &std::path::Path,
+        display: &str,
+    ) -> Option<std::path::PathBuf> {
+        if !self.tracks_loaded_checkpoints() || self.job_name.is_empty() {
+            return None;
+        }
+        let aux_name = format!("{}.aux", self.job_name);
+        if std::path::Path::new(display)
+            .file_name()
+            .and_then(|name| name.to_str())
+            != Some(aux_name.as_str())
+        {
+            return None;
+        }
+        let canonical = std::fs::canonicalize(path).ok()?;
+        let cwd = std::fs::canonicalize(std::env::current_dir().ok()?).ok()?;
+        (canonical.parent() == Some(cwd.as_path())).then_some(canonical)
+    }
+
+    /// Record the exact bytes and metadata of a main-auxiliary input read at
+    /// the seam that actually read them, before any later `\openout` can
+    /// truncate the path.
+    pub(crate) fn note_loaded_input_read(
+        &mut self,
+        canonical: std::path::PathBuf,
+        display: &str,
+        file_index: usize,
+        bytes: Vec<u8>,
+    ) {
+        if bytes.len() > MAX_LOADED_AUX_INPUT_BYTES
+            || self.loaded_input_reads.len() >= MAX_LOADED_INPUT_EVENTS
+        {
+            self.loaded_input_read_overflow = true;
+            return;
+        }
+        let modified = crate::host::Host::file_metadata(&canonical)
+            .and_then(|(_, modified)| modified);
+        let len = bytes.len() as u64;
+        let sha256 = crate::checkpoint::sha256(&bytes);
+        let seq = self.loaded_event_seq;
+        self.loaded_event_seq += 1;
+        self.loaded_input_reads.push(LoadedInputRead {
+            file_index,
+            display: display.to_string(),
+            canonical,
+            len,
+            sha256,
+            modified,
+            bytes,
+            seq,
+        });
+    }
+
+    /// Record a successful `\openout` with its canonical target and an event
+    /// sequence, so V8 can prove the captured auxiliary input read precedes
+    /// the output open rather than inferring it from the current path.
+    pub(crate) fn note_loaded_output_open(&mut self, stream: u8, name: &str) {
+        if !self.tracks_loaded_checkpoints() {
+            return;
+        }
+        if self.loaded_output_opens.len() >= MAX_LOADED_INPUT_EVENTS {
+            self.loaded_input_read_overflow = true;
+            return;
+        }
+        let Ok(canonical) = std::fs::canonicalize(name) else {
+            // A successful `openout` that cannot be canonicalized cannot be
+            // associated with a V8 auxiliary baseline.
+            self.loaded_input_read_overflow = true;
+            return;
+        };
+        let seq = self.loaded_event_seq;
+        self.loaded_event_seq += 1;
+        self.loaded_output_opens.push(LoadedOutputOpen {
+            stream,
+            canonical: observation_path_bytes(&canonical),
+            seq,
+        });
     }
 
     /// Whether the crate-private loaded-checkpoint profile is active.
