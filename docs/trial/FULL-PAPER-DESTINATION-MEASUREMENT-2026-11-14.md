@@ -242,10 +242,31 @@ the retained PDF bytes.
   correctness claim, no normative exception, no gate acceptance.
 - The stripped installed oracle's internal words were not read; matching is by
   byte-identical PDF/aux output of the validated debug build.
-- Scan-time allocation/copy provenance and the historical producer remain
-  unmeasured (preserved probe above).
+- Full-paper scan-time allocation/copy provenance and exact historical
+  producers of its height/depth remain unmeasured. Reduced allocation and
+  copy-word correspondence are recorded above; these do not identify the
+  full-paper copy chain.
 - Retained source/PDF/aux/reference/binary/format untouched; manager notes and
   `PLAN.md` untouched; no main/trial/sibling push.
 
 Gate outcome unchanged: **14505 RED / NOT ACCEPTED**, **08149 NOVERDICT**,
 font-six deferral only font-six.
+
+## Manager feasibility qualification
+
+The current Rust `NodeArena` (`nodes.rs:1380`, `:1453`, `:1465`) is a vector
+of optional typed slots with a LIFO free-ID list. Freeing replaces a slot
+with `None`; allocating installs a new enum value. Its format DTO retains
+those typed slots and IDs, not TeX's variable-size memory words, rover or
+coalesced free ranges. There are therefore no TeX-compatible residual physical
+bytes in the present backing store from which a three-word shadow could
+simply initialize. Reading Rust object padding would neither be safe nor model
+the reference.
+
+The shadow proposal above is a research requirement, not an implementation
+recipe already supported by the arena. A workable experiment must first
+identify how to supply the relevant allocation ordering, initialization/format
+state and intervening writes in safe indexed storage. Measured destination
+words alone cannot supply that history. A full allocator rewrite remains
+unproven as a requirement; a destination-only zero/sentinel seed is equally
+unproven and is not authorized as a compatibility fix.

@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked 2026-11-14T00:27:27Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T00:53:36Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -91,7 +91,7 @@ full-paper table.8 source destination words and trace reduced allocation
 producers using retained matching reference/debug machinery; no guessed
 constants, no assumed full allocator rewrite, no source exception.
 
-Active paid research task (2026-11-14T00:29Z; no polling, completion wakes):
+COMPLETED paid research task (2026-11-14T00:30–00:53Z):
 node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3Ad633fc0d-63ad-49ba-9807-b28a0001a368
 Bounded 25–35min/cap40 destination physical-word provenance. Reuse matching
 reference/debug build and audit scripts; one full-paper debug capture of
@@ -866,3 +866,22 @@ No need broad GPT review of metadata preparation.
   head-to-head benchmark yet; size/load dedup/performance remain M5 work.
 - `docs/trial/PRIMITIVES.md` status regenerates from `lrs-vm
   --list-primitives` (`scripts/primitives/`); regenerate on each merge.
+
+## Latest full-paper destination measurement (2026-11-14)
+
+Research d633fc0d/edbba02d merged; report
+FULL-PAPER-DESTINATION-MEASUREMENT-2026-11-14.md. Manager verified all21
+committed evidence hashes. Full debug3pass PDFs byte-identical to installed
+oracle/retained14505 reference; tracedpass3 still db8cdaf8. Actual table.8
+p27570 XYZ raw w/h/d=268435455/87283/268435455, matrix(0,1,-1,0,24216780,
+-16041654), cursor22538971/58990479; rectangle exactly produces471.572/4179.468.
+Reduced raw words present before scanner; free-list rlink/empty_flag alias
+supplies positive width, height/depth history varies under perturbation.
+Full-paper constructor/copy chain and prior height/depth owners NOT measured.
+Do NOT infer constant initializer or normative zero geometry/exception.
+Manager qualification: current NodeArena stores enum slots/LIFO free IDs,
+freeing clears them; no TeX physical bytes/rover/free ranges in backing store
+or format DTO. Three-word shadow cannot simply read nonexistent bytes; no
+Rust padding/unsafe guesses. Need concrete safe indexed-history feasibility
+assessment before production work, not assumed full allocator rewrite.
+14505 remainsRED;08149NOVERDICT;font6-only user deferral unchanged.
