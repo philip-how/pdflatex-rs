@@ -1,0 +1,170 @@
+{
+  "profile": "V8 loaded-format main-aux input-baseline",
+  "status": "implementation candidate; independent Sol HIGH review required, not self-GO",
+  "actual_utc_first": "2026-11-14T16:14:26Z",
+  "actual_utc_evidence": "2026-11-14T16:58:42Z",
+  "base_commit": "7c9fa2a0",
+  "source_commit": "50cf1211f470573af828e35707575deb3ba6f8f5",
+  "source_tree": "f01c7b813e750e9ab0c3796ff2d9251bb85ad329",
+  "branch": "t3/loaded-aux-checkpoint-profile",
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "capsule": {
+    "path": "/var/tmp/v8-final-focused-evidence/loaded-aux-second-pass/pass2-capture/loaded-aux.cap",
+    "bytes": 8109631,
+    "sha256": "78216d286edaed0f9a34f427dab9cfa81290cd66c9e35bec2425b22236c24275"
+  },
+  "pass1_aux": {
+    "bytes": 66,
+    "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+  },
+  "aux_input_baseline": {
+    "file_index": 4,
+    "bytes": 66,
+    "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184",
+    "read_seq": 0,
+    "open_seq": 1
+  },
+  "aux_output_prefix": {
+    "bytes": 8,
+    "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335"
+  },
+  "edit_prefix": {
+    "next_line": 12,
+    "line_count": 16,
+    "bytes": 473,
+    "sha256": "1cc7c9c5d082b9dfab6f75f6be50542d85f5f79144c92782d61f4bb2ecebf377"
+  },
+  "original_source": {
+    "bytes": 635,
+    "sha256": "17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc"
+  },
+  "edited_source": {
+    "bytes": 718,
+    "sha256": "78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3"
+  },
+  "outputs": {
+    "pass1_aux": {
+      "bytes": 66,
+      "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+    },
+    "captured_log": {
+      "bytes": 1984,
+      "sha256": "9e0f7feb186639549667664b6f58cc309544d28a2f7acb72b6538dd1d4567a1b"
+    },
+    "captured_aux_prefix": {
+      "bytes": 8,
+      "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335"
+    },
+    "original2_log": {
+      "bytes": 2595,
+      "sha256": "ed84407949501d083b807d06d1b0243e0c819ea9fddbc1a0c76f6a0950bbe295"
+    },
+    "original2_pdf": {
+      "bytes": 28714,
+      "sha256": "ea0b19db5f42ae69988dff814498494d2790236a0dbfeb2efb42705ca1833c77"
+    },
+    "original2_aux": {
+      "bytes": 66,
+      "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+    },
+    "clean_log": {
+      "bytes": 2826,
+      "sha256": "54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a"
+    },
+    "clean_pdf": {
+      "bytes": 29986,
+      "sha256": "69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c"
+    },
+    "clean_aux": {
+      "bytes": 102,
+      "sha256": "6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f"
+    },
+    "resumed_log": {
+      "bytes": 2826,
+      "sha256": "54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a"
+    },
+    "resumed_pdf": {
+      "bytes": 29986,
+      "sha256": "69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c"
+    },
+    "resumed_aux": {
+      "bytes": 102,
+      "sha256": "6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f"
+    }
+  },
+  "v7_same_case_refused": true,
+  "v8_focused": {
+    "tests": 6,
+    "passed": 6,
+    "failed": 0,
+    "new_tests": 3,
+    "existing_aux_controls": 3
+  },
+  "loaded_ignored_controls": {
+    "tests": 30,
+    "passed": 30,
+    "failed": 0
+  },
+  "final_native": {
+    "command": "cargo test -j1 -p lrs-vm -p lrs-kpse",
+    "sections": 24,
+    "passed": 573,
+    "failed": 0,
+    "ignored": 56,
+    "baseline_ignored": 53,
+    "new_ignored": 3
+  },
+  "retained_test_binary": {
+    "bytes": 82770184,
+    "sha256": "b02b9b078e1e85dc9665c952c0b8719fcf2d7a6ee4a0da2cf55f3a5165a096e0"
+  },
+  "retained_cli": {
+    "bytes": 64752248,
+    "sha256": "f573753a08657d50980cd26f8f3ffdce23c6372e2b2f43c2fe66c551fe18735b"
+  },
+  "fixtures": {
+    "article-original.tex": {
+      "bytes": 635,
+      "sha256": "17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc"
+    },
+    "article-edited.tex": {
+      "bytes": 718,
+      "sha256": "78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3"
+    },
+    "article-pass1.aux": {
+      "bytes": 66,
+      "sha256": "b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184"
+    }
+  },
+  "raw_logs": {
+    "focused-tests.log": {
+      "bytes": 7625,
+      "sha256": "34aee8b46509ae953eaa015b49be37e826bff1ca219f99bedae1c151da873552"
+    },
+    "second-pass-RESULTS.txt": {
+      "bytes": 2985,
+      "sha256": "3b4abc24d315fd3a18bf07d12cccb30c9a9e9c2e4b05a992453d9dfc17e053a2"
+    },
+    "clean-edited-final.log": {
+      "bytes": 2826,
+      "sha256": "54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a"
+    },
+    "final-native-tests.log": {
+      "bytes": 55606,
+      "sha256": "c2e9b76c0f028fa4630e7422b42d007adcaa222e3b11dd5f0da219fb838562af"
+    }
+  },
+  "limits": [
+    "one plain article, one main auxiliary, pre-first-shipout, closed resources",
+    "identity xord/no TCX; pristine PDF/font runtime; no hyperref/microtype/PDF-object support",
+    "post-openout auxiliary utility receipts are refused, not certified from the output prefix",
+    "existing post-openout capture truncation limitation remains; no crash/filesystem transaction claim",
+    "capsule frame integrity is accidental-corruption detection, not hostile authentication",
+    "no arbitrary pre-job auxiliary-change detection absent an established read-time identity",
+    "no timing/speed claim; corpus 106 verified passes + two accepted limitations; font6 deferral unchanged"
+  ]
+}

@@ -4,6 +4,7 @@
 
 use super::edit_aware;
 use super::loaded;
+use super::loaded_aux;
 use super::loaded_edit;
 use super::*;
 use crate::pdfstate::PdfState;
@@ -1879,6 +1880,11 @@ fn loaded_checkpoint_process_helper() {
             | "resume-edit-loaded-fresh-retry"
             | "resume-edit-loaded-fresh-auxfail"
             | "resume-edit-loaded-fresh-reuse"
+            | "capture-aux-loaded"
+            | "resume-aux-loaded"
+            | "resume-aux-loaded-fresh"
+            | "resume-aux-loaded-fresh-retry"
+            | "resume-aux-loaded-fresh-auxfail"
     );
     let mut vm = if tracked {
         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
@@ -1893,6 +1899,9 @@ fn loaded_checkpoint_process_helper() {
             | "resume-edit-loaded-fresh-retry"
             | "resume-edit-loaded-fresh-auxfail"
             | "resume-edit-loaded-fresh-reuse"
+            | "resume-aux-loaded-fresh"
+            | "resume-aux-loaded-fresh-retry"
+            | "resume-aux-loaded-fresh-auxfail"
     );
     if !fresh_format_role {
         vm.load_format(format.to_str().expect("utf-8 format path"))
@@ -1935,6 +1944,32 @@ fn loaded_checkpoint_process_helper() {
             test_hook::arm_capture_loaded_edit(trigger, source.clone(), capsule);
             vm.run(source.to_str().expect("utf-8 source path"));
             eprintln!("loaded-edit capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "capture-aux-loaded" | "capture-aux-loaded-ordinary" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            if role == "capture-aux-loaded-ordinary" {
+                match loaded_aux::capture_loaded_aux(&mut vm, &source) {
+                    Err(CheckpointError::TrackingDisabled) => {
+                        eprintln!("TRACKING-DISABLED: ordinary loaded-aux capture refused");
+                        std::process::exit(43)
+                    }
+                    Ok(_) => {
+                        eprintln!("ordinary loaded-aux capture unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    Err(error) => {
+                        eprintln!("ordinary loaded-aux capture wrong refusal: {error:?}");
+                        std::process::exit(45);
+                    }
+                }
+            }
+            test_hook::arm_capture_loaded_aux(trigger, source.clone(), capsule);
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("loaded-aux capture helper returned without reaching the marker");
             std::process::exit(31);
         }
         "probe" => {
@@ -2205,6 +2240,168 @@ fn loaded_checkpoint_process_helper() {
                 }
                 Err(error) => {
                     eprintln!("RESUME-LOADED-EDIT-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        role if role.starts_with("resume-aux-loaded-fresh") => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-aux capsule");
+            let capsule = match loaded_aux::decode_loaded_aux(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-AUX-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            if role == "resume-aux-loaded-fresh-retry" {
+                let before_state = vm.state.eqtb.meanings.clone();
+                let before_buffer = vm.state.buffer.clone();
+                let before_identity =
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex);
+                let before_printable = vm.host.xprn;
+                let before_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                let before_raw = vm.raw_file_observations.clone();
+                let cwd = std::env::current_dir().unwrap();
+                let before_log = read(&cwd.join("article.log"));
+                let before_aux = read(&cwd.join("article.aux"));
+                loaded::arm_loaded_aux_append_failure();
+                let first = loaded_aux::resume_loaded_aux_from_fresh_format(
+                    &mut vm,
+                    loaded_aux::decode_loaded_aux(&bytes).expect("decode retry capsule"),
+                    &source,
+                );
+                assert!(matches!(first, Err(CheckpointError::Io { .. })), "{first:?}");
+                assert!(vm.state.files.is_empty());
+                assert_eq!(vm.state.input_stack.len(), 1);
+                assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
+                assert!(!vm.state.log_opened);
+                assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
+                assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
+                assert_eq!(vm.host.xprn, before_printable);
+                assert_eq!(vm.state.eqtb.meanings, before_state);
+                assert_eq!(vm.state.buffer, before_buffer);
+                assert_eq!(
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex),
+                    before_identity
+                );
+                let after_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                assert_eq!(after_handlers, before_handlers);
+                assert_eq!(vm.raw_file_observations, before_raw);
+                assert!(vm.host.log_file.is_none());
+                assert!(vm.host.open_out.is_empty());
+                assert!(vm.host.open_in.is_empty());
+                assert!(vm.host.created_out_files.is_empty());
+                LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
+                assert_eq!(read(&cwd.join("article.log")), before_log);
+                assert_eq!(read(&cwd.join("article.aux")), before_aux);
+                assert!(!cwd.join("article.pdf").exists());
+                eprintln!("AUX-FRESH-APPEND-FAILURE-UNCHANGED: retrying same VM");
+            }
+            if role == "resume-aux-loaded-fresh-auxfail" {
+                loaded::arm_loaded_aux_append_failure();
+            }
+            match loaded_aux::resume_loaded_aux_from_fresh_format(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if role == "resume-aux-loaded-fresh-auxfail" {
+                        eprintln!("injected fresh aux failure unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "fresh aux-resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-AUX-FRESH-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    if role == "resume-aux-loaded-fresh-auxfail" {
+                        match error {
+                            CheckpointError::Io { .. } => {
+                                eprintln!("FRESH-AUX-FAILURE-OK: {error:?}");
+                                std::process::exit(47)
+                            }
+                            other => {
+                                eprintln!("fresh aux failure wrong refusal: {other:?}");
+                                std::process::exit(45);
+                            }
+                        }
+                    }
+                    eprintln!("RESUME-LOADED-AUX-FRESH-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        "resume-aux-loaded" | "resume-aux-loaded-ordinary" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-aux capsule");
+            let capsule = match loaded_aux::decode_loaded_aux(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-AUX-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            let result = loaded_aux::resume_loaded_aux_and_finish(&mut vm, capsule, &source);
+            if role == "resume-aux-loaded-ordinary" {
+                match result {
+                    Err(CheckpointError::TrackingDisabled) => {
+                        eprintln!("TRACKING-DISABLED: ordinary loaded-aux resume refused");
+                        std::process::exit(43)
+                    }
+                    Ok(_) => {
+                        eprintln!("ordinary loaded-aux resume unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    Err(error) => {
+                        eprintln!("ordinary loaded-aux resume wrong refusal: {error:?}");
+                        std::process::exit(45);
+                    }
+                }
+            }
+            match result {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "loaded-aux resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-AUX-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-LOADED-AUX-REJECT: {error:?}");
                     std::process::exit(40);
                 }
             }
@@ -5977,4 +6174,1070 @@ fn loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses() {
     assert_eq!(read(&ord_dir.join("article.log")), captured_log);
     assert_eq!(read(&ord_dir.join("article.aux")), captured_aux);
     assert_eq!(read(&ord_dir.join("article.pdf")), sentinel);
+}
+
+// ---------------------------------------------------------------------------
+// V8: main-aux input baseline vs newly owned output prefix (genuine pass 2).
+// ---------------------------------------------------------------------------
+
+fn loaded_aux_command(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Command {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_LOADED_ROLE", role)
+        .env("LRS_LOADED_SOURCE", source)
+        .env("LRS_LOADED_FORMAT", format)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_LOADED_CAPSULE", capsule);
+    }
+    command
+}
+
+fn loaded_aux_helper(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Output {
+    loaded_aux_command(role, dir, source, format, capsule)
+        .output()
+        .expect("spawn loaded-aux checkpoint helper")
+}
+
+fn rewrite_loaded_aux_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded_aux::LoadedAuxCapsule),
+) {
+    let bytes = fs::read(path).expect("read loaded-aux capsule");
+    let mut capsule =
+        loaded_aux::decode_loaded_aux(&bytes).expect("decode loaded-aux capsule");
+    mutate(&mut capsule);
+    let encoded =
+        loaded_aux::encode_loaded_aux(&capsule).expect("encode loaded-aux capsule");
+    fs::write(dest, encoded).expect("write loaded-aux capsule");
+}
+
+fn bind_loaded_aux_format(
+    capsule: &mut loaded_aux::LoadedAuxCapsule,
+    path: &Path,
+    bytes: &[u8],
+) {
+    let canonical = fs::canonicalize(path).expect("canonical format path");
+    capsule.format.path = canonical
+        .to_str()
+        .expect("utf-8 canonical format path")
+        .to_string();
+    capsule.format.len = bytes.len() as u64;
+    capsule.format.sha256 = sha256(bytes);
+}
+
+/// Genuine second-pass fixture.  The first paragraph references a label that
+/// only the pass-1 auxiliary contains, so a successful capture proves the
+/// reference was resolved before the checkpoint.  The marker remains the only
+/// capture site; the second paragraph is the editable unread suffix.
+fn loaded_aux_original_source() -> String {
+    let text = LATEX_LOADED_ARTICLE.replacen(
+        "First paragraph uses \\savedmacro{} and register \\the\\savedcount; \\textbf{bold text} loads the bold face before capture.",
+        "First paragraph uses \\savedmacro{} and register \\the\\savedcount, \\textbf{bold text} loads the bold face, and references \\ref{sec:first} from the pass-1 auxiliary before capture.\n\\makeatletter\\typeout{REF-BEFORE: \\@ifundefined{r@sec:first}{MISSING}{FOUND}}\\makeatother\n\\everyjob{\\typeout{REPLAYED-EVERYJOB}}\n\\typeout{PREFIX-MARKER-ONCE}",
+        1,
+    );
+    text.replacen(
+        "Second paragraph writes a label\\label{sec:first} and references \\ref{sec:first}.",
+        "Second paragraph writes a label\\label{sec:first} and references \\ref{sec:first}.\n\\typeout{AFTER-CHECKPOINT: \\savedmacro/\\the\\savedcount/\\thepage}",
+        1,
+    )
+}
+
+fn edit_loaded_aux_text(text: &str) -> String {
+    text.replacen(
+        "Second paragraph writes a label",
+        "\\typeout{INSERTED-EDITED-LINE}\nSecond paragraph with EDITED text writes a label\\label{sec:edited} and references",
+        1,
+    )
+    .replacen(
+        "\\label{sec:first} and references \\ref{sec:first}.",
+        "\\label{sec:edited} and references \\ref{sec:edited}.",
+        1,
+    )
+}
+
+fn loaded_aux_edited_source() -> String {
+    edit_loaded_aux_text(&loaded_aux_original_source())
+}
+
+fn assert_loaded_aux_failure(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: &Path,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+) {
+    let rejected = loaded_aux_helper(
+        "resume-aux-loaded-fresh",
+        dir,
+        source,
+        format,
+        Some(capsule),
+    );
+    assert_eq!(
+        rejected.status.code(),
+        Some(40),
+        "expected refusal `{needle}`, got stdout={} stderr={}",
+        String::from_utf8_lossy(&rejected.stdout),
+        stderr(&rejected)
+    );
+    assert!(
+        stderr(&rejected).contains(needle),
+        "expected refusal `{needle}`, got: {}",
+        stderr(&rejected)
+    );
+    assert!(!dir.join("article.pdf").exists(), "refusal happened after PDF creation");
+    assert_eq!(read(&dir.join("article.log")), captured_log, "log changed");
+    assert_eq!(read(&dir.join("article.aux")), captured_aux, "aux changed");
+    eprintln!("REFUSAL-OK: {needle}");
+}
+
+/// Independent-process acceptance for V8.  Native pass 1 creates the aux;
+/// capture pass 2 reads it and records the exact input baseline before its own
+/// `\openout` truncates the path.  A real unread-suffix edit then resumes in a
+/// fresh process/capsule and must match a clean edited pass 2 built from the
+/// SAME pass-1 auxiliary.  Old V7 still refuses the same case.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_aux_second_pass_matches_clean_edited_rebuild() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-aux-second-pass");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    let original_text = loaded_aux_original_source();
+    let original_bytes = original_text.clone().into_bytes();
+    let edited_text = loaded_aux_edited_source();
+    let edited_bytes = edited_text.clone().into_bytes();
+    fs::write(&source, &original_bytes).expect("write original source");
+
+    // Native pass 1 in a clean directory.  Preserve its legitimate aux as the
+    // shared input schedule for every pass-2 comparison.
+    let pass1_dir = make_job_dir(&root, "pass1-native");
+    fs::copy(&source, pass1_dir.join("article.tex")).expect("copy pass1 source");
+    let pass1 = loaded_aux_helper("run", &pass1_dir, &pass1_dir.join("article.tex"), &format, None);
+    require_success(&pass1, "native first pass");
+    let pass1_aux = read(&pass1_dir.join("article.aux"));
+    assert!(!pass1_aux.is_empty(), "native pass 1 produced an empty aux");
+
+    // Original pass 2 control, uninterrupted, from the same pass-1 aux.
+    let original2_dir = make_job_dir(&root, "pass2-original");
+    fs::copy(&pass1_dir.join("article.aux"), original2_dir.join("article.aux"))
+        .expect("seed original pass1 aux");
+    let original2 = loaded_aux_helper("run", &original2_dir, &source, &format, None);
+    require_success(&original2, "uninterrupted original second pass");
+    let original2_log = read(&original2_dir.join("article.log"));
+    let original2_pdf = read(&original2_dir.join("article.pdf"));
+    let original2_aux = read(&original2_dir.join("article.aux"));
+    assert!(
+        String::from_utf8_lossy(&original2_log).contains("REF-BEFORE: FOUND"),
+        "the pass-1 auxiliary did not resolve the reference before the boundary"
+    );
+
+    // V7 must still refuse this exact second-pass shape.
+    let v7_dir = make_job_dir(&root, "v7-refusal");
+    fs::copy(&pass1_dir.join("article.aux"), v7_dir.join("article.aux"))
+        .expect("seed V7 pass1 aux");
+    let v7_capsule = v7_dir.join("v7.cap");
+    let v7 = loaded_edit_helper(
+        "capture-edit-loaded",
+        &v7_dir,
+        &source,
+        &format,
+        Some(&v7_capsule),
+    );
+    assert_eq!(v7.status.code(), Some(20), "V7 unexpectedly accepted pass 2");
+    assert!(
+        stderr(&v7).contains("file history record"),
+        "V7 refusal was not the retained main-aux history refusal: {}",
+        stderr(&v7)
+    );
+    assert!(!v7_capsule.exists());
+    eprintln!("V7-SECOND-PASS-REFUSED: {}", stderr(&v7).replace('\n', " | "));
+
+    // Capture pass 2 at the natural pre-first-shipout marker.  The existing
+    // pass-1 aux is the input baseline; `\openout` truncates the same path.
+    let capture_dir = make_job_dir(&root, "pass2-capture");
+    fs::copy(&pass1_dir.join("article.aux"), capture_dir.join("article.aux"))
+        .expect("seed capture pass1 aux");
+    let capsule_path = capture_dir.join("loaded-aux.cap");
+    let capture = loaded_aux_helper(
+        "capture-aux-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&capture, "V8 second-pass capture");
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    assert!(!capture_dir.join("article.pdf").exists(), "capture wrote a PDF");
+    assert!(
+        captured_aux.len() < pass1_aux.len(),
+        "capture did not truncate/replace the pass-1 auxiliary"
+    );
+    let capsule_bytes = read(&capsule_path);
+    let capsule =
+        loaded_aux::decode_loaded_aux(&capsule_bytes).expect("decode V8 capsule");
+    assert_eq!(capsule.magic, loaded_aux::LOADED_AUX_CAPSULE_MAGIC);
+    assert_eq!(capsule.version, loaded_aux::LOADED_AUX_CAPSULE_VERSION);
+    assert_eq!(capsule.profile, loaded_aux::LOADED_AUX_PROFILE_NAME);
+    assert_eq!(
+        capsule.profile_version,
+        loaded_aux::LOADED_AUX_PROFILE_VERSION
+    );
+    assert_eq!(capsule.engine, loaded_aux::LOADED_AUX_ENGINE_IDENTITY);
+    assert_eq!(capsule.aux_input.bytes, pass1_aux, "input baseline is not pass1 aux");
+    assert_eq!(capsule.aux_input.len, pass1_aux.len() as u64);
+    assert_eq!(capsule.aux_input.sha256, sha256(&pass1_aux));
+    assert_eq!(
+        capsule.aux_input.lines_sha256,
+        loaded::lines_sha256(&capsule.state.files[capsule.aux_input.file_index].lines)
+    );
+    assert!(capsule.aux_input.read_seq < capsule.aux_input.open_seq);
+    assert_eq!(capsule.aux_input.open_stream, capsule.aux.id);
+    assert_eq!(capsule.aux_input.path, capsule.aux.path);
+    assert_eq!(
+        capsule.file_history[capsule.aux_input.file_index].len,
+        pass1_aux.len() as u64,
+        "auxiliary history records the output instead of the input baseline"
+    );
+    assert_eq!(
+        capsule.file_history[capsule.aux_input.file_index].sha256,
+        sha256(&pass1_aux)
+    );
+    assert_eq!(capsule.aux.prefix, captured_aux, "captured output prefix mismatch");
+    assert!(capsule
+        .raw_phases
+        .contains(&crate::RawFileObservationPhase::AuxInputBaseline));
+    assert!(!capsule
+        .raw_phases
+        .contains(&crate::RawFileObservationPhase::AuxOwnedOutput));
+    assert!(capsule
+        .raw_files
+        .iter()
+        .filter(|receipt| matches!(receipt.role, crate::RawFileRole::OwnedAux { .. }))
+        .all(|receipt| receipt.target
+            == crate::RawFileTarget::Present(
+                crate::observation_path_bytes(Path::new(&capsule.aux_input.path))
+            )));
+    eprintln!(
+        "V8 capsule: input={} B/{} output_prefix={} B next_line={}",
+        capsule.aux_input.len,
+        hex(&capsule.aux_input.sha256),
+        capsule.aux.len,
+        capsule.prefix.next_line
+    );
+
+    // Actual disk suffix edit.  No original-source or aux backup is retained
+    // for resume: only the capsule and the current edited source exist.
+    fs::write(&source, &edited_bytes).expect("edit source suffix");
+
+    // Clean edited pass 2 starts from the SAME pass-1 aux, not the edited
+    // pass-1 source and not the captured output prefix.
+    let clean_dir = make_job_dir(&root, "pass2-clean-edited");
+    fs::copy(&pass1_dir.join("article.aux"), clean_dir.join("article.aux"))
+        .expect("seed clean edited pass1 aux");
+    let clean = loaded_aux_helper("run", &clean_dir, &source, &format, None);
+    require_success(&clean, "clean edited second pass");
+    let clean_log = read(&clean_dir.join("article.log"));
+    let clean_pdf = read(&clean_dir.join("article.pdf"));
+    let clean_aux = read(&clean_dir.join("article.aux"));
+    assert_ne!(original2_log, clean_log, "edit did not change the log");
+    assert_ne!(original2_pdf, clean_pdf, "edit did not change the PDF");
+    assert_ne!(original2_aux, clean_aux, "edit did not change the aux");
+
+    let resume = loaded_aux_helper(
+        "resume-aux-loaded-fresh",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&resume, "fresh V8 loaded-aux resume");
+    assert!(String::from_utf8_lossy(&resume.stdout).contains("RESUME-LOADED-AUX-FRESH-OK"));
+    let resumed_log = read(&capture_dir.join("article.log"));
+    let resumed_pdf = read(&capture_dir.join("article.pdf"));
+    let resumed_aux = read(&capture_dir.join("article.aux"));
+    assert_eq!(
+        resumed_log,
+        clean_log,
+        "resumed log differs from clean edited pass 2: {}",
+        diff(&resumed_log, &clean_log)
+    );
+    assert_eq!(
+        resumed_pdf,
+        clean_pdf,
+        "resumed PDF differs from clean edited pass 2: {}",
+        diff(&resumed_pdf, &clean_pdf)
+    );
+    assert_eq!(
+        resumed_aux,
+        clean_aux,
+        "resumed aux differs from clean edited pass 2: {}",
+        diff(&resumed_aux, &clean_aux)
+    );
+    assert_ne!(original2_log, resumed_log);
+    assert_ne!(original2_pdf, resumed_pdf);
+    assert_ne!(original2_aux, resumed_aux);
+    assert!(
+        resumed_aux.starts_with(&captured_aux),
+        "captured output prefix was not preserved"
+    );
+    let text = String::from_utf8_lossy(&resumed_log);
+    assert_eq!(count_bytes(&resumed_log, b"PREFIX-MARKER-ONCE"), 1);
+    assert_eq!(count_bytes(&resumed_log, b"REPLAYED-EVERYJOB"), 0);
+    assert_eq!(count_bytes(&resumed_log, b"This is lrs-vm"), 1);
+    assert_eq!(count_bytes(&resumed_log, b"REF-BEFORE: FOUND"), 1);
+    assert!(
+        text.contains("AFTER-CHECKPOINT: SAVED-MACRO/42/1"),
+        "saved macro/register/page continuation missing: {text}"
+    );
+    // Family exclusion in both directions, plus the unchanged first-pass V7
+    // positive control (no pre-existing auxiliary).
+    assert!(loaded_edit::decode_loaded_edit(&capsule_bytes).is_err());
+    let v7_ok_dir = make_job_dir(&root, "v7-first-pass-family");
+    let v7_ok_capsule = v7_ok_dir.join("v7-first.cap");
+    let v7_ok = loaded_edit_helper(
+        "capture-edit-loaded",
+        &v7_ok_dir,
+        &source,
+        &format,
+        Some(&v7_ok_capsule),
+    );
+    require_success(&v7_ok, "V7 first-pass family control");
+    assert!(loaded_aux::decode_loaded_aux(&read(&v7_ok_capsule)).is_err());
+
+    let mut results = String::new();
+    results.push_str("V8 genuine second-pass main-aux input baseline\n");
+    results.push_str("native_pass1=true\ncapture_pass2=true\nfresh_process_resume=true\n");
+    results.push_str("original_source_or_aux_backup_absent_during_resume=true\n");
+    results.push_str(&format!(
+        "format={} bytes={} sha256={}\n",
+        format.display(),
+        read(&format).len(),
+        hex(&sha256(&read(&format)))
+    ));
+    results.push_str(&format!(
+        "capsule={} bytes={} sha256={}\n",
+        capsule_path.display(),
+        capsule_bytes.len(),
+        hex(&sha256(&capsule_bytes))
+    ));
+    results.push_str(&format!(
+        "pass1_aux bytes={} sha256={} shown={}\n",
+        pass1_aux.len(),
+        hex(&sha256(&pass1_aux)),
+        String::from_utf8_lossy(&pass1_aux).replace('\n', "\\n")
+    ));
+    results.push_str(&format!(
+        "aux_input_baseline file_index={} bytes={} sha256={} read_seq={} open_seq={}\n",
+        capsule.aux_input.file_index,
+        capsule.aux_input.len,
+        hex(&capsule.aux_input.sha256),
+        capsule.aux_input.read_seq,
+        capsule.aux_input.open_seq
+    ));
+    results.push_str(&format!(
+        "aux_output_prefix bytes={} sha256={} position={} id={} register={}\n",
+        capsule.aux.len,
+        hex(&capsule.aux.sha256),
+        capsule.aux.position,
+        capsule.aux.id,
+        capsule.aux.register_value
+    ));
+    results.push_str(&format!(
+        "prefix next_line={} line_count={} bytes={} sha256={}\n",
+        capsule.prefix.next_line,
+        capsule.prefix.line_count,
+        capsule.prefix.len,
+        hex(&capsule.prefix.sha256)
+    ));
+    results.push_str(&format!(
+        "original_source bytes={} sha256={}\nedited_source bytes={} sha256={}\n",
+        original_bytes.len(),
+        hex(&sha256(&original_bytes)),
+        edited_bytes.len(),
+        hex(&sha256(&edited_bytes))
+    ));
+    results.push_str(&format!("boundary={}\n", capsule.boundary));
+    for (label, bytes) in [
+        ("captured_log", &captured_log),
+        ("captured_aux_prefix", &captured_aux),
+        ("original2_log", &original2_log),
+        ("original2_pdf", &original2_pdf),
+        ("original2_aux", &original2_aux),
+        ("clean_log", &clean_log),
+        ("clean_pdf", &clean_pdf),
+        ("clean_aux", &clean_aux),
+        ("resumed_log", &resumed_log),
+        ("resumed_pdf", &resumed_pdf),
+        ("resumed_aux", &resumed_aux),
+    ] {
+        results.push_str(&format!(
+            "{label} bytes={} sha256={}\n",
+            bytes.len(),
+            hex(&sha256(bytes))
+        ));
+    }
+    results.push_str(&format!("V7_refusal={}\n", stderr(&v7).replace('\n', " | ")));
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS.txt"), &results).expect("write RESULTS.txt");
+    println!("{results}");
+}
+
+/// V8 negative controls.  Every mutation is re-encoded with a valid frame
+/// digest, so the intended semantic check (not accidental corruption) must
+/// refuse.  All refusals are before effects: log/aux bytes stay at the
+/// captured output prefix and no PDF exists.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_negatives_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-aux-negatives");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    let original_text = loaded_aux_original_source();
+    fs::write(&source, original_text.as_bytes()).expect("write original source");
+    let edited_bytes = loaded_aux_edited_source().into_bytes();
+
+    let pass1_dir = make_job_dir(&root, "pass1");
+    fs::copy(&source, pass1_dir.join("article.tex")).expect("copy pass1 source");
+    require_success(
+        &loaded_aux_helper("run", &pass1_dir, &pass1_dir.join("article.tex"), &format, None),
+        "V8 negative pass1",
+    );
+    let pass1_aux = read(&pass1_dir.join("article.aux"));
+    let dir = make_job_dir(&root, "capture");
+    fs::copy(&pass1_dir.join("article.aux"), dir.join("article.aux"))
+        .expect("seed pass1 aux");
+    let capsule = dir.join("loaded-aux.cap");
+    let capture = loaded_aux_helper(
+        "capture-aux-loaded",
+        &dir,
+        &source,
+        &format,
+        Some(&capsule),
+    );
+    require_success(&capture, "V8 negative capture");
+    let captured_log = read(&dir.join("article.log"));
+    let captured_aux = read(&dir.join("article.aux"));
+    fs::write(&source, &edited_bytes).expect("edit suffix");
+
+    let mut case = 0;
+    let mut check = |label: &str,
+                     needle: &str,
+                     mutate: Box<dyn FnOnce(&mut loaded_aux::LoadedAuxCapsule)>| {
+        case += 1;
+        let bad = dir.join(format!("bad-{case}.cap"));
+        rewrite_loaded_aux_capsule(&capsule, &bad, mutate);
+        assert_loaded_aux_failure(
+            &dir, &source, &format, &bad, needle, &captured_log, &captured_aux,
+        );
+        eprintln!("V8-NEGATIVE-OK {label}");
+    };
+
+    let aux_index = {
+        let bytes = read(&capsule);
+        let packet = loaded_aux::decode_loaded_aux(&bytes).expect("decode");
+        packet.aux_input.file_index
+    };
+    check(
+        "input bytes changed",
+        "captured main auxiliary input",
+        Box::new(|c| c.aux_input.bytes[0] ^= 0x01),
+    );
+    check(
+        "input sha changed",
+        "captured main auxiliary input",
+        Box::new(|c| c.aux_input.sha256[0] ^= 0x01),
+    );
+    check(
+        "input length changed",
+        "captured main auxiliary input",
+        Box::new(|c| c.aux_input.len += 1),
+    );
+    check(
+        "input line digest changed",
+        "captured main auxiliary input",
+        Box::new(|c| c.aux_input.lines_sha256[0] ^= 0x01),
+    );
+    check(
+        "input file index is main",
+        "does not name a non-main",
+        Box::new(|c| c.aux_input.file_index = 0),
+    );
+    check(
+        "input path retarget",
+        "input baseline",
+        Box::new(|c| c.aux_input.path.push_str(".other")),
+    );
+    check(
+        "input open stream changed",
+        "opened stream",
+        Box::new(|c| c.aux_input.open_stream = 2),
+    );
+    check(
+        "input order reversed",
+        "not ordered before",
+        Box::new(|c| c.aux_input.read_seq = c.aux_input.open_seq),
+    );
+    check(
+        "output prefix bytes changed",
+        "AuxMismatch",
+        Box::new(|c| {
+            if let Some(byte) = c.aux.prefix.first_mut() {
+                *byte ^= 0x01;
+            }
+        }),
+    );
+    check(
+        "output position changed",
+        "position",
+        Box::new(|c| c.aux.position += 1),
+    );
+    check(
+        "aux stream id changed",
+        "stream id",
+        Box::new(|c| {
+            c.aux.id = 2;
+            c.aux_input.open_stream = 2;
+        }),
+    );
+    check(
+        "aux history length changed",
+        "file history record does not match",
+        Box::new(move |c| c.file_history[aux_index].len += 1),
+    );
+    check(
+        "aux history digest changed",
+        "file history record does not match",
+        Box::new(move |c| c.file_history[aux_index].sha256[0] ^= 0x01),
+    );
+    check(
+        "input receipt result changed",
+        "does not match the exact auxiliary input",
+        Box::new(|c| {
+            let receipt = c
+                .raw_files
+                .iter_mut()
+                .find(|receipt| matches!(receipt.role, crate::RawFileRole::OwnedAux { .. }))
+                .expect("owned aux receipt");
+            receipt.result_sha256[0] ^= 0x01;
+        }),
+    );
+    check(
+        "input receipt target missing",
+        "was Missing before",
+        Box::new(|c| {
+            let receipt = c
+                .raw_files
+                .iter_mut()
+                .find(|receipt| matches!(receipt.role, crate::RawFileRole::OwnedAux { .. }))
+                .expect("owned aux receipt");
+            receipt.target = crate::RawFileTarget::Missing;
+        }),
+    );
+    check(
+        "post-openout receipt refused",
+        "durable output prefix",
+        Box::new(|c| {
+            let phase = c
+                .raw_phases
+                .iter_mut()
+                .find(|phase| **phase == crate::RawFileObservationPhase::AuxInputBaseline)
+                .expect("input-phase receipt");
+            *phase = crate::RawFileObservationPhase::AuxOwnedOutput;
+        }),
+    );
+    check(
+        "receipt phase count mismatch",
+        "receipt/phase counts differ",
+        Box::new(|c| {
+            c.raw_phases.pop();
+        }),
+    );
+    check(
+        "non-main package history changed",
+        "DependencyMismatch",
+        Box::new(|c| {
+            let index = (1..c.file_history.len())
+                .find(|&index| index != c.aux_input.file_index)
+                .expect("non-main package record");
+            c.file_history[index].sha256[0] ^= 0x01;
+        }),
+    );
+    check(
+        "dependency changed",
+        "DependencyMismatch",
+        Box::new(|c| {
+            let dependency = c
+                .dependencies
+                .iter_mut()
+                .find(|dependency| {
+                    dependency.kind != DependencyKind::Source && !dependency.path.is_empty()
+                })
+                .expect("non-source dependency");
+            dependency.sha256[0] ^= 0x01;
+        }),
+    );
+    check(
+        "raw main prefix changed",
+        "raw consumed/buffered main source prefix changed",
+        Box::new(|c| c.prefix.sha256[0] ^= 0x01),
+    );
+    check(
+        "restored current buffer changed",
+        "captured main translated lines do not match",
+        Box::new(|c| {
+            let next = c.prefix.next_line as usize;
+            c.state.files[0].lines[next - 1][0] ^= 0x01;
+        }),
+    );
+    check(
+        "restored aux lines changed",
+        "captured main auxiliary input",
+        Box::new(|c| c.state.files[c.aux_input.file_index].lines[0][0] ^= 0x01),
+    );
+    check(
+        "format digest changed",
+        "FormatMismatch",
+        Box::new(|c| c.format.sha256[0] ^= 0x01),
+    );
+    check(
+        "engine identity changed",
+        "IncompatibleEngine",
+        Box::new(|c| c.engine.push_str("-other")),
+    );
+    check(
+        "profile version changed",
+        "IncompatibleProfile",
+        Box::new(|c| c.profile_version += 1),
+    );
+    check(
+        "capsule version changed",
+        "UnsupportedVersion",
+        Box::new(|c| c.version += 1),
+    );
+
+    // Unrepaired frame corruption refuses at the integrity check.
+    {
+        let mut bytes = read(&capsule);
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0x01;
+        let bad = dir.join("bad-integrity.cap");
+        fs::write(&bad, &bytes).expect("write corrupt capsule");
+        let rejected = loaded_aux_helper(
+            "resume-aux-loaded-fresh", &dir, &source, &format, Some(&bad),
+        );
+        assert_eq!(rejected.status.code(), Some(40));
+        assert!(
+            stderr(&rejected).contains("integrity"),
+            "{}",
+            stderr(&rejected)
+        );
+        assert!(!dir.join("article.pdf").exists());
+        assert_eq!(read(&dir.join("article.log")), captured_log);
+        assert_eq!(read(&dir.join("article.aux")), captured_aux);
+        eprintln!("V8-NEGATIVE-OK frame integrity");
+    }
+
+    // Current disk must be the captured output prefix, not the old input.
+    {
+        fs::write(dir.join("article.aux"), &pass1_aux).expect("restore input as disk");
+        assert_loaded_aux_failure(
+            &dir, &source, &format, &capsule, "AuxMismatch", &captured_log, &pass1_aux,
+        );
+        fs::write(dir.join("article.aux"), &captured_aux).expect("restore capture prefix");
+        eprintln!("V8-NEGATIVE-OK input-as-current-output refused");
+    }
+    // Missing current output prefix refuses before any handle.
+    {
+        fs::remove_file(dir.join("article.aux")).expect("remove output prefix");
+        let rejected = loaded_aux_helper(
+            "resume-aux-loaded-fresh", &dir, &source, &format, Some(&capsule),
+        );
+        assert_eq!(rejected.status.code(), Some(40));
+        assert!(stderr(&rejected).contains("AuxMismatch"), "{}", stderr(&rejected));
+        assert!(!dir.join("article.pdf").exists());
+        assert_eq!(read(&dir.join("article.log")), captured_log);
+        fs::write(dir.join("article.aux"), &captured_aux).expect("restore capture prefix");
+        eprintln!("V8-NEGATIVE-OK missing output prefix");
+    }
+    // Ordinary tracking-disabled VM refuses before any effect.
+    {
+        let rejected = loaded_aux_helper(
+            "resume-aux-loaded-ordinary", &dir, &source, &format, Some(&capsule),
+        );
+        assert_eq!(rejected.status.code(), Some(43), "{}", stderr(&rejected));
+        assert!(stderr(&rejected).contains("TRACKING-DISABLED"));
+        assert!(!dir.join("article.pdf").exists());
+        assert_eq!(read(&dir.join("article.log")), captured_log);
+        assert_eq!(read(&dir.join("article.aux")), captured_aux);
+        eprintln!("V8-NEGATIVE-OK tracking disabled");
+    }
+    // V7/V8 families exclude each other in both directions.
+    {
+        let v8_bytes = read(&capsule);
+        assert!(loaded_edit::decode_loaded_edit(&v8_bytes).is_err());
+        let v7_dir = make_job_dir(&root, "v7-capsule");
+        fs::copy(&pass1_dir.join("article.aux"), v7_dir.join("article.aux"))
+            .expect("seed v7 aux");
+        let v7_capsule = v7_dir.join("v7.cap");
+        let v7 = loaded_edit_helper(
+            "capture-edit-loaded", &v7_dir, &source, &format, Some(&v7_capsule),
+        );
+        assert_eq!(v7.status.code(), Some(20));
+        if v7_capsule.exists() {
+            assert!(loaded_aux::decode_loaded_aux(&read(&v7_capsule)).is_err());
+        }
+        eprintln!("V8-NEGATIVE-OK family exclusion");
+    }
+
+    // Injected append-acquisition failure leaves the same VM fresh; the
+    // helper retries successfully in that same process.
+    {
+        let retry = loaded_aux_helper(
+            "resume-aux-loaded-fresh-retry", &dir, &source, &format, Some(&capsule),
+        );
+        require_success(&retry, "V8 fresh append-failure retry");
+        assert!(
+            stderr(&retry).contains("AUX-FRESH-APPEND-FAILURE-UNCHANGED"),
+            "{}",
+            stderr(&retry)
+        );
+        assert!(String::from_utf8_lossy(&retry.stdout).contains("RESUME-LOADED-AUX-FRESH-OK"));
+        eprintln!("V8-NEGATIVE-OK fresh append failure retry");
+    }
+
+    // A late unrecorded lookup rolls back to the captured NEW output prefix
+    // (not the pass-1 input) and removes only attempt-created outputs.
+    {
+        let late_dir = make_job_dir(&root, "late");
+        fs::copy(&pass1_dir.join("article.aux"), late_dir.join("article.aux"))
+            .expect("seed late aux");
+        let late_capsule = late_dir.join("loaded-aux.cap");
+        // The negative fixtures left an edited source on disk; capture the
+        // original prefix for this independent rollback case.
+        fs::write(&source, original_text.as_bytes()).expect("restore original for late capture");
+        let capture = loaded_aux_helper(
+            "capture-aux-loaded", &late_dir, &source, &format, Some(&late_capsule),
+        );
+        require_success(&capture, "late capture");
+        let late_log = read(&late_dir.join("article.log"));
+        let late_aux = read(&late_dir.join("article.aux"));
+        let late_suffix = concat!(
+            "\\makeatletter\n",
+            "\\immediate\\write\\@mainaux{V8-ATTEMPT-AUX-LINE}\n",
+            "\\makeatother\n",
+            "\\immediate\\openout2=\\jobname.extra\n",
+            "\\immediate\\write2{V8-OWNED-OUTPUT}\n",
+            "\\immediate\\closeout2\n",
+            "\\openin1=v8-late-unknown.tex \\closein1\n",
+        );
+        let mut late_source = original_text.clone();
+        let marker = "\n|\n";
+        let index = late_source.find(marker).expect("marker") + marker.len();
+        late_source.insert_str(index, late_suffix);
+        fs::write(&source, late_source.as_bytes()).expect("late source edit");
+        fs::write(late_dir.join("keep.txt"), b"V8-KEEP\n").expect("keep file");
+        fs::write(late_dir.join("unrelated.aux"), b"V8-UNRELATED-AUX\n")
+            .expect("unrelated aux");
+        let rejected = loaded_aux_helper(
+            "resume-aux-loaded-fresh", &late_dir, &source, &format, Some(&late_capsule),
+        );
+        assert_eq!(rejected.status.code(), Some(40), "{}", stderr(&rejected));
+        let text = stderr(&rejected);
+        assert!(
+            text.contains("unrecorded continuation lookup")
+                && text.contains("v8-late-unknown.tex"),
+            "{text}"
+        );
+        assert!(!late_dir.join("article.pdf").exists());
+        assert!(!late_dir.join("article.extra").exists());
+        assert_eq!(read(&late_dir.join("article.log")), late_log);
+        assert_eq!(
+            read(&late_dir.join("article.aux")),
+            late_aux,
+            "rollback did not restore the captured NEW output prefix"
+        );
+        assert_eq!(read(&late_dir.join("keep.txt")), b"V8-KEEP\n");
+        assert_eq!(read(&late_dir.join("unrelated.aux")), b"V8-UNRELATED-AUX\n");
+        eprintln!("V8-NEGATIVE-OK late lookup rollback");
+    }
+
+    fs::write(
+        root.join("RESULTS.txt"),
+        format!(
+            "V8 negative controls: {case} semantic capsule mutations plus integrity,\n\
+             disk-prefix, missing-prefix, tracking, family, append-retry and late-rollback cases\n"
+        ),
+    )
+    .expect("write RESULTS");
+    println!("V8 negatives complete: {case} semantic mutations");
+}
+
+fn loaded_aux_utility_source(post_open: bool) -> String {
+    let text = loaded_aux_original_source();
+    let pre = concat!(
+        "\\typeout{PRE-SIZE: \\pdffilesize{\\jobname.aux}}\n",
+        "\\typeout{PRE-MD5: \\pdfmdfivesum file {\\jobname.aux}}\n",
+        "\\typeout{PRE-DUMP: \\pdffiledump offset 0 length 8 {\\jobname.aux}}\n",
+        "\\typeout{PRE-DATE: \\pdffilemoddate{\\jobname.aux}}\n",
+    );
+    let text = text.replacen("\\begin{document}", &format!("{pre}\\begin{{document}}"), 1);
+    if post_open {
+        text.replacen(
+            "\\begin{document}",
+            "\\begin{document}\n\\typeout{POST-SIZE: \\pdffilesize{\\jobname.aux}}",
+            1,
+        )
+    } else {
+        text
+    }
+}
+
+/// Pre-openout auxiliary utilities are validated against the exact input
+/// baseline actually read; a utility executed after `\openout` is refused
+/// because the durable output prefix cannot certify its event-time bytes.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_preopen_utilities_validate_and_postopen_refuses() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-aux-utilities");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    let pre_text = loaded_aux_utility_source(false);
+    fs::write(&source, pre_text.as_bytes()).expect("write pre-open source");
+    let pass1_dir = make_job_dir(&root, "pass1");
+    fs::copy(&source, pass1_dir.join("article.tex")).expect("copy pass1 source");
+    require_success(
+        &loaded_aux_helper("run", &pass1_dir, &pass1_dir.join("article.tex"), &format, None),
+        "utility pass1",
+    );
+    let pass1_aux = read(&pass1_dir.join("article.aux"));
+
+    let input_modified = fs::metadata(pass1_dir.join("article.aux")).unwrap().modified().unwrap();
+    let preserve_input_mtime = |path: &Path| {
+        fs::File::options().write(true).open(path).unwrap()
+            .set_times(fs::FileTimes::new().set_modified(input_modified)).unwrap();
+    };
+    let dir = make_job_dir(&root, "capture");
+    fs::copy(&pass1_dir.join("article.aux"), dir.join("article.aux"))
+        .expect("seed utility pass1 aux");
+    preserve_input_mtime(&dir.join("article.aux"));
+    let capsule_path = dir.join("loaded-aux.cap");
+    let capture = loaded_aux_helper(
+        "capture-aux-loaded", &dir, &source, &format, Some(&capsule_path),
+    );
+    require_success(&capture, "pre-open utility capture");
+    let capsule = loaded_aux::decode_loaded_aux(&read(&capsule_path)).expect("decode");
+    for utility in [
+        crate::RawFileUtility::FileSize,
+        crate::RawFileUtility::Md5File,
+        crate::RawFileUtility::FileDump,
+        crate::RawFileUtility::FileModDate,
+    ] {
+        let index = capsule
+            .raw_files
+            .iter()
+            .position(|receipt| {
+                receipt.utility == utility
+                    && matches!(receipt.role, crate::RawFileRole::OwnedAux { .. })
+            })
+            .unwrap_or_else(|| panic!("missing owned-aux {utility:?} receipt"));
+        assert_eq!(
+            capsule.raw_phases[index],
+            crate::RawFileObservationPhase::AuxInputBaseline,
+            "{utility:?} was not classified as input-baseline"
+        );
+        assert!(matches!(
+            capsule.raw_files[index].role,
+            crate::RawFileRole::OwnedAux { .. }
+        ));
+    }
+    let smallest = capsule
+        .raw_files
+        .iter()
+        .find(|receipt| {
+            receipt.utility == crate::RawFileUtility::FileSize
+                && matches!(receipt.role, crate::RawFileRole::OwnedAux { .. })
+        })
+        .expect("owned-aux size receipt");
+    assert_eq!(
+        smallest.result_len,
+        pass1_aux.len().to_string().len(),
+        "pre-open size receipt is not the pass-1 input size"
+    );
+
+    // The same fixture still resumes and matches a clean edited pass 2.
+    let edited = edit_loaded_aux_text(&pre_text);
+    fs::write(&source, edited.as_bytes()).expect("edit utility source");
+    let clean_dir = make_job_dir(&root, "clean-edited");
+    fs::copy(&pass1_dir.join("article.aux"), clean_dir.join("article.aux"))
+        .expect("seed clean utility aux");
+    preserve_input_mtime(&clean_dir.join("article.aux"));
+    require_success(
+        &loaded_aux_helper("run", &clean_dir, &source, &format, None),
+        "clean utility edited pass2",
+    );
+    let clean_log = read(&clean_dir.join("article.log"));
+    let clean_pdf = read(&clean_dir.join("article.pdf"));
+    let clean_aux = read(&clean_dir.join("article.aux"));
+    let resume = loaded_aux_helper(
+        "resume-aux-loaded-fresh", &dir, &source, &format, Some(&capsule_path),
+    );
+    require_success(&resume, "pre-open utility resume");
+    assert_eq!(read(&dir.join("article.log")), clean_log);
+    assert_eq!(read(&dir.join("article.pdf")), clean_pdf);
+    assert_eq!(read(&dir.join("article.aux")), clean_aux);
+    eprintln!("V8-UTILITIES-OK: filesize/md5/dump/date input baseline validated");
+
+    // A post-openout aux utility is refused at capture, before a capsule is
+    // published.  The existing post-openout truncation limitation remains.
+    let post_src_dir = root.join("post-src");
+    fs::create_dir_all(&post_src_dir).expect("post source dir");
+    let post_source = post_src_dir.join("article.tex");
+    fs::write(&post_source, loaded_aux_utility_source(true).as_bytes())
+        .expect("write post-open source");
+    let post_dir = make_job_dir(&root, "post-open");
+    fs::copy(&pass1_dir.join("article.aux"), post_dir.join("article.aux"))
+        .expect("seed post-open pass1 aux");
+    let post_capsule = post_dir.join("loaded-aux.cap");
+    let rejected = loaded_aux_helper(
+        "capture-aux-loaded", &post_dir, &post_source, &format, Some(&post_capsule),
+    );
+    assert_eq!(rejected.status.code(), Some(20), "{}", stderr(&rejected));
+    assert!(
+        stderr(&rejected).contains("durable output prefix cannot certify"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert!(!post_capsule.exists());
+    eprintln!("V8-POST-OPEN-REFUSED: {}", stderr(&rejected).replace('\n', " | "));
+}
+
+
+/// Equal results cannot erase the distinction between input and output phases.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_receipt_review_cross_phase() {
+    let Some(format) = retained_loaded_format() else { return; };
+    let root = test_root("loaded-aux-review-phase");
+    let source = root.join("article.tex");
+    let original = loaded_aux_original_source();
+    fs::write(&source, &original).unwrap();
+    let pass1 = make_job_dir(&root, "pass1");
+    require_success(&loaded_aux_helper("run", &pass1, &source, &format, None), "phase native pass1");
+    for (label, offset, flush) in [("empty", 999, false), ("nonempty", 0, true)] {
+        let pre = format!("\\typeout{{REVIEW-PRE: \\pdffiledump offset {offset} length 1 {{\\jobname.aux}}}}\n");
+        let mut post = String::new();
+        if flush {
+            post.push_str(&format!("\\makeatletter\\immediate\\write\\@mainaux{{\\@percentchar {}}}\\makeatother\n", "A".repeat(9000)));
+        }
+        post.push_str(&format!("\\typeout{{REVIEW-POST: \\pdffiledump offset {offset} length 1 {{\\jobname.aux}}}}\n"));
+        let text = original.replacen(r"\begin{document}", &format!("{pre}\\begin{{document}}\n{post}"), 1);
+        fs::write(&source, text).unwrap();
+        let dir = make_job_dir(&root, label);
+        fs::copy(pass1.join("article.aux"), dir.join("article.aux")).unwrap();
+        let capsule = dir.join("review.cap");
+        let rejected = loaded_aux_helper("capture-aux-loaded", &dir, &source, &format, Some(&capsule));
+        assert_eq!(rejected.status.code(), Some(20), "{label}: {}", stderr(&rejected));
+        assert!(stderr(&rejected).contains("durable output prefix cannot certify"), "{}", stderr(&rejected));
+        assert!(!capsule.exists());
+        assert!(!dir.join("article.pdf").exists());
+        eprintln!("REVIEW-CROSS-PHASE-REFUSED: {label}");
+    }
+}
+
+/// Original request spelling remains bound to the owned aux on restart.
+#[cfg(unix)]
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_aux_receipt_review_alias() {
+    use std::os::unix::fs::symlink;
+    let Some(format) = retained_loaded_format() else { return; };
+    let root = test_root("loaded-aux-review-alias");
+    let source = root.join("article.tex");
+    let original = loaded_aux_original_source();
+    fs::write(&source, &original).unwrap();
+    let pass1 = make_job_dir(&root, "pass1");
+    require_success(&loaded_aux_helper("run", &pass1, &source, &format, None), "alias native pass1");
+    let text = original.replacen(r"\begin{document}", "\\typeout{REVIEW-ALIAS: \\pdfmdfivesum file {alias.dat}}\n\\begin{document}", 1);
+    fs::write(&source, &text).unwrap();
+    let mut cases = Vec::new();
+    for label in ["unchanged", "retarget", "missing"] {
+        let dir = make_job_dir(&root, label);
+        fs::copy(pass1.join("article.aux"), dir.join("article.aux")).unwrap();
+        symlink("article.aux", dir.join("alias.dat")).unwrap();
+        let capsule = dir.join("review.cap");
+        require_success(&loaded_aux_helper("capture-aux-loaded", &dir, &source, &format, Some(&capsule)), "alias capture");
+        let log = read(&dir.join("article.log"));
+        let aux = read(&dir.join("article.aux"));
+        cases.push((label, dir, capsule, log, aux));
+    }
+    fs::write(&source, edit_loaded_aux_text(&text)).unwrap();
+    let clean = make_job_dir(&root, "clean-edited");
+    fs::copy(pass1.join("article.aux"), clean.join("article.aux")).unwrap();
+    symlink("article.aux", clean.join("alias.dat")).unwrap();
+    require_success(&loaded_aux_helper("run", &clean, &source, &format, None), "alias clean edited pass2");
+    for (label, dir, capsule, log, aux) in cases {
+        if label == "unchanged" {
+            let old_engine = dir.join("old-r1.cap");
+            rewrite_loaded_aux_capsule(&capsule, &old_engine, |saved| {
+                saved.engine = saved.engine.replace("baseline-r2", "baseline-r1");
+            });
+            assert_loaded_aux_failure(&dir, &source, &format, &old_engine,
+                "IncompatibleEngine", &log, &aux);
+            require_success(&loaded_aux_helper("resume-aux-loaded-fresh", &dir, &source, &format, Some(&capsule)), "unchanged alias resume");
+            for suffix in ["log", "pdf", "aux"] {
+                assert_eq!(read(&dir.join(format!("article.{suffix}"))), read(&clean.join(format!("article.{suffix}"))));
+            }
+        } else {
+            fs::remove_file(dir.join("alias.dat")).unwrap();
+            let external = b"REVIEW UNRELATED EXTERNAL BYTES\n";
+            if label == "retarget" {
+                fs::write(dir.join("external.dat"), external).unwrap();
+                symlink("external.dat", dir.join("alias.dat")).unwrap();
+            }
+            assert_loaded_aux_failure(&dir, &source, &format, &capsule,
+                "request now resolves elsewhere or is missing", &log, &aux);
+            if label == "retarget" { assert_eq!(read(&dir.join("external.dat")), external); }
+        }
+        eprintln!("REVIEW-ALIAS-OK: {label}");
+    }
 }

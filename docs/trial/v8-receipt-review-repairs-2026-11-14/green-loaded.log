@@ -1,0 +1,264 @@
+
+running 32 tests
+test checkpoint::tests::loaded_append_acquisition_failure_keeps_vm_and_thread_reusable ... 
+LaTeX Warning: Reference `sec:first' on page 1 undefined on input line 10.
+
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on article.pdf (1 page, 28647 bytes).
+Transcript written on article.log.ok
+test checkpoint::tests::loaded_aux_early_probe_growth_remains_native_exact ... ok
+test checkpoint::tests::loaded_aux_exemption_is_bound_to_original_observation_identity ... ok
+test checkpoint::tests::loaded_aux_negatives_are_fail_closed ... REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input bytes changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input sha changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input length changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK input line digest changed
+REFUSAL-OK: does not name a non-main
+V8-NEGATIVE-OK input file index is main
+REFUSAL-OK: input baseline
+V8-NEGATIVE-OK input path retarget
+REFUSAL-OK: opened stream
+V8-NEGATIVE-OK input open stream changed
+REFUSAL-OK: not ordered before
+V8-NEGATIVE-OK input order reversed
+REFUSAL-OK: AuxMismatch
+V8-NEGATIVE-OK output prefix bytes changed
+REFUSAL-OK: position
+V8-NEGATIVE-OK output position changed
+REFUSAL-OK: stream id
+V8-NEGATIVE-OK aux stream id changed
+REFUSAL-OK: file history record does not match
+V8-NEGATIVE-OK aux history length changed
+REFUSAL-OK: file history record does not match
+V8-NEGATIVE-OK aux history digest changed
+REFUSAL-OK: does not match the exact auxiliary input
+V8-NEGATIVE-OK input receipt result changed
+REFUSAL-OK: was Missing before
+V8-NEGATIVE-OK input receipt target missing
+REFUSAL-OK: durable output prefix
+V8-NEGATIVE-OK post-openout receipt refused
+REFUSAL-OK: receipt/phase counts differ
+V8-NEGATIVE-OK receipt phase count mismatch
+REFUSAL-OK: DependencyMismatch
+V8-NEGATIVE-OK non-main package history changed
+REFUSAL-OK: DependencyMismatch
+V8-NEGATIVE-OK dependency changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+V8-NEGATIVE-OK raw main prefix changed
+REFUSAL-OK: captured main translated lines do not match
+V8-NEGATIVE-OK restored current buffer changed
+REFUSAL-OK: captured main auxiliary input
+V8-NEGATIVE-OK restored aux lines changed
+REFUSAL-OK: FormatMismatch
+V8-NEGATIVE-OK format digest changed
+REFUSAL-OK: IncompatibleEngine
+V8-NEGATIVE-OK engine identity changed
+REFUSAL-OK: IncompatibleProfile
+V8-NEGATIVE-OK profile version changed
+REFUSAL-OK: UnsupportedVersion
+V8-NEGATIVE-OK capsule version changed
+V8-NEGATIVE-OK frame integrity
+REFUSAL-OK: AuxMismatch
+V8-NEGATIVE-OK input-as-current-output refused
+V8-NEGATIVE-OK missing output prefix
+V8-NEGATIVE-OK tracking disabled
+V8-NEGATIVE-OK family exclusion
+V8-NEGATIVE-OK fresh append failure retry
+V8-NEGATIVE-OK late lookup rollback
+V8 negatives complete: 26 semantic mutations
+ok
+test checkpoint::tests::loaded_aux_opened_spelling_is_bound_to_validated_target ... ok
+test checkpoint::tests::loaded_aux_preopen_utilities_validate_and_postopen_refuses ... V8-UTILITIES-OK: filesize/md5/dump/date input baseline validated
+V8-POST-OPEN-REFUSED: checkpoint-test: boundary rejected: unsupported checkpoint boundary: raw-file: post-\openout pdffilesize observation for "article.aux" names this run's auxiliary output; the durable output prefix cannot certify its event-time bytes | 
+ok
+test checkpoint::tests::loaded_aux_receipt_review_alias ... REFUSAL-OK: IncompatibleEngine
+REVIEW-ALIAS-OK: unchanged
+REFUSAL-OK: request now resolves elsewhere or is missing
+REVIEW-ALIAS-OK: retarget
+REFUSAL-OK: request now resolves elsewhere or is missing
+REVIEW-ALIAS-OK: missing
+ok
+test checkpoint::tests::loaded_aux_receipt_review_cross_phase ... REVIEW-CROSS-PHASE-REFUSED: empty
+REVIEW-CROSS-PHASE-REFUSED: nonempty
+ok
+test checkpoint::tests::loaded_aux_second_pass_matches_clean_edited_rebuild ... V7-SECOND-PASS-REFUSED: checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/var/tmp/v8-receipt-manager-evidence/green/loaded-aux-second-pass/v7-refusal/article.aux" no longer translates to the lines actually read | 
+V8 capsule: input=66 B/b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 output_prefix=8 B next_line=12
+V8 genuine second-pass main-aux input baseline
+native_pass1=true
+capture_pass2=true
+fresh_process_resume=true
+original_source_or_aux_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/var/tmp/v8-receipt-manager-evidence/green/loaded-aux-second-pass/pass2-capture/loaded-aux.cap bytes=8109743 sha256=a9f24225f76b5b4040a3da092261a15dfb7d8aaec209d352e60a925456345723
+pass1_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 shown=\relax \n\newlabel{sec:first}{{}{1}{}{}{}}\n\gdef \@abspage@last{1}\n
+aux_input_baseline file_index=4 bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 read_seq=0 open_seq=1
+aux_output_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 position=8 id=1 register=1
+prefix next_line=12 line_count=16 bytes=473 sha256=1cc7c9c5d082b9dfab6f75f6be50542d85f5f79144c92782d61f4bb2ecebf377
+original_source bytes=635 sha256=17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc
+edited_source bytes=718 sha256=78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3
+boundary=mode=1 input_levels=2 files=5 active_file=0 file_next=12 input_index=1 start=83 loc=84 limit=84 token_len=0 backed_up=false input_line=12 input_first=85 buffer_sha256=6ef8d2c17c7456b82542199172f4b096aaa8d4f9db35ddd78be54c478c7c8906 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2000 sha256=4570797f7ecb6017099c3963400947e874a315473621a479a18864a3eb1f3299
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original2_log bytes=2611 sha256=356e02b6583267f9f17447966d7e9668c1b4ceee20a939e0250d1d34c810eb06
+original2_pdf bytes=28714 sha256=ea0b19db5f42ae69988dff814498494d2790236a0dbfeb2efb42705ca1833c77
+original2_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+clean_log bytes=2842 sha256=bddc9e089eac478e3de995de78393d08aa21a0f636527cee518453f1f1d50c56
+clean_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+clean_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+resumed_log bytes=2842 sha256=bddc9e089eac478e3de995de78393d08aa21a0f636527cee518453f1f1d50c56
+resumed_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+resumed_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+V7_refusal=checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/var/tmp/v8-receipt-manager-evidence/green/loaded-aux-second-pass/v7-refusal/article.aux" no longer translates to the lines actually read | 
+evidence_root=/var/tmp/v8-receipt-manager-evidence/green/loaded-aux-second-pass
+
+ok
+test checkpoint::tests::loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages ... ok
+test checkpoint::tests::loaded_capsule_identity_corruption_and_format_binding_are_fail_closed ... ok
+test checkpoint::tests::loaded_capture_and_resume_require_explicit_tracking ... ok
+test checkpoint::tests::loaded_capture_rejects_package_changed_after_input ... ok
+test checkpoint::tests::loaded_edit_crosscases_crlf_trailing_spaces_and_no_final_newline ... loaded-edit-cross-crlf: prefix=336 B next_line=11 original=696 B edited=754 B
+loaded-edit-cross-trailing-spaces: prefix=328 B next_line=11 original=684 B edited=741 B
+loaded-edit-cross-no-final-newline: prefix=325 B next_line=11 original=677 B edited=734 B
+loaded-edit-cross-reverse-delete: prefix=325 B next_line=11 original=735 B edited=678 B
+ok
+test checkpoint::tests::loaded_edit_fresh_format_negative_controls ... REFUSAL-OK: raw consumed/buffered
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: RawFile
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: fresh LogMismatch
+REFUSAL-OK: fresh EnvironmentMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: is not an lrs-vm format
+REFUSAL-OK: has format version 34
+REFUSAL-OK: missing canonical trailing schema-33 printable table
+REFUSAL-OK: capsule state and format identity disagree
+REFUSAL-OK: interaction
+REFUSAL-OK: persistent font tables
+REFUSAL-OK: fresh TrackingDisabled
+REFUSAL-OK: fresh same-VM reuse
+REFUSAL-OK: fresh append-handle failure
+REFUSAL-OK: fresh late lookup rollback
+ok
+test checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control ... FRESH-FORMAT-full-OK
+FRESH-FORMAT-fresh-OK
+FRESH-FORMAT-fresh-retry-OK
+V7 fresh-format resume vs full-load control
+independent_processes=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+full captured_log=1c461b9e2b378854d25311e6d3a3d467af03a890a9f0b0a54de835f4a1c7b65f captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=104a4716b1ec46078776f61ddd8a5a214b1a3706bf07b686fbad07470cabc7de pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+fresh captured_log=1c461b9e2b378854d25311e6d3a3d467af03a890a9f0b0a54de835f4a1c7b65f captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=104a4716b1ec46078776f61ddd8a5a214b1a3706bf07b686fbad07470cabc7de pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+fresh-retry captured_log=1c461b9e2b378854d25311e6d3a3d467af03a890a9f0b0a54de835f4a1c7b65f captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=104a4716b1ec46078776f61ddd8a5a214b1a3706bf07b686fbad07470cabc7de pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+clean log=104a4716b1ec46078776f61ddd8a5a214b1a3706bf07b686fbad07470cabc7de pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+evidence_root=/var/tmp/v8-receipt-manager-evidence/green/loaded-edit-fresh-format
+
+ok
+test checkpoint::tests::loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses ... REFUSAL-OK: ContinuationLookup with log/aux rollback
+REFUSAL-OK: TrackingDisabled resume
+REFUSAL-OK: TrackingDisabled capture
+ok
+test checkpoint::tests::loaded_edit_negatives_are_fail_closed_before_append ... REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: prefix cursor does not match
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: EnvironmentMismatch
+REFUSAL-OK: LogMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: UnsupportedVersion
+REFUSAL-OK: IncompatibleEngine
+REFUSAL-OK: RawFile
+ok
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... loaded-edit V7 capsule: prefix=325 B next_line=11 lines=18 source=678 B
+loaded-format LaTeX suffix-edit fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+original_source_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/var/tmp/v8-receipt-manager-evidence/green/loaded-edit-green/capture/loaded-edit.cap bytes=8108350 sha256=fa48de2145c1f4fadff461d5181413aed8a4205071bdc712414e34a1e786d141
+prefix_bytes=325 next_line=11 line_count=18 prefix_sha256=b74f41140c79d648592b4e372d28deba02c429748ecb6f309f12904963782c5e
+original_source bytes=678 sha256=c67ce9cc118726f638847d21de56207bed14b706b0f896abe743637d10c8d9d0
+edited_source bytes=735 sha256=4857ff6169dc8aaa3f2194444d07b3e6b52e8b7be76e0403018e1741db982560
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=11 input_index=1 start=78 loc=79 limit=79 token_len=0 backed_up=false input_line=11 input_first=80 buffer_sha256=056adb6eb02fbdba5beb08baca2c763ee4bc50d1baad53461d339af17b7d5f13 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1976 sha256=db8896897810c159b5036fbde846f7ce05d0944c45968c2673e70844ecb80468
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original_log bytes=3122 sha256=97296d326007636d871e6158061ba9e3833eeaf5a2ce8031090e704d20540d3f
+original_pdf bytes=28698 sha256=c050036cb7ee7a4e4903aa5c6fbad79e5bbdd0134372891c7cf2167da705e233
+original_aux bytes=100 sha256=64882d7f769dcdf27d55ad8d68323ee68a70ab4eb49c9b5ae96c293aac6430d0
+edited_log bytes=3090 sha256=8f300532988f1bbaee3c9c1e2b5d37f421c7aa9257e1352658131965916dbf7a
+edited_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+edited_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+resumed_log bytes=3090 sha256=8f300532988f1bbaee3c9c1e2b5d37f421c7aa9257e1352658131965916dbf7a
+resumed_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+resumed_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+warning_lines original=12--15 edited=13--16
+evidence_root=/var/tmp/v8-receipt-manager-evidence/green/loaded-edit-green
+
+ok
+test checkpoint::tests::loaded_format_article_independent_process_resume ... loaded-format LaTeX unchanged-source fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/v8-receipt-manager-evidence/green/loaded-article-green/src/article.tex bytes=354 sha256=d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=81 loc=82 limit=82 token_len=0 backed_up=false input_line=9 input_first=83 buffer_sha256=c74f1ccf71a6befab603971cfcb8a0c9067b163f17f1471fe1da264f1d1ef71e page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1963 sha256=8a3d973d0e25b3ff458aec2b953fbb85cc52de9e8c5ee8e45c68a73c3d63392d
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2748 sha256=b7ee4b86524bec1c200ffce4ec4f78fd68dc5acef610a6d1d02614a91809e092
+final_pdf bytes=28647 sha256=c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+final_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+evidence_root=/var/tmp/v8-receipt-manager-evidence/green/loaded-article-green
+
+ok
+test checkpoint::tests::loaded_format_non_utf8_target_is_valid_for_ordinary_execution ... ok
+test checkpoint::tests::loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files ... ok
+test checkpoint::tests::loaded_missing_own_aux_probe_growth_remains_native_exact ... ok
+test checkpoint::tests::loaded_raw_file_observation_revalidation_detects_post_observation_change ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(/var/tmp/v8-receipt-manager-evidence/green/loaded-raw-revalidate/src/article.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+No file article.aux.
+
+LaTeX Warning: Reference `sec:first' on page 1 undefined on input line 11.
+
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on article.pdf (1 page, 28647 bytes).
+Transcript written on article.log.ok
+test checkpoint::tests::loaded_raw_file_refusal_leaves_the_same_vm_usable ... ok
+test checkpoint::tests::loaded_raw_file_utility_observations_are_bound_and_string_md5_is_ordinary ... ok
+test checkpoint::tests::loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load ... ok
+test checkpoint::tests::loaded_restored_source_and_buffer_association_are_checked ... ok
+test checkpoint::tests::loaded_retargeted_owned_aux_alias_refuses_before_append ... ok
+test checkpoint::tests::loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed ... ok
+test checkpoint::tests::loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard ... ok
+test checkpoint::tests::loaded_utility_receipts_refuse_post_capture_changes_before_append ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 240 filtered out; finished in 200.64s
+

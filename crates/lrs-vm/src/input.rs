@@ -202,7 +202,14 @@ impl Vm {
             self.job_name = fname.name.clone();
             self.open_log_file();
         }
-        let lines = self.host.read_file_lines(&path);
+        let tracked_aux = self.loaded_aux_input_candidate(&path, &display);
+        let (lines, tracked_bytes) = match tracked_aux {
+            Some(_) => {
+                let (bytes, lines) = self.host.read_file_lines_with_bytes(&path);
+                (lines, Some(bytes))
+            }
+            None => (self.host.read_file_lines(&path), None),
+        };
         let file = self.files.len();
         self.files.push(FileData {
             name: fname.name.clone(),
@@ -210,6 +217,9 @@ impl Vm {
             lines,
             next: 0,
         });
+        if let (Some(canonical), Some(bytes)) = (tracked_aux, tracked_bytes) {
+            self.note_loaded_input_read(canonical, &display, file, bytes);
+        }
         self.begin_file_reading(file);
         // §309: print `(name` with the usual line-fill conventions.
         let nlen = display.len();

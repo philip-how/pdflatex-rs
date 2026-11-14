@@ -1,0 +1,10 @@
+cc323f6b97386eb7e1f6fcb39681172f43b60082704d4932120a9e5d3c64d9c9  ./REPORT.md
+6a41f0db179a0d54dfac830b587767f772bb3902c9a9ae4eec830acc892e2c19  ./commands.sh
+78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3  ./fixtures/article-edited.tex
+17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc  ./fixtures/article-original.tex
+b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184  ./fixtures/article-pass1.aux
+54a32b64e1a47eb5c36090156885ecb89ccebf102f4780d3bfdaecd79b058c4a  ./raw/clean-edited-final.log
+c2e9b76c0f028fa4630e7422b42d007adcaa222e3b11dd5f0da219fb838562af  ./raw/final-native-tests.log
+34aee8b46509ae953eaa015b49be37e826bff1ca219f99bedae1c151da873552  ./raw/focused-tests.log
+3b4abc24d315fd3a18bf07d12cccb30c9a9e9c2e4b05a992453d9dfc17e053a2  ./raw/second-pass-RESULTS.txt
+0ad9950c741c3813d2fa6866fc8c366554bd8b32c75d2d9ccf3a758e59baf927  ./results.json
