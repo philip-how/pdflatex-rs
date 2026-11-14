@@ -2658,3 +2658,32 @@ remain a separate required ownership slice. No production guards/profile/schema/
 format/API change, no full suite108/reference/timing campaign. Restore scratch
 source before committing report/fixtures/diagnostic patch. Concrete smallest
 next private profile contract only after evidence.
+
+## Active bounded PDF runtime snapshot research
+
+One DeepSeek research task from dab571c5 (merged engine a3323011 / exact
+reviewed503ffba2):
+node:delegated-task:command%3Amcp%3Ad9c52044-2d13-4f98-8995-1be56ae33e30%3Adelegate-task%3A25cb49a8-dc98-4c99-a1c6-1f8677c3eab1
+Measure existing hyperref row3 once at genuine pre-first-shipout boundary; audit
+all actual PdfDocument/ObjectStore buffer/metadata/config/scalar owners and
+PDF file effects. Isolate equivalent generic PDF primitive subset with oneaux.
+If feasible, test-only serialize/drop/reconstruct State PLUS real live PDF
+runtime and continue vs uninterrupted byte-equal log/PDF/all aux. State-only
+contrast must reset runtime, not retain originals. Same-Host proof explicitly
+not independent restart. If blocked, record first actual owner/invariant and
+smallest runnable contract. No arbitrary store omission or guard weakening.
+Hyperref second out stream/input-output receipts remain separate Host slice;
+no claim this research unlocks hyperref or filesystem/PDF transactions.
+
+One own incremental=0 target/jobs1/var/tmp if instrumentation build needed;
+all temporary source restored, docs/fixtures/diagnostic patch/results only at
+handoff. No full suite108/reference/format/timing campaign, child/review/PR or
+main/trial/sibling push. Only own feature pushed, SHA/clean/archive-manifest
+verified, including force-added intended ignored evidence. Preserve retained
+helpers/formats/evidence; disk19GiB free at launch, no cleanup/release build.
+Budget40–55min/cap70/setup5–10min. ActualUTC2026-11-14T20:30:21Z Saturday
+allowed, pause75b3d8e5 reverified enabled/bound managerc5ec5f34.../nextMonday
+2026-11-16T00:55:00Z BEFORE launch; hard stop in brief. No other engineer or
+review active. Completion wakes: end turn, no polling/waits/provider fallback.
+Next boundary consume evidence and choose one genuinely small implementation
+only after ownership proof. Merged574/0/60/schema33/corpus limits unchanged.
