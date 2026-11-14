@@ -1,0 +1,47 @@
+
+running 2 tests
+test checkpoint::tests::loaded_aux_receipt_review_alias ... REVIEW-ALIAS-OK: unchanged
+
+thread 'checkpoint::tests::loaded_aux_receipt_review_alias' (1590929) panicked at crates/lrs-vm/src/checkpoint/tests.rs:6303:5:
+assertion `left == right` failed: expected refusal `request now resolves elsewhere or is missing`, got stdout=
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... INSERTED-EDITED-LINE
+
+LaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 15.
+
+AFTER-CHECKPOINT: SAVED-MACRO/42/1
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on article.pdf (1 page, 29986 bytes).
+Transcript written on article.log.RESUME-LOADED-AUX-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=5 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/v8-receipt-manager-evidence/red/loaded-aux-review-alias/retarget/article.log pdf=/var/tmp/v8-receipt-manager-evidence/red/loaded-aux-review-alias/retarget/article.pdf aux=/var/tmp/v8-receipt-manager-evidence/red/loaded-aux-review-alias/retarget/article.aux
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 0.35s
+
+ stderr=
+  left: Some(0)
+ right: Some(40)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test checkpoint::tests::loaded_aux_receipt_review_cross_phase ... 
+thread 'checkpoint::tests::loaded_aux_receipt_review_cross_phase' (1590944) panicked at crates/lrs-vm/src/checkpoint/tests.rs:7179:9:
+assertion `left == right` failed: empty: checkpoint-test: captured 8110106 bytes at mode=1 input_levels=2 files=5 active_file=0 file_next=15 input_index=1 start=78 loc=79 limit=79 token_len=0 backed_up=false input_line=15 input_first=80 buffer_sha256=6b8aaec2fe7e8caec9d0c2800ccf43a60f1ebed3f5efd38fec5d16c14740ac02 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+
+  left: Some(0)
+ right: Some(20)
+FAILED
+
+failures:
+
+failures:
+    checkpoint::tests::loaded_aux_receipt_review_alias
+    checkpoint::tests::loaded_aux_receipt_review_cross_phase
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 270 filtered out; finished in 6.77s
+
