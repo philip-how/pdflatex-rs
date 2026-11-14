@@ -285,10 +285,17 @@ impl PdfDocument {
 
     /// Existing canonical resource for this exact TFM name (map identity).
     pub fn canonical_font(&self, tfm_name: &str) -> Option<u32> {
+        self.font_resource(tfm_name).map(|(canonical, _)| canonical)
+    }
+
+    /// Existing resource `(canonical, object)` for this exact TFM name.
+    /// Allows a hot-path caller that already has the resource to reuse its
+    /// identity without building the full owned [`FontInfo`] snapshot again.
+    pub(crate) fn font_resource(&self, tfm_name: &str) -> Option<(u32, PdfObjId)> {
         self.fonts
             .iter()
             .find(|font| font.face.tfm_name == tfm_name)
-            .map(|font| font.canonical)
+            .map(|font| (font.canonical, font.object))
     }
 
     /// Fonts used on one page as `(canonical resource number, object)`.
