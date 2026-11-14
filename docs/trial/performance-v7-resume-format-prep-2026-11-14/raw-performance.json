@@ -1,0 +1,2000 @@
+{
+  "engine": "private V7 fresh-resume format preparation",
+  "final_binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+  "baseline_binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "cpu_affinity": 3,
+  "warmups": 2,
+  "reps": 7,
+  "source_date_epoch": "1763000000",
+  "fixtures": [
+    {
+      "fixture": "tiny",
+      "source_original_sha256": "c2ee15b7ec601da5546af5b22bf65c31f21ba5aba3723accd8c1e02cc82dbfba",
+      "source_edited_sha256": "093a334a16ae083feff5e1f4481a75451cfcb674678a51f52b89b2b3a89c0496",
+      "capsule": {
+        "len": 8108489,
+        "sha256": "10aeee608e68100082673b221be641e9a15b7a761f06aea29be3dfda2ed3f8e2"
+      },
+      "captured": {
+        "log": {
+          "len": 1991,
+          "sha256": "538644aa78fb0993d8f8c2b3d2a87c6f02a798f061143ddca675f32ef5539e5e"
+        },
+        "pdf": {
+          "len": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "aux": {
+          "len": 8,
+          "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335"
+        }
+      },
+      "clean": {
+        "log": {
+          "len": 3046,
+          "sha256": "b9fe3bb615a20c41a264695e63d3a73aa3fa7794e0bfd42ba95e77eeb1226aa1"
+        },
+        "pdf": {
+          "len": 29380,
+          "sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87"
+        },
+        "aux": {
+          "len": 67,
+          "sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f"
+        }
+      },
+      "capture_samples": [
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/capturetimed",
+          "exit": 0,
+          "wall_ns": 101779279,
+          "cpu_s": 0.100435,
+          "user_s": 0.078558,
+          "sys_s": 0.021877,
+          "maxrss_kb": 52232,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108525 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=4d8239eb1c2571c9e8010cab8db03bb91e6168589d4aab26b153e2f10facf8f6 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 0,
+          "capsule_len": 8108525
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/capturetimed",
+          "exit": 0,
+          "wall_ns": 101328984,
+          "cpu_s": 0.100326,
+          "user_s": 0.078473,
+          "sys_s": 0.021852999999999997,
+          "maxrss_kb": 52536,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108525 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=4d8239eb1c2571c9e8010cab8db03bb91e6168589d4aab26b153e2f10facf8f6 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 1,
+          "capsule_len": 8108525
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/capturetimed",
+          "exit": 0,
+          "wall_ns": 101122155,
+          "cpu_s": 0.100338,
+          "user_s": 0.07324699999999999,
+          "sys_s": 0.027091,
+          "maxrss_kb": 52296,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108525 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=4d8239eb1c2571c9e8010cab8db03bb91e6168589d4aab26b153e2f10facf8f6 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 2,
+          "capsule_len": 8108525
+        }
+      ],
+      "clean_full_sample": {
+        "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+        "role": "run",
+        "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/clean",
+        "exit": 0,
+        "wall_ns": 78790085,
+        "cpu_s": 0.077862,
+        "user_s": 0.054903,
+        "sys_s": 0.022959,
+        "maxrss_kb": 48412,
+        "load_before": {
+          "loadavg": [
+            "0.76",
+            "0.73",
+            "0.68"
+          ],
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.76",
+            "0.73",
+            "0.68"
+          ],
+          "other_engines": []
+        },
+        "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.08s\n\n",
+        "stderr_tail": ""
+      },
+      "full_samples": [
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 77588284,
+          "cpu_s": 0.07689499999999999,
+          "user_s": 0.061916,
+          "sys_s": 0.014979,
+          "maxrss_kb": 48408,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 0
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76913978,
+          "cpu_s": 0.07617299999999999,
+          "user_s": 0.060136999999999996,
+          "sys_s": 0.016035999999999998,
+          "maxrss_kb": 48260,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 1
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76794005,
+          "cpu_s": 0.076093,
+          "user_s": 0.056069,
+          "sys_s": 0.020024,
+          "maxrss_kb": 48364,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 2
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76989061,
+          "cpu_s": 0.076289,
+          "user_s": 0.057217,
+          "sys_s": 0.019072,
+          "maxrss_kb": 48428,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 3
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76810361,
+          "cpu_s": 0.07609199999999999,
+          "user_s": 0.059072,
+          "sys_s": 0.01702,
+          "maxrss_kb": 48416,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 4
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76984513,
+          "cpu_s": 0.07628599999999999,
+          "user_s": 0.057214999999999995,
+          "sys_s": 0.019070999999999998,
+          "maxrss_kb": 48424,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 5
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/fulltimed",
+          "exit": 0,
+          "wall_ns": 76875929,
+          "cpu_s": 0.07617199999999999,
+          "user_s": 0.064145,
+          "sys_s": 0.012027,
+          "maxrss_kb": 48128,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "eX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=0\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 6
+        }
+      ],
+      "warmups": [
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 92481944,
+          "cpu_s": 0.091458,
+          "user_s": 0.068594,
+          "sys_s": 0.022864,
+          "maxrss_kb": 51808,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 71656048,
+          "cpu_s": 0.07001399999999999,
+          "user_s": 0.042402999999999996,
+          "sys_s": 0.027611,
+          "maxrss_kb": 47004,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 92351534,
+          "cpu_s": 0.091664,
+          "user_s": 0.069745,
+          "sys_s": 0.021918999999999998,
+          "maxrss_kb": 51600,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 69101814,
+          "cpu_s": 0.06814999999999999,
+          "user_s": 0.046421,
+          "sys_s": 0.021729,
+          "maxrss_kb": 47144,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "fresh"
+        }
+      ],
+      "resume_samples": [
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 91953308,
+          "cpu_s": 0.091256,
+          "user_s": 0.062491,
+          "sys_s": 0.028765,
+          "maxrss_kb": 51736,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67889328,
+          "cpu_s": 0.067203,
+          "user_s": 0.052157999999999996,
+          "sys_s": 0.015045,
+          "maxrss_kb": 46996,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67321528,
+          "cpu_s": 0.066618,
+          "user_s": 0.049714999999999995,
+          "sys_s": 0.016902999999999998,
+          "maxrss_kb": 46992,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 91101096,
+          "cpu_s": 0.09037,
+          "user_s": 0.070509,
+          "sys_s": 0.019861,
+          "maxrss_kb": 51788,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 90902765,
+          "cpu_s": 0.090196,
+          "user_s": 0.070153,
+          "sys_s": 0.020043,
+          "maxrss_kb": 51700,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 2,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67702781,
+          "cpu_s": 0.066979,
+          "user_s": 0.048985,
+          "sys_s": 0.017994,
+          "maxrss_kb": 47140,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 2,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67268907,
+          "cpu_s": 0.06657,
+          "user_s": 0.048686,
+          "sys_s": 0.017884,
+          "maxrss_kb": 46904,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 3,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 91664764,
+          "cpu_s": 0.090915,
+          "user_s": 0.062941,
+          "sys_s": 0.027974,
+          "maxrss_kb": 51780,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 3,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 90887406,
+          "cpu_s": 0.090111,
+          "user_s": 0.071088,
+          "sys_s": 0.019022999999999998,
+          "maxrss_kb": 51772,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 4,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67618085,
+          "cpu_s": 0.066909,
+          "user_s": 0.047935,
+          "sys_s": 0.018973999999999998,
+          "maxrss_kb": 46848,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 4,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67826157,
+          "cpu_s": 0.06712299999999999,
+          "user_s": 0.050092,
+          "sys_s": 0.017030999999999998,
+          "maxrss_kb": 47136,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 5,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 92236189,
+          "cpu_s": 0.09149,
+          "user_s": 0.069372,
+          "sys_s": 0.022118,
+          "maxrss_kb": 51812,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 5,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 91512554,
+          "cpu_s": 0.090765,
+          "user_s": 0.065553,
+          "sys_s": 0.025212,
+          "maxrss_kb": 51816,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 6,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap",
+          "exit": 0,
+          "wall_ns": 67214383,
+          "cpu_s": 0.06651499999999999,
+          "user_s": 0.045667,
+          "sys_s": 0.020848,
+          "maxrss_kb": 47020,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/tiny/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 6,
+          "route": "fresh"
+        }
+      ],
+      "paired": [
+        {
+          "rep": 0,
+          "baseline_ns": 91953308,
+          "fresh_ns": 67889328,
+          "ratio": 0.7383021826686214,
+          "diff_ms": -24.06398
+        },
+        {
+          "rep": 1,
+          "baseline_ns": 91101096,
+          "fresh_ns": 67321528,
+          "ratio": 0.7389760492014278,
+          "diff_ms": -23.779568
+        },
+        {
+          "rep": 2,
+          "baseline_ns": 90902765,
+          "fresh_ns": 67702781,
+          "ratio": 0.744782416684465,
+          "diff_ms": -23.199984
+        },
+        {
+          "rep": 3,
+          "baseline_ns": 91664764,
+          "fresh_ns": 67268907,
+          "ratio": 0.7338578540386577,
+          "diff_ms": -24.395857
+        },
+        {
+          "rep": 4,
+          "baseline_ns": 90887406,
+          "fresh_ns": 67618085,
+          "ratio": 0.7439763986662795,
+          "diff_ms": -23.269321
+        },
+        {
+          "rep": 5,
+          "baseline_ns": 92236189,
+          "fresh_ns": 67826157,
+          "ratio": 0.7353529860172345,
+          "diff_ms": -24.410032
+        },
+        {
+          "rep": 6,
+          "baseline_ns": 91512554,
+          "fresh_ns": 67214383,
+          "ratio": 0.734482648140276,
+          "diff_ms": -24.298171
+        }
+      ],
+      "summary": {
+        "baseline_median_ns": 91512554,
+        "fresh_median_ns": 67618085,
+        "fresh_over_baseline": 0.7388940865971242,
+        "paired_median_ratio": 0.7383021826686214,
+        "full_edited_median_ns": 76913978,
+        "fresh_over_full": 0.8791390948469731
+      }
+    },
+    {
+      "fixture": "prefix-1m",
+      "source_original_sha256": "425dfc8f03155030f4ad2631002419f93f293ba741b6138b3363506926c77f26",
+      "source_edited_sha256": "81460d212b6c19b475a98f52e75dacaa0f7c8152b9089e96bd6eba3dd3927d23",
+      "capsule": {
+        "len": 8108523,
+        "sha256": "16353e6b9e5a43c90ea796860575d2fdccc9f25f718abec85fa4a42c67a345cf"
+      },
+      "captured": {
+        "log": {
+          "len": 1991,
+          "sha256": "538644aa78fb0993d8f8c2b3d2a87c6f02a798f061143ddca675f32ef5539e5e"
+        },
+        "pdf": {
+          "len": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "aux": {
+          "len": 8,
+          "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335"
+        }
+      },
+      "clean": {
+        "log": {
+          "len": 3052,
+          "sha256": "3288dcbb03ee3497d7bad52f7a364f84d02714780e66641c45e80252a21e6f3a"
+        },
+        "pdf": {
+          "len": 29380,
+          "sha256": "56a7125027479b6383c1cba35168b20991908ebfbf41d9ff2cdcfd2cd31ddd87"
+        },
+        "aux": {
+          "len": 67,
+          "sha256": "b21572c089ede0126acf44b95473bded95d32d8ffe6f0fb856240711a90e496f"
+        }
+      },
+      "capture_samples": [
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/capturetimed",
+          "exit": 0,
+          "wall_ns": 510661723,
+          "cpu_s": 0.509621,
+          "user_s": 0.48763799999999996,
+          "sys_s": 0.021983,
+          "maxrss_kb": 52444,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108559 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=12e5d3aec2259d35692e1640d39633c8638a93e3197a7324422cd06f71bd2a9f page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 0,
+          "capsule_len": 8108559
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/capturetimed",
+          "exit": 0,
+          "wall_ns": 510443245,
+          "cpu_s": 0.509617,
+          "user_s": 0.48463599999999996,
+          "sys_s": 0.024981,
+          "maxrss_kb": 52308,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108559 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=12e5d3aec2259d35692e1640d39633c8638a93e3197a7324422cd06f71bd2a9f page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 1,
+          "capsule_len": 8108559
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "capture-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/capturetimed",
+          "exit": 0,
+          "wall_ns": 512600098,
+          "cpu_s": 0.511868,
+          "user_s": 0.487875,
+          "sys_s": 0.023993,
+          "maxrss_kb": 52440,
+          "load_before": {
+            "loadavg": [
+              "0.76",
+              "0.73",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/work/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def",
+          "stderr_tail": "checkpoint-test: captured 8108559 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=14 input_index=1 start=74 loc=75 limit=75 token_len=0 backed_up=false input_line=14 input_first=76 buffer_sha256=12e5d3aec2259d35692e1640d39633c8638a93e3197a7324422cd06f71bd2a9f page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+          "rep": 2,
+          "capsule_len": 8108559
+        }
+      ],
+      "clean_full_sample": {
+        "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+        "role": "run",
+        "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/clean",
+        "exit": 0,
+        "wall_ns": 489849038,
+        "cpu_s": 0.48876899999999995,
+        "user_s": 0.47280999999999995,
+        "sys_s": 0.015959,
+        "maxrss_kb": 48476,
+        "load_before": {
+          "loadavg": [
+            "0.78",
+            "0.74",
+            "0.68"
+          ],
+          "other_engines": []
+        },
+        "load_after": {
+          "loadavg": [
+            "0.78",
+            "0.74",
+            "0.68"
+          ],
+          "other_engines": []
+        },
+        "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.49s\n\n",
+        "stderr_tail": ""
+      },
+      "full_samples": [
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 487935809,
+          "cpu_s": 0.487158,
+          "user_s": 0.469153,
+          "sys_s": 0.018005,
+          "maxrss_kb": 48356,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s\n\n",
+          "stderr_tail": "",
+          "rep": 0
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 487035569,
+          "cpu_s": 0.486278,
+          "user_s": 0.46826799999999996,
+          "sys_s": 0.018009999999999998,
+          "maxrss_kb": 48140,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s\n\n",
+          "stderr_tail": "",
+          "rep": 1
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 487174389,
+          "cpu_s": 0.48609499999999994,
+          "user_s": 0.46912699999999996,
+          "sys_s": 0.016968,
+          "maxrss_kb": 48128,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s\n\n",
+          "stderr_tail": "",
+          "rep": 2
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 490450280,
+          "cpu_s": 0.4896269999999999,
+          "user_s": 0.47661099999999995,
+          "sys_s": 0.013016,
+          "maxrss_kb": 48060,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.49s\n\n",
+          "stderr_tail": "",
+          "rep": 3
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 487650729,
+          "cpu_s": 0.48654,
+          "user_s": 0.463562,
+          "sys_s": 0.022978,
+          "maxrss_kb": 48244,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s\n\n",
+          "stderr_tail": "",
+          "rep": 4
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 484943763,
+          "cpu_s": 0.48418,
+          "user_s": 0.471176,
+          "sys_s": 0.013004,
+          "maxrss_kb": 48264,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.48s\n\n",
+          "stderr_tail": "",
+          "rep": 5
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "run",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/fulltimed",
+          "exit": 0,
+          "wall_ns": 492369475,
+          "cpu_s": 0.49157999999999996,
+          "user_s": 0.47759199999999996,
+          "sys_s": 0.013987999999999999,
+          "maxrss_kb": 48000,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "ument class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)\nNo file article.aux.\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\n\nLaTeX Warning: Reference `sec:edited' on page 1 undefined on input line 16.\n\nAFTER-CHECKPOINT-EDITED: SAVED-MACRO/42/1\nPREFIX-COUNT=1000000\n\nOverfull \\hbox (405.00153pt too wide) in paragraph at lines 16--20\n\\OT1/cmr/m/n/10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.49s\n\n",
+          "stderr_tail": "",
+          "rep": 6
+        }
+      ],
+      "warmups": [
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 95419744,
+          "cpu_s": 0.093787,
+          "user_s": 0.060221,
+          "sys_s": 0.033566,
+          "maxrss_kb": 51740,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 68938639,
+          "cpu_s": 0.067978,
+          "user_s": 0.046985,
+          "sys_s": 0.020992999999999998,
+          "maxrss_kb": 47080,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 92350018,
+          "cpu_s": 0.09132,
+          "user_s": 0.066232,
+          "sys_s": 0.025088,
+          "maxrss_kb": 51804,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 67956000,
+          "cpu_s": 0.067195,
+          "user_s": 0.045131,
+          "sys_s": 0.022064,
+          "maxrss_kb": 46844,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.74",
+              "0.68"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "fresh"
+        }
+      ],
+      "resume_samples": [
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 90922426,
+          "cpu_s": 0.09018,
+          "user_s": 0.072144,
+          "sys_s": 0.018036,
+          "maxrss_kb": 51784,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 67721662,
+          "cpu_s": 0.066981,
+          "user_s": 0.046987,
+          "sys_s": 0.019993999999999998,
+          "maxrss_kb": 47004,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 0,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 69140194,
+          "cpu_s": 0.068134,
+          "user_s": 0.048095,
+          "sys_s": 0.020038999999999998,
+          "maxrss_kb": 46920,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 92295640,
+          "cpu_s": 0.091336,
+          "user_s": 0.07427399999999999,
+          "sys_s": 0.017062,
+          "maxrss_kb": 51736,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 1,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 91190678,
+          "cpu_s": 0.090531,
+          "user_s": 0.068645,
+          "sys_s": 0.021886,
+          "maxrss_kb": 51776,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 2,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 70500650,
+          "cpu_s": 0.06942499999999999,
+          "user_s": 0.047605999999999996,
+          "sys_s": 0.021818999999999998,
+          "maxrss_kb": 47008,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 2,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 69590529,
+          "cpu_s": 0.068812,
+          "user_s": 0.049864,
+          "sys_s": 0.018948,
+          "maxrss_kb": 46988,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.07s\n\n",
+          "stderr_tail": "",
+          "rep": 3,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 92511882,
+          "cpu_s": 0.091692,
+          "user_s": 0.071759,
+          "sys_s": 0.019933,
+          "maxrss_kb": 51800,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 3,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 92171727,
+          "cpu_s": 0.091218,
+          "user_s": 0.067422,
+          "sys_s": 0.023795999999999998,
+          "maxrss_kb": 51700,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 4,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 68279179,
+          "cpu_s": 0.06751599999999999,
+          "user_s": 0.045673,
+          "sys_s": 0.021842999999999998,
+          "maxrss_kb": 47040,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 4,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 67514675,
+          "cpu_s": 0.066776,
+          "user_s": 0.043852999999999996,
+          "sys_s": 0.022923,
+          "maxrss_kb": 46960,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 5,
+          "route": "fresh"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 90949579,
+          "cpu_s": 0.09025699999999999,
+          "user_s": 0.07220599999999999,
+          "sys_s": 0.018050999999999998,
+          "maxrss_kb": 51832,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 5,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-suffix-measure-target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 90725433,
+          "cpu_s": 0.09002099999999999,
+          "user_s": 0.06701599999999999,
+          "sys_s": 0.023004999999999998,
+          "maxrss_kb": 51820,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.09s\n\n",
+          "stderr_tail": "",
+          "rep": 6,
+          "route": "baseline"
+        },
+        {
+          "binary": "/var/tmp/v7-resume-format-release/release/deps/lrs_vm-2e9ad020dd81c7a8",
+          "role": "resume-edit-loaded-fresh",
+          "cwd": "/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap",
+          "exit": 0,
+          "wall_ns": 67877769,
+          "cpu_s": 0.067064,
+          "user_s": 0.051049,
+          "sys_s": 0.016014999999999998,
+          "maxrss_kb": 47140,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.74",
+              "0.69"
+            ],
+            "other_engines": []
+          },
+          "stdout_tail": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: There were undefined references.\n\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n )\n(see the transcript file for additional information)\nOutput written on article.pdf (1 page, 29380 bytes).\nTranscript written on article.log.RESUME-LOADED-EDIT-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=4 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.log pdf=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.pdf aux=/home/philip/.cache/latex-rs-v7-fresh-format-2026-11-14/fixtures/prefix-1m/cap/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.06s\n\n",
+          "stderr_tail": "",
+          "rep": 6,
+          "route": "fresh"
+        }
+      ],
+      "paired": [
+        {
+          "rep": 0,
+          "baseline_ns": 90922426,
+          "fresh_ns": 67721662,
+          "ratio": 0.7448290260094907,
+          "diff_ms": -23.200764
+        },
+        {
+          "rep": 1,
+          "baseline_ns": 92295640,
+          "fresh_ns": 69140194,
+          "ratio": 0.7491165779878659,
+          "diff_ms": -23.155446
+        },
+        {
+          "rep": 2,
+          "baseline_ns": 91190678,
+          "fresh_ns": 70500650,
+          "ratio": 0.7731124666054133,
+          "diff_ms": -20.690028
+        },
+        {
+          "rep": 3,
+          "baseline_ns": 92511882,
+          "fresh_ns": 69590529,
+          "ratio": 0.7522334158113874,
+          "diff_ms": -22.921353
+        },
+        {
+          "rep": 4,
+          "baseline_ns": 92171727,
+          "fresh_ns": 68279179,
+          "ratio": 0.7407822465993287,
+          "diff_ms": -23.892548
+        },
+        {
+          "rep": 5,
+          "baseline_ns": 90949579,
+          "fresh_ns": 67514675,
+          "ratio": 0.7423308138677586,
+          "diff_ms": -23.434904
+        },
+        {
+          "rep": 6,
+          "baseline_ns": 90725433,
+          "fresh_ns": 67877769,
+          "ratio": 0.7481669335212762,
+          "diff_ms": -22.847664
+        }
+      ],
+      "summary": {
+        "baseline_median_ns": 91190678,
+        "fresh_median_ns": 68279179,
+        "fresh_over_baseline": 0.7487517419269544,
+        "paired_median_ratio": 0.7481669335212762,
+        "full_edited_median_ns": 487650729,
+        "fresh_over_full": 0.1400165629609876
+      }
+    }
+  ]
+}

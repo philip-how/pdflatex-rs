@@ -389,6 +389,146 @@ impl Vm {
     }
 }
 
+/// Validated format preparation stays local until checkpoint append handles
+/// and all state associations have been acquired successfully.
+pub(crate) struct ResumeFormatPreparation {
+    printable: [bool; 256],
+    handlers: crate::registry::Handlers,
+    identity: crate::checkpoint::LoadedFormatIdentity,
+}
+
+impl ResumeFormatPreparation {
+    pub(crate) fn publish(self, vm: &mut Vm) {
+        vm.host.xprn = self.printable;
+        vm.handlers = self.handlers;
+        vm.loaded_format = Some(self.identity);
+        vm.loaded_format_loaded = true;
+    }
+}
+
+impl Vm {
+    /// Explicit publication used only by the successful-preparation/reuse control.
+    #[cfg(test)]
+    pub(crate) fn load_format_resume_identity(
+        &mut self,
+        expected: &crate::checkpoint::LoadedFormatIdentity,
+        etex: bool,
+    ) -> Result<(), String> {
+        self.prepare_format_resume_identity(expected, etex)?
+            .publish(self);
+        Ok(())
+    }
+
+    /// Private V7 fresh-resume preparation.  This is **not** a general format
+    /// load and is never reachable from the ordinary CLI.
+    ///
+    /// A V7 capsule binds the exact canonical path, complete length and complete
+    /// SHA-256 of a format file that an earlier successful [`Vm::load_format`]
+    /// fully decoded, restored and validated.  Matching those same bytes here
+    /// certifies that accepted provenance under the documented accidental-
+    /// corruption/stale-file model; the unkeyed capsule is not authenticated
+    /// against a hostile forger and this path does not claim that it is.
+    ///
+    /// The private path therefore validates the cheap framing
+    /// (magic/version/printable footer), the exact canonical path, the complete
+    /// length and the full-file digest, rebuilds handlers through the ordinary
+    /// registry constructor, and leaves the VM's fresh `State` untouched.  The
+    /// capsule `State` is restored and associated with `expected` later by the
+    /// V7 resume body before any output effect.  The ordinary [`Vm::load_format`]
+    /// remains the full-decode control/fallback.
+    pub(crate) fn prepare_format_resume_identity(
+        &self,
+        expected: &crate::checkpoint::LoadedFormatIdentity,
+        etex: bool,
+    ) -> Result<ResumeFormatPreparation, String> {
+        if !self.tracks_loaded_checkpoints() {
+            return Err(
+                "resume format preparation requires loaded-checkpoint tracking".to_string(),
+            );
+        }
+        // A second preparation would reuse a VM whose State may already have been
+        // replaced by a capsule.  Refuse before reading or mutating anything.
+        if self.loaded_format_loaded || self.loaded_format.is_some() {
+            return Err(
+                "resume format preparation requires a VM that has not loaded a format".to_string(),
+            );
+        }
+        let path = PathBuf::from(&expected.path);
+        let canonical = std::fs::canonicalize(&path)
+            .map_err(|e| format!("cannot canonicalize {}: {e}", path.display()))?;
+        let canonical_text = canonical.to_str().ok_or_else(|| {
+            format!(
+                "format path {} is not representable as UTF-8",
+                canonical.display()
+            )
+        })?;
+        if canonical_text != expected.path {
+            return Err(format!(
+                "format path {} canonicalizes to {canonical_text}, capsule bound {}",
+                path.display(),
+                expected.path
+            ));
+        }
+        let data = self
+            .host
+            .read_binary(&canonical)
+            .map_err(|e| format!("cannot read {}: {e}", canonical.display()))?;
+        if data.len() as u64 != expected.len {
+            return Err(format!(
+                "format {} has {} bytes, capsule bound {}",
+                canonical.display(),
+                data.len(),
+                expected.len
+            ));
+        }
+        if crate::checkpoint::sha256(&data) != expected.sha256 {
+            return Err(format!(
+                "format {} does not match the capsule's exact SHA-256",
+                canonical.display()
+            ));
+        }
+        if data.len() < 12 || &data[..8] != MAGIC {
+            return Err(format!("{} is not an lrs-vm format", canonical.display()));
+        }
+        let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
+        if version != VERSION {
+            return Err(format!(
+                "{} has format version {version}, expected {VERSION}",
+                canonical.display()
+            ));
+        }
+        if data.len() <= 12 + PRINTABLE_FOOTER_LEN {
+            return Err(format!(
+                "bad format data in {}: no serialized payload before the printable table",
+                canonical.display()
+            ));
+        }
+        // `dump` appends the footer last; the complete-file digest above binds
+        // this exact layout.  An accepted file with trailing bytes after the
+        // footer is refused by this private entry instead of searched for a
+        // printable magic.  The ordinary full-load route remains the fallback.
+        let footer = &data[data.len() - PRINTABLE_FOOTER_LEN..];
+        if &footer[..8] != PRINTABLE_MAGIC {
+            return Err(format!(
+                "bad format data in {}: missing canonical trailing schema-33 printable table",
+                canonical.display()
+            ));
+        }
+        let mut printable = [false; 256];
+        for byte in 0..256 {
+            printable[byte] = footer[8 + byte / 8] & (1 << (byte % 8)) != 0;
+        }
+        // Handlers come from the current engine's registry constructor, never
+        // from the capsule.  The scratch State is discarded exactly as before.
+        let scratch = Vm::new(expected.interaction, etex).map_err(|error| error.to_string())?;
+        Ok(ResumeFormatPreparation {
+            printable,
+            handlers: scratch.handlers,
+            identity: expected.clone(),
+        })
+    }
+}
+
 /// Resolve `-fmt=NAME` the way pdfTeX's `open_fmt_file` does: a direct
 /// name first, then name + `.lfmt`, then name + `.fmt`, then kpathsea.
 /// All resolution happens through `Host::find_file`.
@@ -416,7 +556,7 @@ fn find_format_file(name: &str) -> Option<PathBuf> {
 /// font must name an existing table and its advertised `font_params` count
 /// must fit in that table.  Real fonts always have at least the seven
 /// mandatory parameters (§573), including nullfont.
-fn validate_font_param_tables(state: &State) -> Result<(), String> {
+pub(crate) fn validate_font_param_tables(state: &State) -> Result<(), String> {
     if state.fonts.is_empty() {
         return Err("format has no nullfont entry".to_string());
     }

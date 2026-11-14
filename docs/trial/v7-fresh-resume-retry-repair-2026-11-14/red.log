@@ -1,0 +1,36 @@
+
+running 1 test
+test checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control ... FRESH-FORMAT-full-OK
+FRESH-FORMAT-fresh-OK
+
+thread 'checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control' (1504619) panicked at crates/lrs-vm/src/checkpoint/tests.rs:174:5:
+fresh-retry resume failed with ExitStatus(unix_wait_status(25856))
+stdout:
+
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... FAILED
+
+failures:
+
+failures:
+    checkpoint::tests::loaded_checkpoint_process_helper
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 266 filtered out; finished in 0.50s
+
+
+stderr:
+
+thread 'checkpoint::tests::loaded_checkpoint_process_helper' (1504635) panicked at crates/lrs-vm/src/checkpoint/tests.rs:2091:17:
+failed acquisition published format flag
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 266 filtered out; finished in 5.98s
+

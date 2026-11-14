@@ -1,0 +1,16 @@
+tiny {'baseline_median_ns': 91512554, 'fresh_median_ns': 67618085, 'fresh_over_baseline': 0.7388940865971242, 'paired_median_ratio': 0.7383021826686214, 'full_edited_median_ns': 76913978, 'fresh_over_full': 0.8791390948469731} capsule_len 8108489
+  rep 0 baseline_ms 91.953 fresh_ms 67.889 ratio 0.738302 diff_ms -24.064
+  rep 1 baseline_ms 91.101 fresh_ms 67.322 ratio 0.738976 diff_ms -23.78
+  rep 2 baseline_ms 90.903 fresh_ms 67.703 ratio 0.744782 diff_ms -23.2
+  rep 3 baseline_ms 91.665 fresh_ms 67.269 ratio 0.733858 diff_ms -24.396
+  rep 4 baseline_ms 90.887 fresh_ms 67.618 ratio 0.743976 diff_ms -23.269
+  rep 5 baseline_ms 92.236 fresh_ms 67.826 ratio 0.735353 diff_ms -24.41
+  rep 6 baseline_ms 91.513 fresh_ms 67.214 ratio 0.734483 diff_ms -24.298
+prefix-1m {'baseline_median_ns': 91190678, 'fresh_median_ns': 68279179, 'fresh_over_baseline': 0.7487517419269544, 'paired_median_ratio': 0.7481669335212762, 'full_edited_median_ns': 487650729, 'fresh_over_full': 0.1400165629609876} capsule_len 8108523
+  rep 0 baseline_ms 90.922 fresh_ms 67.722 ratio 0.744829 diff_ms -23.201
+  rep 1 baseline_ms 92.296 fresh_ms 69.14 ratio 0.749117 diff_ms -23.155
+  rep 2 baseline_ms 91.191 fresh_ms 70.501 ratio 0.773112 diff_ms -20.69
+  rep 3 baseline_ms 92.512 fresh_ms 69.591 ratio 0.752233 diff_ms -22.921
+  rep 4 baseline_ms 92.172 fresh_ms 68.279 ratio 0.740782 diff_ms -23.893
+  rep 5 baseline_ms 90.95 fresh_ms 67.515 ratio 0.742331 diff_ms -23.435
+  rep 6 baseline_ms 90.725 fresh_ms 67.878 ratio 0.748167 diff_ms -22.848

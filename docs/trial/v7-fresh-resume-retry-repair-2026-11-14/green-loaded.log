@@ -1,0 +1,158 @@
+
+running 27 tests
+test checkpoint::tests::loaded_append_acquisition_failure_keeps_vm_and_thread_reusable ... 
+LaTeX Warning: Reference `sec:first' on page 1 undefined on input line 10.
+
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on article.pdf (1 page, 28647 bytes).
+Transcript written on article.log.ok
+test checkpoint::tests::loaded_aux_early_probe_growth_remains_native_exact ... ok
+test checkpoint::tests::loaded_aux_exemption_is_bound_to_original_observation_identity ... ok
+test checkpoint::tests::loaded_aux_opened_spelling_is_bound_to_validated_target ... ok
+test checkpoint::tests::loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages ... ok
+test checkpoint::tests::loaded_capsule_identity_corruption_and_format_binding_are_fail_closed ... ok
+test checkpoint::tests::loaded_capture_and_resume_require_explicit_tracking ... ok
+test checkpoint::tests::loaded_capture_rejects_package_changed_after_input ... ok
+test checkpoint::tests::loaded_edit_crosscases_crlf_trailing_spaces_and_no_final_newline ... loaded-edit-cross-crlf: prefix=336 B next_line=11 original=696 B edited=754 B
+loaded-edit-cross-trailing-spaces: prefix=328 B next_line=11 original=684 B edited=741 B
+loaded-edit-cross-no-final-newline: prefix=325 B next_line=11 original=677 B edited=734 B
+loaded-edit-cross-reverse-delete: prefix=325 B next_line=11 original=735 B edited=678 B
+ok
+test checkpoint::tests::loaded_edit_fresh_format_negative_controls ... REFUSAL-OK: raw consumed/buffered
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: RawFile
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: fresh LogMismatch
+REFUSAL-OK: fresh EnvironmentMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: FormatMismatch
+REFUSAL-OK: is not an lrs-vm format
+REFUSAL-OK: has format version 34
+REFUSAL-OK: missing canonical trailing schema-33 printable table
+REFUSAL-OK: capsule state and format identity disagree
+REFUSAL-OK: interaction
+REFUSAL-OK: persistent font tables
+REFUSAL-OK: fresh TrackingDisabled
+REFUSAL-OK: fresh same-VM reuse
+REFUSAL-OK: fresh append-handle failure
+REFUSAL-OK: fresh late lookup rollback
+ok
+test checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control ... FRESH-FORMAT-full-OK
+FRESH-FORMAT-fresh-OK
+FRESH-FORMAT-fresh-retry-OK
+V7 fresh-format resume vs full-load control
+independent_processes=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+full captured_log=e049ff55033789f24d6768604386a8e1160e63c0eb4f0a88620fcb9d141f765b captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=b11a6c16e68fb0e9cc7e80fe6d8a37db0a695dc85cb118c702078fe6992a2faf pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+fresh captured_log=e049ff55033789f24d6768604386a8e1160e63c0eb4f0a88620fcb9d141f765b captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=b11a6c16e68fb0e9cc7e80fe6d8a37db0a695dc85cb118c702078fe6992a2faf pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+fresh-retry captured_log=e049ff55033789f24d6768604386a8e1160e63c0eb4f0a88620fcb9d141f765b captured_aux=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 log=b11a6c16e68fb0e9cc7e80fe6d8a37db0a695dc85cb118c702078fe6992a2faf pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+clean log=b11a6c16e68fb0e9cc7e80fe6d8a37db0a695dc85cb118c702078fe6992a2faf pdf=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b aux=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+evidence_root=/var/tmp/v7-f1-manager-evidence/green/loaded-edit-fresh-format
+
+ok
+test checkpoint::tests::loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses ... REFUSAL-OK: ContinuationLookup with log/aux rollback
+REFUSAL-OK: TrackingDisabled resume
+REFUSAL-OK: TrackingDisabled capture
+ok
+test checkpoint::tests::loaded_edit_negatives_are_fail_closed_before_append ... REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: prefix cursor does not match
+REFUSAL-OK: raw consumed/buffered main source prefix changed
+REFUSAL-OK: DependencyMismatch
+REFUSAL-OK: does not match captured
+REFUSAL-OK: EnvironmentMismatch
+REFUSAL-OK: LogMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: AuxMismatch
+REFUSAL-OK: UnsupportedVersion
+REFUSAL-OK: IncompatibleEngine
+REFUSAL-OK: RawFile
+ok
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... loaded-edit V7 capsule: prefix=325 B next_line=11 lines=18 source=678 B
+loaded-format LaTeX suffix-edit fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+original_source_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/var/tmp/v7-f1-manager-evidence/green/loaded-edit-green/capture/loaded-edit.cap bytes=8108295 sha256=cc97129dc015e24dbe2aaa49e0dd52920063685022a190df4b052346e21a24d1
+prefix_bytes=325 next_line=11 line_count=18 prefix_sha256=b74f41140c79d648592b4e372d28deba02c429748ecb6f309f12904963782c5e
+original_source bytes=678 sha256=c67ce9cc118726f638847d21de56207bed14b706b0f896abe743637d10c8d9d0
+edited_source bytes=735 sha256=4857ff6169dc8aaa3f2194444d07b3e6b52e8b7be76e0403018e1741db982560
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=11 input_index=1 start=73 loc=74 limit=74 token_len=0 backed_up=false input_line=11 input_first=75 buffer_sha256=19c4713879af57792aea0e23f168cadd8c797556a24497af7ea18dc3a62538a7 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1966 sha256=ad47d3900b14382d6b23db9d56146b4635e8a6a943224683dd8b65c99e73b0d9
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original_log bytes=3112 sha256=1e0705c79ab73a52c06b50ad119058f1360b0d550bb218fde4862d2262e5731a
+original_pdf bytes=28698 sha256=c050036cb7ee7a4e4903aa5c6fbad79e5bbdd0134372891c7cf2167da705e233
+original_aux bytes=100 sha256=64882d7f769dcdf27d55ad8d68323ee68a70ab4eb49c9b5ae96c293aac6430d0
+edited_log bytes=3080 sha256=273e78b4ac967fe77b07035b38ed36f44ffe871024875c87e29ed5c81cb28d47
+edited_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+edited_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+resumed_log bytes=3080 sha256=273e78b4ac967fe77b07035b38ed36f44ffe871024875c87e29ed5c81cb28d47
+resumed_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+resumed_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+warning_lines original=12--15 edited=13--16
+evidence_root=/var/tmp/v7-f1-manager-evidence/green/loaded-edit-green
+
+ok
+test checkpoint::tests::loaded_format_article_independent_process_resume ... loaded-format LaTeX unchanged-source fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/v7-f1-manager-evidence/green/loaded-article-green/src/article.tex bytes=354 sha256=d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=76 loc=77 limit=77 token_len=0 backed_up=false input_line=9 input_first=78 buffer_sha256=b72d5a2c40d1d83911b19dc96e849344052262197da6bee79bb972f939353fae page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=1953 sha256=f2ab38997c4935a0c84629127edebcef4d1223fc092d16ee737553ac0aaa05ac
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2738 sha256=b806d053b956fbb9bf9fc406826b93d7750a61729066db5546942120279f4bf6
+final_pdf bytes=28647 sha256=c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+final_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+evidence_root=/var/tmp/v7-f1-manager-evidence/green/loaded-article-green
+
+ok
+test checkpoint::tests::loaded_format_non_utf8_target_is_valid_for_ordinary_execution ... ok
+test checkpoint::tests::loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files ... ok
+test checkpoint::tests::loaded_missing_own_aux_probe_growth_remains_native_exact ... ok
+test checkpoint::tests::loaded_raw_file_observation_revalidation_detects_post_observation_change ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(/var/tmp/v7-f1-manager-evidence/green/loaded-raw-revalidate/src/article.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def)
+No file article.aux.
+
+LaTeX Warning: Reference `sec:first' on page 1 undefined on input line 11.
+
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+ )
+Output written on article.pdf (1 page, 28647 bytes).
+Transcript written on article.log.ok
+test checkpoint::tests::loaded_raw_file_refusal_leaves_the_same_vm_usable ... ok
+test checkpoint::tests::loaded_raw_file_utility_observations_are_bound_and_string_md5_is_ordinary ... ok
+test checkpoint::tests::loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load ... ok
+test checkpoint::tests::loaded_restored_source_and_buffer_association_are_checked ... ok
+test checkpoint::tests::loaded_retargeted_owned_aux_alias_refuses_before_append ... ok
+test checkpoint::tests::loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed ... ok
+test checkpoint::tests::loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard ... ok
+test checkpoint::tests::loaded_utility_receipts_refuse_post_capture_changes_before_append ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 240 filtered out; finished in 157.90s
+

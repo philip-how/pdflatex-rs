@@ -1,0 +1,17 @@
+# Fresh git archive of HEAD; sha256sum -c from the extracted evidence directory
+./PROOF.md: OK
+./REPORT.md: OK
+./archive-verification.txt: OK
+./bench_fresh_resume.py: OK
+./commands.sh: OK
+./performance/bench.stderr.log: OK
+./performance/bench.stdout.log: OK
+./raw-performance.json: OK
+./source.diff: OK
+./tests/checkpoint-controls.log: OK
+./tests/fresh-negative.log: OK
+./tests/fresh-positive.log: OK
+./tests/full-native-suite.log: OK
+./tests/green-restored-path.log: OK
+./tests/loaded-controls.log: OK
+./tests/red-disabled-path.log: OK

@@ -895,6 +895,22 @@ fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryV
             "running format identity differs from the loaded format".to_string(),
         ));
     }
+    failures.extend(check_loaded_runtime_rest(vm));
+    failures
+}
+
+/// Runtime emptiness shared by the full-load boundary check and the private
+/// fresh-resume preparation check.  It deliberately does not inspect the
+/// placeholder `State`'s format identity: the private path associates the
+/// capsule State with the bound identity when that State is restored.
+fn check_loaded_runtime_state(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = check_raw_file_observations(vm);
+    failures.extend(check_loaded_runtime_rest(vm));
+    failures
+}
+
+fn check_loaded_runtime_rest(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
     if vm.primitive_payload.is_some()
         || vm.reswitch
         || vm.cancel_boundary
@@ -1489,11 +1505,7 @@ pub(super) fn check_fresh_loaded_vm(
             detail: "fresh VM did not load the capsule's exact format bytes".to_string(),
         });
     }
-    if vm.ini {
-        failures.push(BoundaryViolation::Environment(
-            "resume VM must not be INITEX".to_string(),
-        ));
-    }
+    failures.extend(check_fresh_vm_state(vm));
     if vm.state.format_ident != format.format_ident {
         failures.push(BoundaryViolation::Environment(
             "resume VM format identity differs from the loaded format".to_string(),
@@ -1504,6 +1516,42 @@ pub(super) fn check_fresh_loaded_vm(
             "resume VM restored interaction {} differs from captured {interaction}",
             vm.state.interaction
         )));
+    }
+    failures.extend(check_loaded_runtime(vm, format));
+    if !failures.is_empty() {
+        return Err(CheckpointError::UnsupportedBoundary(failures));
+    }
+    Ok(())
+}
+
+/// Fresh-VM check before private V7 format-identity preparation/publication.
+/// The VM has no decoded format `State`; its placeholder `State` is verified
+/// fresh but is never used as format evidence.  The restored capsule `State` is
+/// associated with the bound format identity later by `check_loaded_state`,
+/// before any output/handle/guard publication.
+pub(super) fn check_fresh_prepared_resume_vm(vm: &Vm) -> Result<(), CheckpointError> {
+    if !vm.tracks_loaded_checkpoints() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    if vm.loaded_format_loaded || vm.loaded_format.is_some() {
+        return Err(CheckpointError::FormatMismatch {
+            detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
+        });
+    }
+    let mut failures = check_fresh_vm_state(vm);
+    failures.extend(check_loaded_runtime_state(vm));
+    if !failures.is_empty() {
+        return Err(CheckpointError::UnsupportedBoundary(failures));
+    }
+    Ok(())
+}
+
+fn check_fresh_vm_state(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
+    if vm.ini {
+        failures.push(BoundaryViolation::Environment(
+            "resume VM must not be INITEX".to_string(),
+        ));
     }
     if vm.state.input_stack.len() != 1
         || !vm.state.files.is_empty()
@@ -1525,11 +1573,7 @@ pub(super) fn check_fresh_loaded_vm(
             "resume VM already has output/input stream effects".to_string(),
         ));
     }
-    failures.extend(check_loaded_runtime(vm, format));
-    if !failures.is_empty() {
-        return Err(CheckpointError::UnsupportedBoundary(failures));
-    }
-    Ok(())
+    failures
 }
 
 fn validate_file_history(
@@ -1737,6 +1781,12 @@ pub(super) fn restore_loaded_state(
     aux: &AuxStreamIdentity,
 ) -> Result<State, CheckpointError> {
     let mut restored = state.restore().map_err(CheckpointError::Restore)?;
+    // The private fresh-resume path no longer materialises the format State,
+    // so the persistent font parameter tables must be validated on the
+    // capsule State that is actually used.  This is the same typed check the
+    // ordinary format loader applies.
+    crate::dump::validate_font_param_tables(&restored)
+        .map_err(|error| CheckpointError::Restore(format!("persistent font tables: {error}")))?;
     restored.cur_list.clang = boundary.clang;
     restored.cur_list.delim_ptr = None;
     let mut failures = check_loaded_state(&restored, format);
