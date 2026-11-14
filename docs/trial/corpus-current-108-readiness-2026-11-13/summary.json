@@ -1,0 +1,151 @@
+{
+ "schema_version": 1,
+ "generated_utc": "2026-11-14T00:23:00Z",
+ "inventory_sha256": "f59ee22b3e5683b9083ff94d54ada253bedbd3d14622fb7db3c61b68c1dd40fc",
+ "declared": 108,
+ "measured": 108,
+ "statuses": {
+  "passed": 106,
+  "different": 1,
+  "no_verdict": 1
+ },
+ "gate_pdf_pass": 106,
+ "target_pass": 107,
+ "aux_pass": 108,
+ "gate_target_aux_pass": 106,
+ "no_verdict": 1,
+ "no_verdict_cases": [
+  "arxiv-2301.08149"
+ ],
+ "passes_checked": 292,
+ "pages": 2466,
+ "pages_with_verdict": 2445,
+ "variant_counts": {
+  "unmodified": 106,
+  "unmodified+compile-fix": 2
+ },
+ "groups": {
+  "original-eight": {
+   "cases": 8,
+   "passes": 20,
+   "pages": 175,
+   "passed": 8,
+   "gate": 8,
+   "target": 8,
+   "aux": 8
+  },
+  "stage1": {
+   "cases": 13,
+   "passes": 32,
+   "pages": 184,
+   "passed": 13,
+   "gate": 13,
+   "target": 13,
+   "aux": 13
+  },
+  "stage2": {
+   "cases": 12,
+   "passes": 38,
+   "pages": 289,
+   "passed": 12,
+   "gate": 12,
+   "target": 12,
+   "aux": 12
+  },
+  "class": {
+   "cases": 5,
+   "passes": 12,
+   "pages": 54,
+   "passed": 5,
+   "gate": 5,
+   "target": 5,
+   "aux": 5
+  },
+  "stage3": {
+   "cases": 11,
+   "passes": 35,
+   "pages": 382,
+   "passed": 11,
+   "gate": 11,
+   "target": 11,
+   "aux": 11
+  },
+  "stage4": {
+   "cases": 16,
+   "passes": 45,
+   "pages": 352,
+   "passed": 16,
+   "gate": 16,
+   "target": 16,
+   "aux": 16
+  },
+  "stage5": {
+   "cases": 11,
+   "passes": 33,
+   "pages": 302,
+   "passed": 10,
+   "gate": 10,
+   "target": 11,
+   "aux": 11,
+   "different": 1
+  },
+  "stage6": {
+   "cases": 13,
+   "passes": 30,
+   "pages": 218,
+   "passed": 12,
+   "gate": 12,
+   "target": 12,
+   "aux": 13,
+   "no_verdict": 1
+  },
+  "stage7": {
+   "cases": 19,
+   "passes": 47,
+   "pages": 510,
+   "passed": 19,
+   "gate": 19,
+   "target": 19,
+   "aux": 19
+  }
+ },
+ "immutability": {
+  "source_unchanged": true,
+  "prepared_unchanged": true,
+  "reference_unchanged": true,
+  "engine_unchanged": true,
+  "source_runtime_unchanged": true
+ },
+ "rehydration_cases": 38,
+ "rehydration_all_ok": true,
+ "blockers": [
+  {
+   "id": "arxiv-2611.14505",
+   "status": "different",
+   "gate": false,
+   "target": true,
+   "aux": true,
+   "detail": "document named-destination/link positions differ; first gate divergence page 10, also page 33",
+   "known": "14505 table.8 RED unchanged"
+  },
+  {
+   "id": "arxiv-2301.08149",
+   "status": "no_verdict",
+   "gate": null,
+   "target": null,
+   "aux": true,
+   "detail": "unchanged public comparer PDF form-call inspection budget exceeded on both PDFs",
+   "known": "08149 NOVERDICT unchanged"
+  }
+ ],
+ "not_claimed": [
+  "100-document full parity",
+  "100% gate-level milestone exit",
+  "performance measurement",
+  "reference rerun as a new campaign",
+  "font-6 waiver change",
+  "14505 or 08149 waiver",
+  "all-pages exactness beyond measured pages",
+  "whole-PDF byte identity"
+ ]
+}
