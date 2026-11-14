@@ -2020,3 +2020,24 @@ optimization or profile expansion before measurement. ActualUTC
 2026-11-14T13:27:08Z Saturday allowed; next hard pause Monday00:55 remains
 future. Current corpus106 full passes plus two accepted limitations; no new
 waiver, full108, performance exit or public checkpoint claim.
+
+## V7 incremental cost measurement launched
+
+One DeepSeek measurement task from e23b4dc (merged V7 1800559):
+node:delegated-task:command%3Amcp%3A1de7ef75-3b7b-4f5b-8db5-10faf7ab00b6%3Adelegate-task%3Add6f8f3e-1e00-4371-b534-8c82e37911b4
+Same release helper/process wrapper for ordinary clean edited compile versus
+fresh tracked V7 suffix-edit resume; tiny plus two predeclared progressively
+more expensive synthetic macro prefixes inside supported genuine article.
+Report capture, resume, capsule, capture+resume and repeated-edit amortization
+separately; preparation/prefix restoration outside timing disclosed. CPU3,
+paired alternating fresh processes, warmups2/n>=7 where feasible, raw LIST
+samples/matchedformat/output equivalence for every sample. No production
+optimization/support expansion/formatbuild/fullsuite108/reference campaign.
+Any required helper remains cfg(test), exact delta identified. No assumed
+win: earlier tiny V6 restart2.301x slower remains disclosed. Budget35–50min/
+cap65/5–10min setup; HARD STOP Monday00:55 explicitly in brief. ActualUTC
+2026-11-14T13:27:51Z Saturday allowed; existing pause75b3d8e5 verified enabled/
+bound manager c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z before launch.
+Disk43GiB free, one incremental0 own target/jobs1/var/tmp, serial builds before
+measurements. No other active engineer/review or polling; completion wakes.
+Current native573/0/51/schema33, narrow V7 reviewed; no speed claim yet.
