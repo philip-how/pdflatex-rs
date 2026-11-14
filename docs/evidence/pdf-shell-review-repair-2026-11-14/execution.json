@@ -1,0 +1,45 @@
+{
+  "unit": {
+    "exit": 0,
+    "command": [
+      "/var/tmp/v10-review-fix-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "checkpoint::loaded_pdf::unit_tests",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "negative": {
+    "exit": 0,
+    "command": [
+      "/var/tmp/v10-review-fix-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "--exact",
+      "checkpoint::tests::loaded_pdf_shell_negatives_and_retry_are_fail_closed",
+      "--ignored",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "positive": {
+    "exit": 0,
+    "command": [
+      "/var/tmp/v10-review-fix-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "--exact",
+      "checkpoint::tests::loaded_pdf_shell_independent_process_resume",
+      "--ignored",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "native": {
+    "exit": 0,
+    "command": [
+      "cargo",
+      "test",
+      "-j1",
+      "-p",
+      "lrs-vm",
+      "-p",
+      "lrs-kpse"
+    ]
+  }
+}

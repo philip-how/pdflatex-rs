@@ -1,0 +1,73 @@
+{
+  "tested_source": "209cc8acf07e0d132855185fad1e225323ef04e0",
+  "held_candidate": "c6f24c85b54cf8b80f50978bc61078f2437ebe68",
+  "finished_utc": "2026-11-14T23:17:06.156717+00:00",
+  "native": {
+    "sections": 24,
+    "counts": [
+      577,
+      0,
+      62
+    ]
+  },
+  "focused": {
+    "unit": 3,
+    "positive": 1,
+    "negative": 1,
+    "semantic_cases": 32,
+    "boxed_literal_native_then_capture_refusal": true
+  },
+  "helper": {
+    "path": "/var/tmp/v10-review-fix-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "bytes": 86104224,
+    "sha256": "9a6d173dc5ccd8dd4325fe116204bbdb249a469670f641f2b385314361d9461f"
+  },
+  "retained_helper": {
+    "path": "/var/tmp/v10-pdf-shell-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+    "bytes": 85913800,
+    "sha256": "bbf0fb2730c7e3aa560902807a7ff6d6bf28b3945fb31d183ac20492f6e181c2"
+  },
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "actual_output_byte_comparisons": {
+    "log": {
+      "equal": true,
+      "path": "/var/tmp/v10-review-repair-2026-11-14/runs/loaded-pdf-shell/capture/article.log",
+      "bytes": 2553,
+      "sha256": "1eecdd2869925371f250e456ef06771fa117a8a1c70e02795e3ced63444d7ed8"
+    },
+    "pdf": {
+      "equal": true,
+      "path": "/var/tmp/v10-review-repair-2026-11-14/runs/loaded-pdf-shell/capture/article.pdf",
+      "bytes": 18662,
+      "sha256": "91eb41adf2cb4c4870ea9db89c0e4e3b69a7d91624293bfbb4674cf41101b8da"
+    },
+    "aux": {
+      "equal": true,
+      "path": "/var/tmp/v10-review-repair-2026-11-14/runs/loaded-pdf-shell/capture/article.aux",
+      "bytes": 32,
+      "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+    }
+  },
+  "pdf_semantics": {
+    "pages": 1,
+    "action": "<<\n  /S /URI\n  /URI (https://example.invalid/)\n>>",
+    "links": [
+      {
+        "xref": 3,
+        "uri": "https://example.invalid/"
+      }
+    ]
+  },
+  "raw_manifest": {
+    "path": "/var/tmp/v10-review-repair-2026-11-14/raw-sha256.txt",
+    "bytes": 34521,
+    "sha256": "f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf5346db",
+    "entries": 311,
+    "self_excluded": true
+  },
+  "review": "pending independent focused recheck; unmerged"
+}

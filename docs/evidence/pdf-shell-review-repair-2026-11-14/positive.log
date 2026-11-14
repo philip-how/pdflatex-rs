@@ -1,0 +1,27 @@
+
+running 1 test
+test checkpoint::tests::loaded_pdf_shell_independent_process_resume ... V10 capsule: doc=PdfDocumentSnapshot { output_name: "article.pdf", output_mode: 1, decimal_digits: 3, compress_level: 9, objcompress_level: 2, major_version: 1, minor_version: 7, mag: 1000, digits_frozen: false, page_settings_frozen: false } slots=3 active=Some((PdfObjId(2), [PdfObjId(1)])) openaction=Some(PdfObjId(1)) last_link=3 catalog=Some(0)
+V10 full-load fresh resume matches uninterrupted native exactly
+V10 prepared-format fresh resume matches uninterrupted native exactly
+V6 default profile still refuses the PDF-shell runtime
+loaded-format pre-first-shipout PDF-shell fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/v10-review-repair-2026-11-14/runs/loaded-pdf-shell/src/article.tex bytes=539 sha256=dc0d687f5b354885fd13c5be642ccf7cbc6645c0e0a166e0d0ea00bf9e764dd6
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=12 input_index=1 start=77 loc=78 limit=78 token_len=0 backed_up=false input_line=12 input_first=79 buffer_sha256=00f6a8a07f1acaa670c56da7460357def5618e49346571694c92fb89f2a80864 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+pdf_semantics=pages=1 objects=15 openaction=valid link=valid saved_macro/register=valid
+pdf_doc output_name="article.pdf" output_mode=1 digits=3 compress=9 objcompress=2 major=1 minor=7 mag=1000 digits_frozen=false page_settings_frozen=false
+objects slots=3 active=Some((PdfObjId(2), [PdfObjId(1)])) catalog=Some(0) openaction=Some(PdfObjId(1)) last_link=3 image_config=Some(ImageConfigSnapshot { major: 1, minor: 7, gamma: 1000, image_gamma: 2200, hicolor: true, apply_gamma: false, copy_fonts: false })
+capsule bytes=8106676 sha256=c75031de557c7e1edf3881cf8798d5b41ca54f148aebbb3fb282ef9940efc3ee
+captured_log bytes=1977 sha256=6500578f17a2f2010731833a23f19b9f19c26776c8ed6ff24a21cb9e7d5bf350
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2553 sha256=1eecdd2869925371f250e456ef06771fa117a8a1c70e02795e3ced63444d7ed8
+final_pdf bytes=18662 sha256=91eb41adf2cb4c4870ea9db89c0e4e3b69a7d91624293bfbb4674cf41101b8da
+final_aux bytes=32 sha256=fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9
+evidence_root=/var/tmp/v10-review-repair-2026-11-14/runs/loaded-pdf-shell
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 279 filtered out; finished in 3.72s
+

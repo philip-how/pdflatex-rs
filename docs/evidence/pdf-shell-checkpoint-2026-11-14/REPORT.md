@@ -55,8 +55,8 @@ no article.pdf on disk; no pages shipped
 ```
 
 New valid-action fixture: `fixtures/article-pdf-shell.tex` (539 B, SHA-256
-`dc0d687f...`), also embedded as the test source.  It differs from the
-historical row-5 research fixture only in the deliberately corrected
+`dc0d687f...`), also embedded as the test source.  It adds saved macro/register/prefix instrumentation to the historical
+row-5 research fixture and deliberately corrects the
 OpenAction payload: `openaction user{<</S/URI/URI(https://example.invalid/)>>}`
 is a real action dictionary.  The link uses the appropriate inline annotation
 fields.  The old fixture and all original research outputs remain untouched
@@ -222,3 +222,11 @@ post-shipout/PDF transactions, public CLI/editor/API, corpus credit and
 performance claims are all out of scope.  Corpus accounting remains 106
 verified full passes plus the accepted 14505 compatibility and 08149
 verification limitations; the font-six-only deferral is unchanged.
+
+## Subsequent review disposition
+
+Exact `c6f24c85` received HOLD for pending-State PDF tokens, object-stream
+container ownership and non-page-root refusal coverage. See
+`../pdf-shell-review-repair-2026-11-14/REPORT.md` for the separate manager repair
+and new proof. Original raw evidence remains unchanged; this historical report
+is not source approval or evidence for the repaired tree.

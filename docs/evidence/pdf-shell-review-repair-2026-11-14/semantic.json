@@ -1,0 +1,10 @@
+{
+  "pages": 1,
+  "action": "<<\n  /S /URI\n  /URI (https://example.invalid/)\n>>",
+  "links": [
+    {
+      "xref": 3,
+      "uri": "https://example.invalid/"
+    }
+  ]
+}
