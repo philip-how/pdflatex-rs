@@ -907,3 +907,16 @@ exact-fit branch, manually assigned terminator; not faithful replay engine.
 Need measured native/reference event divergence including glue specs before
 any parallel source-memory model/schema decision. No unique-minimal-route or
 full-allocator necessity proof. All108results/source554/0/25 unchanged.
+
+Active Phase0 event comparison (2026-11-14T01:06Z Saturday paid allowed):
+node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3A9761a667-34ce-4f6e-a0d5-6ef4e93c6b39
+20–30min/cap35; compare first source/native alloc/free/write event divergence
+on tiny paired INITEX input, at most one reduced genuine-format twin. Include
+glue-spec low-memory events outside NodeArena and filter high-memory chars.
+Prefer retained GDB, setup5–8min limit; optional small temporary observer
+only if practical incremental artifacts, revert production edits beforecommit.
+No prototype trace replay (not sourcefaithful), sourceword constants, reference
+format seed, new format, productionfix, broadbuild/corpus/review. Deliver
+measured divergence/callpaths or precise blocker and smallest next engineering
+step. Monday00:55 pause enabled/bound/future reverified01:06:17 beforelaunch;
+hardstop inbrief. Completion wakes/no polling. 106/108 checkpoint unchanged.
