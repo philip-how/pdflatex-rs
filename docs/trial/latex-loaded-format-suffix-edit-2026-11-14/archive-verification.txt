@@ -1,0 +1,12 @@
+Fresh git archive verification for the V7 loaded-format suffix-edit candidate.
+
+source_commit=1a7c6a6d729af8919a31ded4b5c97327f3e3db33
+source_tree=bef178644231fec24f43470c9f0a7b03e237735e
+archive_a_sha256=d2e395c4793f4c45250d399b6dc691d22cf4382bbf56fe2bb91dbd35a809d8d7
+archive_b_sha256=d2e395c4793f4c45250d399b6dc691d22cf4382bbf56fe2bb91dbd35a809d8d7
+archive_a_tree=bef178644231fec24f43470c9f0a7b03e237735e
+archive_b_tree=bef178644231fec24f43470c9f0a7b03e237735e
+tree_equality=pass (both fresh archives equal the commit tree)
+manifest_entries_before_this_file=8
+manifest_check=pass
+test-binary.sha256: OK
