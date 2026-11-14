@@ -1,0 +1,39 @@
+Loaded-format checkpoint V4 review repairs — focused evidence (2026-11-14)
+
+base merge cbf7dc1 (manager trial + 7f44a7e)
+format a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+env CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 TMPDIR=/var/tmp
+
+focused loaded controls:
+  cargo test -p lrs-vm --lib checkpoint::tests::loaded_ -- --ignored --nocapture --test-threads=1
+  result: 10 passed / 0 failed / 0 ignored
+  log: focused.log
+
+final native suite:
+  cargo test -p lrs-vm -p lrs-kpse
+  result: 572 passed / 0 failed / 35 ignored (24 result sections)
+  log: full-suite.log
+
+fresh proof (green/RESULTS.txt):
+  independent_processes=true same_vm_reuse=false
+  native/resume PDF  28647 B sha256 c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+  native/resume aux     66 B sha256 b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+  native/resume log   2762 B sha256 9ac7058f1e53b1a86d377b5ae0ff7e7f2a041919960a06d835abd44e15b652d3
+  captured aux prefix    8 B sha256 3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+
+reviewer-style controls (same test executable, new evidence root):
+  controls/alias.out: unchanged capsule, link retargeted after capture
+    capture 0; resume 40 AuxMismatch opened spelling; unrelated UNRELATED-EXISTING unchanged;
+    captured article.aux unchanged.
+  controls/history.out: package OLDWORD consumed, NEWWORD written at FIFO release
+    capture 20 source mismatch: file history record ... no longer translates to the lines actually read;
+    no capsule, no PDF.
+  controls/stored-source.out: equal-length stored-source forgery, re-framed
+    resume 40 SourceMismatch: restored file history record 0 lines differ from the bound translated source;
+    captured aux unchanged, no PDF.
+  controls/append-failure.out: captured aux chmod 0444
+    resume 40 Io Permission denied; prefix unchanged; fresh-process retry 0.
+
+version identity:
+  LRSCKPT5 / LRSCKFR5 envelope 5, profile v2, engine checkpoint-v5-loaded-format-oneaux-r2
+  old LRSCKFR4 frames are rejected before bincode.

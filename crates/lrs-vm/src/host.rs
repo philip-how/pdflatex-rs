@@ -92,6 +92,13 @@ pub struct Host {
     pub log_file: Option<BufWriter<File>>,
     /// Output streams opened with `\openout` (stream numbers 0..=17).
     pub open_out: HashMap<u8, BufWriter<File>>,
+    /// Exact names used by the currently open output streams.  A checkpoint
+    /// must bind the stream to the path the interpreter actually opened, not
+    /// infer `\jobname.aux` from the file on disk.
+    pub(crate) open_out_paths: HashMap<u8, String>,
+    /// Whether this process created the path (true) or truncated an existing
+    /// one (false) when `\openout` ran.
+    pub(crate) open_out_created_new: HashMap<u8, bool>,
     /// Names of all `\openout` files created in this process.  Closed
     /// streams leave `open_out`, but their durable side effect remains; the
     /// experimental checkpoint profile rejects any entry here.
@@ -123,6 +130,8 @@ impl Host {
             term: BufWriter::new(std::io::stdout()),
             log_file: None,
             open_out: HashMap::new(),
+            open_out_paths: HashMap::new(),
+            open_out_created_new: HashMap::new(),
             created_out_files: Vec::new(),
             open_in: HashMap::new(),
             year: 0,
@@ -328,9 +337,12 @@ impl Host {
                 "output path already exists",
             ));
         }
+        let existed = std::fs::symlink_metadata(name).is_ok();
         let file = BufWriter::new(File::create(name)?);
         crate::checkpoint::checkpoint_record_created_output(name);
         self.open_out.insert(stream, file);
+        self.open_out_paths.insert(stream, name.to_string());
+        self.open_out_created_new.insert(stream, !existed);
         self.created_out_files.push(name.to_string());
         Ok(())
     }
@@ -349,6 +361,16 @@ impl Host {
         if let Some(mut f) = self.open_out.remove(&stream) {
             let _ = f.flush();
         }
+        self.open_out_paths.remove(&stream);
+        self.open_out_created_new.remove(&stream);
+    }
+
+    /// Publish the one auxiliary append handle after the loaded-format resume
+    /// has validated its canonical target and acquired every fallible handle.
+    pub(crate) fn install_resume_out_append(&mut self, stream: u8, name: &str, file: File) {
+        self.open_out.insert(stream, BufWriter::new(file));
+        self.open_out_paths.insert(stream, name.to_string());
+        self.open_out_created_new.insert(stream, false);
     }
 
     pub fn flush_out(&mut self) {
