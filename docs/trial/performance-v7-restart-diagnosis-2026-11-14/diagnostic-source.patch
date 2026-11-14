@@ -1,0 +1,991 @@
+diff --git a/crates/lrs-vm/src/checkpoint.rs b/crates/lrs-vm/src/checkpoint.rs
+index c8c104a..b04c83b 100644
+--- a/crates/lrs-vm/src/checkpoint.rs
++++ b/crates/lrs-vm/src/checkpoint.rs
+@@ -2102,6 +2102,8 @@ pub(crate) mod test_hook {
+                     // The capture session ends exactly at the boundary;
+                     // no finalisation may append to the committed log
+                     // prefix or create output files.
++                    #[cfg(test)]
++                    crate::checkpoint::diag::dump();
+                     std::process::exit(0);
+                 }
+             }
+@@ -2131,5 +2133,8 @@ mod edit_aware;
+ mod loaded;
+ mod loaded_edit;
+ 
++#[cfg(test)]
++pub(crate) mod diag;
++
+ #[cfg(test)]
+ mod tests;
+diff --git a/crates/lrs-vm/src/checkpoint/diag.rs b/crates/lrs-vm/src/checkpoint/diag.rs
+new file mode 100644
+index 0000000..dde476a
+--- /dev/null
++++ b/crates/lrs-vm/src/checkpoint/diag.rs
+@@ -0,0 +1,134 @@
++//! Scratch-only diagnostic phase timestamps (cfg(test), disabled by default).
++//!
++//! Enabled by `LRS_DIAG_PHASES=1` in the test process.  Each span records its
++//! monotonic start offset, inclusive duration and exclusive duration (inclusive
++//! minus the inclusive time of directly nested child spans).  Spans must nest
++//! strictly; sequential spans at the same level do not overlap.  Output goes
++//! to stderr only and never into the TeX log.
++
++use std::cell::RefCell;
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::time::Instant;
++
++static ENABLED: AtomicBool = AtomicBool::new(false);
++
++pub(crate) fn enable() {
++    ENABLED.store(true, Ordering::Relaxed);
++}
++
++pub(crate) fn enabled() -> bool {
++    ENABLED.load(Ordering::Relaxed)
++}
++
++struct Frame {
++    label: &'static str,
++    start_ns: u128,
++    child_ns: u128,
++}
++
++struct Event {
++    label: &'static str,
++    start_ns: u128,
++    inclusive_ns: u128,
++    exclusive_ns: u128,
++}
++
++struct State {
++    epoch: Instant,
++    stack: Vec<Frame>,
++    events: Vec<Event>,
++}
++
++thread_local! {
++    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
++}
++
++fn with_state<R>(default: R, f: impl FnOnce(&mut State) -> R) -> R {
++    STATE.with(|cell| match cell.borrow_mut().as_mut() {
++        Some(state) => f(state),
++        None => default,
++    })
++}
++
++pub(crate) struct Span {
++    active: bool,
++}
++
++impl Drop for Span {
++    fn drop(&mut self) {
++        if !self.active {
++            return;
++        }
++        let now = Instant::now();
++        with_state((), |state| {
++            let frame = state.stack.pop().expect("diagnostic span stack");
++            let inclusive_ns = now.duration_since(state.epoch).as_nanos() - frame.start_ns;
++            let exclusive_ns = inclusive_ns.saturating_sub(frame.child_ns);
++            if let Some(parent) = state.stack.last_mut() {
++                parent.child_ns += inclusive_ns;
++            }
++            state.events.push(Event {
++                label: frame.label,
++                start_ns: frame.start_ns,
++                inclusive_ns,
++                exclusive_ns,
++            });
++        });
++    }
++}
++
++pub(crate) fn span(label: &'static str) -> Span {
++    if !enabled() {
++        return Span { active: false };
++    }
++    let now = Instant::now();
++    with_state((), |state| {
++        let start_ns = now.duration_since(state.epoch).as_nanos();
++        state.stack.push(Frame {
++            label,
++            start_ns,
++            child_ns: 0,
++        });
++    });
++    Span { active: true }
++}
++
++/// Initialize the thread-local epoch at helper entry even when no span is
++/// currently active, so `process_span_ns` covers the whole helper body.
++pub(crate) fn start_process() {
++    if !enabled() {
++        return;
++    }
++    STATE.with(|cell| {
++        let mut slot = cell.borrow_mut();
++        if slot.is_none() {
++            *slot = Some(State {
++                epoch: Instant::now(),
++                stack: Vec::new(),
++                events: Vec::new(),
++            });
++        }
++    });
++}
++
++/// Emit every completed span plus the elapsed helper-body time.  Call at the
++/// helper's success boundary; unfinished spans are reported by the caller's
++/// own root span if any.
++pub(crate) fn dump() {
++    if !enabled() {
++        return;
++    }
++    let now = Instant::now();
++    with_state((), |state| {
++        let process_ns = now.duration_since(state.epoch).as_nanos();
++        let mut events: Vec<&Event> = state.events.iter().collect();
++        events.sort_by_key(|event| event.start_ns);
++        for event in events {
++            eprintln!(
++                "LRS-DIAG-PHASE\t{}\t{}\t{}\t{}",
++                event.label, event.start_ns, event.inclusive_ns, event.exclusive_ns
++            );
++        }
++        eprintln!("LRS-DIAG-PROCESS\t{process_ns}");
++    });
++}
+diff --git a/crates/lrs-vm/src/checkpoint/loaded.rs b/crates/lrs-vm/src/checkpoint/loaded.rs
+index b823595..d0d7255 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded.rs
+@@ -16,6 +16,17 @@ use serde::{Deserialize, Serialize};
+ use std::io::{BufWriter, Seek, Write};
+ use std::path::{Path, PathBuf};
+ 
++#[cfg(test)]
++macro_rules! diag_span {
++    ($label:expr) => {
++        let _diag_span = crate::checkpoint::diag::span($label);
++    };
++}
++#[cfg(not(test))]
++macro_rules! diag_span {
++    ($label:expr) => {};
++}
++
+ pub(crate) const LOADED_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT6";
+ pub(crate) const LOADED_CAPSULE_VERSION: u32 = 6;
+ pub(crate) const LOADED_PROFILE_NAME: &str =
+@@ -1736,21 +1747,33 @@ pub(super) fn restore_loaded_state(
+     format: &LoadedFormatIdentity,
+     aux: &AuxStreamIdentity,
+ ) -> Result<State, CheckpointError> {
+-    let mut restored = state.restore().map_err(CheckpointError::Restore)?;
++    let mut restored = {
++        diag_span!("restore.dto");
++        state.restore().map_err(CheckpointError::Restore)?
++    };
+     restored.cur_list.clang = boundary.clang;
+     restored.cur_list.delim_ptr = None;
+-    let mut failures = check_loaded_state(&restored, format);
++    let mut failures = {
++        diag_span!("restore.check_state");
++        check_loaded_state(&restored, format)
++    };
+     if !failures.is_empty() {
+         return Err(CheckpointError::UnsupportedBoundary(failures));
+     }
+-    let found = loaded_boundary_report(&restored);
++    let found = {
++        diag_span!("restore.boundary_report");
++        loaded_boundary_report(&restored)
++    };
+     if &found != boundary {
+         failures.push(BoundaryViolation::Identity(
+             "restored loaded boundary report differs from the capsule".to_string(),
+         ));
+         return Err(CheckpointError::UnsupportedBoundary(failures));
+     }
+-    let register = loaded_aux_register(&restored);
++    let register = {
++        diag_span!("restore.aux_register");
++        loaded_aux_register(&restored)
++    };
+     if register != Some(aux.id as i32) {
+         return Err(CheckpointError::AuxMismatch {
+             detail: format!(
+diff --git a/crates/lrs-vm/src/checkpoint/loaded_edit.rs b/crates/lrs-vm/src/checkpoint/loaded_edit.rs
+index 7dbf46b..c3a0d36 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded_edit.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded_edit.rs
+@@ -29,6 +29,17 @@ use serde::{Deserialize, Serialize};
+ use std::io::BufWriter;
+ use std::path::Path;
+ 
++#[cfg(test)]
++macro_rules! diag_span {
++    ($label:expr) => {
++        let _diag_span = crate::checkpoint::diag::span($label);
++    };
++}
++#[cfg(not(test))]
++macro_rules! diag_span {
++    ($label:expr) => {};
++}
++
+ pub(crate) const LOADED_EDIT_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT7";
+ pub(crate) const LOADED_EDIT_CAPSULE_VERSION: u32 = 7;
+ pub(crate) const LOADED_EDIT_PROFILE_NAME: &str =
+@@ -133,21 +144,33 @@ pub(crate) fn decode_loaded_edit(
+     }
+     let len = u64::from_le_bytes(bytes[8..16].try_into().expect("fixed frame length"));
+     let payload = &bytes[LOADED_EDIT_FRAME_HEADER_LEN..];
+-    if len != payload.len() as u64 || bytes[16..48] != sha256(payload) {
+-        return Err(CheckpointError::InvalidCapsule(
+-            "loaded-edit capsule integrity check failed".to_string(),
+-        ));
++    {
++        diag_span!("capsule.integrity");
++        if len != payload.len() as u64 || bytes[16..48] != sha256(payload) {
++            return Err(CheckpointError::InvalidCapsule(
++                "loaded-edit capsule integrity check failed".to_string(),
++            ));
++        }
++    }
++    {
++        diag_span!("capsule.deserialize");
++        bincode::deserialize(payload)
++            .map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
+     }
+-    bincode::deserialize(payload)
+-        .map_err(|error| CheckpointError::InvalidCapsule(error.to_string()))
+ }
+ 
+ pub(crate) fn write_loaded_edit_capsule(
+     path: &Path,
+     capsule: &LoadedEditCapsule,
+ ) -> Result<usize, CheckpointError> {
+-    let bytes = encode_loaded_edit(capsule)?;
+-    std::fs::write(path, &bytes).map_err(|error| CheckpointError::io(path, error))?;
++    let bytes = {
++        diag_span!("capture.encode");
++        encode_loaded_edit(capsule)?
++    };
++    {
++        diag_span!("capture.write");
++        std::fs::write(path, &bytes).map_err(|error| CheckpointError::io(path, error))?;
++    }
+     Ok(bytes.len())
+ }
+ 
+@@ -342,9 +365,19 @@ pub(crate) fn capture_loaded_edit(
+     vm: &mut Vm,
+     source_path: &Path,
+ ) -> Result<(LoadedEditCapsule, LoadedBoundaryReport), CheckpointError> {
+-    let (format, boundary) = loaded::validate_loaded_capture(vm)?;
+-    let (source, raw) = source_snapshot(source_path, &vm.state.files, &vm.host)?;
+-    let prefix = capture_prefix(vm, &raw)?;
++    diag_span!("capture.total");
++    let (format, boundary) = {
++        diag_span!("capture.validate_boundary");
++        loaded::validate_loaded_capture(vm)?
++    };
++    let (source, raw) = {
++        diag_span!("capture.source_snapshot");
++        source_snapshot(source_path, &vm.state.files, &vm.host)?
++    };
++    let prefix = {
++        diag_span!("capture.prefix");
++        capture_prefix(vm, &raw)?
++    };
+     let (
+         out_dir,
+         job_name,
+@@ -355,7 +388,10 @@ pub(crate) fn capture_loaded_edit(
+         file_history,
+         host,
+         aux,
+-    ) = loaded::capture_loaded_runtime(vm, source_path)?;
++    ) = {
++        diag_span!("capture.runtime");
++        loaded::capture_loaded_runtime(vm, source_path)?
++    };
+     if file_history.first().map(|file| file.next) != Some(prefix.next_line as usize)
+         || vm.state.files.len() != file_history.len()
+     {
+@@ -367,7 +403,10 @@ pub(crate) fn capture_loaded_edit(
+     let interaction = vm.state.interaction;
+     let etex = vm.state.etex;
+     let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
+-    let state = FormatState::capture(live);
++    let state = {
++        diag_span!("capture.state");
++        FormatState::capture(live)
++    };
+     let capsule = LoadedEditCapsule {
+         magic: LOADED_EDIT_CAPSULE_MAGIC,
+         version: LOADED_EDIT_CAPSULE_VERSION,
+@@ -422,6 +461,7 @@ fn validate_edit_source(
+     state: &FormatState,
+     source_path: &Path,
+ ) -> Result<Vec<Vec<u8>>, CheckpointError> {
++    diag_span!("resume.source.validate");
+     if history.is_empty() || !history[0].main || history[0].index != 0 {
+         return Err(CheckpointError::InvalidCapsule(
+             "file history does not start with the main source".to_string(),
+@@ -496,8 +536,10 @@ fn validate_edit_source(
+             source.path
+         )));
+     }
+-    let bytes =
+-        std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?;
++    let bytes = {
++        diag_span!("resume.source.read");
++        std::fs::read(&canonical).map_err(|error| CheckpointError::io(&canonical, error))?
++    };
+     if bytes.len() < prefix_len {
+         return Err(CheckpointError::source(format!(
+             "source is shorter than the captured raw prefix ({} < {} bytes)",
+@@ -505,26 +547,38 @@ fn validate_edit_source(
+             prefix_len
+         )));
+     }
+-    if sha256(&bytes[..prefix_len]) != prefix.sha256 {
+-        return Err(CheckpointError::source(
+-            "raw consumed/buffered main source prefix changed".to_string(),
+-        ));
++    {
++        diag_span!("resume.source.prefix_sha");
++        if sha256(&bytes[..prefix_len]) != prefix.sha256 {
++            return Err(CheckpointError::source(
++                "raw consumed/buffered main source prefix changed".to_string(),
++            ));
++        }
+     }
+-    if raw_prefix_len(&bytes[..prefix_len], next_line) != Some(prefix_len) {
+-        return Err(CheckpointError::InvalidCapsule(
+-            "saved prefix offset is not the end of its buffered line".to_string(),
+-        ));
++    {
++        diag_span!("resume.source.offset_check");
++        if raw_prefix_len(&bytes[..prefix_len], next_line) != Some(prefix_len) {
++            return Err(CheckpointError::InvalidCapsule(
++                "saved prefix offset is not the end of its buffered line".to_string(),
++            ));
++        }
+     }
+-    let current_lines = split_lines(&bytes, true, &identity_xord());
++    let current_lines = {
++        diag_span!("resume.source.split_lines");
++        split_lines(&bytes, true, &identity_xord())
++    };
+     if current_lines.len() < next_line {
+         return Err(CheckpointError::source(
+             "source no longer contains the buffered current physical line".to_string(),
+         ));
+     }
+-    if current_lines[..next_line] != state.files[0].lines[..next_line] {
+-        return Err(CheckpointError::source(
+-            "edited source changed translated consumed/buffered main lines".to_string(),
+-        ));
++    {
++        diag_span!("resume.source.prefix_compare");
++        if current_lines[..next_line] != state.files[0].lines[..next_line] {
++            return Err(CheckpointError::source(
++                "edited source changed translated consumed/buffered main lines".to_string(),
++            ));
++        }
+     }
+     Ok(current_lines)
+ }
+@@ -677,7 +731,11 @@ pub(crate) fn resume_loaded_edit_and_finish(
+     capsule: LoadedEditCapsule,
+     source_path: &Path,
+ ) -> Result<ResumeOutcome, CheckpointError> {
+-    check_loaded_edit_header(&capsule)?;
++    diag_span!("resume.total");
++    {
++        diag_span!("resume.header");
++        check_loaded_edit_header(&capsule)?;
++    }
+     let LoadedEditCapsule {
+         output_dir: captured_output_dir,
+         job_name,
+@@ -694,117 +752,160 @@ pub(crate) fn resume_loaded_edit_and_finish(
+         state,
+         ..
+     } = capsule;
+-    check_fresh_loaded_vm(vm, &format, state.interaction)?;
++    {
++        diag_span!("resume.fresh_vm_check");
++        check_fresh_loaded_vm(vm, &format, state.interaction)?;
++    }
+     let out_dir = output_dir()?;
+-    if display_path(&out_dir) != captured_output_dir {
+-        return Err(CheckpointError::EnvironmentMismatch {
+-            detail: format!(
+-                "output directory {} does not match captured {}",
+-                out_dir.display(),
+-                captured_output_dir
+-            ),
+-        });
++    {
++        diag_span!("resume.env_identity");
++        if display_path(&out_dir) != captured_output_dir {
++            return Err(CheckpointError::EnvironmentMismatch {
++                detail: format!(
++                    "output directory {} does not match captured {}",
++                    out_dir.display(),
++                    captured_output_dir
++                ),
++            });
++        }
++        if !simple_job_name(&job_name) {
++            return Err(CheckpointError::InvalidCapsule(
++                "job name is not a simple file stem".to_string(),
++            ));
++        }
++        if state.job_name != job_name || state.log_name != format!("{job_name}.log") {
++            return Err(CheckpointError::InvalidCapsule(
++                "capsule job/log identity is inconsistent".to_string(),
++            ));
++        }
++        if state.format_ident != format.format_ident {
++            return Err(CheckpointError::FormatMismatch {
++                detail: "capsule state and format identity disagree".to_string(),
++            });
++        }
++        validate_profile_host(&host)?;
+     }
+-    if !simple_job_name(&job_name) {
+-        return Err(CheckpointError::InvalidCapsule(
+-            "job name is not a simple file stem".to_string(),
+-        ));
++    let current_lines = {
++        diag_span!("resume.source_prefix");
++        validate_edit_source(&source, &prefix, &file_history, &state, source_path)?
++    };
++    {
++        diag_span!("resume.non_main_history");
++        validate_non_main_history(&source, &file_history, source_path, &vm.host)?;
+     }
+-    if state.job_name != job_name || state.log_name != format!("{job_name}.log") {
+-        return Err(CheckpointError::InvalidCapsule(
+-            "capsule job/log identity is inconsistent".to_string(),
+-        ));
++    {
++        diag_span!("resume.dependencies");
++        validate_dependencies(&dependencies, source_path)?;
+     }
+-    if state.format_ident != format.format_ident {
+-        return Err(CheckpointError::FormatMismatch {
+-            detail: "capsule state and format identity disagree".to_string(),
+-        });
++    {
++        diag_span!("resume.environment");
++        validate_environment(vm, &host, &out_dir)?;
+     }
+ 
+-    validate_profile_host(&host)?;
+-    let current_lines = validate_edit_source(&source, &prefix, &file_history, &state, source_path)?;
+-    validate_non_main_history(&source, &file_history, source_path, &vm.host)?;
+-    validate_dependencies(&dependencies, source_path)?;
+-    validate_environment(vm, &host, &out_dir)?;
+-
+     let log_path = out_dir.join(&log.log_name);
+     let log_canonical = canonical(&log_path)?;
+-    if display_path(&log_canonical) != log.path {
+-        return Err(CheckpointError::LogMismatch {
+-            detail: format!(
+-                "log path {} does not match captured {}",
+-                log_canonical.display(),
+-                log.path
+-            ),
+-        });
+-    }
+-    let log_bytes = std::fs::read(&log_canonical)
+-        .map_err(|error| CheckpointError::io(&log_canonical, error))?;
+-    if log_bytes != log.prefix || log_bytes.len() as u64 != log.len {
+-        return Err(CheckpointError::LogMismatch {
+-            detail: format!(
+-                "log {} has {} bytes, captured prefix has {}; refusing to truncate or replay",
+-                log_canonical.display(),
+-                log_bytes.len(),
+-                log.prefix.len()
+-            ),
+-        });
++    {
++        diag_span!("resume.log_prefix");
++        if display_path(&log_canonical) != log.path {
++            return Err(CheckpointError::LogMismatch {
++                detail: format!(
++                    "log path {} does not match captured {}",
++                    log_canonical.display(),
++                    log.path
++                ),
++            });
++        }
++        let log_bytes = std::fs::read(&log_canonical)
++            .map_err(|error| CheckpointError::io(&log_canonical, error))?;
++        if log_bytes != log.prefix || log_bytes.len() as u64 != log.len {
++            return Err(CheckpointError::LogMismatch {
++                detail: format!(
++                    "log {} has {} bytes, captured prefix has {}; refusing to truncate or replay",
++                    log_canonical.display(),
++                    log_bytes.len(),
++                    log.prefix.len()
++                ),
++            });
++        }
+     }
+ 
+     let pdf_path = out_dir.join(format!("{job_name}.pdf"));
+-    if std::fs::symlink_metadata(&pdf_path).is_ok() {
+-        return Err(CheckpointError::OutputExists {
+-            path: display_path(&pdf_path),
+-        });
++    {
++        diag_span!("resume.output_guard");
++        if std::fs::symlink_metadata(&pdf_path).is_ok() {
++            return Err(CheckpointError::OutputExists {
++                path: display_path(&pdf_path),
++            });
++        }
+     }
+-    let aux_path = validate_aux(&aux, &out_dir, &job_name)?;
++    let aux_path = {
++        diag_span!("resume.aux_validate");
++        validate_aux(&aux, &out_dir, &job_name)?
++    };
+     // Preserve V6's persisted raw-observation contract.  A suffix edit may
+     // change a saved main-file size/MD5/date/dump observation even though the
+     // raw prefix is intact; the semantic receipt revalidation must therefore
+     // refuse instead of exempting main-file requests.
+-    validate_raw_file_receipts(&raw_files, vm, &aux_path)?;
++    {
++        diag_span!("resume.raw_receipts");
++        validate_raw_file_receipts(&raw_files, vm, &aux_path)?;
++    }
+ 
+-    let mut restored = restore_loaded_state(state, &boundary, &format, &aux)?;
+-    validate_restored_edit_history(
+-        &restored,
+-        &file_history,
+-        &prefix,
+-        /* current_lines */ &current_lines,
+-        source_path,
+-    )?;
++    let mut restored = {
++        diag_span!("resume.state_restore");
++        restore_loaded_state(state, &boundary, &format, &aux)?
++    };
++    {
++        diag_span!("resume.association");
++        validate_restored_edit_history(
++            &restored,
++            &file_history,
++            &prefix,
++            /* current_lines */ &current_lines,
++            source_path,
++        )?;
++    }
+ 
+-    // Replacing only unread translated main lines is the whole edit contract.
+-    // The current buffered line is retained exactly; every non-main FileData
+-    // record is untouched.
+-    let next = prefix.next_line as usize;
+-    restored.files[0].lines.truncate(next);
+-    restored.files[0].lines.extend_from_slice(&current_lines[next..]);
++    {
++        diag_span!("resume.install");
++        // Replacing only unread translated main lines is the whole edit contract.
++        // The current buffered line is retained exactly; every non-main FileData
++        // record is untouched.
++        let next = prefix.next_line as usize;
++        restored.files[0].lines.truncate(next);
++        restored.files[0].lines.extend_from_slice(&current_lines[next..]);
+ 
+-    // Acquire both append handles locally before publishing VM/Host state, the
+-    // thread-local lookup guard, or the log file.  Acquisition failure leaves
+-    // the caller and VM as fresh as on entry.
+-    let log_handle = std::fs::OpenOptions::new()
+-        .append(true)
+-        .open(&log_canonical)
+-        .map_err(|error| CheckpointError::io(&log_canonical, error))?;
+-    let aux_handle = open_loaded_aux_append(&aux_path)
+-        .map_err(|error| CheckpointError::io(&aux_path, error))?;
++        // Acquire both append handles locally before publishing VM/Host state, the
++        // thread-local lookup guard, or the log file.  Acquisition failure leaves
++        // the caller and VM as fresh as on entry.
++        let log_handle = std::fs::OpenOptions::new()
++            .append(true)
++            .open(&log_canonical)
++            .map_err(|error| CheckpointError::io(&log_canonical, error))?;
++        let aux_handle = open_loaded_aux_append(&aux_path)
++            .map_err(|error| CheckpointError::io(&aux_path, error))?;
+ 
+-    apply_host(vm, &host);
+-    vm.host.log_file = Some(BufWriter::new(log_handle));
+-    vm.state = restored;
+-    vm.log_opened = true;
+-    vm.log_name = log.log_name.clone();
+-    let aux_input_name = aux_path
+-        .file_name()
+-        .and_then(|value| value.to_str())
+-        .map(|value| value.as_bytes().to_vec())
+-        .ok_or_else(|| CheckpointError::InvalidCapsule("aux path has no file name".to_string()))?;
+-    install_loaded_lookup_guard(&dependencies, (aux_input_name, display_path(&aux_path)));
+-    let aux_open_name = display_path(&aux_path);
+-    vm.host
+-        .install_resume_out_append(aux.id, &aux_open_name, aux_handle);
+-    vm.main_control_resume();
++        apply_host(vm, &host);
++        vm.host.log_file = Some(BufWriter::new(log_handle));
++        vm.state = restored;
++        vm.log_opened = true;
++        vm.log_name = log.log_name.clone();
++        let aux_input_name = aux_path
++            .file_name()
++            .and_then(|value| value.to_str())
++            .map(|value| value.as_bytes().to_vec())
++            .ok_or_else(|| {
++                CheckpointError::InvalidCapsule("aux path has no file name".to_string())
++            })?;
++        install_loaded_lookup_guard(&dependencies, (aux_input_name, display_path(&aux_path)));
++        let aux_open_name = display_path(&aux_path);
++        vm.host
++            .install_resume_out_append(aux.id, &aux_open_name, aux_handle);
++    }
++    {
++        diag_span!("resume.continuation");
++        vm.main_control_resume();
++    }
+     if let Some(detail) = lookup_violation() {
+         rollback_loaded_resume(vm, &log_canonical, &log.prefix, &aux_path, &aux.prefix);
+         clear_lookup_guard();
+@@ -814,8 +915,11 @@ pub(crate) fn resume_loaded_edit_and_finish(
+             detail,
+         });
+     }
+-    if !vm.fatal {
+-        vm.final_cleanup();
++    {
++        diag_span!("resume.final_cleanup");
++        if !vm.fatal {
++            vm.final_cleanup();
++        }
+     }
+     if let Some(detail) = lookup_violation() {
+         rollback_loaded_resume(vm, &log_canonical, &log.prefix, &aux_path, &aux.prefix);
+@@ -826,7 +930,10 @@ pub(crate) fn resume_loaded_edit_and_finish(
+             detail,
+         });
+     }
+-    vm.close_files_and_terminate();
++    {
++        diag_span!("resume.close");
++        vm.close_files_and_terminate();
++    }
+     clear_lookup_guard();
+     Ok(ResumeOutcome {
+         job_name,
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index bff384b..31077bf 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -1861,6 +1861,11 @@ fn loaded_checkpoint_process_helper() {
+     let Ok(role) = std::env::var("LRS_LOADED_ROLE") else {
+         return;
+     };
++    if std::env::var_os("LRS_DIAG_PHASES").is_some() {
++        crate::checkpoint::diag::enable();
++    }
++    crate::checkpoint::diag::start_process();
++    let _diag_total = crate::checkpoint::diag::span("helper.total");
+     let source = PathBuf::from(std::env::var("LRS_LOADED_SOURCE").expect("source env"));
+     let format = PathBuf::from(std::env::var("LRS_LOADED_FORMAT").expect("format env"));
+     let capsule = std::env::var("LRS_LOADED_CAPSULE").ok().map(PathBuf::from);
+@@ -1872,14 +1877,20 @@ fn loaded_checkpoint_process_helper() {
+         role.as_str(),
+         "capture" | "probe" | "resume" | "capture-edit-loaded" | "resume-edit-loaded"
+     );
+-    let mut vm = if tracked {
+-        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
+-    } else {
+-        Vm::new(BATCH_MODE, false)
++    let mut vm = {
++        let _diag = crate::checkpoint::diag::span("helper.vm_new");
++        if tracked {
++            Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
++        } else {
++            Vm::new(BATCH_MODE, false)
++        }
++        .expect("test startup environment")
++    };
++    {
++        let _diag = crate::checkpoint::diag::span("helper.format_load");
++        vm.load_format(format.to_str().expect("utf-8 format path"))
++            .expect("load retained genuine schema-33 format");
+     }
+-    .expect("test startup environment");
+-    vm.load_format(format.to_str().expect("utf-8 format path"))
+-        .expect("load retained genuine schema-33 format");
+ 
+     match role.as_str() {
+         "run" => {
+@@ -1915,7 +1926,10 @@ fn loaded_checkpoint_process_helper() {
+                 crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+             vm.state.cur_cs = crate::ids::CsId::NONE;
+             test_hook::arm_capture_loaded_edit(trigger, source.clone(), capsule);
+-            vm.run(source.to_str().expect("utf-8 source path"));
++            {
++                let _diag = crate::checkpoint::diag::span("helper.capture_run");
++                vm.run(source.to_str().expect("utf-8 source path"));
++            }
+             eprintln!("loaded-edit capture helper returned without reaching the marker");
+             std::process::exit(31);
+         }
+@@ -1994,12 +2008,18 @@ fn loaded_checkpoint_process_helper() {
+         }
+         "resume-edit-loaded" | "resume-edit-loaded-ordinary" => {
+             let capsule_path = capsule.expect("resume capsule path");
+-            let bytes = fs::read(&capsule_path).expect("read loaded-edit capsule");
+-            let capsule = match loaded_edit::decode_loaded_edit(&bytes) {
+-                Ok(capsule) => capsule,
+-                Err(error) => {
+-                    eprintln!("LOADED-EDIT-DECODE-REJECT: {error:?}");
+-                    std::process::exit(40);
++            let bytes = {
++                let _diag = crate::checkpoint::diag::span("helper.capsule_read");
++                fs::read(&capsule_path).expect("read loaded-edit capsule")
++            };
++            let capsule = {
++                let _diag = crate::checkpoint::diag::span("helper.capsule_decode");
++                match loaded_edit::decode_loaded_edit(&bytes) {
++                    Ok(capsule) => capsule,
++                    Err(error) => {
++                        eprintln!("LOADED-EDIT-DECODE-REJECT: {error:?}");
++                        std::process::exit(40);
++                    }
+                 }
+             };
+             let result =
+@@ -2031,6 +2051,7 @@ fn loaded_checkpoint_process_helper() {
+                         );
+                         std::process::exit(41);
+                     }
++                    crate::checkpoint::diag::dump();
+                     println!(
+                         "RESUME-LOADED-EDIT-OK: job={} boundary={} log={} pdf={} aux={}",
+                         outcome.job_name,
+diff --git a/crates/lrs-vm/src/dump.rs b/crates/lrs-vm/src/dump.rs
+index 922e38c..408b521 100644
+--- a/crates/lrs-vm/src/dump.rs
++++ b/crates/lrs-vm/src/dump.rs
+@@ -8,6 +8,17 @@
+ 
+ use std::path::PathBuf;
+ 
++#[cfg(test)]
++macro_rules! diag_span {
++    ($label:expr) => {
++        let _diag_span = crate::checkpoint::diag::span($label);
++    };
++}
++#[cfg(not(test))]
++macro_rules! diag_span {
++    ($label:expr) => {};
++}
++
+ use crate::cmd::{BATCH_MODE, ERROR_STOP_MODE, SPOTLESS};
+ use crate::eqtb::*;
+ use crate::host::Host;
+@@ -227,25 +238,36 @@ impl Vm {
+     /// leaves the previous State and ledger untouched.  Ordinary VMs never
+     /// compute the optional checkpoint format identity.
+     pub fn load_format(&mut self, name: &str) -> Result<(), String> {
+-        let path = find_format_file(name)
+-            .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?;
+-        let data = self
+-            .host
+-            .read_binary(&path)
+-            .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+-        if data.len() < 12 || &data[..8] != MAGIC {
+-            return Err(format!("{} is not an lrs-vm format", path.display()));
+-        }
+-        let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
+-        if version != VERSION {
+-            return Err(format!(
+-                "{} has format version {version}, expected {VERSION}",
+-                path.display()
+-            ));
++        let path = {
++            diag_span!("format.resolve");
++            find_format_file(name)
++                .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?
++        };
++        let data = {
++            diag_span!("format.read");
++            self.host
++                .read_binary(&path)
++                .map_err(|e| format!("cannot read {}: {e}", path.display()))?
++        };
++        {
++            diag_span!("format.header");
++            if data.len() < 12 || &data[..8] != MAGIC {
++                return Err(format!("{} is not an lrs-vm format", path.display()));
++            }
++            let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
++            if version != VERSION {
++                return Err(format!(
++                    "{} has format version {version}, expected {VERSION}",
++                    path.display()
++                ));
++            }
+         }
+         let mut cursor = std::io::Cursor::new(&data[12..]);
+-        let format: FormatState = bincode::deserialize_from(&mut cursor)
+-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        let format: FormatState = {
++            diag_span!("format.deserialize");
++            bincode::deserialize_from(&mut cursor)
++                .map_err(|e| format!("bad format data in {}: {e}", path.display()))?
++        };
+         // Provenance is optional for ordinary format loading. A valid OS
+         // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
+         // Only the private String-based checkpoint profile requires a
+@@ -253,15 +275,24 @@ impl Vm {
+         // Ordinary compilation also never pays the canonicalise/SHA-256 cost:
+         // the crate-private tracking constructor is the only way to enable it.
+         let format_identity = if self.tracks_loaded_checkpoints() {
++            diag_span!("format.identity");
+             let format_ident = format.format_ident.clone();
+             let format_interaction = format.interaction;
+-            std::fs::canonicalize(&path).ok().and_then(|canonical| {
++            let canonical = {
++                diag_span!("format.identity_canonicalize");
++                std::fs::canonicalize(&path).ok()
++            };
++            let digest = {
++                diag_span!("format.identity_sha256");
++                crate::checkpoint::sha256(&data)
++            };
++            canonical.and_then(|canonical| {
+                 canonical
+                     .to_str()
+                     .map(|path| crate::checkpoint::LoadedFormatIdentity {
+                         path: path.to_string(),
+                         len: data.len() as u64,
+-                        sha256: crate::checkpoint::sha256(&data),
++                        sha256: digest,
+                         format_ident,
+                         interaction: format_interaction,
+                     })
+@@ -270,6 +301,7 @@ impl Vm {
+             None
+         };
+         let printable = {
++            diag_span!("format.printable");
+             let footer = &data[12 + cursor.position() as usize..];
+             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
+                 return Err(format!(
+@@ -283,20 +315,33 @@ impl Vm {
+             }
+             table
+         };
+-        let mut state = format
+-            .restore()
+-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+-        validate_font_param_tables(&state)
+-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        let mut state = {
++            diag_span!("format.restore");
++            format
++                .restore()
++                .map_err(|e| format!("bad format data in {}: {e}", path.display()))?
++        };
++        {
++            diag_span!("format.font_validate");
++            validate_font_param_tables(&state)
++                .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        }
+         let max_print_line = self.host.max_print_line.unwrap_or(79);
+-        scrub_loaded_state(&mut state, max_print_line);
++        {
++            diag_span!("format.scrub");
++            scrub_loaded_state(&mut state, max_print_line);
++        }
+         let interaction = state.interaction;
+         let etex = state.etex;
+         // A format dumps meanings, not Rust fn pointers; rebuild handlers
+         // without touching the restored eqtb.  Do this before committing the
+         // restored State so a failed load leaves the previous State and
+         // receipt ledger untouched.
+-        let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
++        let scratch = {
++            diag_span!("format.handler_scratch");
++            Vm::new(interaction, etex).map_err(|error| error.to_string())?
++        };
++        diag_span!("format.commit");
+         self.state = state;
+         // A schema-33 format always carries the frozen printable pool table;
+         // its bytes are the format's, independent of runtime TCX or prior
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index de43562..50c0c46 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -44,6 +44,17 @@ pub mod token;
+ pub mod tounicode;
+ pub mod tracing;
+ 
++#[cfg(test)]
++macro_rules! diag_span {
++    ($label:expr) => {
++        let _diag_span = crate::checkpoint::diag::span($label);
++    };
++}
++#[cfg(not(test))]
++macro_rules! diag_span {
++    ($label:expr) => {};
++}
++
+ use cmd::*;
+ use eqtb::*;
+ use serde::{Deserialize, Serialize};
+@@ -907,9 +918,16 @@ impl Vm {
+         etex: bool,
+         loaded_checkpoint_tracking: LoadedCheckpointTracking,
+     ) -> Result<Vm, crate::host::StartupError> {
+-        let host = Host::new()?;
+-        let mut state = State::new(interaction, etex);
++        let host = {
++            diag_span!("vmnew.host");
++            Host::new()?
++        };
++        let mut state = {
++            diag_span!("vmnew.state");
++            State::new(interaction, etex)
++        };
+         state.pdf = crate::pdfstate::PdfState::new(&host);
++        diag_span!("vmnew.struct");
+         let mut vm = Vm {
+             state,
+             handlers: crate::registry::Handlers::new(),
+@@ -967,7 +985,10 @@ impl Vm {
+         vm.eqtb.set_int_par(MONTH_CODE, month);
+         vm.eqtb.set_int_par(DAY_CODE, day);
+         vm.eqtb.set_int_par(TIME_CODE, time);
+-        vm.init_primitives();
++        {
++            diag_span!("vmnew.primitives");
++            vm.init_primitives();
++        }
+         vm.history = FATAL_ERROR_STOP;
+         Ok(vm)
+     }
