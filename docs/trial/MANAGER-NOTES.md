@@ -2339,3 +2339,18 @@ V8engineidentityr2 plannedtorejectr1capsules thatcannotcertifyfixedproducer
 phase rule; frame/DTOlayoutunchanged, otherprofilesunchanged. No paidengineer
 orrevieweractive, no polling; managerworking. ActualUTC17:10:36Z Saturday
 allowed; nextpauseMonday00:55 remainsfuture. Managermerged573/0/53/schema33.
+
+Manager V8repair code4eb5875871af75b4f06847c646a1557deea41904 committed on
+finishedfeature t3/loaded-aux-checkpoint-profile, still notrootintegrated.
+Phase computedBEFOREdedup, key observation+phase; originalrequest target
+checkedatV8resume beforehistoricalresult. V8engine r2 rejectsoldr1captures
+thatcannotcertifycorrectedproducer; no DTO/frame/schema/otherprofilechange.
+Two newignored processregressions RUNTIME RED onoriginal7b80e1bfproduction
+(acceptedcapture0vs20;acceptedaliasresume0vs40). Newtests fixedgreen: empty
+and nonemptycrossphase refusals, unchangedaliasexactfulloutput, retarget/
+missing refuse preserveprefix/externalbytes, oldr1IncompatibleEngine. Existing
+fourutilitypositive nowhasmatchedinitialmtime andFULLlogPDFaux equality,
+no PRE-DATE normalization. Whole32loadedcontrols running thenonefinalnative
+suite. No activepaidengineer/reviewer orpolling; smallreviewrepairs manager
+performs directly. ActualUTC17:17:09Z Saturdayallowed, nextpauseMonday00:55.
+Rootcurrent573/0/53/schema33, V8candidateunmerged.
