@@ -1,0 +1,1 @@
+checkpoint-test: boundary rejected: unsupported checkpoint boundary: mode: mode 102 is not positive vertical; mode: nest has 1 saved levels; mode: current list mode 102 is not vertical; mode: current vertical contribution list is mid-append

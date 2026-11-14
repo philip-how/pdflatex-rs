@@ -1,0 +1,656 @@
+{
+ "schema_version": 1,
+ "started_utc": "2026-11-14T17:49:29Z",
+ "driver": "/home/philip/.t3/worktrees/latex-rs/t3-cab8258b-d5dd582d6be85bc5/docs/trial/v8-package-memoir-verification-2026-11-14/driver.py",
+ "repo_head_at_start": "ee058dbd22bae5c45132b875eab4b4f1069d23f0",
+ "identities": {
+  "helper_path": "/var/tmp/v8-receipt-manager-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+  "helper_bytes": 82780008,
+  "helper_sha256": "e7a8b047d0c008cba4b15cfa5bce2614580d305ebe04549d2458bc898c60e393",
+  "format_path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_bytes": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "memoir_source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/sources/cases/ctan-memoir-trims/trims-example.tex",
+  "memoir_source_bytes": 586,
+  "memoir_source_sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+  "fixture:case-a-package.tex": {
+   "bytes": 808,
+   "sha256": "e8151516d78f2b08e8187012d39066fc8a4025dd92982314be2ce2df876632be"
+  },
+  "fixture:case-a-package-unmarked.tex": {
+   "bytes": 778,
+   "sha256": "6791527692a9cf1fe7b48685d5dc8d2abb004fd12248fc25de929a4bfd33c191"
+  },
+  "fixture:case-a-edit1.tex": {
+   "bytes": 875,
+   "sha256": "46f39a041815554b63985e9b5b34745b983f16c0bcb0727fa1fa87d282b43605"
+  },
+  "fixture:case-a-edit2.tex": {
+   "bytes": 799,
+   "sha256": "4be9029dc94175e38ed8d60949d9919d80c7b73495f772aa3827c21cd38ea44a"
+  },
+  "fixture:case-b-trims-unmarked.tex": {
+   "bytes": 586,
+   "sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df"
+  },
+  "fixture:case-b-trims-marked.tex": {
+   "bytes": 738,
+   "sha256": "0880d5ba28b6e7aeb7cd6b9fe208400bd5a3497c6447263eb59e147c0ad0a4c3"
+  }
+ },
+ "case_a": {
+  "source_path": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+  "source_lines_original": [
+   "\\documentclass{article}",
+   "\\usepackage[margin=1in]{geometry}",
+   "\\usepackage{amsmath}",
+   "\\usepackage{graphicx}",
+   "\\begin{document}",
+   "\\def\\savedmacro{PREFIX-MACRO}",
+   "\\newcount\\savedcount",
+   "\\savedcount=42",
+   "\\section{Opening}\\label{sec:first}",
+   "First paragraph has actual text, inline math $a^2+b^2=c^2$, and display math:",
+   "\\[",
+   "  \\int_0^1 x^2\\,dx = \\frac{1}{3}.",
+   "\\]",
+   "It names \\texttt{graphicx} without loading an image, and prints \\ref{sec:first} resolved from the pass-1 auxiliary.",
+   "\\makeatletter\\typeout{REF-BEFORE: \\@ifundefined{r@sec:first}{MISSING}{FOUND}}\\makeatother",
+   "\\typeout{PREFIX-MARKER-ONCE}",
+   "\\everyjob{\\typeout{REPLAYED-EVERYJOB}}",
+   "",
+   "\\catcode`\\|=13 \\let|=\\relax",
+   "|",
+   "Second paragraph has more text and $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$ plus a word.",
+   "\\typeout{AFTER-CHECKPOINT: \\savedmacro/\\the\\savedcount/\\thepage}",
+   "\\end{document}"
+  ],
+  "pass1": {
+   "run": "case-a-pass1",
+   "log": {
+    "present": true,
+    "bytes": 8169,
+    "sha256": "03011102664e9379c769fb10dd140b2b8357c9becdc161a99f9980455fc6f380"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 82004,
+    "sha256": "b2e8ab1d882f3e117b7cb81a6f58d47ed07986f5195bdd5cd5996998c1fc2bd7"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "pass1_aux": {
+   "bytes": 171,
+   "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f",
+   "mtime_ns": 1794678570782292252,
+   "contains_newlabel_sec_first": true,
+   "text": "\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Opening}{1}{}\\protected@file@percent }\n\\newlabel{sec:first}{{1}{1}{}{section.1}{}}\n\\gdef \\@abspage@last{1}\n"
+  },
+  "pass2_original": {
+   "run": "case-a-pass2-original",
+   "log": {
+    "present": true,
+    "bytes": 8050,
+    "sha256": "4631a94016f3630fc88a2dd4f815e3734c4c2e72264c2e7c364e782931465ecc"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 72353,
+    "sha256": "d71fdfd8d440a386ac0fa71b5eea7d505091432971ad54e87cf42846f79e7d11"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "capture": {
+   "run": {
+    "name": "case-a-capture",
+    "role": "capture-aux-loaded",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture",
+    "source": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+    "capsule": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+    "exit": 0,
+    "fresh_subprocess_pid": 1616453,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 1.297,
+    "stdout_sha256": "ebeb50e5f77693f4e78e8b1c18f01dc867c1063e1b7533552828d1021e28714d",
+    "stderr_sha256": "a0d8854e57bc14027726cd5f7932815c07a7b8f394f53e837db87e7ac4b3d66e",
+    "stderr_text": "checkpoint-test: captured 8780022 bytes at mode=1 input_levels=2 files=22 active_file=0 file_next=20 input_index=1 start=62 loc=63 limit=63 token_len=0 backed_up=false input_line=20 input_first=64 buffer_sha256=a555da79d32bc32959662183f9fbc661bab552fa0f9207ecbe41e9e6818831c1 page_contents=2 page_head=true page_total=5737873 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3\n",
+    "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)\n restricted \\write18 enabled.\nentering extended mode\n(/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex\nLaTeX2e <2026-06-01>\nL3 programming layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./article.aux)\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg"
+   },
+   "capsule": {
+    "path": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+    "bytes": 8780022,
+    "sha256": "09d2a78e36813fcf3ef9fb41eebae1230b9acc48970e75c7bb7c746618883321"
+   },
+   "log_prefix": {
+    "bytes": 7438,
+    "sha256": "ac8e4fcc8bf94f7417b0233867ad3d98115abe24e0e6fb1ca43966fb1a4de7c5"
+   },
+   "aux_prefix": {
+    "bytes": 8,
+    "sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+    "text": "\\relax \n"
+   },
+   "input_aux": {
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   },
+   "boundary": {
+    "raw": "mode=1 input_levels=2 files=22 active_file=0 file_next=20 input_index=1 start=62 loc=63 limit=63 token_len=0 backed_up=false input_line=20 input_first=64 buffer_sha256=a555da79d32bc32959662183f9fbc661bab552fa0f9207ecbe41e9e6818831c1 page_contents=2 page_head=true page_total=5737873 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3",
+    "mode": 1,
+    "input_levels": 2,
+    "files": 22,
+    "active_file": 0,
+    "file_next": 20,
+    "input_index": 1,
+    "start": 62,
+    "loc": 63,
+    "limit": 63,
+    "token_len": 0,
+    "backed_up": false,
+    "input_line": 20,
+    "input_first": 64,
+    "buffer_sha256": "a555da79d32bc32959662183f9fbc661bab552fa0f9207ecbe41e9e6818831c1",
+    "page_contents": 2,
+    "page_head": true,
+    "page_total": 5737873,
+    "total_pages": 0,
+    "clang": 0,
+    "cond_depth": 0,
+    "save_depth": 0,
+    "group_level": 1,
+    "interaction": 3
+   },
+   "no_pdf": true,
+   "capture_process_exited_at_boundary": true
+  },
+  "boundary_marker_line": 20,
+  "marker_neutrality": {
+   "marked_log_sha256": "437e8943e601a523b281aece1b08382f62b2d9e7903920ca88f6d0556d2d4a52",
+   "unmarked_log_sha256": "437e8943e601a523b281aece1b08382f62b2d9e7903920ca88f6d0556d2d4a52",
+   "logs_equal": true,
+   "pdf_equal": true,
+   "aux_equal": true,
+   "marked_pdf": {
+    "present": true,
+    "bytes": 72353,
+    "sha256": "d71fdfd8d440a386ac0fa71b5eea7d505091432971ad54e87cf42846f79e7d11"
+   },
+   "unmarked_pdf": {
+    "present": true,
+    "bytes": 72353,
+    "sha256": "d71fdfd8d440a386ac0fa71b5eea7d505091432971ad54e87cf42846f79e7d11"
+   }
+  },
+  "attempts": [
+   {
+    "name": "edit1",
+    "fixture": "fixtures/case-a-edit1.tex",
+    "resume_process": {
+     "name": "case-a-resume-edit1",
+     "role": "resume-aux-loaded-fresh",
+     "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture",
+     "source": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+     "capsule": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+     "exit": 0,
+     "fresh_subprocess_pid": 1616494,
+     "fresh_subprocess": true,
+     "elapsed_seconds_operational_only": 0.425,
+     "stdout_sha256": "ac15378294620434ea355f0345acf8b43cd77a8b1ab0b708a29543ec513a9656",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "stderr_text": "",
+     "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... INSERTED-EDITED-LINE\nAFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux) )\nOutput written on article.pdf (1 page, 73161 bytes).\nTranscript written on article.log.RESUME-LOADED-AUX-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=22 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.log pdf=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.pdf aux=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 0.42s\n\n"
+    },
+    "caller_preparation": {
+     "restored_log_prefix_sha256": "ac8e4fcc8bf94f7417b0233867ad3d98115abe24e0e6fb1ca43966fb1a4de7c5",
+     "restored_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+     "removed_known_outputs": [],
+     "outside_engine": true,
+     "not_a_transaction_guarantee": true
+    },
+    "capsule_sha256_before": "09d2a78e36813fcf3ef9fb41eebae1230b9acc48970e75c7bb7c746618883321",
+    "capsule_sha256_after": "09d2a78e36813fcf3ef9fb41eebae1230b9acc48970e75c7bb7c746618883321",
+    "capsule_constant": true,
+    "prefix_hashes_constant": true,
+    "resumed": {
+     "run": "case-a-resume-edit1",
+     "log": {
+      "present": true,
+      "bytes": 8071,
+      "sha256": "bc275042a4ef3525dbcdd89da514d56d0ad887bfc45dbde823514012b3f63ad1"
+     },
+     "pdf": {
+      "present": true,
+      "bytes": 73161,
+      "sha256": "e36a1525c823be8e61736fb3cdd1c557ab1441bbf2f04bd329809b573b9df562"
+     },
+     "aux": {
+      "present": true,
+      "bytes": 171,
+      "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+     }
+    },
+    "clean": {
+     "run": "case-a-clean-edit1",
+     "log": {
+      "present": true,
+      "bytes": 8071,
+      "sha256": "bc275042a4ef3525dbcdd89da514d56d0ad887bfc45dbde823514012b3f63ad1"
+     },
+     "pdf": {
+      "present": true,
+      "bytes": 73161,
+      "sha256": "e36a1525c823be8e61736fb3cdd1c557ab1441bbf2f04bd329809b573b9df562"
+     },
+     "aux": {
+      "present": true,
+      "bytes": 171,
+      "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+     }
+    },
+    "log_equal_clean": true,
+    "pdf_equal_clean": true,
+    "aux_equal_clean": true,
+    "log_differs_original_pass2": true,
+    "pdf_differs_original_pass2": true,
+    "aux_differs_original_pass2": false,
+    "aux_note": "suffix edit changes text only; aux bytes are unchanged from original pass 2 and exactly equal clean edited pass 2",
+    "counts": {
+     "PREFIX-MARKER-ONCE": 1,
+     "REPLAYED-EVERYJOB": 0,
+     "startup_banner": 1,
+     "REF-BEFORE-FOUND": 1,
+     "AFTER-CHECKPOINT": 1
+    },
+    "active_state_marker_once": true,
+    "everyjob_replay_zero": true,
+    "saved_state_used": true
+   },
+   {
+    "name": "edit2",
+    "fixture": "fixtures/case-a-edit2.tex",
+    "resume_process": {
+     "name": "case-a-resume-edit2",
+     "role": "resume-aux-loaded-fresh",
+     "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture",
+     "source": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+     "capsule": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/loaded-aux.cap",
+     "exit": 0,
+     "fresh_subprocess_pid": 1616822,
+     "fresh_subprocess": true,
+     "elapsed_seconds_operational_only": 0.424,
+     "stdout_sha256": "565bb5640bde6673c56694498dc399a91d4a9896c128e38d55701e290299e90c",
+     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "stderr_text": "",
+     "stdout_tail": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... AFTER-CHECKPOINT-ALT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux) )\nOutput written on article.pdf (1 page, 64045 bytes).\nTranscript written on article.log.RESUME-LOADED-AUX-FRESH-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=22 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.log pdf=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.pdf aux=/var/tmp/v8-package-memoir-2026-11-14/case-a/pass2-capture/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 0.42s\n\n"
+    },
+    "caller_preparation": {
+     "restored_log_prefix_sha256": "ac8e4fcc8bf94f7417b0233867ad3d98115abe24e0e6fb1ca43966fb1a4de7c5",
+     "restored_aux_prefix_sha256": "3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335",
+     "removed_known_outputs": [
+      "article.pdf"
+     ],
+     "outside_engine": true,
+     "not_a_transaction_guarantee": true
+    },
+    "capsule_sha256_before": "09d2a78e36813fcf3ef9fb41eebae1230b9acc48970e75c7bb7c746618883321",
+    "capsule_sha256_after": "09d2a78e36813fcf3ef9fb41eebae1230b9acc48970e75c7bb7c746618883321",
+    "capsule_constant": true,
+    "prefix_hashes_constant": true,
+    "resumed": {
+     "run": "case-a-resume-edit2",
+     "log": {
+      "present": true,
+      "bytes": 8054,
+      "sha256": "177abbfebb9622c6e225081355cc2799dbcc0ac54151bd1e9659ca728305c4e6"
+     },
+     "pdf": {
+      "present": true,
+      "bytes": 64045,
+      "sha256": "859b0052ef36456da3a2c53e071b2b89b4d244834e6ff9de219220c85c78db28"
+     },
+     "aux": {
+      "present": true,
+      "bytes": 171,
+      "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+     }
+    },
+    "clean": {
+     "run": "case-a-clean-edit2",
+     "log": {
+      "present": true,
+      "bytes": 8054,
+      "sha256": "177abbfebb9622c6e225081355cc2799dbcc0ac54151bd1e9659ca728305c4e6"
+     },
+     "pdf": {
+      "present": true,
+      "bytes": 64045,
+      "sha256": "859b0052ef36456da3a2c53e071b2b89b4d244834e6ff9de219220c85c78db28"
+     },
+     "aux": {
+      "present": true,
+      "bytes": 171,
+      "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+     }
+    },
+    "log_equal_clean": true,
+    "pdf_equal_clean": true,
+    "aux_equal_clean": true,
+    "log_differs_original_pass2": true,
+    "pdf_differs_original_pass2": true,
+    "aux_differs_original_pass2": false,
+    "aux_note": "suffix edit changes text only; aux bytes are unchanged from original pass 2 and exactly equal clean edited pass 2",
+    "counts": {
+     "PREFIX-MARKER-ONCE": 1,
+     "REPLAYED-EVERYJOB": 0,
+     "startup_banner": 1,
+     "REF-BEFORE-FOUND": 1,
+     "AFTER-CHECKPOINT": 1
+    },
+    "active_state_marker_once": true,
+    "everyjob_replay_zero": true,
+    "saved_state_used": true
+   }
+  ],
+  "pass3_edit1": {
+   "schedule": "ordinary run seeded with the clean edited pass2 aux",
+   "run": {
+    "name": "case-a-pass3-edit1",
+    "role": "run",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-a/pass3-edit1",
+    "source": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+    "capsule": null,
+    "exit": 0,
+    "fresh_subprocess_pid": 1616546,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 1.124,
+    "stdout_sha256": "86d57881535f74c6994863b6e55a195995a7ff9e8e169b472d29659164e52b45",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_text": "",
+    "stdout_tail": "ng layer <2026-09-09>\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls\nDocument Class: article 2025/01/22 v1.4n Standard LaTeX document class\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty\nFor additional information on amsmath, use the `?' option.\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./article.aux)\n*geometry* driver: auto-detecting\n*geometry* detected driver: pdftex\n(/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii\n[Loading MPS to PDF converter (version 2006.09.02).]\n) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg))\nREF-BEFORE: FOUND\nPREFIX-MARKER-ONCE\nINSERTED-EDITED-LINE\nAFTER-CHECKPOINT: PREFIX-MACRO/42/1\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux) )\nOutput written on article.pdf (1 page, 73161 bytes).\nTranscript written on article.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 1.12s\n\n"
+   },
+   "material": {
+    "run": "case-a-pass3-edit1",
+    "log": {
+     "present": true,
+     "bytes": 8071,
+     "sha256": "bc275042a4ef3525dbcdd89da514d56d0ad887bfc45dbde823514012b3f63ad1"
+    },
+    "pdf": {
+     "present": true,
+     "bytes": 73161,
+     "sha256": "e36a1525c823be8e61736fb3cdd1c557ab1441bbf2f04bd329809b573b9df562"
+    },
+    "aux": {
+     "present": true,
+     "bytes": 171,
+     "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+    }
+   },
+   "aux_converged": true,
+   "pdf_equal": true,
+   "separate_from_capture_acceptance": true
+  }
+ },
+ "case_b": {
+  "source": {
+   "path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/sources/cases/ctan-memoir-trims/trims-example.tex",
+   "bytes": 586,
+   "sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+   "immutable": true,
+   "unmarked_copy_sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+   "marked_copy_sha256": "0880d5ba28b6e7aeb7cd6b9fe208400bd5a3497c6447263eb59e147c0ad0a4c3"
+  },
+  "pass1": {
+   "run": "case-b-pass1",
+   "log": {
+    "present": true,
+    "bytes": 17470,
+    "sha256": "203fb9baa5b6c586f16647e1706cacd97b34ecd71e65158f83a085dbd9d5679c"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 29876,
+    "sha256": "8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 245,
+    "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "pdf_pages": 4,
+   "aux_text": "\\relax \n\\providecommand*{\\memsetcounter}[2]{}\n\\providecommand \\babel@aux [2]{\\global \\let \\babel@toc \\@gobbletwo }\n\\@nameuse{bbl@beforestart}\n\\babel@aux{english}{}\n\\memsetcounter{lastsheet}{4}\n\\memsetcounter{lastpage}{4}\n\\gdef \\@abspage@last{4}\n"
+  },
+  "unmarked2": {
+   "run": {
+    "name": "case-b-unmarked2",
+    "role": "run",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-b/unmarked2",
+    "source": "trims-example.tex",
+    "capsule": null,
+    "exit": 0,
+    "fresh_subprocess_pid": 1617105,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 2.069,
+    "stdout_sha256": "bda87b67db0bc2e15a387d85240f6e859bdd5fb9092370e306cf98af0c16e519",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_text": "",
+    "stdout_tail": ": 7pt and 50pt\nSidefootvsep and sidefootheight: 10pt and 166.99997pt\n******************************************************\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/blindtext/blindtext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/xspace.sty)) (./trims-example.aux)\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 18--18\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 18--18\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 18--18\n\\OT1/cmr/m/n/8 the length of words should match\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 21--21\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 21--21\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 21--21\n\\OT1/cmr/m/n/8 the length of words should match\n[2]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 24--24\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 the length of words should match\n[3]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 27--27\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 the length of words should match\n[4] (./trims-example.aux) )\n(see the transcript file for additional information)\nOutput written on trims-example.pdf (4 pages, 29876 bytes).\nTranscript written on trims-example.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 2.07s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 17465,
+    "sha256": "5afb38499e6d72faaddfe8fe411dc7c8e6a0024869b3a9302d328270569faada"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 29876,
+    "sha256": "8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 245,
+    "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "pdf_pages": 4
+  },
+  "marked2": {
+   "run": {
+    "name": "case-b-marked2",
+    "role": "run",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-b/marked2",
+    "source": "trims-example.tex",
+    "capsule": null,
+    "exit": 0,
+    "fresh_subprocess_pid": 1617287,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 2.06,
+    "stdout_sha256": "7852a1b9f34807c760c96b0b688ef9152d08dac22559fb394dfd0ecbb001b91b",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_text": "",
+    "stdout_tail": " 10pt and 166.99997pt\n******************************************************\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/blindtext/blindtext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/xspace.sty)) (./trims-example.aux)\nDIAG-AFTER-BLIND1: shipouts=0 page=1 vmode=NO\n\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 18--21\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 18--21\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 18--21\n\\OT1/cmr/m/n/8 the length of words should match\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 24--24\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 the length of words should match\n[2]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 27--27\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 the length of words should match\n[3]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 30--30\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 30--30\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 30--30\n\\OT1/cmr/m/n/8 the length of words should match\n[4] (./trims-example.aux) )\n(see the transcript file for additional information)\nOutput written on trims-example.pdf (4 pages, 29876 bytes).\nTranscript written on trims-example.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 2.06s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 17512,
+    "sha256": "71582d2be45dfb5dda7e7de4e04c88d68e424e7ce482eaea5d63e61110ef72ee"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 29876,
+    "sha256": "8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 245,
+    "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "pdf_pages": 4
+  },
+  "native_comparison": {
+   "pdf_equal": true,
+   "aux_equal": true,
+   "logs_equal": false,
+   "marked_log_sha256": "71582d2be45dfb5dda7e7de4e04c88d68e424e7ce482eaea5d63e61110ef72ee",
+   "unmarked_log_sha256": "5afb38499e6d72faaddfe8fe411dc7c8e6a0024869b3a9302d328270569faada",
+   "marked_log_bytes": 17512,
+   "unmarked_log_bytes": 17465,
+   "log_diff_raw": "case-b-native-log-diff.txt",
+   "log_diff_changed_lines": 40,
+   "diagnostic_line": "DIAG-AFTER-BLIND1: shipouts=0 page=1 vmode=NO",
+   "shipouts_at_marker": 0,
+   "page_at_marker": 1,
+   "vmode_at_marker": "NO",
+   "first_shipped_page_from_log": 1,
+   "first_shipout_after_marker": true,
+   "marked_pdf_pages": 4,
+   "log_diff_label": "extra diagnostic line, shifted line numbers, and the overfull-paragraph line range; PDF/aux byte-equal"
+  },
+  "capture": {
+   "run": {
+    "name": "case-b-capture",
+    "role": "capture-aux-loaded",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-b/capture",
+    "source": "trims-example.tex",
+    "capsule": "/var/tmp/v8-package-memoir-2026-11-14/case-b/capture/loaded-aux.cap",
+    "exit": 20,
+    "fresh_subprocess_pid": 1617480,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 2.063,
+    "stdout_sha256": "b6acdfb638c769a4796b8c618b6cf7029d62d315b54bf9058de6381b34d6205b",
+    "stderr_sha256": "7c09624f0f1c7b5ccbd80ff7369f8f453f58f6cc4091eb4d8a0c4137e677b56a",
+    "stderr_text": "checkpoint-test: boundary rejected: unsupported checkpoint boundary: mode: mode 102 is not positive vertical; mode: nest has 1 saved levels; mode: current list mode 102 is not vertical; mode: current vertical contribution list is mid-append; page: the unshipped first paragraph page box is missing; page: page_total 589824 / content does not hold the first paragraph (topskip 589824)\n",
+    "stdout_tail": "abularx.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty)))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/verbatim.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/shortvrb.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/babel.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/txtbabel.def) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel/locale/en/babel-english.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/babel-english/english.ldf))\n\n******************************************************\nStock height and width: 421.10078pt by 298.75394pt\nTop and edge trims: 69.37454pt and 60.1246pt\nPage height and width: 273.71294pt by 179.25418pt\nText height and width: 199pt by 113pt\nSpine and edge margins: 28.45274pt and 36.99042pt\nUpper and lower margins: 28.45274pt and 46.2602pt\nHeadheight and headsep: 10pt and 8.45274pt\nFootskip: 10pt\nColumnsep and columnseprule: 10pt and 0pt\nMarginparsep and marginparwidth: 7pt and 22.99042pt\nSidecapsep and sidecapwidth: 7pt and 50pt\nSidebarhsep and sidebarwidth: 7pt and 50pt\nSidebarvsep and sidebartopsep: 10pt and 0pt\nSidebarheight: 166.99997pt\nSidefoothsep and sidefootwidth: 7pt and 50pt\nSidefootvsep and sidefootheight: 10pt and 166.99997pt\n******************************************************\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/blindtext/blindtext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/xspace.sty)) (./trims-example.aux"
+   },
+   "exit": 20,
+   "capsule_written": false,
+   "pdf": {
+    "present": false
+   },
+   "log": {
+    "present": true,
+    "bytes": 8192,
+    "sha256": "18b1e2895eaecb33b47540a0a310be9b80b9a85edee1e109b7f53232d4c7afb9"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "pdf_pages": null,
+   "native_marked_pdf_pages": 4,
+   "marker_after_first_blindtext_before_first_newpage": true,
+   "source_not_shortened_boundary_not_moved": true,
+   "pdf_runtime_first_page_already_shipped": false,
+   "shipouts_at_marker": 0,
+   "vmode_at_marker": "NO",
+   "refusal_mechanism": "horizontal-mode mid-paragraph at the permitted marker: blindtext returns without ending the paragraph, so no positive-vertical returned-main boundary exists there; first shipout is later at the first explicit newpage",
+   "honest_refusal": true,
+   "refusal_expected": true
+  },
+  "first_shipout": {
+   "page": 1,
+   "input_frame": "main trims-example.tex frame; first shipout is triggered by the first explicit newpage after the marker",
+   "mode": "horizontal at the marker (vmode=NO, producer mode 102); the first shipout itself is the page builder in vertical mode",
+   "runtime": "retained exact-source helper process, ordinary untracked run",
+   "shipouts_at_marker": 0,
+   "page_at_marker": 1,
+   "evidence": "DIAG line reports shipouts=0/vmode=NO at the marker; the first log `[1` shipout marker and the overfull paragraph occur after the DIAG line, at the first newpage",
+   "premise_note": "the brief anticipated a possible page shipped during blindtext; this run did not ship before returning. The marker still has no eligible vertical boundary because the first paragraph is still open."
+  }
+ },
+ "checks": [
+  "case A capture: pre-first-shipout natural boundary accepted",
+  "case A edit1: fresh resume equals clean edited pass2",
+  "case A optional ordinary pass3 converged",
+  "case A edit2: fresh resume equals clean edited pass2",
+  "case B ordinary native pass1 works",
+  "case-b-capture: exit 20",
+  "case B capture honestly refused: no pre-first-shipout boundary"
+ ],
+ "limits": [
+  "comparison is against native clean edited pass 2, not a new pdfTeX parity certification",
+  "no full suite, 108 corpus, reference, timing, performance or format build was run",
+  "caller prefix reset is outside the engine and is not a filesystem transaction guarantee",
+  "retained helper binary was not rebuilt; provenance is supplied exact-source build"
+ ],
+ "outputs": {
+  "case_a_resume_edit1": {
+   "run": "case-a-resume-edit1",
+   "log": {
+    "present": true,
+    "bytes": 8071,
+    "sha256": "bc275042a4ef3525dbcdd89da514d56d0ad887bfc45dbde823514012b3f63ad1"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 73161,
+    "sha256": "e36a1525c823be8e61736fb3cdd1c557ab1441bbf2f04bd329809b573b9df562"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "case_a_resume_edit2": {
+   "run": "case-a-resume-edit2",
+   "log": {
+    "present": true,
+    "bytes": 8054,
+    "sha256": "177abbfebb9622c6e225081355cc2799dbcc0ac54151bd1e9659ca728305c4e6"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 64045,
+    "sha256": "859b0052ef36456da3a2c53e071b2b89b4d244834e6ff9de219220c85c78db28"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "case_b_marked_native": {
+   "run": {
+    "name": "case-b-marked2",
+    "role": "run",
+    "cwd": "/var/tmp/v8-package-memoir-2026-11-14/case-b/marked2",
+    "source": "trims-example.tex",
+    "capsule": null,
+    "exit": 0,
+    "fresh_subprocess_pid": 1617287,
+    "fresh_subprocess": true,
+    "elapsed_seconds_operational_only": 2.06,
+    "stdout_sha256": "7852a1b9f34807c760c96b0b688ef9152d08dac22559fb394dfd0ecbb001b91b",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_text": "",
+    "stdout_tail": " 10pt and 166.99997pt\n******************************************************\n\n(/home/philip/.TinyTeX/texmf-dist/tex/latex/blindtext/blindtext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/xspace.sty)) (./trims-example.aux)\nDIAG-AFTER-BLIND1: shipouts=0 page=1 vmode=NO\n\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 18--21\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 18--21\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 18--21\n\\OT1/cmr/m/n/8 the length of words should match\n[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 24--24\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 24--24\n\\OT1/cmr/m/n/8 the length of words should match\n[2]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 27--27\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 27--27\n\\OT1/cmr/m/n/8 the length of words should match\n[3]\nOverfull \\hbox (4.1168pt too wide) in paragraph at lines 30--30\n[]\\OT1/cmr/m/n/8 Hello, here is some text with-\n\nOverfull \\hbox (3.65631pt too wide) in paragraph at lines 30--30\n\\OT1/cmr/m/n/8 out a mean-ing. This text should\n\nOverfull \\hbox (6.81145pt too wide) in paragraph at lines 30--30\n\\OT1/cmr/m/n/8 the length of words should match\n[4] (./trims-example.aux) )\n(see the transcript file for additional information)\nOutput written on trims-example.pdf (4 pages, 29876 bytes).\nTranscript written on trims-example.log.ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 271 filtered out; finished in 2.06s\n\n"
+   },
+   "log": {
+    "present": true,
+    "bytes": 17512,
+    "sha256": "71582d2be45dfb5dda7e7de4e04c88d68e424e7ce482eaea5d63e61110ef72ee"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 29876,
+    "sha256": "8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 245,
+    "sha256": "80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28"
+   },
+   "pdf_pages": 4
+  }
+ },
+ "finished_utc": "2026-11-14T17:49:47Z"
+}
