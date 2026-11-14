@@ -61,7 +61,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T02:16:32Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T02:43:31Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -1024,7 +1024,7 @@ serde-skipped; format startup timing NOT editinglatency. No speedup claim yet.
 No active baselineengineer/review; upcoming implementation must keep all
 sourceidentity/lateattrs/map timing/objectallocation/font6deferral intact.
 
-Active paid implementation (2026-11-14T02:18Z Saturday allowed):
+COMPLETED paid implementation (2026-11-14T02:18–02:42Z Saturday allowed):
 node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A4ab6621d-313e-4250-b58e-de9687d043c5
 Measure and remove redundant PDF-font hotpath work. Basec673362; first
 non-timed counters verify per-glyph FontInfo clones/cachehitcost long+14493.
@@ -1040,3 +1040,39 @@ rawmediansMAD/controls/keyreplication. No speculativegain/nofull108 rerun.
 reviews/subagents. No parallelbuilds/agents duringtiming. Nextpauseverified
 enabled/bound/Monday00:55 BEFORElaunch02:17:44, hardstopinbrief; taskcomplete
 wakes/no polling. Baseline targets/raw and genuine33a527format unchanged.
+
+## Font hotpath candidate complete; focused HIGH review ACTIVE
+
+Engineer completion initially delivered only final maintenance acknowledgment;
+manager read finished thread and recovered substantive handoff at position216.
+Do NOT restart engineer or repeat completed work. Candidate34e450f1b3b1fec2be7e69bb3e41e0bf6210a8a7
+(code/tested52144a26e7d84d170d338690c2e8e4a5479b9669) clean on
+t3/perf-font-for-hotpath-2026-11-14, docs-only latercommits4f13cbb/34e450f.
+Engineer had pushed LOCAL-ORIGIN ONLY despite report wording. Manager pushed
+exactfeature to GitHub origin and verified matchingremoteSHA. NOTmergedtrial.
+Source2files pdf/mod.rs+shipout.rs: existing(canonical,object) lookup, borrowed
+percallface lookup/warnings, ownedFontInfo clone onlycoldresourcecreation.
+No newcache/CharInfoStore sharing/schema, glyphmark/baseUSED flags preserved.
+Counters long135498calls/135496hits/2misses,270996deepclones/2.71Mallocs;
+1449337158calls/37136resourcehits. Countersnon-timed/temporarynotcommitted.
+Pairedrelease long215.175→178.301ms(MAD.429/.360),paired.829 replica.827;
+02010paired.947;14493paired.989(noisyreplica.976). ifxnonPDFcontrol2.5–4.2%
+SLOWER withunchangedpath, unexplained layout/frequency drift; do NOT dismiss
+asnoise or claim blanketno-regression. Reviewer tasked toassess qualification.
+Fullsuite554/0/25, loge0138e35..., all5PDFs byte-identicalbaseline/current
+candidates; oraclestrictstreams/raster/font/CMap/auxstatus inclALL55longpages.
+Releasecandidate7f6cae264539df31bd216caf5f1e1e7605267baf71866805fd44595a8792aad8
+4108376B in perf-fontfor-candidate-2026-11-14-target/release/lrs-vm.
+ParentverifiedALL1905rawhashes rawmanifestf40633d2d59cb6525a087ff8d688fc05e11042b121e012ece0ce2f91b270f5fe.
+Raw /home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/; report infeature
+docs/trial/performance-font-for-2026-11-14/REPORT.md. Finaltimedsample02:34:47
+precedesmaintenance02:37–02:41; untimedsuitefinished02:39exit0/noENOSPC.
+
+One NEW focused SolHIGH review, firstsource review of thisdelta,25–35min/cap40:
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A66dd1f4c-4924-4bd2-9f4a-7f7244b28410
+Exact34e450f vsc673362; independent validcold/hot/alias/map/expandedattrs/
+VF/form/reset/object-order controls, directindexvspreviousfontfallback;
+inspectsuppliedsuite/papers, no broadrepeat. Benchmarkintegrity/ifxtradeoff
+assessed; readonlynoedits/reviewagents/push. No activeDeepSeekengineer.
+HARDSTOPMonday00:55 inbrief, completionwakes/no polling. AwaitactualGO
+beforemerge; no newexceptions or full108claim.
