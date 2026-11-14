@@ -1,0 +1,15 @@
+V7 loaded-LaTeX suffix-edit measurement — fresh git-archive verification
+
+Source commit: 1a54bd76ae8e758b2cc2e08210a01b2c02bfecf6
+Tree:          687737c6d12845b0f5fa42c7b275dbf5a29b78bd
+Actual UTC:    2026-11-14T13:45:13Z
+
+Commands:
+  rm -rf /var/tmp/v7-suffix-archive
+  mkdir -p /var/tmp/v7-suffix-archive
+  git archive HEAD | tar -x -C /var/tmp/v7-suffix-archive
+  cd /var/tmp/v7-suffix-archive/docs/trial/performance-v7-suffix-edit-2026-11-14
+  sha256sum -c MANIFEST.sha256
+
+Result: exit 0, 45/45 entries OK.
+This file is intentionally excluded from the self-excluding MANIFEST.sha256.
