@@ -15,6 +15,7 @@ It names \texttt{graphicx} without loading an image, and prints \ref{sec:first} 
 \makeatletter\typeout{REF-BEFORE: \@ifundefined{r@sec:first}{MISSING}{FOUND}}\makeatother
 \typeout{PREFIX-MARKER-ONCE}
 \everyjob{\typeout{REPLAYED-EVERYJOB}}
+
 Second paragraph has more text and $\sum_{k=1}^{n} k = \frac{n(n+1)}{2}$ plus a word.
 \typeout{AFTER-CHECKPOINT: \savedmacro/\the\savedcount/\thepage}
 \end{document}

@@ -45,14 +45,27 @@ first paragraph, `\savedmacro`/`\savedcount=42`, `REF-BEFORE`,
 capture marker.  It is a generated package fixture, **not** a corpus document
 and **not** broad package coverage.
 
-- `fixtures/case-a-package.tex`, 807 B, SHA-256
-  `fa06f5c7214ca1ec93cb049d0fd062c285781efa3ee85362512dd7ac0beb034c`
-- marker-neutral copy `fixtures/case-a-package-unmarked.tex`, 777 B, SHA-256
-  `ddbfe8a70bb96326ffb1794be28453e3a6ebec6da4ec94990ae3f01c8e954746`
-- edit 1 (insert/change) `fixtures/case-a-edit1.tex`, 874 B, SHA-256
-  `4c890c7ec80daa514b52fc3b511703da5c311f59d2dd9b233b13b5d8e5bb2eca`
-- edit 2 (net delete/alternate) `fixtures/case-a-edit2.tex`, 798 B, SHA-256
-  `6d8966df39485055434e587bfdb6fb1c48325796d2965b738c1169c1f1bd4c8e`
+- `fixtures/case-a-package.tex`, 808 B, SHA-256
+  `e8151516d78f2b08e8187012d39066fc8a4025dd92982314be2ce2df876632be`
+- marker-neutral copy `fixtures/case-a-package-unmarked.tex`, 778 B, SHA-256
+  `6791527692a9cf1fe7b48685d5dc8d2abb004fd12248fc25de929a4bfd33c191`
+- edit 1 (insert/change) `fixtures/case-a-edit1.tex`, 875 B, SHA-256
+  `46f39a041815554b63985e9b5b34745b983f16c0bcb0727fa1fa87d282b43605`
+- edit 2 (net delete/alternate) `fixtures/case-a-edit2.tex`, 799 B, SHA-256
+  `4be9029dc94175e38ed8d60949d9919d80c7b73495f772aa3827c21cd38ea44a`
+
+**Fixture correction before any acceptance outcome.**  The first generated
+drafts had no blank line between the first paragraph's typeout block and the
+marker.  The first capture attempt therefore reached the marker inside the
+first paragraph and the producer correctly refused with exit 20:
+`mode 102 is not positive vertical; nest has 1 saved levels; current list
+mode 102 is not vertical; current vertical contribution list is mid-append`.
+That refusal is preserved under `raw/precorrection-*`.  It was a
+fixture-authoring error against the predeclared "returned main / positive
+vertical" boundary, not a legitimate profile refusal and not a reason to
+widen any guard.  Only a blank line was added so the paragraph actually ends
+before the marker; no engine or guard changed.  The corrected fixture hashes
+above are the predeclared inputs for the acceptance run.
 
 **Predeclared acceptance checks** (all must pass for a positive):
 

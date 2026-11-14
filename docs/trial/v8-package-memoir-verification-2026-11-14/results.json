@@ -1,0 +1,123 @@
+{
+ "schema_version": 1,
+ "started_utc": "2026-11-14T17:44:28Z",
+ "driver": "/home/philip/.t3/worktrees/latex-rs/t3-cab8258b-d5dd582d6be85bc5/docs/trial/v8-package-memoir-verification-2026-11-14/driver.py",
+ "repo_head_at_start": "93f9cef8a591de823b46d916394b10bb5670a821",
+ "identities": {
+  "helper_path": "/var/tmp/v8-receipt-manager-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+  "helper_bytes": 82780008,
+  "helper_sha256": "e7a8b047d0c008cba4b15cfa5bce2614580d305ebe04549d2458bc898c60e393",
+  "format_path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_bytes": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "memoir_source_path": "/home/philip/.cache/latex-rs-build-tmp/corpus-class-breadth-2026-11-13/sources/cases/ctan-memoir-trims/trims-example.tex",
+  "memoir_source_bytes": 586,
+  "memoir_source_sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df",
+  "fixture:case-a-package.tex": {
+   "bytes": 807,
+   "sha256": "fa06f5c7214ca1ec93cb049d0fd062c285781efa3ee85362512dd7ac0beb034c"
+  },
+  "fixture:case-a-package-unmarked.tex": {
+   "bytes": 777,
+   "sha256": "ddbfe8a70bb96326ffb1794be28453e3a6ebec6da4ec94990ae3f01c8e954746"
+  },
+  "fixture:case-a-edit1.tex": {
+   "bytes": 874,
+   "sha256": "4c890c7ec80daa514b52fc3b511703da5c311f59d2dd9b233b13b5d8e5bb2eca"
+  },
+  "fixture:case-a-edit2.tex": {
+   "bytes": 798,
+   "sha256": "6d8966df39485055434e587bfdb6fb1c48325796d2965b738c1169c1f1bd4c8e"
+  },
+  "fixture:case-b-trims-unmarked.tex": {
+   "bytes": 586,
+   "sha256": "c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df"
+  },
+  "fixture:case-b-trims-marked.tex": {
+   "bytes": 738,
+   "sha256": "0880d5ba28b6e7aeb7cd6b9fe208400bd5a3497c6447263eb59e147c0ad0a4c3"
+  }
+ },
+ "case_a": {
+  "source_path": "/var/tmp/v8-package-memoir-2026-11-14/case-a/src/article.tex",
+  "source_lines_original": [
+   "\\documentclass{article}",
+   "\\usepackage[margin=1in]{geometry}",
+   "\\usepackage{amsmath}",
+   "\\usepackage{graphicx}",
+   "\\begin{document}",
+   "\\def\\savedmacro{PREFIX-MACRO}",
+   "\\newcount\\savedcount",
+   "\\savedcount=42",
+   "\\section{Opening}\\label{sec:first}",
+   "First paragraph has actual text, inline math $a^2+b^2=c^2$, and display math:",
+   "\\[",
+   "  \\int_0^1 x^2\\,dx = \\frac{1}{3}.",
+   "\\]",
+   "It names \\texttt{graphicx} without loading an image, and prints \\ref{sec:first} resolved from the pass-1 auxiliary.",
+   "\\makeatletter\\typeout{REF-BEFORE: \\@ifundefined{r@sec:first}{MISSING}{FOUND}}\\makeatother",
+   "\\typeout{PREFIX-MARKER-ONCE}",
+   "\\everyjob{\\typeout{REPLAYED-EVERYJOB}}",
+   "\\catcode`\\|=13 \\let|=\\relax",
+   "|",
+   "Second paragraph has more text and $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$ plus a word.",
+   "\\typeout{AFTER-CHECKPOINT: \\savedmacro/\\the\\savedcount/\\thepage}",
+   "\\end{document}"
+  ],
+  "pass1": {
+   "run": "case-a-pass1",
+   "log": {
+    "present": true,
+    "bytes": 8169,
+    "sha256": "bc46a9f7ab7c3c8f8d90f443cadd5d089f5bd061659ef1b3e84fb9452df5d443"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 82013,
+    "sha256": "a0234bc7f5ee71300c886bc342b8dace7f033de1369bed85185d1b3d95727eb2"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  },
+  "pass1_aux": {
+   "bytes": 171,
+   "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f",
+   "mtime_ns": 1794678269455288934,
+   "contains_newlabel_sec_first": true,
+   "text": "\\relax \n\\@writefile{toc}{\\contentsline {section}{\\numberline {1}Opening}{1}{}\\protected@file@percent }\n\\newlabel{sec:first}{{1}{1}{}{section.1}{}}\n\\gdef \\@abspage@last{1}\n"
+  },
+  "pass2_original": {
+   "run": "case-a-pass2-original",
+   "log": {
+    "present": true,
+    "bytes": 8050,
+    "sha256": "e53b4f0c7290402b8696e81cea1adf36015b8dbccac2f14ff3cff1000893f46e"
+   },
+   "pdf": {
+    "present": true,
+    "bytes": 72356,
+    "sha256": "cec8948d756039041a74cbe8f14ab36c7b3b89d1f6be603f8d8fa82b20f121b7"
+   },
+   "aux": {
+    "present": true,
+    "bytes": 171,
+    "sha256": "c6f2955d6673241480a18905ae4cb8cb11b9a6f323c105651bca934c9022295f"
+   }
+  }
+ },
+ "case_b": {},
+ "checks": [
+  "case-a-capture: exit 20"
+ ],
+ "limits": [
+  "comparison is against native clean edited pass 2, not a new pdfTeX parity certification",
+  "no full suite, 108 corpus, reference, timing, performance or format build was run",
+  "caller prefix reset is outside the engine and is not a filesystem transaction guarantee",
+  "retained helper binary was not rebuilt; provenance is supplied exact-source build"
+ ],
+ "failure": "AssertionError: case A capture refused: exit 20: checkpoint-test: boundary rejected: unsupported checkpoint boundary: mode: mode 102 is not positive vertical; mode: nest has 1 saved levels; mode: current list mode 102 is not vertical; mode: current vertical contribution list is mid-append\n",
+ "finished_utc": "2026-11-14T17:44:31Z"
+}
