@@ -1,0 +1,24 @@
+\documentclass{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\begin{document}
+\def\savedmacro{PREFIX-MACRO}
+\newcount\savedcount
+\savedcount=42
+\section{Opening}\label{sec:first}
+First paragraph has actual text, inline math $a^2+b^2=c^2$, and display math:
+\[
+  \int_0^1 x^2\,dx = \frac{1}{3}.
+\]
+It names \texttt{graphicx} without loading an image, and prints \ref{sec:first} resolved from the pass-1 auxiliary.
+\makeatletter\typeout{REF-BEFORE: \@ifundefined{r@sec:first}{MISSING}{FOUND}}\makeatother
+\typeout{PREFIX-MARKER-ONCE}
+\everyjob{\typeout{REPLAYED-EVERYJOB}}
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph has more text and $\sum_{k=1}^{n} k = \frac{n(n+1)}{2}$ plus a word; it also adds a real reference to \ref{sec:first} resolved from the pass-1 auxiliary.
+\label{sec:second}
+\typeout{AFTER-CHECKPOINT: \savedmacro/\the\savedcount/\thepage}
+\end{document}

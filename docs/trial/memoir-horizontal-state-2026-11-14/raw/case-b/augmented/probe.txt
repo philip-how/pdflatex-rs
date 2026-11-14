@@ -1,0 +1,11 @@
+augmented=true
+fired=true
+bytes=10114107
+boundary=mode=102 nest=1 cur_list_mode=102 cur_head=true cur_tail=true cur_head_id=Some(NodeId(2)) cur_tail_id=Some(NodeId(669)) prev_graf=8585216 prev_depth=-65536000 space_factor=3000 clang=0 delim=None mode_line=18 incompleat_noad=None math_target=None nest0_mode=Some(1) nest0_head=None nest0_tail=None nest0_prev_graf=Some(0) nest0_prev_depth=Some(0) nest0_space_factor=Some(1000) page_contents=0 page_head=true page_tail=Some(NodeId(5)) page_total=589824 total_pages=0 output_active=false input_levels=2 frames=["Terminal:idx0:1-62[0]@0", "File(0):idx1:63-64[0]@20"] input_line=20 input_token_len=0 backed_up=false files=31 in_open=1 cond=0 save=0 group=1 param=0 pstack=0 nodes=669 fonts=43 page_ins=0 marks=0 hold=(None, None) insert_stack=0 box_specs=0
+skipped_live=cur_clang=0 cur_delim=None nest0_clang=0 nest0_delim=None
+skipped_restored=cur_clang=0 cur_delim=None nest0_clang=0 nest0_delim=None
+scalar_diffs=[]
+input_backed_up=false
+pdf_whatsits=0
+host=open_out=[1] paths=["trims-example.aux"] created_new=[false] created_out_files=1 open_in=0 log_file=true translate=None xord_identity=true xprn_identity=false
+runtime=pdf_doc=false pdf_objects_empty=true pdf_images=0 pdf_image_bytes=0 pdf_font_cache_pristine=true font_codes_empty=true font_attrs_empty=true font_expand_empty=true vf_empty=true color_pristine=true graphics_pristine=true marks_pristine=true meta_pristine=true regex_pristine=true pdf_pending_objects=0 pdf_form_active=0 doing_leaders=false loaded_reads=0 output_opens=0 event_seq=0 raw_observations=0
