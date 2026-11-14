@@ -277,6 +277,25 @@ impl Default for ObjectStore {
 }
 
 impl ObjectStore {
+    /// True only when no PDF object has been allocated, written, buffered
+    /// into an object stream, or named.  The initial checkpoint profile
+    /// rejects any runtime output state; the persistent typed table alone is
+    /// not a PDF transaction.
+    pub(crate) fn runtime_is_empty(&self) -> bool {
+        self.slots.is_empty()
+            && self.user_count == 0
+            && self.last_obj == 0
+            && self.xform_count == 0
+            && self.last_xform == 0
+            && self.dest_names.is_empty()
+            && self.object_stream_level == 0
+            && !self.object_streams_enabled
+            && self.stream_compress_level == 0
+            && self.active_stream.is_none()
+            && self.completed_streams.is_empty()
+            && self.write_log.is_empty()
+    }
+
     pub fn new() -> ObjectStore {
         ObjectStore {
             slots: Vec::new(),

@@ -22,7 +22,24 @@ impl Vm {
         if !every_job.is_empty() {
             self.begin_token_list(every_job, EVERY_JOB_TEXT);
         }
+        self.main_control_loop();
+    }
+
+    /// Continue an already-started job from a validated checkpoint.  The
+    /// `\everyjob` token list was inserted by the original `main_control`
+    /// call and may already be half-consumed; injecting it again would replay
+    /// tokens.  Only the crate-private checkpoint resume path calls this.
+    pub(crate) fn main_control_resume(&mut self) {
+        self.main_control_loop();
+    }
+
+    fn main_control_loop(&mut self) {
         loop {
+            // Test-only hook: selects a generic validated boundary for the
+            // experimental checkpoint profile.  Compiled out of production
+            // builds; the profile checks below are the validity condition.
+            #[cfg(test)]
+            crate::checkpoint::test_hook::step(self);
             if self.reswitch {
                 self.reswitch = false;
             } else {

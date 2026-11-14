@@ -9,6 +9,7 @@
 pub mod align;
 pub mod arith;
 pub mod assign;
+mod checkpoint;
 pub mod cmd;
 pub mod cond;
 pub mod dispatch;

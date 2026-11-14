@@ -61,6 +61,15 @@ pub struct GraphicsState {
 }
 
 impl GraphicsState {
+    /// True only for the C-global initial shape.  `\pdfsave`/`\pdfsetmatrix`
+    /// before a checkpoint would otherwise be silently lost.
+    pub(crate) fn is_pristine(&self) -> bool {
+        self.pos_stack.is_empty()
+            && self.matrix_stack.is_empty()
+            && !self.page_mode
+            && self.page_height == 0
+            && self.last_rect.is_none()
+    }
     /// `pdfshipoutbegin(true)`: an empty position stack and page mode.
     /// The matrix stack is deliberately *not* cleared; the C source only
     /// rewinds it on `\pdfrestore`.

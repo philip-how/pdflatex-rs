@@ -434,6 +434,7 @@ dependencies = [
  "lrs-kpse",
  "md-5",
  "serde",
+ "sha2",
 ]
 
 [[package]]
