@@ -359,6 +359,50 @@ pub struct State {
     pub split_bot_mark: Option<TokenList>,
 }
 
+/// Runtime-only receipt of a pdfTeX file utility that exposed raw bytes or
+/// metadata already read from disk (`\pdfmdfivesum file`, `\pdffiledump`,
+/// `\pdffilesize`, `\pdffilemoddate`).  The loaded checkpoint profile cannot
+/// reconstruct these results from normalized input lines, so it re-observes
+/// the same request at capture and refuses if the current path/bytes/metadata
+/// no longer produce the exact result retained in State.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RawFileObservation {
+    /// Primitive name in the diagnostic.
+    pub utility: &'static str,
+    /// Requested file name after the primitive's normal expansion.
+    pub request: String,
+    /// Exact path resolved by the utility, or `None` for a missing file.
+    pub path: Option<std::path::PathBuf>,
+    /// `\pdffiledump` offset (zero for the other utilities).
+    pub offset: usize,
+    /// `\pdffiledump` length (zero for the other utilities).
+    pub length: usize,
+    /// Length and digest of the exact bytes the utility returned.
+    pub result_len: usize,
+    pub result_sha256: [u8; 32],
+}
+
+impl RawFileObservation {
+    pub(crate) fn new(
+        utility: &'static str,
+        request: &str,
+        path: Option<std::path::PathBuf>,
+        offset: usize,
+        length: usize,
+        result: &[u8],
+    ) -> Self {
+        Self {
+            utility,
+            request: request.to_string(),
+            path,
+            offset,
+            length,
+            result_len: result.len(),
+            result_sha256: crate::checkpoint::sha256(result),
+        }
+    }
+}
+
 /// The interpreter: serializable `State` plus the host services that must
 /// never go into a format snapshot.
 pub struct Vm {
@@ -366,6 +410,10 @@ pub struct Vm {
     /// Command handlers, rebuilt from the owner modules after a format load.
     pub handlers: crate::registry::Handlers,
     pub host: Host,
+    /// Provenance of the format actually read by the successful
+    /// `load_format` call in this process.  The checkpoint profile binds its
+    /// capsule to this identity instead of trusting a caller-supplied name.
+    pub(crate) loaded_format: Option<crate::checkpoint::LoadedFormatIdentity>,
     /// `-ini`: \dump is enabled (§1300).
     pub ini: bool,
     /// web2c's process-wide `shellenabledp`/`restrictedshell` policy.  Like
@@ -488,6 +536,16 @@ pub struct Vm {
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
+    /// Bounded list of pre-capture raw-file utility observations in this
+    /// runtime.  This is deliberately outside serializable `State`: it records
+    /// what the process actually observed, and a format load starts with an
+    /// empty ledger.  The loaded checkpoint profile re-observes each request at
+    /// capture instead of pretending that normalized line equality also binds
+    /// the raw bytes/metadata an earlier utility returned.
+    pub(crate) raw_file_observations: Vec<RawFileObservation>,
+    /// Set if a document exceeded the bounded observation ledger.  Capture
+    /// then refuses rather than dropping a receipt it cannot revalidate.
+    pub(crate) raw_file_observation_overflow: bool,
 }
 
 impl std::ops::Deref for Vm {
@@ -664,6 +722,7 @@ impl Vm {
             state,
             handlers: crate::registry::Handlers::new(),
             host,
+            loaded_format: None,
             ini: false,
             shell_escape: crate::shellescape::ShellEscapePolicy::default(),
             expr_had_error: false,
@@ -703,6 +762,8 @@ impl Vm {
             pdf_shipping_page: false,
             pdf_cur_page_height: 0,
             pdf_aborted: false,
+            raw_file_observations: Vec::new(),
+            raw_file_observation_overflow: false,
         };
         if let Some(n) = vm.host.max_print_line {
             vm.max_print_line = n;
@@ -725,6 +786,21 @@ impl Vm {
         policy: crate::shellescape::ShellEscapePolicy,
     ) {
         self.shell_escape = policy;
+    }
+
+    /// Record one raw-file utility observation.  Identical repeated requests
+    /// are deduplicated; the ledger is bounded so an ordinary TeX loop cannot
+    /// make checkpoint bookkeeping unbounded.  Overflow is itself a refusal
+    /// condition at capture.
+    pub(crate) fn note_raw_file_observation(&mut self, observation: RawFileObservation) {
+        if self.raw_file_observations.contains(&observation) {
+            return;
+        }
+        if self.raw_file_observations.len() < 1024 {
+            self.raw_file_observations.push(observation);
+        } else {
+            self.raw_file_observation_overflow = true;
+        }
     }
 
     // ---------------------------------------------------------------

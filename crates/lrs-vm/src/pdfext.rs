@@ -10,6 +10,7 @@ use crate::ids::*;
 use crate::nodes::{MarginSide, Node};
 use crate::registry::Registry;
 use crate::token::*;
+use crate::RawFileObservation;
 
 // `last_item` codes (`pdftex.web` §51).
 pub const PDFTEX_VERSION_CODE: i32 = 6;
@@ -394,18 +395,36 @@ impl Vm {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
-                match pdfutil::find_input(&name) {
-                    Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, &path).into_bytes(),
+                let path = pdfutil::find_input(&name);
+                let result = match &path {
+                    Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, path).into_bytes(),
                     None => Vec::new(),
-                }
+                };
+                self.note_raw_file_observation(RawFileObservation::new(
+                    "pdffilemoddate",
+                    &name,
+                    path,
+                    0,
+                    0,
+                    &result,
+                ));
+                result
             }
             PDF_FILE_SIZE_CODE => {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
-                pdfutil::file_size(&name)
-                    .map(|n| n.to_string().into_bytes())
-                    .unwrap_or_default()
+                let (path, size) = pdfutil::file_size_observed(&name);
+                let result = size.map(|n| n.to_string().into_bytes()).unwrap_or_default();
+                self.note_raw_file_observation(RawFileObservation::new(
+                    "pdffilesize",
+                    &name,
+                    path,
+                    0,
+                    0,
+                    &result,
+                ));
+                result
             }
             PDF_MD5_SUM_CODE => {
                 let file = self.scan_keyword("file");
@@ -413,7 +432,17 @@ impl Vm {
                 let s = self.tokens_to_string(&list);
                 if file {
                     let name = String::from_utf8_lossy(&s).into_owned();
-                    pdfutil::md5_file(&name).unwrap_or_default()
+                    let (path, digest) = pdfutil::md5_file_observed(&name);
+                    let result = digest.unwrap_or_default();
+                    self.note_raw_file_observation(RawFileObservation::new(
+                        "pdfmdfivesum file",
+                        &name,
+                        path,
+                        0,
+                        0,
+                        &result,
+                    ));
+                    result
                 } else {
                     pdfutil::md5_hex(&s)
                 }
@@ -452,7 +481,23 @@ impl Vm {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
-                pdfutil::file_dump(&name, offset, length).unwrap_or_default()
+                if length == 0 {
+                    // pdfTeX returns an empty result without resolving or
+                    // reading a file, so there is no raw observation to bind.
+                    Vec::new()
+                } else {
+                    let (path, dump) = pdfutil::file_dump_observed(&name, offset, length);
+                    let result = dump.unwrap_or_default();
+                    self.note_raw_file_observation(RawFileObservation::new(
+                        "pdffiledump",
+                        &name,
+                        path,
+                        offset,
+                        length,
+                        &result,
+                    ));
+                    result
+                }
             }
             PDF_MATCH_CODE => {
                 // `pdftex.web:11234-11268`: options are scanned before the

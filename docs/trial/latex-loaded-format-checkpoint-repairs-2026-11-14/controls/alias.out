@@ -1,0 +1,8 @@
+capture 0
+checkpoint-test: captured 8107411 bytes at mode=1 input_levels=2 files=4 active_file=0 file_next=12 input_index=1 start=93 loc=94 limit=94 token_len=0 backed_up=false input_line=12 input_first=95 buffer_sha256=0f3f1f40fa35975b0e8c6270c9460b8eb95a5b66da2ebf0b63f405113e51bc53 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+
+resume 40
+RESUME-LOADED-REJECT: AuxMismatch { detail: "captured auxiliary opened spelling \"link/article.aux\" resolves to /var/tmp/latex-loaded-repairs-evidence-2026-11-14/review-controls/aux-alias/unrelated/article.aux, not the validated /var/tmp/latex-loaded-repairs-evidence-2026-11-14/review-controls/aux-alias/job/article.aux" }
+
+unrelated b'UNRELATED-EXISTING\n'
+captured b'\\relax \n'

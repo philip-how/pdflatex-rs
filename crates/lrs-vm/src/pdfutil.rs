@@ -237,6 +237,17 @@ pub fn file_size(name: &str) -> Option<u64> {
     Host::file_metadata(&path).map(|(len, _)| len)
 }
 
+/// Same lookup/read as [`file_size`], also returning the exact resolved path
+/// so the loaded checkpoint profile can revalidate the observation.
+pub(crate) fn file_size_observed(name: &str) -> (Option<PathBuf>, Option<u64>) {
+    let path = find_input(name);
+    let size = path
+        .as_ref()
+        .and_then(|path| Host::file_metadata(path))
+        .map(|(len, _)| len);
+    (path, size)
+}
+
 pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
     if length == 0 {
         return Some(Vec::new());
@@ -248,10 +259,38 @@ pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
     Some(escape_hex(&data[start..end]))
 }
 
+/// Same as [`file_dump`] for a nonempty range, also returning the resolved
+/// path for checkpoint observation revalidation.
+pub(crate) fn file_dump_observed(
+    name: &str,
+    offset: usize,
+    length: usize,
+) -> (Option<PathBuf>, Option<Vec<u8>>) {
+    let path = find_input(name);
+    let dump = path.as_ref().and_then(|path| {
+        let data = Host::read_file(path)?;
+        let start = offset.min(data.len());
+        let end = start.saturating_add(length).min(data.len());
+        Some(escape_hex(&data[start..end]))
+    });
+    (path, dump)
+}
+
 pub fn md5_file(name: &str) -> Option<Vec<u8>> {
     let path = find_input(name)?;
     let data = Host::read_file(&path)?;
     Some(md5_hex(&data))
+}
+
+/// Same as [`md5_file`], also returning the resolved path for checkpoint
+/// observation revalidation.
+pub(crate) fn md5_file_observed(name: &str) -> (Option<PathBuf>, Option<Vec<u8>>) {
+    let path = find_input(name);
+    let digest = path
+        .as_ref()
+        .and_then(|path| Host::read_file(path))
+        .map(|data| md5_hex(&data));
+    (path, digest)
 }
 
 #[cfg(test)]

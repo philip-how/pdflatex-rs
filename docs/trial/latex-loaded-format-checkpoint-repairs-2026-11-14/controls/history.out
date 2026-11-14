@@ -1,0 +1,2 @@
+capture 20 checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 3 "/var/tmp/latex-loaded-repairs-evidence-2026-11-14/review-controls/history-change/job/reviewpkg.sty" no longer translates to the lines actually read
+

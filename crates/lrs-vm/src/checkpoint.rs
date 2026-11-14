@@ -59,6 +59,25 @@ pub(crate) const ENGINE_IDENTITY: &str = concat!(
 
 const FORMAT_IDENT_INITEX: &str = " (INITEX)";
 
+/// Provenance of the format bytes actually read by the successful
+/// [`Vm::load_format`](crate::Vm::load_format) call.  It is runtime-only (a
+/// `.lfmt` does not contain its own path or hash) and is bound into a loaded
+/// format checkpoint capsule instead of trusting the caller's name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct LoadedFormatIdentity {
+    /// Canonical path of the format file that was read.
+    pub path: String,
+    /// Total bytes of the framed `.lfmt` file.
+    pub len: u64,
+    /// SHA-256 of the exact `.lfmt` bytes.
+    pub sha256: [u8; 32],
+    /// The `format_ident` restored from those bytes.
+    pub format_ident: String,
+    /// The interaction mode restored from the format (`loaded_fmt` keeps its
+    /// dumped interaction rather than adopting the command-line batch mode).
+    pub interaction: u8,
+}
+
 /// A typed reason a live boundary or capsule is unsupported.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum CheckpointError {
@@ -104,6 +123,17 @@ pub(crate) enum CheckpointError {
     },
     OutputExists {
         path: String,
+    },
+    /// The loaded format actually read by the fresh process does not match
+    /// the exact bytes/provenance bound by the capsule.
+    FormatMismatch {
+        detail: String,
+    },
+    /// The one captured auxiliary stream/path/prefix does not match the
+    /// durable state at resume.  Its bytes are allowed to grow later only
+    /// through the restored append handle.
+    AuxMismatch {
+        detail: String,
     },
     Restore(String),
     Io {
@@ -171,6 +201,12 @@ impl std::fmt::Display for CheckpointError {
             CheckpointError::OutputExists { path } => {
                 write!(f, "checkpoint output already exists: {path}")
             }
+            CheckpointError::FormatMismatch { detail } => {
+                write!(f, "checkpoint format mismatch: {detail}")
+            }
+            CheckpointError::AuxMismatch { detail } => {
+                write!(f, "checkpoint auxiliary mismatch: {detail}")
+            }
             CheckpointError::Restore(detail) => write!(f, "checkpoint restore failed: {detail}"),
             CheckpointError::Io { path, message } => {
                 write!(f, "checkpoint I/O error {path}: {message}")
@@ -197,6 +233,7 @@ pub(crate) enum BoundaryViolation {
     Output(String),
     Pdf(String),
     Runtime(String),
+    RawFile(String),
     Font(String),
     Host(String),
     Identity(String),
@@ -215,6 +252,7 @@ impl std::fmt::Display for BoundaryViolation {
             BoundaryViolation::Output(detail) => ("output", detail),
             BoundaryViolation::Pdf(detail) => ("pdf", detail),
             BoundaryViolation::Runtime(detail) => ("runtime", detail),
+            BoundaryViolation::RawFile(detail) => ("raw-file", detail),
             BoundaryViolation::Font(detail) => ("font", detail),
             BoundaryViolation::Host(detail) => ("host", detail),
             BoundaryViolation::Identity(detail) => ("identity", detail),
@@ -1468,6 +1506,11 @@ struct LookupRule {
 
 struct LookupGuard {
     rules: Vec<LookupRule>,
+    /// The one captured auxiliary file is a legitimate dynamic LaTeX input at
+    /// `\enddocument`.  It is not an immutable font dependency: the bytes may
+    /// have been appended by this attempt before the read.  Only a lookup
+    /// resolving to exactly this canonical path is allowed.
+    aux_input: Option<(Vec<u8>, String)>,
     violation: Option<String>,
     owned_outputs: std::collections::HashSet<PathBuf>,
 }
@@ -1503,9 +1546,21 @@ fn install_lookup_guard(dependencies: &[Dependency]) {
     LOOKUP_GUARD.with(|guard| {
         *guard.borrow_mut() = Some(LookupGuard {
             rules,
+            aux_input: None,
             violation: None,
             owned_outputs: std::collections::HashSet::new(),
         })
+    });
+}
+
+/// Install the loaded-format continuation contract: the recorded font/file
+/// dependencies plus exactly one dynamic auxiliary input path.
+fn install_loaded_lookup_guard(dependencies: &[Dependency], aux_input: (Vec<u8>, String)) {
+    install_lookup_guard(dependencies);
+    LOOKUP_GUARD.with(|guard| {
+        if let Some(guard) = guard.borrow_mut().as_mut() {
+            guard.aux_input = Some(aux_input);
+        }
     });
 }
 
@@ -1537,6 +1592,25 @@ pub(crate) fn checkpoint_host_lookup(
         let Some(guard) = guard.as_mut() else {
             return true;
         };
+        if let Some((aux_name, aux_path)) = &guard.aux_input {
+            let by_name = format == lrs_kpse::Format::Tex && name == aux_name.as_slice();
+            let by_path = format == lrs_kpse::Format::Tex
+                && resolved.is_some_and(|path| {
+                    canonical(path)
+                        .map(|canonical| display_path(&canonical) == *aux_path)
+                        .unwrap_or(false)
+                });
+            if by_path {
+                return true;
+            }
+            if by_name {
+                guard.violation = Some(format!(
+                    "captured auxiliary `{}` resolved outside its bound path (expected {aux_path})",
+                    String::from_utf8_lossy(name)
+                ));
+                return false;
+            }
+        }
         let Some(rule) = guard
             .rules
             .iter()
@@ -1891,6 +1965,10 @@ pub(crate) mod test_hook {
     enum Mode {
         Capture { capsule: PathBuf },
         CaptureEdit { capsule: PathBuf },
+        CaptureLoaded { capsule: PathBuf },
+        /// Test-only validation probe: run the loaded capture validator at the
+        /// marker but consume/write nothing, then continue in the same VM.
+        ProbeLoaded,
         RejectContinue,
     }
 
@@ -1929,6 +2007,14 @@ pub(crate) mod test_hook {
         arm(trigger, source, Mode::CaptureEdit { capsule });
     }
 
+    pub(crate) fn arm_capture_loaded(trigger: CsId, source: PathBuf, capsule: PathBuf) {
+        arm(trigger, source, Mode::CaptureLoaded { capsule });
+    }
+
+    pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
+        arm(trigger, source, Mode::ProbeLoaded);
+    }
+
     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::RejectContinue);
     }
@@ -1942,10 +2028,9 @@ pub(crate) mod test_hook {
     /// complete profile from live state.
     pub(crate) fn step(vm: &mut Vm) {
         let matches = ARMED.with(|armed| {
-            armed
-                .borrow()
-                .as_ref()
-                .is_some_and(|armed| armed.trigger == vm.cur_cs)
+            armed.borrow().as_ref().is_some_and(|armed| {
+                armed.trigger == vm.cur_cs && vm.cur_cmd == crate::cmd::RELAX
+            })
         });
         if !matches {
             return;
@@ -1953,17 +2038,26 @@ pub(crate) mod test_hook {
         let Some(armed) = ARMED.with(|armed| armed.borrow_mut().take()) else {
             return;
         };
-        let result: Result<(usize, BoundaryReport), CheckpointError> = match &armed.mode {
+        let result: Result<(usize, String), CheckpointError> = match &armed.mode {
             Mode::Capture { capsule: path } => capture(vm, &armed.source)
                 .and_then(|(capsule, boundary)| {
-                    write_capsule(path, &capsule).map(|bytes| (bytes, boundary))
+                    write_capsule(path, &capsule)
+                        .map(|bytes| (bytes, boundary.to_string()))
                 }),
             Mode::CaptureEdit { capsule: path } => edit_aware::capture(vm, &armed.source)
                 .and_then(|(capsule, boundary)| {
-                    edit_aware::write_capsule(path, &capsule).map(|bytes| (bytes, boundary))
+                    edit_aware::write_capsule(path, &capsule)
+                        .map(|bytes| (bytes, boundary.to_string()))
                 }),
+            Mode::CaptureLoaded { capsule: path } => loaded::capture_loaded(vm, &armed.source)
+                .and_then(|(capsule, boundary)| {
+                    loaded::write_loaded_capsule(path, &capsule)
+                        .map(|bytes| (bytes, boundary.to_string()))
+                }),
+            Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
+                .map(|(_, boundary)| (0, boundary.to_string())),
             Mode::RejectContinue => {
-                capture(vm, &armed.source).map(|(_, boundary)| (0, boundary))
+                capture(vm, &armed.source).map(|(_, boundary)| (0, boundary.to_string()))
             }
         };
         match result {
@@ -1972,12 +2066,14 @@ pub(crate) mod test_hook {
                     let mut outcome = outcome.borrow_mut();
                     outcome.fired = true;
                     outcome.captured_bytes = bytes;
-                    outcome.boundary = boundary.to_string();
+                    outcome.boundary = boundary.clone();
                 });
                 eprintln!("checkpoint-test: captured {bytes} bytes at {boundary}");
                 if matches!(
                     armed.mode,
-                    Mode::Capture { .. } | Mode::CaptureEdit { .. }
+                    Mode::Capture { .. }
+                        | Mode::CaptureEdit { .. }
+                        | Mode::CaptureLoaded { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -1995,7 +2091,9 @@ pub(crate) mod test_hook {
                 eprintln!("checkpoint-test: boundary rejected: {error}");
                 if matches!(
                     armed.mode,
-                    Mode::Capture { .. } | Mode::CaptureEdit { .. }
+                    Mode::Capture { .. }
+                        | Mode::CaptureEdit { .. }
+                        | Mode::CaptureLoaded { .. }
                 ) {
                     std::process::exit(20);
                 }
@@ -2005,6 +2103,7 @@ pub(crate) mod test_hook {
 }
 
 mod edit_aware;
+mod loaded;
 
 #[cfg(test)]
 mod tests;
