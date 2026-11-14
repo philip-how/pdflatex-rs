@@ -71,6 +71,30 @@ post-shipout, microtype/import/images/public API/performance remain separate.
 Preserve older profiles/schema33/ordinary path. Keep feature isolated/unmerged
 until final independent Sol HIGH approval. Active task recorded below.
 
+## Active coherent DeepSeek feature
+
+Task from22a30e3a / reviewed engine52453ff6:
+node:delegated-task:command%3Amcp%3Ab8f6ab88-e2b7-4f5d-905b-88ec35ccd9de%3Adelegate-task%3Ab64e7942-b867-4111-8eb2-b41bbdecdc70
+One complete private hyperref unchanged-source pre-first-shipout checkpoint:
+first pass +genuine second pass with meaningful nonempty aux/out/bookmarks,
+actual capture OS exit/fresh Vm+Host/log/PDF/all-aux equality. Includes required
+PDF outline/dest owners and two-output input-baseline/new-prefix/raw-observation
+ownership; older profiles/schema33/ordinary path unchanged. No suffix edits,
+postshipout/microtype/images/API/performance/corpus expansion. If blocked,
+preserve concrete WIP UNVERIFIED rather than hide omitted owners.
+DeepSeek owns design/source/tests/evidence and is explicitly authorized one
+independent DeepSeek pre-review child plus one focused DeepSeek recheck after
+repairs. No GPT child or further grandchildren; completion wakes/no polling.
+Finish pre-review repairs before root's ONE final Sol HIGH review. Not self-GO.
+Own branch/target, small commits, tracked/archive-verified evidence, no main
+push/PR/manager edits. Roughly3h engineering+1hpre-review, cap5h; setup10–15min.
+One target/jobs1/incremental0/var/tmp; ~14GiB free, preserve retained artifacts.
+ActualUTC2026-11-14T23:26:55Z Saturdayallowed; pause75b3d8e5 enabled/bound/future
+Monday2026-11-16T00:55Z reverified BEFORE launch. HARD STOP applies to parent
+and child. Completion wakes: end turn/no polls, do not request GPT reviews of
+microsteps. Next boundary consume COMPLETE feature + DeepSeek pre-review,
+then single coherent GPT final review, or actual blocker. No other active agents.
+
 ## Retained artifacts and storage
 
 Format (unchanged, no rebuild):
@@ -100,7 +124,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-14T23:18:45Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-14T23:26:55Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
