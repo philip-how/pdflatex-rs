@@ -1,0 +1,39 @@
+\documentclass[showtrims,a6paper,9pt,english]{memoir}
+\usepackage{babel}
+\settrimmedsize{0.65\stockheight}{0.6\stockwidth}{*}
+\settypeblocksize{7cm}{4cm}{*}
+\setlrmargins{1cm}**
+\setulmargins{1cm}**
+\setheadfoot{10pt}{10pt}
+\setheaderspaces{10pt}**
+\settrims{7.5em}{6.5em}
+\checkandfixthelayout
+\usepackage{blindtext}
+\setcounter{blindtext}{1}
+\pagestyle{empty}
+\begin{document}
+\small
+\trimXmarks
+\blindtext
+\typeout{DIAG-AFTER-BLIND1: shipouts=\the\ReadonlyShipoutCounter\space page=\thepage}
+\typeout{PENDING-PREFIX-ONCE}
+\font\vninecmtt=cmtt8\relax
+\everyjob\expandafter{\the\everyjob\typeout{PENDING-REPLAYED-EVERYJOB}}
+\catcode`\|=13 \let|=\relax
+|
+ This appended sentence is typeset in the still-open first paragraph.
+\newpage
+\trimLmarks
+\blindtext
+\newpage
+\trimFrame
+\blindtext
+\newpage
+\quarkmarks
+\blindtext
+\end{document}
+
+%%% Local Variables: 
+%%% mode: latex
+%%% TeX-master: t
+%%% End: 
