@@ -9,8 +9,9 @@ not a self-GO.
 - Tested source: `e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109`
   (tree `d1c6ccf67a73277bfc5ca9403c6fc03bcf3e7b95`), pushed on
   `origin/t3/persist-observation-receipts`. The tested source commit is on
-  the remote branch; the branch head after this evidence commit is
-  `16725d4ac43d5c3cd269f6618cc40e43be14971c`.
+  the remote branch; the delivered and reviewed feature head is
+  `525d9644f24b5118e2dd193c74ffe249060acbcc` (the earlier 16725d4 was
+  an intermediate evidence commit).
 - Manager docs and `docs/trial/PLAN.md` were not edited.
 - Scope remains the crate-private loaded-format article/one-aux
   pre-first-shipout profile. No public CLI/editor, general LaTeX, arbitrary
@@ -132,3 +133,15 @@ binary, format or prior evidence was modified.
   transaction rewrite is introduced.
 - Successful-local-I/O rollback limits and capture's post-openout truncation
   disclosure remain as previously documented.
+
+## Independent review and integration
+
+Focused HIGH GO exact525d9644f24b5118e2dd193c74ffe249060acbcc:
+/var/tmp/review-receipts-525d964/REVIEW.md. Fresh independent compilation,
+20 loaded controls, 17 existing checkpoint/ledger controls and additional
+ordinary raw-observation/alias/after-capture controls passed. Supplied native
+573/0/45 and all10 manifest entries verified. Reviewed source merged unchanged
+as ab72aa1. Approval remains restricted to the internal unchanged-source
+article/oneaux profile; no general LaTeX, editor, source-edit or timing claim.
+Manager corrected the stale intermediate feature-head reference above and
+updated this manifest's REPORT.md entry; historical source and proof unchanged.

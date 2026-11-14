@@ -1808,3 +1808,27 @@ No fullsuite/108/formatbuild/benchmark repeat. Budget25–40min/cap50,HARDSTOP
 Monday00:55inbrief. ActualUTC11:24:29ZSaturdayallowed; pauseenabled/bound/
 futureverifiedbeforelaunch. No activeDeepSeekengineer/otherreview. Completion
 wakes/no polling. Currentmergedsource00d5b74/full571/0/25/schema33 unchanged.
+
+## Loaded article/oneaux V6 independently GO and merged (CURRENT)
+
+HIGHe92f347f COMPLETE GO exact525d964; /var/tmp/review-receipts-525d964/REVIEW.md.
+Fresh independentcompile loaded20/0 andcheckpoint/ledger17/0; originalalias
+retargets andcapture/resumeutilitydependencychange/remove/appear/date/range/
+path/refusalcontrols independentlypass. Genuinearticle nativecapture→OSexit→
+freshloadedVmHostresume logPDFaux exact, no replay/referenceauxseeding.
+Supplied24sections573/0/45 verified; all10manifestentries checked. No blockers.
+Exact525d9644f24b5118e2dd193c74ffe249060acbcc merged --no-ff as
+ab72aa171e0ae1eb2c8888425791a1935181cd6c. Staged engine/scripts/bench/Cargo/
+vendor equals reviewedcandidate exactly, cleanmerge/ownnotes preserved.
+CURRENT compiledsource e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109/full573/0/45,
+schema33 unchanged. V2unchangedINITEX/V3prefixeditINITEX/V6loadedarticleoneaux
+separateprivateprofiles. Loadedsourceediting/generalLaTeX/editor/API unsupported.
+Capturedauxownprefix/actualformat/filehistory/serializedrawobservations bound;
+oldlookup/rollback/scope exclusions unchanged including post-openoutcapture
+truncation limitation. No full108/releasebuild/formatbuild/newtimingclaim yet.
+Raw-receipts report stale16725d4head corrected toreviewed525d964, manifestreport
+hash updated only; historicalproof/source unchanged. Retained old optimized
+6381f0release and a527genuineformat remain immutable olderartifacts.
+ActualUTC11:33:31Z Saturdayallowed; nextMonday00:55pauseenabled/bound verified.
+Next measurement should establish normal-load/utility overhead and bounded
+checkpoint cost before broadening loadedformat editreuse.
