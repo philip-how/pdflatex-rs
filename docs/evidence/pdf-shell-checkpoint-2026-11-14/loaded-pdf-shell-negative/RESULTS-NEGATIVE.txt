@@ -1,0 +1,8 @@
+V10 semantic negatives and rollback
+semantic_cases=23
+geometry_capture_refusal=true
+same_vm_append_failure_retry=true
+native_log bytes=2707 sha256=bfdcf5b26c8de3df600f409a26bc275003c9f2f84b6968909144894de6da9eff
+native_pdf bytes=18662 sha256=91eb41adf2cb4c4870ea9db89c0e4e3b69a7d91624293bfbb4674cf41101b8da
+native_aux bytes=32 sha256=fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9
+evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-44a65405-255dcb858b50cbe2/docs/evidence/pdf-shell-checkpoint-2026-11-14/loaded-pdf-shell-negative

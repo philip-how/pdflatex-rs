@@ -1,0 +1,8 @@
+
+running 3 tests
+test checkpoint::loaded_pdf::unit_tests::pdf_shell_runtime_table_checks_slot_kind_body_membership_and_action_targets ... ok
+test checkpoint::loaded_pdf::unit_tests::pdf_shell_token_table_rejects_unknown_cs_and_unowned_lists ... ok
+test checkpoint::loaded_pdf::unit_tests::state_pdf_tokens_and_non_page_roots_are_checked ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 277 filtered out; finished in 0.00s
+

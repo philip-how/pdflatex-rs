@@ -8,6 +8,7 @@ use super::loaded_aux;
 use super::loaded_edit;
 use super::loaded_para;
 use super::*;
+use crate::{nodes::Node, ids::TokenList, token::Token};
 use crate::pdfstate::PdfState;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1792,6 +1793,26 @@ Second paragraph writes a label\label{sec:first} and references \ref{sec:first}.
 \end{document}
 "#;
 
+/// New valid-action generic PDF-shell fixture.  The startup OpenAction is a
+/// real action dictionary (not the historical annotation-style payload), the
+/// link uses the appropriate inline annotation fields, and the active
+/// character marker is the natural pre-first-shipout boundary.
+pub(crate) const LATEX_LOADED_PDF_SHELL: &str = r#"\documentclass{article}
+\begin{document}
+\pdfcatalog{/PageMode/UseNone} openaction user{<</S/URI/URI(https://example.invalid/)>>}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=4242
+Prefix \savedmacro{} register \the\savedcount.
+\pdfstartlink attr{/Border[0 0 0]} user{/Subtype/Link/A<</S/URI/URI(https://example.invalid/)>>}link text\pdfendlink{} and the smallest pdf-shell checkpoint sentence.
+
+\typeout{PDF-SHELL-PREFIX-ONCE}
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph for the ordinary main auxiliary.
+\end{document}
+"#;
+
 fn loaded_source_with(suffix: &str) -> String {
     let marker = "\n|\n";
     let index = LATEX_LOADED_ARTICLE.find(marker).expect("marker") + marker.len();
@@ -1891,6 +1912,12 @@ fn loaded_checkpoint_process_helper() {
             | "resume-para-loaded-fresh"
             | "resume-para-loaded-fresh-retry"
             | "resume-para-loaded-fresh-auxfail"
+            | "capture-pdf-loaded"
+            | "capture-pdf-loaded-geometry"
+            | "resume-pdf-loaded"
+            | "resume-pdf-loaded-fresh"
+            | "resume-pdf-loaded-fresh-retry"
+            | "resume-pdf-loaded-fresh-auxfail"
     );
     let mut vm = if tracked {
         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
@@ -1911,6 +1938,9 @@ fn loaded_checkpoint_process_helper() {
             | "resume-para-loaded-fresh"
             | "resume-para-loaded-fresh-retry"
             | "resume-para-loaded-fresh-auxfail"
+            | "resume-pdf-loaded-fresh"
+            | "resume-pdf-loaded-fresh-retry"
+            | "resume-pdf-loaded-fresh-auxfail"
     );
     if !fresh_format_role {
         vm.load_format(format.to_str().expect("utf-8 format path"))
@@ -1989,6 +2019,21 @@ fn loaded_checkpoint_process_helper() {
             test_hook::arm_capture_loaded_para(trigger, source.clone(), capsule);
             vm.run(source.to_str().expect("utf-8 source path"));
             eprintln!("loaded-para capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "capture-pdf-loaded" | "capture-pdf-loaded-geometry" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_capture_loaded_pdf(
+                trigger,
+                source.clone(),
+                capsule,
+                role == "capture-pdf-loaded-geometry",
+            );
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("loaded-pdf capture helper returned without reaching the marker");
             std::process::exit(31);
         }
         "probe" => {
@@ -2421,6 +2466,155 @@ fn loaded_checkpoint_process_helper() {
                         }
                     }
                     eprintln!("RESUME-LOADED-PARA-FRESH-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        role if role.starts_with("resume-pdf-loaded-fresh") => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-pdf capsule");
+            let capsule = match loaded_pdf::decode_loaded_pdf(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-PDF-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            if role == "resume-pdf-loaded-fresh-retry" {
+                let before_state = vm.state.eqtb.meanings.clone();
+                let before_buffer = vm.state.buffer.clone();
+                let before_identity =
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex);
+                let before_printable = vm.host.xprn;
+                let before_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                let before_raw = vm.raw_file_observations.clone();
+                let cwd = std::env::current_dir().unwrap();
+                let before_log = read(&cwd.join("article.log"));
+                let before_aux = read(&cwd.join("article.aux"));
+                loaded::arm_loaded_aux_append_failure();
+                let first = loaded_pdf::resume_loaded_pdf_from_fresh_format(
+                    &mut vm,
+                    loaded_pdf::decode_loaded_pdf(&bytes).expect("decode retry capsule"),
+                    &source,
+                );
+                assert!(matches!(first, Err(CheckpointError::Io { .. })), "{first:?}");
+                assert!(vm.state.files.is_empty());
+                assert_eq!(vm.state.input_stack.len(), 1);
+                assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
+                assert!(!vm.state.log_opened);
+                assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
+                assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
+                assert_eq!(vm.host.xprn, before_printable);
+                assert_eq!(vm.state.eqtb.meanings, before_state);
+                assert_eq!(vm.state.buffer, before_buffer);
+                assert_eq!(
+                    (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex),
+                    before_identity
+                );
+                let after_handlers: Vec<_> = (0..128)
+                    .map(|cmd| {
+                        (
+                            vm.handlers.assign(cmd).map(|f| f as usize),
+                            vm.handlers.expand(cmd).map(|f| f as usize),
+                        )
+                    })
+                    .collect();
+                assert_eq!(after_handlers, before_handlers);
+                assert_eq!(vm.raw_file_observations, before_raw);
+                assert!(vm.host.log_file.is_none());
+                assert!(vm.host.open_out.is_empty());
+                assert!(vm.host.open_in.is_empty());
+                assert!(vm.host.created_out_files.is_empty());
+                assert!(vm.pdf_doc.is_none());
+                assert!(vm.pdf_meta.is_pristine());
+                assert_eq!(vm.pdf_last_link, 0);
+                assert!(vm.pdf_image_config.is_none());
+                LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
+                assert_eq!(read(&cwd.join("article.log")), before_log);
+                assert_eq!(read(&cwd.join("article.aux")), before_aux);
+                assert!(!cwd.join("article.pdf").exists());
+                eprintln!("PDF-FRESH-APPEND-FAILURE-UNCHANGED: retrying same VM");
+            }
+            if role == "resume-pdf-loaded-fresh-auxfail" {
+                loaded::arm_loaded_aux_append_failure();
+            }
+            match loaded_pdf::resume_loaded_pdf_from_fresh_format(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if role == "resume-pdf-loaded-fresh-auxfail" {
+                        eprintln!("injected fresh PDF-shell aux failure unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "fresh PDF-shell resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-PDF-FRESH-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    if role == "resume-pdf-loaded-fresh-auxfail" {
+                        match error {
+                            CheckpointError::Io { .. } => {
+                                eprintln!("PDF-FRESH-AUX-FAILURE-OK: {error:?}");
+                                std::process::exit(47)
+                            }
+                            other => {
+                                eprintln!("fresh PDF-shell aux failure wrong refusal: {other:?}");
+                                std::process::exit(45);
+                            }
+                        }
+                    }
+                    eprintln!("RESUME-LOADED-PDF-FRESH-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        "resume-pdf-loaded" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read loaded-pdf capsule");
+            let capsule = match loaded_pdf::decode_loaded_pdf(&bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("LOADED-PDF-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            match loaded_pdf::resume_loaded_pdf_and_finish(&mut vm, capsule, &source) {
+                Ok(outcome) => {
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "PDF-shell resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-LOADED-PDF-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    eprintln!("RESUME-LOADED-PDF-REJECT: {error:?}");
                     std::process::exit(40);
                 }
             }
@@ -7525,6 +7719,1108 @@ fn assert_loaded_para_failure(
     assert_eq!(read(&dir.join("trims-example.log")), captured_log, "log changed");
     assert_eq!(read(&dir.join("trims-example.aux")), captured_aux, "aux changed");
     eprintln!("PARA-REFUSAL-OK: {needle}");
+}
+
+fn loaded_pdf_command(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Command {
+    let exe = std::env::current_exe().expect("current test executable");
+    let mut command = Command::new(exe);
+    command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .arg("--exact")
+        .arg("checkpoint::tests::loaded_checkpoint_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_LOADED_ROLE", role)
+        .env("LRS_LOADED_SOURCE", source)
+        .env("LRS_LOADED_FORMAT", format)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .env_remove("LRS_LOG_OPENOUT");
+    if let Some(capsule) = capsule {
+        command.env("LRS_LOADED_CAPSULE", capsule);
+    }
+    command
+}
+
+fn loaded_pdf_helper(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+) -> Output {
+    loaded_pdf_command(role, dir, source, format, capsule)
+        .output()
+        .expect("spawn loaded-format PDF-shell checkpoint helper")
+}
+
+fn rewrite_loaded_pdf_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded_pdf::LoadedPdfCapsule),
+) {
+    let bytes = fs::read(path).expect("read loaded-pdf capsule");
+    let mut capsule =
+        loaded_pdf::decode_loaded_pdf(&bytes).expect("decode loaded-pdf capsule");
+    mutate(&mut capsule);
+    let encoded =
+        loaded_pdf::encode_loaded_pdf(&capsule).expect("encode loaded-pdf capsule");
+    fs::write(dest, encoded).expect("write loaded-pdf capsule");
+}
+
+fn pdf_object_dict<'a>(
+    doc: &'a lopdf::Document,
+    object: &'a lopdf::Object,
+) -> &'a lopdf::Dictionary {
+    match object {
+        lopdf::Object::Reference(id) => doc
+            .get_dictionary(*id)
+            .expect("referenced PDF object is a dictionary"),
+        lopdf::Object::Dictionary(dictionary) => dictionary,
+        other => panic!("PDF object is not a dictionary: {other:?}"),
+    }
+}
+
+fn pdf_object_array<'a>(
+    doc: &'a lopdf::Document,
+    object: &'a lopdf::Object,
+) -> &'a Vec<lopdf::Object> {
+    match object {
+        lopdf::Object::Reference(id) => doc
+            .get_object(*id)
+            .expect("referenced PDF object exists")
+            .as_array()
+            .expect("referenced PDF object is an array"),
+        lopdf::Object::Array(array) => array,
+        other => panic!("PDF object is not an array: {other:?}"),
+    }
+}
+
+fn assert_uri_action(_doc: &lopdf::Document, dictionary: &lopdf::Dictionary) {
+    assert_eq!(
+        dictionary.get(b"S").expect("action has /S").as_name().unwrap(),
+        b"URI".as_slice(),
+        "action is not a URI action"
+    );
+    assert_eq!(
+        dictionary
+            .get(b"URI")
+            .expect("action has /URI")
+            .as_str()
+            .unwrap(),
+        b"https://example.invalid/".as_slice(),
+        "URI action target differs"
+    );
+}
+
+fn pdf_literal_strings(content: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    while index < content.len() {
+        if content[index] != b'(' {
+            index += 1;
+            continue;
+        }
+        index += 1;
+        let mut depth = 1usize;
+        while index < content.len() && depth > 0 {
+            match content[index] {
+                b'\\' => {
+                    index += 1;
+                    if index >= content.len() {
+                        break;
+                    }
+                    out.push(content[index]);
+                    index += 1;
+                }
+                b'(' => {
+                    depth += 1;
+                    out.push(b'(');
+                    index += 1;
+                }
+                b')' => {
+                    depth -= 1;
+                    if depth > 0 {
+                        out.push(b')');
+                    }
+                    index += 1;
+                }
+                byte => {
+                    out.push(byte);
+                    index += 1;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Parse the actual PDF and verify the startup OpenAction and link annotation
+/// are real action dictionaries, not just raw byte equality.
+fn assert_pdf_shell_semantics(bytes: &[u8]) -> String {
+    assert!(bytes.starts_with(b"%PDF-1.7"), "unexpected PDF header");
+    let doc = lopdf::Document::load_mem(bytes).expect("parse resumed PDF");
+    let catalog = doc.catalog().expect("PDF catalog");
+    let openaction = catalog
+        .get(b"OpenAction")
+        .expect("catalog has /OpenAction");
+    let action = pdf_object_dict(&doc, openaction);
+    assert_uri_action(&doc, action);
+    assert!(
+        doc.objects.values().any(|object| matches!(
+            object,
+            lopdf::Object::Stream(stream)
+                if stream.dict.get(b"Type").ok().and_then(|value| value.as_name().ok())
+                    == Some(b"ObjStm".as_slice())
+        )),
+        "PDF has no /ObjStm container"
+    );
+
+    let mut link_checked = false;
+    let mut content_text = Vec::new();
+    for page in doc.get_pages().values() {
+        let page_dict = doc.get_dictionary(*page).expect("page dictionary");
+        content_text.extend(doc.get_page_content(*page).expect("decompressed page content"));
+        let Ok(annots) = page_dict.get(b"Annots") else {
+            continue;
+        };
+        for annot in pdf_object_array(&doc, annots) {
+            let annot_dict = pdf_object_dict(&doc, annot);
+            let subtype = annot_dict
+                .get(b"Subtype")
+                .and_then(|value| value.as_name())
+                .unwrap_or_default();
+            if subtype == b"Link" {
+                let action = annot_dict
+                    .get(b"A")
+                    .expect("link annotation has /A");
+                assert_uri_action(&doc, pdf_object_dict(&doc, action));
+                link_checked = true;
+            }
+        }
+    }
+    assert!(link_checked, "PDF has no URI link annotation");
+    let literal_text = pdf_literal_strings(&content_text);
+    assert!(
+        literal_text
+            .windows(b"SAVED-MACRO".len())
+            .any(|window| window == b"SAVED-MACRO"),
+        "saved macro text is not in the page content"
+    );
+    assert!(
+        literal_text.windows(4).any(|window| window == b"4242"),
+        "saved register value is not in the page content"
+    );
+    format!(
+        "pages={} objects={} openaction=valid link=valid saved_macro/register=valid",
+        doc.get_pages().len(),
+        doc.objects.len()
+    )
+}
+
+fn assert_loaded_pdf_failure(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: &Path,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+) {
+    let rejected = loaded_pdf_helper(
+        "resume-pdf-loaded-fresh",
+        dir,
+        source,
+        format,
+        Some(capsule),
+    );
+    assert_eq!(
+        rejected.status.code(),
+        Some(40),
+        "expected refusal `{needle}`, got stdout={} stderr={}",
+        String::from_utf8_lossy(&rejected.stdout),
+        stderr(&rejected)
+    );
+    assert!(
+        stderr(&rejected).contains(needle),
+        "expected refusal `{needle}`, got: {}",
+        stderr(&rejected)
+    );
+    assert!(!dir.join("article.pdf").exists(), "refusal happened after PDF creation");
+    assert_eq!(read(&dir.join("article.log")), captured_log, "log changed");
+    assert_eq!(read(&dir.join("article.aux")), captured_aux, "aux changed");
+    eprintln!("PDF-REFUSAL-OK: {needle}");
+}
+
+/// Primary V10 proof.  The new valid-action generic article runs once
+/// uninterrupted, then captures at the natural pre-first-shipout boundary in
+/// its own OS process and exits with no PDF.  A fresh tracked VM/Host resumes
+/// from the capsule plus the unchanged current source and genuine format,
+/// applies the owned PDF runtime, and must reproduce the complete log/PDF/aux
+/// exactly.  The final PDF is parsed to verify the startup action and link
+/// annotation are real dictionaries, not merely equal bytes.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_pdf_shell_independent_process_resume() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-pdf-shell");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_LOADED_PDF_SHELL).expect("write PDF-shell fixture");
+
+    let baseline_dir = make_job_dir(&root, "baseline");
+    fs::copy(&source, baseline_dir.join("article.tex")).expect("copy baseline fixture");
+    let baseline = loaded_pdf_helper("run", &baseline_dir, &source, &format, None);
+    require_success(&baseline, "uninterrupted PDF-shell baseline");
+    let baseline_log = read(&baseline_dir.join("article.log"));
+    let baseline_pdf = read(&baseline_dir.join("article.pdf"));
+    let baseline_aux = read(&baseline_dir.join("article.aux"));
+    let baseline_semantics = assert_pdf_shell_semantics(&baseline_pdf);
+    assert_eq!(count_bytes(&baseline_log, b"PDF-SHELL-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&baseline_log, b"This is lrs-vm"), 1);
+
+    let capture_dir = make_job_dir(&root, "capture");
+    fs::copy(&source, capture_dir.join("article.tex")).expect("copy capture fixture");
+    let capsule_path = capture_dir.join("loaded-pdf.cap");
+    let capture = loaded_pdf_helper(
+        "capture-pdf-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&capture, "V10 capture process");
+    assert!(!capture_dir.join("article.pdf").exists(), "capture wrote a PDF");
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    assert!(
+        baseline_log.starts_with(&captured_log),
+        "captured log is not a prefix of the uninterrupted log"
+    );
+    assert!(
+        baseline_aux.starts_with(&captured_aux),
+        "captured auxiliary is not a prefix of the final auxiliary"
+    );
+    assert_eq!(count_bytes(&captured_log, b"PDF-SHELL-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&captured_aux, b"\\relax"), 1);
+    fs::write(capture_dir.join("captured.log"), &captured_log).unwrap();
+    fs::write(capture_dir.join("captured.aux"), &captured_aux).unwrap();
+
+    let capsule_bytes = read(&capsule_path);
+    let capsule =
+        loaded_pdf::decode_loaded_pdf(&capsule_bytes).expect("decode V10 capsule");
+    assert_eq!(capsule.magic, loaded_pdf::LOADED_PDF_CAPSULE_MAGIC);
+    assert_eq!(capsule.version, loaded_pdf::LOADED_PDF_CAPSULE_VERSION);
+    assert_eq!(capsule.profile, loaded_pdf::LOADED_PDF_PROFILE_NAME);
+    assert_eq!(
+        capsule.profile_version,
+        loaded_pdf::LOADED_PDF_PROFILE_VERSION
+    );
+    assert_eq!(capsule.engine, loaded_pdf::LOADED_PDF_ENGINE_IDENTITY);
+    assert_eq!(capsule.boundary.mode, crate::cmd::VMODE);
+    assert_eq!(capsule.boundary.total_pages, 0);
+    assert!(capsule.boundary.page_head);
+    assert_eq!(capsule.pdf.doc.output_name, "article.pdf");
+    assert_eq!(capsule.pdf.doc.output_mode, 1);
+    assert_eq!(capsule.pdf.doc.decimal_digits, 3);
+    assert_eq!(capsule.pdf.doc.compress_level, 9);
+    assert_eq!(capsule.pdf.doc.objcompress_level, 2);
+    assert_eq!(capsule.pdf.doc.major_version, 1);
+    assert_eq!(capsule.pdf.doc.minor_version, 7);
+    assert_eq!(capsule.pdf.doc.mag, 1000);
+    assert!(!capsule.pdf.doc.digits_frozen);
+    assert!(!capsule.pdf.doc.page_settings_frozen);
+    assert!(!capsule.pdf.objects.slots.is_empty());
+    assert!(capsule.pdf.objects.dest_names.is_empty());
+    assert!(capsule.pdf.objects.completed_streams.is_empty());
+    assert!(capsule.pdf.objects.write_log.is_empty());
+    assert!(capsule.pdf.objects.active_stream.is_some());
+    assert!(capsule.pdf.catalog.is_some());
+    let openaction = capsule.pdf.openaction.expect("captured openaction");
+    let action_index = openaction.0 as usize - 1;
+    assert!(
+        !capsule.pdf.objects.slots[action_index]
+            .body
+            .as_deref()
+            .expect("action body")
+            .is_empty(),
+        "captured action body is empty"
+    );
+    assert!(capsule.pdf.last_link > 0);
+    assert!(capsule.pdf.image_config.is_some());
+    assert_eq!(capsule.aux.prefix, captured_aux);
+    eprintln!(
+        "V10 capsule: doc={:?} slots={} active={:?} openaction={:?} last_link={} catalog={:?}",
+        capsule.pdf.doc,
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.objects.active_stream,
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.catalog.map(|reference| reference.index())
+    );
+
+    let resume = loaded_pdf_helper(
+        "resume-pdf-loaded",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&resume, "fresh full-load V10 resume");
+    assert!(String::from_utf8_lossy(&resume.stdout).contains("RESUME-LOADED-PDF-OK"));
+    let resumed_log = read(&capture_dir.join("article.log"));
+    let resumed_pdf = read(&capture_dir.join("article.pdf"));
+    let resumed_aux = read(&capture_dir.join("article.aux"));
+    assert_eq!(resumed_log, baseline_log, "resumed log differs");
+    assert_eq!(
+        resumed_pdf,
+        baseline_pdf,
+        "resumed PDF differs: {}",
+        diff(&resumed_pdf, &baseline_pdf)
+    );
+    assert_eq!(resumed_aux, baseline_aux, "resumed aux differs");
+    assert_eq!(assert_pdf_shell_semantics(&resumed_pdf), baseline_semantics);
+    assert_eq!(count_bytes(&resumed_log, b"PDF-SHELL-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&resumed_log, b"This is lrs-vm"), 1);
+    eprintln!("V10 full-load fresh resume matches uninterrupted native exactly");
+
+    fs::write(capture_dir.join("article.log"), &captured_log).unwrap();
+    fs::write(capture_dir.join("article.aux"), &captured_aux).unwrap();
+    fs::remove_file(capture_dir.join("article.pdf")).unwrap();
+    let resume_fresh = loaded_pdf_helper(
+        "resume-pdf-loaded-fresh",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&resume_fresh, "fresh prepared V10 resume");
+    assert!(String::from_utf8_lossy(&resume_fresh.stdout)
+        .contains("RESUME-LOADED-PDF-FRESH-OK"));
+    assert_eq!(read(&capture_dir.join("article.log")), baseline_log);
+    assert_eq!(read(&capture_dir.join("article.pdf")), baseline_pdf);
+    assert_eq!(read(&capture_dir.join("article.aux")), baseline_aux);
+    eprintln!("V10 prepared-format fresh resume matches uninterrupted native exactly");
+
+    let old_dir = make_job_dir(&root, "old-v6-refusal");
+    fs::copy(&source, old_dir.join("article.tex")).expect("copy old refusal source");
+    let old_capsule = old_dir.join("v6.cap");
+    let old = loaded_pdf_helper("capture", &old_dir, &source, &format, Some(&old_capsule));
+    assert_eq!(old.status.code(), Some(20), "{}", stderr(&old));
+    assert!(
+        stderr(&old).contains("PDF document runtime already exists"),
+        "{}",
+        stderr(&old)
+    );
+    assert!(!old_capsule.exists());
+    assert!(!old_dir.join("article.pdf").exists());
+    eprintln!("V6 default profile still refuses the PDF-shell runtime");
+
+    let mut results = String::new();
+    results.push_str("loaded-format pre-first-shipout PDF-shell fresh-process checkpoint\n");
+    results.push_str("independent_processes=true\n");
+    results.push_str("same_vm_reuse=false\n");
+    results.push_str(&format!(
+        "format={} bytes={} sha256={}\n",
+        format.display(),
+        read(&format).len(),
+        hex(&sha256(&read(&format)))
+    ));
+    results.push_str(&format!(
+        "source={} bytes={} sha256={}\n",
+        source.display(),
+        read(&source).len(),
+        hex(&sha256(&read(&source)))
+    ));
+    results.push_str(&format!("boundary={}\n", capsule.boundary));
+    results.push_str(&format!("pdf_semantics={baseline_semantics}\n"));
+    results.push_str(&format!(
+        "pdf_doc output_name={:?} output_mode={} digits={} compress={} objcompress={} \
+         major={} minor={} mag={} digits_frozen={} page_settings_frozen={}\n",
+        capsule.pdf.doc.output_name,
+        capsule.pdf.doc.output_mode,
+        capsule.pdf.doc.decimal_digits,
+        capsule.pdf.doc.compress_level,
+        capsule.pdf.doc.objcompress_level,
+        capsule.pdf.doc.major_version,
+        capsule.pdf.doc.minor_version,
+        capsule.pdf.doc.mag,
+        capsule.pdf.doc.digits_frozen,
+        capsule.pdf.doc.page_settings_frozen
+    ));
+    results.push_str(&format!(
+        "objects slots={} active={:?} catalog={:?} openaction={:?} last_link={} image_config={:?}\n",
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.objects.active_stream,
+        capsule.pdf.catalog.map(|reference| reference.index()),
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.image_config
+    ));
+    results.push_str(&format!(
+        "capsule bytes={} sha256={}\n",
+        capsule_bytes.len(),
+        hex(&sha256(&capsule_bytes))
+    ));
+    results.push_str(&format!(
+        "captured_log bytes={} sha256={}\n",
+        captured_log.len(),
+        hex(&sha256(&captured_log))
+    ));
+    results.push_str(&format!(
+        "captured_aux_prefix bytes={} sha256={} hex={}\n",
+        captured_aux.len(),
+        hex(&sha256(&captured_aux)),
+        hex(&captured_aux)
+    ));
+    results.push_str(&format!(
+        "final_log bytes={} sha256={}\n",
+        resumed_log.len(),
+        hex(&sha256(&resumed_log))
+    ));
+    results.push_str(&format!(
+        "final_pdf bytes={} sha256={}\n",
+        resumed_pdf.len(),
+        hex(&sha256(&resumed_pdf))
+    ));
+    results.push_str(&format!(
+        "final_aux bytes={} sha256={}\n",
+        resumed_aux.len(),
+        hex(&sha256(&resumed_aux))
+    ));
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS.txt"), &results).expect("write V10 RESULTS.txt");
+    println!("{results}");
+}
+
+fn run_loaded_pdf_capsule_case(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule_path: &Path,
+    label: &str,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+    mutate: impl FnOnce(&mut loaded_pdf::LoadedPdfCapsule),
+) {
+    let mutated = dir.join(format!("{label}.cap"));
+    rewrite_loaded_pdf_capsule(capsule_path, &mutated, mutate);
+    assert_loaded_pdf_failure(dir, source, format, &mutated, needle, captured_log, captured_aux);
+}
+
+// Rebuild the saved State without changing the independent PDF-runtime DTO.
+fn edit_pdf_capsule_state(capsule: &mut loaded_pdf::LoadedPdfCapsule, f: impl FnOnce(&mut State)) {
+    let replacement = crate::snapshot::FormatState::capture(State::new(3, true));
+    let saved = std::mem::replace(&mut capsule.state, replacement);
+    let mut state = saved.restore().expect("restore genuine test State");
+    f(&mut state);
+    capsule.state = crate::snapshot::FormatState::capture(state);
+}
+
+/// Semantic negative controls on the actual captured V10 State/runtime.  Each
+/// mutation is re-framed with a recomputed digest so the semantic checks, not
+/// the integrity hash, own the refusal.  One stale-digest case verifies the
+/// hash itself.  The same capsule's fresh route is then exercised through an
+/// injected append-acquisition failure and same-VM retry, and a late unrecorded
+/// lookup proves prefix restoration and output cleanup.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_pdf_shell_negatives_and_retry_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-pdf-shell-negative");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_LOADED_PDF_SHELL).expect("write PDF-shell fixture");
+
+    let baseline_dir = make_job_dir(&root, "baseline");
+    fs::copy(&source, baseline_dir.join("article.tex")).expect("copy baseline fixture");
+    let baseline = loaded_pdf_helper("run", &baseline_dir, &source, &format, None);
+    require_success(&baseline, "negative-control native baseline");
+    let baseline_log = read(&baseline_dir.join("article.log"));
+    let baseline_pdf = read(&baseline_dir.join("article.pdf"));
+    let baseline_aux = read(&baseline_dir.join("article.aux"));
+
+    let dir = make_job_dir(&root, "capture");
+    fs::copy(&source, dir.join("article.tex")).expect("copy capture fixture");
+    let capsule_path = dir.join("loaded-pdf.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-pdf-loaded",
+            &dir,
+            &source,
+            &format,
+            Some(&capsule_path),
+        ),
+        "negative-control capture",
+    );
+    let captured_log = read(&dir.join("article.log"));
+    let captured_aux = read(&dir.join("article.aux"));
+    assert!(!dir.join("article.pdf").exists());
+
+    for owner in ["action", "attr", "annot", "dest", "raw"] {
+        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+            &format!("pending-token-{owner}"), "State PDF token list",
+            &captured_log, &captured_aux, |capsule| {
+                let bad = TokenList::new(vec![Token::cs(crate::ids::CsId(10_000_000))]);
+                edit_pdf_capsule_state(capsule, |state| {
+                    if owner == "raw" {
+                        state.pdf_objects.add_raw(crate::pdf::object::RawObjectDef {
+                            stream: false, attr: None, file: false, data: bad,
+                        });
+                        return;
+                    }
+                    let id = state.nodes.live_nodes().find_map(|(id, node)| {
+                        matches!(node, Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                            crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)
+                    }).expect("pending link");
+                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
+                    if let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, attr, action } = link {
+                        match owner {
+                            "action" => action.kind = crate::pdf::link::PdfActionKind::User { tokens: bad },
+                            "attr" => *attr = Some(bad),
+                            "annot" => *link = crate::nodes::PdfWhatsit::Annot { object: *object, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: bad },
+                            "dest" => {
+                                let dest = crate::nodes::PdfWhatsit::Dest {
+                                    id: crate::pdf::link::PdfDestId::Name(bad),
+                                    dest_type: crate::pdf::link::PdfDestType::Xyz, zoom: None,
+                                    width: 0, height: 0, depth: 0,
+                                };
+                                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(dest)));
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                });
+                if owner == "annot" { capsule.pdf.last_link = 0; }
+                if owner == "raw" {
+                    capsule.pdf.objects.slots.push(crate::pdf::object::PdfObjectRuntimeSlot {
+                        body: None, used: false, scheduled: false, rejected: false, os: None,
+                    });
+                }
+                loaded_pdf::refresh_pdf_shell_digest(capsule);
+            });
+    }
+    for annot in [false, true] {
+        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+            if annot { "annot-container" } else { "link-container" },
+            "claims active object-stream container", &captured_log, &captured_aux, |capsule| {
+                let container = capsule.pdf.objects.active_stream.as_ref().unwrap().0;
+                edit_pdf_capsule_state(capsule, |state| {
+                    let id = state.nodes.live_nodes().find_map(|(id,node)| matches!(node,
+                        Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)).unwrap();
+                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
+                    let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, .. } = link else { unreachable!() };
+                    *object = container;
+                    if annot { *link = crate::nodes::PdfWhatsit::Annot { object: container, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: TokenList::default() }; }
+                });
+                capsule.pdf.last_link = if annot { 0 } else { container.0 as i32 };
+                loaded_pdf::refresh_pdf_shell_digest(capsule);
+            });
+    }
+    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+        "off-page-pdf", "outside the unshipped page list", &captured_log, &captured_aux, |capsule| {
+            edit_pdf_capsule_state(capsule, |state| {
+                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::Literal {
+                    late: false, mode: crate::nodes::LiteralMode::SetOrigin, tokens: TokenList::default(),
+                })));
+            });
+        });
+    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
+        "duplicate-pending-writer", "claim the same object", &captured_log, &captured_aux, |capsule| {
+            edit_pdf_capsule_state(capsule, |state| {
+                let node = state.nodes.live_nodes().find_map(|(_,node)| matches!(node,
+                    Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(node.clone())).unwrap();
+                state.nodes.alloc(node);
+            });
+        });
+    // Genuine non-page owner: a retained box whose literal would be used later.
+    let boxed_source = root.join("src/boxed.tex");
+    let boxed_text = LATEX_LOADED_PDF_SHELL.replace("\\savedcount=4242", "\\savedcount=4242\n\\setbox0=\\hbox{\\pdfliteral{q Q}boxed}")
+        .replace("Second paragraph", "\\box0 Second paragraph");
+    fs::write(&boxed_source, boxed_text).unwrap();
+    let boxed_native_dir = make_job_dir(&root, "boxed-native");
+    require_success(&loaded_pdf_helper("run", &boxed_native_dir, &boxed_source, &format, None), "boxed native");
+    let boxed_dir = make_job_dir(&root, "boxed-capture");
+    let boxed_cap = boxed_dir.join("boxed.cap");
+    let boxed = loaded_pdf_helper("capture-pdf-loaded", &boxed_dir, &boxed_source, &format, Some(&boxed_cap));
+    assert_eq!(boxed.status.code(), Some(20), "{}", stderr(&boxed));
+    assert!(stderr(&boxed).contains("outside the unshipped page list"), "{}", stderr(&boxed));
+    assert!(!boxed_cap.exists());
+    assert!(!boxed_dir.join("article.pdf").exists());
+
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "body-missing",
+        "complete body",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            capsule.pdf.objects.slots[index].body = None;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "body-unused",
+        "not marked used",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            capsule.pdf.objects.slots[index].used = false;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "slot-scheduled",
+        "scheduled",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            capsule.pdf.objects.slots[index].scheduled = true;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "slot-kind",
+        "kind Font",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            capsule.state.pdf_objects.slots[index].kind = crate::pdf::PdfObjectKind::Font;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "slot-defined",
+        "defined=true",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            capsule.state.pdf_objects.slots[index].defined = true;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "container-live",
+        "complete body",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let container = capsule.pdf.objects.active_stream.as_ref().unwrap().0;
+            let index = container.0 as usize - 1;
+            capsule.pdf.objects.slots[index].used = true;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "member-duplicate",
+        "twice",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let member = capsule.pdf.objects.active_stream.as_ref().unwrap().1[0];
+            capsule.pdf.objects.active_stream.as_mut().unwrap().1.push(member);
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "member-range",
+        "out-of-range",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.objects.active_stream.as_mut().unwrap().1[0] =
+                crate::pdf::PdfObjId(999);
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "member-index",
+        "membership",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let index = capsule.pdf.openaction.unwrap().0 as usize - 1;
+            let container = capsule.pdf.objects.slots[index].os.unwrap().0;
+            capsule.pdf.objects.slots[index].os = Some((container, 1, false));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "self-container",
+        "container",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let action = capsule.pdf.openaction.unwrap();
+            capsule.pdf.objects.active_stream = Some((action, vec![action]));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "completed-stream",
+        "completed object streams",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.objects.completed_streams.push((
+                crate::pdf::PdfObjId(2),
+                vec![crate::pdf::PdfObjId(1)],
+                9,
+            ));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "write-log",
+        "write-log",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule
+                .pdf
+                .objects
+                .write_log
+                .push(crate::pdf::object::PdfObjectWriteRecord::Object(
+                    crate::pdf::PdfObjId(1),
+                ));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "dest-names",
+        "named-destination",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.objects.dest_names.push((
+                b"x".to_vec(),
+                capsule.pdf.openaction.unwrap(),
+            ));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "openaction-range",
+        "outside the persistent table",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.openaction = Some(crate::pdf::PdfObjId(999));
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "last-link",
+        "last StartLink",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.last_link = 0;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "output-name",
+        "validated job output",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.doc.output_name = "other.pdf".to_string();
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "pdf-version",
+        "below 1",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.doc.major_version = 0;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "freeze-order",
+        "without freezing",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.doc.page_settings_frozen = true;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "image-table",
+        "image table/counters",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.state.pdf_images.last = 1;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "unknown-cs",
+        "outside the restored eqtb",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            let mut capture = crate::ids::TokenCapture::new();
+            let reference = capture.intern(&crate::ids::TokenList::new(vec![
+                crate::token::Token::cs(crate::ids::CsId(10_000_000)),
+            ]));
+            capsule.pdf_tokens = capture.into_table();
+            capsule.pdf.catalog = Some(reference);
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "missing-token",
+        "token",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf_tokens = crate::ids::TokenCapture::new().into_table();
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "image-config",
+        "image configuration is missing",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.image_config = None;
+            loaded_pdf::refresh_pdf_shell_digest(capsule);
+        },
+    );
+    run_loaded_pdf_capsule_case(
+        &dir,
+        &source,
+        &format,
+        &capsule_path,
+        "stale-digest",
+        "digest does not match",
+        &captured_log,
+        &captured_aux,
+        |capsule| {
+            capsule.pdf.last_link = 0;
+        },
+    );
+
+    let geometry_dir = make_job_dir(&root, "geometry");
+    fs::copy(&source, geometry_dir.join("article.tex")).expect("copy geometry fixture");
+    let geometry_capsule = geometry_dir.join("geometry.cap");
+    let geometry = loaded_pdf_helper(
+        "capture-pdf-loaded-geometry",
+        &geometry_dir,
+        &source,
+        &format,
+        Some(&geometry_capsule),
+    );
+    assert_eq!(geometry.status.code(), Some(20), "{}", stderr(&geometry));
+    assert!(
+        stderr(&geometry).contains("scan-time dimensions"),
+        "{}",
+        stderr(&geometry)
+    );
+    assert!(!geometry_capsule.exists());
+    assert!(!geometry_dir.join("article.pdf").exists());
+
+    let retry = loaded_pdf_helper(
+        "resume-pdf-loaded-fresh-retry",
+        &dir,
+        &source,
+        &format,
+        Some(&capsule_path),
+    );
+    require_success(&retry, "V10 same-VM append failure and retry");
+    assert!(String::from_utf8_lossy(&retry.stdout).contains("RESUME-LOADED-PDF-FRESH-OK"));
+    assert_eq!(read(&dir.join("article.log")), baseline_log);
+    assert_eq!(read(&dir.join("article.pdf")), baseline_pdf);
+    assert_eq!(read(&dir.join("article.aux")), baseline_aux);
+
+    fs::write(dir.join("article.log"), &captured_log).unwrap();
+    fs::write(dir.join("article.aux"), &captured_aux).unwrap();
+    fs::remove_file(dir.join("article.pdf")).unwrap();
+    fs::write(dir.join("keep.txt"), b"UNRELATED EXISTING FILE\n").unwrap();
+    let late_source_dir = root.join("late-src");
+    fs::create_dir_all(&late_source_dir).unwrap();
+    let late_source = late_source_dir.join("article.tex");
+    let late_text = LATEX_LOADED_PDF_SHELL.replacen(
+        "|\nSecond paragraph",
+        "|\n\\openin1=late-unknown-lookup.tex \\closein1\nSecond paragraph",
+        1,
+    );
+    fs::write(&late_source, late_text).unwrap();
+    let late_dir = make_job_dir(&root, "late");
+    fs::copy(&late_source, late_dir.join("article.tex")).unwrap();
+    let late_capsule = late_dir.join("late.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-pdf-loaded",
+            &late_dir,
+            &late_source,
+            &format,
+            Some(&late_capsule),
+        ),
+        "late-lookup capture",
+    );
+    let late_log = read(&late_dir.join("article.log"));
+    let late_aux = read(&late_dir.join("article.aux"));
+    fs::write(late_dir.join("keep.txt"), b"UNRELATED EXISTING FILE\n").unwrap();
+    let late = loaded_pdf_helper(
+        "resume-pdf-loaded-fresh",
+        &late_dir,
+        &late_source,
+        &format,
+        Some(&late_capsule),
+    );
+    assert_eq!(late.status.code(), Some(40), "{}", stderr(&late));
+    assert!(
+        stderr(&late).contains("unrecorded continuation lookup"),
+        "{}",
+        stderr(&late)
+    );
+    assert_eq!(read(&late_dir.join("article.log")), late_log);
+    assert_eq!(read(&late_dir.join("article.aux")), late_aux);
+    assert!(!late_dir.join("article.pdf").exists());
+    assert_eq!(
+        read(&late_dir.join("keep.txt")),
+        b"UNRELATED EXISTING FILE\n"
+    );
+
+    let mut results = String::new();
+    results.push_str("V10 semantic negatives and rollback\n");
+    results.push_str("semantic_cases=32\n");
+    results.push_str("geometry_capture_refusal=true\n");
+    results.push_str("same_vm_append_failure_retry=true\n");
+    results.push_str(&format!(
+        "native_log bytes={} sha256={}\n",
+        baseline_log.len(),
+        hex(&sha256(&baseline_log))
+    ));
+    results.push_str(&format!(
+        "native_pdf bytes={} sha256={}\n",
+        baseline_pdf.len(),
+        hex(&sha256(&baseline_pdf))
+    ));
+    results.push_str(&format!(
+        "native_aux bytes={} sha256={}\n",
+        baseline_aux.len(),
+        hex(&sha256(&baseline_aux))
+    ));
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS-NEGATIVE.txt"), &results).expect("write negative results");
+    println!("{results}");
 }
 
 const PARA_UNMARKED: &str = include_str!(

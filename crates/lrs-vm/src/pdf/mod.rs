@@ -100,6 +100,140 @@ impl PdfConfig {
     }
 }
 
+/// Crate-private serialized view of the configured document shell.
+///
+/// This belongs to the private pre-first-shipout checkpoint profile: committed
+/// pages and font resources are deliberately not representable, because the
+/// accepted subset must have none.  It is not a format DTO, a public API or a
+/// PDF transaction.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PdfDocumentSnapshot {
+    pub output_name: String,
+    pub output_mode: i32,
+    pub decimal_digits: u32,
+    pub compress_level: i32,
+    pub objcompress_level: i32,
+    pub major_version: i32,
+    pub minor_version: i32,
+    pub mag: i32,
+    pub digits_frozen: bool,
+    pub page_settings_frozen: bool,
+}
+
+impl PdfDocument {
+    /// Capture the configured shell, refusing any committed page/font owner.
+    /// The caller validates the output-name/job binding before publishing.
+    pub(crate) fn capture_shell_snapshot(&self) -> Result<PdfDocumentSnapshot, String> {
+        if !self.pages.is_empty()
+            || !self.pages_objects.is_empty()
+            || self.current_pages.is_some()
+            || self.pages_created_for.is_some()
+            || !self.fonts.is_empty()
+            || !self.font_index.is_empty()
+        {
+            return Err(format!(
+                "PDF document has pages={} pages_objects={} current_pages={:?} \
+                 pages_created_for={:?} fonts={} font_index={}",
+                self.pages.len(),
+                self.pages_objects.len(),
+                self.current_pages,
+                self.pages_created_for,
+                self.fonts.len(),
+                self.font_index.len()
+            ));
+        }
+        Ok(PdfDocumentSnapshot {
+            output_name: self.output_name.clone(),
+            output_mode: self.config.output_mode,
+            decimal_digits: self.config.decimal_digits,
+            compress_level: self.config.compress_level,
+            objcompress_level: self.config.objcompress_level,
+            major_version: self.config.major_version,
+            minor_version: self.config.minor_version,
+            mag: self.config.mag,
+            digits_frozen: self.digits_frozen,
+            page_settings_frozen: self.page_settings_frozen,
+        })
+    }
+
+    /// Rebuild an empty shell from a validated snapshot.  The caller has
+    /// already checked the output-name/job binding; the field ranges and the
+    /// frozen-flag order are checked here.
+    pub(crate) fn from_shell_snapshot(
+        snapshot: PdfDocumentSnapshot,
+    ) -> Result<PdfDocument, String> {
+        let PdfDocumentSnapshot {
+            output_name,
+            output_mode,
+            decimal_digits,
+            compress_level,
+            objcompress_level,
+            major_version,
+            minor_version,
+            mag,
+            digits_frozen,
+            page_settings_frozen,
+        } = snapshot;
+        if output_name.is_empty() || output_name.contains('\0') || output_name.contains('/') {
+            return Err(format!(
+                "PDF output name {output_name:?} is not a simple file name"
+            ));
+        }
+        if output_mode <= 0 {
+            return Err(format!("PDF output mode {output_mode} is disabled"));
+        }
+        if decimal_digits > 4 {
+            return Err(format!(
+                "PDF decimal digits {decimal_digits} is outside 0..=4"
+            ));
+        }
+        if !(0..=9).contains(&compress_level) {
+            return Err(format!(
+                "PDF compression level {compress_level} is outside 0..=9"
+            ));
+        }
+        if !(0..=3).contains(&objcompress_level) {
+            return Err(format!(
+                "PDF object compression level {objcompress_level} is outside 0..=3"
+            ));
+        }
+        if major_version < 1 {
+            return Err(format!("PDF major version {major_version} is below 1"));
+        }
+        if !(0..=9).contains(&minor_version) {
+            return Err(format!(
+                "PDF minor version {minor_version} is outside 0..=9"
+            ));
+        }
+        if mag <= 0 {
+            return Err(format!("PDF magnification {mag} is not positive"));
+        }
+        if page_settings_frozen && !digits_frozen {
+            return Err("PDF page settings are frozen without freezing decimal digits".to_string());
+        }
+        Ok(PdfDocument {
+            output_name,
+            config: PdfConfig {
+                output_mode,
+                decimal_digits,
+                compress_level,
+                objcompress_level,
+                major_version,
+                minor_version,
+                mag,
+            },
+            digits_frozen,
+            page_settings_frozen,
+            pages: Vec::new(),
+            pages_objects: Vec::new(),
+            current_pages: None,
+            pages_created_for: None,
+            fonts: Vec::new(),
+            font_index: HashMap::new(),
+        })
+    }
+}
+
 /// One committed page.  The parent is the source-created Pages object
 /// (`pdftex.web:19408-19422`).
 struct CommittedPage {
@@ -532,7 +666,12 @@ impl PdfDocument {
 
         // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
         let mut font_order: Vec<usize> = (0..self.fonts.len()).collect();
-        font_order.sort_by(|a, b| self.fonts[*a].face.tfm_name.cmp(&self.fonts[*b].face.tfm_name));
+        font_order.sort_by(|a, b| {
+            self.fonts[*a]
+                .face
+                .tfm_name
+                .cmp(&self.fonts[*b].face.tfm_name)
+        });
 
         for index in font_order {
             let font = &self.fonts[index];
@@ -553,7 +692,9 @@ impl PdfDocument {
                 .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
             let (first, last) = font::char_range(info.bc, info.ec, &used);
             let widths = widths[index].expect("reserved in the width phase");
-            let encoding = enc_file.as_ref().and_then(|file| enc_objects.get(file).copied());
+            let encoding = enc_file
+                .as_ref()
+                .and_then(|file| enc_objects.get(file).copied());
             // writefont.c: `fixedgentounicode > 0 && fo->fd != NULL &&
             // !pdffontnobuiltintounicode[fo->tex_font]`.  The custom
             // `\pdffontattr` string is printed only after this built-in
@@ -626,10 +767,7 @@ impl PdfDocument {
         objects.add_level(PdfObjectKind::Other, out.into_bytes(), 1)
     }
 
-    fn encoding_body(
-        encoding: &[Option<Vec<u8>>; 256],
-        used: &BTreeSet<u8>,
-    ) -> Vec<u8> {
+    fn encoding_body(encoding: &[Option<Vec<u8>>; 256], used: &BTreeSet<u8>) -> Vec<u8> {
         // Glyph names come from `.enc` files as raw bytes.  Append them
         // unchanged instead of decoding through UTF-8.
         let mut out = b"<< /Type /Encoding\n/Differences [".to_vec();
@@ -671,7 +809,14 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<(String, usize, usize), String> {
-        self.write_font_objects(objects, gentounicode, map, font_cache, font_attrs, omit_charset)?;
+        self.write_font_objects(
+            objects,
+            gentounicode,
+            map,
+            font_cache,
+            font_attrs,
+            omit_charset,
+        )?;
         let root = self.build_pages_tree(objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline

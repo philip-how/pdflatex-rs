@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}
+\pdfcatalog{/PageMode/UseNone} openaction user{<</S/URI/URI(https://example.invalid/)>>}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=4242
+Prefix \savedmacro{} register \the\savedcount.
+\pdfstartlink attr{/Border[0 0 0]} user{/Subtype/Link/A<</S/URI/URI(https://example.invalid/)>>}link text\pdfendlink{} and the smallest pdf-shell checkpoint sentence.
+
+\typeout{PDF-SHELL-PREFIX-ONCE}
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph for the ordinary main auxiliary.
+\end{document}

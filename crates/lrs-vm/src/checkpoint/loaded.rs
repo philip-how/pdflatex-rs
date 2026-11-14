@@ -906,6 +906,19 @@ pub(super) fn validate_raw_file_receipts(
 pub(super) fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
     failures.extend(check_raw_file_observations(vm));
+    failures.extend(check_loaded_environment(vm, format));
+    failures.extend(check_loaded_runtime_rest(vm));
+    failures
+}
+
+/// Loaded-format identity and environment checks shared by the default and
+/// PDF-shell profiles.  They are independent of which PDF runtime subset the
+/// profile accepts.
+pub(super) fn check_loaded_environment(
+    vm: &Vm,
+    format: &LoadedFormatIdentity,
+) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
     if vm.loaded_format.as_ref() != Some(format) {
         failures.push(BoundaryViolation::Identity(
             "running VM did not load the capsule's exact format bytes".to_string(),
@@ -921,7 +934,6 @@ pub(super) fn check_loaded_runtime(vm: &Vm, format: &LoadedFormatIdentity) -> Ve
             "running format identity differs from the loaded format".to_string(),
         ));
     }
-    failures.extend(check_loaded_runtime_rest(vm));
     failures
 }
 
@@ -935,7 +947,10 @@ fn check_loaded_runtime_state(vm: &Vm) -> Vec<BoundaryViolation> {
     failures
 }
 
-fn check_loaded_runtime_rest(vm: &Vm) -> Vec<BoundaryViolation> {
+/// Non-PDF runtime owners that must be empty for every loaded profile.  The
+/// split preserves the default profile's complete refusal set and order; the
+/// private PDF-shell profile adds its own typed PDF checks after this helper.
+pub(super) fn check_loaded_runtime_common(vm: &Vm) -> Vec<BoundaryViolation> {
     let mut failures = Vec::new();
     if vm.primitive_payload.is_some()
         || vm.reswitch
@@ -951,6 +966,20 @@ fn check_loaded_runtime_rest(vm: &Vm) -> Vec<BoundaryViolation> {
             "transient Vm scanner/dispatch state is live".to_string(),
         ));
     }
+    failures
+}
+
+fn check_loaded_runtime_rest(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = check_loaded_runtime_common(vm);
+    failures.extend(check_loaded_runtime_pdf_default(vm));
+    failures
+}
+
+/// The default loaded profiles require the per-document PDF runtime to be
+/// pristine.  This function is the unchanged refusal set; it is called
+/// without modification by V6/V7/V8/V9.
+fn check_loaded_runtime_pdf_default(vm: &Vm) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
     if !vm.pdf_form_active.is_empty() || !vm.pdf_pending_objects.is_empty() {
         failures.push(BoundaryViolation::Pdf(
             "PDF form/page traversal is active".to_string(),
@@ -1045,8 +1074,7 @@ fn page_has_content(state: &State) -> bool {
                 crate::nodes::Node::Char { .. }
                 | crate::nodes::Node::Rule { .. }
                 | crate::nodes::Node::Ligature { .. } => return true,
-                crate::nodes::Node::HList(box_node)
-                | crate::nodes::Node::VList(box_node) => {
+                crate::nodes::Node::HList(box_node) | crate::nodes::Node::VList(box_node) => {
                     if box_node.list.is_some() {
                         return true;
                     }
@@ -1063,7 +1091,7 @@ fn page_has_content(state: &State) -> bool {
     false
 }
 
-fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
+pub(super) fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
     let top = state.input_stack.last();
     let (
         active_file,
@@ -1186,8 +1214,7 @@ fn capture_file_history(
                 continue;
             }
         }
-        let bytes =
-            std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
+        let bytes = std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
         // The retained `FileData.lines` are the translated bytes the
         // interpreter actually consumed.  A package changed between its
         // `\input` and this capture must not be silently certified by hashing
@@ -1238,16 +1265,11 @@ fn capture_aux(
             )),
         ]));
     }
-    let name = vm
-        .host
-        .open_out_paths
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| {
-            CheckpointError::UnsupportedBoundary(vec![BoundaryViolation::Host(
-                "open output stream has no recorded path".to_string(),
-            )])
-        })?;
+    let name = vm.host.open_out_paths.get(&id).cloned().ok_or_else(|| {
+        CheckpointError::UnsupportedBoundary(vec![BoundaryViolation::Host(
+            "open output stream has no recorded path".to_string(),
+        )])
+    })?;
     let created_name = vm.host.created_out_files[0].clone();
     let path = canonical(Path::new(&name)).map_err(|_| {
         CheckpointError::UnsupportedBoundary(vec![BoundaryViolation::Host(format!(
@@ -1429,12 +1451,11 @@ pub(super) fn capture_loaded_runtime_with_aux(
         });
     }
     vm.host.flush_log();
-    let log_prefix =
-        std::fs::read(&log_canonical).map_err(|error| CheckpointError::io(&log_canonical, error))?;
+    let log_prefix = std::fs::read(&log_canonical)
+        .map_err(|error| CheckpointError::io(&log_canonical, error))?;
     let dependencies = collect_dependencies(source_path, &vm.state.fonts)?;
     let source_canonical = canonical(source_path)?;
-    let file_history =
-        capture_file_history(&vm.state, &source_canonical, &vm.host, aux_input)?;
+    let file_history = capture_file_history(&vm.state, &source_canonical, &vm.host, aux_input)?;
     let host = host_identity(vm);
     let aux = capture_aux(vm, &out_dir, &job_name, aux_input)?;
     let receipt_failures = check_owned_aux_receipts_agree(&vm.raw_file_observations, &aux);
@@ -1482,7 +1503,8 @@ pub(super) fn validate_loaded_format_identity(
             ]));
         }
     };
-    if format.format_ident == FORMAT_IDENT_INITEX || !format.format_ident.contains("preloaded format=")
+    if format.format_ident == FORMAT_IDENT_INITEX
+        || !format.format_ident.contains("preloaded format=")
     {
         return Err(CheckpointError::UnsupportedBoundary(vec![
             BoundaryViolation::Environment(format!(
@@ -1556,9 +1578,7 @@ pub(crate) fn capture_loaded(
     Ok((capsule, boundary))
 }
 
-pub(crate) fn encode_loaded(
-    capsule: &LoadedCheckpointCapsule,
-) -> Result<Vec<u8>, CheckpointError> {
+pub(crate) fn encode_loaded(capsule: &LoadedCheckpointCapsule) -> Result<Vec<u8>, CheckpointError> {
     let payload = bincode::serialize(capsule)
         .map_err(|error| CheckpointError::Serialize(error.to_string()))?;
     let mut bytes = Vec::with_capacity(LOADED_FRAME_HEADER_LEN + payload.len());
@@ -1613,9 +1633,7 @@ fn check_loaded_header(capsule: &LoadedCheckpointCapsule) -> Result<(), Checkpoi
             found: capsule.engine.clone(),
         });
     }
-    if capsule.profile != LOADED_PROFILE_NAME
-        || capsule.profile_version != LOADED_PROFILE_VERSION
-    {
+    if capsule.profile != LOADED_PROFILE_NAME || capsule.profile_version != LOADED_PROFILE_VERSION {
         return Err(CheckpointError::IncompatibleProfile {
             expected: format!("{LOADED_PROFILE_NAME} v{LOADED_PROFILE_VERSION}"),
             found: format!("{} v{}", capsule.profile, capsule.profile_version),
@@ -1709,7 +1727,7 @@ fn check_fresh_vm_state(vm: &Vm) -> Vec<BoundaryViolation> {
     failures
 }
 
-fn validate_file_history(
+pub(super) fn validate_file_history(
     history: &[FileIdentity],
     source_path: &Path,
     host: &Host,
@@ -1744,8 +1762,7 @@ fn validate_file_history(
                 name: format!("file history {}", identity.index),
             });
         }
-        let bytes =
-            std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
+        let bytes = std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
         if bytes.len() as u64 != identity.len || sha256(&bytes) != identity.sha256 {
             return Err(CheckpointError::DependencyMismatch {
                 kind: DependencyKind::Source,
@@ -1767,7 +1784,7 @@ fn validate_file_history(
 /// Associate the restored `FileData` records with the validated source and
 /// history before any log/auxiliary handle is opened.  This is the exact
 /// claimed source contract, not a general authentication of arbitrary State.
-fn validate_restored_file_history(
+pub(super) fn validate_restored_file_history(
     state: &State,
     history: &[FileIdentity],
     source_path: &Path,
@@ -1871,28 +1888,35 @@ pub(super) fn validate_aux(
     let expected_name = format!("{job_name}.aux");
     if path.parent() != Some(out_dir) {
         return Err(CheckpointError::AuxMismatch {
-            detail: format!("captured auxiliary {} escapes {}", path.display(), out_dir.display()),
+            detail: format!(
+                "captured auxiliary {} escapes {}",
+                path.display(),
+                out_dir.display()
+            ),
         });
     }
     if path.file_name().and_then(|value| value.to_str()) != Some(expected_name.as_str()) {
         return Err(CheckpointError::AuxMismatch {
-            detail: format!("captured auxiliary {} is not {expected_name}", path.display()),
+            detail: format!(
+                "captured auxiliary {} is not {expected_name}",
+                path.display()
+            ),
         });
     }
-    let metadata = std::fs::symlink_metadata(&path)
-        .map_err(|error| CheckpointError::AuxMismatch {
+    let metadata =
+        std::fs::symlink_metadata(&path).map_err(|error| CheckpointError::AuxMismatch {
             detail: format!("captured auxiliary {} is missing: {error}", path.display()),
         })?;
     if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
         return Err(CheckpointError::AuxMismatch {
-            detail: format!("captured auxiliary {} is not a regular file", path.display()),
+            detail: format!(
+                "captured auxiliary {} is not a regular file",
+                path.display()
+            ),
         });
     }
     let bytes = std::fs::read(&path).map_err(|error| CheckpointError::io(&path, error))?;
-    if bytes.len() as u64 != aux.len
-        || sha256(&bytes) != aux.sha256
-        || bytes != aux.prefix
-    {
+    if bytes.len() as u64 != aux.len || sha256(&bytes) != aux.sha256 || bytes != aux.prefix {
         return Err(CheckpointError::AuxMismatch {
             detail: format!(
                 "captured auxiliary {} has {} B / {}, expected {} B / {}",
@@ -1980,7 +2004,8 @@ pub(super) fn rollback_loaded_resume(
     log_prefix: &[u8],
     aux_path: &Path,
     aux_prefix: &[u8],
-) {    vm.host.open_out.clear();
+) {
+    vm.host.open_out.clear();
     vm.host.open_out_paths.clear();
     vm.host.open_out_created_new.clear();
     vm.host.flush_log();
@@ -2104,8 +2129,8 @@ pub(crate) fn resume_loaded_and_finish(
         .append(true)
         .open(&log_canonical)
         .map_err(|error| CheckpointError::io(&log_canonical, error))?;
-    let aux_handle = open_loaded_aux_append(&aux_path)
-        .map_err(|error| CheckpointError::io(&aux_path, error))?;
+    let aux_handle =
+        open_loaded_aux_append(&aux_path).map_err(|error| CheckpointError::io(&aux_path, error))?;
 
     // Everything below is infallible publication.
     apply_host(vm, &host);

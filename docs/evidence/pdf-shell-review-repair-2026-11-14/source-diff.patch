@@ -1,0 +1,470 @@
+diff --git a/crates/lrs-vm/src/checkpoint/loaded_pdf.rs b/crates/lrs-vm/src/checkpoint/loaded_pdf.rs
+index 12b98d1b..fe2b6e1e 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded_pdf.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded_pdf.rs
+@@ -21,12 +21,12 @@
+ //! `.lfmt` schema and all older profiles are unchanged.
+ 
+ use super::loaded::{
+-    capture_loaded_runtime, check_fresh_loaded_vm, check_fresh_prepared_resume_vm,
+-    check_loaded_environment, check_loaded_runtime_common, check_loaded_state,
+-    check_raw_file_observations, loaded_aux_register, loaded_boundary_report,
+-    open_loaded_aux_append, rollback_loaded_resume, validate_aux, validate_file_history,
+-    validate_loaded_format_identity, validate_raw_file_receipts, validate_restored_file_history,
+-    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport,
++    AuxStreamIdentity, FileIdentity, LoadedBoundaryReport, capture_loaded_runtime,
++    check_fresh_loaded_vm, check_fresh_prepared_resume_vm, check_loaded_environment,
++    check_loaded_runtime_common, check_loaded_state, check_raw_file_observations,
++    loaded_aux_register, loaded_boundary_report, open_loaded_aux_append, rollback_loaded_resume,
++    validate_aux, validate_file_history, validate_loaded_format_identity,
++    validate_raw_file_receipts, validate_restored_file_history,
+ };
+ use super::*;
+ use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver, TokenTable};
+@@ -249,6 +249,34 @@ fn check_token_table(
+     failures
+ }
+ 
++/// Audit every PDF-owned token list, including retained boxes and raw object
++/// definitions. The catalog has its separate table; State PDF owners must
++/// also be associated with names in the actual restored interpreter.
++fn check_state_pdf_tokens(state: &State, objects: &ObjectStore) -> Vec<BoundaryViolation> {
++    let mut capture = TokenCapture::new();
++    for (_, node) in state.nodes.live_nodes() {
++        if matches!(node, Node::Whatsit(Whatsit::Pdf(_))) {
++            let _ = node.clone().capture_format(&mut capture);
++        }
++    }
++    let _ = objects.capture_table(&mut capture);
++    let tokens = capture.into_table();
++    let mut failures = Vec::new();
++    for index in 0..tokens.len() {
++        for token in tokens.get(index).expect("owned table index").as_slice() {
++            if let TokenKind::Cs(cs) = token.kind() {
++                if state.eqtb.name(cs).is_none() {
++                    failures.push(BoundaryViolation::Pdf(format!(
++                        "State PDF token list {index} names control sequence {} outside the restored eqtb",
++                        cs.0
++                    )));
++                }
++            }
++        }
++    }
++    failures
++}
++
+ fn check_start_link_geometry(
+     object: PdfObjId,
+     width: i32,
+@@ -276,15 +304,28 @@ fn check_page_pdf_whatsits(
+     let mut failures = Vec::new();
+     let mut last_start_link = None;
+     let mut visited = 0usize;
++    let mut page_nodes = std::collections::HashSet::new();
+     walk_list(
+         state,
+         objects,
+         state.page_head,
+         0,
+         &mut visited,
++        &mut page_nodes,
+         &mut last_start_link,
+         &mut failures,
+     );
++    // This profile supports pending PDF nodes only in the unshipped page.
++    // Box registers and other retained roots are not silently outside its
++    // validation boundary. Ordinary non-PDF boxes remain supported.
++    for (id, node) in state.nodes.live_nodes() {
++        if matches!(node, Node::Whatsit(Whatsit::Pdf(_))) && !page_nodes.contains(&id) {
++            failures.push(BoundaryViolation::Pdf(format!(
++                "PDF whatsit node {} outside the unshipped page list is unsupported",
++                id.0
++            )));
++        }
++    }
+     (failures, last_start_link)
+ }
+ 
+@@ -294,6 +335,7 @@ fn walk_list(
+     head: Option<crate::NodeId>,
+     depth: usize,
+     visited: &mut usize,
++    page_nodes: &mut std::collections::HashSet<crate::NodeId>,
+     last_start_link: &mut Option<PdfObjId>,
+     failures: &mut Vec<BoundaryViolation>,
+ ) {
+@@ -319,6 +361,7 @@ fn walk_list(
+             )));
+             return;
+         };
++        page_nodes.insert(id);
+         match node {
+             Node::Whatsit(Whatsit::Pdf(whatsit)) => match whatsit {
+                 PdfWhatsit::StartLink {
+@@ -393,6 +436,7 @@ fn walk_list(
+                     box_node.list,
+                     depth + 1,
+                     visited,
++                    page_nodes,
+                     last_start_link,
+                     failures,
+                 );
+@@ -407,6 +451,7 @@ fn walk_list(
+                     *list,
+                     depth + 1,
+                     visited,
++                    page_nodes,
+                     last_start_link,
+                     failures,
+                 );
+@@ -422,6 +467,7 @@ fn walk_list(
+                     *pre_break,
+                     depth + 1,
+                     visited,
++                    page_nodes,
+                     last_start_link,
+                     failures,
+                 );
+@@ -431,6 +477,7 @@ fn walk_list(
+                     *post_break,
+                     depth + 1,
+                     visited,
++                    page_nodes,
+                     last_start_link,
+                     failures,
+                 );
+@@ -448,6 +495,7 @@ fn walk_list(
+                         *nested,
+                         depth + 1,
+                         visited,
++                        page_nodes,
+                         last_start_link,
+                         failures,
+                     );
+@@ -464,7 +512,29 @@ fn check_runtime_targets(
+     objects: &ObjectStore,
+     shell: &LoadedPdfShell,
+ ) -> Vec<BoundaryViolation> {
+-    let mut failures = Vec::new();
++    let mut failures = check_state_pdf_tokens(state, objects);
++    let container = shell.objects.active_stream.as_ref().map(|stream| stream.0);
++    let mut writers = std::collections::HashMap::new();
++    for (id, node) in state.nodes.live_nodes() {
++        let object = match node {
++            Node::Whatsit(Whatsit::Pdf(
++                PdfWhatsit::StartLink { object, .. } | PdfWhatsit::Annot { object, .. },
++            )) => *object,
++            _ => continue,
++        };
++        if Some(object) == container {
++            failures.push(BoundaryViolation::Pdf(format!(
++                "pending PDF writer node {} claims active object-stream container {}",
++                id.0, object.0
++            )));
++        }
++        if let Some(prior) = writers.insert(object, id) {
++            failures.push(BoundaryViolation::Pdf(format!(
++                "pending PDF writer nodes {} and {} claim the same object {}",
++                prior.0, id.0, object.0
++            )));
++        }
++    }
+     if shell.image_config.is_none() {
+         failures.push(BoundaryViolation::Pdf(
+             "frozen PDF image configuration is missing".to_string(),
+@@ -1347,35 +1417,43 @@ mod unit_tests {
+ 
+         let mut missing_body = table.clone();
+         missing_body.slots[0].body = None;
+-        assert!(state
+-            .pdf_objects
+-            .validate_runtime_table(&missing_body)
+-            .unwrap_err()
+-            .contains("used without a complete body"));
++        assert!(
++            state
++                .pdf_objects
++                .validate_runtime_table(&missing_body)
++                .unwrap_err()
++                .contains("used without a complete body")
++        );
+ 
+         let mut stale_index = table.clone();
+         stale_index.slots[0].os = Some((PdfObjId(2), 1, false));
+-        assert!(state
+-            .pdf_objects
+-            .validate_runtime_table(&stale_index)
+-            .unwrap_err()
+-            .contains("membership"));
++        assert!(
++            state
++                .pdf_objects
++                .validate_runtime_table(&stale_index)
++                .unwrap_err()
++                .contains("membership")
++        );
+ 
+         let mut duplicate = table.clone();
+         duplicate.active_stream = Some((PdfObjId(2), vec![PdfObjId(1), PdfObjId(1)]));
+-        assert!(state
+-            .pdf_objects
+-            .validate_runtime_table(&duplicate)
+-            .unwrap_err()
+-            .contains("twice"));
++        assert!(
++            state
++                .pdf_objects
++                .validate_runtime_table(&duplicate)
++                .unwrap_err()
++                .contains("twice")
++        );
+ 
+         let mut self_container = table.clone();
+         self_container.active_stream = Some((PdfObjId(1), vec![PdfObjId(1)]));
+-        assert!(state
+-            .pdf_objects
+-            .validate_runtime_table(&self_container)
+-            .unwrap_err()
+-            .contains("container"));
++        assert!(
++            state
++                .pdf_objects
++                .validate_runtime_table(&self_container)
++                .unwrap_err()
++                .contains("container")
++        );
+ 
+         let slot = PdfPersistentSlot {
+             kind: PdfObjectKind::Dest,
+@@ -1388,17 +1466,19 @@ mod unit_tests {
+         };
+         let mut forbidden = PdfObjectTable::default();
+         forbidden.slots.push(slot);
+-        assert!(validate_serialized_pdf_state(&{
+-            let mut state = empty_state();
+-            state.pdf_objects = crate::pdf::object::ObjectStore::from_table(
+-                forbidden,
+-                &TokenResolver::new(TokenCapture::new().into_table()),
+-            )
+-            .expect("empty resolver");
+-            FormatState::capture(state)
+-        })
+-        .iter()
+-        .any(|failure| format!("{failure}").contains("kind Dest")));
++        assert!(
++            validate_serialized_pdf_state(&{
++                let mut state = empty_state();
++                state.pdf_objects = crate::pdf::object::ObjectStore::from_table(
++                    forbidden,
++                    &TokenResolver::new(TokenCapture::new().into_table()),
++                )
++                .expect("empty resolver");
++                FormatState::capture(state)
++            })
++            .iter()
++            .any(|failure| format!("{failure}").contains("kind Dest"))
++        );
+ 
+         let mut state = empty_state();
+         let action = one_other_slot(&mut state);
+@@ -1478,9 +1558,47 @@ mod unit_tests {
+         startlink.page_contents = crate::nodes::PAGE_BOX_THERE;
+         let (failures, last) = check_page_pdf_whatsits(&startlink, &startlink.pdf_objects);
+         assert_eq!(last, Some(object));
+-        assert!(failures
+-            .iter()
+-            .any(|failure| format!("{failure}").contains("scan-time dimensions")));
++        assert!(
++            failures
++                .iter()
++                .any(|failure| format!("{failure}").contains("scan-time dimensions"))
++        );
++    }
++
++    #[test]
++    fn state_pdf_tokens_and_non_page_roots_are_checked() {
++        let bad = TokenList::new(vec![Token::cs(CsId(10_000_000))]);
++        let mut state = empty_state();
++        state
++            .nodes
++            .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::Literal {
++                late: false,
++                mode: crate::nodes::LiteralMode::SetOrigin,
++                tokens: bad.clone(),
++            })));
++        assert!(
++            check_state_pdf_tokens(&state, &state.pdf_objects)
++                .iter()
++                .any(|f| format!("{f}").contains("outside the restored eqtb"))
++        );
++        assert!(
++            check_page_pdf_whatsits(&state, &state.pdf_objects)
++                .0
++                .iter()
++                .any(|f| format!("{f}").contains("outside the unshipped page list"))
++        );
++        let mut state = empty_state();
++        state.pdf_objects.add_raw(crate::pdf::object::RawObjectDef {
++            stream: false,
++            attr: Some(bad.clone()),
++            file: false,
++            data: bad,
++        });
++        assert!(
++            check_state_pdf_tokens(&state, &state.pdf_objects)
++                .iter()
++                .any(|f| format!("{f}").contains("outside the restored eqtb"))
++        );
+     }
+ 
+     #[test]
+@@ -1490,9 +1608,11 @@ mod unit_tests {
+         let list = TokenList::new(vec![Token::cs(CsId(10_000_000))]);
+         let reference = capture.intern(&list);
+         let tokens = capture.into_table();
+-        assert!(check_token_table(&tokens, Some(reference), &state.eqtb)
+-            .iter()
+-            .any(|failure| format!("{failure}").contains("outside the restored eqtb")));
++        assert!(
++            check_token_table(&tokens, Some(reference), &state.eqtb)
++                .iter()
++                .any(|failure| format!("{failure}").contains("outside the restored eqtb"))
++        );
+         assert!(check_token_table(&TokenCapture::new().into_table(), None, &state.eqtb).is_empty());
+         let mut capture = TokenCapture::new();
+         let _ = capture.intern(&TokenList::new(vec![Token::letter(b'x')]));
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index 2d6ee0f3..bdacdd99 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -8,6 +8,7 @@ use super::loaded_aux;
+ use super::loaded_edit;
+ use super::loaded_para;
+ use super::*;
++use crate::{nodes::Node, ids::TokenList, token::Token};
+ use crate::pdfstate::PdfState;
+ use std::fs;
+ use std::path::{Path, PathBuf};
+@@ -8220,6 +8221,15 @@ fn run_loaded_pdf_capsule_case(
+     assert_loaded_pdf_failure(dir, source, format, &mutated, needle, captured_log, captured_aux);
+ }
+ 
++// Rebuild the saved State without changing the independent PDF-runtime DTO.
++fn edit_pdf_capsule_state(capsule: &mut loaded_pdf::LoadedPdfCapsule, f: impl FnOnce(&mut State)) {
++    let replacement = crate::snapshot::FormatState::capture(State::new(3, true));
++    let saved = std::mem::replace(&mut capsule.state, replacement);
++    let mut state = saved.restore().expect("restore genuine test State");
++    f(&mut state);
++    capsule.state = crate::snapshot::FormatState::capture(state);
++}
++
+ /// Semantic negative controls on the actual captured V10 State/runtime.  Each
+ /// mutation is re-framed with a recomputed digest so the semantic checks, not
+ /// the integrity hash, own the refusal.  One stale-digest case verifies the
+@@ -8263,6 +8273,97 @@ fn loaded_pdf_shell_negatives_and_retry_are_fail_closed() {
+     let captured_aux = read(&dir.join("article.aux"));
+     assert!(!dir.join("article.pdf").exists());
+ 
++    for owner in ["action", "attr", "annot", "dest", "raw"] {
++        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
++            &format!("pending-token-{owner}"), "State PDF token list",
++            &captured_log, &captured_aux, |capsule| {
++                let bad = TokenList::new(vec![Token::cs(crate::ids::CsId(10_000_000))]);
++                edit_pdf_capsule_state(capsule, |state| {
++                    if owner == "raw" {
++                        state.pdf_objects.add_raw(crate::pdf::object::RawObjectDef {
++                            stream: false, attr: None, file: false, data: bad,
++                        });
++                        return;
++                    }
++                    let id = state.nodes.live_nodes().find_map(|(id, node)| {
++                        matches!(node, Node::Whatsit(crate::nodes::Whatsit::Pdf(
++                            crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)
++                    }).expect("pending link");
++                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
++                    if let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, attr, action } = link {
++                        match owner {
++                            "action" => action.kind = crate::pdf::link::PdfActionKind::User { tokens: bad },
++                            "attr" => *attr = Some(bad),
++                            "annot" => *link = crate::nodes::PdfWhatsit::Annot { object: *object, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: bad },
++                            "dest" => {
++                                let dest = crate::nodes::PdfWhatsit::Dest {
++                                    id: crate::pdf::link::PdfDestId::Name(bad),
++                                    dest_type: crate::pdf::link::PdfDestType::Xyz, zoom: None,
++                                    width: 0, height: 0, depth: 0,
++                                };
++                                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(dest)));
++                            }
++                            _ => unreachable!(),
++                        }
++                    }
++                });
++                if owner == "annot" { capsule.pdf.last_link = 0; }
++                if owner == "raw" {
++                    capsule.pdf.objects.slots.push(crate::pdf::object::PdfObjectRuntimeSlot {
++                        body: None, used: false, scheduled: false, rejected: false, os: None,
++                    });
++                }
++                loaded_pdf::refresh_pdf_shell_digest(capsule);
++            });
++    }
++    for annot in [false, true] {
++        run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
++            if annot { "annot-container" } else { "link-container" },
++            "claims active object-stream container", &captured_log, &captured_aux, |capsule| {
++                let container = capsule.pdf.objects.active_stream.as_ref().unwrap().0;
++                edit_pdf_capsule_state(capsule, |state| {
++                    let id = state.nodes.live_nodes().find_map(|(id,node)| matches!(node,
++                        Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(id)).unwrap();
++                    let Node::Whatsit(crate::nodes::Whatsit::Pdf(link)) = state.nodes.get_mut(id).unwrap() else { unreachable!() };
++                    let crate::nodes::PdfWhatsit::StartLink { object, width, height, depth, geometry, .. } = link else { unreachable!() };
++                    *object = container;
++                    if annot { *link = crate::nodes::PdfWhatsit::Annot { object: container, width: *width, height: *height, depth: *depth, geometry: geometry.clone(), data: TokenList::default() }; }
++                });
++                capsule.pdf.last_link = if annot { 0 } else { container.0 as i32 };
++                loaded_pdf::refresh_pdf_shell_digest(capsule);
++            });
++    }
++    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
++        "off-page-pdf", "outside the unshipped page list", &captured_log, &captured_aux, |capsule| {
++            edit_pdf_capsule_state(capsule, |state| {
++                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::Literal {
++                    late: false, mode: crate::nodes::LiteralMode::SetOrigin, tokens: TokenList::default(),
++                })));
++            });
++        });
++    run_loaded_pdf_capsule_case(&dir, &source, &format, &capsule_path,
++        "duplicate-pending-writer", "claim the same object", &captured_log, &captured_aux, |capsule| {
++            edit_pdf_capsule_state(capsule, |state| {
++                let node = state.nodes.live_nodes().find_map(|(_,node)| matches!(node,
++                    Node::Whatsit(crate::nodes::Whatsit::Pdf(crate::nodes::PdfWhatsit::StartLink { .. }))).then_some(node.clone())).unwrap();
++                state.nodes.alloc(node);
++            });
++        });
++    // Genuine non-page owner: a retained box whose literal would be used later.
++    let boxed_source = root.join("src/boxed.tex");
++    let boxed_text = LATEX_LOADED_PDF_SHELL.replace("\\savedcount=4242", "\\savedcount=4242\n\\setbox0=\\hbox{\\pdfliteral{q Q}boxed}")
++        .replace("Second paragraph", "\\box0 Second paragraph");
++    fs::write(&boxed_source, boxed_text).unwrap();
++    let boxed_native_dir = make_job_dir(&root, "boxed-native");
++    require_success(&loaded_pdf_helper("run", &boxed_native_dir, &boxed_source, &format, None), "boxed native");
++    let boxed_dir = make_job_dir(&root, "boxed-capture");
++    let boxed_cap = boxed_dir.join("boxed.cap");
++    let boxed = loaded_pdf_helper("capture-pdf-loaded", &boxed_dir, &boxed_source, &format, Some(&boxed_cap));
++    assert_eq!(boxed.status.code(), Some(20), "{}", stderr(&boxed));
++    assert!(stderr(&boxed).contains("outside the unshipped page list"), "{}", stderr(&boxed));
++    assert!(!boxed_cap.exists());
++    assert!(!boxed_dir.join("article.pdf").exists());
++
+     run_loaded_pdf_capsule_case(
+         &dir,
+         &source,
+@@ -8699,7 +8800,7 @@ fn loaded_pdf_shell_negatives_and_retry_are_fail_closed() {
+ 
+     let mut results = String::new();
+     results.push_str("V10 semantic negatives and rollback\n");
+-    results.push_str("semantic_cases=23\n");
++    results.push_str("semantic_cases=32\n");
+     results.push_str("geometry_capture_refusal=true\n");
+     results.push_str("same_vm_append_failure_retry=true\n");
+     results.push_str(&format!(
