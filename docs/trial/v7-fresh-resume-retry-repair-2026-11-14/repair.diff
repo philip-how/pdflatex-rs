@@ -1,0 +1,269 @@
+diff --git a/crates/lrs-vm/src/checkpoint/loaded.rs b/crates/lrs-vm/src/checkpoint/loaded.rs
+index 3fc0e5d..d8194a4 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded.rs
+@@ -1524,21 +1524,18 @@ pub(super) fn check_fresh_loaded_vm(
+     Ok(())
+ }
+ 
+-/// Fresh-VM check for the private V7 format-identity preparation.  The VM has
+-/// no decoded format `State`; its placeholder `State` is verified fresh but
+-/// is never used as format evidence.  The restored capsule `State` is
++/// Fresh-VM check before private V7 format-identity preparation/publication.
++/// The VM has no decoded format `State`; its placeholder `State` is verified
++/// fresh but is never used as format evidence.  The restored capsule `State` is
+ /// associated with the bound format identity later by `check_loaded_state`,
+ /// before any output/handle/guard publication.
+-pub(super) fn check_fresh_prepared_resume_vm(
+-    vm: &Vm,
+-    format: &LoadedFormatIdentity,
+-) -> Result<(), CheckpointError> {
++pub(super) fn check_fresh_prepared_resume_vm(vm: &Vm) -> Result<(), CheckpointError> {
+     if !vm.tracks_loaded_checkpoints() {
+         return Err(CheckpointError::TrackingDisabled);
+     }
+-    if vm.loaded_format.as_ref() != Some(format) {
++    if vm.loaded_format_loaded || vm.loaded_format.is_some() {
+         return Err(CheckpointError::FormatMismatch {
+-            detail: "fresh VM did not bind the capsule's exact format bytes".to_string(),
++            detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
+         });
+     }
+     let mut failures = check_fresh_vm_state(vm);
+diff --git a/crates/lrs-vm/src/checkpoint/loaded_edit.rs b/crates/lrs-vm/src/checkpoint/loaded_edit.rs
+index 18eb72f..78fd210 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded_edit.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded_edit.rs
+@@ -677,7 +677,7 @@ pub(crate) fn resume_loaded_edit_and_finish(
+     capsule: LoadedEditCapsule,
+     source_path: &Path,
+ ) -> Result<ResumeOutcome, CheckpointError> {
+-    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ false)
++    resume_loaded_edit_body(vm, capsule, source_path, None)
+ }
+ 
+ /// Private V7 fresh-resume entry.  The VM has deliberately not called
+@@ -699,17 +699,20 @@ pub(crate) fn resume_loaded_edit_from_fresh_format(
+             detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
+         });
+     }
++    // Reject dirty callers before even preparing handlers/format provenance.
++    check_fresh_prepared_resume_vm(vm)?;
+     let etex = capsule.state.etex;
+-    vm.load_format_resume_identity(&capsule.format, etex)
++    let prepared = vm
++        .prepare_format_resume_identity(&capsule.format, etex)
+         .map_err(|detail| CheckpointError::FormatMismatch { detail })?;
+-    resume_loaded_edit_body(vm, capsule, source_path, /* prepared */ true)
++    resume_loaded_edit_body(vm, capsule, source_path, Some(prepared))
+ }
+ 
+ fn resume_loaded_edit_body(
+     vm: &mut Vm,
+     capsule: LoadedEditCapsule,
+     source_path: &Path,
+-    prepared: bool,
++    prepared: Option<crate::dump::ResumeFormatPreparation>,
+ ) -> Result<ResumeOutcome, CheckpointError> {
+     check_loaded_edit_header(&capsule)?;
+     let LoadedEditCapsule {
+@@ -728,8 +731,8 @@ fn resume_loaded_edit_body(
+         state,
+         ..
+     } = capsule;
+-    if prepared {
+-        check_fresh_prepared_resume_vm(vm, &format)?;
++    if prepared.is_some() {
++        check_fresh_prepared_resume_vm(vm)?;
+     } else {
+         check_fresh_loaded_vm(vm, &format, state.interaction)?;
+     }
+@@ -828,16 +831,21 @@ fn resume_loaded_edit_body(
+     let aux_handle = open_loaded_aux_append(&aux_path)
+         .map_err(|error| CheckpointError::io(&aux_path, error))?;
+ 
+-    apply_host(vm, &host);
+-    vm.host.log_file = Some(BufWriter::new(log_handle));
+-    vm.state = restored;
+-    vm.log_opened = true;
+-    vm.log_name = log.log_name.clone();
+     let aux_input_name = aux_path
+         .file_name()
+         .and_then(|value| value.to_str())
+         .map(|value| value.as_bytes().to_vec())
+         .ok_or_else(|| CheckpointError::InvalidCapsule("aux path has no file name".to_string()))?;
++    // All fallible pre-publication work is complete. In particular, failed
++    // append acquisition leaves format identity, handlers and Host unchanged.
++    if let Some(prepared) = prepared {
++        prepared.publish(vm);
++    }
++    apply_host(vm, &host);
++    vm.host.log_file = Some(BufWriter::new(log_handle));
++    vm.state = restored;
++    vm.log_opened = true;
++    vm.log_name = log.log_name.clone();
+     install_loaded_lookup_guard(&dependencies, (aux_input_name, display_path(&aux_path)));
+     let aux_open_name = display_path(&aux_path);
+     vm.host
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index 5f76f40..6e3aa72 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -1876,6 +1876,7 @@ fn loaded_checkpoint_process_helper() {
+             | "capture-edit-loaded"
+             | "resume-edit-loaded"
+             | "resume-edit-loaded-fresh"
++            | "resume-edit-loaded-fresh-retry"
+             | "resume-edit-loaded-fresh-auxfail"
+             | "resume-edit-loaded-fresh-reuse"
+     );
+@@ -1889,6 +1890,7 @@ fn loaded_checkpoint_process_helper() {
+         role.as_str(),
+         "resume-edit-loaded-fresh"
+             | "resume-edit-loaded-fresh-ordinary"
++            | "resume-edit-loaded-fresh-retry"
+             | "resume-edit-loaded-fresh-auxfail"
+             | "resume-edit-loaded-fresh-reuse"
+     );
+@@ -2063,6 +2065,51 @@ fn loaded_checkpoint_process_helper() {
+                     }
+                 }
+             }
++            if role == "resume-edit-loaded-fresh-retry" {
++                let before_state = vm.state.eqtb.meanings.clone();
++                let before_buffer = vm.state.buffer.clone();
++                let before_identity = (vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex);
++                let before_printable = vm.host.xprn;
++                let before_handlers: Vec<_> = (0..128).map(|cmd| (
++                    vm.handlers.assign(cmd).map(|f| f as usize),
++                    vm.handlers.expand(cmd).map(|f| f as usize),
++                )).collect();
++                let before_raw = vm.raw_file_observations.clone();
++                let before_log = read(&std::env::current_dir().unwrap().join("article.log"));
++                let before_aux = read(&std::env::current_dir().unwrap().join("article.aux"));
++                loaded::arm_loaded_aux_append_failure();
++                let first = loaded_edit::resume_loaded_edit_from_fresh_format(
++                    &mut vm,
++                    loaded_edit::decode_loaded_edit(&bytes).expect("decode retry capsule"),
++                    &source,
++                );
++                assert!(matches!(first, Err(CheckpointError::Io { .. })), "{first:?}");
++                assert!(vm.state.files.is_empty());
++                assert_eq!(vm.state.input_stack.len(), 1);
++                assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
++                assert!(!vm.state.log_opened);
++                assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
++                assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
++                assert_eq!(vm.host.xprn, before_printable);
++                assert_eq!(vm.state.eqtb.meanings, before_state);
++                assert_eq!(vm.state.buffer, before_buffer);
++                assert_eq!((vm.state.format_ident.clone(), vm.state.interaction, vm.state.etex), before_identity);
++                let after_handlers: Vec<_> = (0..128).map(|cmd| (
++                    vm.handlers.assign(cmd).map(|f| f as usize),
++                    vm.handlers.expand(cmd).map(|f| f as usize),
++                )).collect();
++                assert_eq!(after_handlers, before_handlers);
++                assert_eq!(vm.raw_file_observations, before_raw);
++                assert!(vm.host.log_file.is_none());
++                assert!(vm.host.open_out.is_empty());
++                assert!(vm.host.open_in.is_empty());
++                assert!(vm.host.created_out_files.is_empty());
++                LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
++                assert_eq!(read(&std::env::current_dir().unwrap().join("article.log")), before_log);
++                assert_eq!(read(&std::env::current_dir().unwrap().join("article.aux")), before_aux);
++                assert!(!std::env::current_dir().unwrap().join("article.pdf").exists());
++                eprintln!("FRESH-APPEND-FAILURE-UNCHANGED: retrying same VM");
++            }
+             if role == "resume-edit-loaded-fresh-auxfail" {
+                 loaded::arm_loaded_aux_append_failure();
+             }
+@@ -4780,6 +4827,7 @@ fn loaded_edit_fresh_format_resume_matches_full_load_control() {
+     for (label, role) in [
+         ("full", "resume-edit-loaded"),
+         ("fresh", "resume-edit-loaded-fresh"),
++        ("fresh-retry", "resume-edit-loaded-fresh-retry"),
+     ] {
+         let dir = make_job_dir(&root, &format!("capture-{label}"));
+         let capsule = dir.join("loaded-edit.cap");
+@@ -4849,7 +4897,7 @@ fn loaded_edit_fresh_format_resume_matches_full_load_control() {
+             "{label} warning line numbers differ from clean edited rebuild"
+         );
+         match *label {
+-            "fresh" => assert!(String::from_utf8_lossy(&resumed.stdout)
++            "fresh" | "fresh-retry" => assert!(String::from_utf8_lossy(&resumed.stdout)
+                 .contains("RESUME-LOADED-EDIT-FRESH-OK")),
+             _ => assert!(String::from_utf8_lossy(&resumed.stdout)
+                 .contains("RESUME-LOADED-EDIT-OK")),
+diff --git a/crates/lrs-vm/src/dump.rs b/crates/lrs-vm/src/dump.rs
+index 9b44a9a..6d7250a 100644
+--- a/crates/lrs-vm/src/dump.rs
++++ b/crates/lrs-vm/src/dump.rs
+@@ -389,7 +389,36 @@ impl Vm {
+     }
+ }
+ 
++/// Validated format preparation stays local until checkpoint append handles
++/// and all state associations have been acquired successfully.
++pub(crate) struct ResumeFormatPreparation {
++    printable: [bool; 256],
++    handlers: crate::registry::Handlers,
++    identity: crate::checkpoint::LoadedFormatIdentity,
++}
++
++impl ResumeFormatPreparation {
++    pub(crate) fn publish(self, vm: &mut Vm) {
++        vm.host.xprn = self.printable;
++        vm.handlers = self.handlers;
++        vm.loaded_format = Some(self.identity);
++        vm.loaded_format_loaded = true;
++    }
++}
++
+ impl Vm {
++    /// Explicit publication used only by the successful-preparation/reuse control.
++    #[cfg(test)]
++    pub(crate) fn load_format_resume_identity(
++        &mut self,
++        expected: &crate::checkpoint::LoadedFormatIdentity,
++        etex: bool,
++    ) -> Result<(), String> {
++        self.prepare_format_resume_identity(expected, etex)?
++            .publish(self);
++        Ok(())
++    }
++
+     /// Private V7 fresh-resume preparation.  This is **not** a general format
+     /// load and is never reachable from the ordinary CLI.
+     ///
+@@ -407,11 +436,11 @@ impl Vm {
+     /// capsule `State` is restored and associated with `expected` later by the
+     /// V7 resume body before any output effect.  The ordinary [`Vm::load_format`]
+     /// remains the full-decode control/fallback.
+-    pub(crate) fn load_format_resume_identity(
+-        &mut self,
++    pub(crate) fn prepare_format_resume_identity(
++        &self,
+         expected: &crate::checkpoint::LoadedFormatIdentity,
+         etex: bool,
+-    ) -> Result<(), String> {
++    ) -> Result<ResumeFormatPreparation, String> {
+         if !self.tracks_loaded_checkpoints() {
+             return Err(
+                 "resume format preparation requires loaded-checkpoint tracking".to_string(),
+@@ -492,11 +521,11 @@ impl Vm {
+         // Handlers come from the current engine's registry constructor, never
+         // from the capsule.  The scratch State is discarded exactly as before.
+         let scratch = Vm::new(expected.interaction, etex).map_err(|error| error.to_string())?;
+-        self.host.xprn = printable;
+-        self.handlers = scratch.handlers;
+-        self.loaded_format = Some(expected.clone());
+-        self.loaded_format_loaded = true;
+-        Ok(())
++        Ok(ResumeFormatPreparation {
++            printable,
++            handlers: scratch.handlers,
++            identity: expected.clone(),
++        })
+     }
+ }
+ 
