@@ -22,7 +22,7 @@ reviewed engine554/0/25 and schema33, without repeating full108.
 
 ## Pricing boundary and active work
 
-User explicitly said keep going; speed baseline launched 2026-11-14T01:55Z:
+COMPLETED speed baseline (launched 2026-11-14T01:55Z):
 node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3A52837048-866a-4bf4-a6fc-c6d337ff8033
 One paid DeepSeek test engineer, no other agents/reviews. Current release
 performance baseline only, base431f458/runtime40c362d; one optimized -j1
@@ -39,7 +39,7 @@ about12GiB free at launch; no retained-evidence cleanup or /tmp-heavy build.
 Pause enabled/bound/nextMonday00:55 verified BEFORE paid launch; HARD STOP
 2026-11-16T00:55:00Z in brief. Completion wakes/no polling. No new waiver.
 
-UTC checked 2026-11-14T01:56:11Z, Saturday paid window OPEN. One-time pause
+UTC checked 2026-11-14T02:16:32Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -977,3 +977,27 @@ choosing whether to prioritize cross-cutting shared-spec/source-memory
 compatibility now or defer this strictRED while pursuing other trial work.
 Neither choice waives14505 or turns08149NOVERDICT into a pass. Onlyfont6 has
 user deferral. Preserve these limits and avoid repeated diagnostic-only loops.
+
+## Current release performance baseline COMPLETE
+
+52837048 returned53ba5e5/eda0f71, report PERFORMANCE-BASELINE-2026-11-14.md
+merged unchangedengine. Baseline source431f458 equals reviewedf1bad16/40c362d.
+Release /home/philip/.cache/latex-rs-build-tmp/perf-baseline-2026-11-14-target/release/lrs-vm
+4107784B SHA8a47496b5b0885914018938ebdfba87caa69e505e5157e49318a1074401dff0c.
+Format a527f09a unchanged. Fixed6workloads warmcachefreshprocess CPU3 paired
+alternating: startup47.977ms vs40.949, csname540.539vs325.305,ifx481.922vs321.798,
+hello70.089vs59.199,long55p215.089vs127.746,gx215.360vs150.943.
+Realwarm-auxonepass14493(10p)1040.390vs848.684,02010(27p)417.405vs274.222.
+n7–15, MAD/rawsamples retained; no concurrentbuild/engine in snapshots.
+All fixturegates/fonts/CMap/aux pass including55/55rasters. Bothrealcandidate
+PDFs byte-identical retained108candidate, refs byte-identical lockedoracle.
+Manager verified1333rawhashes(manifesta15e1400...),6retainedartifacthashes and
+14unchangedfixtures. Corrected commands.sh to avoid repurposing HOME; no
+engine/helpersemantic/gate/test/format edit. No duplicatefullsuite/108run.
+Coarse657sample profile inclusive font_for21%,emit_char25%,shipout34% overlap
+(DO NOT add). FontInfo deepclones appear percharacter; next task should COUNT
+and confirm hotpath before ONE narrow optimization, not guess from profile.
+Mid-document resume UNSUPPORTED: formatload scrubs nest/input/page, delimpointer
+serde-skipped; format startup timing NOT editinglatency. No speedup claim yet.
+No active baselineengineer/review; upcoming implementation must keep all
+sourceidentity/lateattrs/map timing/objectallocation/font6deferral intact.

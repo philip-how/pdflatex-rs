@@ -4,7 +4,7 @@
 # HOME cache.  Run from the repository root.
 set -eu
 export PATH="$HOME/.cargo/bin:$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
-export HOME=/home/philip TMPDIR=/var/tmp SOURCE_DATE_EPOCH=946684800
+export TMPDIR=/var/tmp SOURCE_DATE_EPOCH=946684800
 REPO=${REPO:-/home/philip/.t3/worktrees/latex-rs/t3-381111f5}
 CACHE=${BASELINE_CACHE:-$HOME/.cache/latex-rs-perf-baseline-2026-11-14}
 TARGET=$HOME/.cache/latex-rs-build-tmp/perf-baseline-2026-11-14-target
