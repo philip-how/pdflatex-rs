@@ -1,0 +1,25 @@
+Fresh git archive verification
+================================
+
+Archive commit: d3ba7040616a6760a8d39223dbe6648f72d45a90
+Tree:           7455b0149682d1f8e0623aed0b97bad41ee64280
+Command:        git archive --format=tar d3ba704 \
+                  docs/trial/performance-v7-restart-diagnosis-2026-11-14 \
+                  | tar -x -C /var/tmp/v7-restart-archive-d3ba704
+Verification:   cd /var/tmp/v7-restart-archive-d3ba704/docs/trial/
+                  performance-v7-restart-diagnosis-2026-11-14
+                sha256sum -c MANIFEST.sha256
+
+./REPORT.md: OK
+./commands.sh: OK
+./diagnose_v7_restart.py: OK
+./diagnostic-source.patch: OK
+./raw-diagnostic.json: OK
+
+Archive files: 6 (the five manifest entries plus MANIFEST.sha256 itself).
+diagnostic-source.patch sha256:
+01bbcb5f8a45c9bdf85009681b4bbee1860c4910e412c5fea122418436477eb6
+
+This archive-verification.txt is excluded from MANIFEST.sha256.  The final
+docs commit adds only this excluded file; the manifest entries above are
+unchanged from d3ba704.

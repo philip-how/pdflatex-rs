@@ -1,0 +1,5 @@
+2ce5fb3eae0f894fb9e2ab94cf2037e91930e97d947b050dde6aad270be209b4  ./REPORT.md
+e2f002101982d8ecbf6da93e9bb49fa5600bdd9f33e65aacab91891e80120944  ./commands.sh
+65d99865f37a80f3a0094c8c6107fd4cae159f7efe8b294fa8e58ed6b9134ae9  ./diagnose_v7_restart.py
+01bbcb5f8a45c9bdf85009681b4bbee1860c4910e412c5fea122418436477eb6  ./diagnostic-source.patch
+b0e1b9c32f239ecfbe00f56d40a4eba734c058f7f7a182ddf9439cda588e3ee5  ./raw-diagnostic.json
