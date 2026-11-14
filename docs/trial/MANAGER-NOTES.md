@@ -1590,3 +1590,23 @@ only. Researchreport names remaining ownership/data requirements; followactual
 stack rather than assuming activegroups. Prefer a token-frame-free mainfile
 boundary if practical, otherwise explicit serializedframe validation.
 Current compiled support stays reviewedV2/V3 INITEX, full571/0/25/schema33.
+
+Next paid DeepSeek bounded implementation fromc7e2f77:
+node:delegated-task:command%3Amcp%3Adee9ea1e-23b7-424f-ae91-e08abaf5b00a%3Adelegate-task%3Abe0cf977-e100-4b31-afee-3879b5430d24
+ONE separate compiled loaded-format/oneaux checkpoint profile, unchangedsource
+only. Bindactualsuccessfulformatloadprovenance; allsavedState versus freshHost
+resume withoutformatloadscrub/replay. Prefer mainfiletoken-frame-free stable
+paragraphpoint; ifmacroframes retained validateactualsnapshotcoverage. No
+savegroups/cond/parameter/nest/runtime widening. Captureactualstreamid/path/
+durableauxprefix/hash/position; appendonlyfreshresume aftervalidation. Captured
+auxbaseline ownership DIFFERENT from attemptnewoutputs: late-refusal rollback
+restoresprefix notdeleteaux; dynamiccontrolledauxreadback allowedexactpath,
+unknownotherresources stillrefused. Independentarticlefreshprocess logPDFaux
+equality andfreshnegativepreservation matrix required, no sameVmclaimassupport.
+One finalfullsuiteactual; no full108/formatbuild/referencecampaign/benchmark.
+Budget45–60min/cap75,5minsetupcheckpoint; no subagents/review/PR/mainpush.
+ActualUTC07:33:37Z Saturdayallowed, nextMonday00:55pause enabled/bound verified
+beforelaunch, HARDSTOPinbrief. Relevantresearchhooks remainunreviewed unless
+explicitlyusedandcoveredbyfinalcoherentHIGH. Docsimportinitiallyskippedignored
+files; manager forceaddedall17manifestentries in c7e2f77, evidencecomplete.
+No otheractiveengineer/review. Completionwakes, no polling.
