@@ -1,0 +1,5 @@
+stored-source resume 40
+RESUME-LOADED-REJECT: SourceMismatch { detail: "restored file history record 0 lines differ from the bound translated source" }
+
+captured aux b'\\relax \n'
+pdf exists False

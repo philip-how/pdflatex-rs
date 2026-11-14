@@ -1,0 +1,6 @@
+readonly resume 40
+RESUME-LOADED-REJECT: Io { path: "/var/tmp/latex-loaded-repairs-evidence-2026-11-14/review-controls/append-failure/job/article.aux", message: "Permission denied (os error 13)" }
+
+prefix unchanged True
+fresh-process retry 0
+retry stderr tail 
