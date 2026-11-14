@@ -2200,3 +2200,29 @@ retryexactoutputs and retainedreuse/refusals. Focusedchecks only/nofullsuite
 ActualUTC2026-11-14T15:25:41Z Saturdayallowed; pause75b3d8e5 enabled/bound
 managerc5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch.
 No activepaidengineer/duplicate review; completionwakes/no polling.
+
+## V7 restart optimization and retry repair approved and merged
+
+a85ee209 HIGH GO exactdbb9212c26af4f5ec64314a012bec3c7abbe1621 closesF1.
+/var/tmp/review-v7-dbb9212/REVIEW.md: independent27loaded/17checkpoint,
+organic sameVMfailure/retry exactoutputs, own dirtyentryrefusal (debugger
+setsstartup_done thenverifies preparationnotreached), sourceownership proves
+allprepublicationfields unchanged; runtimeassertions cover selectedfields,
+not exhaustiveStateserialization. Actualartifactfull/fresh/retry/cleanlogPDF
+aux exact; all11repairmanifestentries/count573/0/53/provenanceverified.
+Mergedexactfeature --no-ff asbc72d81; stagedcrates/scripts/bench/Cargo/vendor
+identicaltoapprovedhead. Manifest11reverified, no redundanttests/timing.
+Current native573/0/53/schema33. Earlier restartperformance source15af100
+remains pre-repair measurement, not freshdbb9212 timingclaim. PrivateV7
+article/oneaux/prefirstshipout/closedresources only; no publiceditor/general
+LaTeX support or conformance/performanceexit claim. Corpus106fullpasses+2
+acceptedlimitations, font6scope unchanged. ActualUTC15:31:35Z Saturdayallowed.
+
+Next bounded research: checkpoint readiness of representative package stacks
+and a genuine second-pass article, rather than expanding API blindly. Capture
+actual natural returned-to-main/pre-firstshipout boundary and enumerate exact
+V7 refusal/runtime-state ownership. Distinguish serializable State guard-only
+restrictions from missing Host/PDF/font runtime and effect ownership. No
+production guard relaxation, no matrix-to-general-support inference. Identify
+one concrete next safe implementation slice, preserving actual sources and
+all current checks. Existing simple first-pass positive remains control.
