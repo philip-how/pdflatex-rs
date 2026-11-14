@@ -225,7 +225,12 @@ No `.lfmt` layout change; the schema remains 33.
   entire unread suffix is not claimed as a tested EOF-boundary case.
 - No public CLI, primitive, API, normal dispatch hook, per-token branch or
   performance claim. The V3 path is reached only by crate-private callers and
-  the test-only trigger.
+  the test-only trigger. No benchmark was run because no per-token normal
+  dispatch path was changed.
+- No additional serde-skipped input/runtime field was required. The existing
+  `SemanticNest::clang`/`delim_ptr` boundary handling is reused unchanged;
+  `FormatEqtb::int_par` is a read-only compatibility accessor, not a schema
+  change.
 - Existing corpus limitations (`14505` RED, `08149` NO VERDICT, font-six
   deferral) are unchanged and out of scope.
 
@@ -249,8 +254,17 @@ selected negative captures, full-suite and retained-format logs.
 `HASHES.sha256` SHA-256
 `7f1c426318e10bde2568be23e62878367dafb05ffba991043334d1ee6c5d7edf`.
 Ignored `.log/.pdf/.aux` evidence is force-added so a fresh checkout verifies
-it. No retained unrelated target/binary/evidence was deleted or overwritten;
-the build used one own target under `/var/tmp` with `CARGO_INCREMENTAL=0`.
+it. A `git archive HEAD` extraction of the evidence directory independently
+passed both `sha256sum -c MANIFEST.sha256` and `sha256sum -c HASHES.sha256`
+(96 files, all tracked). No retained unrelated target/binary/evidence was
+deleted or overwritten; the build used one own target under `/var/tmp` with
+`CARGO_INCREMENTAL=0`.
+
+Delivery: own feature branch `t3/edit-aware-checkpoint`, base
+`4c2ad662c16b34a0f797924a4c623c361e5a1a59`, source/test commit
+`00d5b7423c396c6623f5e735da1432867f080c7d`, evidence commit
+`39894f0619aec4d1b7681c9b595e31caa698c9b3`. The final remote SHA is
+re-verified after the final docs-only push; no PR was created.
 
 ## Review status
 
