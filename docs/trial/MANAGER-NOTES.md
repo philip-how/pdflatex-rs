@@ -1949,3 +1949,22 @@ c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, next 2026-11-16T00:55:00.000Z.
 No active paid engineer/reviewer; source review complete. Corpus stays
 106 full passes plus two explicitly accepted limitations, not 108 strict
 passes; no history publication.
+
+## Loaded-format unread-suffix edit implementation launched
+
+One paid DeepSeek implementation from 2a4672b (reviewed opt-in source merge):
+node:delegated-task:command%3Amcp%3A14deeb3a-8aff-4889-8c20-47c474a79482%3Adelegate-task%3Af9bb6ce1-9a44-4ec7-9807-a4f8074c87b3
+Separate private loaded-format edit capsule/profile; only unread main suffix
+editable, actual consumed+buffered raw prefix bound to captured State/cursor.
+V2/V3/V6 existing layouts/contracts and schema33 unchanged. Retain tracked
+constructor, exact format/history/aux/receipt/environment/dependency closure,
+pre-effect refusals and late-lookup rollback. Main-file raw observations must
+remain semantically valid; no receipt exemption to force a positive fixture.
+Independent-process actual suffix edit vs clean edited article, no old source
+backup, exact log/PDF/all aux, saved prefix not replayed; fresh intended
+negative controls and one final native suite, no benchmark/108/format build.
+Budget40–55min cap70/5–10min setup; HARD STOP Monday00:55 explicitly in brief.
+Actual UTC12:42:36Z Saturday allowed; pause enabled/bound/nextRunAt verified
+before launch, disk47GiB free. One own incremental0 target/jobs1/var/tmp.
+No other engineer/review launched; completion wakes manager, no polling.
+Current merged 573/0/47 until new delta reviewed; no new support/speed claim.
