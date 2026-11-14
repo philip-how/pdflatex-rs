@@ -1001,3 +1001,20 @@ Mid-document resume UNSUPPORTED: formatload scrubs nest/input/page, delimpointer
 serde-skipped; format startup timing NOT editinglatency. No speedup claim yet.
 No active baselineengineer/review; upcoming implementation must keep all
 sourceidentity/lateattrs/map timing/objectallocation/font6deferral intact.
+
+Active paid implementation (2026-11-14T02:18Z Saturday allowed):
+node:delegated-task:command%3Amcp%3A3337f100-2b11-4eb1-beee-e7452235250f%3Adelegate-task%3A4ab6621d-313e-4250-b58e-de9687d043c5
+Measure and remove redundant PDF-font hotpath work. Basec673362; first
+non-timed counters verify per-glyph FontInfo clones/cachehitcost long+14493.
+Only ifsupported, narrow borrowed/lazy coldresource init, preserve owning
+font deepClone semantics/no broadcache/schema/writer rounding change.
+All map/face timing/warnings, canonicalallocation/markchar/expanded-baseUSED
+flags/lateattrs/VF/letterspace/import/form/leader/cache-reset sideeffects
+unchanged. Finalfullsuiteonce + focusedfontoracles, unchanged PDFgates and
+ALL55longrasters, bothrealbenchPDFhashes. Paired currentbaseline release
+8a47496b vs candidate release, alternatedsameCPU/load/frozenflags/warmaux,
+rawmediansMAD/controls/keyreplication. No speculativegain/nofull108 rerun.
+45–60min/cap75; ownfeature only, oneHIGHreviewafteractualdelta; no agent
+reviews/subagents. No parallelbuilds/agents duringtiming. Nextpauseverified
+enabled/bound/Monday00:55 BEFORElaunch02:17:44, hardstopinbrief; taskcomplete
+wakes/no polling. Baseline targets/raw and genuine33a527format unchanged.
