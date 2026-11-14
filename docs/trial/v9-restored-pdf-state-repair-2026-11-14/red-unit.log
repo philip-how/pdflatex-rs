@@ -1,0 +1,17 @@
+
+running 1 test
+test checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches ... 
+thread 'checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches' (1711517) panicked at crates/lrs-vm/src/checkpoint/loaded_para.rs:1237:9:
+assertion failed: check_paragraph_payloads(&state).iter().any(|f|
+        matches!(f, BoundaryViolation::Pdf(s) if
+            s.contains("object runtime")))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 274 filtered out; finished in 0.00s
+
