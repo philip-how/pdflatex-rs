@@ -282,3 +282,19 @@ records.
   `rehydration.json`, `prior-manifests.json`.
 * `commands.sh` — preflight, run, aggregate and verification commands.
 * `artifact-manifest.sha256` — self-excluding hashes of the report-local files.
+
+## Manager evidence verification (2026-11-14)
+
+All nine compact manifest entries and all 6,812 raw manifest entries verified.
+Independent direct re-reading of the captured auxiliary indices confirmed
+108 cases, 292 passes, 3,212 suffix flags and **716 actual reference/candidate
+file pairs**, each byte-identical with matching recorded hashes. No engine,
+reference or candidate rerun was needed.
+
+The raw cache's `results.json` contains the preceding manifest digest because
+the driver wrote results and then regenerated the manifest covering that file.
+The final external `raw-sha256.txt` digest is `306941c005b9f03e6df04b84a9732fed9448caeb52cc172a8ced834963bab856`;
+all its entries verify. The committed distilled `results.json` now points to
+that authoritative final digest. The immutable raw cache and its earlier
+self-reference metadata were preserved unchanged; this correction does not
+change case outcomes or evidence bytes.

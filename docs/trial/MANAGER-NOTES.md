@@ -4,7 +4,7 @@ Direction lives in PLAN.md. Current state here; history/evidence in trial report
 
 ## Pricing boundary and active work
 
-UTC checked 2026-11-13T23:20:50Z, Friday paid window OPEN. One-time pause
+UTC checked 2026-11-14T00:27:27Z, Saturday paid window OPEN. One-time pause
 scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be reverified enabled=true,
 boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
 nextRunAt=2026-11-16T00:55:00.000Z (Monday). Paid OpenCode Go DeepSeek
@@ -60,7 +60,7 @@ full suite log SHA256 30bc79af9c25d5c2b74b370335425f79c47685b1cbf0b623412432872b
 Report MIDDLE-TYPE1-UNION-2026-11-13.md. Historical worker handoffs below
 were superseded by this source review and merge; retain their original scope.
 
-Active paid test task (launched 2026-11-13T23:22Z; completion wakes, no polling):
+COMPLETED paid test task (launched 2026-11-13T23:22Z, finished 2026-11-14T00:23Z):
 node:delegated-task:command%3Amcp%3A046ba8d9-7c40-48cc-96c4-88d5e21a489b%3Adelegate-task%3Afccbf1fd-e609-4255-b897-f687f66fe841
 One current-reviewed-engine all-108 readiness campaign; base 0d9914f,
 engine f1bad16/40c362d, retained fbd86fda binary + a527f09a format. Exactly
@@ -73,7 +73,23 @@ blocked. Never borrow final aux as intermediate. Budget 60–75 min, cap 90;
 five-minute setup checkpoint; HARD STOP Monday 2026-11-16T00:55Z in brief.
 No builds, suite repetition, production fixes, source/harness/gate changes,
 subagents/reviews/PRs or main push; own report/helper/results feature only.
-Known 14505 RED / 08149 NOVERDICT remain in accounting. Actual results pending.
+Result 48005b7 merged as 26a7b33: 106/108 full gate+target+all-pass aux,
+107/108 target, 108/108 auxiliary. 292 passes / 2,466 pages, 108 valid PDFs,
+zero engine errors/external tools. 106 unmodified + 2 compile-fix variants.
+38 missing-intermediate-reference-byte cases rehydrated in NEW cache with
+retained final PDF/hash/locked pass evidence exact; 70 retained directly.
+First loop shell-timeout after104; reused completed records, six deliberate
+fresh reruns for report-local warning/source-hash status corrections disclosed.
+Manager verified all6,812 raw hashes +9 compact entries, and independently
+re-read all716 actual auxiliary file byte pairs/292 passes/3,212 flags exact.
+Committed distilled raw-manifest pointer corrected to final306941c0 digest;
+raw results' earlier self-reference digest preserved, all external hashes valid.
+Known14505 gate RED (link/table.8) and08149 NOVERDICT (genuine form budget)
+remain; PLAN 100% declared-corpus exit NOT MET. No new waiver/parity claim.
+No active test/review after completion. Next bounded work: directly measure
+full-paper table.8 source destination words and trace reduced allocation
+producers using retained matching reference/debug machinery; no guessed
+constants, no assumed full allocator rewrite, no source exception.
 
 Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
 origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
