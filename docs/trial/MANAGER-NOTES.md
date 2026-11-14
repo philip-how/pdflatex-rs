@@ -2516,3 +2516,35 @@ c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verifiedbeforelaunch. Disk25GiB
 free, oneownincremental0target/jobs1/var/tmp, no cleanup/retainedoverwrites.
 No otheractiveengineer/review/polling; completionwakes. Current573/0/58/
 schema33, no openparagraph/freshrestart supportclaim untilproof/review.
+
+## V9 openparagraph candidate complete; independent HIGH pending
+
+2358de57 COMPLETE origin/t3/loaded-open-paragraph-checkpoint exact
+fc2b56bb0dec64256f9558ac356dda8643da0d7b verified, tested9665a9152d9a390dc1ff9f53a441009d7e18ec23.
+All30manifestentries/emptycodetaildiffchecked. Managerreadactualoriginal/
+fresh and editedclean/fresh all6logPDFauxpairs exact; PDForiginal!=edited.
+SeparateV9 positiveHmode/nest1emptyVmodeparent/pagecontents0/prefirstshipout,
+perlevelcontext/paragraphgraphdigest/defaultclangdelim/pristineruntime/PDF
+whatsitrejections. V8r2auxbaseline/phaseownership/rawprefix/localformatprep
+reused. Sharedformatidentityfactored, oldguardsclaimedunchanged. Native
+573/0/60 supplied,16freshnegatives/V8affectedcontrol/retry/rollback. UNMERGED.
+
+Importantvariantqualification: diagnosticmemoir preloads cmtt8BEFOREcapture
+because laterquarkmarksusesTT8. Withoutit unknownfontguardrefusescmtt8 then
+nullfont. Nativeunmarked/preloadmarkedPDFauxequalclaimed, but notuntouched
+memoirresourceavailabilityproof. No resumeexemption orclosedguardwidening.
+No broadmemoir/arbitraryHmode/API/performanceclaim, schema33unchanged.
+PotentialP3reportcapsulephraseconfusesevidencenotcommittedwithruntimecapsule
+required; reviewer askedclarification. No sourceintegrationbeforeGO.
+
+One NEW coherentSolHIGH V9review:
+node:delegated-task:command%3Amcp%3A030bf3ad-6220-4dca-b6e1-078f9c2fa4cc%3Adelegate-task%3A3d8114db-988f-4b2a-a565-4d1fca74594c
+Exactfc2b56bb vs42c77632: actualState/nestedparagraph/graph/skip/runtime
+ownership,freshVmHost auxphase/prefix/format/handlepublication/retry/rollback,
+oldprofilechecksunchanged, actualneutralpreloadvariant/dependencytruth and
+negativeproof/data/countprovenance. Focusedonly/no fullsuite108/reference/
+format/timingcampaign. Budget40–55min/cap70,HARDSTOPMonday00:55inbrief.
+ActualUTC2026-11-14T19:09:17Z Saturdayallowed; pause75b3d8e5 enabled/bound
+managerc5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verifiedbeforelaunch.
+No activepaidengineer/duplicate review/polling; completionwakes. Current
+merged573/0/58/schema33/corpus106passes+2limitations/font6unchanged.
