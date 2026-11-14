@@ -91,6 +91,19 @@ full-paper table.8 source destination words and trace reduced allocation
 producers using retained matching reference/debug machinery; no guessed
 constants, no assumed full allocator rewrite, no source exception.
 
+Active paid research task (2026-11-14T00:29Z; no polling, completion wakes):
+node:delegated-task:command%3Amcp%3A3ee62d96-fdf0-4462-b3cd-6719bf94161c%3Adelegate-task%3Ad633fc0d-63ad-49ba-9807-b28a0001a368
+Bounded 25–35min/cap40 destination physical-word provenance. Reuse matching
+reference/debug build and audit scripts; one full-paper debug capture of
+actual table.8 constructor/copy/do_dest words/cursor/bounds/CTM and validate
+against retained oracle; reduced watchpoint/allocation producer plus one
+perturbation. Propose minimal safe physical-shadow experiment from measured
+facts, not constants/full-allocator assumptions. Report/repro only; no engine,
+harness/gate/source/format change or acceptance waiver. If setup >5–8min
+blocked, record blocker and prioritize reduced provenance; no big build.
+Actual UTC00:29:24 Saturday open, Monday00:55 pause reverified enabled/bound/
+nextRunAt BEFORE launch, hard stop in brief. Full108 done; no broad repetition.
+
 Middleworker8baa1be6 COMPLETE0cbe67a9262da5c1588a8a9db3d9f31260e00fab
 origin/t3/etex-middle-delimiters, UNMERGEDnotreviewed. Genuineleft_right/
 MIDDLE_NOAD1, fin_mlist/delim_ptr fractionplacement, style/classhandling,
