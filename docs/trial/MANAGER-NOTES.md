@@ -25,18 +25,18 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
   orchestration instructions; use DeepSeek for their routine verification.
 - Keep briefs and THIS handoff compact; reports hold details. No repeated
   full-history reads or long status essays. No speculative quota estimates.
-- Let the current V10 focused review finish. Do not duplicate/interrupt/poll it.
+- V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
 ## Current reviewed trial
 
 Checkout /home/philip/.t3/worktrees/latex-rs/t3-6c15f86e, tex-engine-trial.
-Reviewed V9 merged as a3323011ba9597672493ed301707ab1417315ec0; code exactly
-503ffba2361050c56e300b9e61a57d1e0f52d518 / tested9585e9cb. Native574 passed,
-0 failed,60 ignored; schema33. Later root commits are manager/evidence docs.
-V9 is private closed-resource positive HMODE/one empty VMODE parent, default
-clang/delim, pre-first-shipout oneaux. Memoir diagnostic preloads cmtt8: no
-untouched memoir/general HMODE/API/performance claim.
+Reviewed V10 merged as52453ff69b7953d39e8a7967ee28bfd930465bed; code exactly
+434e4a9770bf9d3ddebac05d20126e3f8994fa96 / tested209cc8ac. Native577 passed,
+0 failed,62 ignored; schema33. Checked staged source identity; no redundant
+suite run. V9 remains the separate reviewed open-paragraph profile.
+V10 is private unchanged-source positive VMODE, created-new oneaux,
+pre-first-shipout PDF shell; no hyperref/secondpass/secondoutput/edit/API claim.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -46,39 +46,30 @@ ignored RED deferral remains confined to font-six. No further allocator/history
 reproduction work for14505. Details: USER-ACCEPTED-CORPUS-LIMITATIONS-2026-11-14.md
 and CORPUS-CURRENT-108-READINESS-2026-11-13.md. No new waiver.
 
-## Active V10 review — do not merge yet
+## Completed V10 review and next coherent feature
 
-Candidate origin/t3/pdf-runtime-checkpoint:
-434e4a9770bf9d3ddebac05d20126e3f8994fa96, tested source
-209cc8acf07e0d132855185fad1e225323ef04e0; docs-only tail. UNMERGED.
-Engineer checkout /home/philip/.t3/worktrees/latex-rs/t3-44a65405-255dcb858b50cbe2.
-Private unchanged-source VMODE, created-new oneaux, pre-first-shipout PDF shell;
-no suffix edits/secondpass/secondoutput/hyperref/API/PDF transaction claim.
+Focused review9917a718 GO exact434e4a97. Report
+/var/tmp/review-v10-434e4a97/REVIEW.md read fully2026-11-14T23:25:08Z.
+F1/F2/F3 closed: State PDF-owned tokens checked against actual eqtb; pending
+writers cannot claim container/share objects; all outside-page PDF nodes
+explicitly refused. Independent original examples now refuse with unchanged
+outputs. Units,32 semantic cases, extra token owners/ordinary boxes/multiple
+links, atomic retry/rollback and fresh OS positives pass. Retained helper
+execution, no independent compilation; supplied577/0/62 accounting verified.
+No active GPT review. Evidence/source reports under docs/evidence/pdf-shell-
+review-repair-2026-11-14 and pdf-shell-checkpoint-2026-11-14; old28/new22
+archive manifests plus311 raw entries verified. Corpus scope unchanged.
 
-Original c6f24c85 HOLD report /var/tmp/review-v10-c6f24c85/REVIEW.md:
-F1 State PDF-owned tokens missed unknown CsIds; F2 pending Link/Annot could
-claim active object-stream container; F3 page-only checks missed boxed PDF nodes.
-Manager repair audits all PDF-node/raw token owners using typed capture seams,
-checks actual eqtb, rejects container/duplicate writer claims, explicitly
-refuses ANY live PDF node outside the page (ordinary non-PDF boxes remain).
-Nine new cases +original23 =32 semantic negatives; genuine boxed-literal native
-works then capture refuses. Same-Vm append retry and late lookup rollback pass.
-Candidate native577/0/62,24 sections; focused3units+positive+negative pass.
-Complete actual native/prepared-resumed log/PDF/aux equal and retained under
-primary/ in docs/evidence/pdf-shell-review-repair-2026-11-14/. URI action/link
-parsed. Full-load equality additionally driver-asserted; its overwritten earlier
-PDF is not independently retained. Fresh archive old28/new22 manifests verified.
-
-Active task (one Sol HIGH recheck):
-node:delegated-task:command%3Amcp%3Ab8f6ab88-e2b7-4f5d-905b-88ec35ccd9de%3Adelegate-task%3A9917a718-e94e-42b9-95ba-40326f024b7b
-Budget25–40min/cap55, launched2026-11-14T23:18:45Z. All3 findings and affected
-controls, no broad suite/reference/performance rerun. Completion wakes; no
-polling/waits/provider fallback. Earlier service content/quota failures and a
-completed independent HOLD are in archive; no code verdict from service errors.
-If review service fails, keep pending/unmerged; do not silently change provider.
-Next boundary: consume actual GO/HOLD. Merge exact reviewed tree only after GO,
-checking staged source identity; no redundant full-suite run of identical tree.
-Then use the leaner DeepSeek-heavy, coherent-feature workflow above.
+Next work is ONE coherent DeepSeek-owned hyperref checkpoint feature, not a
+sequence of micro-profiles each triggering GPT review. Aim actual first and
+genuine second-pass pre-first-shipout fresh-process restart of unchanged article
+with hyperref, nonempty bookmark/out data and two owned outputs. DeepSeek owns
+source audit, ownership design, implementation, extensive functional/refusal
+checks, evidence and an independent DeepSeek pre-review/repair pass. GPT final
+review only when the complete feature/pre-review is ready. Source edits,
+post-shipout, microtype/import/images/public API/performance remain separate.
+Preserve older profiles/schema33/ordinary path. Keep feature isolated/unmerged
+until final independent Sol HIGH approval. Active task recorded below.
 
 ## Retained artifacts and storage
 
