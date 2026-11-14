@@ -2757,3 +2757,50 @@ brief, no running-task polling/waits/provider fallback; completion wakes.
 Next boundary inspect exact code/proof and request one HIGH review, or consume
 concrete UNVERIFIED blocker instead of broadening scope. Current merged
 574/0/60/schema33/corpus106 passes+two limitations/font-six scope unchanged.
+
+## V10 candidate consumed; initial coherent HIGH review running
+
+Actual UTC 2026-11-14T22:04:11Z, Saturday allowed. Implementation29c1cb9b
+COMPLETE feature t3/pdf-runtime-checkpoint, exact origin
+c6f24c85b54cf8b80f50978bc61078f2437ebe68, clean engineer checkout
+t3-44a65405-255dcb858b50cbe2. Source/test1e7924e6; later docs-only tail
+verified empty for code/scripts/harness/Cargo/vendor. UNMERGED.
+SeparateV10 frameLRSCKFRA/capsuleLRSCKPTA, unchanged-source loaded VMODE,
+created-new oneaux/pre-firstshipout PDF shell. Runtime/token/object association
+and geometry checks, image preflight, local owners/format prep and append
+publication; old default guards extracted with typed helper decomposition.
+Source delta7files about3468added/119removed includes object/document APIs,
+TokenTable read-only accessors, new loaded_pdf module1502lines and tests1195.
+One coherent full-delta review required, not only new module.
+
+Manager verified all28 compact manifest entries from fresh git archive, exact
+remote, candidate576/0/62 full-suite accounting24sections, actual archived native
+and final log/aux equality. Baseline PDF18662B SHA91eb41adf2cb4c4870ea9db89c0e4e3b69a7d91624293bfbb4674cf41101b8da
+parsed: OpenAction1 is real URI dictionary; page Link annotation3 URI valid.
+Evidence limit: final resumed PDF not archived/currently recoverable there;
+its full-load/prepared-format equality is supplied driver/console assertion.
+Reviewer explicitly asked own fresh-process reproduction and actual PDF reads.
+Minor prose says fixture differs only OpenAction, but includes saved macro/
+register/prefix instrumentation too; reviewer asked precise qualification.
+Default stack claimed and no RUST_MIN_STACK; one-pass no unresolvedref.
+Retained testhelper /var/tmp/v10-pdf-shell-target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+85913800B SHA bbf0fb2730c7e3aa560902807a7ff6d6bf28b3945fb31d183ac20492f6e181c2.
+Format a527f09a and V9helper57e06c76 unchanged supplied; read-only inputs.
+Report docs/evidence/pdf-shell-checkpoint-2026-11-14/REPORT.md, no results.json;
+actual results in loaded-pdf-shell/RESULTS.txt and negativeRESULTS text/logs.
+
+One NEW coherent Sol HIGH initial V10 review:
+node:delegated-task:command%3Amcp%3A4267b7e5-c3c0-4276-a5a1-497c90d6f54c%3Adelegate-task%3A9e3b2c37-d173-4e2c-ae2d-6c44c212ee1e
+Exact c6f24c85 vs75ec3df6. Actual State/runtime/ref/token/body/container/member
+checks before effects, ordinary backend/old profile behavior, normal-stack
+independent OS proof, valid PDF semantics, local publication/retry/rollback
+and evidence provenance. Relevant focused tests/crosscases only; no fullsuite
+108/reference/format/timing repetition. Own evidence root; own focused compile
+if practical or disclose retained-helper execution. Disk16GiB free, one own
+incremental=0 target/jobs1/TMPDIRvar/tmp; no retained overwrites/cleanup.
+Budget50–70min/cap85/setup5–10; actualUTC22:05:24 Saturday allowed. Pause
+75b3d8e5 reverified enabled/bound managerc5ec5f34.../nextMonday2026-11-16T00:55Z
+BEFORE launch; hard stop in brief. Completion wakes; end turn/no polling or
+duplicate/provider fallback. Next boundary consume GO/HOLD, fix small findings
+manager-side or merge exact reviewed tree only after GO. Current merged
+574/0/60/schema33 and106passes+two acceptedlimitations/font-six scope unchanged.
