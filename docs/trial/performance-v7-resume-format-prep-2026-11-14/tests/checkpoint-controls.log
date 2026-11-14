@@ -1,0 +1,50 @@
+
+running 45 tests
+test checkpoint::tests::absent_vf_and_lookup_environment_are_revalidated_before_append ... ok
+test checkpoint::tests::boundary_rejects_live_group_conditional_macro_stream_and_font_runtime ... ok
+test checkpoint::tests::capsule_identity_corruption_and_output_controls_are_fail_closed ... ok
+test checkpoint::tests::changed_source_is_rejected_before_side_effects ... ok
+test checkpoint::tests::checkpoint_process_helper ... ok
+test checkpoint::tests::edit_aware_capture_rejects_unsupported_profile_inputs ... ok
+test checkpoint::tests::edit_aware_crosscases_crlf_trailing_spaces_and_no_final_newline ... ok
+test checkpoint::tests::edit_aware_prefix_reuse_matches_clean_edited_rebuild ... ok
+test checkpoint::tests::edit_aware_preserves_closed_resources_and_output_ownership ... ok
+test checkpoint::tests::edit_aware_rejects_raw_prefix_cursor_and_capsule_association_changes ... ok
+test checkpoint::tests::future_font_and_input_lookups_are_closed_by_the_contract ... ok
+test checkpoint::tests::independent_process_checkpoint_resume_matches_uninterrupted ... ok
+test checkpoint::tests::loaded_append_acquisition_failure_keeps_vm_and_thread_reusable ... ignored, requires LRS_CHECKPOINT_FORMAT; run with --test-threads=1
+test checkpoint::tests::loaded_aux_early_probe_growth_remains_native_exact ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_exemption_is_bound_to_original_observation_identity ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_opened_spelling_is_bound_to_validated_target ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capsule_identity_corruption_and_format_binding_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capture_and_resume_require_explicit_tracking ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capture_rejects_package_changed_after_input ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_checkpoint_process_helper ... ok
+test checkpoint::tests::loaded_edit_crosscases_crlf_trailing_spaces_and_no_final_newline ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_fresh_format_negative_controls ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_negatives_are_fail_closed_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_format_article_independent_process_resume ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_format_non_utf8_target_is_valid_for_ordinary_execution ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_missing_own_aux_probe_growth_remains_native_exact ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_file_observation_revalidation_detects_post_observation_change ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_file_refusal_leaves_the_same_vm_usable ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_file_utility_observations_are_bound_and_string_md5_is_ordinary ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_observation_overflow_is_sticky_and_refuses ... ok
+test checkpoint::tests::loaded_restored_source_and_buffer_association_are_checked ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_retargeted_owned_aux_alias_refuses_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_utility_receipts_refuse_post_capture_changes_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::ordinary_mode_is_untracked_while_tracked_mode_records_receipts ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::rejected_capture_leaves_vm_usable_and_matches_uninterrupted ... ok
+test checkpoint::tests::repeated_attempt_owned_output_matches_and_rolls_back_on_late_refusal ... ok
+test checkpoint::tests::shipped_page_boundary_is_rejected_as_the_spike_regression ... ok
+
+test result: ok. 17 passed; 0 failed; 28 ignored; 0 measured; 222 filtered out; finished in 12.74s
+
