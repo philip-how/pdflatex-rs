@@ -1,0 +1,537 @@
+diff --git a/crates/lrs-vm/src/checkpoint.rs b/crates/lrs-vm/src/checkpoint.rs
+index c8c104a..2e95927 100644
+--- a/crates/lrs-vm/src/checkpoint.rs
++++ b/crates/lrs-vm/src/checkpoint.rs
+@@ -1980,6 +1980,12 @@ pub(crate) mod test_hook {
+         /// Test-only validation probe: run the loaded capture validator at the
+         /// marker but consume/write nothing, then continue in the same VM.
+         ProbeLoaded,
++        /// Test-only: report the live boundary/Host/runtime without effects,
++        /// then stop.  Used by the 2026-11-14 package-readiness diagnostic.
++        DiagnoseLoaded,
++        /// Test-only: stop at the first natural stable outer-vertical boundary
++        /// whose page text contains `needle`, without a source marker token.
++        NaturalLoaded { needle: String },
+         RejectContinue,
+     }
+ 
+@@ -2030,6 +2036,14 @@ pub(crate) mod test_hook {
+         arm(trigger, source, Mode::ProbeLoaded);
+     }
+ 
++    pub(crate) fn arm_diagnose_loaded(trigger: CsId, source: PathBuf) {
++        arm(trigger, source, Mode::DiagnoseLoaded);
++    }
++
++    pub(crate) fn arm_natural_loaded(needle: String) {
++        arm(CsId::NONE, PathBuf::new(), Mode::NaturalLoaded { needle });
++    }
++
+     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
+         arm(trigger, source, Mode::RejectContinue);
+     }
+@@ -2042,6 +2056,33 @@ pub(crate) mod test_hook {
+     /// The trigger only chooses this call site; `capture` revalidates the
+     /// complete profile from live state.
+     pub(crate) fn step(vm: &mut Vm) {
++        let natural = ARMED.with(|armed| {
++            armed.borrow().as_ref().is_some_and(|armed| match &armed.mode {
++                Mode::NaturalLoaded { needle } => {
++                    loaded::natural_boundary_candidate(vm, needle)
++                }
++                _ => false,
++            })
++        });
++        if natural {
++            let Some(armed) = ARMED.with(|armed| armed.borrow_mut().take()) else {
++                return;
++            };
++            let Mode::NaturalLoaded { needle } = &armed.mode else {
++                return;
++            };
++            eprintln!("{}", loaded::diagnostic_vm_report(vm, needle));
++            match loaded::validate_loaded_capture(vm) {
++                Ok((_, boundary)) => eprintln!(
++                    "checkpoint-test: loaded validation accepted at natural boundary {boundary}"
++                ),
++                Err(error) => eprintln!(
++                    "checkpoint-test: loaded validation rejected at natural boundary: {error:?}"
++                ),
++            }
++            eprintln!("checkpoint-test: natural boundary observed");
++            std::process::exit(0);
++        }
+         let matches = ARMED.with(|armed| {
+             armed.borrow().as_ref().is_some_and(|armed| {
+                 armed.trigger == vm.cur_cs && vm.cur_cmd == crate::cmd::RELAX
+@@ -2079,6 +2120,17 @@ pub(crate) mod test_hook {
+             }
+             Mode::ProbeLoaded => loaded::validate_loaded_capture(vm)
+                 .map(|(_, boundary)| (0, boundary.to_string())),
++            Mode::DiagnoseLoaded => {
++                eprintln!("{}", loaded::diagnostic_vm_report(vm, "marker"));
++                match loaded::validate_loaded_capture(vm) {
++                    Ok((_, boundary)) => eprintln!(
++                        "checkpoint-test: loaded validation accepted at {boundary}"
++                    ),
++                    Err(error) => eprintln!("checkpoint-test: loaded validation rejected: {error:?}"),
++                }
++                Ok((0, "diagnostic".to_string()))
++            }
++            Mode::NaturalLoaded { .. } => unreachable!("natural mode exits before dispatch"),
+             Mode::RejectContinue => {
+                 capture(vm, &armed.source).map(|(_, boundary)| (0, boundary.to_string()))
+             }
+@@ -2098,6 +2150,7 @@ pub(crate) mod test_hook {
+                         | Mode::CaptureEdit { .. }
+                         | Mode::CaptureLoaded { .. }
+                         | Mode::CaptureLoadedEdit { .. }
++                        | Mode::DiagnoseLoaded
+                 ) {
+                     // The capture session ends exactly at the boundary;
+                     // no finalisation may append to the committed log
+diff --git a/crates/lrs-vm/src/checkpoint/loaded.rs b/crates/lrs-vm/src/checkpoint/loaded.rs
+index d8194a4..de0fdcc 100644
+--- a/crates/lrs-vm/src/checkpoint/loaded.rs
++++ b/crates/lrs-vm/src/checkpoint/loaded.rs
+@@ -1010,6 +1010,300 @@ fn check_loaded_runtime_rest(vm: &Vm) -> Vec<BoundaryViolation> {
+     failures
+ }
+ 
++/// Test-only: collect the page's character bytes (ASCII fixtures only) so a
++/// natural-boundary predicate can wait for real paragraph text instead of a
++/// transient class-loading box or a section heading.
++#[cfg(test)]
++fn collect_page_chars(state: &State) -> Vec<u8> {
++    fn walk(state: &State, id: crate::NodeId, out: &mut Vec<u8>, depth: usize) {
++        if depth > 64 {
++            return;
++        }
++        let Some(node) = state.nodes.get(id) else {
++            return;
++        };
++        match node {
++            crate::nodes::Node::Char { character, .. }
++            | crate::nodes::Node::Ligature { character, .. } => out.push(*character),
++            crate::nodes::Node::HList(box_node) | crate::nodes::Node::VList(box_node) => {
++                let mut cursor = box_node.list;
++                while let Some(child) = cursor {
++                    walk(state, child, out, depth + 1);
++                    cursor = state.nodes.link(child);
++                }
++            }
++            _ => {}
++        }
++    }
++    let mut out = Vec::new();
++    let mut cursor = state.page_head;
++    while let Some(id) = cursor {
++        walk(state, id, &mut out, 0);
++        cursor = state.nodes.link(id);
++    }
++    out
++}
++
++/// Test-only diagnostic: is this the live, stable outer-vertical boundary the
++/// loaded profile reasons about, after real page text was contributed?
++#[cfg(test)]
++pub(crate) fn natural_boundary_candidate(vm: &Vm, needle: &str) -> bool {
++    let state = &vm.state;
++    if state.mode != VMODE
++        || !state.nest.is_empty()
++        || state.cur_list.mode != VMODE
++        || state.cur_list.head.is_some()
++        || state.cur_list.tail.is_some()
++        || state.cur_list.delim_ptr.is_some()
++        || state.input_stack.len() != 2
++        || state.in_open != 1
++        || state.files.is_empty()
++        || state.cond.depth() != 0
++        || !state.param_stack.is_empty()
++        || !state.pstack.is_empty()
++        || !state.eqtb.save_stack.is_empty()
++        || state.page_contents != PAGE_BOX_THERE
++        || state.page_head.is_none()
++        || state.total_pages != 0
++    {
++        return false;
++    }
++    let Some(top) = state.input_stack.last() else {
++        return false;
++    };
++    if !matches!(top.name, InputName::File(0))
++        || top.state == LexState::TokenList
++        || top.backed_up_token.is_some()
++        || top.token_list_len() != 0
++        || top.index as usize != state.in_open
++    {
++        return false;
++    }
++    if state.page_total < state.eqtb.glue_par(TOP_SKIP_CODE).width || !page_has_content(state) {
++        return false;
++    }
++    let chars = collect_page_chars(state);
++    let haystack: String = chars.iter().map(|&byte| byte as char).collect();
++    haystack.contains(needle)
++}
++
++/// Test-only, side-effect-free report of the live boundary, Host handles and
++/// runtime stores.  It deliberately does not flush handles or mutate state.
++#[cfg(test)]
++pub(crate) fn diagnostic_vm_report(vm: &Vm, needle: &str) -> String {
++    use std::fmt::Write;
++    let state = &vm.state;
++    let mut out = String::new();
++    let _ = writeln!(
++        out,
++        "diagnostic needle={needle} format_ident={:?} format_path={:?} format_sha={} format_interaction={}",
++        vm.loaded_format.as_ref().map(|f| f.format_ident.clone()),
++        vm.loaded_format.as_ref().map(|f| f.path.clone()),
++        vm.loaded_format.as_ref().map(|f| hex(&f.sha256)).unwrap_or_default(),
++        vm.loaded_format.as_ref().map(|f| f.interaction).unwrap_or(0),
++    );
++    let _ = writeln!(out, "boundary {}", loaded_boundary_report(state));
++    let _ = writeln!(
++        out,
++        "state mode={} nest={} cur_list(mode={},head={:?},tail={:?},prev_graf={},delim={:?}) in_open={} files={} page(contents={},head={:?},total={},total_pages={},output_active={}) groups(save={},level={},group={},boundary={}) cond={} param={} pstack={} align_stack={} box_specs={} box_contexts={} scanner={} align_state={} after_token={} name_in_progress={} is_in_csname={}",
++        state.mode,
++        state.nest.len(),
++        state.cur_list.mode,
++        state.cur_list.head,
++        state.cur_list.tail,
++        state.cur_list.prev_graf,
++        state.cur_list.delim_ptr,
++        state.in_open,
++        state.files.len(),
++        state.page_contents,
++        state.page_head,
++        state.page_total,
++        state.total_pages,
++        state.output_active,
++        state.eqtb.save_stack.len(),
++        state.eqtb.cur_level.get(),
++        state.eqtb.cur_group,
++        state.eqtb.cur_boundary,
++        state.cond.depth(),
++        state.param_stack.len(),
++        state.pstack.len(),
++        state.align_stack.len(),
++        state.box_specs.len(),
++        state.box_contexts.len(),
++        state.scanner_status,
++        state.align_state,
++        state.after_token.is_some(),
++        state.name_in_progress,
++        state.is_in_csname,
++    );
++    for (index, level) in state.input_stack.iter().enumerate() {
++        let _ = writeln!(
++            out,
++            "input[{index}] name={:?} index={} state={:?} start={} loc={} limit={} token_len={} backed_up={} line={}",
++            level.name,
++            level.index,
++            level.state,
++            level.start,
++            level.loc,
++            level.limit,
++            level.token_list_len(),
++            level.backed_up_token.is_some(),
++            level.line,
++        );
++    }
++    for (index, file) in state.files.iter().enumerate() {
++        let disk = std::fs::read(&file.display).ok();
++        let _ = writeln!(
++            out,
++            "file[{index}] display={:?} name={:?} next={} lines={} lines_sha={} disk_len={} disk_sha={}",
++            file.display,
++            file.name,
++            file.next,
++            file.lines.len(),
++            hex(&lines_sha256(&file.lines)),
++            disk.as_ref().map(|b| b.len() as i64).unwrap_or(-1),
++            disk.as_ref().map(|b| hex(&sha256(b))).unwrap_or_default(),
++        );
++    }
++    let mut out_ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
++    out_ids.sort_unstable();
++    let _ = writeln!(
++        out,
++        "host open_out_ids={:?} created_out_files={:?} log_file={} log_name={:?} xord_identity={} translate_display={:?} source_date_epoch={:?} log_openout={} shell_escape_status={}",
++        out_ids,
++        vm.host.created_out_files,
++        vm.host
++            .log_file
++            .as_ref()
++            .and_then(|file| file.get_ref().metadata().ok())
++            .map(|m| m.len() as i64)
++            .unwrap_or(-1),
++        state.log_name,
++        vm.host
++            .xord
++            .iter()
++            .enumerate()
++            .all(|(index, &byte)| byte == index as u8) && vm.host.xord.len() == 256,
++        vm.host.translate_display,
++        vm.host.source_date_epoch(),
++        crate::io::log_openout_enabled(),
++        vm.shell_escape.status(),
++    );
++    for id in out_ids {
++        let path = vm.host.open_out_paths.get(&id).cloned().unwrap_or_default();
++        let meta = std::fs::metadata(&path).ok();
++        let bytes = std::fs::read(&path).ok();
++        let _ = writeln!(
++            out,
++            "out[{id}] path={:?} created_new={} disk_len={} disk_sha={}",
++            path,
++            vm.host.open_out_created_new.get(&id).copied().unwrap_or(false),
++            meta.map(|m| m.len() as i64).unwrap_or(-1),
++            bytes.as_ref().map(|b| hex(&sha256(b))).unwrap_or_default(),
++        );
++    }
++    let _ = writeln!(
++        out,
++        "raw_observations={} overflow={}",
++        vm.raw_file_observations.len(),
++        vm.raw_file_observation_overflow,
++    );
++    for (index, observation) in vm.raw_file_observations.iter().take(16).enumerate() {
++        let _ = writeln!(
++            out,
++            "raw[{index}] utility={} request={:?} target={:?} role={:?} offset={} length={} result_len={} result_sha={}",
++            observation.utility.as_str(),
++            observation.request,
++            observation.target,
++            observation.role,
++            observation.offset,
++            observation.length,
++            observation.result_len,
++            hex(&observation.result_sha256),
++        );
++    }
++    for (index, observation) in vm
++        .raw_file_observations
++        .iter()
++        .enumerate()
++        .filter(|(_, observation)| {
++            observation.request.contains(".out") || observation.request.contains(".aux")
++        })
++    {
++        let _ = writeln!(
++            out,
++            "raw_io[{index}] utility={} request={:?} target={:?} result_len={} result_sha={}",
++            observation.utility.as_str(),
++            observation.request,
++            observation.target,
++            observation.result_len,
++            hex(&observation.result_sha256),
++        );
++    }
++    let _ = writeln!(
++        out,
++        "pdf pdf_doc={} objects(len={},user={},last_obj={},xform_count={},last_xform={},runtime_empty={},counts(slots,dest,streams,log,active)={:?}) images={} imports_empty={} font_cache_pristine={} font_cache_counts(map_slots,tfm,ps,faces,descriptors,tags)={:?} font_attrs_empty={} font_attr_counts(attrs,set,nobuiltin)={:?} font_codes_unbound={} font_code_counts(tables,bindings,bound)={:?} font_expand_empty={} font_expand_counts(entries,some)={:?} pdf_vf_empty={} color_pristine={} graphics_pristine={} regex_pristine={} marks_pristine={} meta_pristine={} scalars(last_annot={},last_link={},last_x={},last_y={},retval={},ximage_pages={},ximage_depth={},warn_pagebox={},transparent_group={:?},transparent_written={},page_group={:?},image_config={},shipping={},cur_height={},aborted={}) fonts={} font_params={}",
++        vm.pdf_doc.is_some(),
++        state.pdf_objects.len(),
++        state.pdf_objects.user_count(),
++        state.pdf_objects.last_obj(),
++        state.pdf_objects.xform_count(),
++        state.pdf_objects.last_xform(),
++        state.pdf_objects.runtime_is_empty(),
++        state.pdf_objects.diagnostic_counts(),
++        state.pdf_images.len(),
++        state.pdf_imports.is_empty(),
++        vm.pdf_font_cache.is_pristine(),
++        vm.pdf_font_cache.diagnostic_counts(),
++        vm.pdf_font_attrs.is_empty(),
++        vm.pdf_font_attrs.diagnostic_counts(),
++        vm.font_codes.is_unbound(),
++        vm.font_codes.diagnostic_counts(),
++        vm.font_expand.is_empty(),
++        vm.font_expand.diagnostic_count(),
++        vm.pdf_vf.is_empty(),
++        vm.pdf_color.is_pristine(),
++        vm.pdf_graphics.is_pristine(),
++        vm.pdf_regex.is_pristine(),
++        vm.pdf_marks.is_pristine(),
++        vm.pdf_meta.is_pristine(),
++        vm.pdf_last_annot,
++        vm.pdf_last_link,
++        vm.pdf_last_x_pos,
++        vm.pdf_last_y_pos,
++        vm.pdf_retval,
++        vm.pdf_last_ximage_pages,
++        vm.pdf_last_ximage_colordepth,
++        vm.pdf_warn_pagebox,
++        vm.pdf_transparent_page_group,
++        vm.pdf_transparent_page_group_written,
++        vm.pdf_page_group_val,
++        vm.pdf_image_config.is_some(),
++        vm.pdf_shipping_page,
++        vm.pdf_cur_page_height,
++        vm.pdf_aborted,
++        state.fonts.len(),
++        state.font_param_tables.len(),
++    );
++    let _ = writeln!(
++        out,
++        "pdf_detail meta(info={},catalog={},names={},trailer={},trailer_id={},openaction={},outlines={}) marks(annots={},links={},dests={},stack={},appended={})",
++        vm.pdf_meta.info_toks.is_some(),
++        vm.pdf_meta.catalog_toks.is_some(),
++        vm.pdf_meta.names_toks.is_some(),
++        vm.pdf_meta.trailer_toks.is_some(),
++        vm.pdf_meta.trailer_id_toks.is_some(),
++        vm.pdf_meta.catalog_openaction.is_some(),
++        vm.pdf_meta.outlines.len(),
++        vm.pdf_marks.annots.len(),
++        vm.pdf_marks.links.len(),
++        vm.pdf_marks.dests.len(),
++        vm.pdf_marks.link_stack.len(),
++        vm.pdf_marks.appended.len(),
++    );
++    out
++}
++
+ fn page_has_content(state: &State) -> bool {
+     let mut cursor = state.page_head;
+     let mut steps = 0usize;
+diff --git a/crates/lrs-vm/src/checkpoint/tests.rs b/crates/lrs-vm/src/checkpoint/tests.rs
+index 6e3aa72..9500400 100644
+--- a/crates/lrs-vm/src/checkpoint/tests.rs
++++ b/crates/lrs-vm/src/checkpoint/tests.rs
+@@ -1879,6 +1879,8 @@ fn loaded_checkpoint_process_helper() {
+             | "resume-edit-loaded-fresh-retry"
+             | "resume-edit-loaded-fresh-auxfail"
+             | "resume-edit-loaded-fresh-reuse"
++            | "diagnose-loaded"
++            | "natural-loaded"
+     );
+     let mut vm = if tracked {
+         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
+@@ -1937,6 +1939,22 @@ fn loaded_checkpoint_process_helper() {
+             eprintln!("loaded-edit capture helper returned without reaching the marker");
+             std::process::exit(31);
+         }
++        "diagnose-loaded" => {
++            let trigger =
++                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
++            vm.state.cur_cs = crate::ids::CsId::NONE;
++            test_hook::arm_diagnose_loaded(trigger, source.clone());
++            vm.run(source.to_str().expect("utf-8 source path"));
++            eprintln!("loaded diagnostic helper returned without reaching the marker");
++            std::process::exit(31);
++        }
++        "natural-loaded" => {
++            let needle = std::env::var("LRS_NATURAL_NEEDLE").expect("natural needle env");
++            test_hook::arm_natural_loaded(needle);
++            vm.run(source.to_str().expect("utf-8 source path"));
++            eprintln!("natural boundary helper returned without observing the boundary");
++            std::process::exit(31);
++        }
+         "probe" => {
+             let trigger =
+                 crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+diff --git a/crates/lrs-vm/src/font_expand.rs b/crates/lrs-vm/src/font_expand.rs
+index e3f5829..7bbb3f8 100644
+--- a/crates/lrs-vm/src/font_expand.rs
++++ b/crates/lrs-vm/src/font_expand.rs
+@@ -80,6 +80,14 @@ impl FontExpandStore {
+         self.entries.is_empty()
+     }
+ 
++    #[cfg(test)]
++    pub(crate) fn diagnostic_count(&self) -> (usize, usize) {
++        (
++            self.entries.len(),
++            self.entries.iter().filter(|entry| entry.is_some()).count(),
++        )
++    }
++
+     /// `pdf_font_type[f] <> new_font_type` after the first shipped character.
+     pub fn mark_used(&mut self, font: FontId) {
+         self.entry(font).used = true;
+diff --git a/crates/lrs-vm/src/fonts.rs b/crates/lrs-vm/src/fonts.rs
+index eccd69c..842260e 100644
+--- a/crates/lrs-vm/src/fonts.rs
++++ b/crates/lrs-vm/src/fonts.rs
+@@ -117,6 +117,15 @@ impl FontCodeStore {
+         self.tables.is_empty() && self.bindings.is_empty()
+     }
+ 
++    #[cfg(test)]
++    pub(crate) fn diagnostic_counts(&self) -> (usize, usize, usize) {
++        (
++            self.tables.len(),
++            self.bindings.len(),
++            self.bindings.iter().filter(|binding| binding.is_some()).count(),
++        )
++    }
++
+     /// `init_font_base` for an unbound font: lazily allocate the 0/0/1000
+     /// defaults.  `copy_expand_params` calls this on the base font before
+     /// aliasing an expanded font.
+diff --git a/crates/lrs-vm/src/pdf/font.rs b/crates/lrs-vm/src/pdf/font.rs
+index 9cb6cfc..acb178b 100644
+--- a/crates/lrs-vm/src/pdf/font.rs
++++ b/crates/lrs-vm/src/pdf/font.rs
+@@ -628,6 +628,18 @@ impl FontCache {
+     /// True only before the default map read and any face/descriptor work.
+     /// All of this is runtime-only; the initial checkpoint profile asserts
+     /// the default instead of pretending `FormatState` captured it.
++    #[cfg(test)]
++    pub(crate) fn diagnostic_counts(&self) -> (usize, usize, usize, usize, usize, usize) {
++        (
++            self.map.slots.len(),
++            self.map.tfm_entries.len(),
++            self.map.ps_entries.len(),
++            self.faces.len(),
++            self.descriptors.len(),
++            self.used_tags.len(),
++        )
++    }
++
+     pub(crate) fn is_pristine(&self) -> bool {
+         self.map.default_pending
+             && self.map.slots.is_empty()
+diff --git a/crates/lrs-vm/src/pdf/font_attr.rs b/crates/lrs-vm/src/pdf/font_attr.rs
+index c9fb342..ed70257 100644
+--- a/crates/lrs-vm/src/pdf/font_attr.rs
++++ b/crates/lrs-vm/src/pdf/font_attr.rs
+@@ -75,6 +75,15 @@ impl FontAttrStore {
+     pub(crate) fn is_empty(&self) -> bool {
+         self.attrs.is_empty() && self.nobuiltin.is_empty()
+     }
++
++    #[cfg(test)]
++    pub(crate) fn diagnostic_counts(&self) -> (usize, usize, usize) {
++        (
++            self.attrs.len(),
++            self.attrs.iter().filter(|attr| attr.is_some()).count(),
++            self.nobuiltin.iter().filter(|flag| **flag).count(),
++        )
++    }
+ }
+ 
+ impl Vm {
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index b5e873b..b7fb500 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -281,6 +281,17 @@ impl ObjectStore {
+     /// into an object stream, or named.  The initial checkpoint profile
+     /// rejects any runtime output state; the persistent typed table alone is
+     /// not a PDF transaction.
++    #[cfg(test)]
++    pub(crate) fn diagnostic_counts(&self) -> (usize, usize, usize, usize, usize) {
++        (
++            self.slots.len(),
++            self.dest_names.len(),
++            self.completed_streams.len(),
++            self.write_log.len(),
++            usize::from(self.active_stream.is_some()),
++        )
++    }
++
+     pub(crate) fn runtime_is_empty(&self) -> bool {
+         self.slots.is_empty()
+             && self.user_count == 0
