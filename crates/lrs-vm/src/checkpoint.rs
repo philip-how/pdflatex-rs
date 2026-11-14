@@ -1879,6 +1879,7 @@ pub(crate) mod test_hook {
     use super::*;
     use crate::ids::CsId;
     use std::cell::RefCell;
+    use std::io::Write as _;
 
     #[derive(Clone, Debug, Default)]
     pub(crate) struct Outcome {
@@ -1886,6 +1887,49 @@ pub(crate) mod test_hook {
         pub captured_bytes: usize,
         pub boundary: String,
         pub rejection: Option<String>,
+    }
+
+    /// Diagnostic outcome for the loaded-format article boundary.  This is
+    /// evidence-only: it never routes through the production `capture` or
+    /// `resume_parts` guards.
+    #[derive(Clone, Debug, Default)]
+    pub(crate) struct DiagOutcome {
+        pub fired: bool,
+        pub boundary: String,
+        pub production_refusal: String,
+        pub state_failures: String,
+        pub runtime_failures: String,
+        pub serialized_bytes: usize,
+        pub token_table_entries: u64,
+        pub roundtrip_equal: bool,
+        pub roundtrip_detail: String,
+        pub restored_state_failures: String,
+        pub aux_replacement: String,
+        pub inventory: String,
+    }
+
+    struct DiagArmed {
+        report: PathBuf,
+        replace_aux: bool,
+        source: PathBuf,
+    }
+
+    thread_local! {
+        static DIAG_ARMED: RefCell<Option<DiagArmed>> = const { RefCell::new(None) };
+        static DIAG_OUTCOME: RefCell<DiagOutcome> = const { RefCell::new(DiagOutcome {
+            fired: false,
+            boundary: String::new(),
+            production_refusal: String::new(),
+            state_failures: String::new(),
+            runtime_failures: String::new(),
+            serialized_bytes: 0,
+            token_table_entries: 0,
+            roundtrip_equal: false,
+            roundtrip_detail: String::new(),
+            restored_state_failures: String::new(),
+            aux_replacement: String::new(),
+            inventory: String::new(),
+        }) };
     }
 
     enum Mode {
@@ -1919,6 +1963,682 @@ pub(crate) mod test_hook {
             })
         });
         OUTCOME.with(|outcome| *outcome.borrow_mut() = Outcome::default());
+    }
+
+    /// Arm the diagnostic-only loaded-format article boundary hook.  It fires
+    /// at the first stable outer-vertical end-of-paragraph with a page box but
+    /// no shipped page, records every production refusal, performs one
+    /// State -> FormatState DTO -> bincode -> restore roundtrip in the same
+    /// process/runtime, optionally replaces the live auxiliary handle with a
+    /// fresh append handle, then continues ordinary execution.
+    pub(crate) fn arm_diag_loaded_article(
+        report: PathBuf,
+        replace_aux: bool,
+        source: PathBuf,
+    ) {
+        DIAG_ARMED.with(|armed| {
+            *armed.borrow_mut() = Some(DiagArmed {
+                report,
+                replace_aux,
+                source,
+            });
+        });
+        DIAG_OUTCOME.with(|outcome| *outcome.borrow_mut() = DiagOutcome::default());
+    }
+
+    pub(crate) fn diag_outcome() -> DiagOutcome {
+        DIAG_OUTCOME.with(|outcome| outcome.borrow().clone())
+    }
+
+    fn diag_ready(vm: &Vm) -> bool {
+        let state = &vm.state;
+        // The class/option/package files must be closed: an empty page box
+        // created by `\onecolumn`/`\clearpage` while `article.cls` loads is
+        // not the real article paragraph boundary.  Requiring the ordinary
+        // one-file input shape also keeps parameter/conditional stacks empty.
+        !vm.reswitch
+            && state.mode == crate::cmd::VMODE
+            && state.nest.is_empty()
+            && state.cur_list.mode == crate::cmd::VMODE
+            && state.cur_list.head.is_none()
+            && state.cur_list.tail.is_none()
+            && state.total_pages == 0
+            && state.page_contents == PAGE_BOX_THERE
+            && state.page_head.is_some()
+            && state.page_total > state.eqtb.glue_par(crate::eqtb::TOP_SKIP_CODE).width
+            && state.in_open == 1
+            && state.param_stack.is_empty()
+            && state.cond.depth() == 0
+            && state.eqtb.save_stack.is_empty()
+    }
+
+    fn diag_kv(out: &mut String, key: &str, value: impl std::fmt::Display) {
+        out.push_str(key);
+        out.push('=');
+        out.push_str(&value.to_string());
+        out.push('\n');
+    }
+
+    fn diag_host(vm: &mut Vm) -> String {
+        let mut out = String::new();
+        let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
+        ids.sort_unstable();
+        diag_kv(&mut out, "host.open_out_ids", format!("{ids:?}"));
+        for id in ids {
+            let file = vm.host.open_out.get_mut(&id).expect("listed output stream");
+            let _ = file.flush();
+            let position = std::io::Seek::stream_position(file).ok();
+            diag_kv(&mut out, &format!("host.open_out[{id}].position"), format!("{position:?}"));
+        }
+        let mut created = vm.host.created_out_files.clone();
+        created.sort();
+        diag_kv(&mut out, "host.created_out_files", format!("{created:?}"));
+        for name in &created {
+            let meta = std::fs::metadata(name).ok();
+            let bytes = std::fs::read(name).ok();
+            diag_kv(
+                &mut out,
+                &format!("host.created_out[{name}].metadata"),
+                format!("{meta:?}"),
+            );
+            if let Some(bytes) = bytes {
+                diag_kv(
+                    &mut out,
+                    &format!("host.created_out[{name}].bytes"),
+                    format!("{} B sha256={}", bytes.len(), hex(&sha256(&bytes))),
+                );
+            }
+        }
+        let mut in_ids: Vec<u8> = vm.host.open_in.keys().copied().collect();
+        in_ids.sort_unstable();
+        diag_kv(&mut out, "host.open_in_ids", format!("{in_ids:?}"));
+        if let Some(log) = vm.host.log_file.as_mut() {
+            let _ = log.flush();
+            let position = std::io::Seek::stream_position(log).ok();
+            diag_kv(&mut out, "host.log_file.position", format!("{position:?}"));
+        } else {
+            diag_kv(&mut out, "host.log_file.position", "closed");
+        }
+        let log_path = std::env::current_dir()
+            .map(|dir| dir.join(&vm.state.log_name))
+            .unwrap_or_else(|_| PathBuf::from(&vm.state.log_name));
+        if let Ok(bytes) = std::fs::read(&log_path) {
+            diag_kv(
+                &mut out,
+                "host.log_file.durable",
+                format!(
+                    "path={} len={} sha256={}",
+                    log_path.display(),
+                    bytes.len(),
+                    hex(&sha256(&bytes))
+                ),
+            );
+        } else {
+            diag_kv(
+                &mut out,
+                "host.log_file.durable",
+                format!("missing {}", log_path.display()),
+            );
+        }
+        diag_kv(
+            &mut out,
+            "host.year_month_day_time",
+            format!(
+                "{}-{}-{} {}",
+                vm.host.year, vm.host.month, vm.host.day, vm.host.time
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "host.max_print_line",
+            format!("{:?}", vm.host.max_print_line),
+        );
+        diag_kv(
+            &mut out,
+            "host.translate_display",
+            format!("{:?}", vm.host.translate_display),
+        );
+        diag_kv(
+            &mut out,
+            "host.xord_identity",
+            (0..256).all(|i| vm.host.xord[i] == i as u8),
+        );
+        diag_kv(
+            &mut out,
+            "host.xprn_true_count",
+            vm.host.xprn.iter().filter(|&&v| v).count(),
+        );
+        diag_kv(
+            &mut out,
+            "host.source_date_epoch",
+            format!("{:?}", vm.host.source_date_epoch()),
+        );
+        diag_kv(
+            &mut out,
+            "host.force_source_date",
+            Host::force_source_date(),
+        );
+        diag_kv(
+            &mut out,
+            "host.log_openout_enabled",
+            crate::io::log_openout_enabled(),
+        );
+        diag_kv(
+            &mut out,
+            "host.shell_escape_status",
+            vm.shell_escape.status(),
+        );
+        out
+    }
+
+    /// Replace the one live `\openout` handle with a fresh append handle on
+    /// the same path.  This is tied to the article boundary: it only runs
+    /// when exactly one owned output file is open and its on-disk bytes are
+    /// re-read and recorded first.
+    fn diag_replace_aux_handle(vm: &mut Vm) -> String {
+        let mut ids: Vec<u8> = vm.host.open_out.keys().copied().collect();
+        ids.sort_unstable();
+        let created = vm.host.created_out_files.clone();
+        if ids.len() != 1 || created.len() != 1 {
+            return format!(
+                "refused: expected exactly one open output, ids={ids:?} created={created:?}"
+            );
+        }
+        let id = ids[0];
+        let path = created[0].clone();
+        let old = vm.host.open_out.remove(&id).expect("listed stream");
+        let mut old = old;
+        let _ = old.flush();
+        let old_position = std::io::Seek::stream_position(&mut old).ok();
+        drop(old);
+        let before = std::fs::read(&path).unwrap_or_default();
+        let file = match std::fs::OpenOptions::new().append(true).open(&path) {
+            Ok(file) => file,
+            Err(error) => return format!("refused: append open failed: {error}"),
+        };
+        vm.host
+            .open_out
+            .insert(id, std::io::BufWriter::new(file));
+        format!(
+            "replaced stream {id} path={path} old_position={old_position:?} preserved_bytes={} sha256={}",
+            before.len(),
+            hex(&sha256(&before))
+        )
+    }
+
+    fn diag_state_inventory(vm: &Vm) -> String {
+        let state = &vm.state;
+        let mut out = String::new();
+        diag_kv(&mut out, "state.mode", state.mode);
+        diag_kv(&mut out, "state.nest_levels", state.nest.len());
+        diag_kv(
+            &mut out,
+            "state.cur_list",
+            format!(
+                "mode={} head={:?} tail={:?} prev_graf={} clang={} delim_ptr={:?}",
+                state.cur_list.mode,
+                state.cur_list.head,
+                state.cur_list.tail,
+                state.cur_list.prev_graf,
+                state.cur_list.clang,
+                state.cur_list.delim_ptr
+            ),
+        );
+        diag_kv(&mut out, "state.box_specs", state.box_specs.len());
+        diag_kv(&mut out, "state.box_contexts", state.box_contexts.len());
+        diag_kv(&mut out, "state.param_stack", state.param_stack.len());
+        diag_kv(&mut out, "state.pstack", state.pstack.len());
+        diag_kv(&mut out, "state.align_stack", state.align_stack.len());
+        diag_kv(
+            &mut out,
+            "state.alignment_context",
+            format!(
+                "preamble={:?} cur_align={:?} cur_span={:?} cur_loop={:?} cur_head={:?} cur_tail={:?}",
+                state.preamble,
+                state.cur_align,
+                state.cur_span,
+                state.cur_loop,
+                state.cur_head,
+                state.cur_tail
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.eqtb.group",
+            format!(
+                "save_stack={} cur_level={} cur_group={} cur_boundary={}",
+                state.eqtb.save_stack.len(),
+                state.eqtb.cur_level.get(),
+                state.eqtb.cur_group,
+                state.eqtb.cur_boundary
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.eqtb.meaning_entries",
+            state.eqtb.meanings.len(),
+        );
+        diag_kv(
+            &mut out,
+            "state.cond",
+            format!(
+                "depth={} limit={} grp_stack[in_open]={:?} if_stack[in_open]={:?}",
+                state.cond.depth(),
+                state.cond.limit,
+                state.cond.grp_stack.get(state.in_open),
+                state.cond.if_stack.get(state.in_open)
+            ),
+        );
+        diag_kv(&mut out, "state.input_levels", state.input_stack.len());
+        diag_kv(&mut out, "state.in_open", state.in_open);
+        diag_kv(&mut out, "state.files", state.files.len());
+        for (index, file) in state.files.iter().enumerate() {
+            diag_kv(
+                &mut out,
+                &format!("state.files[{index}]"),
+                format!(
+                    "display={:?} next={} lines={} eof_seen={}",
+                    file.display,
+                    file.next,
+                    file.lines.len(),
+                    file.name
+                ),
+            );
+        }
+        if let Some(top) = state.input_stack.last() {
+            diag_kv(
+                &mut out,
+                "state.input_stack.top",
+                format!(
+                    "name={:?} index={} state={:?} line={} start={} loc={} limit={} backed_up={} list_len={}",
+                    top.name,
+                    top.index,
+                    top.state,
+                    top.line,
+                    top.start,
+                    top.loc,
+                    top.limit,
+                    top.backed_up_token.is_some(),
+                    top.token_list_len()
+                ),
+            );
+        }
+        diag_kv(&mut out, "state.pseudo_files", state.pseudo_files.len());
+        diag_kv(
+            &mut out,
+            "state.read_open",
+            format!("{:?}", state.read_open),
+        );
+        diag_kv(&mut out, "state.force_eof", state.force_eof);
+        diag_kv(
+            &mut out,
+            "state.scanner",
+            format!(
+                "status={} align_state={} after_token={:?} name_in_progress={} is_in_csname={}",
+                state.scanner_status,
+                state.align_state,
+                state.after_token,
+                state.name_in_progress,
+                state.is_in_csname
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.page",
+            format!(
+                "contents={} head={:?} tail={:?} total_pages={} page_goal={} page_total={} page_depth={} best_break={:?}",
+                state.page_contents,
+                state.page_head,
+                state.page_tail,
+                state.total_pages,
+                state.page_goal,
+                state.page_total,
+                state.page_depth,
+                state.best_page_break
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.output",
+            format!(
+                "output_active={} insert_stack={} hold_head={:?} hold_tail={:?} page_ins={} marks={} top_mark={:?} first_mark={:?} bot_mark={:?}",
+                state.output_active,
+                state.insert_stack.len(),
+                state.hold_head,
+                state.hold_tail,
+                state.page_ins.len(),
+                state.mark_classes.len(),
+                state.top_mark.is_some(),
+                state.first_mark.is_some(),
+                state.bot_mark.is_some()
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.environment",
+            format!(
+                "interaction={} etex={} pdfoutput={} job_name={:?} log_name={:?} log_opened={} format_ident={:?} startup_done={} done={} fatal={} history={} error_count={}",
+                state.interaction,
+                state.etex,
+                state.eqtb.int_par(PDF_OUTPUT_CODE),
+                state.job_name,
+                state.log_name,
+                state.log_opened,
+                state.format_ident,
+                state.startup_done,
+                state.done,
+                state.fatal,
+                state.history,
+                state.error_count
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.printing",
+            format!(
+                "selector={} old_setting={} term_offset={} file_offset={} tally={} max_print_line={} error_line={} half_error_line={} trick_count={} first_count={} string_buf={}",
+                state.selector,
+                state.old_setting,
+                state.term_offset,
+                state.file_offset,
+                state.tally,
+                state.max_print_line,
+                state.error_line,
+                state.half_error_line,
+                state.trick_count,
+                state.first_count,
+                state.string_buf.len()
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "state.serialized_field_coverage",
+            "FormatState::capture destructures every State field; SemanticNest.clang/delim_ptr are #[serde(skip)] and restored explicitly; pdf_image_data/pdf_imports are runtime-only",
+        );
+        out
+    }
+
+    fn diag_runtime_inventory(vm: &Vm, source: &Path) -> String {
+        let mut out = String::new();
+        diag_kv(&mut out, "vm.ini", vm.ini);
+        diag_kv(
+            &mut out,
+            "vm.transient",
+            format!(
+                "primitive_payload={} reswitch={} cancel_boundary={} disc_stack={} eqno={} scan_toks_head={} doing_leaders={} set_box_allowed={} expr_had_error={}",
+                vm.primitive_payload.is_some(),
+                vm.reswitch,
+                vm.cancel_boundary,
+                vm.disc_stack.len(),
+                vm.eqno.len(),
+                vm.scan_toks_head.len(),
+                vm.doing_leaders,
+                vm.set_box_allowed,
+                vm.expr_had_error
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "vm.pdf_runtime",
+            format!(
+                "doc={} form_active={} pending_objects={} object_runtime_empty={} images={} imports={} last_annot={} last_link={} last_x={} last_y={} retval={} last_ximage_pages={} last_ximage_depth={} warn_pagebox={} transparent_group={:?} page_group={:?} image_config={} shipping_page={} cur_page_height={} aborted={}",
+                vm.pdf_doc.is_some(),
+                vm.pdf_form_active.len(),
+                vm.pdf_pending_objects.len(),
+                vm.state.pdf_objects.runtime_is_empty(),
+                vm.state.pdf_images.len(),
+                !vm.state.pdf_imports.is_empty(),
+                vm.pdf_last_annot,
+                vm.pdf_last_link,
+                vm.pdf_last_x_pos,
+                vm.pdf_last_y_pos,
+                vm.pdf_retval,
+                vm.pdf_last_ximage_pages,
+                vm.pdf_last_ximage_colordepth,
+                vm.pdf_warn_pagebox,
+                vm.pdf_transparent_page_group,
+                vm.pdf_page_group_val,
+                vm.pdf_image_config.is_some(),
+                vm.pdf_shipping_page,
+                vm.pdf_cur_page_height,
+                vm.pdf_aborted
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "vm.font_runtime",
+            format!(
+                "pdf_font_cache_pristine={} font_attrs={} font_codes_unbound={} font_expand_empty={} pdf_vf_empty={} fonts={} font_param_tables={}",
+                vm.pdf_font_cache.is_pristine(),
+                !vm.pdf_font_attrs.is_empty(),
+                vm.font_codes.is_unbound(),
+                vm.font_expand.is_empty(),
+                vm.pdf_vf.is_empty(),
+                vm.state.fonts.len(),
+                vm.state.font_param_tables.len()
+            ),
+        );
+        diag_kv(
+            &mut out,
+            "vm.pdf_caches",
+            format!(
+                "color_pristine={} graphics_pristine={} regex_pristine={} marks_pristine={} meta_pristine={}",
+                vm.pdf_color.is_pristine(),
+                vm.pdf_graphics.is_pristine(),
+                vm.pdf_regex.is_pristine(),
+                vm.pdf_marks.is_pristine(),
+                vm.pdf_meta.is_pristine()
+            ),
+        );
+        let deps = crate::pdf::font::checkpoint_font_dependencies(&vm.state.fonts);
+        diag_kv(&mut out, "vm.font_dependency_count", deps.len());
+        let mut dep_list: Vec<String> = deps
+            .iter()
+            .map(|(kind, name)| format!("{}:{}", kind, String::from_utf8_lossy(name)))
+            .collect();
+        dep_list.sort();
+        dep_list.dedup();
+        diag_kv(&mut out, "vm.font_dependencies", format!("{dep_list:?}"));
+        match collect_dependencies(source, &vm.state.fonts) {
+            Ok(resolved) => {
+                let mut rows: Vec<String> = resolved
+                    .iter()
+                    .map(|dep| {
+                        format!(
+                            "{}:{}->{} {}B {}",
+                            dep.kind,
+                            String::from_utf8_lossy(&dep.name),
+                            if dep.path.is_empty() {
+                                "<absent>".to_string()
+                            } else {
+                                dep.path.clone()
+                            },
+                            dep.len,
+                            hex(&dep.sha256)
+                        )
+                    })
+                    .collect();
+                rows.sort();
+                diag_kv(&mut out, "vm.dependency_resolution", "all resolved");
+                diag_kv(&mut out, "vm.dependency_entries", format!("{rows:?}"));
+            }
+            Err(error) => diag_kv(&mut out, "vm.dependency_resolution", format!("{error:?}")),
+        }
+        diag_kv(
+            &mut out,
+            "vm.state.pdf_persistent",
+            format!(
+                "objects_last={} xforms_last={} images_table={}",
+                vm.state.pdf_objects.last_obj(),
+                vm.state.pdf_objects.last_xform(),
+                vm.state.pdf_images.len()
+            ),
+        );
+        out
+    }
+
+    fn diag_write_report(
+        vm: &mut Vm,
+        armed: &DiagArmed,
+        outcome: &DiagOutcome,
+        host: &str,
+    ) {
+        let mut text = String::new();
+        diag_kv(&mut text, "diagnostic", "loaded-format article boundary");
+        diag_kv(&mut text, "same_process", true);
+        diag_kv(&mut text, "independent_restart", false);
+        diag_kv(&mut text, "support_claim", "none");
+        diag_kv(&mut text, "fired", outcome.fired);
+        diag_kv(&mut text, "boundary", &outcome.boundary);
+        diag_kv(
+            &mut text,
+            "production_refusal",
+            &outcome.production_refusal,
+        );
+        diag_kv(&mut text, "check_state_failures", &outcome.state_failures);
+        diag_kv(
+            &mut text,
+            "check_runtime_failures",
+            &outcome.runtime_failures,
+        );
+        diag_kv(&mut text, "serialized_bytes", outcome.serialized_bytes);
+        diag_kv(
+            &mut text,
+            "token_table_entries",
+            outcome.token_table_entries,
+        );
+        diag_kv(&mut text, "roundtrip_equal", outcome.roundtrip_equal);
+        diag_kv(&mut text, "roundtrip_detail", &outcome.roundtrip_detail);
+        diag_kv(
+            &mut text,
+            "restored_state_failures",
+            &outcome.restored_state_failures,
+        );
+        diag_kv(&mut text, "aux_replacement", &outcome.aux_replacement);
+        text.push_str(&host);
+        text.push_str(&outcome.inventory);
+        let _ = std::fs::create_dir_all(
+            armed.report.parent().unwrap_or_else(|| Path::new(".")),
+        );
+        let _ = std::fs::write(&armed.report, text);
+        let _ = vm;
+    }
+
+    pub(crate) fn diag_step(vm: &mut Vm) {
+        let armed = DIAG_ARMED.with(|slot| slot.borrow().is_some());
+        if !armed {
+            return;
+        }
+        if !diag_ready(vm) {
+            return;
+        }
+        let Some(armed) = DIAG_ARMED.with(|slot| slot.borrow_mut().take()) else {
+            return;
+        };
+        let mut outcome = DiagOutcome {
+            fired: true,
+            boundary: format!(
+                "mode={} nest={} input_levels={} files={} page_contents={} page_head={} total_pages={}",
+                vm.state.mode,
+                vm.state.nest.len(),
+                vm.state.input_stack.len(),
+                vm.state.files.len(),
+                vm.state.page_contents,
+                vm.state.page_head.is_some(),
+                vm.state.total_pages
+            ),
+            ..DiagOutcome::default()
+        };
+        outcome.state_failures = format!("{:?}", check_state(&vm.state));
+        outcome.runtime_failures = format!("{:?}", check_runtime(vm));
+        outcome.production_refusal = match validate_boundary(vm) {
+            Ok(report) => format!("unexpectedly accepted: {report}"),
+            Err(error) => format!("{error:?}"),
+        };
+        outcome.inventory =
+            diag_state_inventory(vm) + &diag_runtime_inventory(vm, &armed.source);
+        let host = diag_host(vm);
+        let clang = vm.state.cur_list.clang;
+        let background_failures = outcome.state_failures.clone();
+
+        if armed.replace_aux {
+            outcome.aux_replacement = diag_replace_aux_handle(vm);
+        } else {
+            outcome.aux_replacement = "not attempted".to_string();
+        }
+
+        // One State -> FormatState DTO -> bincode -> restore roundtrip.  The
+        // DTO is serialized twice: once to prove a capture/restore/capture
+        // fixed point and once to obtain a fresh live State for continuation.
+        let mut capture_state = || {
+            let interaction = vm.state.interaction;
+            let etex = vm.state.etex;
+            let live = std::mem::replace(&mut vm.state, State::new(interaction, etex));
+            FormatState::capture(live)
+        };
+        let dto = capture_state();
+        let bytes = match bincode::serialize(&dto) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                outcome.roundtrip_detail = format!("serialize failed: {error}");
+                diag_write_report(vm, &armed, &outcome, &host);
+                std::process::exit(20);
+            }
+        };
+        outcome.serialized_bytes = bytes.len();
+        outcome.token_table_entries = bytes
+            .get(..8)
+            .and_then(|head| head.try_into().ok())
+            .map(u64::from_le_bytes)
+            .unwrap_or(0);
+        let restored = (|| -> Result<(State, Vec<u8>), String> {
+            let first: FormatState =
+                bincode::deserialize(&bytes).map_err(|e| format!("deserialize first: {e}"))?;
+            let mut fixed = first.restore()?;
+            fixed.cur_list.clang = clang;
+            fixed.cur_list.delim_ptr = None;
+            let again = FormatState::capture(fixed);
+            let second = bincode::serialize(&again).map_err(|e| format!("reserialize: {e}"))?;
+            let third: FormatState =
+                bincode::deserialize(&bytes).map_err(|e| format!("deserialize second: {e}"))?;
+            let mut live = third.restore()?;
+            live.cur_list.clang = clang;
+            live.cur_list.delim_ptr = None;
+            Ok((live, second))
+        })();
+        let (live, second) = match restored {
+            Ok(value) => value,
+            Err(error) => {
+                outcome.roundtrip_detail = error;
+                outcome.restored_state_failures = "<no restored state>".to_string();
+                diag_write_report(vm, &armed, &outcome, &host);
+                std::process::exit(20);
+            }
+        };
+        outcome.roundtrip_equal = bytes == second;
+        outcome.roundtrip_detail = if outcome.roundtrip_equal {
+            "serialized bytes are a capture/restore/capture fixed point".to_string()
+        } else {
+            let index = bytes
+                .iter()
+                .zip(&second)
+                .position(|(a, b)| a != b)
+                .unwrap_or(bytes.len().min(second.len()));
+            format!(
+                "first difference at byte {index}; lengths {} vs {}",
+                bytes.len(),
+                second.len()
+            )
+        };
+        outcome.restored_state_failures = format!("{:?}", check_state(&live));
+        let restored_matches = outcome.restored_state_failures == background_failures;
+        vm.state = live;
+        if !restored_matches {
+            outcome.roundtrip_detail.push_str("; restored check_state differs from live");
+        }
+        diag_write_report(vm, &armed, &outcome, &host);
+        DIAG_OUTCOME.with(|slot| *slot.borrow_mut() = outcome);
+        eprintln!("latex-diag: boundary captured and restored; continuing same process");
     }
 
     pub(crate) fn arm_capture(trigger: CsId, source: PathBuf, capsule: PathBuf) {

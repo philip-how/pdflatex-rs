@@ -1,0 +1,77 @@
+diagnostic=loaded-format article boundary
+same_process=true
+independent_restart=false
+support_claim=none
+fired=true
+boundary=mode=1 nest=0 input_levels=4 files=4 page_contents=2 page_head=true total_pages=0
+production_refusal=UnsupportedBoundary([Input("input stack has 4 levels, expected terminal + one file"), Input("top input is Macro(CsId(22229)), not the one main file"), Input("top input holds a live token list"), Input("top input file index 5 does not match in_open 1"), Input("buffer cursor is inconsistent: start=0 loc=6 limit=0 buffer=208"), Input("4 file records with in_open 1, expected one and one"), Environment("profile requires e-TeX and batch interaction"), Environment("profile requires INITEX mode"), Environment("format identity \" (preloaded format=pdflatex 2026.11.14)\" is not INITEX"), Host("1 output streams are open"), Output("output files were already created: [\"article.aux\"]")])
+check_state_failures=[Input("input stack has 4 levels, expected terminal + one file"), Input("top input is Macro(CsId(22229)), not the one main file"), Input("top input holds a live token list"), Input("top input file index 5 does not match in_open 1"), Input("buffer cursor is inconsistent: start=0 loc=6 limit=0 buffer=208"), Input("4 file records with in_open 1, expected one and one"), Environment("profile requires e-TeX and batch interaction")]
+check_runtime_failures=[Environment("profile requires INITEX mode"), Environment("format identity \" (preloaded format=pdflatex 2026.11.14)\" is not INITEX"), Host("1 output streams are open"), Output("output files were already created: [\"article.aux\"]")]
+serialized_bytes=8095047
+token_table_entries=19629
+roundtrip_equal=true
+roundtrip_detail=serialized bytes are a capture/restore/capture fixed point
+restored_state_failures=[Input("input stack has 4 levels, expected terminal + one file"), Input("top input is Macro(CsId(22229)), not the one main file"), Input("top input holds a live token list"), Input("top input file index 5 does not match in_open 1"), Input("buffer cursor is inconsistent: start=0 loc=6 limit=0 buffer=208"), Input("4 file records with in_open 1, expected one and one"), Environment("profile requires e-TeX and batch interaction")]
+aux_replacement=not attempted
+host.open_out_ids=[1]
+host.open_out[1].position=Some(8)
+host.created_out_files=["article.aux"]
+host.created_out[article.aux].metadata=Some(Metadata { file_type: FileType { is_file: true, is_dir: false, is_symlink: false, .. }, permissions: Permissions(FilePermissions { mode: 0o100664 (-rw-rw-r--) }), len: 8, modified: SystemTime { tv_sec: 1794641491, tv_nsec: 75484710 }, accessed: SystemTime { tv_sec: 1794641491, tv_nsec: 29484423 }, created: SystemTime { tv_sec: 1794641491, tv_nsec: 29484423 }, .. })
+host.created_out[article.aux].bytes=8 B sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+host.open_in_ids=[]
+host.log_file.position=Some(1979)
+host.log_file.durable=path=/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article/diag-state/article.log len=1979 sha256=257d0c7e0f43cd4b62e61ed9b3e99a5534a8c2fd9ae8bd3911506fe36370e506
+host.year_month_day_time=2025-11-13 133
+host.max_print_line=Some(10000)
+host.translate_display=None
+host.xord_identity=true
+host.xprn_true_count=226
+host.source_date_epoch=Some(1763000000)
+host.force_source_date=true
+host.log_openout_enabled=true
+host.shell_escape_status=2
+state.mode=1
+state.nest_levels=0
+state.cur_list=mode=1 head=None tail=None prev_graf=0 clang=0 delim_ptr=None
+state.box_specs=0
+state.box_contexts=0
+state.param_stack=0
+state.pstack=0
+state.align_stack=0
+state.alignment_context=preamble=None cur_align=None cur_span=None cur_loop=None cur_head=None cur_tail=None
+state.eqtb.group=save_stack=0 cur_level=1 cur_group=0 cur_boundary=0
+state.eqtb.meaning_entries=30506
+state.cond=depth=0 limit=0 grp_stack[in_open]=Some(0) if_stack[in_open]=Some(0)
+state.input_levels=4
+state.in_open=1
+state.files=4
+state.files[0]=display="/var/tmp/research-latex-format-boundary-2026-11-14/run/latex-loaded-article/article.tex" next=8 lines=10 eof_seen=article
+state.files[1]=display="/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls" next=642 lines=644 eof_seen=article
+state.files[2]=display="/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo" next=244 lines=246 eof_seen=size10
+state.files[3]=display="/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def" next=950 lines=950 eof_seen=l3backend-pdftex
+state.input_stack.top=name=Macro(CsId(22229)) index=5 state=TokenList line=8 start=0 loc=6 limit=0 backed_up=false list_len=142
+state.pseudo_files=0
+state.read_open=[2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+state.force_eof=false
+state.scanner=status=0 align_state=1000000 after_token=None name_in_progress=false is_in_csname=false
+state.page=contents=2 head=Some(NodeId(5)) tail=Some(NodeId(60)) total_pages=0 page_goal=36044800 page_total=782791 page_depth=0 best_break=Some(NodeId(60))
+state.output=output_active=false insert_stack=0 hold_head=None hold_tail=None page_ins=0 marks=0 top_mark=false first_mark=false bot_mark=false
+state.environment=interaction=3 etex=true pdfoutput=1 job_name="article" log_name="article.log" log_opened=true format_ident=" (preloaded format=pdflatex 2026.11.14)" startup_done=false done=false fatal=false history=0 error_count=0
+state.printing=selector=19 old_setting=17 term_offset=0 file_offset=0 tally=32 max_print_line=10000 error_line=79 half_error_line=50 trick_count=0 first_count=0 string_buf=0
+state.serialized_field_coverage=FormatState::capture destructures every State field; SemanticNest.clang/delim_ptr are #[serde(skip)] and restored explicitly; pdf_image_data/pdf_imports are runtime-only
+vm.ini=false
+vm.transient=primitive_payload=false reswitch=false cancel_boundary=false disc_stack=0 eqno=0 scan_toks_head=0 doing_leaders=false set_box_allowed=true expr_had_error=false
+vm.pdf_runtime=doc=false form_active=0 pending_objects=0 object_runtime_empty=true images=0 imports=false last_annot=0 last_link=0 last_x=0 last_y=0 retval=0 last_ximage_pages=0 last_ximage_depth=0 warn_pagebox=true transparent_group=None page_group=None image_config=false shipping_page=false cur_page_height=0 aborted=false
+vm.font_runtime=pdf_font_cache_pristine=true font_attrs=false font_codes_unbound=true font_expand_empty=true pdf_vf_empty=true fonts=41 font_param_tables=41
+vm.pdf_caches=color_pristine=true graphics_pristine=true regex_pristine=true marks_pristine=true meta_pristine=true
+vm.font_dependency_count=43
+vm.font_dependencies=["font-map:pdftex.map", "tfm:cmex10.tfm", "tfm:cmmi10.tfm", "tfm:cmmi5.tfm", "tfm:cmmi7.tfm", "tfm:cmr10.tfm", "tfm:cmr5.tfm", "tfm:cmr7.tfm", "tfm:cmsy10.tfm", "tfm:cmsy5.tfm", "tfm:cmsy7.tfm", "tfm:lcircle10.tfm", "tfm:lcirclew10.tfm", "tfm:line10.tfm", "tfm:linew10.tfm", "type1-font:cmex10.pfb", "type1-font:cmmi10.pfb", "type1-font:cmmi5.pfb", "type1-font:cmmi7.pfb", "type1-font:cmr10.pfb", "type1-font:cmr5.pfb", "type1-font:cmr7.pfb", "type1-font:cmsy10.pfb", "type1-font:cmsy5.pfb", "type1-font:cmsy7.pfb", "type1-font:lcircle1.pfb", "type1-font:lcirclew.pfb", "type1-font:line10.pfb", "type1-font:linew10.pfb", "virtual-font:cmex10.vf", "virtual-font:cmmi10.vf", "virtual-font:cmmi5.vf", "virtual-font:cmmi7.vf", "virtual-font:cmr10.vf", "virtual-font:cmr5.vf", "virtual-font:cmr7.vf", "virtual-font:cmsy10.vf", "virtual-font:cmsy5.vf", "virtual-font:cmsy7.vf", "virtual-font:lcircle10.vf", "virtual-font:lcirclew10.vf", "virtual-font:line10.vf", "virtual-font:linew10.vf"]
+vm.dependency_resolution=all resolved
+vm.dependency_entries=["font-map:pdftex.map->/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map 393101B 305593be4e06f2f40c8bc9e9bb3f3d61c82e537f233e29787412355d14f42d5a", "tfm:cmex10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmex10.tfm 992B 0890bccea1dd4d27f001ac30e86c63af35bc803e0557c35aafb1903c8d208e92", "tfm:cmmi10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi10.tfm 1528B e442c5487f84df70218ff37f775c87060856f5b6e04c011b6cadbbadfcf46645", "tfm:cmmi5.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi5.tfm 1508B 8839e40838381a0a3c976bdd5becf72afd60bde5a965c3d9b985c3479c6cf75e", "tfm:cmmi7.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi7.tfm 1528B ce55681703aae565f17286d800ea9780223132589bdbaeda1751b869aba26a38", "tfm:cmr10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr10.tfm 1296B 87f2d8981927644cbecaf3d639e96e348ea4e7be49d8804468bd8ba9ff3f5244", "tfm:cmr5.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr5.tfm 1220B 581be818f67bd11a1792d05e129abe3ea30c5cbdfce3bed8da7c5fb50f5ba95b", "tfm:cmr7.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr7.tfm 1300B 28f9f4d237bdae4babef4a59d90f17686a09d6f9df0b2c3c23b2ba15f20eee82", "tfm:cmsy10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy10.tfm 1124B 0ca13d421ac7133271aed7c935099ecf3d1d08ac9e15f81acb34a16564ab8a46", "tfm:cmsy5.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy5.tfm 1112B 6b7dc18cba9ca8996d7b146f1ed78d9227577b26248083310fec227692198ca5", "tfm:cmsy7.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy7.tfm 1120B 4f59bbf683e947c807158641621982dc83f55fec042fea7963d8ce9f9da98256", "tfm:lcircle10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/latex-fonts/lcircle10.tfm 820B f5aaff47e226ff644ae94765b8d6012e0ffb6d62956993acac2f2dd4ad589929", "tfm:lcirclew10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/latex-fonts/lcirclew10.tfm 820B 7906e4c5d770db4002740cba4d8194281b06d6fe7edd9d9949b60a291b753646", "tfm:line10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/latex-fonts/line10.tfm 748B 250200d9efa885fecff118d72e5239adacd0783ccb00c4fb96fa677708ce5217", "tfm:linew10.tfm->/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/latex-fonts/linew10.tfm 748B 925de632e8afb641692c58bf6c464fb1aa79782212523532590dd6b91b78c40f", "type1-font:cmex10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb 30251B 791b31aa1db8608d0144b3a40fc0fe53383a60f6b00d0e8fd9f06ac4a11df8cb", "type1-font:cmmi10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb 36299B e3661061e8aa474d6de5ffa916edceb0e3d8b998862018c147f0357fce00bcd7", "type1-font:cmmi5.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb 37912B 35048e58e53f4aa53025069c1d0de33a16d8d4c111bfa329669e6456ec0a967b", "type1-font:cmmi7.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb 36281B 5b293a581ddb937b02559c3ce1a60184cc434295533204a2cd3864a6ad8a1f53", "type1-font:cmr10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb 35752B fdcede8794018df5f2b58f0905fb20a2b418ed8f67b73ee12445855dfbe5b1be", "type1-font:cmr5.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb 31809B 84d38aac226b5274baca7a292e2039f5284a35d8a2ae31074a475fad87da310b", "type1-font:cmr7.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb 32762B b37e8671820b0753c6e233eaa3230c6ab9cff04e6c4baee312d60ae261e5aba1", "type1-font:cmsy10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb 32569B 62ee8cef552017551cd3e026a483e700730103eceaad959c87b7730017f59cff", "type1-font:cmsy5.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb 32915B 46da57e5a06866efa9a20f3dd350811b5d3279a5ae789af63e530f1f570e3c7f", "type1-font:cmsy7.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb 32716B 583b65bd1857bffc2ab184fcb4aad4e70e12eb05c9ca9f1c58c9a00a86c8bccf", "type1-font:lcircle1.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/latxfont/lcircle1.pfb 10594B 503d59829700006b46d6ddf4f90b045ee7f08350f89544b302e7d73711c4b68f", "type1-font:lcirclew.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/latxfont/lcirclew.pfb 10615B 2f735239d6813c97f93d1d9fce4068f2f08b8033cf435db69c3d33c02fdce646", "type1-font:line10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/latxfont/line10.pfb 11493B 8bed0f3db560ddcd98fb1a1e9d58aed3ab2aef553c4364a32841b51ee5dc84a7", "type1-font:linew10.pfb->/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/latxfont/linew10.pfb 11895B 415d63b2859d9dc7ba7e4c83a5e73463d059cfdb03bd3a8f509c211cdb166315", "virtual-font:cmex10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmmi10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmmi5.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmmi7.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmr10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmr5.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmr7.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmsy10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmsy5.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:cmsy7.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:lcircle10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:lcirclew10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:line10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000", "virtual-font:linew10.vf-><absent> 0B 0000000000000000000000000000000000000000000000000000000000000000"]
+vm.state.pdf_persistent=objects_last=0 xforms_last=0 images_table=0
+helper.mode=state
+run.exit_failure=false
+run.fatal=false
+run.history=0
+run.error_count=0
+diag.fired=true

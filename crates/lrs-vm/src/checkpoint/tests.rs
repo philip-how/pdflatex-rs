@@ -205,6 +205,173 @@ fn assert_artifacts_absent(dir: &Path, job: &str) {
 
 /// Helper process body.  When the role environment variable is absent this
 /// is an ordinary (passing) no-op, so the test harness can enumerate it.
+/// One simple real LaTeX article.  It uses the loaded `article` class only:
+/// a saved macro and register, a label plus a later `\ref`, two paragraphs,
+/// and `\end{document}`.  No packages, images, floats or external tools.
+pub(crate) const LATEX_ARTICLE: &str = r#"\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount.\label{sec:first}
+
+Second paragraph references \ref{sec:first}.
+
+\end{document}
+"#;
+
+fn run_latex_diag_helper(
+    mode: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    report: &Path,
+) -> Output {
+    let exe = std::env::current_exe().expect("current test executable");
+    Command::new(exe)
+        .arg("--exact")
+        .arg("checkpoint::tests::latex_diag_process_helper")
+        .arg("--nocapture")
+        .arg("--test-threads=1")
+        .current_dir(dir)
+        .env("LRS_DIAG_MODE", mode)
+        .env("LRS_DIAG_SOURCE", source)
+        .env("LRS_DIAG_FORMAT", format)
+        .env("LRS_DIAG_REPORT", report)
+        .env("SOURCE_DATE_EPOCH", "1763000000")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env_remove("LRS_LOG_OPENOUT")
+        .env_remove("LRS_MAX_PRINT_LINE")
+        .output()
+        .expect("spawn loaded-format article helper")
+}
+
+/// Helper process body for the loaded-format article boundary.  It is a
+/// no-op when the environment is absent.
+#[test]
+fn latex_diag_process_helper() {
+    let Ok(mode) = std::env::var("LRS_DIAG_MODE") else {
+        return;
+    };
+    let source = PathBuf::from(std::env::var("LRS_DIAG_SOURCE").expect("source env"));
+    let format = PathBuf::from(std::env::var("LRS_DIAG_FORMAT").expect("format env"));
+    let report = PathBuf::from(std::env::var("LRS_DIAG_REPORT").expect("report env"));
+
+    let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
+    vm.load_format(format.to_str().expect("utf-8 format path"))
+        .expect("load genuine schema-33 pdflatex format");
+    if mode != "native" {
+        test_hook::arm_diag_loaded_article(report.clone(), mode == "state_aux", source.clone());
+    }
+    vm.run(source.to_str().expect("utf-8 source path"));
+
+    let outcome = test_hook::diag_outcome();
+    let mut completion = format!(
+        "helper.mode={mode}\nrun.exit_failure={}\nrun.fatal={}\nrun.history={}\nrun.error_count={}\ndiag.fired={}\n",
+        vm.exit_failure(),
+        vm.fatal,
+        vm.history,
+        vm.error_count,
+        outcome.fired
+    );
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&report)
+    {
+        use std::io::Write as _;
+        let _ = file.write_all(completion.as_bytes());
+    } else {
+        completion.push_str("helper.report_append_failed=true\n");
+    }
+    if vm.exit_failure() {
+        std::process::exit(30);
+    }
+}
+
+/// Ignored evidence test: run one uninterrupted native loaded-format article,
+/// then the same article with ONE cfgtest-only State DTO/bincode/restore
+/// roundtrip at the measured boundary (and a variant that also replaces the
+/// live auxiliary handle).  All runs use the retained genuine schema-33
+/// format; no format rebuild.  This is a SAME-PROCESS diagnostic, not an
+/// independent restart and not production support.
+#[test]
+#[ignore = "requires LRS_DIAG_FORMAT and writes evidence under LRS_CHECKPOINT_EVIDENCE_ROOT"]
+fn latex_loaded_article_boundary_diagnostic() {
+    let format = PathBuf::from(std::env::var("LRS_DIAG_FORMAT").expect("set LRS_DIAG_FORMAT"));
+    let root = test_root("latex-loaded-article");
+    let source = root.join("article.tex");
+    fs::write(&source, LATEX_ARTICLE).expect("write article fixture");
+
+    let cases = [
+        ("native", "native"),
+        ("diag-state", "state"),
+        ("diag-aux", "state_aux"),
+    ];
+    let mut outputs = Vec::new();
+    for (dir_name, mode) in cases {
+        let dir = make_job_dir(&root, dir_name);
+        fs::copy(&source, dir.join("article.tex")).expect("copy fixture");
+        let report = dir.join("boundary.txt");
+        let output = run_latex_diag_helper(mode, &dir, &source, &format, &report);
+        require_success(&output, &format!("loaded-format article helper `{mode}`"));
+        outputs.push((dir_name, dir, output));
+    }
+
+    let native = &outputs[0].1;
+    let mut results = String::new();
+    results.push_str("loaded-format LaTeX article continuation diagnostic\n");
+    results.push_str(
+        "same_process_diagnostic=true\nindependent_restart=false\nsupport_claim=none\n",
+    );
+    results.push_str(&format!(
+        "format={} sha256={}\nformat_bytes={}\n",
+        format.display(),
+        hex(&sha256(&read(&format))),
+        read(&format).len()
+    ));
+    results.push_str(&format!(
+        "article.sha256={}\narticle_bytes={}\n",
+        hex(&sha256(&read(&source))),
+        read(&source).len()
+    ));
+    for (name, dir, output) in &outputs {
+        results.push_str(&format!(
+            "case={name} dir={} stdout_bytes={} stderr_bytes={}\n",
+            dir.display(),
+            output.stdout.len(),
+            output.stderr.len()
+        ));
+        for artifact in ["article.log", "article.pdf", "article.aux"] {
+            let path = dir.join(artifact);
+            let bytes = read(&path);
+            results.push_str(&format!(
+                "case={name} artifact={artifact} bytes={} sha256={}\n",
+                bytes.len(),
+                hex(&sha256(&bytes))
+            ));
+        }
+    }
+    for (name, dir, _) in &outputs[1..] {
+        for artifact in ["article.log", "article.pdf", "article.aux"] {
+            let native_bytes = read(&native.join(artifact));
+            let diag_bytes = read(&dir.join(artifact));
+            let equal = native_bytes == diag_bytes;
+            results.push_str(&format!(
+                "compare native={artifact} {name}={artifact} equal={equal}\n"
+            ));
+            assert!(
+                equal,
+                "{name} {artifact} differs from uninterrupted native: {}",
+                diff(&native_bytes, &diag_bytes)
+            );
+        }
+    }
+    results.push_str(&format!("evidence_root={}\n", root.display()));
+    fs::write(root.join("RESULTS.txt"), &results).expect("write RESULTS.txt");
+    println!("{results}");
+}
+
 #[test]
 fn checkpoint_process_helper() {
     let Ok(role) = std::env::var("LRS_CHECKPOINT_ROLE") else {

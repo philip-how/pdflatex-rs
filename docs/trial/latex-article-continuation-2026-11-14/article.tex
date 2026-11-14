@@ -1,0 +1,10 @@
+\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount.\label{sec:first}
+
+Second paragraph references \ref{sec:first}.
+
+\end{document}

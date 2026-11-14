@@ -40,6 +40,8 @@ impl Vm {
             // builds; the profile checks below are the validity condition.
             #[cfg(test)]
             crate::checkpoint::test_hook::step(self);
+            #[cfg(test)]
+            crate::checkpoint::test_hook::diag_step(self);
             if self.reswitch {
                 self.reswitch = false;
             } else {
