@@ -2274,3 +2274,24 @@ controls and oldprofile refusal. No ordinary tracking overhead/publicAPI.
 Current573/0/53/schema33. ActualUTC2026-11-14T16:11:58Z Saturdayallowed;
 nextMonday00:55pause enabled/bound/future verified, no otheractiveengineer
 orreview aftercompletedresearch.
+
+One DeepSeek bounded main-aux inputbaseline implementation from7c9fa2a0:
+node:delegated-task:command%3Amcp%3Aba99582c-ba31-4d97-b8fb-001fd5294a6a%3Adelegate-task%3Af1a4179d-c961-4e09-9257-ca1597b1dbd9
+Newprivateversionedprofile, actual read-time rawauxbaseline beforetruncation
+versus ownoutputprefix, exactFileData/canonicalpath/stream/register binding.
+Defaultordinaryskipprovenancework; explicittrackingbeforeexecution; no
+normalizedlines reconstruction/currenttruncateddisk pretendinginputproof.
+Rawutilities preopeninput vs postopenoutput roles recorded atactualevent,
+externalreceipts unchanged. Preexistingmainaux allowedonlyboundactualinput;
+allothercreatedoutputs/streams/PDF/font guards unchanged. V2V3V6V7/layout/
+format33/ordinaryload/publicCLI unchanged. Genuinepass1->pass2capture->exit
+->unreadsuffixedit->freshresume vs cleaneditedpass2 SAMEpass1aux exactlogPDF
+allaux, no backups/replay; intendednegative/sameVMIOretry/late rollback.
+Onefinalnative+focused actualcounts, no108/timing/reference/formatbuild.
+Budget45–65min/cap80/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T16:13:23Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk34GiB
+free, one ownincremental0target/jobs1/var/tmp, no cleanup. No otheractive
+engineer/review/polling. OnecoherentSolHIGH required afteractualdelta.
+Current573/0/53/schema33 until reviewedimplementation; no multipasssupport
+claim yet; existing106passes+2limitations/font6scope unchanged.
