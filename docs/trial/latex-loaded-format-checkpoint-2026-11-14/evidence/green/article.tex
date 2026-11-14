@@ -1,0 +1,12 @@
+\documentclass{article}
+\begin{document}
+\def\savedmacro{SAVED-MACRO}
+\newcount\savedcount
+\savedcount=42
+First paragraph uses \savedmacro{} and register \the\savedcount; \textbf{bold text} loads the bold face before capture.
+
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph writes a label\label{sec:first} and references \ref{sec:first}.
+
+\end{document}

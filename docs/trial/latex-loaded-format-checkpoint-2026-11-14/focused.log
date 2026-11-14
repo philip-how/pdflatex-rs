@@ -1,0 +1,46 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/latex-loaded-checkpoint-target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 5 tests
+test checkpoint::tests::loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages ... ok
+test checkpoint::tests::loaded_capsule_identity_corruption_and_format_binding_are_fail_closed ... ok
+test checkpoint::tests::loaded_format_article_independent_process_resume ... loaded-format LaTeX unchanged-source fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/home/philip/.t3/worktrees/latex-rs/t3-0c8734aa-081375f9bb268165/docs/trial/latex-loaded-format-checkpoint-2026-11-14/evidence/loaded-article-green/src/article.tex bytes=354 sha256=d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=165 loc=166 limit=166 token_len=0 backed_up=false page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2131 sha256=596ab3a32beb1d23c97fe518036b2bda3eb99c291a66fc5517744a83213d93e9
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2916 sha256=ad764bcb55e20e78c4ea889510cf48b56bfb5cb986914d1580b6c7fa343a65f4
+final_pdf bytes=28647 sha256=c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+final_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-0c8734aa-081375f9bb268165/docs/trial/latex-loaded-format-checkpoint-2026-11-14/evidence/loaded-article-green
+
+ok
+test checkpoint::tests::loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files ... ok
+test checkpoint::tests::loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 238 filtered out; finished in 20.88s
+

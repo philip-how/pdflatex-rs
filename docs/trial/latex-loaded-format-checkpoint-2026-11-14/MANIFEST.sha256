@@ -1,0 +1,13 @@
+9eaf8b0d6942d3719fbf763607685cb890556b5d8a9cf0d59dc68e93d3d89a19  ./evidence/green/RESULTS.txt
+d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298  ./evidence/green/article.tex
+b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184  ./evidence/green/baseline/article.aux
+ad764bcb55e20e78c4ea889510cf48b56bfb5cb986914d1580b6c7fa343a65f4  ./evidence/green/baseline/article.log
+c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3  ./evidence/green/baseline/article.pdf
+b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184  ./evidence/green/resume/article.aux
+ad764bcb55e20e78c4ea889510cf48b56bfb5cb986914d1580b6c7fa343a65f4  ./evidence/green/resume/article.log
+c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3  ./evidence/green/resume/article.pdf
+44f569c96033bf22711dea2dd72425e9dde056d851ff71d12c6e63e516fbec71  ./focused.log
+42b9aa705b5dc517d98449add5b523383029b0d157438498ead092131a71edfe  ./full-suite.log
+74853efde101e9a1c503ccc2915692d79e45cc75e70ece4c8a90fe30e6219b89  ./run.sh
+0b53953ca94d4c1c9b895ecdaa2ef6728fddf4362de4b30f384a88e0576a43bb  ./source-diff.patch
+ca9241484d6bd83e02a5ddfcfa2e054ed2dcb43e7b8fe27cf446cdc50042c5bd  ../LATEX-LOADED-FORMAT-CHECKPOINT-2026-11-14.md
