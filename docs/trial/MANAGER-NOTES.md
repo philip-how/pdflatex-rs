@@ -2155,3 +2155,28 @@ Budget30–45min/cap55,HARDSTOPMonday00:55inbrief. ActualUTC
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch.
 No activepaidengineer/duplicate review, completionwakes/no polling.
 Currentmerged573/0/51/schema33 until review/integration.
+
+## V7 preparation review HOLD F1; manager repair under verification
+
+7788288d HIGH HOLD exact15af100: P2 prep identity/handlers/xprn published
+before validation/append acquisition; failed append leftloadedflag true so
+sameVMretry refused. /var/tmp/review-v7-15af100/REVIEW.md. No other blocker;
+review accepted legitimatecapture/fullbyteformat provenance argument and
+verified existing27loaded/17checkpoint controls, supplied573/0/53 and timing
+math, with everytimedoutput equality only supplieddriver evidence (shared
+sample dirs overwrite), not an independent28outputbyteaudit. Still UNMERGED.
+
+Manager fixed this small review finding directly in clean finished engineer
+checkout /home/philip/.t3/worktrees/latex-rs/t3-aa69a076-a6e4e4ac00b946da,
+feature t3/v7-fresh-resume-format code d2ad7e9bd825f3824ff32224f965d69227958563.
+Opaque local preparation with immutableVM access; precheckfreshness before
+preparing; only publish afterallchecks/bothhandles, auxfilename checkmoved
+prepublication. Explicit publishing helper cfg(test) only for reusecontrol.
+Regression adds injectedauxfailure->unchangedformatflags/identity/handlers/
+xprn/eqtb/buffer/freshmarkers/receipts/streams/guard/logaux->SAMEVMretry to
+existing fresh/full/clean outputproof. Runtime RED on15af100production +new
+test: failed acquisition publishedformatflag. GREEN loaded27/0, including
+newretry exactoutputs; one finalnative suite nowrunning oncommittedrepair.
+No paid engineer/reviewer active; no duplicate reviews/polling. Source not
+integrated into managerbranch; currentmerged573/0/51/schema33. ActualUTC
+first15:14:00Z Saturdayallowed; existing nextpauseMonday00:55 future.
