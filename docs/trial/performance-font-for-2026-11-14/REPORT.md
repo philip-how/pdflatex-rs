@@ -29,7 +29,7 @@ release binaries, same format/flags/environment, warm cache, discarded warmups:
 | arXiv:2611.14493, 10 pages, warm aux | 7 | 1042.670 ± 2.851 | 1029.323 ± 3.439 | 0.987 | 0.989 |
 | arXiv:2401.02010, 27 pages, warm aux | 7 | 410.885 ± 1.233 | 389.280 ± 1.382 | 0.947 | 0.947 |
 
-The long case is **37.0 ms / 17.1 % faster**, confirming the clone traffic is
+The long case is **36.9 ms / 17.1 % faster**, confirming the clone traffic is
 materially on the end-to-end path.  The two real cases improve 1.3 % and 5.3 %.
 Startup, hello and the image package case are neutral.  The `\ifx` control is
 2.5–4.2 % *slower* in both the primary and replication runs even though that
@@ -125,11 +125,11 @@ schema/expansion/protrusion/TFM/writer behaviour are untouched.
 | Method | every sample a fresh process in a fresh directory, both engines pinned to CPU 3, warm page cache, identical flags/format/inputs and same converged pass-3 aux for both real engines; 2 warmups discarded; order alternates each repetition; wall from spawn to `wait4`, CPU/RSS from child `rusage`; 0 discarded samples in either run |
 | Environment | `SOURCE_DATE_EPOCH=946684800`, `FORCE_SOURCE_DATE=1`, `TZ=UTC`, `LC_ALL=C`, `LANG=C`, `TMPDIR=/var/tmp`; no shell escape, no cache drop, no machine tuning |
 | Machine | i5-1135G7, 8 logical CPUs, 6.6 GiB RAM, Ubuntu 25.10; `powersave`; load1 0.47–0.83 primary and 0.74–1.40 replication; no competing engine/build in any snapshot |
-| Storage | `/tmp` tmpfs was 100 % full during the session, so every build/test/subprocess used `TMPDIR=/var/tmp`; root free 8.4–11.4 GB; manager disk maintenance started 02:37Z after all timed samples (last timed sample 02:34:47Z). No retained evidence/target was removed by this task. |
+| Storage | `/tmp` tmpfs was 100 % full during the session, so every build/test/subprocess used `TMPDIR=/var/tmp`; root free 8.4–11.4 GB; manager disk maintenance started 02:37Z after all timed samples (last timed sample 02:34:47Z). The untimed full suite finished during that maintenance (02:39Z) with exit 0 and no ENOSPC. No retained evidence/target was removed by this task. |
 
 ## Reproduction
 
-`commands.sh` in this directory rebuilds the candidate into a new isolated
+`commands.sh` in this directory rebuilds the candidate into its own isolated
 target and reruns the paired benchmark, counters were produced by the temporary
 instrumentation described above (removed), and the correctness script is
 `verify_candidate.py`.  Raw data is outside git under
