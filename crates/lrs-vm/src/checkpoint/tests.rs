@@ -1864,7 +1864,16 @@ fn loaded_checkpoint_process_helper() {
     let format = PathBuf::from(std::env::var("LRS_LOADED_FORMAT").expect("format env"));
     let capsule = std::env::var("LRS_LOADED_CAPSULE").ok().map(PathBuf::from);
 
-    let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
+    // Ordinary-baseline and ordinary-negative roles must not pay checkpoint
+    // instrumentation.  Capture/resume/probe are the explicit tracked opt-in
+    // and select it here, before the format load.
+    let tracked = matches!(role.as_str(), "capture" | "probe" | "resume");
+    let mut vm = if tracked {
+        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
+    } else {
+        Vm::new(BATCH_MODE, false)
+    }
+    .expect("test startup environment");
     vm.load_format(format.to_str().expect("utf-8 format path"))
         .expect("load retained genuine schema-33 format");
 
@@ -1879,7 +1888,7 @@ fn loaded_checkpoint_process_helper() {
                 std::process::exit(30);
             }
         }
-        "capture" => {
+        "capture" | "capture-ordinary" => {
             let capsule = capsule.expect("capture capsule path");
             // The marker is the active character `|`, bound to \relax just
             // before the boundary.  Its CsId exists in the format's
@@ -1918,7 +1927,7 @@ fn loaded_checkpoint_process_helper() {
                 std::process::exit(32);
             }
         }
-        "resume" => {
+        "resume" | "resume-ordinary" => {
             let capsule_path = capsule.expect("resume capsule path");
             let bytes = fs::read(&capsule_path).expect("read loaded capsule");
             let capsule = match loaded::decode_loaded(&bytes) {
@@ -1928,7 +1937,24 @@ fn loaded_checkpoint_process_helper() {
                     std::process::exit(40);
                 }
             };
-            match loaded::resume_loaded_and_finish(&mut vm, capsule, &source) {
+            let result = loaded::resume_loaded_and_finish(&mut vm, capsule, &source);
+            if role == "resume-ordinary" {
+                match result {
+                    Err(CheckpointError::TrackingDisabled) => {
+                        eprintln!("TRACKING-DISABLED: ordinary resume refused");
+                        std::process::exit(43)
+                    }
+                    Ok(_) => {
+                        eprintln!("ordinary resume unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    Err(error) => {
+                        eprintln!("ordinary resume did not report TrackingDisabled: {error:?}");
+                        std::process::exit(45);
+                    }
+                }
+            }
+            match result {
                 Ok(outcome) => {
                     if vm.exit_failure() {
                         eprintln!(
@@ -2360,7 +2386,8 @@ fn loaded_raw_file_observation_revalidation_detects_post_observation_change() {
     let previous = std::env::current_dir().expect("current dir");
     std::env::set_current_dir(&job_dir).expect("enter job dir");
     let _guard = CwdGuard(previous);
-    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+    let mut vm =
+        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false).expect("fresh tracked VM");
     vm.load_format(format.to_str().expect("utf-8 format path"))
         .expect("load retained format");
     vm.run(source.to_str().expect("utf-8 source path"));
@@ -2480,7 +2507,8 @@ fn loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load() {
     let Some(format) = retained_loaded_format() else {
         return;
     };
-    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+    let mut vm =
+        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false).expect("fresh tracked VM");
     assert!(vm.raw_file_observations.is_empty());
     vm.note_raw_file_observation(crate::RawFileObservation::new(
         crate::RawFileUtility::FileSize,
@@ -2497,13 +2525,26 @@ fn loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load() {
         crate::RawFileUtility::FileSize
     );
     assert_eq!(vm.raw_file_observations[0].result_len, 2);
+    let failed = vm
+        .load_format("/nonexistent/refused-format.lfmt")
+        .expect_err("missing format must fail");
+    assert!(failed.contains("can't find the format file"));
+    assert!(
+        vm.tracks_loaded_checkpoints() && vm.raw_file_observations.len() == 1,
+        "a failed load must not clear the previous runtime ledger"
+    );
     vm.load_format(format.to_str().expect("utf-8 format path"))
         .expect("load format");
+    assert!(
+        vm.tracks_loaded_checkpoints(),
+        "format load must preserve the explicit tracking policy"
+    );
     assert!(
         vm.raw_file_observations.is_empty(),
         "format load did not reset the runtime observation ledger"
     );
     let other = Vm::new(BATCH_MODE, false).expect("other VM");
+    assert!(!other.tracks_loaded_checkpoints());
     assert!(
         other.raw_file_observations.is_empty(),
         "an unrelated VM inherited a raw-file observation"
@@ -2810,6 +2851,40 @@ fn loaded_format_non_utf8_target_is_valid_for_ordinary_execution() {
         vm.loaded_format.is_none(),
         "non-representable checkpoint identity must not be lossy"
     );
+    assert!(
+        vm.loaded_format_loaded,
+        "the ordinary load still completed even without a checkpoint identity"
+    );
+    assert!(!vm.tracks_loaded_checkpoints());
+    assert!(matches!(
+        loaded::validate_loaded_capture(&vm),
+        Err(CheckpointError::TrackingDisabled)
+    ));
+
+    // Explicit tracking still accepts the same non-UTF ordinary load; only
+    // the checkpoint identity (and therefore capture) is unavailable.
+    let mut tracked = Vm::new_loaded_checkpoint_tracking(BATCH_MODE, true).unwrap();
+    tracked
+        .load_format(link.to_str().unwrap())
+        .expect("tracked ordinary load via ASCII symlink");
+    assert!(tracked.loaded_format.is_none());
+    assert!(tracked.loaded_format_loaded);
+    assert!(tracked.tracks_loaded_checkpoints());
+    let error = loaded::validate_loaded_capture(&tracked)
+        .expect_err("non-UTF format must have no capturable identity");
+    assert!(
+        matches!(
+            &error,
+            CheckpointError::UnsupportedBoundary(reasons)
+                if reasons.iter().any(|reason| matches!(
+                    reason,
+                    BoundaryViolation::Environment(detail)
+                        if detail.contains("canonical identity")
+                ))
+        ),
+        "unexpected non-UTF capture reason: {error:?}"
+    );
+
     let source = write_source(
         &root,
         "\\documentclass{article}\n\\begin{document}Normal load.\\end{document}\n",
@@ -2822,8 +2897,226 @@ fn loaded_format_non_utf8_target_is_valid_for_ordinary_execution() {
     assert!(dir.join("spike.pdf").is_file());
 }
 
-fn loaded_alias_source() -> String {
-    LATEX_LOADED_ARTICLE.replacen(
+/// Ordinary compilation must not record loaded-format provenance or raw-file
+/// receipts, while the explicit crate-private tracking constructor records
+/// both and still produces byte-identical outputs.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn ordinary_mode_is_untracked_while_tracked_mode_records_receipts() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    struct Restore {
+        cwd: PathBuf,
+        source_date_epoch: Option<std::ffi::OsString>,
+        force_source_date: Option<std::ffi::OsString>,
+    }
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let _ = std::env::set_current_dir(&self.cwd);
+            // SAFETY: focused loaded tests run single-threaded.
+            unsafe {
+                match &self.source_date_epoch {
+                    Some(value) => std::env::set_var("SOURCE_DATE_EPOCH", value),
+                    None => std::env::remove_var("SOURCE_DATE_EPOCH"),
+                }
+                match &self.force_source_date {
+                    Some(value) => std::env::set_var("FORCE_SOURCE_DATE", value),
+                    None => std::env::remove_var("FORCE_SOURCE_DATE"),
+                }
+            }
+        }
+    }
+
+    let root = test_root("loaded-tracking-optin");
+    let prelude = "\\edef\\rawa{\\pdfmdfivesum file {probe.dat}}\n\
+                   \\edef\\rawb{\\pdffilesize {probe.dat}}\n\
+                   \\edef\\rawc{\\pdffiledump offset 0 length 4 {probe.dat}}\n\
+                   \\edef\\rawd{\\pdffilemoddate {probe.dat}}";
+    let source_text = loaded_source_with_prelude(prelude);
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, &source_text).expect("write article source");
+
+    let ordinary_dir = make_job_dir(&root, "ordinary");
+    let tracked_dir = make_job_dir(&root, "tracked");
+    for dir in [&ordinary_dir, &tracked_dir] {
+        fs::copy(&source, dir.join("article.tex")).expect("copy fixture");
+        fs::write(dir.join("probe.dat"), b"STABLE-RAW-BYTES\n").expect("write probe");
+    }
+
+    let restore = Restore {
+        cwd: std::env::current_dir().expect("current dir"),
+        source_date_epoch: std::env::var_os("SOURCE_DATE_EPOCH"),
+        force_source_date: std::env::var_os("FORCE_SOURCE_DATE"),
+    };
+    // SAFETY: focused loaded tests run single-threaded.
+    unsafe {
+        std::env::set_var("SOURCE_DATE_EPOCH", "1763000000");
+        std::env::set_var("FORCE_SOURCE_DATE", "1");
+    }
+
+    let run = |dir: &Path, tracked: bool| {
+        std::env::set_current_dir(dir).expect("enter job dir");
+        let mut vm = if tracked {
+            Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
+        } else {
+            Vm::new(BATCH_MODE, false)
+        }
+        .expect("startup");
+        assert_eq!(vm.tracks_loaded_checkpoints(), tracked);
+        vm.load_format(format.to_str().expect("utf-8 format path"))
+            .expect("load format");
+        assert_eq!(vm.tracks_loaded_checkpoints(), tracked);
+        assert_eq!(
+            vm.loaded_format.is_some(),
+            tracked,
+            "ordinary mode must not compute a checkpoint format identity"
+        );
+        assert!(vm.loaded_format_loaded);
+        assert!(vm.raw_file_observations.is_empty());
+        vm.run(source.to_str().expect("utf-8 source path"));
+        assert!(!vm.exit_failure(), "loaded run failed");
+        vm
+    };
+
+    let ordinary = run(&ordinary_dir, false);
+    assert!(
+        ordinary.raw_file_observations.is_empty(),
+        "ordinary compilation recorded checkpoint receipts"
+    );
+    let tracked = run(&tracked_dir, true);
+    assert!(
+        tracked.raw_file_observations.len() >= 4,
+        "tracked run recorded too few utility observations: {}",
+        tracked.raw_file_observations.len()
+    );
+    for utility in [
+        crate::RawFileUtility::FileModDate,
+        crate::RawFileUtility::FileSize,
+        crate::RawFileUtility::Md5File,
+        crate::RawFileUtility::FileDump,
+    ] {
+        assert!(
+            tracked
+                .raw_file_observations
+                .iter()
+                .any(|observation| observation.utility == utility),
+            "tracked run missed {utility:?}"
+        );
+    }
+    for suffix in ["log", "pdf", "aux"] {
+        assert_eq!(
+            read(&ordinary_dir.join(format!("article.{suffix}"))),
+            read(&tracked_dir.join(format!("article.{suffix}"))),
+            "tracking policy changed article.{suffix}"
+        );
+    }
+    drop(restore);
+}
+
+/// Capture and resume are fail-closed on an ordinary VM; the policy can only
+/// be selected before any format load/job/observation.  A tracked non-UTF
+/// format load remains valid for ordinary execution but has no capturable
+/// identity, which must not be confused with the ordinary-mode refusal.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_capture_and_resume_require_explicit_tracking() {
+    let Some(format) = retained_loaded_format() else {
+        return;
+    };
+    let root = test_root("loaded-tracking-refusal");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_LOADED_ARTICLE).expect("write fixture");
+
+    // The check is before any source read or State mutation.
+    let mut fresh = Vm::new(BATCH_MODE, false).expect("ordinary VM");
+    match loaded::capture_loaded(&mut fresh, &source) {
+        Err(CheckpointError::TrackingDisabled) => {}
+        Ok(_) => panic!("ordinary capture unexpectedly succeeded"),
+        Err(error) => panic!("ordinary capture wrong error: {error:?}"),
+    }
+    assert!(fresh.state.files.is_empty());
+    assert!(fresh.state.job_name.is_empty());
+    let mut loaded_ordinary = Vm::new(BATCH_MODE, false).expect("ordinary VM");
+    loaded_ordinary
+        .load_format(format.to_str().expect("utf-8 format path"))
+        .expect("ordinary format load");
+    match loaded::capture_loaded(&mut loaded_ordinary, &source) {
+        Err(CheckpointError::TrackingDisabled) => {}
+        Ok(_) => panic!("ordinary loaded capture unexpectedly succeeded"),
+        Err(error) => panic!("ordinary loaded capture wrong error: {error:?}"),
+    }
+    assert!(loaded_ordinary.raw_file_observations.is_empty());
+
+    // Ordinary capture at the real marker refuses with the tracking reason,
+    // not a stale log/output reason, and creates no capsule or PDF.
+    let ordinary_dir = make_job_dir(&root, "capture-ordinary");
+    fs::copy(&source, ordinary_dir.join("article.tex")).expect("copy fixture");
+    let ordinary_capsule = ordinary_dir.join("loaded.cap");
+    let rejected = loaded_helper(
+        "capture-ordinary",
+        &ordinary_dir,
+        &source,
+        &format,
+        Some(&ordinary_capsule),
+    );
+    assert_eq!(rejected.status.code(), Some(20), "{}", stderr(&rejected));
+    let text = stderr(&rejected);
+    assert!(
+        text.contains("checkpoint tracking is not enabled"),
+        "ordinary capture did not report tracking: {text}"
+    );
+    assert!(
+        !text.contains("LogMismatch") && !text.contains("OutputExists"),
+        "ordinary capture was masked by a stale output reason: {text}"
+    );
+    assert!(!ordinary_capsule.exists(), "ordinary capture wrote a capsule");
+    assert!(
+        !ordinary_dir.join("article.pdf").exists(),
+        "ordinary capture wrote a PDF"
+    );
+    assert!(ordinary_dir.join("article.log").is_file());
+    assert!(ordinary_dir.join("article.aux").is_file());
+
+    // A tracked capture produces a capsule; ordinary resume refuses it before
+    // touching the captured log/aux prefixes or creating a PDF.
+    let capture_dir = make_job_dir(&root, "capture");
+    fs::copy(&source, capture_dir.join("article.tex")).expect("copy fixture");
+    let capsule = capture_dir.join("loaded.cap");
+    require_success(
+        &loaded_helper("capture", &capture_dir, &source, &format, Some(&capsule)),
+        "tracked capture",
+    );
+    let captured_log = read(&capture_dir.join("article.log"));
+    let captured_aux = read(&capture_dir.join("article.aux"));
+    let rejected = loaded_helper(
+        "resume-ordinary",
+        &capture_dir,
+        &source,
+        &format,
+        Some(&capsule),
+    );
+    assert_eq!(rejected.status.code(), Some(43), "{}", stderr(&rejected));
+    let text = stderr(&rejected);
+    assert!(
+        text.contains("TRACKING-DISABLED"),
+        "ordinary resume did not report tracking: {text}"
+    );
+    assert!(
+        !text.contains("LogMismatch") && !text.contains("OutputExists"),
+        "ordinary resume was masked by a stale output reason: {text}"
+    );
+    assert_eq!(read(&capture_dir.join("article.log")), captured_log);
+    assert_eq!(read(&capture_dir.join("article.aux")), captured_aux);
+    assert!(
+        !capture_dir.join("article.pdf").exists(),
+        "ordinary resume created a PDF"
+    );
+}
+
+fn loaded_alias_source() -> String {    LATEX_LOADED_ARTICLE.replacen(
         "\\begin{document}",
         "\\let\\realjobname\\jobname\n\\def\\jobname{link/article}\n\\begin{document}\n\\let\\jobname\\realjobname",
         1,
@@ -3169,7 +3462,8 @@ fn loaded_append_acquisition_failure_keeps_vm_and_thread_reusable() {
         std::env::set_var("SOURCE_DATE_EPOCH", "1763000000");
         std::env::set_var("FORCE_SOURCE_DATE", "1");
     }
-    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh resume VM");
+    let mut vm =
+        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false).expect("fresh tracked resume VM");
     vm.load_format(format.to_str().expect("utf-8 format path"))
         .expect("load format before failure");
     let bytes = read(&capsule_path);
@@ -3747,7 +4041,8 @@ fn loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard()
 /// successful format load is the only reset covered by the existing test.
 #[test]
 fn loaded_raw_observation_overflow_is_sticky_and_refuses() {
-    let mut vm = Vm::new(BATCH_MODE, false).expect("fresh VM");
+    let mut vm =
+        Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false).expect("fresh tracked VM");
     for index in 0..1024 {
         vm.note_raw_file_observation(crate::RawFileObservation::new(
             crate::RawFileUtility::FileSize,

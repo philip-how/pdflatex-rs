@@ -1,0 +1,14 @@
+\documentclass{article}
+\begin{document}
+\newcount\n
+\n=0
+\loop
+  \edef\rawprobe{\pdffilesize{raw-data.txt}}%
+  \edef\rawprobe{\pdfmdfivesum file {raw-data.txt}}%
+  \edef\rawprobe{\pdffilemoddate{raw-data.txt}}%
+  \edef\rawprobe{\pdffiledump offset 0 length 8 {raw-data.txt}}%
+  \advance\n by 1
+\ifnum\n<500 \repeat
+\message{RAWUTIL-CALLS=\the\n SIZE=\pdffilesize{raw-data.txt} MD5=\pdfmdfivesum file {raw-data.txt}}
+raw utility probe: \the\n
+\end{document}
