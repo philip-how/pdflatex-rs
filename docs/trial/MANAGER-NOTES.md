@@ -1752,3 +1752,29 @@ brief launched once asabove, no duplicate. ActualUTC10:44:25Z Saturdayallowed;
 pauseenabled/bound/futureverifiedbeforelaunch,HARDSTOPMonday00:55inbrief.
 No activeDeepSeekengineer; awaitcompletion/no polling. Currentmergedsource
 00d5b74/full571/0/25/schema33; all loadedprofilecode remainsUNMERGED.
+
+## Raw-ledger HIGH HOLD: original aux identity and persistence
+
+HIGHd8290376 COMPLETE HOLD3415cac; /var/tmp/review-raw-3415cace/REVIEW.md.
+P2 auxexemption usesCURRENTresolution: originallymissing/arbitraryexternal
+request laterredirectedtoarticle.aux becomeswronglyexempted; actualunchanged
+capsulecapture/resume printsOLDresult vscleanCURRENTnative. Bothrealcases
+independent. Loaded14/0,V2V3 16/0; F1/F3/F4/F5remainclosed, native572/0/39
+suppliedverified. Utility-onlyfilesaftercaptureresumeunchecked confirmed;
+reportexplicitcapture-onlyexclusion is NOTaccepted ascompleteinvalidation.
+
+One paidDeepSeek coherent originalidentity+persistence correction:
+node:delegated-task:command%3Amcp%3Aade1e59e-c312-48e1-9295-4e974d8ebd85%3Adelegate-task%3A6d7815a8-e522-473e-8bd0-0e52cd17aee7
+Explicitdependentmerge3415cac into preparedtrial. StampORIGINALtarget/role
+atutilityobservation, genuineownedauxearlymissingprobe narrowlyrecognized;
+arbitrarymissing/externalalias mustnotbeexempted bylaterresolution. Persist
+typedreceipts innewversionedloadedcapsule; validateexternalrequests BEFORE
+resumeappend/restore too. Actualcapture→change/remove/appearutility-onlyfile
+controls mustrefuse, no silentcapture-onlyclaim. Newlayoutrequiresnewframing/
+profile/engine notserde-defaultshim; format33/V2V3 unchanged. Preservegenuine
+auxgrowth/oldclosedfindings/tinyunchangedarticlescope. One finalnativefullsuite
+actual+freshloadedcontrols; no full108/workspace/reference/formatbuild/benchmark.
+Budget40–55min/cap70/5minsetup, HARDSTOPMonday00:55inbrief. ActualUTC10:52:25Z
+Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. Nootheractive
+engineer/review; completionwakes/no polling. Currentmergedsource00d5b74/
+full571/0/25/schema33; loadedcandidate stillUNMERGED.
