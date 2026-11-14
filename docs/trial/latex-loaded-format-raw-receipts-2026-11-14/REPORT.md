@@ -7,9 +7,10 @@ not a self-GO.
 - Dependent merge: `3415cace9ed4483e3757175387cab25da1f311ec`
   (`origin/t3/guard-raw-file-observations`), preserving manager notes/PLAN.
 - Tested source: `e3b442f1d4c5ad3b2282b5bc0294fcb6e3a52109`
-  (tree `d1c6ccf67a73277bfc5ca9403c6fc03bcf3e7b95`), pushed to
-  `origin/t3/persist-observation-receipts`; remote SHA equals the tested
-  source SHA.
+  (tree `d1c6ccf67a73277bfc5ca9403c6fc03bcf3e7b95`), pushed on
+  `origin/t3/persist-observation-receipts`. The tested source commit is on
+  the remote branch; the branch head after this evidence commit is
+  `16725d4ac43d5c3cd269f6618cc40e43be14971c`.
 - Manager docs and `docs/trial/PLAN.md` were not edited.
 - Scope remains the crate-private loaded-format article/one-aux
   pre-first-shipout profile. No public CLI/editor, general LaTeX, arbitrary
