@@ -2128,3 +2128,30 @@ Budget45–60min/cap75/setup5–10min,HARDSTOPMonday00:55 in brief. ActualUTC
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch. Disk41GiB
 free, one own incremental0 target/jobs1/var/tmp. No other active engineer or
 review/polling. Current573/0/51/schema33 until reviewed candidate merge.
+
+## V7 restart preparation candidate complete; independent HIGH pending
+
+6a5a75c1 COMPLETE origin/t3/v7-fresh-resume-format exact15af100c28bb9c45a93c353d73d329e29859b061
+GitHubverified. Testedcode6f0af6fc; manager verified empty productiondiff
+totaildocscommit and all16trackedmanifestentries. Private V7 exact-format
+identity/handlers preparation avoids discarded formatState; oldfullroute
+retained. Ordinaryload/V2V3V6/schema33 unchanged claimed. Explicit PROOF.md
+uses capture successful fullvalidation plus exact fullbyteSHA under existing
+unkeyed/non-hostilecapsule model, no arbitraryauthenticationclaim. Restored
+capsulefonttables/ident/interaction validated. Canonicaltrailingfooter required
+newprivateentry; fullroute fallback retained. Candidate UNMERGED.
+Suppliedloaded27/0,existing17/0,native573/0/53. Freshrelease tinyold91.513
+new67.618ms paired.7383;1M91.191->68.279 paired.7482;everyoutputexactclaimed.
+No managerperformance/sourceapproval yet, no general support/speedclaim.
+
+One NEW coherentSolHIGH source/proof+evidence review launched:
+node:delegated-task:command%3Amcp%3A1eab951e-db46-441f-b9ba-e96192e71699%3Adelegate-task%3A7788288d-b7c7-4cc6-9637-fdc99fb6c683
+Exact15af100 vs7576a7a: legitimatecaptureprovenance/freshness/placeholderState
+checks/identity/handler/warning/date effects, prepublicationfailureatomicity,
+oldprofilefullroute no regression, actualfresh/negative tests and rawmath/
+output provenance. Focused checks only/no suite108/timing/formats rerun.
+Budget30–45min/cap55,HARDSTOPMonday00:55inbrief. ActualUTC
+2026-11-14T15:07:35Z Saturdayallowed; pause75b3d8e5 enabled/bound manager
+c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified before launch.
+No activepaidengineer/duplicate review, completionwakes/no polling.
+Currentmerged573/0/51/schema33 until review/integration.
