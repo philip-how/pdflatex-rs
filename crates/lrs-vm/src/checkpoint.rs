@@ -32,6 +32,20 @@ pub(crate) const CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT1";
 pub(crate) const CAPSULE_VERSION: u32 = 2;
 pub(crate) const PROFILE_NAME: &str = "inittex-stable-vmode-prefirstshipout";
 pub(crate) const PROFILE_VERSION: u32 = 1;
+
+/// Edit-aware profile: a distinct capsule family, not a relaxation of V2.
+/// The V2 `CheckpointCapsule` layout and its full-source resume stay
+/// byte-compatible and are never accepted by this profile (or vice versa).
+pub(crate) const EDIT_CAPSULE_MAGIC: [u8; 8] = *b"LRSCKPT3";
+pub(crate) const EDIT_CAPSULE_VERSION: u32 = 3;
+pub(crate) const EDIT_PROFILE_NAME: &str = "inittex-stable-vmode-prefirstshipout-edit-prefix";
+pub(crate) const EDIT_PROFILE_VERSION: u32 = 1;
+/// Explicit engine/envelope identity for the edit-aware V3 capsule.
+pub(crate) const EDIT_ENGINE_IDENTITY: &str = concat!(
+    "lrs-vm/",
+    env!("CARGO_PKG_VERSION"),
+    "/schema-33/checkpoint-v3-edit-prefix"
+);
 /// Bound into every capsule.  This is an explicit engine/envelope identity,
 /// not a claim that a static string covers arbitrary source revisions; any
 /// change to the profile or state contract must bump the version.  The
@@ -245,6 +259,25 @@ pub(crate) struct SourceIdentity {
     pub path: String,
     pub len: u64,
     pub sha256: [u8; 32],
+}
+
+/// Edit-prefix metadata captured at the actual checkpoint boundary.  Bytes
+/// `[0, len)` cover every consumed physical line plus the currently buffered
+/// line, including raw CR/trailing-space/LF bytes.  They must not change on
+/// resume; only translated lines after `next_line` may be edited.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct EditPrefixIdentity {
+    /// Raw byte offset of the first unread physical line.
+    pub len: u64,
+    /// SHA-256 of `source[..len]`.
+    pub sha256: [u8; 32],
+    /// One-based physical line currently in the input buffer; equals
+    /// `FileData.next` and `InputState.line`.
+    pub next_line: u64,
+    /// Physical line count of the captured source.
+    pub line_count: u64,
+    /// Active `\endlinechar` used to store the buffered line.
+    pub end_line_char: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -853,11 +886,11 @@ fn output_dir() -> Result<PathBuf, CheckpointError> {
     Ok(path)
 }
 
-fn source_identity(
+fn source_snapshot(
     source_path: &Path,
     files: &[crate::FileData],
     host: &Host,
-) -> Result<SourceIdentity, CheckpointError> {
+) -> Result<(SourceIdentity, Vec<u8>), CheckpointError> {
     let canonical_path = canonical(source_path)?;
     if canonical_path.to_str().is_none() {
         return Err(CheckpointError::source(
@@ -892,11 +925,22 @@ fn source_identity(
             "buffered source lines differ from the current source bytes".to_string(),
         ));
     }
-    Ok(SourceIdentity {
-        path: canonical_path.display().to_string(),
-        len: bytes.len() as u64,
-        sha256: sha256(&bytes),
-    })
+    Ok((
+        SourceIdentity {
+            path: canonical_path.display().to_string(),
+            len: bytes.len() as u64,
+            sha256: sha256(&bytes),
+        },
+        bytes,
+    ))
+}
+
+fn source_identity(
+    source_path: &Path,
+    files: &[crate::FileData],
+    host: &Host,
+) -> Result<SourceIdentity, CheckpointError> {
+    source_snapshot(source_path, files, host).map(|(identity, _)| identity)
 }
 
 fn resolve_dependency(kind: DependencyKind, name: &[u8], source: &Path) -> Option<PathBuf> {
@@ -994,12 +1038,39 @@ fn display_path(path: &Path) -> String {
     path.display().to_string()
 }
 
-pub(crate) fn capture(
+struct CaptureIdentity {
+    boundary: BoundaryReport,
+    source: SourceIdentity,
+    raw_source: Vec<u8>,
+}
+
+fn capture_identity(
     vm: &mut Vm,
     source_path: &Path,
-) -> Result<(CheckpointCapsule, BoundaryReport), CheckpointError> {
+) -> Result<CaptureIdentity, CheckpointError> {
     let boundary = validate_boundary(vm)?;
-    let source = source_identity(source_path, &vm.state.files, &vm.host)?;
+    let (source, raw_source) = source_snapshot(source_path, &vm.state.files, &vm.host)?;
+    Ok(CaptureIdentity {
+        boundary,
+        source,
+        raw_source,
+    })
+}
+
+struct CaptureRuntime {
+    out_dir: PathBuf,
+    job_name: String,
+    log_name: String,
+    log_canonical: PathBuf,
+    log_prefix: Vec<u8>,
+    dependencies: Vec<Dependency>,
+    host: HostIdentity,
+}
+
+fn capture_runtime(
+    vm: &mut Vm,
+    source_path: &Path,
+) -> Result<CaptureRuntime, CheckpointError> {
     let out_dir = output_dir()?;
     if !simple_job_name(&vm.state.job_name) {
         return Err(CheckpointError::UnsupportedBoundary(vec![
@@ -1032,12 +1103,23 @@ pub(crate) fn capture(
     }
     let dependencies = collect_dependencies(source_path, &vm.state.fonts)?;
     let host = host_identity(vm);
-    let log = LogIdentity {
+    Ok(CaptureRuntime {
+        out_dir,
+        job_name,
         log_name,
-        path: display_path(&log_canonical),
-        len: log_prefix.len() as u64,
-        prefix: log_prefix,
-    };
+        log_canonical,
+        log_prefix,
+        dependencies,
+        host,
+    })
+}
+
+pub(crate) fn capture(
+    vm: &mut Vm,
+    source_path: &Path,
+) -> Result<(CheckpointCapsule, BoundaryReport), CheckpointError> {
+    let identity = capture_identity(vm, source_path)?;
+    let runtime = capture_runtime(vm, source_path)?;
 
     // Validation is complete and no output was touched.  Capture consumes the
     // live State into the format DTO; a successful caller owns the ended
@@ -1053,16 +1135,21 @@ pub(crate) fn capture(
         engine: ENGINE_IDENTITY.to_string(),
         profile: PROFILE_NAME.to_string(),
         profile_version: PROFILE_VERSION,
-        output_dir: display_path(&out_dir),
-        job_name,
-        boundary: boundary.clone(),
-        source,
-        dependencies,
-        host,
-        log,
+        output_dir: display_path(&runtime.out_dir),
+        job_name: runtime.job_name,
+        boundary: identity.boundary.clone(),
+        source: identity.source,
+        dependencies: runtime.dependencies,
+        host: runtime.host,
+        log: LogIdentity {
+            log_name: runtime.log_name,
+            path: display_path(&runtime.log_canonical),
+            len: runtime.log_prefix.len() as u64,
+            prefix: runtime.log_prefix,
+        },
         state,
     };
-    Ok((capsule, boundary))
+    Ok((capsule, identity.boundary))
 }
 
 // V2 framing detects accidental corruption before bincode interprets any saved
@@ -1579,67 +1666,111 @@ fn apply_host(vm: &mut Vm, host: &HostIdentity) {
         .checkpoint_set_source_date_epoch(host.source_date_epoch);
 }
 
-/// Validate the capsule and environment, then resume in this fresh VM and run
-/// the ordinary dispatcher/finalisation to completion.
-pub(crate) fn resume_and_finish(
+struct ResumeParts {
+    output_dir: String,
+    job_name: String,
+    boundary: BoundaryReport,
+    source: SourceIdentity,
+    dependencies: Vec<Dependency>,
+    host: HostIdentity,
+    log: LogIdentity,
+    state: FormatState,
+}
+
+enum ResumeSourceMode {
+    /// Ordinary V2 contract: the complete source must be byte-identical.
+    Full,
+    /// V3 edit-prefix contract: raw consumed/buffered bytes are immutable;
+    /// translated unread lines come from the current source.
+    EditPrefix(EditPrefixIdentity),
+}
+
+/// Shared resume engine.  The private `ResumeSourceMode` is the only way to
+/// select the edit contract; ordinary callers cannot reach this function with
+/// a bypassed `SourceIdentity`.
+fn resume_parts(
     vm: &mut Vm,
-    capsule: CheckpointCapsule,
+    parts: ResumeParts,
     source_path: &Path,
+    mode: ResumeSourceMode,
 ) -> Result<ResumeOutcome, CheckpointError> {
-    check_header(&capsule)?;
+    let ResumeParts {
+        output_dir: captured_output_dir,
+        job_name,
+        boundary,
+        source,
+        dependencies,
+        host,
+        log,
+        state,
+    } = parts;
     check_fresh_vm(vm)?;
     let out_dir = output_dir()?;
-    if display_path(&out_dir) != capsule.output_dir {
+    if display_path(&out_dir) != captured_output_dir {
         return Err(CheckpointError::EnvironmentMismatch {
             detail: format!(
                 "output directory {} does not match captured {}",
                 out_dir.display(),
-                capsule.output_dir
+                captured_output_dir
             ),
         });
     }
-    if !simple_job_name(&capsule.job_name) {
+    if !simple_job_name(&job_name) {
         return Err(CheckpointError::InvalidCapsule(
             "job name is not a simple file stem".to_string(),
         ));
     }
-    if capsule.state.job_name != capsule.job_name
-        || capsule.state.log_name != format!("{}.log", capsule.job_name)
-    {
+    if state.job_name != job_name || state.log_name != format!("{}.log", job_name) {
         return Err(CheckpointError::InvalidCapsule(
             "capsule job/log identity is inconsistent".to_string(),
         ));
     }
-    validate_source_identity(&capsule.source, source_path)?;
-    validate_dependencies(&capsule.dependencies, source_path)?;
-    validate_environment(vm, &capsule.host, &out_dir)?;
 
-    let log_path = out_dir.join(&capsule.log.log_name);
+    let edited_lines = match &mode {
+        ResumeSourceMode::Full => {
+            validate_source_identity(&source, source_path)?;
+            None
+        }
+        ResumeSourceMode::EditPrefix(prefix) => {
+            edit_aware::validate_profile_host(&host)?;
+            Some(edit_aware::validate_source(
+                prefix,
+                &source,
+                &state,
+                source_path,
+            )?)
+        }
+    };
+
+    validate_dependencies(&dependencies, source_path)?;
+    validate_environment(vm, &host, &out_dir)?;
+
+    let log_path = out_dir.join(&log.log_name);
     let log_canonical = canonical(&log_path)?;
-    if display_path(&log_canonical) != capsule.log.path {
+    if display_path(&log_canonical) != log.path {
         return Err(CheckpointError::LogMismatch {
             detail: format!(
                 "log path {} does not match captured {}",
                 log_canonical.display(),
-                capsule.log.path
+                log.path
             ),
         });
     }
     let log_bytes = std::fs::read(&log_canonical)
         .map_err(|error| CheckpointError::io(&log_canonical, error))?;
-    if log_bytes != capsule.log.prefix || log_bytes.len() as u64 != capsule.log.len {
+    if log_bytes != log.prefix || log_bytes.len() as u64 != log.len {
         return Err(CheckpointError::LogMismatch {
             detail: format!(
                 "log {} has {} bytes, captured prefix has {}; refusing to truncate or replay",
                 log_canonical.display(),
                 log_bytes.len(),
-                capsule.log.prefix.len()
+                log.prefix.len()
             ),
         });
     }
 
-    let pdf_path = out_dir.join(format!("{}.pdf", capsule.job_name));
-    let aux_path = out_dir.join(format!("{}.aux", capsule.job_name));
+    let pdf_path = out_dir.join(format!("{}.pdf", job_name));
+    let aux_path = out_dir.join(format!("{}.aux", job_name));
     if std::fs::symlink_metadata(&pdf_path).is_ok() {
         return Err(CheckpointError::OutputExists {
             path: display_path(&pdf_path),
@@ -1652,22 +1783,34 @@ pub(crate) fn resume_and_finish(
     }
 
     // No output has been truncated or reopened up to this point.
-    let restored = restore_state(capsule.state, &capsule.boundary)?;
-    apply_host(vm, &capsule.host);
+    let mut restored = restore_state(state, &boundary)?;
+    if let ResumeSourceMode::EditPrefix(prefix) = &mode {
+        let current = edited_lines
+            .as_ref()
+            .expect("edit-prefix source validation returned no lines");
+        edit_aware::validate_restored(&restored, prefix, current)?;
+        // Keep every saved prefix line.  Only unread translated lines come
+        // from the newly split current source; page/macro/register state is
+        // retained from the capsule.
+        let next = prefix.next_line as usize;
+        restored.files[0].lines.truncate(next);
+        restored.files[0].lines.extend_from_slice(&current[next..]);
+    }
+    apply_host(vm, &host);
     vm.host
         .open_log_append(&log_canonical.to_string_lossy())
         .map_err(|error| CheckpointError::io(&log_canonical, error))?;
     vm.state = restored;
     vm.log_opened = true;
-    vm.log_name = capsule.log.log_name.clone();
-    install_lookup_guard(&capsule.dependencies);
+    vm.log_name = log.log_name.clone();
+    install_lookup_guard(&dependencies);
     vm.main_control_resume();
     if let Some(detail) = lookup_violation() {
-        rollback_uncommitted_resume(vm, &log_canonical, &capsule.log.prefix);
+        rollback_uncommitted_resume(vm, &log_canonical, &log.prefix);
         clear_lookup_guard();
         return Err(CheckpointError::ContinuationLookup {
             format: "continuation".to_string(),
-            name: capsule.job_name.clone(),
+            name: job_name.clone(),
             detail,
         });
     }
@@ -1675,23 +1818,60 @@ pub(crate) fn resume_and_finish(
         vm.final_cleanup();
     }
     if let Some(detail) = lookup_violation() {
-        rollback_uncommitted_resume(vm, &log_canonical, &capsule.log.prefix);
+        rollback_uncommitted_resume(vm, &log_canonical, &log.prefix);
         clear_lookup_guard();
         return Err(CheckpointError::ContinuationLookup {
             format: "continuation".to_string(),
-            name: capsule.job_name.clone(),
+            name: job_name.clone(),
             detail,
         });
     }
     vm.close_files_and_terminate();
     clear_lookup_guard();
     Ok(ResumeOutcome {
-        job_name: capsule.job_name,
+        job_name,
         log_path: log_canonical,
         pdf_path,
         aux_path,
-        boundary: capsule.boundary,
+        boundary,
     })
+}
+
+/// Validate the V2 capsule and environment, then resume in this fresh VM and
+/// run the ordinary dispatcher/finalisation to completion.  The complete
+/// source must still match byte-for-byte.
+pub(crate) fn resume_and_finish(
+    vm: &mut Vm,
+    capsule: CheckpointCapsule,
+    source_path: &Path,
+) -> Result<ResumeOutcome, CheckpointError> {
+    check_header(&capsule)?;
+    let CheckpointCapsule {
+        output_dir,
+        job_name,
+        boundary,
+        source,
+        dependencies,
+        host,
+        log,
+        state,
+        ..
+    } = capsule;
+    resume_parts(
+        vm,
+        ResumeParts {
+            output_dir,
+            job_name,
+            boundary,
+            source,
+            dependencies,
+            host,
+            log,
+            state,
+        },
+        source_path,
+        ResumeSourceMode::Full,
+    )
 }
 
 #[cfg(test)]
@@ -1710,6 +1890,7 @@ pub(crate) mod test_hook {
 
     enum Mode {
         Capture { capsule: PathBuf },
+        CaptureEdit { capsule: PathBuf },
         RejectContinue,
     }
 
@@ -1744,6 +1925,10 @@ pub(crate) mod test_hook {
         arm(trigger, source, Mode::Capture { capsule });
     }
 
+    pub(crate) fn arm_capture_edit(trigger: CsId, source: PathBuf, capsule: PathBuf) {
+        arm(trigger, source, Mode::CaptureEdit { capsule });
+    }
+
     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::RejectContinue);
     }
@@ -1768,32 +1953,36 @@ pub(crate) mod test_hook {
         let Some(armed) = ARMED.with(|armed| armed.borrow_mut().take()) else {
             return;
         };
-        match capture(vm, &armed.source) {
-            Ok((capsule, boundary)) => {
-                let result = match &armed.mode {
-                    Mode::Capture { capsule: path } => write_capsule(path, &capsule),
-                    Mode::RejectContinue => Ok(0),
-                };
-                match result {
-                    Ok(bytes) => {
-                        OUTCOME.with(|outcome| {
-                            let mut outcome = outcome.borrow_mut();
-                            outcome.fired = true;
-                            outcome.captured_bytes = bytes;
-                            outcome.boundary = boundary.to_string();
-                        });
-                        eprintln!("checkpoint-test: captured {bytes} bytes at {boundary}");
-                        if matches!(armed.mode, Mode::Capture { .. }) {
-                            // The capture session ends exactly at the boundary;
-                            // no finalisation may append to the committed log
-                            // prefix or create output files.
-                            std::process::exit(0);
-                        }
-                    }
-                    Err(error) => {
-                        eprintln!("checkpoint-test: capsule write rejected: {error}");
-                        std::process::exit(21);
-                    }
+        let result: Result<(usize, BoundaryReport), CheckpointError> = match &armed.mode {
+            Mode::Capture { capsule: path } => capture(vm, &armed.source)
+                .and_then(|(capsule, boundary)| {
+                    write_capsule(path, &capsule).map(|bytes| (bytes, boundary))
+                }),
+            Mode::CaptureEdit { capsule: path } => edit_aware::capture(vm, &armed.source)
+                .and_then(|(capsule, boundary)| {
+                    edit_aware::write_capsule(path, &capsule).map(|bytes| (bytes, boundary))
+                }),
+            Mode::RejectContinue => {
+                capture(vm, &armed.source).map(|(_, boundary)| (0, boundary))
+            }
+        };
+        match result {
+            Ok((bytes, boundary)) => {
+                OUTCOME.with(|outcome| {
+                    let mut outcome = outcome.borrow_mut();
+                    outcome.fired = true;
+                    outcome.captured_bytes = bytes;
+                    outcome.boundary = boundary.to_string();
+                });
+                eprintln!("checkpoint-test: captured {bytes} bytes at {boundary}");
+                if matches!(
+                    armed.mode,
+                    Mode::Capture { .. } | Mode::CaptureEdit { .. }
+                ) {
+                    // The capture session ends exactly at the boundary;
+                    // no finalisation may append to the committed log
+                    // prefix or create output files.
+                    std::process::exit(0);
                 }
             }
             Err(error) => {
@@ -1804,7 +1993,10 @@ pub(crate) mod test_hook {
                     outcome.rejection = Some(text.clone());
                 });
                 eprintln!("checkpoint-test: boundary rejected: {error}");
-                if matches!(armed.mode, Mode::Capture { .. }) {
+                if matches!(
+                    armed.mode,
+                    Mode::Capture { .. } | Mode::CaptureEdit { .. }
+                ) {
                     std::process::exit(20);
                 }
             }
@@ -1812,8 +2004,7 @@ pub(crate) mod test_hook {
     }
 }
 
-#[cfg(test)]
-mod edit_reuse;
+mod edit_aware;
 
 #[cfg(test)]
 mod tests;

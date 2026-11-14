@@ -1388,6 +1388,14 @@ pub(crate) struct FormatEqtb {
     pub par_shape_level: Level,
 }
 
+impl FormatEqtb {
+    /// Read-only integer parameter access for checkpoint compatibility checks.
+    /// This does not expose the table for mutation or change `.lfmt` bytes.
+    pub(crate) fn int_par(&self, code: usize) -> i32 {
+        self.int_pars[code]
+    }
+}
+
 impl Eqtb {
     pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatEqtb {
         let Eqtb {
