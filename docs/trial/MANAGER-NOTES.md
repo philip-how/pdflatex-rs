@@ -1925,3 +1925,27 @@ timingrepeat. Budget25–40min/cap50,HARDSTOPMonday00:55inbrief. ActualUTC12:29:
 Saturdayallowed; pauseenabled/bound/futureverifiedbeforelaunch. No activepaid
 DeepSeekengineer/otherreview; completionwakes/no polling. Currentmerged
 e3b442f/full573/0/45/schema33 until reviewedcandidate integration.
+
+## Opt-in tracking reviewed and merged; loaded suffix-edit reuse next
+
+Independent HIGH e84b3804 GO for exact 083e577cfe5186d500e5cd47d0f09f675a3a1ebc.
+Review /var/tmp/review-optin-083e577/REVIEW.md: loaded 21/0, ordinary/tracked
+1/0, existing checkpoint 17/0; supplied native 573/0/47 and paired raw ratios
+verified. No blocker. Merged --no-ff as 248a527; staged engine/scripts/bench/
+Cargo/vendor byte-identical to the reviewed feature. No redundant full suite
+or timing campaign. Report P3 corrected: csname replica samples, in order,
+498.788/497.652/576.302/566.823/567.109/562.388/497.837 ms; prior prose
+confused running medians with individual samples. Rehashed only REPORT entry;
+all 14 manifest entries verify. Anomaly remains unexplained; no general
+no-regression, restart-speed or incremental-benefit claim. Ordinary startup
+54.170->47.701 ms and raw utilities 99.950->78.717 ms under paired conditions.
+Current native 573/0/47, schema 33 unchanged. V6 remains unchanged article/
+oneaux only; V3 INITEX supports unread-suffix edits. Next bounded functional
+slice: separate private loaded-format suffix-edit profile, preserving V6's
+full-source contract and all raw receipts/aux/history/dependency checks.
+Actual UTC 2026-11-14T12:41:28Z Saturday allowed. Existing one-time pause
+75b3d8e5-e3ff-45ee-bf56-ee5278c612be verified enabled, bound to manager
+c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, next 2026-11-16T00:55:00.000Z.
+No active paid engineer/reviewer; source review complete. Corpus stays
+106 full passes plus two explicitly accepted limitations, not 108 strict
+passes; no history publication.

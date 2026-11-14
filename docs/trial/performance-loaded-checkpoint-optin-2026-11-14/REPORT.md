@@ -113,8 +113,10 @@ but against the retained 00d reference median 504.261 ms the candidate is
 510.946 ms (+6.685 ms, +1.3 %).  A single bounded replica of the two macro
 controls (n=7 each, zero discarded) gave candidate `\csname` 562.388 ± 13.915
 versus same-run V6 513.522 ± 3.172 (ratio of medians 1.095, paired 0.985)
-because the candidate samples were bimodal (≈498 ms for reps 1–3, ≈532–567 ms
-for reps 4–7).  `\ifx` was 463.240 versus 458.205 (1.011, paired 1.009).
+with candidate samples of 498.788, 497.652, 576.302, 566.823, 567.109,
+562.388 and 497.837 ms (zero-based repetitions 0–6). The low samples are
+repetitions 0, 1 and 6; the high samples are repetitions 2–5. The previous
+range description mistakenly treated cumulative running medians as samples.  `\ifx` was 463.240 versus 458.205 (1.011, paired 1.009).
 The `\csname` path executes no format hash or raw utility after load, and this
 work did not touch macro dispatch.  The anomaly therefore **persists and is
 unexplained**; it is not dismissed as noise, calibrated away, or claimed as a
