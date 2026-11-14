@@ -2418,3 +2418,33 @@ Budget20–30min/cap40/setup5–10min,HARDSTOPMonday00:55inbrief. ActualUTC
 c5ec5f34.../nextRunAt2026-11-16T00:55:00.000Z verified beforelaunch. Disk26GiB
 free, no cleanup; oneowntargetincremental0/jobs1/var/tmponlyifnecessary. No
 other activeengineer/review/polling; completionwakes. Current573/0/58/schema33.
+
+## V8 package repeated-edit pilot consumed; horizontal boundary clarified
+
+9f71afb1 COMPLETE docs-only104c07120e3b5fe38c873c9660d809b410e7a8fb, GitHub
+verified/all69manifestentries. Mergea7665f13 stagedproductionunchanged. Manager
+readcommitted actual2edits log/aux clean/resumebyteequality andcapsulecurrent
+SHAconstant; actualfinaledit2PDFmatchescleanPDF. Edit1resumedPDFoverwritten
+byedit2 insharedcapdir; its exactcomparison is supplieddriverbyteassertion/
+hashrecord, not independentlyrecoverableoldresumedbytes. No overclaim.
+Geometry/amsmath/graphicx generatedfixture normalpass1aux171B, pass2capture
+baseline171B/new8Bprefix; same8,780,022Bcapsuleused2freshOSresumes, both
+completecleaneditedpass2matches. Optionaledit1pass3converged. Bothedits text
+only, auxremains171B: measuredgap foraux-changing suffix proof remains.
+
+Pinnedmemoir ordinary4p/nativeaux245B matchesreferenceaux, markerneutral
+PDF/aux verifiedactual. Atfirstblindtext marker NOshipout yet (0), but
+mode102/horizontal/nest1 and currentparagraphstillopen. Earlierhypothesis
+priorautomaticshipout disproved. V8honestrefusal, not compilerfailure. No
+originalsource/textshortening/forcedpositive/profilechange. Current573/0/58/
+schema33 unchanged; no corpuscredit/performance/referencecampaign.
+
+Next bounded work: oneaux-changing unreadsuffixedit on samepackagefixture
+to close narrowverificationgap; then measured ownership/State roundtrip spike
+at memoir's actual main-file horizontal boundary BEFOREfirstshipout. No
+production guardwidening. Identify whethercurrent pendingparagraph/nest state
+and runtime alreadycaptureable, with serde-skippedlanguage/delimiterfields
+explicitlyaudited, no unsafe assumptions. SameHostroundtrip is diagnosis
+only, not independentrestart support; propose one concrete privateprofile
+slice onlyafterevidence. ActualUTC17:56:16Z Saturdayallowed; Monday00:55
+hardpause remainsenabled/bound/future, no otheractiveengineer/review.
