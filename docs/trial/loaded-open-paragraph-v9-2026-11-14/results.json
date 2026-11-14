@@ -4,7 +4,11 @@
   "finished_utc": "2026-11-14T19:05:50Z",
   "base_commit": "42c77632",
   "code_test_commit": "9665a9152d9a390dc1ff9f53a441009d7e18ec23",
-  "code_diff":{"range":"42c77632..9665a915","bytes":92432,"sha256":"7cff60a0bbf6d5719d4c01644f2c604b24ef1d20d29e77ecb47ee602be03b3b3"},
+  "code_diff": {
+    "range": "42c77632..9665a915",
+    "bytes": 92432,
+    "sha256": "7cff60a0bbf6d5719d4c01644f2c604b24ef1d20d29e77ecb47ee602be03b3b3"
+  },
   "branch": "t3/loaded-open-paragraph-checkpoint",
   "scope": "one private V9 loaded-format open-paragraph checkpoint profile plus fresh-process continuation/edit evidence; no public API/CLI/schema/format change",
   "identities": {
@@ -40,7 +44,7 @@
     },
     "primary_capsule": {
       "bytes": 10151342,
-      "sha256": "bc3c9113d3285a88c91cd0db55558e3fa65efec0a6c34fe81572595a712961ee",
+      "sha256": "b2d8f34dbfadd1c49ee8617ef9d010b76b98c06af53d83112f7fa2ed36045139",
       "note": "hash includes absolute evidence directory path; capsule not committed"
     }
   },
@@ -274,5 +278,12 @@
       "bytes": 836,
       "sha256": "86ae5eb79a95542e417f532b3a3b57356919d9815285b5456d3ebdae82d8913f"
     }
+  },
+  "review_qualification": {
+    "status": "HOLD exact fc2b56bb",
+    "finding": "nonempty restored PDF State accepted",
+    "original_edited_sample": "captures already-edited input; proves continuation only",
+    "independent_after_capture_edit": "reviewer captured original then edited and verified exact fresh resume",
+    "historical_raw_files": "unchanged; repaired-source proof recorded separately"
   }
 }

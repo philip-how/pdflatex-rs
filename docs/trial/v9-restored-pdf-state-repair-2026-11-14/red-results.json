@@ -1,0 +1,24 @@
+{
+  "unit": {
+    "exit": 101,
+    "command": [
+      "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "--exact",
+      "checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "state-capsule": {
+    "exit": 101,
+    "command": [
+      "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "--exact",
+      "checkpoint::tests::loaded_para_negatives_are_fail_closed",
+      "--nocapture",
+      "--test-threads=1",
+      "--ignored"
+    ]
+  },
+  "binary_sha256": "a1430644bc444224f92523a8b71dfd88539396824114e7ccbb20acc322e131af"
+}

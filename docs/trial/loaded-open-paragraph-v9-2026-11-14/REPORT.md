@@ -1,7 +1,9 @@
 # V9 private loaded-format open-paragraph checkpoint
 
-Status: **new private narrow profile plus actual fresh-process continuation/edit
-evidence on the measured memoir boundary.**  It is not a public checkpoint API,
+Status: **original candidate HOLD for restored PDF-State validation**; see
+`../v9-restored-pdf-state-repair-2026-11-14/REPORT.md`. This historical report
+records the private narrow profile and continuation evidence on the measured
+memoir boundary. It is not a public checkpoint API,
 not a relaxation/widening of V2/V3/V6/V7/V8, not a general horizontal-mode or
 memoir/LaTeX support claim, and not a PDF/filesystem transaction.  Existing
 capsule families continue to refuse this shape; the ordinary `.lfmt`/CLI path
@@ -33,18 +35,18 @@ and schema 33 are unchanged.
 | retained format `/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt` (schema 33) | 11,326,570 | `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea` |
 | pinned memoir source (read-only) | 586 | `c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df` |
 | fixture `case-v9-unmarked.tex` (exact pinned copy) | 586 | `c3cb309b524c062e7a623011ad563d9df61c126dc87ef4d6c8aad9d03f98c4df` |
-| fixture `case-v9-marked.tex` | 814 | `b53d31bd0f9801d64e240bd37e25e9ab26f90a5fe6d57d98717f84e1982421ad` |
-| fixture `case-v9-edited.tex` | 899 | `1bca7779a9a5f5774b2fd000a603e47366395c7101355a3c787214f2edae8fe2` |
-| primary capsule (same directory path as fresh run) | 10,151,342 | `bc3c9113d3285a88c91cd0db55558e3fa65efec0a6c34fe81572595a712961ee` |
+| fixture `case-v9-marked.tex` | 832 | `b53d31bd0f9801d64e240bd37e25e9ab26f90a5fe6d57d98717f84e1982421ad` |
+| fixture `case-v9-edited.tex` | 902 | `1bca7779a9a5f5774b2fd000a603e47366395c7101355a3c787214f2edae8fe2` |
+| primary capsule (same directory path as fresh run) | 10,151,342 | `b2d8f34dbfadd1c49ee8617ef9d010b76b98c06af53d83112f7fa2ed36045139` |
 | generated pass-1 auxiliary | 245 | `80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28` |
 | captured NEW output prefix | 142 | `98750f35c62014a698b51e32955d97a0581fc99e956b49836c0c5a6e0fd6a004` |
 | captured log prefix | 15,629 | `c4d9a87edd6c2f4a73c945e34ca9d94f960c91ef27d1fcf5ca5bc89d12bfbdb9` |
 
 The primary capsule hash depends on the absolute evidence-directory path encoded
-in input/file records; the earlier `/var/tmp/v9-para-evidence` run produced a
-6-byte-shorter capsule with a different directory string.  The artifacts and
-boundary were otherwise identical.  The committed capsule is not needed for
-resume; only its hash and captured prefixes are evidence.
+in input/file records. The table identifies the actual retained primary run.  The full capsule bytes are required at runtime for resume; they need not be
+committed to Git as evidence. The retained primary capsule is
+`/var/tmp/v9-para-evidence-primary/loaded-para-open-paragraph/pass2-capture/loaded-para.cap`.
+Its hash above agrees with `raw/primary/RESULTS.txt` and `capsule.sha256`.
 
 ## Boundary and profile contract
 
@@ -79,8 +81,9 @@ Restore associates the context with the same restored level count, rechecks
 the graph and every boundary field, and only then publishes VM/Host state.
 `clang`/`delim_ptr` are not represented by the DTO; this first slice
 deliberately fails closed on non-zero/`Some` values rather than pretending the
-DTO proves support.  Common V8/V7 helpers were only made `pub(super)`; their
-old checks and callers are byte-for-byte unchanged.
+DTO proves support.  Common V8/V7 helpers gained `pub(super)` visibility, and loaded-format
+identity validation was extracted into a shared helper. The prior checks and
+ordering are preserved; the old callers are not byte-for-byte identical.
 
 ## Primary actual proof
 
@@ -219,3 +222,16 @@ SOURCE_DATE_EPOCH=1763000000 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C LANG=C \
 `sha256sum -c MANIFEST.sha256` verifies the committed evidence directory; the
 manifest is self-excluding and is additionally verified against a fresh
 `git archive` of the pushed feature as the final step outside the manifest.
+
+## Review qualification (2026-11-14)
+
+Independent review of exact `fc2b56bb` is HOLD for accepting nonempty PDF object
+State from a correctly reframed capsule. The subsequent repair retains these
+original outputs rather than treating them as evidence for the repaired source.
+The original primary test captured its edited input after the edit had already
+been written, so that committed sample alone proves continuation on edited input.
+The reviewer independently captured the original source, then edited its unread
+suffix and resumed the identical capsule successfully. The repair corrects the
+permanent test ordering and records fresh proof separately. Historical fixture
+sizes/capsule metadata above were corrected to the actual retained artifacts;
+all historical raw files are unchanged.

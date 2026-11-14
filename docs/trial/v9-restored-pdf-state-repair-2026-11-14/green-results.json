@@ -1,0 +1,35 @@
+{
+  "unit": {
+    "exit": 0,
+    "command": [
+      "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "--exact",
+      "checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "loaded": {
+    "exit": 0,
+    "command": [
+      "/var/tmp/v9-state-repair-target/debug/deps/lrs_vm-a7deaa6d1f4f3644",
+      "checkpoint::tests::loaded_",
+      "--ignored",
+      "--nocapture",
+      "--test-threads=1"
+    ]
+  },
+  "full-suite": {
+    "exit": 0,
+    "command": [
+      "cargo",
+      "test",
+      "-j1",
+      "-p",
+      "lrs-vm",
+      "-p",
+      "lrs-kpse"
+    ]
+  },
+  "binary_sha256": "57e06c76df8e0f8e652e276456e58d1aea1e108b9a1630bd2c1ababb4766a412"
+}
