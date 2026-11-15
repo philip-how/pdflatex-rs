@@ -349,10 +349,30 @@ reviewed V7/V8 unreadrawprefixalgorithm with V11 twooutput+PDF/outline ownership
 NOT addpublicAPI/widenV11inplace orshipouttransaction. Needcontract+smallproof
 beforeproductionnewprofile. V11unchangedsource only, V8oneauxedit profile;
 rawreceipts/inputbaselines/sourceassociation/outputrollback are keycrossseams.
-Retainedhelper executions onlyifverifiable withoutbuild; sameprocessspike not
-freshVMproof. No optimisticlatency/editor/generalpackage claim. NoactiveGPT.
-Guardverified11:26ZSundayenabled/boundfutureMonday00:55Z. Storage1.5GiB,
-preferNOBUILD/no headroomoverride oroldartifactcleanup. Sourceexactfac9153f.
+## Active hyperref suffix-edit contract research
+
+node:delegated-task:command%3Amcp%3A1ceacba1-253d-4b4f-8b30-47d4728c6567%3Adelegate-task%3A95103221-4eaa-41ec-8b3c-0e9ce5d223d5
+DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase734bfe8e.
+Research/designONLY35–50min/cap65, nochildren/review/Fable/PR/main-trial-siblingpush.
+MapminimalSEPARATEnewprivateprofile combiningV11PDF+twooutputs first/genuine
+secondpass withV7/V8 unreadmainrawprefix edits. V11fullsourcecontractunchanged;
+nonmainhistory/resource/rawreceipt/aux+outinputbaseline/namedregister/PDFgraph/
+appendrollbackchecksretained. Mainrawutilityobservations invalidateedits normally,
+notpath-exempted. Predeclareactualhyperreffixture/suffixtext+section/label/ref
+edit thatchangesPDFnav+aux+out; samepass1aux/outbaseline forcleaneditedpass2.
+Onecoherentprofile/newDTO+sourcecapsuleassociation+cursor/endlinechar/semantic
+negative+all3appendfailretry+twooutputrollback plan. GO-toimplementationorSTOP.
+RetainedACTUAL294testhelpercfdb34ad onlyifhashverified/NONZERO--list; existingV11
+positive/capture andeditedSourceMismatch runtimeevidenceifpossible, NOnewcodebuild
+orclaimsameprocess=freshVMproof. No speed/publiceditor/API/supportclaim.
+Storage1.5GiB NO Cargo/build/targetcleanup, new<=80MiB/stop<1.3GiB; minimalproof
+notall46negativecampaign. Preserveoldsource/helpers/formats/rawproof. Current
+sourceexactfac9153f/native587/0/66/schema33; no corpuspromotion/waivers.
+Own docs/trial/hyperref-suffix-edit-contract-2026-11-15/, manifestfresharchive,
+code/scripts/bench/Cargo/vendor/.cargo+manager+PLANtails empty, ownoriginremote
+SHA+clean. Guardverified11:26ZSundayenabled/boundfutureMonday00:55Zhardstop.
+Completionwakes; ENDturn/no polls. Nextconsumeactualseam/GOorSTOP thenonecoherent
+DeepSeekimplementationifjustified; noGPTreview fordocsresearch. NoactiveGPT.
 
 ## Retained artifacts and storage
 
