@@ -16,6 +16,17 @@
 //! input baselines, receipts, write registers, PDF/destination/outline
 //! ownership, append acquisition, same-VM retry and late-lookup rollback.
 //!
+//! V12 admits only canonical LF sources: every physical line is LF-terminated
+//! and exactly its translated bytes (identity xord, no CR-before-LF, no
+//! trailing spaces, no final partial line).  This makes the full original
+//! source uniquely reconstructible from the nested V11 lines, so the stored
+//! raw prefix can be bound exactly to the original source identity without
+//! retaining an original-source backup or adding authentication.  The nested
+//! V11 source row is rebound to the same prechecked read after V11 capture, so
+//! a concurrent source rewrite cannot create a late typed refusal; remaining
+//! post-capture failures are internal serialization/storage errors, not normal
+//! admission refusals.
+//!
 //! No public CLI/API/primitive, ordinary dispatch hook, schema/format change,
 //! post-shipout/PDF transaction, image, font-runtime or microtype support is
 //! added.  This is not an incremental editor and makes no latency claim.
@@ -113,6 +124,21 @@ fn capture_refusal(
 
 fn invalid(detail: impl Into<String>) -> CheckpointError {
     CheckpointError::InvalidCapsule(detail.into())
+}
+
+/// V12 admits only a canonical raw source: every translated physical line is
+/// LF-terminated and unchanged from its raw bytes (identity xord, no CR before
+/// LF, no trailing spaces, no final partial line).  Under that restriction the
+/// full original source is uniquely reconstructible from the normalized
+/// `FileData` lines, so the stored raw prefix can be bound exactly to the
+/// nested V11 source identity without retaining an original-source backup.
+fn canonical_source_bytes(lines: &[Vec<u8>]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for line in lines {
+        bytes.extend_from_slice(line);
+        bytes.push(b'\n');
+    }
+    bytes
 }
 
 fn check_loaded_two_output_edit_header(
@@ -288,6 +314,7 @@ pub(crate) fn write_loaded_two_output_edit_capsule(
 fn check_live_capture_association(
     vm: &Vm,
     source: &SourceIdentity,
+    raw: &[u8],
     prefix: &EditPrefixIdentity,
     original_prefix: &[u8],
 ) -> Result<(), CheckpointError> {
@@ -298,6 +325,12 @@ fn check_live_capture_association(
         .files
         .first()
         .ok_or_else(|| capture_refusal(BoundaryViolation::Input, "no main FileData record"))?;
+    if canonical_source_bytes(&main.lines) != raw {
+        return Err(capture_refusal(
+            BoundaryViolation::Input,
+            "V12 suffix-edit profile requires a canonical LF source with no CR, trailing spaces or final partial line",
+        ));
+    }
     if main.next != next_line {
         return Err(invalid(
             "V12 prefix cursor does not match the live main FileData cursor",
@@ -389,6 +422,17 @@ fn check_inner_capture_association(
             "nested V11 main translated lines do not match their bound history digest",
         ));
     }
+    let reconstructed = canonical_source_bytes(&main.lines);
+    if reconstructed.len() as u64 != source.len || sha256(&reconstructed) != source.sha256 {
+        return Err(invalid(
+            "nested V11 original source is not the canonical LF reconstruction of its translated lines",
+        ));
+    }
+    if original_prefix != &reconstructed[..prefix.len as usize] {
+        return Err(invalid(
+            "V12 raw prefix is not the exact prefix of the nested V11 original source",
+        ));
+    }
     if sha256(original_prefix) != prefix.sha256
         || split_lines(original_prefix, true, &identity_xord())
             != main.lines[..next_line]
@@ -400,32 +444,34 @@ fn check_inner_capture_association(
     Ok(())
 }
 
-/// Capture one V12 suffix-edit capsule at the current live boundary.  All
-/// V12-specific admission and association checks run before the nested V11
-/// capture consumes `State`; a typed refusal leaves the VM usable.
-pub(crate) fn capture_loaded_two_output_edit(
-    vm: &mut Vm,
-    source_path: &Path,
+fn finish_capture(
+    source: SourceIdentity,
+    prefix: EditPrefixIdentity,
+    original_prefix: Vec<u8>,
+    mut inner: LoadedTwoOutputCapsule,
+    boundary: LoadedBoundaryReport,
 ) -> Result<(LoadedTwoOutputEditCapsule, LoadedBoundaryReport), CheckpointError> {
-    if !vm.tracks_second_output() {
-        return Err(CheckpointError::TrackingDisabled);
+    // Bind the nested V11 source row to the source bytes that were actually
+    // prechecked and to the live interpreter lines.  V11 rereads the source
+    // during its own capture; a concurrent rewrite after our admission must
+    // not create a late typed refusal or a hybrid original identity.  The
+    // prefix itself came from the same prechecked read, and the live
+    // `FileData` lines are the bytes the interpreter consumed.
+    inner.source = source.clone();
+    if let Some(history) = inner.file_history.first_mut() {
+        history.path = source.path.clone();
+        history.len = source.len;
+        history.sha256 = source.sha256;
+        if let Some(main) = inner.state.files.first() {
+            history.lines_sha256 = lines_sha256(&main.lines);
+        }
     }
-    let (source, raw) = source_snapshot(source_path, &vm.state.files, &vm.host)?;
-    validate_profile_host(&host_identity(vm))?;
-    let prefix = capture_prefix(vm, &raw)?;
-    let prefix_len = usize::try_from(prefix.len)
-        .map_err(|_| invalid("V12 prefix length does not fit usize"))?;
-    if prefix_len > MAX_EDIT_PREFIX_BYTES {
-        return Err(capture_refusal(
-            BoundaryViolation::Input,
-            "raw main-source prefix exceeds the bounded V12 edit storage",
-        ));
+    if let Err(error) = check_inner_capture_association(&source, &prefix, &original_prefix, &inner) {
+        // This is an internal invariant failure after V11 consumed State; it
+        // is not a normal admission refusal.  All V12 admission checks above
+        // ran before consumption.
+        return Err(error);
     }
-    let original_prefix = raw[..prefix_len].to_vec();
-    check_live_capture_association(vm, &source, &prefix, &original_prefix)?;
-
-    let (inner, boundary) = loaded_two_output::capture_loaded_two_output(vm, source_path)?;
-    check_inner_capture_association(&source, &prefix, &original_prefix, &inner)?;
     let inner_capsule = encode_loaded_two_output(&inner)?;
     if inner_capsule.len() > MAX_EDIT_INNER_CAPSULE_BYTES {
         return Err(invalid(
@@ -445,6 +491,41 @@ pub(crate) fn capture_loaded_two_output_edit(
         inner_capsule,
     };
     Ok((capsule, boundary))
+}
+
+fn capture_loaded_two_output_edit_impl(
+    vm: &mut Vm,
+    source_path: &Path,
+) -> Result<(LoadedTwoOutputEditCapsule, LoadedBoundaryReport), CheckpointError> {
+    if !vm.tracks_second_output() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    let (source, raw) = source_snapshot(source_path, &vm.state.files, &vm.host)?;
+    validate_profile_host(&host_identity(vm))?;
+    let prefix = capture_prefix(vm, &raw)?;
+    let prefix_len = usize::try_from(prefix.len)
+        .map_err(|_| invalid("V12 prefix length does not fit usize"))?;
+    if prefix_len > MAX_EDIT_PREFIX_BYTES {
+        return Err(capture_refusal(
+            BoundaryViolation::Input,
+            "raw main-source prefix exceeds the bounded V12 edit storage",
+        ));
+    }
+    let original_prefix = raw[..prefix_len].to_vec();
+    check_live_capture_association(vm, &source, &raw, &prefix, &original_prefix)?;
+
+    let (inner, boundary) = loaded_two_output::capture_loaded_two_output(vm, source_path)?;
+    finish_capture(source, prefix, original_prefix, inner, boundary)
+}
+
+/// Capture one V12 suffix-edit capsule at the current live boundary.  All
+/// V12-specific admission and association checks run before the nested V11
+/// capture consumes `State`; a typed refusal leaves the VM usable.
+pub(crate) fn capture_loaded_two_output_edit(
+    vm: &mut Vm,
+    source_path: &Path,
+) -> Result<(LoadedTwoOutputEditCapsule, LoadedBoundaryReport), CheckpointError> {
+    capture_loaded_two_output_edit_impl(vm, source_path)
 }
 
 /// Mirror of the reviewed V7 `check_cursor` formula over the serialized
@@ -584,6 +665,19 @@ fn validate_prefix_against_inner(
     if lines_sha256(&main.lines) != history.lines_sha256 {
         return Err(invalid(
             "nested V11 main translated lines do not match their bound history digest",
+        ));
+    }
+    let reconstructed = canonical_source_bytes(&main.lines);
+    if reconstructed.len() as u64 != original_source.len
+        || sha256(&reconstructed) != original_source.sha256
+    {
+        return Err(invalid(
+            "nested V11 original source is not the canonical LF reconstruction of its translated lines",
+        ));
+    }
+    if original_prefix != &reconstructed[..prefix_len] {
+        return Err(invalid(
+            "V12 raw prefix is not the exact prefix of the nested V11 original source",
         ));
     }
     if split_lines(original_prefix, true, &identity_xord()) != main.lines[..next_line] {
@@ -782,6 +876,12 @@ mod unit_tests {
         assert_eq!(decoded.original_prefix, capsule.original_prefix);
         assert_eq!(decoded.inner_capsule_sha256, capsule.inner_capsule_sha256);
         assert_eq!(decoded.inner_capsule, capsule.inner_capsule);
+    }
+
+    #[test]
+    fn canonical_source_reconstruction_is_exact_lf_bytes() {
+        let lines = vec![b"alpha".to_vec(), Vec::new(), b"beta".to_vec()];
+        assert_eq!(canonical_source_bytes(&lines), b"alpha\n\nbeta\n");
     }
 
     #[test]

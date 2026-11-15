@@ -11509,7 +11509,58 @@ fn assert_hyperref_edited_pass2_pdf(bytes: &[u8]) -> String {
             String::from_utf8_lossy(expected)
         );
     }
-    format!("{summary} edited_dest=true")
+    let catalog = doc.catalog().expect("edited catalog");
+    let outlines = pdf_object_dict(
+        &doc,
+        catalog.get(b"Outlines").expect("edited outline root"),
+    );
+    let mut titles = Vec::new();
+    collect_pdf_outline_titles(
+        &doc,
+        outlines.get(b"First").expect("edited outline first"),
+        &mut titles,
+    );
+    assert_eq!(titles.len(), 2, "edited pass-2 TOC must stay the reviewed two-entry tree");
+    assert!(
+        titles
+            .iter()
+            .any(|title| title.windows("First section".len()).any(|w| w == b"First section")),
+        "edited pass-2 TOC lost First section"
+    );
+    assert!(
+        titles
+            .iter()
+            .any(|title| title.windows("First subsection".len()).any(|w| w == b"First subsection")),
+        "edited pass-2 TOC lost First subsection"
+    );
+    assert!(
+        !titles
+            .iter()
+            .any(|title| title.windows("Edited destination".len()).any(|w| w == b"Edited destination")),
+        "the new .out bookmark must not be claimed visible in the pass-2 PDF outline"
+    );
+    format!("{summary} toc_entries={} edited_dest=true", titles.len())
+}
+
+fn collect_pdf_outline_titles(
+    doc: &lopdf::Document,
+    first: &lopdf::Object,
+    titles: &mut Vec<Vec<u8>>,
+) {
+    let mut current = first.clone();
+    loop {
+        let dict = pdf_object_dict(doc, &current);
+        if let Ok(title) = dict.get(b"Title") {
+            titles.push(pdf_object_text(doc, title));
+        }
+        if let Ok(child) = dict.get(b"First") {
+            collect_pdf_outline_titles(doc, child, titles);
+        }
+        match dict.get(b"Next") {
+            Ok(next) => current = next.clone(),
+            Err(_) => break,
+        }
+    }
 }
 
 #[test]
@@ -11754,9 +11805,15 @@ fn loaded_two_output_edit_suffix_reuse_matches_clean_edited_pass2() {
         .expect("decode derived inner");
     let mut original_copy = loaded_two_output::decode_loaded_two_output(&outer2.inner_capsule)
         .expect("decode original inner");
-    reverted.source = original_copy.source.clone();
-    reverted.file_history = original_copy.file_history.clone();
-    std::mem::swap(&mut reverted.state.files, &mut original_copy.state.files);
+    reverted.source.len = original_copy.source.len;
+    reverted.source.sha256 = original_copy.source.sha256;
+    reverted.file_history[0].len = original_copy.file_history[0].len;
+    reverted.file_history[0].sha256 = original_copy.file_history[0].sha256;
+    reverted.file_history[0].lines_sha256 = original_copy.file_history[0].lines_sha256;
+    std::mem::swap(
+        &mut reverted.state.files[0].lines,
+        &mut original_copy.state.files[0].lines,
+    );
     let reverted_bytes =
         loaded_two_output::encode_loaded_two_output(&reverted).expect("encode reverted inner");
     assert_eq!(
@@ -11766,18 +11823,29 @@ fn loaded_two_output_edit_suffix_reuse_matches_clean_edited_pass2() {
     assert_ne!(derived.source.sha256, inner2.source.sha256);
     assert_eq!(derived.source.sha256, sha256(&edited_bytes));
     assert_eq!(derived.source.len, edited_bytes.len() as u64);
+    assert_eq!(derived.source.path, inner2.source.path);
     assert_eq!(derived.file_history[0].len, edited_bytes.len() as u64);
     assert_eq!(derived.file_history[0].sha256, sha256(&edited_bytes));
     assert_eq!(
         derived.file_history[0].lines_sha256,
         loaded::lines_sha256(&edited_lines)
     );
-    assert_eq!(derived.state.files[0].lines, edited_lines);
     assert_eq!(derived.file_history[0].path, inner2.file_history[0].path);
     assert_eq!(derived.file_history[0].next, inner2.file_history[0].next);
+    assert_eq!(&derived.file_history[1..], &inner2.file_history[1..]);
+    assert_eq!(derived.state.files[0].lines, edited_lines);
     assert_eq!(derived.state.files[0].next, inner2.state.files[0].next);
     assert_eq!(derived.state.files[0].name, inner2.state.files[0].name);
+    assert_eq!(derived.state.files[0].display, inner2.state.files[0].display);
     assert_eq!(derived.state.files.len(), inner2.state.files.len());
+    for (derived_file, original_file) in
+        derived.state.files[1..].iter().zip(&inner2.state.files[1..])
+    {
+        assert_eq!(derived_file.name, original_file.name);
+        assert_eq!(derived_file.display, original_file.display);
+        assert_eq!(derived_file.lines, original_file.lines);
+        assert_eq!(derived_file.next, original_file.next);
+    }
 
     // Clean edited pass 2 from the same pass-1 aux/out (not a new pass 1).
     fs::write(&job_source, &edited_bytes).expect("write edited fixture");
@@ -12176,29 +12244,66 @@ fn loaded_two_output_edit_negatives_are_fail_closed() {
     eprintln!("V12-NEGATIVE-B6-no-unread-OK");
 
     // B7: normalized-equal but raw-different original capture pair (CRLF).
+    // V12 capture itself refuses a non-canonical raw source, and a genuine
+    // V11 CRLF capsule (which V11 accepts) is refused by the canonical
+    // source reconstruction even when the outer original_source is rewritten
+    // to that capsule's identity (the strongest pre-review hybrid).
     let crlf_root = test_root("loaded-two-output-edit-negatives-crlf");
     let crlf_text = LATEX_HYPERREF_SUFFIX_EDIT_ORIGINAL.replace('\n', "\r\n");
-    let (_, crlf_job, _, _, _, _) = v12_capture_second_pass(
-        &crlf_root,
-        "job",
-        &crlf_text,
-        &pass1_aux,
-        &pass1_out,
+    let crlf_source = crlf_root.join("src").join("article.tex");
+    fs::create_dir_all(crlf_source.parent().unwrap()).unwrap();
+    fs::write(&crlf_source, &crlf_text).unwrap();
+    let crlf_job = make_job_dir(&crlf_root, "job");
+    fs::copy(&crlf_source, crlf_job.join("article.tex")).unwrap();
+    let crlf_job_source = crlf_job.join("article.tex");
+    fs::write(crlf_job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(crlf_job.join("article.out"), &pass1_out).unwrap();
+    let crlf_v12_capsule = crlf_job.join("v12-crlf.cap");
+    let crlf_refused = loaded_pdf_helper(
+        "capture-two-output-edit-loaded",
+        &crlf_job,
+        &crlf_job_source,
         &format,
+        Some(&crlf_v12_capsule),
     );
-    let crlf_capsule = read(&crlf_job.join("two-output-edit.cap"));
-    let crlf_outer = loaded_two_output_edit::decode_loaded_two_output_edit(&crlf_capsule)
-        .expect("decode CRLF V12 capsule");
-    let crlf_inner = loaded_two_output::decode_loaded_two_output(&crlf_outer.inner_capsule)
+    assert_eq!(crlf_refused.status.code(), Some(20), "{}", stderr(&crlf_refused));
+    assert!(
+        stderr(&crlf_refused).contains("canonical LF source"),
+        "{}",
+        stderr(&crlf_refused)
+    );
+    assert!(!crlf_v12_capsule.exists());
+    assert!(!crlf_job.join("article.pdf").exists());
+    eprintln!("V12-NEGATIVE-B7-crlf-capture-refused-OK");
+
+    remove_two_output_files(&crlf_job);
+    fs::write(crlf_job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(crlf_job.join("article.out"), &pass1_out).unwrap();
+    let crlf_v11_capsule = crlf_job.join("v11-crlf.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &crlf_job,
+            &crlf_job_source,
+            &format,
+            Some(&crlf_v11_capsule),
+        ),
+        "genuine V11 CRLF capture for hybrid",
+    );
+    let crlf_v11_bytes = read(&crlf_v11_capsule);
+    let crlf_inner = loaded_two_output::decode_loaded_two_output(&crlf_v11_bytes)
         .expect("decode CRLF nested V11");
     assert_eq!(crlf_inner.source.len, 613);
     assert_ne!(crlf_inner.source.sha256, inner_base.source.sha256);
     assert_eq!(crlf_inner.state.files[0].lines, inner_base.state.files[0].lines);
-    assert_eq!(crlf_outer.prefix.next_line, inner_base.file_history[0].next as u64);
     let paired = job.join("paired.cap");
     rewrite_two_output_edit_capsule(&capsule, &paired, |outer| {
-        outer.inner_capsule = crlf_outer.inner_capsule.clone();
-        outer.inner_capsule_sha256 = crlf_outer.inner_capsule_sha256;
+        // Strongest hybrid: also rewrite the outer original identity to the
+        // genuine CRLF inner source.  The canonical raw-prefix reconstruction
+        // still has to reject the pair.
+        outer.original_source = crlf_inner.source.clone();
+        outer.inner_capsule = crlf_v11_bytes.clone();
+        outer.inner_capsule_sha256 = sha256(&crlf_v11_bytes);
     });
     restore_two_output_edit_prefixes(&job, &cap_log, &cap_aux, &cap_out);
     assert_two_output_edit_failure(
@@ -12207,7 +12312,7 @@ fn loaded_two_output_edit_negatives_are_fail_closed() {
         &job_source,
         &format,
         &paired,
-        "not associated with the nested V11 original source identity",
+        "canonical LF reconstruction",
         &cap_log,
         &cap_aux,
         &cap_out,
@@ -12496,7 +12601,7 @@ fn loaded_two_output_edit_negatives_are_fail_closed() {
     let late_log = read(&late_job.join("article.log"));
     let late_aux = read(&late_job.join("article.aux"));
     let late_out = read(&late_job.join("article.out"));
-    let late_suffix = "\\newwrite\\lateattempt\n\\immediate\\openout\\lateattempt=attempt.txt\\relax\n\\immediate\\write\\lateattempt{ATTEMPT}\n\\input{lookup-late.tex}\n\\end{document}\n";
+    let late_suffix = "\\makeatletter\n\\immediate\\write\\@mainaux{V12-LATE-AUX}\n\\immediate\\write\\@outlinefile{V12-LATE-OUT}\n\\makeatother\n\\newwrite\\lateattempt\n\\immediate\\openout\\lateattempt=attempt.txt\\relax\n\\immediate\\write\\lateattempt{ATTEMPT}\n\\input{lookup-late.tex}\n\\end{document}\n";
     let late_edited = LATEX_HYPERREF_SUFFIX_EDIT_ORIGINAL
         .strip_suffix(V12_EDIT_TAIL)
         .unwrap()
