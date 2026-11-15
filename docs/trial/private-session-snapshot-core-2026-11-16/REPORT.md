@@ -204,7 +204,7 @@ final libtest executables are frozen at
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `lrs_vm-libtest-snapshot-core` | 97,370,760 | `44e5b360402fc58576994186bc42930017f756faf8597e188dca289f44093eaf` |
+| `lrs_vm-libtest-snapshot-core` | 97,379,976 | `37753aa7cb76c54962ab1084573f23b9d313e77164cf897a5ee2e771335e4c51` |
 | `lrs_kpse-libtest-snapshot-core` | 8,557,216 | `56544a56f3e455365e574c191aaf2df9ff70868edf9da377887f1bd496ddbd32` |
 
 `lrs_vm-libtest-snapshot-core --list` is non-empty (341 named tests) and
