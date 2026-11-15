@@ -150,32 +150,40 @@ RECOVERY.md under docs/trial/performance-macro-argument-copy-2026-11-15/.
 Currentnormalrelease baseline for NEXT task361ce818ee5ed85a0e49405ce912946ecc46ce5b11fc30d52cf07d0c2b45f0a2
 at ~/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818.
 
-## Active DeepSeek scanner token-buffer ownership experiment
+## Scanner single-buffer candidate complete; Sol HIGH review RUNNING
 
-node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A56dbc98c-d3b5-4aad-a006-6bd98e0ccbdf
-Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedworktree
-base749e8c5d. Budget55–85min/cap110, nochildren/reviews/Fable/othermodels.
-ONEsite: scan_toks currentlyduplicates localVec +scan_toks_head diagnosticshadow.
-Measure currentalloctraffic/nestedpaths then oneownerbuffer preservinginnermost
-runawaydiagnostics/nestedscan save+restore/ALLexit/error/hashbrace/edef/protected/
-the_toks behavior. No lazydiagnosticweakening/representation/schema/checkpoint/
-unsafe/dependency/get_next/hash/PNG/startup changes. Ifunsafecapacityor no
-replicablewallgain, revertproduction/reporthonest. PairBASELINE361ce818 vsnew
-onreal14493/02010+long/gx/macro/startup/hello,n7/2warmups/CPU3, replicaonlykeyrows,
-allraw/anomaliesretained. Separateuntimedcounter instrumentation COMPLETEmodule
-preserved; restoredfinalcode. Meaningfulrecursive/errororacles+fulltrace/format
-reload/onefinalnative581baseline, representativeexactPDF/font/CMap/allauxunion+
-55longpages. No full108/reference/formatbuild/checkpointbench.
-Lowdisk1.5GiB: reusedinactivecanonicaltest/perf-current-warmtargetsserially,
-netnew~300MiB cap/stopbefore<1GiB, preserveallfrozenhelpers/evidence, incremental0/
-jobs1/var/tmp. No pre-existingcleanup. Newdocs/trial/performance-scanner-token-
-buffer-2026-11-15/, ownfeaturepush/archiveverified/no managerorPLANedit. Demanding
-ownpre-review, no selfGO; onecoherentSolHIGHifworthkeeping. ActualUTC05:48:19Z
-Sundayallowed, guard75b3d8e5 verifiedenabled/boundmanager/futureMonday00:55before
-paidlaunch; hardstop2026-11-16T00:55Zinbrief. Completionwakes, no polls.
-Next consumemeasurement/correctness/sourceproof; reviewifwin or choosenextsite
-fromactualevidence. Fablefailedno calls, corpus106+accepted14505/08149/font6-only
-unchanged. No activeGPTreview.
+DeepSeek56dbc98c COMPLETE origin/t3/scanner-token-buffer at7f71450f2e251d4556b515a848eb9cec9e84153f;
+source72b3d12b, docs c25a3cba+7f71450f. Onlyscan_toks productionhunk replaces
+localVec+shadow withowning scan_toks_head, same nestedmem::take save/restore,
+finishedbuffer mem::replace on correct exits. New nestedscan/runawayoracletrace.
+Manager readdiff/SOURCE-CONTRACT/SELF-REVIEW/REPORT06:20Z, verified remote,
+source tail empty,30manifestentries andactual24suite581/0/66. Allsixexits audited;
+no representation/schema/TokenList/checkpoint/unsafe/dependency change. Unmerged.
+Paired14493 0.960/0.964replica,02010 0.973/0.971,gx0.970/0.971,long1.000;
+hello0.995,controls~0.3–1.1%slowerdisclosed. No universalclaim. Countershadow
+7698416pushes747065growth/54MB removed14493,1560506/163870/11MB02010. ExactPDF/
+fonts/CMap/allauxunion/status+all55longpages, actualfull581/0/66/24 supplied.
+Evidence docs/trial/performance-scanner-token-buffer-2026-11-15/. Ordinaryrelease
+~/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate SHA
+52ba33e17f8c927c82cdb42622799feb1faf01d423ce914f8dc350376a415dcf.
+
+ONE independent Sol HIGH review RUNNING exact7f71450f vs749e8c5d:
+node:delegated-task:command%3Amcp%3A4d4ca131-47f3-4685-8cf1-d55336d9983c%3Adelegate-task%3Afb5bb9a4-c2f8-47fd-b298-2604c968d078
+Codex/gpt-6.1-sol reasoningEfforthigh, ownpreparedcheckout, budget15–30min/cap45,
+no redundantcompile/fullsuite/corpus/reference/perf, retainedhashverifiedhelpers.
+Scope completeownership/allreturns/nesting/error/runaway/protected/the/hashbrace/
+checkpoint semantics+freshfocusedprobes/snapshot and rawarithmetic/evidence.
+Report expected /var/tmp/review-scanner-7f71450f/REVIEW.md. Newtesthelper current
+/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+91046576B SHA256663797be8c622514e3dc8639d0f6d744cec8844b4efd38bd1702bf416b7b4.
+No polls/extraGPT, completionwakes. Nextreadverdict: smallfindingsmanagerfix,
+GO exactnoffmerge+stagedcodeidentity/no redundantsuite. Rootreviewedmacroarg
+749e8c5d/schema33/581untilGOmerge. Corpus106+accepted14505/08149/font6-onlysame.
+Fablefailedno calls. No activepaidengineer. ActualUTC06:20:32Z Sundayallowed,
+hardstopMonday2026-11-16T00:55Zinbrief; guardlastverified05:48:19Zenabled/bound/
+futureMonday00:55. Disk1.5GiB: engineerreleasedinactiveperf-current-warmcompiler
+cache afterwritercheck, allfrozenbinaries/formats/evidencepreserved; no further
+cleanup required now. Preserve artifacts, jobs1/incremental0/var/tmp.
 
 ## Retained artifacts and storage
 
