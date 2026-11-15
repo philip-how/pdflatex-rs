@@ -46,6 +46,12 @@ Implemented contracts:
 - Both outputs are captured with actual stream ids, exact `\openout`
   spelling, canonical path, created-new/preexisting status, durable prefix
   bytes/length/SHA-256 and flushed position.
+- Each output is bound to its exact named write register (`@mainaux` for the
+  main aux, `@outlinefile` for the secondary outline stream) and actual open
+  stream id.  Capture requires the live register value to equal the id;
+  resume recomputes the named meaning from the restored eqtb before any
+  effect.  Rewritten capsule owner data, id retargets and missing registers
+  refuse.
 - For pre-existing outputs, exact original bytes/metadata and every
   `(FileData index, read sequence, translated-line digest)` are recorded at
   the ordinary input seam before truncation.  File history for those records
