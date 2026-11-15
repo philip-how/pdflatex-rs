@@ -230,10 +230,15 @@ spare is capped at 131,072 B per VM; no larger scan buffer is pinned.
 
 Canonical target `/var/tmp/hyperref-canonical-role-2026-11-15/target` was reused
 after a no-writer check; no duplicate target was created.  Frozen baseline,
-format, prior binaries and evidence were preserved.  Free space remained
-above the 1.1 GiB stop line and net new evidence is far below 350 MiB.  The
-retained cache is `~/.cache/latex-rs-perf-assignment-scan-2026-11-15/`;
-frozen counter binaries and helpers are listed above.
+format, prior binaries and evidence were preserved.  Free space was about
+1.4 GiB at launch and fell to 883 MiB after the final required debug test
+build; **no old artifact was removed**.  Only the debug test intermediates
+newly created by this task (1.01 GB under `target/debug/deps` plus the new
+debug `lrs-vm` binary) were then deleted, after freezing the debug and
+lib-test helpers in the cache; free space returned to about 1.8 GiB.  Net new
+retained evidence is about 168 MB in
+`~/.cache/latex-rs-perf-assignment-scan-2026-11-15/` plus 2.9 MB committed,
+far below 350 MiB; no old cache, target, format or binary was cleaned.
 
 ## Artifacts
 
