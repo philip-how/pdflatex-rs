@@ -88,6 +88,13 @@ then `store.shared()` for every font, and the new synthetic shared-font test
 checks source-to-snapshot alias identity and branch isolation. This is a real
 correctness repair, not a normalization.
 
+Imported `lopdf::Document` values contain no interior-mutable PDF state; the
+only optional `Arc<dyn CryptFilter>` entries are immutable `&self` algorithm
+objects in the vendored decoder. Attempt `Instant`/wall-time bookkeeping is
+recreated rather than captured because it is process uptime, not TeX output
+state; the semantic fixed-clock fields, PDF timer state and publication
+buffers are captured.
+
 `Arc<Kpse>` is shared deliberately: its `Mutex` state is lookup memo caches
 with no TeX-visible mutation or output; the snapshot path never calls
 `clear_caches`. `Host.term` and native file/stream handles are refused.
@@ -118,7 +125,10 @@ thread-local `deepsnap` storage.
 "5/5" is the clean full compile, the continuation of the same paused
 attempt, the prefix branch (whose flushed paused bytes were checked as a byte
 prefix of the final artifacts), and independent branches A and B instantiated
-from one immutable snapshot. A branch dropped before continuation cannot
+from one immutable snapshot. Actual output PDFs were also parsed with `lopdf`:
+plain and hyperref are 2 pages, hyperref has at least two `/Image` XObjects
+and at least one `/Link` annotation, and 02010 is 27 pages; the full byte
+equality then covers every variant. A branch dropped before continuation cannot
 affect a later branch. Full artifact bytes and terminal bytes were compared;
 the union covers log, PDF and every dirty named output (aux/out).
 
@@ -194,7 +204,7 @@ final libtest executables are frozen at
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `lrs_vm-libtest-snapshot-core` | 97,341,120 | `4b3ed3b292aeb305090e4ce7926d8f5a770b4dc6608a27f3462b94908736425e` |
+| `lrs_vm-libtest-snapshot-core` | 97,370,760 | `44e5b360402fc58576994186bc42930017f756faf8597e188dca289f44093eaf` |
 | `lrs_kpse-libtest-snapshot-core` | 8,557,216 | `56544a56f3e455365e574c191aaf2df9ff70868edf9da377887f1bd496ddbd32` |
 
 `lrs_vm-libtest-snapshot-core --list` is non-empty (341 named tests) and

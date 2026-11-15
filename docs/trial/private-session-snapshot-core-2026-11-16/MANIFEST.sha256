@@ -1,9 +1,9 @@
-5096192eca2bfa46baf5afa5f84460bdab8e4e53c5727da40777606d22be38eb  docs/trial/private-session-snapshot-core-2026-11-16/REPORT.md
+9a6012fe867b8c75cc306df3790ef7f857f123a757ff0b96bde42f965d5ba37c  docs/trial/private-session-snapshot-core-2026-11-16/REPORT.md
 e875fba48b95ccb56da0e096fd180b95930cbd438a211f2c4a0262b8ad331d3e  docs/trial/private-session-snapshot-core-2026-11-16/evidence/README.md
 eda4a1da5a1781df83cbd96149b604192466e81f7d85a6a6c0743ac3d2bc1b44  docs/trial/private-session-snapshot-core-2026-11-16/evidence/artifacts.tsv
 c4b5508ba73cdc943ffa84521ca49198606a83655695889bed5b121959665a52  docs/trial/private-session-snapshot-core-2026-11-16/evidence/baselines.tsv
 82aade48cfe5bbfc57725c94fe804803bf5da1b2cb0293a04a90dde2abf2ae28  docs/trial/private-session-snapshot-core-2026-11-16/evidence/exactness.tsv
-db8a127b806c20d74be3ece18c3476e1c87e1bd48fe1aada1a997a1e64aafd2a  docs/trial/private-session-snapshot-core-2026-11-16/evidence/frozen-helpers.tsv
+cf4a33cda11b722a84422a4724343a70cfc763f8095758efdeec58bb4d1cfedc  docs/trial/private-session-snapshot-core-2026-11-16/evidence/frozen-helpers.tsv
 2126ca0b9f43741f4fa4d654423319442669fc2f35ca3dcc9e7b22c3930d0f22  docs/trial/private-session-snapshot-core-2026-11-16/evidence/ordinary.tsv
 1ceb5ab9a01336815179c75587659532f001732af271a6001c5684133f92a875  docs/trial/private-session-snapshot-core-2026-11-16/evidence/refusals.tsv
 7668846a7b18c429fc0427a1d4faafe2a70d204baa1e46973477c3fce2cedca4  docs/trial/private-session-snapshot-core-2026-11-16/evidence/snapshot-test-names.txt
@@ -11,7 +11,7 @@ db8a127b806c20d74be3ece18c3476e1c87e1bd48fe1aada1a997a1e64aafd2a  docs/trial/pri
 f13ecbd8936535048610d5164778d910b259b38f7be08f222a2472ecb8d52626  docs/trial/private-session-snapshot-core-2026-11-16/evidence/test-accounting.tsv
 98758938a083a455729490cf761dd3504730bb1584c86998b04f397406a6341a  docs/trial/private-session-snapshot-core-2026-11-16/verify_evidence.py
 efc370415f90f58de3d00a34fe2fd114342afbc6599a4c03cafa5f0d55d21482  crates/lrs-vm/src/session/snapshot.rs
-2c16b83018f905b7718597d7e42f4cb2d1944312686d01a94603160dd978f57a  crates/lrs-vm/src/session/snapshot_tests.rs
+7cc3b71228ecf5f724e34e6ab4060c0bdb50971c4ca19e8c3bdf0f3382279ae4  crates/lrs-vm/src/session/snapshot_tests.rs
 dc0fa6ffea497ed53422feb3c11669a10a99aa36bdecc373753278776b270341  crates/lrs-vm/src/session/mod.rs
 ac48bcba9362e6046d54d9154fe917994f3b893b0e66cb70d78ab84d009f97ac  crates/lrs-vm/src/session/io.rs
 d5d2382c5a4adc0ac6e765dd2bada51161beaaf2b6beac74542d54a054733fd6  crates/lrs-vm/src/session/tests.rs
