@@ -53,20 +53,30 @@ Report /home/philip/.t3/worktrees/latex-rs/t3-53073bd6-591ff2e043295c00/docs/tri
 Currentrootstill587/0/66/schema33/reviewedfac9153f. Arena advisor mayinspect V12
 as pendingprototype, notapprovedsupport. No otheractivepaidimplementation known.
 
-## Active ONE Arena strategic advisor
+## Arena advisory COMPLETE; next-phase direction recorded
 
-node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3Ae6f83e2e-4852-4683-a086-d072b2567a0b
-OpenCode arena/coding-router-preview variant HIGH (notmax), preparedbase878868d3.
-Cataloguser-requestedproviderchange checked; actualroutedmodelnotyetexposed.
-Oneconcisebrief: prioritize near-real-time edits then ordinaryfasterthanpdfTeX;
-may challengeANYarchitecture, rankedactionableroadmap/whatdefer/settlingevidence.
-No codechanges/builds/broadcampaigns/children/followupmodelcalls/commits/pushes.
-$50accountcreditconserve, notfullsessionallowance; no enforceablecostcapavailable,
-no spend/routedmodelclaims withoutreliablemetadata. Noautomaticretry/followup.
-Report /var/tmp/latex-rs-arena-strategic-advice-2026-11-15/REPORT.md.
-Completionwakes; ENDturn/no polls. Nextreadreport fully, convey rankedplan and
-materialtradeoffs, apply userpriority before anyresumedcodework. V12remains
-unmerged/unreviewed; userauthorizedstrategicadvice NOTsubstitutioncode-review.
+Arena e6f83e2e COMPLETE, original report preserved byte-exact under
+ docs/trial/arena-strategic-advice-2026-11-15/REPORT.md, root assessment/ranked
+roadmap in ASSESSMENT.md. Read full report13:41Z. Completed session13:40:52Z,
+router modelarena/coding-router-preview/high, executedModel=null and costNOT
+exposed. Do not claimFableidentity/spend. No furtherArena sessions/retries or
+agentlaunches authorized by this advisory; no code changed. V12 remainsparked,
+unmerged/unreviewed sourcebf1831eb/docsd4b3313d. No active code-review task.
+
+Adopt direction: persistent session+transactionalhostIO, complete in-memory
+snapshot/reuse, thencancellablepagepreview. FIRST small varied-document measure
+preamble/page/capture-restore/memory + unchanged continuation before architecture
+choice orcorpus-scalefuzz. Ordinary structuralwins second. No V13+ capsules,
+no moremarginalmicroseams. KeepV12fixtures/negativecases as futurejournaltests.
+Rootcorrections: reportusesstale92ms vsretainednew67.6/68.3ms; tinyalreadywins,
+so don'trepeat categorical 'freshresumecannotwin'. 20–40msdaemon isforecast.
+Clone is fieldcoverage notsnapshotindependence; explicit mutable/IO/threadlocal
+state+readjournal proof stillrequired; randomeditdifferential supplementsnot
+replaces targetedrefusals. Fork needs output/handle/thread-safety, notfreeproof.
+PLANunchanged, exportedPDF/aux contract unchanged, no preview/speedexitclaim.
+Rootcurrent587/0/66/schema33/fac9153f; V12supplied590/0/68NOTrootcount.
+No newimplementation/reviewlaunched while usercode-workstop remains in effect.
+Nextdiscuss/adoptfirstmeasurementbrief underuserpriority; retain pricingguard.
 
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
