@@ -31,6 +31,15 @@ Next coherent production slice: private complete one-checkpoint snapshot core wi
 
 Storage sixth cleanup (no active cargo/rustc/engine): removed only rebuildable rlib/rmeta from4inactive oldtargets, reclaimed1,087,928,177B;171retained executable/format SHA before/after unchanged. Record `/var/tmp/latex-rs-cache-maintenance-2026-11-15-sixth.json`. Free3.2GiB, canonicaltarget unchanged; future builds serial CARGO_INCREMENTAL0/jobs1/TMPDIR/var/tmp, stop before1.5GiB. Monday00:55Z guard remains enabled/bound; hard stop future.
 
+## Active compiled one-checkpoint core implementation
+
+Task `node:delegated-task:command%3Amcp%3A81591c0a-864f-44eb-965c-c286a3341f11%3Adelegate-task%3A0d6efe68-078b-439f-a390-fb61cd7b06f7`
+DeepSeek opencode-go/deepseek-v4.1-flash/max, isolated basec376c2e0, Sunday22:32Z. Aim90–110min/cap130 orMonday00:45Z EARLIER; absolutepaidstop00:55Z. ONE independent sameprovider/model/max DeepSeek pre-review child explicitly authorized afterstable iftime,15–20min/read-only/no grandchildren/same00:45stop. No GPT/Arena/PR/newworktree/main-trial-siblingpush/manager orPLANedits. Root finalSolHIGH coherent gate afterdelivery. Completion wakes; END TURN/no polling.
+
+Core private API ONLY: SessionSnapshot actualtypedowned state, stable cooperativepause and continue/copy, no serialization/versionedprofiles or edit API. Explicit prepared/paused/finished/fatal lifecycle, no commit-before-finish or doublefinalization, no ordinaryper-tokencallback. Fixedclock/Capture/closedstdin/sessiononly; nativehandles/liveclock/guards refuse, refusedcapture leavesattemptusable. Capture carries wholeactualruntime; mutableCharInfoStore alias map across allreachable fontowners and syntheticalias controls required, not just State fonts. Continue captured inputs, NOT automatic clean-build-equivalence after external edits. Dependency journal validation remains next separate feature. Two independent copies/actual backendmutations/firstpage state/prefix no replay exact onplain2page, hyperrefimageimportpass2,02010, bothboundaries. Immutablepassinputs/isolatedcommit trials, machine-derived artifacthashes. Fullsuiteonce finalsource vs628/0/66, affectedcheckpointcontrols once, ordinaryCLIrepresentative exact; no108/reference/format/campaign. FreezeactualNONZEROlibtest helper+sourceidentity; disclose prereviewcoverage andunverifiedWIP ifcap.
+
+Guard verified22:31Z enabled/bound manager,nextMonday00:55Z. Free3.2GiB aftersixthcleanup, hardstopbefore1.5GiB, canonicalserialtargetonly, CARGO_INCREMENTAL0/jobs1/TMPDIR/var/tmp. No oldartifacts deletion. Reviewedtrial still628/0/66, schema33; productioncoreunmerged untilGO, V12parked, corpus106+accepted14505/08149/font6only. Three Arena reservesunused.
+
 ## Latest user direction and GPT budget
 
 2026-11-14: user reports exhausting Codex allowance in about24h, only two more
