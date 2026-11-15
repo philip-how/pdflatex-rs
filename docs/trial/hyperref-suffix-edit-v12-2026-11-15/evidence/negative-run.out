@@ -1,0 +1,55 @@
+
+running 1 test
+test checkpoint::tests::loaded_two_output_edit_negatives_are_fail_closed ... V12-REFUSAL-OK: raw consumed/buffered main source prefix changed
+V12-NEGATIVE-B1-prefix-lf-OK
+V12-REFUSAL-OK: raw consumed/buffered main source prefix changed
+V12-NEGATIVE-B2-buffered-line-OK
+V12-REFUSAL-OK: raw consumed/buffered main source prefix changed
+V12-NEGATIVE-B4-first-byte-OK
+V12-REFUSAL-OK: raw consumed/buffered main source prefix changed
+V12-NEGATIVE-B3-trailing-space-OK
+V12-REFUSAL-OK: nested V11 main translated lines do not match their bound history digest
+V12-NEGATIVE-B5-current-line-OK
+V12-REFUSAL-OK: restored buffer does not hold the saved current line
+V12-NEGATIVE-B5-buffer-byte-OK
+V12-REFUSAL-OK: buffer cursor is inconsistent
+V12-NEGATIVE-B5-cursor-loc-OK
+V12-REFUSAL-OK: \endlinechar does not match the nested V11 state
+V12-NEGATIVE-B5-endlinechar-OK
+V12-REFUSAL-OK: no unread physical line
+V12-NEGATIVE-B6-no-unread-OK
+V12-NEGATIVE-B7-crlf-capture-refused-OK
+V12-REFUSAL-OK: canonical LF reconstruction
+V12-NEGATIVE-B7-normalized-equal-raw-different-OK
+V12-REFUSAL-OK: do not match the bound inner SHA-256
+V12-NEGATIVE-B8-inner-digest-OK
+V12-REFUSAL-OK: both owned outputs claim the same stream id
+V12-REFUSAL-OK: must bind canonical restored write register
+V12-NEGATIVE-B9-B10-output-identity-OK
+V12-REFUSAL-OK: file history
+V12-NEGATIVE-B11-output-baseline-OK
+V12-REFUSAL-OK: cannot be revalidated
+V12-NEGATIVE-B12-receipt-phase-OK
+V12-REFUSAL-OK: format
+V12-REFUSAL-OK: does not match captured
+V12-NEGATIVE-B14-format-env-path-OK
+V12-REFUSAL-OK: translated lines
+V12-NEGATIVE-B15-non-main-history-OK
+V12-REFUSAL-OK: outline entry
+V12-NEGATIVE-B16-outline-cycle-OK
+V12-REFUSAL-OK: token
+V12-NEGATIVE-B17-token-ownership-OK
+V12-NEGATIVE-B18-log-OK
+V12-REFUSAL-OK: no longer matches the current file
+V12-NEGATIVE-B13-main-raw-file-OK
+V12-NEGATIVE-B19-B24-late-lookup-rollback-OK
+V12-NEGATIVE-B20-22-log-append-failure-OK
+V12-NEGATIVE-B20-22-aux-append-failure-OK
+V12-NEGATIVE-B20-22-out-append-failure-OK
+V12-NEGATIVE-B23-same-VM-retry-OK
+V12-NEGATIVE-refused-capture-continuation-OK
+V12-NEGATIVE-fresh-valid-capture-positive-OK
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 298 filtered out; finished in 91.50s
+
