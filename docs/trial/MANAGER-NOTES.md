@@ -47,12 +47,17 @@ reviews or extra calls inferred. No fixed-time automation requested.
 ## Current reviewed trial
 
 Checkout /home/philip/.t3/worktrees/latex-rs/t3-6c15f86e, tex-engine-trial.
-Reviewed V10 merged as52453ff69b7953d39e8a7967ee28bfd930465bed; code exactly
-434e4a9770bf9d3ddebac05d20126e3f8994fa96 / tested209cc8ac. Native577 passed,
-0 failed,62 ignored; schema33. Checked staged source identity; no redundant
-suite run. V9 remains the separate reviewed open-paragraph profile.
-V10 is private unchanged-source positive VMODE, created-new oneaux,
-pre-first-shipout PDF shell; no hyperref/secondpass/secondoutput/edit/API claim.
+Reviewed V11 merged as7517ed63859e9cd1526ae6af9767ef31b6c05fac, exact engine/
+test tree4795a8091d719e92ae9e071e290a9b899878c6a2 / source0e4502b4. Staged
+crates/scripts/bench/Cargo/vendor/.cargo hashes matched candidate; PLAN and
+manager notes preserved. Clean merge, no redundant identical-source suite.
+Private unchanged-source article+hyperref first/genuine second-pass, two owned
+outputs, pre-first-shipout PDF/outlines/destinations. No editor/API/edit/HMODE/
+microtype/images/imports/post-shipout/performance claim. Older profiles remain.
+Last full579/0/66/24 was pre-graph-repair source3a3f4ab7; exact repaired source
+library247/0/41 +fourV11/fiveoldprofiles and independent recheck passed. No new
+full-suite count inferred. Schema33/genuine format unchanged. V10 predecessor
+52453ff6/source434e4a97 had577/0/62 and remains historical, not current count.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -76,74 +81,58 @@ No active GPT review. Evidence/source reports under docs/evidence/pdf-shell-
 review-repair-2026-11-14 and pdf-shell-checkpoint-2026-11-14; old28/new22
 archive manifests plus311 raw entries verified. Corpus scope unchanged.
 
-Next work is ONE coherent DeepSeek-owned hyperref checkpoint feature, not a
-sequence of micro-profiles each triggering GPT review. Aim actual first and
-genuine second-pass pre-first-shipout fresh-process restart of unchanged article
-with hyperref, nonempty bookmark/out data and two owned outputs. DeepSeek owns
-source audit, ownership design, implementation, extensive functional/refusal
-checks, evidence and an independent DeepSeek pre-review/repair pass. GPT final
-review only when the complete feature/pre-review is ready. Source edits,
-post-shipout, microtype/import/images/public API/performance remain separate.
-Preserve older profiles/schema33/ordinary path. Keep feature isolated/unmerged
-until final independent Sol HIGH approval. Active task recorded below.
+## V11 final reviews and merged evidence
 
-## V11 final review HOLD; manager graph fixes under DeepSeek verification
+Complete Sol HIGH7f9e6df6 HOLDed05c697 found missing destination association and
+unrooted outline cycles. Manager directfix0e4502b4 requires allpersistent named
+Dest entries (numeric exempt), root ends +complete iterative forest/parent/
+visited checks; 2units/4framed negatives. DeepSeekb4be12f7 verified exact code,
+new helperc390e645, library247/0/41,fourV11 tests/50refusals,fiveoldpositives,
+all8 native/full/prepared log/PDF/aux/out triples exact. Original reviewer
+mutations REDold/GREENnew; old historical artifacts preserved. New evidence
+under docs/evidence/hyperref-two-output-graph-repair-2026-11-15;91-entry archive
+verified; docs-only4795a809 pushed/remote equal/source tail empty.
 
-Final coherent Sol HIGH7f9e6df6 completed HOLD exacted05c697/source3a3f4ab7.
-Read /var/tmp/review-v11-ed05c697/REVIEW.md fully2026-11-15T03:38Z. Two P2s:
-F1 runtime dest_names only checked supplied entries; dropping all/some while
-persistent named Dest slots survive loses destinations/navigation on success.
-F2 reciprocal outline ancestry cycle with no roots passes and drops bookmarks;
-a valid root alone also cannot rule out disconnected cyclic components.
-Reviewer four V11 tests, two older controls,21snapshot units/tracking control
-pass, normal stack, retained helper hash verified/no independent compile.
-All other scoped invariants inspected, no additional material finding.
-
-Manager SMALL fixes pushed as0e4502b476801a74d8e2c4ba3cfedde33f173f83 atop
-ed05c697 on origin/t3/hyperref-two-pass-canonical-role-verification, clean.
-Source checkout t3-fe12e182-de43e96979f76c0f. Three files only: V11 object
-validator requires EVERY persistent named Dest in runtime table (numeric exempt);
-nonempty outlines require root ends and complete iterative forest traversal
-with expected parent/global visited/all-entry reachability. Two units cover
-named-table empty/partial/numeric, rootless+disconnected cycles, multi-root legal
-forest and loop termination. Four re-framed existing V11 negatives cover empty/
-partial dest table, exact rootless cycle, valid root+disconnected self-cycle.
-DeepSeek verificationb4be12f7 COMPLETE PASS exact0e4502b4. Docs-only branch
-origin/t3/verify-v11-graph-repair4795a8091d719e92ae9e071e290a9b899878c6a2,
-checkout t3-6c4e9272-c4fe51bdca057a1a. Read REPORT fully04:02Z; manager
-verified remote/head/source tail/fresh archive91/91/helper hash. Normal library
-247/0/41 incl2newunits; fourV11 tests,50refusals including4new; fiveoldprofiles
-pass. Exact oldreview mutations on freshcaps RED oldhelper, GREENnew exit40
-no output effects. Eight artifact triples native/full/prepared exact; real
-navigation parsed. No full campaign repeated, prior579/0/66 remains supplied.
+Focused Sol HIGHf5f87d2d GOexact4795a809; report read fully04:07:35Z:
+/var/tmp/review-v11-graph-4795a809/REVIEW.md. BothP2 closed/no actionableissues.
+Independent4units,fresh realfirst/secondpositive,50refusals,7fresh semantic
+probes+2legalneighbors pass; eightartifacttriples exact. Retained hash-verified
+helper execution/no independentcompile. Original whole-feature report
+/var/tmp/review-v11-ed05c697/REVIEW.md, prior canonical-role reports preserved.
+Merged7517ed63 and pushed; code/test identity exact beforecommit. Raw evidence
+whitespace left byte-exact (gitdiffcheck source clean; rawlogs/aux expected spaces).
 New helper /var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502b4,
 91159640B SHA c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901.
-New evidence docs/evidence/hyperref-two-output-graph-repair-2026-11-15.
+No outstanding review/featurefix. Do not repeat these campaigns.
 
-ONE focused Sol HIGH affected-invariant recheck RUNNING (not repeat full review):
-node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3Af5f87d2d-745e-4bd5-a1ac-cd2ee00051c6
-Targetcodex/gpt-6.1-sol reasoningEfforthigh, new prepared checkout exact4795a809
-vshelded05c697. Budget15–30min/cap45, retained helper/no redundant build/full
-suite/corpus/reference/perf. OriginalF1/F2 +partialdest/disconnectedcycle/numeric
-policy/termination/legalneighbors/preeffectrefusal scope. Report expected under
-/var/tmp/review-v11-graph-4795a809. No polls/waits/duplicate: completion wakes.
-Next boundary read actual verdict. GO permits --no-ff exact feature integration
-with staged code identity, no repeated identical-source suite; HOLD smallfixes
-manager directly. Root remains reviewedV10 577/0/62/schema33/corpus limitations
-until actual GO+merge. Disk3.7GiB, preserve artifacts. Fable UNUSED; performance
-prep after V11 completes. Hardstop Monday00:55 in reviewer brief.
+## Active DeepSeek current warm-compile measurement / Fable preparation
 
-Prior verification07318d2f complete: ed05c697 archive parent54+child82 manifests
-verified; old source/newtest RED canonical-role failure, source3a3f4ab7 GREEN
-579/0/66/24,46refusals/fiveoldprofiles, all8 native/full/prepared artifact triples
-exact, genuine PDF outlines/destinations/GoTo/URI/ref parsed. These are prior
-supplied results, not current repair proof. Manager only corrected stale parent
-document hashes ased05c697; historical raw unchanged. Frozen helper remains
-/var/tmp/hyperref-canonical-role-2026-11-15/helpers/lrs_vm-final-3a3f4ab7,
-90915840B SHA ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a.
-Fable one-off UNUSED; fresh uncontended performance prep follows V11 review.
-Pause75b3d8e5 reverified03:40Z enabled/boundmanagerc5ec5f34/futureMonday00:55;
-hardstop in brief. Preserve all retained source/helpers/formats/evidence.
+node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3A2380b195-4d4f-4c41-a2a1-59edb523c3dc
+Provideropencode/modelopencode-go/deepseek-v4.1-flash variantmax, own prepared
+worktree exact7517ed63, research-only. Budget50–80min/cap100. Same8fixtures
+(startup/csname/ifx/hello/long55/gx/twoactualpapers14493+02010), ordinary
+untracked release vs pinnedpdfTeX, matched freshprocess/warmcache/convergedaux,
+2warmups/n7fixed/n5–7real, alternating CPU3/nointerference, retain equalpaired
+samples/anomalies/allraw. Then independent untimed sampled stacks +allocation
+sites/counts (long/fontpaper/macro +mathiffeasible), temporary diagnostic patch
+restored; no production optimization/support change. Build+timing+profiling
+serial; oneown target, incremental0, no retainedbinaryoverwrite/format rebuild.
+Storage2.9GiB: newfootprint~1GiB cap/reportbefore<1GiB; compact task-owned timed
+dirs/retain representativeartifacts+allhashes, never delete pre-existing evidence.
+Correctness representative completePDF/font/CMap/allaux union plusall55pages,
+realPDFs tiedretained. No fullsuite/108/referencespeedcampaign/V11latency claim.
+New docs/trial/performance-current-warm-2026-11-15/ with compact FABLE-BRIEF.md,
+source/raw/profile/hash/commands/manifests/ownfeaturepush. No source/script/bench/
+Cargo/vendor/manager/PLAN changes. No children/reviews/Fablecall by engineer.
+
+ActualUTC04:08:44Z Sunday allowed; guard75b3d8e5 enabled/boundmanagerc5ec5f34/
+nextMonday2026-11-16T00:55Z reverified BEFOREpaidlaunch; hardstopinbrief.
+Completion wakes: no polls/waits. Next boundary consume fresh measured evidence,
+then use ONE authorized CursorFable5.2 research opinion when bundle ready.
+Authorization UNUSED; discover exactCursorFablemodel/options at launch, mark
+used then. No silentproviderfallback. Fable ranks experiments, not sourceapproval;
+DeepSeek owns ensuing coherent optimization; onefinalSolHIGH. No parallelbuilds/
+benchmarks during timed runs. User questions do not pause ongoing authorized work.
 
 ## Retained artifacts and storage
 
@@ -161,7 +150,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-3.7GiB free last checked. Preserve retained targets/artifacts. New builds normally
+2.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -174,7 +163,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T03:40Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T04:08:44Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
