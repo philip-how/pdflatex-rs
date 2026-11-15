@@ -95,12 +95,9 @@ pub(crate) struct OwnedOutput {
     pub prefix: Vec<u8>,
     /// Flushed stream position; must equal `len`.
     pub position: u64,
-    /// Bound `\@mainaux` value, only for the main auxiliary.
-    pub register_value: Option<i32>,
-    /// Named count registers whose value is this output's stream id at
-    /// capture, sorted.  This binds the actual interpreter table without a
-    /// package/register-name match.
-    pub register_owners: Vec<Vec<u8>>,
+    /// Exact named write-register binding for this output stream.
+    pub register_name: String,
+    pub register_value: i32,
     pub input: Option<OutputInputBaseline>,
 }
 
@@ -457,7 +454,7 @@ fn capture_one_output(
             ),
         ));
     }
-    let register_value = match kind {
+    let (register_name, register_value) = match kind {
         OwnedOutputKind::MainAux => {
             let value = loaded_aux_register(&vm.state).ok_or_else(|| {
                 capture_refusal(
@@ -465,25 +462,24 @@ fn capture_one_output(
                     "LaTeX \\@mainaux write register is not bound",
                 )
             })?;
-            if value != id as i32 {
-                return Err(capture_refusal(
-                    BoundaryViolation::Host,
-                    format!(
-                        "open stream {id} is not LaTeX's \\@mainaux register value {value}"
-                    ),
-                ));
-            }
-            Some(value)
+            ("@mainaux".to_string(), value)
         }
-        OwnedOutputKind::Secondary => None,
+        OwnedOutputKind::Secondary => {
+            let name = b"@outlinefile";
+            let value = vm.state.eqtb.named_numeric_register_value(name).ok_or_else(|| {
+                capture_refusal(
+                    BoundaryViolation::Identity,
+                    "secondary output write register @outlinefile is not bound",
+                )
+            })?;
+            ("@outlinefile".to_string(), value)
+        }
     };
-    let register_owners = vm.state.eqtb.count_register_owners(id as i32);
-    if register_owners.is_empty() {
+    if register_value != id as i32 {
         return Err(capture_refusal(
             BoundaryViolation::Host,
             format!(
-                "owned {} stream {id} has no named count-register owner in the live eqtb",
-                output_kind_name(kind)
+                "open stream {id} is not the {register_name} write-register value {register_value}"
             ),
         ));
     }
@@ -497,8 +493,8 @@ fn capture_one_output(
         sha256: sha256(&prefix),
         prefix,
         position,
+        register_name,
         register_value,
-        register_owners,
         input,
     })
 }
@@ -2521,20 +2517,22 @@ fn restore_two_output_state(
     }
     let aux = output_by_kind(outputs, OwnedOutputKind::MainAux)?;
     let register = loaded_aux_register(&restored);
-    if register != aux.register_value {
+    if register != Some(aux.register_value) {
         failures.push(BoundaryViolation::Host(format!(
             "restored \\@mainaux register {register:?} does not match captured value {:?}",
             aux.register_value
         )));
     }
     for output in outputs {
-        let owners = restored.eqtb.count_register_owners(output.id as i32);
-        if owners != output.register_owners {
+        let value = restored
+            .eqtb
+            .named_numeric_register_value(output.register_name.as_bytes());
+        if value != Some(output.id as i32) || output.register_value != output.id as i32 {
             failures.push(BoundaryViolation::Host(format!(
-                "owned {} stream {} register owners {owners:?} do not match captured {:?}",
+                "owned {} stream {} does not match restored write register {}={value:?}",
                 output_kind_name(output.kind),
                 output.id,
-                output.register_owners
+                output.register_name
             )));
         }
     }
@@ -2723,7 +2721,7 @@ pub(crate) fn capture_loaded_two_output(
         ));
     }
     for output in &outputs {
-        if output.kind == OwnedOutputKind::MainAux && output.register_value != Some(output.id as i32)
+        if output.register_value != output.id as i32
         {
             return Err(CheckpointError::InvalidCapsule(
                 "captured main auxiliary register binding is inconsistent".to_string(),
@@ -3024,7 +3022,10 @@ fn resume_loaded_two_output_body(
     validate_file_history(&file_history, source_path, &vm.host, &outputs)?;
     validate_dependencies(&dependencies, source_path)?;
     validate_environment(vm, &host, &out_dir)?;
-    if vm.host.translate_display != host.translate_display {
+    if vm.host.translate_display != host.translate_display
+        || host.xord != super::loaded_edit::identity_xord()
+        || vm.host.xord != super::loaded_edit::identity_xord()
+    {
         return Err(CheckpointError::EnvironmentMismatch {
             detail: "TCX character translation differs from capture".to_string(),
         });

@@ -9833,14 +9833,10 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
     assert_eq!(capsule.outputs[1].kind, loaded_two_output::OwnedOutputKind::Secondary);
     assert_eq!(capsule.outputs[1].id, 3);
     assert!(capsule.outputs[0].created_new && capsule.outputs[1].created_new);
-    assert!(capsule.outputs[0]
-        .register_owners
-        .iter()
-        .any(|name| name == b"@mainaux"));
-    assert!(capsule.outputs[1]
-        .register_owners
-        .iter()
-        .any(|name| name == b"@outlinefile"));
+    assert_eq!(capsule.outputs[0].register_name, "@mainaux");
+    assert_eq!(capsule.outputs[1].register_name, "@outlinefile");
+    assert_eq!(capsule.outputs[0].register_value, 1);
+    assert_eq!(capsule.outputs[1].register_value, 3);
     assert!(capsule.outputs[0].input.is_none() && capsule.outputs[1].input.is_none());
     assert_eq!(capsule.pdf.outlines.len(), 0, "first pass unexpectedly has outlines");
     assert!(capsule.pdf.objects.dest_names.is_empty(), "first pass has named destinations");
@@ -9944,14 +9940,10 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
         .expect("decode second-pass V11 capsule");
     assert_eq!(capsule.outputs.len(), 2);
     assert!(capsule.outputs[0].input.is_some() && capsule.outputs[1].input.is_some());
-    assert!(capsule.outputs[0]
-        .register_owners
-        .iter()
-        .any(|name| name == b"@mainaux"));
-    assert!(capsule.outputs[1]
-        .register_owners
-        .iter()
-        .any(|name| name == b"@outlinefile"));
+    assert_eq!(capsule.outputs[0].register_name, "@mainaux");
+    assert_eq!(capsule.outputs[1].register_name, "@outlinefile");
+    assert_eq!(capsule.outputs[0].register_value, 1);
+    assert_eq!(capsule.outputs[1].register_value, 3);
     assert_eq!(capsule.outputs[0].input.as_ref().unwrap().reads.len(), 1);
     assert_eq!(capsule.outputs[1].input.as_ref().unwrap().reads.len(), 2);
     assert_eq!(capsule.outputs[0].input.as_ref().unwrap().bytes, pass1_aux);
@@ -10213,7 +10205,7 @@ fn loaded_two_output_negatives_are_fail_closed() {
         &job_source,
         &format,
         &pass1_id,
-        "register owners",
+        "restored write register",
         &captured1_log,
         &captured1_aux,
         &captured1_out,
@@ -10313,15 +10305,15 @@ fn loaded_two_output_negatives_are_fail_closed() {
         "same stream id",
     );
     check(
-        "register-owners",
+        "register-name",
         &capsule2,
         &captured2_log,
         &captured2_aux,
         &captured2_out,
         Box::new(|capsule| {
-            capsule.outputs[1].register_owners.push(b"X".to_vec());
+            capsule.outputs[1].register_name = "@mainaux".to_string();
         }),
-        "register owners",
+        "restored write register",
     );
     check(
         "created-new-baseline",
@@ -10569,7 +10561,7 @@ fn loaded_two_output_negatives_are_fail_closed() {
         Box::new(|capsule| {
             capsule.outputs[1].id = 4;
         }),
-        "register owners",
+        "restored write register",
     );
     check(
         "secondary-id-with-baseline",
@@ -10583,7 +10575,7 @@ fn loaded_two_output_negatives_are_fail_closed() {
                 baseline.open_stream = 4;
             }
         }),
-        "register owners",
+        "restored write register",
     );
     check(
         "output-position",
@@ -10688,6 +10680,17 @@ fn loaded_two_output_negatives_are_fail_closed() {
             });
         }),
         "outside the unshipped page list",
+    );
+    check(
+        "host-xord",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.host.xord[65] ^= 1;
+        }),
+        "TCX character translation",
     );
     check(
         "source-date-epoch",
@@ -10831,6 +10834,30 @@ fn loaded_two_output_negatives_are_fail_closed() {
     );
     fs::write(&job_source, &original_source).unwrap();
     log.push_str("legal-neighbor-source: source bytes changed\n");
+
+    let tcx = crate::host::Host::find_file("natural.tcx", lrs_kpse::Format::Web2c)
+        .expect("installed natural.tcx")
+        .0;
+    let tcx_result = loaded_pdf_helper_env(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule2),
+        "LRS_CHECKPOINT_TCX",
+        tcx.to_str().expect("utf-8 tcx path"),
+    );
+    assert_eq!(tcx_result.status.code(), Some(40), "{}", stderr(&tcx_result));
+    assert!(
+        stderr(&tcx_result).contains("TCX character translation differs"),
+        "{}",
+        stderr(&tcx_result)
+    );
+    assert!(!job.join("article.pdf").exists());
+    assert_eq!(read(&job.join("article.log")), captured2_log);
+    assert_eq!(read(&job.join("article.aux")), captured2_aux);
+    assert_eq!(read(&job.join("article.out")), captured2_out);
+    eprintln!("TWO-OUTPUT-RESUME-TCX-REFUSAL-OK");
 
     fs::write(root.join("mutations.txt"), &log).unwrap();
     eprintln!("TWO-OUTPUT NEGATIVES OK\n{log}");
