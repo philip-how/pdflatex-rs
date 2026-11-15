@@ -42,10 +42,10 @@ use std::time::{Duration, Instant};
 
 use lrs_kpse::Kpse;
 
-use crate::Vm;
 use crate::cmd::BATCH_MODE;
 use crate::host::{Host, StartupError};
 use crate::shellescape::ShellEscapePolicy;
+use crate::Vm;
 
 /// Terminal bytes are not transactionally rollbackable.  Exact tests use
 /// `Capture`; an interactive caller may forward them live.
@@ -285,10 +285,14 @@ impl Session {
                     .into(),
             ));
         }
-        let mut vars: HashMap<String, String> = std::env::vars().collect();
+        // Capture OS bytes first: `vars()` panics on unrepresentable values,
+        // including a SOURCE_DATE_EPOCH that needs typed startup validation.
+        let raw_env: HashMap<_, _> = std::env::vars_os().collect();
         if let Some((_, value)) = overrides.iter().find(|(key, _)| key == "TZ") {
-            let current = std::env::var("TZ").ok();
-            if current.as_deref() != Some(value.as_str()) {
+            let current = raw_env
+                .get(std::ffi::OsStr::new("TZ"))
+                .and_then(|v| v.to_str());
+            if current != Some(value.as_str()) {
                 return Err(SessionError::Unsupported(
                     "TZ is process-global; a session cannot override it (use a fresh process)"
                         .into(),
@@ -298,19 +302,16 @@ impl Session {
         let mut overrides_map = HashMap::new();
         for (key, value) in overrides {
             overrides_map.insert(key.clone(), value.clone());
-            if value.is_empty() {
-                vars.remove(&key);
-            } else {
-                vars.insert(key, value);
-            }
         }
         let raw_source_epoch: Option<Vec<u8>> = match overrides_map.get("SOURCE_DATE_EPOCH") {
             Some(value) if value.is_empty() => None,
             Some(value) => Some(value.as_bytes().to_vec()),
-            None => std::env::var_os("SOURCE_DATE_EPOCH").map(|value| {
-                use std::os::unix::ffi::OsStrExt;
-                value.as_bytes().to_vec()
-            }),
+            None => raw_env
+                .get(std::ffi::OsStr::new("SOURCE_DATE_EPOCH"))
+                .map(|value| {
+                    use std::os::unix::ffi::OsStrExt;
+                    value.as_bytes().to_vec()
+                }),
         };
         let source_date_epoch = match raw_source_epoch {
             None => None,
@@ -328,11 +329,33 @@ impl Session {
         let force_source_date_raw = match overrides_map.get("FORCE_SOURCE_DATE") {
             Some(value) if value.is_empty() => None,
             Some(value) => Some(crate::host::c_string_bytes(value.as_bytes()).to_vec()),
-            None => std::env::var_os("FORCE_SOURCE_DATE").map(|value| {
-                use std::os::unix::ffi::OsStrExt;
-                crate::host::c_string_bytes(value.as_bytes()).to_vec()
-            }),
+            None => raw_env
+                .get(std::ffi::OsStr::new("FORCE_SOURCE_DATE"))
+                .map(|value| {
+                    use std::os::unix::ffi::OsStrExt;
+                    crate::host::c_string_bytes(value.as_bytes()).to_vec()
+                }),
         };
+        let mut vars = HashMap::new();
+        for (key, value) in raw_env {
+            let key = key.into_string().map_err(|_| {
+                SessionError::Unsupported("environment variable name is not UTF-8".into())
+            })?;
+            // An explicit override (including removal) supersedes the OS
+            // value; it must not be rejected because that old value is bytes.
+            if overrides_map.contains_key(&key) {
+                continue;
+            }
+            let value = value.into_string().map_err(|_| {
+                SessionError::Unsupported(format!("environment variable {key} is not UTF-8"))
+            })?;
+            vars.insert(key, value);
+        }
+        for (key, value) in overrides_map {
+            if !value.is_empty() {
+                vars.insert(key, value);
+            }
+        }
         let selfdir = Self::selfdir(&vars);
         let env_pairs = vars.iter().map(|(key, value)| (key.clone(), value.clone()));
         let resolver = Kpse::with_env_at(&profile.progname, &selfdir, env_pairs, &cwd)

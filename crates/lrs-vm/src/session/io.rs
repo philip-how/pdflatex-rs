@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 
 use lrs_kpse::{Format, Kpse, SearchOrigin};
 
@@ -243,6 +243,9 @@ pub(crate) struct FileEntry {
     pub(crate) mtime: i64,
     /// Content revision for released-PDF identity.
     pub(crate) generation: u64,
+    /// Bound once for outputs, not on every read/lookup. An absent final
+    /// target still needs an unchanged parent directory at publication.
+    publication_parent: Option<(u64, u64)>,
 }
 
 /// Native `Host::open_out` uses a `BufWriter` with an 8 KiB buffer.  Reads
@@ -454,6 +457,7 @@ impl FileLayer {
                 dirty: false,
                 mtime,
                 generation: 0,
+                publication_parent: None,
             },
         );
     }
@@ -541,6 +545,11 @@ impl FileLayer {
         name: &[u8],
         format: Format,
     ) -> Option<(PathBuf, String)> {
+        // Native UTF-8 lookup applies the configured search path before the
+        // byte-only local suffix fallback. Keep that precedence in sessions.
+        if let Ok(text) = std::str::from_utf8(name) {
+            return self.find_file(text, format);
+        }
         use std::os::unix::ffi::OsStrExt;
         let exact = self.absolute(Path::new(std::ffi::OsStr::from_bytes(name)));
         let exact_target = self.resolve(&exact);
@@ -598,9 +607,6 @@ impl FileLayer {
                     crate::host::local_display(&variant_path.to_string_lossy()),
                 ));
             }
-        }
-        if let Ok(text) = std::str::from_utf8(name) {
-            return self.find_file(text, format);
         }
         self.journal.record(JournalEvent::Lookup {
             format,
@@ -783,8 +789,35 @@ impl FileLayer {
         }
     }
 
+    fn aliases_source(&self, target: &Target) -> bool {
+        self.overlay.values().any(|entry| {
+            if entry.origin != EntryOrigin::Source {
+                return false;
+            }
+            let same = |source: &Target| {
+                source.id == target.id
+                    || target
+                        .inode
+                        .is_some_and(|inode| source.inode == Some(inode))
+            };
+            same(&entry.target) || same(&self.resolve(&entry.target.entry_path))
+        })
+    }
+
     fn preflight_output(&self, target: &Target, stream: u8) -> std::io::Result<()> {
-        let existing = std::fs::metadata(&target.path).ok();
+        // A source overlay is read-only even when the output uses its exact
+        // name, a symlink spelling, or another hardlink to the same inode.
+        if self.aliases_source(target) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output target aliases the read-only source overlay",
+            ));
+        }
+        let existing = match std::fs::metadata(&target.path) {
+            Ok(metadata) => Some(metadata),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error),
+        };
         if let Some(meta) = &existing {
             if meta.is_dir() {
                 return Err(std::io::Error::new(
@@ -890,6 +923,7 @@ impl FileLayer {
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                publication_parent: directory_identity(parent_of(&id)),
             },
         );
         self.handles.insert(
@@ -934,6 +968,7 @@ impl FileLayer {
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                publication_parent: directory_identity(parent_of(&id)),
             },
         );
         self.log = Some(id);
@@ -1099,6 +1134,7 @@ impl FileLayer {
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                publication_parent: directory_identity(parent_of(&id)),
             },
         );
         self.pdf = Some(id);
@@ -1109,6 +1145,27 @@ impl FileLayer {
         for (role, id) in roles {
             let entry = self.overlay.get(id).expect("dirty entry");
             let current = self.resolve(&entry.target.entry_path);
+            if self.aliases_source(&current) {
+                return Err(CommitError::Preflight {
+                    role: *role,
+                    path: entry.target.entry_path.clone(),
+                    reason: "publication target aliases the read-only source overlay".into(),
+                });
+            }
+            if current.id != entry.target.id {
+                return Err(CommitError::Preflight {
+                    role: *role,
+                    path: entry.target.entry_path.clone(),
+                    reason: "resolved target changed (symlink chain or parent retargeted) during the attempt".into(),
+                });
+            }
+            if directory_identity(parent_of(&current.path)) != entry.publication_parent {
+                return Err(CommitError::Preflight {
+                    role: *role,
+                    path: entry.target.entry_path.clone(),
+                    reason: "publication parent directory changed during the attempt".into(),
+                });
+            }
             if current.symlink != entry.target.symlink {
                 return Err(CommitError::Preflight {
                     role: *role,
@@ -1348,9 +1405,24 @@ impl FileLayer {
 /// final component for a missing path.  The result is a stable attempt-local
 /// identity; it is not promised to survive external directory renames.
 fn canonical_or_parent(path: &Path) -> PathBuf {
-    if let Ok(canonical) = std::fs::canonicalize(path) {
-        return canonical;
+    let mut followed = path.to_path_buf();
+    // canonicalize follows complete chains only when the final target exists.
+    // Follow final dangling links too, so their absent target has an identity.
+    // Cycles remain bounded and are rejected by output metadata preflight.
+    for _ in 0..40 {
+        if let Ok(canonical) = std::fs::canonicalize(&followed) {
+            return canonical;
+        }
+        let Ok(link) = std::fs::read_link(&followed) else {
+            break;
+        };
+        followed = if link.is_absolute() {
+            link
+        } else {
+            parent_of(&followed).join(link)
+        };
     }
+    let path = followed.as_path();
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty());
@@ -1377,6 +1449,14 @@ fn parent_of(path: &Path) -> &Path {
     path.parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."))
+}
+
+fn directory_identity(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path)
+        .ok()
+        .filter(|meta| meta.is_dir())
+        .map(|meta| (meta.dev(), meta.ino()))
 }
 
 fn require_searchable(path: &Path) -> std::io::Result<()> {

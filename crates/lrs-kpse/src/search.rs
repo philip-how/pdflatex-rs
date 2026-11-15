@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{Format, Kpse, display_candidate};
+use crate::{display_candidate, Format, Kpse};
 
 #[derive(Clone, Debug)]
 pub(crate) struct DiskEntry {
@@ -498,15 +498,25 @@ mod tests {
     }
 }
 
-fn overlay_casefold(
+pub(crate) fn overlay_casefold(
     overlay: Option<&dyn Fn(&Path) -> bool>,
     overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     candidate: &Path,
 ) -> Option<PathBuf> {
+    let paths = overlay_paths?();
+    if paths.is_empty() {
+        return None;
+    }
     let parent = candidate.parent()?;
+    let parent_identity = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
     let wanted = candidate.file_name()?.to_string_lossy().to_lowercase();
-    for path in overlay_paths?() {
-        if path.parent() != Some(parent) {
+    for path in paths {
+        let Some(overlay_parent) = path.parent() else {
+            continue;
+        };
+        if overlay_parent != parent
+            && std::fs::canonicalize(overlay_parent).ok().as_deref() != Some(&parent_identity)
+        {
             continue;
         }
         if path
@@ -514,7 +524,7 @@ fn overlay_casefold(
             .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
             && (path.is_file() || overlay.is_some_and(|probe| probe(&path)))
         {
-            return Some(path);
+            return Some(candidate.with_file_name(path.file_name()?));
         }
     }
     None

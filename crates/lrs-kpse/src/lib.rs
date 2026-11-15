@@ -211,7 +211,10 @@ impl Kpse {
             if self.casefold {
                 for variant in &variants {
                     let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
-                    if let Some(found) = self.casefold_path(&path) {
+                    if let Some(found) = self
+                        .casefold_path(&path)
+                        .or_else(|| search::overlay_casefold(overlay, overlay_paths, &path))
+                    {
                         let display = if Path::new(variant).is_absolute() {
                             found
                         } else {
