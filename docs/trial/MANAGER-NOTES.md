@@ -301,8 +301,29 @@ before+after ALLunchanged. No source/history/rawproof/binary/format deletions.
 Record /var/tmp/latex-rs-cache-maintenance-2026-11-15-second.json.
 Free1.4->2.6GiB; currentcanonicaltargetuntouched. Nextbuild muststop<1.3GiB,
 not repeatstoplineviolation. Current585/0/66/source6c293add/schema33 same.
-Noactiveengineer/reviewer yet. Guardverified10:11ZSundayenabled/boundfuture
-Monday2026-11-16T00:55Z. NextlaunchoneboundedDeepSeekflushexperiment.
+## Active bounded clone-free flush experiment
+
+node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3Af4a1350f-18fa-4950-b2b0-11842f477042
+DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase1e3827f5.
+Budget65–95min/cap110; nochildren/reviews/Fable/PR/main-trial-siblingpush.
+SourceONLYflush_node_list clone->next+childsnapshot with exactrecursion/span/
+freeorder/invalidnode/aliasbehavior, copy_node_list untouched. Predeclareproof;
+actualflushVISITS andvariant/freewalkdigest parity, actualslotclonesZERO;
+focusedallvariant/freeorder/oracletrace checks, thenprimaryn7all8rows. KEEPonly
+long<=.990+control/realmedians<=1.015/RSS<=1.10/exactPDFauxgates; ONEreplicaONLY
+ifqualifies, samelongthreshold. Missmeansrevert/noretries/rescue orGPTreview.
+OnefinalfullnativeONLYifkept, accountvs585, trace+formatreload+affectedcontrols.
+ACTUALlibtestexe must--list expectedtests NONZERO beforefreezing; priorfakehelper
+historicalonly. Fullstrict55long/10+27real/hello/gx/11aux/fonts/CMap/status/twopassgx.
+Baseline013df976/format a527retained; targetprototypea582NOTordinarybaseline.
+Storage2.6GiB/canonicalinactive reuseonly/netretained<=350MiB/HARDstop<1.3GiB,
+headroomcheckBEFOREdebug/fullbuild; no oldcleanup, preserveproof/helpers/formats.
+Ownsource/test+docseparate/docs/trial/performance-flush-node-clone-2026-11-15/,
+completeinstrumentation/repro/raw/selfreview/manifestfresharchive/remotesame/clean;
+manager+PLANuntouched. Guardverified10:11ZSundayenabled/boundfuture
+Monday2026-11-16T00:55Z hardstop. Completionwakes; ENDturn/no polls.
+NextconsumeactualKEEP/revert; ONEindependentSolHIGHonlyifkept. NoactiveGPTreview.
+Currentroot585/0/66/schema33/corpus106+acceptedlimitations/font6unchanged.
 
 ## Retained artifacts and storage
 
