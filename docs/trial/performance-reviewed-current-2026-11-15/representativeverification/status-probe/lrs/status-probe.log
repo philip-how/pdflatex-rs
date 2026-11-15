@@ -1,0 +1,18 @@
+This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+entering extended mode
+ %&-line parsing enabled.
+**status-probe.tex
+(./status-probe.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+STATUS-END=macro:->\spacefactor \@m {}@end STATUS-MIDDLE=\middle STATUS-FONTATTR=\pdffontattr STATUS-NOBUILTIN=\pdfnobuiltintounicode STATUS-LSFONT=\letterspacefont STATUS-TAGCODE=\tagcode STATUS-LS-NAME=cmr10+73ls STATUS-LS-TAG-BASE=1 STATUS-LS-TAG-LS=1 STATUS-ATTR-DONE STATUS-BOX-DONE ) 
+Here is how much of TeX's memory you used:
+ 1 string out of 1000
+ 1 string characters out of 100000
+ 1000 words of memory out of 10000
+ 1 multiletter control sequence out of 10007
+ 0 words of font info for 1 font, out of 1000 for 256
+ 0 hyphenation exceptions out of 1000
+ 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s
+
+No pages of output.

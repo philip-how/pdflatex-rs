@@ -1,0 +1,5 @@
+long: valid=True counts={'new_calls': 45175, 'new_tokens': 603112, 'new_bytes': 2412448, 'from_slice_calls': 97956, 'from_slice_tokens': 1125179, 'new_max_len': 1784}
+macro-csname: valid=True counts={'new_calls': 19456, 'new_tokens': 375198, 'new_bytes': 1500792, 'from_slice_calls': 378, 'from_slice_tokens': 3006, 'new_max_len': 1784}
+macro-ifx: valid=True counts={'new_calls': 19458, 'new_tokens': 375213, 'new_bytes': 1500852, 'from_slice_calls': 378, 'from_slice_tokens': 3006, 'new_max_len': 1784}
+arxiv-2611.14493: valid=True counts={'new_calls': 687936, 'new_tokens': 12854811, 'new_bytes': 51419244, 'from_slice_calls': 1660689, 'from_slice_tokens': 15675050, 'new_max_len': 20915}
+arxiv-2401.02010: valid=True counts={'new_calls': 249823, 'new_tokens': 3336386, 'new_bytes': 13345544, 'from_slice_calls': 578811, 'from_slice_tokens': 5521186, 'new_max_len': 2190}

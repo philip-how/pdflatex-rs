@@ -1,0 +1,431 @@
+{
+  "profile_binary": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrs-vm-profile",
+  "profile_sha256": "d9b146c58de71d6e5e9bf38ddbbdee67aa07358069f0af1edf7f7c6247a769a3",
+  "profile_bytes": 23361840,
+  "sampler": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrsprof.so",
+  "sampler_sha256": "815b3d460d9ac12d25c03bd418ed1bfb878fc201a4ca54e55563ee77379e1759",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "runs": {
+    "startup": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 41,
+        "stack_lines": 43,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 43,
+        "stack_lines": 45,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 3,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r03",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 4,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r04",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 5,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r05",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 6,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r06",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 7,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r07",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 8,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r08",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 43,
+        "stack_lines": 45,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 9,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/startup/r09",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 42,
+        "stack_lines": 44,
+        "pdf_sha256": null,
+        "valid": true
+      }
+    ],
+    "long": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 171,
+        "stack_lines": 175,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 199,
+        "stack_lines": 203,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 203,
+        "stack_lines": 208,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      },
+      {
+        "run": 3,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r03",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 203,
+        "stack_lines": 207,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      },
+      {
+        "run": 4,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r04",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 203,
+        "stack_lines": 207,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      },
+      {
+        "run": 5,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/long/r05",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 55,
+        "stack_samples": 202,
+        "stack_lines": 206,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "valid": true
+      }
+    ],
+    "macro-csname": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-csname/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 522,
+        "stack_lines": 530,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-csname/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 489,
+        "stack_lines": 496,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-csname/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 444,
+        "stack_lines": 451,
+        "pdf_sha256": null,
+        "valid": true
+      }
+    ],
+    "macro-ifx": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-ifx/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 462,
+        "stack_lines": 469,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-ifx/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 458,
+        "stack_lines": 464,
+        "pdf_sha256": null,
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/macro-ifx/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": null,
+        "stack_samples": 455,
+        "stack_lines": 461,
+        "pdf_sha256": null,
+        "valid": true
+      }
+    ],
+    "arxiv-2611.14493": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2611.14493/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 10,
+        "stack_samples": 938,
+        "stack_lines": 950,
+        "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2611.14493/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 10,
+        "stack_samples": 962,
+        "stack_lines": 975,
+        "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2611.14493/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 10,
+        "stack_samples": 938,
+        "stack_lines": 951,
+        "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "valid": true
+      }
+    ],
+    "arxiv-2401.02010": [
+      {
+        "run": 0,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2401.02010/r00",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 27,
+        "stack_samples": 357,
+        "stack_lines": 363,
+        "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "valid": true
+      },
+      {
+        "run": 1,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2401.02010/r01",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 27,
+        "stack_samples": 354,
+        "stack_lines": 360,
+        "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "valid": true
+      },
+      {
+        "run": 2,
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/profile/runs/arxiv-2401.02010/r02",
+        "exit": 0,
+        "log_errors": [],
+        "pages": 27,
+        "stack_samples": 354,
+        "stack_lines": 360,
+        "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "valid": true
+      }
+    ]
+  },
+  "inputs": {
+    "startup": {
+      "files": {
+        "startup.tex": {
+          "bytes": 24,
+          "sha256": "211e16750395cd479d813a74e0c869f7f685371ee5f51e61d2cbcb563a871d90"
+        }
+      },
+      "tree_sha256": "7a31164bfca02316b1b2473be74db6a4785a78955892e0540d106ab886b899ba"
+    },
+    "long": {
+      "files": {
+        "long.tex": {
+          "bytes": 158486,
+          "sha256": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+        }
+      },
+      "tree_sha256": "824132e021f8e46ca44a46a66013abca89b3dbd431b2a7b0dc54bb0838a520af"
+    },
+    "macro-csname": {
+      "files": {
+        "macro-csname.tex": {
+          "bytes": 187,
+          "sha256": "b51820d1222846e43bee5cd0f9bcba889042a8aa56e6fb65e75a1fc325d214e2"
+        }
+      },
+      "tree_sha256": "8bf3aa2f15b51691b4189d78a94aea26004e1ab0e5d6168a894d7d175ccebf2b"
+    },
+    "macro-ifx": {
+      "files": {
+        "macro-ifx.tex": {
+          "bytes": 220,
+          "sha256": "189e9a953aa024230808bc514757d5bd804fcde89d34640efd1c8cc9577e7725"
+        }
+      },
+      "tree_sha256": "08277cf209d6cce00a2a6638747e803511188960acb972a00bb248d88b5de443"
+    },
+    "arxiv-2611.14493": {
+      "files": {
+        "00README.json": {
+          "bytes": 472,
+          "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+        },
+        "ACM-Reference-Format.bst": {
+          "bytes": 93560,
+          "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+        },
+        "acmart.cls": {
+          "bytes": 122400,
+          "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+        },
+        "main.bbl": {
+          "bytes": 6381,
+          "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+        },
+        "main.tex": {
+          "bytes": 53803,
+          "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+        },
+        "plot6_tool_count_vs_variance.png": {
+          "bytes": 80171,
+          "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+        },
+        "plot7_category_vs_variance.png": {
+          "bytes": 78065,
+          "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+        },
+        "plot_stability_heatmap.png": {
+          "bytes": 83214,
+          "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+        },
+        "references.bib": {
+          "bytes": 2986,
+          "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+        },
+        "main.aux": {
+          "bytes": 14617,
+          "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+        },
+        "main.out": {
+          "bytes": 9267,
+          "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+        }
+      },
+      "tree_sha256": "542133b7c0a56c9262212558c6436dd609eb325fe344a2865c769bcda5de9deb"
+    },
+    "arxiv-2401.02010": {
+      "files": {
+        "main.tex": {
+          "bytes": 101568,
+          "sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375"
+        },
+        "main.aux": {
+          "bytes": 9160,
+          "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+        }
+      },
+      "tree_sha256": "af3ea88a922f685f857c8b3163db47c2f254982e8a53f4c5091c78d203bc5dd0"
+    }
+  }
+}

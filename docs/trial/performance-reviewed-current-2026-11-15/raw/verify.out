@@ -1,0 +1,11 @@
+verified startup: warmups=4 samples=14 pdf_gate=n/a pass=True
+verified macro-csname: warmups=4 samples=14 pdf_gate=n/a pass=True
+verified macro-ifx: warmups=4 samples=14 pdf_gate=n/a pass=True
+verified hello: warmups=4 samples=14 pdf_gate=0 pass=True
+verified long: warmups=4 samples=14 pdf_gate=0 pass=True
+verified gx: warmups=4 samples=14 pdf_gate=0 pass=True
+verified arxiv-2611.14493: warmups=4 samples=14 pdf_gate=0 pass=True
+verified arxiv-2401.02010: warmups=4 samples=14 pdf_gate=0 pass=True
+gx two-pass: {'.aux': True, '.bbl': True, '.bcf': True, '.idx': True, '.ind': True, '.lof': True, '.lot': True, '.nav': True, '.out': True, '.snm': True, '.toc': True} pdf_gate= 0
+status probe: True True True 11
+ALL_PASS

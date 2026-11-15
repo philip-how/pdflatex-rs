@@ -1,0 +1,23 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.10.28)  1 JAN 2000 00:00
+entering extended mode
+ %&-line parsing enabled.
+**status-probe.tex
+(./status-probe.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+STATUS-END=macro:->\spacefactor \@m {}@end STATUS-MIDDLE=\middle STATUS-FONTATTR=\pdffontattr STATUS-NOBUILTIN=\pdfnobuiltintounicode STATUS-LSFONT=\letterspacefont STATUS-TAGCODE=\tagcode STATUS-LS-NAME=cmr10+73ls STATUS-LS-TAG-BASE=1 STATUS-LS-TAG-LS=1 STATUS-ATTR-DONE STATUS-BOX-DONE ) 
+Here is how much of TeX's memory you used:
+ 19 strings out of 468997
+ 410 string characters out of 5455930
+ 438367 words of memory out of 5000000
+ 29248 multiletter control sequences out of 15000+600000
+ 628789 words of font info for 41 fonts, out of 8000000 for 9000
+ 36 hyphenation exceptions out of 8191
+ 12i,0n,13p,117b,11s stack positions out of 10000i,1000n,20000p,200000b,200000s
+
+No pages of output.
+PDF statistics:
+ 0 PDF objects out of 1000 (max. 8388607)
+ 0 named destinations out of 1000 (max. 500000)
+ 1 words of extra memory for PDF output out of 10000 (max. 10000000)
+

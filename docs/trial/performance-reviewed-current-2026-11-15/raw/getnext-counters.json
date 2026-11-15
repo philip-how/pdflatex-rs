@@ -1,0 +1,150 @@
+{
+  "binary": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrs-vm-getnext-counter",
+  "sha256": "d941ba5cfd7d82dd77423e609279ee513a826bcaba37b878fc981d2a4ae35f7b",
+  "runs": {
+    "startup": {
+      "case": "startup",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "calls": 5169,
+        "token_list_iterations": 6210,
+        "tl_char": 3443,
+        "tl_cs": 1707,
+        "tl_param": 445,
+        "tl_other": 0,
+        "tl_backed_up": 273,
+        "tl_end": 615,
+        "tl_dont_expand": 0,
+        "alignment_template": 0,
+        "file_path_iterations": 19,
+        "restart_iterations": 6229,
+        "unused12": 0,
+        "tl_cs_outer": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "long": {
+      "case": "long",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 55,
+      "counts": {
+        "calls": 2479055,
+        "token_list_iterations": 2607520,
+        "tl_char": 1785226,
+        "tl_cs": 524606,
+        "tl_param": 105715,
+        "tl_other": 0,
+        "tl_backed_up": 109307,
+        "tl_end": 191973,
+        "tl_dont_expand": 1072,
+        "alignment_template": 0,
+        "file_path_iterations": 169227,
+        "restart_iterations": 2776747,
+        "unused12": 0,
+        "tl_cs_outer": 1072
+      },
+      "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+      "valid": true
+    },
+    "macro-csname": {
+      "case": "macro-csname",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "calls": 36005239,
+        "token_list_iterations": 38006214,
+        "tl_char": 25003445,
+        "tl_cs": 11001706,
+        "tl_param": 445,
+        "tl_other": 0,
+        "tl_backed_up": 5000276,
+        "tl_end": 2000618,
+        "tl_dont_expand": 0,
+        "alignment_template": 0,
+        "file_path_iterations": 88,
+        "restart_iterations": 38006302,
+        "unused12": 0,
+        "tl_cs_outer": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "macro-ifx": {
+      "case": "macro-ifx",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "calls": 46005256,
+        "token_list_iterations": 47006214,
+        "tl_char": 32003445,
+        "tl_cs": 14001706,
+        "tl_param": 445,
+        "tl_other": 0,
+        "tl_backed_up": 3000276,
+        "tl_end": 1000618,
+        "tl_dont_expand": 0,
+        "alignment_template": 0,
+        "file_path_iterations": 105,
+        "restart_iterations": 47006319,
+        "unused12": 0,
+        "tl_cs_outer": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "arxiv-2611.14493": {
+      "case": "arxiv-2611.14493",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 10,
+      "counts": {
+        "calls": 43899558,
+        "token_list_iterations": 48954601,
+        "tl_char": 29902300,
+        "tl_cs": 13088023,
+        "tl_param": 2169479,
+        "tl_other": 0,
+        "tl_backed_up": 2069670,
+        "tl_end": 3794799,
+        "tl_dont_expand": 35353,
+        "alignment_template": 607,
+        "file_path_iterations": 909987,
+        "restart_iterations": 49864588,
+        "unused12": 0,
+        "tl_cs_outer": 35960
+      },
+      "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+      "valid": true
+    },
+    "arxiv-2401.02010": {
+      "case": "arxiv-2401.02010",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 27,
+      "counts": {
+        "calls": 13838167,
+        "token_list_iterations": 15559761,
+        "tl_char": 9531753,
+        "tl_cs": 4029281,
+        "tl_param": 685920,
+        "tl_other": 0,
+        "tl_backed_up": 715827,
+        "tl_end": 1312807,
+        "tl_dont_expand": 13494,
+        "alignment_template": 690,
+        "file_path_iterations": 277887,
+        "restart_iterations": 15837648,
+        "unused12": 0,
+        "tl_cs_outer": 14575
+      },
+      "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+      "valid": true
+    }
+  }
+}
