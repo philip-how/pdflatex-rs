@@ -1,0 +1,2 @@
+CSNAMECOUNT calls=35452 iterations=688429 collected_tokens=652977 byte_none=0 len0=312 len1=1 multi=35139 multi_bytes=652976 max_len=162 chars_pushes=652977 chars_growth=120651 chars_cap_added=3797696 chars_request=7033152 name_allocs=35139 name_request=652976 lookup_existing=32909 lookup_new=2230 result_defined=32124 result_undefined=3328 missing_endcsname=0 macro_calls_while=62288 routine_alloc_calls=363544 routine_alloc_bytes=18046849
+ALLOCGLOBAL alloc_calls=2872121 alloc_bytes=265887640 realloc_calls=412584 dealloc_calls=2175136

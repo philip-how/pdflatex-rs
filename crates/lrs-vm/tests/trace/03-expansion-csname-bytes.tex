@@ -1,0 +1,44 @@
+\input prelude
+% Empty and single-byte names take the direct NULL_CS / SINGLE_BASE paths.
+\expandafter\def\csname\endcsname{EMPTY}
+\message{EMPTY:<\csname\endcsname>}
+\expandafter\def\csname a\endcsname{A}
+\message{SINGLE:<\csname a\endcsname>}
+% Spaces, a high byte (letter catcode) and new vs already-defined names.
+\catcode128=11
+\expandafter\def\csname a b\endcsname{SPACE}
+\expandafter\def\csname ^^80high\endcsname{HIGH}
+\message{SPACE:<\csname a b\endcsname> HIGH:<\csname ^^80high\endcsname>}
+\expandafter\def\csname long-name-0123456789-abcdef\endcsname{LONG}
+\message{LONG:<\csname long-name-0123456789-abcdef\endcsname>}
+\message{LONG-AGAIN:<\csname long-name-0123456789-abcdef\endcsname>}
+% An unprotected macro expands to bytes while the name is scanned.
+\def\part{mid}
+\expandafter\def\csname pre\part post\endcsname{NESTED}
+\message{EXPANDED:<\csname pre\part post\endcsname>}
+% A nested \csname inside an \edef returns a control-sequence token, so the
+% outer scan reports missing \endcsname; the helper eats the leftover token.
+\def\go#1\endcsname{}
+\def\inner{\csname innerpart\endcsname}
+\expandafter\go\csname outer\inner\endcsname
+\message{AFTER-NESTED}
+% A protected macro still expands inside a csname scanned from an \edef.
+\protected\def\prot{P}
+\edef\protname{\csname q\prot\endcsname}
+\show\protname
+% \noexpand suppresses expansion but its operand still contributes bytes.
+\expandafter\def\csname nonchar\noexpand a\endcsname{NOEXPAND}
+\message{NOEXPAND:<\csname nonchar\noexpand a\endcsname>}
+% An active character expands to letters in a name.
+\def~{tie}
+\expandafter\def\csname a~b\endcsname{ACTIVE}
+\message{ACTIVE:<\csname a~b\endcsname>}
+% An undefined active character is reported during expansion and its bytes
+% vanish, leaving the surrounding letters in the name.
+\catcode`\@=13
+\edef\activename{\csname x@y\endcsname}
+\show\activename
+% Malformed: the scan stops at \relax, then recovery continues.
+\expandafter\go\csname bad\relax\endcsname
+\message{AFTER-MISSING}
+\end

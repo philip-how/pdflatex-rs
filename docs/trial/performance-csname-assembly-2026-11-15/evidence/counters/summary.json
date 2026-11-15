@@ -1,0 +1,70 @@
+{
+  "cases": {
+    "macro-csname": {
+      "input": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/input-macro-csname",
+      "source": "macro-csname.tex",
+      "variants": {
+        "base": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/base/macro-csname.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=1000013 iterations=8000288 collected_tokens=7000275 byte_none=0 len0=0 len1=0 multi=1000013 multi_bytes=7000275 max_len=28 chars_pushes=7000275 chars_growth=2000046 chars_cap_added=32001312 chars_request=48002416 name_allocs=1000013 name_request=7000275 lookup_existing=1000003 lookup_new=10 result_defined=1000000 result_undefined=13 missing_endcsname=0 macro_calls_while=0 routine_alloc_calls=3000081 routine_alloc_bytes=56447754",
+            "ALLOCGLOBAL alloc_calls=4429085 alloc_bytes=124766556 realloc_calls=1034545 dealloc_calls=3196344"
+          ]
+        },
+        "candidate": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/candidate/macro-csname.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=1000013 iterations=8000288 collected_tokens=7000275 byte_none=0 len0=0 len1=0 multi=1000013 multi_bytes=7000275 max_len=28 chars_pushes=7000275 chars_growth=1000033 chars_cap_added=8000328 chars_request=8000552 name_allocs=0 name_request=0 lookup_existing=1000003 lookup_new=10 result_defined=1000000 result_undefined=13 missing_endcsname=0 macro_calls_while=0 routine_alloc_calls=1000055 routine_alloc_bytes=9445615",
+            "ALLOCGLOBAL alloc_calls=2429059 alloc_bytes=77764422 realloc_calls=34532 dealloc_calls=2196331"
+          ]
+        }
+      }
+    },
+    "arxiv-2611.14493": {
+      "input": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/input-arxiv-2611.14493",
+      "source": "main.tex",
+      "variants": {
+        "base": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/base/arxiv-2611.14493.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=97514 iterations=1666070 collected_tokens=1568556 byte_none=0 len0=795 len1=1 multi=96718 multi_bytes=1568555 max_len=162 chars_pushes=1568556 chars_growth=313959 chars_cap_added=8720320 chars_request=15893136 name_allocs=96718 name_request=1568555 lookup_existing=87184 lookup_new=9534 result_defined=84012 result_undefined=13502 missing_endcsname=0 macro_calls_while=129687 routine_alloc_calls=927782 routine_alloc_bytes=38374537",
+            "ALLOCGLOBAL alloc_calls=6453292 alloc_bytes=609866797 realloc_calls=1111580 dealloc_calls=4973369"
+          ]
+        },
+        "candidate": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/candidate/arxiv-2611.14493.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=97514 iterations=1666070 collected_tokens=1568556 byte_none=0 len0=795 len1=1 multi=96718 multi_bytes=1568555 max_len=162 chars_pushes=1568556 chars_growth=218884 chars_cap_added=2186656 chars_request=3599560 name_allocs=0 name_request=0 lookup_existing=87184 lookup_new=9534 result_defined=84012 result_undefined=13502 missing_endcsname=0 macro_calls_while=129687 routine_alloc_calls=697723 routine_alloc_bytes=21796697",
+            "ALLOCGLOBAL alloc_calls=6261707 alloc_bytes=596006337 realloc_calls=1016507 dealloc_calls=4876856"
+          ]
+        }
+      }
+    },
+    "arxiv-2401.02010": {
+      "input": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/input-arxiv-2401.02010",
+      "source": "main.tex",
+      "variants": {
+        "base": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/base/arxiv-2401.02010.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=35452 iterations=688429 collected_tokens=652977 byte_none=0 len0=312 len1=1 multi=35139 multi_bytes=652976 max_len=162 chars_pushes=652977 chars_growth=120651 chars_cap_added=3797696 chars_request=7033152 name_allocs=35139 name_request=652976 lookup_existing=32909 lookup_new=2230 result_defined=32124 result_undefined=3328 missing_endcsname=0 macro_calls_while=62288 routine_alloc_calls=363544 routine_alloc_bytes=18046849",
+            "ALLOCGLOBAL alloc_calls=2872119 alloc_bytes=265887465 realloc_calls=412584 dealloc_calls=2175136"
+          ]
+        },
+        "candidate": {
+          "exit": 0,
+          "stderr": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/counters/candidate/arxiv-2401.02010.stderr",
+          "markers": [
+            "CSNAMECOUNT calls=35452 iterations=688429 collected_tokens=652977 byte_none=0 len0=312 len1=1 multi=35139 multi_bytes=652976 max_len=162 chars_pushes=652977 chars_growth=85859 chars_cap_added=950816 chars_request=1620512 name_allocs=0 name_request=0 lookup_existing=32909 lookup_new=2230 result_defined=32124 result_undefined=3328 missing_endcsname=0 macro_calls_while=62288 routine_alloc_calls=286316 routine_alloc_bytes=10928768",
+            "ALLOCGLOBAL alloc_calls=2802239 alloc_bytes=259822264 realloc_calls=377794 dealloc_calls=2140045"
+          ]
+        }
+      }
+    }
+  }
+}
