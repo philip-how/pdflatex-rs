@@ -125,26 +125,40 @@ limits, choose persistent-session/transactionalHost slice; noGPTreview fordocs.
 THREEadditionalArena reserves remainUNUSED; no reasonyetforstrongerreadvice.
 Currentroot587/0/66/schema33, V12parked, noactiveGPTreview/corpuswaivers.
 
-## Parallel read-only Host/I/O ownership design active
+## Parallel Host/I/O design complete; measurement still active
 
-Useraskedaboutserialagentsandendorsedreasonedparallelism. Runindependentuseful
-read-onlydesign alongsidecurrentmeasurement, notconcurrentbuilds/benchmarks.
-node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3Aade7dd02-1474-4497-99da-2f7d883f481d
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbasedd18284e;
-budget40–65/cap80, nochildren/Arena/review/PR/main-trialpush. STRICTNObuild/test/
-benchmark/profile/heavyprobe/diskwidehash; parallelmeasurement1fc0ownsserial
-canonicaltarget+timing. Source/ownershipmaponly forpersistentSession vsAttempt,
-allHost+directFSobservations, consumedlines/rawutilities/negativelookups,
-read-after-write/truncation/outputaliases/log/PDF/aux/out, transactionpublish/
-discard, reset/threadlocal/clock/font/import/PDFowners. ConcreteRustinterfaces+
-FIRSTrepeatedcleaninprocesscompile+virtualIOslice acceptanceplan; no newcapsule,
-no fork/Clone/COWchoice beforemeasurements. Codeunchanged; sourcebackedmap+
-validationplan under docs/trial/session-host-io-design-2026-11-15/ only, <=10MiB,
-smallmanifestarchive/remoteSHA+clean/source+manager+PLANtails empty. NoGPTreview.
-Guardverified13:57:30ZSundayenabled/boundfutureMonday00:55Zhardstop.
-Completionwakes; ENDturn/no polls. Nextintegratedesignwithmeasurementwhenboth
-ready; eithercompletioncanbeconsumedwithoutpollingother. TwoDeepSeek tasks,
-zeroGPTreview, THREEArena reservesUNUSED. Current587/schema33/V12parked.
+DeepSeekade7dd02 COMPLETE docs-only012cb5418943cdb5d3a20bc85b36ba4180295a83,
+origin/t3/session-host-io-design; rootremote/source+manager+PLANtails checked,
+3-entrymanifestfresharchiveverified; mergedba3d1957. No code/build/test/timing.
+Bundle docs/trial/session-host-io-design-2026-11-15/{REPORT.md,SOURCE-MAP.md,
+FIRST-SLICE.md}. ProposedSession(immutableenv/resolver/formatbaseline) +
+independentCompileAttempt(freshVm/State/runtime) + attempt-localFileLayer/
+Journal/OutputTransaction. Designusefulregardlesssnapshotmechanism. Firstuseful
+integratedmilestone repeatedcleancompiles+discard, NOTeditedreuse ornewcapsule.
+DirectFSbypasses mapped (PDFwrite/importstat/rawutilities/font/VF/images/TCX/
+source/openin/env/clock). Overlaymustforwardopenouttruncation/read-after-write,
+sourceoverlay+aliases/negativequeries, preserveper-passinputbaselines. Terminal
+forwardedbytes notrollbackable; capturepolicyfortests. Commitpartialfailure
+explicit, NOcrashatomicmultifileclaim. Externaltoolscommit->tool->nextattempt.
+
+AdoptOWNERsplit, notentireproposedAPI/7modulemigration oropenpolicydecisionsyet.
+Need integrate1fc0measurement whencompletion arrives. Encodedformatbytes alone
+savefileread, NOTbincodedecode; cacheddecodedtemplate/sharing choice unmeasured.
+Oneinvocation/TZpolicyperprocess initially; newattemptclock/random policy must
+matchdeclaredfreshprocessenv, notstaledaemonstartup. Resolvermutablelisting/
+negativecacheperattempt; currentthreadlocalcheckpointguardnotnewjournal.
+PrefetchedFileData bytesvssemanticallyconsumedlinesvsraw-wholefileutility
+observations remainDISTINCT; do notinvalidateallfutureeditsjustbecauseinputwas
+bufferedearly, orignoretruewholefilemetadata/hash observations. Target/canonical
+identity forsymlink/hardlink/retarget + outputpublicationpolicy areopenchoices,
+notapproved 'transparent' equivalent. DefaultCLI/privateprofilesunchanged.
+Owner/routeaudits+targetedtests ANDdifferentialoutputs, no completenessproof.
+
+No replacementagent/buildlaunched: measurement1fc0stillownsserialtarget+timing,
+itsresultneededbeforeintegratedsessionimplementation. DoNOTpollit. Nextconsume
+measurement facts andcombinewith thisdesign intoONEconcreteengineeringbrief.
+OneDeepSeekmeasurementactive/zeroGPTreview; THREEArena reservesUNUSED. Root
+587/0/66/schema33/sourcefac9153f unchanged; V12parked; corpuslimits unchanged.
 
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
