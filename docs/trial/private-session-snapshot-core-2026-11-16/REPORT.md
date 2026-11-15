@@ -266,8 +266,11 @@ grant, so it produced no findings, made no edits and ran no grandchildren; it
 was canceled before review output. No child review coverage exists.
 
 The final-head coverage is therefore the implementation sub-agent's own
-source/test/doc review plus the retained campaigns, followed by a small
-self-review repair commit: it adds branch-to-branch shared-font assertions,
-tightens the aux filename match, and records this disclosure. The root still
-owns independent review and the final acceptance decision.
+source/test/doc review plus the retained campaigns. Self-review repairs after
+the first pushed proof head: branch-to-branch shared-font assertions, an exact
+job-aux filename match, parsed output-PDF page/image/link checks, atomic
+evidence-row writes, and copied scanner-runtime assertions at the pause. Final
+source/test head is `64dac227`; the final docs/evidence head is the commit
+containing this report. The root still owns independent review and the final
+acceptance decision.
 
