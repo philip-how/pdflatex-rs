@@ -1,0 +1,22 @@
+Fresh-archive verification for this evidence bundle
+===================================================
+
+Command pattern:
+
+  git archive HEAD docs/trial/performance-token-list-input-2026-11-15 \
+    | tar -x -C <fresh-directory>
+  cd <fresh-directory>/docs/trial/performance-token-list-input-2026-11-15
+  sha256sum -c MANIFEST.sha256
+
+Result: all 40 listed files verified OK (MANIFEST.sha256 itself is
+self-excluded).  The manifest covers this file, so the check is a fresh
+byte-level proof of the committed evidence set.
+
+The production source tree was checked separately:
+
+  git status --porcelain -- crates scripts bench Cargo.toml Cargo.lock vendor .cargo
+  git diff --stat -- crates scripts bench Cargo.toml Cargo.lock vendor .cargo
+
+Both are empty at the evidence commit; the candidate and counter patches are
+retained here and apply with `git apply --check` from the clean base
+`68d690d71e9c661e2149c60ff9bf5328839aea9e`.

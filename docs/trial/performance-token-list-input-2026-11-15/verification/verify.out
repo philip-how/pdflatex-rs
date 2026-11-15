@@ -1,0 +1,16 @@
+verified startup: records=18 pdf/base=True aux/base=True pass=True
+verified macro-csname: records=18 pdf/base=True aux/base=True pass=True
+verified macro-ifx: records=18 pdf/base=True aux/base=True pass=True
+verified hello: records=18 pdf/base=True aux/base=True pass=True
+verified long: records=18 pdf/base=True aux/base=True pass=True
+verified gx: records=18 pdf/base=True aux/base=True pass=True
+verified arxiv-2611.14493: records=18 pdf/base=True aux/base=True pass=True
+verified arxiv-2401.02010: records=18 pdf/base=True aux/base=True pass=True
+oracle hello: strict=0 pages=1/1 aux=True
+oracle long: strict=0 pages=55/55 aux=True
+oracle gx: strict=0 pages=1/1 aux=True
+oracle arxiv-2611.14493: strict=0 pages=10/10 aux=True
+oracle arxiv-2401.02010: strict=0 pages=27/27 aux=True
+gx two-pass: True
+status probe: 11 True
+ALL_PASS

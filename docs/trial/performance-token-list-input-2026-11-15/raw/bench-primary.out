@@ -1,0 +1,64 @@
+startup rep 1/7: base 49.169 ms vs new 49.057 ms
+startup rep 2/7: base 49.025 ms vs new 48.689 ms
+startup rep 3/7: base 49.169 ms vs new 49.057 ms
+startup rep 4/7: base 49.215 ms vs new 49.031 ms
+startup rep 5/7: base 49.260 ms vs new 49.057 ms
+startup rep 6/7: base 49.350 ms vs new 49.041 ms
+startup rep 7/7: base 49.285 ms vs new 49.025 ms
+DONE startup: base 49.285±0.155 ms (7), new 49.025±0.056 ms (7), paired ratio 0.9927, ratio of medians 0.9947, RSS 47148/47104 kB
+macro-csname rep 1/7: base 451.420 ms vs new 430.081 ms
+macro-csname rep 2/7: base 449.686 ms vs new 430.274 ms
+macro-csname rep 3/7: base 448.018 ms vs new 430.467 ms
+macro-csname rep 4/7: base 447.985 ms vs new 430.572 ms
+macro-csname rep 5/7: base 448.018 ms vs new 430.677 ms
+macro-csname rep 6/7: base 447.985 ms vs new 431.190 ms
+macro-csname rep 7/7: base 448.018 ms vs new 430.677 ms
+DONE macro-csname: base 448.018±0.902 ms (7), new 430.677±0.596 ms (7), paired ratio 0.9613, ratio of medians 0.9613, RSS 47192/47184 kB
+macro-ifx rep 1/7: base 458.306 ms vs new 450.484 ms
+macro-ifx rep 2/7: base 458.867 ms vs new 458.708 ms
+macro-ifx rep 3/7: base 459.428 ms vs new 462.892 ms
+macro-ifx rep 4/7: base 459.603 ms vs new 456.750 ms
+macro-ifx rep 5/7: base 459.779 ms vs new 450.608 ms
+macro-ifx rep 6/7: base 459.833 ms vs new 456.750 ms
+macro-ifx rep 7/7: base 459.886 ms vs new 462.892 ms
+DONE macro-ifx: base 459.886±0.672 ms (7), new 462.892±4.041 ms (7), paired ratio 0.9984, ratio of medians 1.0065, RSS 47188/47148 kB
+hello rep 1/7: base 68.998 ms vs new 68.829 ms
+hello rep 2/7: base 68.946 ms vs new 72.076 ms
+hello rep 3/7: base 68.998 ms vs new 68.829 ms
+hello rep 4/7: base 69.259 ms vs new 68.783 ms
+hello rep 5/7: base 69.109 ms vs new 68.737 ms
+hello rep 6/7: base 69.242 ms vs new 68.684 ms
+hello rep 7/7: base 69.259 ms vs new 68.631 ms
+DONE hello: base 69.259±0.261 ms (7), new 68.631±0.229 ms (7), paired ratio 0.9873, ratio of medians 0.9909, RSS 47184/47184 kB
+long rep 1/7: base 173.493 ms vs new 173.233 ms
+long rep 2/7: base 174.233 ms vs new 173.439 ms
+long rep 3/7: base 173.504 ms vs new 173.233 ms
+long rep 4/7: base 174.033 ms vs new 173.247 ms
+long rep 5/7: base 173.504 ms vs new 173.261 ms
+long rep 6/7: base 174.033 ms vs new 173.247 ms
+long rep 7/7: base 173.504 ms vs new 173.233 ms
+DONE long: base 173.504±0.162 ms (7), new 173.233±0.412 ms (7), paired ratio 0.9925, ratio of medians 0.9984, RSS 47152/47188 kB
+gx rep 1/7: base 194.140 ms vs new 195.299 ms
+gx rep 2/7: base 194.715 ms vs new 194.959 ms
+gx rep 3/7: base 195.291 ms vs new 194.618 ms
+gx rep 4/7: base 194.718 ms vs new 194.719 ms
+gx rep 5/7: base 195.291 ms vs new 194.618 ms
+gx rep 6/7: base 195.210 ms vs new 194.456 ms
+gx rep 7/7: base 195.291 ms vs new 194.293 ms
+DONE gx: base 195.291±0.514 ms (7), new 194.293±0.561 ms (7), paired ratio 0.9957, ratio of medians 0.9949, RSS 47108/47108 kB
+arxiv-2611.14493 rep 1/7: base 1089.701 ms vs new 1031.923 ms
+arxiv-2611.14493 rep 2/7: base 1065.455 ms vs new 1032.405 ms
+arxiv-2611.14493 rep 3/7: base 1041.209 ms vs new 1031.923 ms
+arxiv-2611.14493 rep 4/7: base 1035.380 ms vs new 1021.084 ms
+arxiv-2611.14493 rep 5/7: base 1039.038 ms vs new 1029.669 ms
+arxiv-2611.14493 rep 6/7: base 1034.294 ms vs new 1026.638 ms
+arxiv-2611.14493 rep 7/7: base 1038.771 ms vs new 1029.669 ms
+DONE arxiv-2611.14493: base 1038.771±9.221 ms (7), new 1029.669±3.947 ms (7), paired ratio 0.9910, ratio of medians 0.9912, RSS 64516/64480 kB
+arxiv-2401.02010 rep 1/7: base 484.875 ms vs new 494.267 ms
+arxiv-2401.02010 rep 2/7: base 485.515 ms vs new 489.625 ms
+arxiv-2401.02010 rep 3/7: base 486.155 ms vs new 484.982 ms
+arxiv-2401.02010 rep 4/7: base 485.515 ms vs new 485.370 ms
+arxiv-2401.02010 rep 5/7: base 486.155 ms vs new 485.757 ms
+arxiv-2401.02010 rep 6/7: base 487.476 ms vs new 487.576 ms
+arxiv-2401.02010 rep 7/7: base 488.797 ms vs new 485.757 ms
+DONE arxiv-2401.02010: base 488.797±3.922 ms (7), new 485.757±2.409 ms (7), paired ratio 0.9976, ratio of medians 0.9938, RSS 47156/47188 kB

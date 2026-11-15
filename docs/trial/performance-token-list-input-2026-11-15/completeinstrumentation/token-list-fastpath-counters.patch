@@ -1,0 +1,471 @@
+diff --git a/crates/lrs-vm/src/input.rs b/crates/lrs-vm/src/input.rs
+index a894428e..e62da3d8 100644
+--- a/crates/lrs-vm/src/input.rs
++++ b/crates/lrs-vm/src/input.rs
+@@ -11,6 +11,15 @@ use crate::{
+     MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, V_TEMPLATE, Vm,
+ };
+ 
++/// Accepted common token-list entry for `Vm::get_next`'s fast path.
++#[derive(Clone, Copy)]
++enum CommonTokenListEntry {
++    /// A character token: catcode/command and byte.
++    Char(u16, u8),
++    /// A control sequence whose current meaning is below `OUTER_CALL`.
++    Cs(CsId, u16, i32),
++}
++
+ impl Vm {
+     pub fn end_line_char(&self) -> u8 {
+         self.eqtb.int_par(END_LINE_CHAR_CODE) as u8
+@@ -260,7 +269,9 @@ impl Vm {
+         // A substituted primitive meaning only describes the token that was
+         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
+         self.primitive_payload = None;
++        crate::token_list_counters::bump(0);
+         'restart: loop {
++            crate::token_list_counters::bump(1);
+             self.cur_cs = CsId::NONE;
+             let state = self.cur_input().state;
+             if state != LexState::TokenList {
+@@ -464,44 +475,64 @@ impl Vm {
+                 }
+             } else {
+                 // §340: input from a token list.
+-                let (loc, len, token) = {
++                //
++                // Common fast path.  When the top level is a plain token
++                // list (no inline backed-up token), read the current token
++                // once from the list slice and, for an ordinary Char token
++                // or a Cs token whose current meaning is below OUTER_CALL,
++                // set the same `cur_cs`/`cur_cmd`/`cur_chr` and brace
++                // `align_state` state as the general path and advance once.
++                // Everything else (backed-up token, end of list, Param,
++                // Match/EndMatch, DONT_EXPAND, outer/protected meanings)
++                // takes the unchanged general path below.  The eligibility
++                // read is read-only, so a rejected candidate leaves the
++                // cursor and every other field untouched.
++                crate::token_list_counters::bump(2);
++                let common = {
+                     let lvl = self.cur_input();
+-                    (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
+-                };
+-                if loc < len {
+-                    let t = token.expect("token-list position in range");
+-                    self.cur_input_mut().loc += 1;
+-                    match t.kind() {
+-                        TokenKind::Cs(cs) => {
+-                            self.cur_cs = cs;
+-                            self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
+-                            self.cur_chr = self.eqtb.equiv(cs.0 as usize);
+-                            if self.cur_cmd >= OUTER_CALL {
+-                                if self.cur_cmd == DONT_EXPAND {
+-                                    // §341: get next token suppressing expansion.
+-                                    let (l, len, next) = {
+-                                        let lvl = self.cur_input();
+-                                        (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
+-                                    };
+-                                    if l < len {
+-                                        let nt = next.expect("token-list position in range");
+-                                        if let Some(cs2) = nt.cs_id() {
+-                                            self.cur_cs = cs2;
+-                                            self.cur_input_mut().loc = len;
+-                                            self.cur_cmd = self.eqtb.eq_type(cs2.0 as usize);
+-                                            self.cur_chr = self.eqtb.equiv(cs2.0 as usize);
+-                                            if self.cur_cmd > MAX_COMMAND {
+-                                                self.cur_cmd = RELAX;
+-                                                self.cur_chr = NO_EXPAND_FLAG;
+-                                            }
+-                                        }
+-                                    }
++                    if lvl.backed_up_token.is_some() {
++                        crate::token_list_counters::bump(5);
++                        None
++                    } else if let Some(&token) = lvl.list.as_slice().get(lvl.loc) {
++                        match token.kind() {
++                            TokenKind::Char(cat, byte) => {
++                                Some(CommonTokenListEntry::Char(cat, byte))
++                            }
++                            TokenKind::Cs(cs) => {
++                                let cmd = self.eqtb.eq_type(cs.0 as usize);
++                                if cmd < OUTER_CALL {
++                                    Some(CommonTokenListEntry::Cs(
++                                        cs,
++                                        cmd,
++                                        self.eqtb.equiv(cs.0 as usize),
++                                    ))
+                                 } else {
+-                                    self.check_outer_validity();
++                                    crate::token_list_counters::bump(9);
++                                    if cmd == DONT_EXPAND {
++                                        crate::token_list_counters::bump(10);
++                                    }
++                                    None
+                                 }
+                             }
++                            TokenKind::Param(_) => {
++                                crate::token_list_counters::bump(7);
++                                None
++                            }
++                            _ => {
++                                crate::token_list_counters::bump(8);
++                                None
++                            }
+                         }
+-                        TokenKind::Char(cat, byte) => {
++                    } else {
++                        crate::token_list_counters::bump(6);
++                        None
++                    }
++                };
++                if let Some(common) = common {
++                    self.cur_input_mut().loc += 1;
++                    match common {
++                        CommonTokenListEntry::Char(cat, byte) => {
++                            crate::token_list_counters::bump(3);
+                             self.cur_cmd = cat;
+                             self.cur_chr = byte as i32;
+                             match cat {
+@@ -510,29 +541,87 @@ impl Vm {
+                                 _ => {}
+                             }
+                         }
+-                        TokenKind::Param(n) => {
+-                            let start = self.cur_input().limit;
+-                            let list = self
+-                                .param_stack
+-                                .get(start + n as usize - 1)
+-                                .cloned()
+-                                .unwrap_or_default();
+-                            self.begin_token_list(list, PARAMETER);
+-                            continue 'restart;
++                        CommonTokenListEntry::Cs(cs, cmd, chr) => {
++                            crate::token_list_counters::bump(4);
++                            self.cur_cs = cs;
++                            self.cur_cmd = cmd;
++                            self.cur_chr = chr;
+                         }
+-                        _ => {}
+                     }
+                 } else {
+-                    self.end_token_list();
+-                    continue 'restart;
++                    crate::token_list_counters::bump(11);
++                    let (loc, len, token) = {
++                        let lvl = self.cur_input();
++                        (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
++                    };
++                    if loc < len {
++                        let t = token.expect("token-list position in range");
++                        self.cur_input_mut().loc += 1;
++                        match t.kind() {
++                            TokenKind::Cs(cs) => {
++                                self.cur_cs = cs;
++                                self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
++                                self.cur_chr = self.eqtb.equiv(cs.0 as usize);
++                                if self.cur_cmd >= OUTER_CALL {
++                                    if self.cur_cmd == DONT_EXPAND {
++                                        // §341: get next token suppressing expansion.
++                                        let (l, len, next) = {
++                                            let lvl = self.cur_input();
++                                            (
++                                                lvl.loc,
++                                                lvl.token_list_len(),
++                                                lvl.token_list_get(lvl.loc),
++                                            )
++                                        };
++                                        if l < len {
++                                            let nt = next.expect("token-list position in range");
++                                            if let Some(cs2) = nt.cs_id() {
++                                                self.cur_cs = cs2;
++                                                self.cur_input_mut().loc = len;
++                                                self.cur_cmd = self.eqtb.eq_type(cs2.0 as usize);
++                                                self.cur_chr = self.eqtb.equiv(cs2.0 as usize);
++                                                if self.cur_cmd > MAX_COMMAND {
++                                                    self.cur_cmd = RELAX;
++                                                    self.cur_chr = NO_EXPAND_FLAG;
++                                                }
++                                            }
++                                        }
++                                    } else {
++                                        self.check_outer_validity();
++                                    }
++                                }
++                            }
++                            TokenKind::Char(cat, byte) => {
++                                self.cur_cmd = cat;
++                                self.cur_chr = byte as i32;
++                                match cat {
++                                    LEFT_BRACE => self.align_state += 1,
++                                    RIGHT_BRACE => self.align_state -= 1,
++                                    _ => {}
++                                }
++                            }
++                            TokenKind::Param(n) => {
++                                let start = self.cur_input().limit;
++                                let list = self
++                                    .param_stack
++                                    .get(start + n as usize - 1)
++                                    .cloned()
++                                    .unwrap_or_default();
++                                self.begin_token_list(list, PARAMETER);
++                                continue 'restart;
++                            }
++                            _ => {}
++                        }
++                    } else {
++                        self.end_token_list();
++                        continue 'restart;
++                    }
+                 }
+             }
+             // §340: if an alignment entry has just ended, insert the
+             // \<v_j> template and retry the delimiter token.
+-            if self.cur_cmd <= CAR_RET
+-                && self.cur_cmd >= TAB_MARK
+-                && self.align_state == 0
+-            {
++            if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
++                crate::token_list_counters::bump(12);
+                 self.insert_v_template();
+                 if self.done {
+                     return;
+@@ -1168,8 +1257,8 @@ pub fn expand_input(vm: &mut Vm) {
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+-    use crate::cmd::BATCH_MODE;
+     use crate::Vm;
++    use crate::cmd::BATCH_MODE;
+ 
+     fn u_template(byte: u8) -> TokenList {
+         TokenList::new(vec![Token::other(byte)])
+@@ -1194,6 +1283,149 @@ mod tests {
+         assert_eq!(vm.cur_input().backed_up_token, Some(first));
+     }
+ 
++    fn define_meaning(vm: &mut Vm, name: &[u8], cmd: u16, payload: Payload) -> CsId {
++        let cs = vm.id_lookup(name);
++        let meaning = &mut vm.eqtb.meanings[cs.0 as usize];
++        meaning.cmd = cmd;
++        meaning.payload = payload;
++        cs
++    }
++
++    #[test]
++    fn token_list_common_fast_path_matches_char_and_cs_state() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        let char_cs = define_meaning(&mut vm, b"tl-char-alias", CHAR_GIVEN, Payload::Char(65));
++        let int_cs = define_meaning(&mut vm, b"tl-int-alias", RELAX, Payload::Int(7));
++        vm.begin_token_list(
++            TokenList::new(vec![
++                Token::char(OTHER_CHAR, b'x'),
++                Token::cs(char_cs),
++                Token::cs(int_cs),
++            ]),
++            PARAMETER,
++        );
++
++        vm.get_next();
++        assert_eq!(vm.cur_cs, CsId::NONE);
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (OTHER_CHAR, b'x' as i32));
++        assert_eq!(vm.cur_input().loc, 1);
++
++        vm.get_next();
++        assert_eq!(vm.cur_cs, char_cs);
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (CHAR_GIVEN, 65));
++        assert_eq!(vm.cur_input().loc, 2);
++
++        vm.get_next();
++        assert_eq!(vm.cur_cs, int_cs);
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (RELAX, 7));
++        assert_eq!(vm.cur_input().loc, 3);
++        assert!(vm.cur_input().backed_up_token.is_none());
++    }
++
++    #[test]
++    fn token_list_common_fast_path_keeps_brace_align_state() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        vm.align_state = 9;
++        vm.begin_token_list(
++            TokenList::new(vec![Token::left_brace(), Token::right_brace()]),
++            PARAMETER,
++        );
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (LEFT_BRACE, b'{' as i32));
++        assert_eq!(vm.align_state, 10);
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (RIGHT_BRACE, b'}' as i32));
++        assert_eq!(vm.align_state, 9);
++    }
++
++    #[test]
++    fn token_list_fast_path_falls_back_for_backed_up_and_end_of_list() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        let base = TokenList::new(vec![Token::other(b'a'), Token::other(b'b')]);
++        vm.begin_token_list(base, PARAMETER);
++        let base_level = vm.input_stack.len() - 1;
++
++        // The inline backed-up token must take the general path.
++        vm.cur_tok = Token::other(b'z');
++        vm.back_input();
++        let backed_level = vm.input_stack.len() - 1;
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (OTHER_CHAR, b'z' as i32));
++        assert_eq!(vm.cur_input().loc, 1);
++        assert_eq!(
++            vm.input_stack[backed_level].backed_up_token,
++            Some(Token::other(b'z'))
++        );
++
++        // Consuming it pops the backed-up level; the base list then uses the
++        // common path for its first ordinary token.
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (OTHER_CHAR, b'a' as i32));
++        assert_eq!(vm.input_stack.len(), base_level + 1);
++        assert_eq!(vm.cur_input().loc, 1);
++        assert_eq!(vm.cur_input().token_list_len(), 2);
++
++        // An empty top list must still go through end_token_list and retry at
++        // the level below.
++        vm.begin_token_list(TokenList::default(), PARAMETER);
++        let empty_level = vm.input_stack.len() - 1;
++        assert_eq!(vm.input_stack[empty_level].loc, 0);
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (OTHER_CHAR, b'b' as i32));
++        assert_eq!(vm.input_stack.len(), base_level + 1);
++        assert_eq!(vm.cur_input().loc, 2);
++    }
++
++    #[test]
++    fn token_list_fast_path_falls_back_for_parameter_marker() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        let marker = TokenList::new(vec![Token::param(1)]);
++        vm.begin_token_list(marker, PARAMETER);
++        vm.param_stack
++            .push(TokenList::new(vec![Token::other(b'p')]));
++        let marker_level = vm.input_stack.len() - 1;
++        vm.get_next();
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (OTHER_CHAR, b'p' as i32));
++        assert_eq!(vm.input_stack.len(), marker_level + 2);
++        assert_eq!(vm.input_stack[marker_level].loc, 1);
++        assert_eq!(vm.cur_input().loc, 1);
++    }
++
++    #[test]
++    fn token_list_fast_path_falls_back_for_dont_expand_lookahead() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        let noexpand = define_meaning(&mut vm, b"tl-noexpand", DONT_EXPAND, Payload::None);
++        let relax = define_meaning(&mut vm, b"tl-relax", RELAX, Payload::Int(3));
++        vm.begin_token_list(
++            TokenList::new(vec![Token::cs(noexpand), Token::cs(relax)]),
++            PARAMETER,
++        );
++        vm.get_next();
++        assert_eq!(vm.cur_cs, relax);
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (RELAX, 3));
++        assert_eq!(vm.cur_input().loc, 2);
++    }
++
++    #[test]
++    fn token_list_fast_path_falls_back_for_outer_validity_scanner_state() {
++        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
++        let outer = define_meaning(&mut vm, b"tl-outer", OUTER_CALL, Payload::None);
++        vm.scanner_status = DEFINING;
++        let before = vm.input_stack.len();
++        vm.begin_token_list(
++            TokenList::new(vec![Token::cs(outer), Token::other(b'n')]),
++            PARAMETER,
++        );
++        vm.get_next();
++        // The general path called check_outer_validity: the forbidden meaning
++        // has been replaced by a space, the control sequence backed up, and
++        // the definition-scanner recovery token inserted.
++        assert_eq!((vm.cur_cmd, vm.cur_chr), (SPACER, b' ' as i32));
++        assert!(vm.input_stack.len() > before + 1);
++        assert_eq!(vm.cur_input().token_list_get(0), Some(Token::right_brace()));
++        vm.scanner_status = NORMAL;
++    }
++
+     #[test]
+     fn u_template_end_restores_canonical_zero() {
+         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+@@ -1204,7 +1436,6 @@ mod tests {
+             assert_eq!(vm.align_state, 0);
+         }
+     }
+-
+ }
+ 
+ pub fn register(r: &mut Registry) {
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..e21e8f41 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -41,6 +41,7 @@ pub mod scan;
+ pub mod shellescape;
+ pub mod snapshot;
+ pub mod token;
++pub mod token_list_counters;
+ pub mod tounicode;
+ pub mod tracing;
+ 
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..dcaca426 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,9 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    if std::env::var_os("LRS_TOKEN_LIST_COUNTERS").is_some() {
++        lrs_vm::token_list_counters::dump();
++    }
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/token_list_counters.rs b/crates/lrs-vm/src/token_list_counters.rs
+new file mode 100644
+index 00000000..33f18797
+--- /dev/null
++++ b/crates/lrs-vm/src/token_list_counters.rs
+@@ -0,0 +1,39 @@
++//! TEMPORARY evidence-only counters for the token-list `get_next` fast path.
++//!
++//! Built only into a separate untimed diagnostic binary; never part of the
++//! production candidate.  Names are stable so the reproduction helper can
++//! parse `TC name value` lines from stderr.
++
++pub static COUNTERS: [std::sync::atomic::AtomicU64; 13] =
++    [const { std::sync::atomic::AtomicU64::new(0) }; 13];
++
++pub const NAMES: [&str; 13] = [
++    "get_next_calls",
++    "restart_iterations",
++    "token_list_iterations",
++    "fast_char",
++    "fast_cs",
++    "fallback_backed_up",
++    "fallback_end",
++    "fallback_param",
++    "fallback_other",
++    "fallback_cs_outer",
++    "fallback_dont_expand",
++    "fallback_general",
++    "alignment_template",
++];
++
++#[inline]
++pub fn bump(index: usize) {
++    COUNTERS[index].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++}
++
++pub fn dump() {
++    for (name, counter) in NAMES.iter().zip(COUNTERS.iter()) {
++        eprintln!(
++            "TC {} {}",
++            name,
++            counter.load(std::sync::atomic::Ordering::Relaxed)
++        );
++    }
++}

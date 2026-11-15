@@ -1,0 +1,190 @@
+{
+  "binary": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-counter",
+  "sha256": "7394b826506cae39beac3587b495e39cd93578f4a01dbfa1bc7d5f900fa934eb",
+  "runs": {
+    "startup": {
+      "case": "startup",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "get_next_calls": 5169,
+        "restart_iterations": 6229,
+        "token_list_iterations": 6210,
+        "fast_char": 3373,
+        "fast_cs": 1624,
+        "fallback_backed_up": 273,
+        "fallback_end": 495,
+        "fallback_param": 445,
+        "fallback_other": 0,
+        "fallback_cs_outer": 0,
+        "fallback_dont_expand": 0,
+        "fallback_general": 1213,
+        "alignment_template": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "long": {
+      "case": "long",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 55,
+      "counts": {
+        "get_next_calls": 2479055,
+        "restart_iterations": 2776747,
+        "token_list_iterations": 2607520,
+        "fast_char": 1764865,
+        "fast_cs": 479509,
+        "fallback_backed_up": 109307,
+        "fallback_end": 147052,
+        "fallback_param": 105715,
+        "fallback_other": 0,
+        "fallback_cs_outer": 1072,
+        "fallback_dont_expand": 1072,
+        "fallback_general": 363146,
+        "alignment_template": 0
+      },
+      "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+      "valid": true
+    },
+    "macro-csname": {
+      "case": "macro-csname",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "get_next_calls": 36005239,
+        "restart_iterations": 38006302,
+        "token_list_iterations": 38006214,
+        "fast_char": 24003373,
+        "fast_cs": 9001624,
+        "fallback_backed_up": 5000276,
+        "fallback_end": 496,
+        "fallback_param": 445,
+        "fallback_other": 0,
+        "fallback_cs_outer": 0,
+        "fallback_dont_expand": 0,
+        "fallback_general": 5001217,
+        "alignment_template": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "macro-ifx": {
+      "case": "macro-ifx",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "get_next_calls": 46005256,
+        "restart_iterations": 47006319,
+        "token_list_iterations": 47006214,
+        "fast_char": 31003373,
+        "fast_cs": 13001624,
+        "fallback_backed_up": 3000276,
+        "fallback_end": 496,
+        "fallback_param": 445,
+        "fallback_other": 0,
+        "fallback_cs_outer": 0,
+        "fallback_dont_expand": 0,
+        "fallback_general": 3001217,
+        "alignment_template": 0
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "hello": {
+      "case": "hello",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 1,
+      "counts": {
+        "get_next_calls": 915582,
+        "restart_iterations": 1046133,
+        "token_list_iterations": 1035895,
+        "fast_char": 669791,
+        "fast_cs": 211948,
+        "fallback_backed_up": 40645,
+        "fallback_end": 63921,
+        "fallback_param": 48616,
+        "fallback_other": 0,
+        "fallback_cs_outer": 974,
+        "fallback_dont_expand": 974,
+        "fallback_general": 154156,
+        "alignment_template": 0
+      },
+      "pdf_sha256": "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea",
+      "valid": true
+    },
+    "gx": {
+      "case": "gx",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 1,
+      "counts": {
+        "get_next_calls": 8402850,
+        "restart_iterations": 9736025,
+        "token_list_iterations": 9512544,
+        "fast_char": 5765680,
+        "fast_cs": 2173971,
+        "fallback_backed_up": 426692,
+        "fallback_end": 649898,
+        "fallback_param": 486826,
+        "fallback_other": 0,
+        "fallback_cs_outer": 9477,
+        "fallback_dont_expand": 9477,
+        "fallback_general": 1572893,
+        "alignment_template": 0
+      },
+      "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+      "valid": true
+    },
+    "arxiv-2611.14493": {
+      "case": "arxiv-2611.14493",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 10,
+      "counts": {
+        "get_next_calls": 43899558,
+        "restart_iterations": 49864588,
+        "token_list_iterations": 48954601,
+        "fast_char": 29447772,
+        "fast_cs": 12350316,
+        "fallback_backed_up": 2069670,
+        "fallback_end": 2881404,
+        "fallback_param": 2169479,
+        "fallback_other": 0,
+        "fallback_cs_outer": 35960,
+        "fallback_dont_expand": 35353,
+        "fallback_general": 7156513,
+        "alignment_template": 607
+      },
+      "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+      "valid": true
+    },
+    "arxiv-2401.02010": {
+      "case": "arxiv-2401.02010",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 27,
+      "counts": {
+        "get_next_calls": 13838167,
+        "restart_iterations": 15837648,
+        "token_list_iterations": 15559761,
+        "fast_char": 9360633,
+        "fast_cs": 3785076,
+        "fallback_backed_up": 715827,
+        "fallback_end": 997730,
+        "fallback_param": 685920,
+        "fallback_other": 0,
+        "fallback_cs_outer": 14575,
+        "fallback_dont_expand": 13494,
+        "fallback_general": 2414052,
+        "alignment_template": 690
+      },
+      "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+      "valid": true
+    }
+  }
+}

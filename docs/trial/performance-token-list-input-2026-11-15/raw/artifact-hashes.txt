@@ -1,0 +1,17 @@
+# Artifact hashes — token-list get_next experiment, 2026-11-15
+# Generated before the evidence commit. Paths are absolute where outside Git.
+
+c7743c12cc293e75abb86f3efc475f0104d4822a87304697b307e474c3aaf773  /home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-candidate
+7394b826506cae39beac3587b495e39cd93578f4a01dbfa1bc7d5f900fa934eb  /home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-counter
+31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96  /home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+
+61bf6e7bc070f1123ba2dc149800e1298d13769e8f550d2d1c175ed9c75f2ff5  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/token-list-fastpath.patch
+fed0bbb5c1a53d74ac24dc06a3e389d1c440a77e95353eb939515f24f56be2fb  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/token-list-fastpath-counters.patch
+2e9967df0451407799a71811da24d7e2c9a69fb969c8d7e46576586c167fe0fc  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/token_list_counters.rs
+410d75134ecb0e54b32531e67e71fcc140862e17e5c90151dcc62485a0387a46  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/input-fastpath.rs
+9ff308a5c1f7659b4e3786b422ed0d619b1986e4fdbcc3b675b36e0bf5049b66  docs/trial/performance-token-list-input-2026-11-15/raw/raw.json
+28e5c2ebeef150ae3f1c2175002c0f29a965aa148c6970082b0ff5aa85f04d80  docs/trial/performance-token-list-input-2026-11-15/verification/verification.json
+ac2bbec783b9fded0bb849cb7ea40f771546971a9615ebb4a8185946ca93cae3  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/token-list-counters.json

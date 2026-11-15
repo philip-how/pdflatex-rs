@@ -1,0 +1,176 @@
+{
+  "probe-nested": {
+    "new": {
+      "exit": 1,
+      "log_bytes": 2763,
+      "log_sha256": "fd467098bb9d9d26e253468949f29e3f564e835ab7cf7b6fb3eac2d63cd15add",
+      "pdf_sha256": "5d7d406136f268493fd6e8b0030045cea54c1878b5ffff85d1f51e8cfc11e1de",
+      "pdf_bytes": 16003,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-nested",
+        "-progname=pdflatex",
+        "probe-nested.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-nested/new"
+    },
+    "base": {
+      "exit": 1,
+      "log_bytes": 2763,
+      "log_sha256": "fd467098bb9d9d26e253468949f29e3f564e835ab7cf7b6fb3eac2d63cd15add",
+      "pdf_sha256": "5d7d406136f268493fd6e8b0030045cea54c1878b5ffff85d1f51e8cfc11e1de",
+      "pdf_bytes": 16003,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-nested",
+        "-progname=pdflatex",
+        "probe-nested.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-nested/base"
+    },
+    "pdftex": {
+      "exit": 1,
+      "log_bytes": 3155,
+      "log_sha256": "f19039d816bb927e336954403fa5596386368b6fa8d3f26d1fb7f3cf14b9ed5f",
+      "pdf_sha256": "1ff110999d67038f633dad750edfbf62b1140514da65ac4e2d99deb11f15268f",
+      "pdf_bytes": 16033,
+      "cmd": [
+        "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+        "-jobname=probe-nested",
+        "-progname=pdflatex",
+        "probe-nested.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-nested/pdftex"
+    },
+    "strict_gate": {
+      "exit": 0,
+      "stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-nested/pdftex/probe-nested.pdf\n",
+      "stderr": ""
+    }
+  },
+  "probe-align": {
+    "new": {
+      "exit": 1,
+      "log_bytes": 3558,
+      "log_sha256": "5cf00fe4609a72cd7e2c10010de299e355c260886734a429992a012f0c949dca",
+      "pdf_sha256": "00ffc2213126ec29a6e6d846293c87be1cdfbfd66c22466afcf0e62800e16487",
+      "pdf_bytes": 30717,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-align",
+        "-progname=pdflatex",
+        "probe-align.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-align/new"
+    },
+    "base": {
+      "exit": 1,
+      "log_bytes": 3558,
+      "log_sha256": "5cf00fe4609a72cd7e2c10010de299e355c260886734a429992a012f0c949dca",
+      "pdf_sha256": "00ffc2213126ec29a6e6d846293c87be1cdfbfd66c22466afcf0e62800e16487",
+      "pdf_bytes": 30717,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-align",
+        "-progname=pdflatex",
+        "probe-align.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-align/base"
+    },
+    "pdftex": {
+      "exit": 1,
+      "log_bytes": 3841,
+      "log_sha256": "5a7372f5af87c95089b1a82b75b5549a520e7100238f6ce105cab94645091123",
+      "pdf_sha256": "3eadd795b8612e8ccf521e133dd72cdb14f9761add5387cc0f6bf6c6964c8b03",
+      "pdf_bytes": 30771,
+      "cmd": [
+        "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+        "-jobname=probe-align",
+        "-progname=pdflatex",
+        "probe-align.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-align/pdftex"
+    },
+    "strict_gate": {
+      "exit": 0,
+      "stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-align/pdftex/probe-align.pdf\n",
+      "stderr": ""
+    }
+  },
+  "probe-errors": {
+    "new": {
+      "exit": 1,
+      "log_bytes": 251717,
+      "log_sha256": "18f87b0d28c75e726c3585a595dfb81005a7dd38e931fa89f12488dba3411be0",
+      "pdf_sha256": "493a596799edbf4756c2387a978c4629fdc7a21adb898d1888ef77f785baff12",
+      "pdf_bytes": 14720,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/bin/lrs-vm-token-list-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-errors",
+        "-progname=pdflatex",
+        "probe-errors.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-errors/new"
+    },
+    "base": {
+      "exit": 1,
+      "log_bytes": 251717,
+      "log_sha256": "18f87b0d28c75e726c3585a595dfb81005a7dd38e931fa89f12488dba3411be0",
+      "pdf_sha256": "493a596799edbf4756c2387a978c4629fdc7a21adb898d1888ef77f785baff12",
+      "pdf_bytes": 14720,
+      "cmd": [
+        "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=probe-errors",
+        "-progname=pdflatex",
+        "probe-errors.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-errors/base"
+    },
+    "pdftex": {
+      "exit": 1,
+      "log_bytes": 251592,
+      "log_sha256": "c68b3beabf1679482fb620ce3fbd6acc24ffb3e994bc7eaabfdde89718a7310f",
+      "pdf_sha256": "af7ef288f2f5763268922355d8706dc1b52c82703e6d2da5b985dea95d3f515f",
+      "pdf_bytes": 14751,
+      "cmd": [
+        "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+        "-interaction=nonstopmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+        "-jobname=probe-errors",
+        "-progname=pdflatex",
+        "probe-errors.tex"
+      ],
+      "cwd": "/home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-errors/pdftex"
+    },
+    "strict_gate": {
+      "exit": 0,
+      "stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-token-list-input-2026-11-15/artifacts/probe-runs/probe-errors/pdftex/probe-errors.pdf\n",
+      "stderr": ""
+    }
+  }
+}
