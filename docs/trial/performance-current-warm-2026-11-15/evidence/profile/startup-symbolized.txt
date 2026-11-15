@@ -1,0 +1,168 @@
+
+== leaf function (samples=460) ==
+   155  33.70%  external
+    23   5.00%  <core::io::cursor::Cursor<&[u8]> as alloc::io::read::Read>::read_exact
+    20   4.35%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+    17   3.70%  core::ptr::copy_nonoverlapping::<u8>
+    13   2.83%  <core::io::cursor::Cursor<&[u8]>>::set_position
+    11   2.39%  <u64>::wrapping_add
+    11   2.39%  <alloc::vec::Vec<u8>>::push_mut
+    10   2.17%  core::intrinsics::rotate_left::<u64>
+    10   2.17%  <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds
+     9   1.96%  __munmap
+     9   1.96%  __libc_free
+     8   1.74%  core::core_arch::x86::sse2::_mm_movemask_epi8
+     8   1.74%  malloc
+     8   1.74%  <core::io::cursor::Cursor<&[u8]>>::split
+     8   1.74%  core::ptr::write::<alloc::vec::Vec<u8>>
+     7   1.52%  core::ptr::write::<(alloc::string::String, alloc::string::String)>
+     6   1.30%  core::ptr::write::<i32>
+     6   1.30%  <hashbrown::raw::RawTable<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)>>::find::<hashbrown::map::equivalent_key<[u8], alloc::vec::Vec<u8>, lrs_vm::ids::CsId>::{closure#0}>::{closure#0}
+     5   1.09%  core::ptr::write::<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)>
+     5   1.09%  core::ptr::write::<u8>
+     5   1.09%  <&[u8] as alloc::io::read::Read>::read_exact
+     4   0.87%  <[u8]>::split_at_unchecked
+     4   0.87%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::finish
+     3   0.65%  <hashbrown::control::bitmask::BitMask>::lowest_set_bit
+     3   0.65%  <core::result::Result<lrs_vm::eqtb::FormatMeaning, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch
+     3   0.65%  <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<u8> as serde_core::de::Visitor>::visit_seq::<<&mut bincode::de::Deserializer<_, _> as serde_core::de::Deserializer>::deserialize_tuple::Access<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>>
+     3   0.65%  core::intrinsics::unlikely
+     3   0.65%  <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match
+     3   0.65%  brk
+     3   0.65%  <u64 as core::cmp::Ord>::min
+     2   0.43%  <core::ptr::non_null::NonNull<u8> as core::cmp::PartialEq>::eq
+     2   0.43%  <alloc::vec::Vec<lrs_vm::token::Token>>::push_mut
+     2   0.43%  <hashbrown::raw::RawTableInner>::probe_seq
+     2   0.43%  <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<lrs_vm::token::Token> as serde_core::de::Visitor>::visit_seq::<<&mut bincode::de::Deserializer<_, _> as serde_core::de::Deserializer>::deserialize_tuple::Access<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>>
+     2   0.43%  <<lrs_vm::eqtb::FormatPayload as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_enum::<&mut bincode::de::Deserializer<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>>
+
+== inclusive function (samples=460) ==
+   460 100.00%  external
+   448  97.39%  __libc_start_main
+   448  97.39%  _start
+   447  97.17%  lrs_vm::main
+   447  97.17%  std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>
+   447  97.17%  <std::sys::process::unix::common::ExitCode>::as_i32
+   447  97.17%  <std::process::ExitCode>::to_i32
+   447  97.17%  std::rt::lang_start::<std::process::ExitCode>::{closure#0}
+   447  97.17%  std::rt::lang_start_internal::{closure#0}
+   447  97.17%  std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+   447  97.17%  std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+   447  97.17%  std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+   447  97.17%  std::rt::lang_start_internal
+   447  97.17%  main
+   247  53.70%  <lrs_vm::Vm>::run
+   243  52.83%  <lrs_vm::Vm>::load_format
+   213  46.30%  <alloc::raw_vec::RawVecInner>::deallocate
+   199  43.26%  <alloc::raw_vec::RawVec<u8> as core::ops::drop::Drop>::drop
+   199  43.26%  core::ptr::drop_glue::<alloc::raw_vec::RawVec<u8>>
+   199  43.26%  core::ptr::drop_glue::<alloc::vec::Vec<u8>>
+   195  42.39%  <alloc::raw_vec::RawVecInner>::current_memory
+   179  38.91%  <lrs_vm::Vm>::new_with_loaded_checkpoint_tracking
+   179  38.91%  <lrs_vm::Vm>::new
+   173  37.61%  <lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>
+   173  37.61%  <lrs_kpse::Kpse>::new::<std::path::PathBuf>
+   173  37.61%  lrs_vm::host::kpse::{closure#0}
+   173  37.61%  <std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init::<lrs_vm::host::kpse::{closure#0}>::{closure#0}
+   173  37.61%  <std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}
+   173  37.61%  <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}
+   173  37.61%  <core::cell::Cell<u32>>::get
+   173  37.61%  <std::sys::sync::once::futex::Once>::call
+   173  37.61%  <std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>
+   173  37.61%  <std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>
+   173  37.61%  <std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_try_init::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>
+   173  37.61%  <std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init::<lrs_vm::host::kpse::{closure#0}>
+
+== leaf function+line (samples=460) ==
+   155  33.70%  external @ unknown shared library
+    23   5.00%  <core::io::cursor::Cursor<&[u8]> as alloc::io::read::Read>::read_exact @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/io/cursor.rs:52
+    17   3.70%  core::ptr::copy_nonoverlapping::<u8> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:573
+    13   2.83%  <core::io::cursor::Cursor<&[u8]>>::set_position @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/io/cursor.rs:209
+    11   2.39%  <u64>::wrapping_add @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/num/uint_macros.rs:2652
+    10   2.17%  core::intrinsics::rotate_left::<u64> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/intrinsics/mod.rs:2215
+     9   1.96%  __munmap @ shared library
+     9   1.96%  <alloc::vec::Vec<u8>>::push_mut @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1038
+     9   1.96%  __libc_free @ shared library
+     8   1.74%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:288
+     8   1.74%  core::core_arch::x86::sse2::_mm_movemask_epi8 @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/../../stdarch/crates/core_arch/src/x86/sse2.rs:1569
+     8   1.74%  malloc @ shared library
+     8   1.74%  core::ptr::write::<alloc::vec::Vec<u8>> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     7   1.52%  core::ptr::write::<(alloc::string::String, alloc::string::String)> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     6   1.30%  core::ptr::write::<i32> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     6   1.30%  <hashbrown::raw::RawTable<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)>>::find::<hashbrown::map::equivalent_key<[u8], alloc::vec::Vec<u8>, lrs_vm::ids::CsId>::{closure#0}>::{closure#0} @ /rust/deps/hashbrown-0.17.1/src/raw.rs:1202
+     6   1.30%  <core::io::cursor::Cursor<&[u8]>>::split @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/io/cursor.rs:245
+     5   1.09%  core::ptr::write::<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     5   1.09%  core::ptr::write::<u8> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     5   1.09%  <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:78
+     5   1.09%  <&[u8] as alloc::io::read::Read>::read_exact @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/io/impls.rs:305
+     4   0.87%  <[u8]>::split_at_unchecked @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/slice/mod.rs:2062
+     4   0.87%  <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::c_rounds @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:?
+     3   0.65%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:256
+     3   0.65%  <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<u8> as serde_core::de::Visitor>::visit_seq::<<&mut bincode::de::Deserializer<_, _> as serde_core::de::Deserializer>::deserialize_tuple::Access<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>> @ /home/philip/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_core-1.0.229/src/de/impls.rs:?
+     3   0.65%  core::intrinsics::unlikely @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/intrinsics/mod.rs:478
+     3   0.65%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::finish @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:323
+     3   0.65%  brk @ shared library
+     3   0.65%  <u64 as core::cmp::Ord>::min @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/cmp.rs:1090
+     3   0.65%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:300
+     2   0.43%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:?
+     2   0.43%  <core::ptr::non_null::NonNull<u8> as core::cmp::PartialEq>::eq @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/non_null.rs:1663
+     2   0.43%  <hashbrown::control::bitmask::BitMask>::lowest_set_bit @ /rust/deps/hashbrown-0.17.1/src/control/bitmask.rs:40
+     2   0.43%  <alloc::vec::Vec<lrs_vm::token::Token>>::push_mut @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1038
+     2   0.43%  <hashbrown::raw::RawTableInner>::probe_seq @ /rust/deps/hashbrown-0.17.1/src/raw.rs:2452
+     2   0.43%  <core::result::Result<lrs_vm::eqtb::FormatMeaning, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/result.rs:2178
+     2   0.43%  <<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<lrs_vm::token::Token> as serde_core::de::Visitor>::visit_seq::<<&mut bincode::de::Deserializer<_, _> as serde_core::de::Deserializer>::deserialize_tuple::Access<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>> @ /home/philip/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde_core-1.0.229/src/de/impls.rs:?
+     2   0.43%  <core::str::pattern::CharSearcher as core::str::pattern::Searcher>::next_match @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/str/pattern.rs:459
+     2   0.43%  <<lrs_vm::eqtb::FormatPayload as serde_core::de::Deserialize>::deserialize::__Visitor as serde_core::de::Visitor>::visit_enum::<&mut bincode::de::Deserializer<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>> @ /home/philip/.t3/worktrees/latex-rs/t3-be6ab91f-b84f36353b20173f/crates/lrs-vm/src/eqtb.rs:670
+     2   0.43%  <core::io::cursor::Cursor<&[u8]>>::split @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/io/cursor.rs:244
+     2   0.43%  <alloc::vec::Vec<u8>>::push_mut @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1032
+     2   0.43%  <hashbrown::control::tag::Tag>::is_full @ /rust/deps/hashbrown-0.17.1/src/control/tag.rs:17
+     2   0.43%  <core::hash::sip::Sip13Rounds as core::hash::sip::Sip>::d_rounds @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/hash/sip.rs:79
+     2   0.43%  <hashbrown::map::HashMap<alloc::vec::Vec<u8>, lrs_vm::ids::CsId, std::hash::random::RandomState>>::insert @ /rust/deps/hashbrown-0.17.1/src/map.rs:1822
+     2   0.43%  <[u8] as core::cmp::PartialEq>::eq @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/slice/cmp.rs:21
+
+== call edge (callee <- caller) (samples=460) ==
+   448  97.39%  ('external', '__libc_start_main')
+   448  97.39%  ('__libc_start_main', '_start')
+   447  97.17%  ('std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>', '<std::sys::process::unix::common::ExitCode>::as_i32')
+   447  97.17%  ('<std::sys::process::unix::common::ExitCode>::as_i32', 'std::rt::lang_start_internal::{closure#0}')
+   447  97.17%  ('std::rt::lang_start_internal::{closure#0}', 'main')
+   447  97.17%  ('main', 'external')
+   423  91.96%  ('lrs_vm::main', 'std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>')
+   247  53.70%  ('<lrs_vm::Vm>::run', 'lrs_vm::main')
+   173  37.61%  ('<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>', '<core::cell::Cell<u32>>::get')
+   173  37.61%  ('<core::cell::Cell<u32>>::get', '<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>')
+   173  37.61%  ('<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>', '<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_try_init::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>')
+   173  37.61%  ('<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_try_init::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>', '<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch')
+   173  37.61%  ('<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch', 'lrs_vm::main')
+   171  37.17%  ('<alloc::raw_vec::RawVecInner>::current_memory', '<lrs_vm::Vm>::run')
+   154  33.48%  ('external', 'external')
+    63  13.70%  ('<core::result::Result<core::option::Option<alloc::vec::Vec<alloc::vec::Vec<u8>>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<core::result::Result<core::option::Option<alloc::vec::Vec<lrs_vm::FileData>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch')
+    63  13.70%  ('<core::result::Result<core::option::Option<alloc::vec::Vec<lrs_vm::FileData>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<alloc::raw_vec::RawVecInner>::current_memory')
+    55  11.96%  ('<core::result::Result<alloc::vec::Vec<u8>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<core::result::Result<core::option::Option<alloc::vec::Vec<alloc::vec::Vec<u8>>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch')
+    54  11.74%  ('external', '<alloc::raw_vec::RawVecInner>::try_allocate_in')
+    40   8.70%  ('<core::result::Result<lrs_vm::State, alloc::string::String>>::map_err::<alloc::string::String, <lrs_vm::Vm>::load_format::{closure#4}>', '<lrs_vm::Vm>::run')
+    36   7.83%  ('<lrs_kpse::db::Db>::load', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
+    30   6.52%  ('<hashbrown::raw::RawTable<(alloc::string::String, ())>>::reserve::<hashbrown::map::make_hasher<alloc::string::String, (), std::hash::random::RandomState>::{closure#0}>', '<lrs_kpse::db::Db>::load')
+    25   5.43%  ('<alloc::raw_vec::RawVecInner>::try_allocate_in', '<core::result::Result<alloc::vec::Vec<u8>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch')
+    24   5.22%  ('<alloc::raw_vec::RawVecInner>::current_memory', 'std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>')
+    23   5.00%  ('<alloc::io::buffered::bufwriter::BufWriter<std::io::stdio::Stdout> as core::ops::drop::Drop>::drop', '<alloc::raw_vec::RawVecInner>::current_memory')
+    20   4.35%  ('external', 'std::sys::alloc::unix::dealloc')
+    18   3.91%  ('<alloc::raw_vec::RawVecInner>::try_allocate_in', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
+    18   3.91%  ('<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write_u8', '<hashbrown::raw::RawTableInner>::find_insert_index')
+    17   3.70%  ('<<alloc::vec::Vec<_> as serde_core::de::Deserialize>::deserialize::VecVisitor<alloc::vec::Vec<lrs_vm::token::Token>> as serde_core::de::Visitor>::visit_seq::<<&mut bincode::de::Deserializer<_, _> as serde_core::de::Deserializer>::deserialize_tuple::Access<bincode::de::read::IoReader<&mut core::io::cursor::Cursor<&[u8]>>, bincode::config::WithOtherTrailing<bincode::config::WithOtherIntEncoding<bincode::config::DefaultOptions, bincode::config::int::FixintEncoding>, bincode::config::trailing::AllowTrailing>>>', '<core::result::Result<alloc::vec::Vec<alloc::vec::Vec<lrs_vm::token::Token>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch')
+    17   3.70%  ('<core::result::Result<alloc::vec::Vec<alloc::vec::Vec<lrs_vm::token::Token>>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<alloc::raw_vec::RawVecInner>::current_memory')
+    17   3.70%  ('<core::result::Result<alloc::vec::Vec<u8>, alloc::boxed::Box<bincode::error::ErrorKind>>>::map::<core::option::Option<alloc::vec::Vec<u8>>, core::option::Option<alloc::vec::Vec<u8>>::Some>', '<alloc::raw_vec::RawVecInner>::current_memory')
+    17   3.70%  ('lrs_vm::dump::scrub_loaded_state', '<lrs_vm::Vm>::load_format')
+    17   3.70%  ('<lrs_vm::Vm>::load_format', '<lrs_vm::Vm>::run')
+    17   3.70%  ('<core::result::Result<alloc::vec::Vec<u8>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch', '<alloc::raw_vec::RawVecInner>::current_memory')
+    16   3.48%  ('std::sys::alloc::unix::dealloc', 'lrs_vm::dump::scrub_loaded_state')
+    15   3.26%  ('<hashbrown::raw::RawTable<(alloc::string::String, ())>>::is_empty', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
+    15   3.26%  ('<core::io::cursor::Cursor<&[u8]> as alloc::io::read::Read>::read_exact', '<core::result::Result<alloc::vec::Vec<u8>, alloc::boxed::Box<bincode::error::ErrorKind>> as core::ops::try_trait::Try>::branch')
+    15   3.26%  ('<core::ptr::non_null::NonNull<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)> as core::cmp::PartialEq>::eq', '<core::result::Result<lrs_vm::State, alloc::string::String>>::map_err::<alloc::string::String, <lrs_vm::Vm>::load_format::{closure#4}>')
+    14   3.04%  ('<hashbrown::control::tag::Tag>::full', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
+    14   3.04%  ('<core::result::Result<core::ptr::non_null::NonNull<[u8]>, alloc::collections::TryReserveError> as core::ops::try_trait::Try>::branch', '<alloc::vec::Vec<lrs_kpse::db::Candidate>>::push_mut')
+    14   3.04%  ('<alloc::vec::Vec<lrs_kpse::db::Candidate>>::push_mut', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
+    13   2.83%  ('<hashbrown::raw::RawTableInner>::find_insert_index', '<hashbrown::raw::RawTable<(alloc::string::String, ())>>::reserve::<hashbrown::map::make_hasher<alloc::string::String, (), std::hash::random::RandomState>::{closure#0}>')
+    13   2.83%  ('external', 'realloc')
+    13   2.83%  ('<core::result::Result<(), core::fmt::Error>>::expect', '<hashbrown::raw::RawTable<(alloc::string::String, ())>>::is_empty')
+    13   2.83%  ('<hashbrown::raw::RawTable<(alloc::string::String, alloc::vec::Vec<lrs_kpse::db::Candidate>)>>::reserve::<hashbrown::map::make_hasher<alloc::string::String, alloc::vec::Vec<lrs_kpse::db::Candidate>, std::hash::random::RandomState>::{closure#0}>', '<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>')
