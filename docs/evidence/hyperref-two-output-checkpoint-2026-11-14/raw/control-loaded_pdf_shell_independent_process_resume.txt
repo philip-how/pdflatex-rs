@@ -1,0 +1,23 @@
+
+running 1 test
+test checkpoint::tests::loaded_pdf_shell_independent_process_resume ... loaded-format pre-first-shipout PDF-shell fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-pdf-shell/src/article.tex bytes=539 sha256=dc0d687f5b354885fd13c5be642ccf7cbc6645c0e0a166e0d0ea00bf9e764dd6
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=12 input_index=1 start=159 loc=160 limit=160 token_len=0 backed_up=false input_line=12 input_first=161 buffer_sha256=4637eae832a5863d0beae0b271580d4905699e5e2c03f35636100a9c278f9e28 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+pdf_semantics=pages=1 objects=15 openaction=valid link=valid saved_macro/register=valid
+pdf_doc output_name="article.pdf" output_mode=1 digits=3 compress=9 objcompress=2 major=1 minor=7 mag=1000 digits_frozen=false page_settings_frozen=false
+objects slots=3 active=Some((PdfObjId(2), [PdfObjId(1)])) catalog=Some(0) openaction=Some(PdfObjId(1)) last_link=3 image_config=Some(ImageConfigSnapshot { major: 1, minor: 7, gamma: 1000, image_gamma: 2200, hicolor: true, apply_gamma: false, copy_fonts: false })
+capsule bytes=8107578 sha256=ec29df9b3bdc511b44270fae5e82cdb70afaf2c2c86b4245ea3eb7cc5839a77b
+captured_log bytes=2141 sha256=ac7f50078d4ed29b7fa60c05260002cd35d55ac11da6b7d2683b56a38b2babb4
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2717 sha256=a3e29af2562beab368aadf5a7062b6ffe05a67cb568e353b8ef085abe5f6b54f
+final_pdf bytes=18662 sha256=91eb41adf2cb4c4870ea9db89c0e4e3b69a7d91624293bfbb4674cf41101b8da
+final_aux bytes=32 sha256=fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9
+evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-pdf-shell
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 284 filtered out; finished in 4.36s
+

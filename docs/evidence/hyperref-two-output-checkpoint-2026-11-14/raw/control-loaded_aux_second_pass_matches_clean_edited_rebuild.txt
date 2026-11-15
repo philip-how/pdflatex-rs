@@ -1,0 +1,34 @@
+
+running 1 test
+test checkpoint::tests::loaded_aux_second_pass_matches_clean_edited_rebuild ... V8 genuine second-pass main-aux input baseline
+native_pass1=true
+capture_pass2=true
+fresh_process_resume=true
+original_source_or_aux_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-aux-second-pass/pass2-capture/loaded-aux.cap bytes=8110891 sha256=cfb93887c80e62ffcc1ef9c90d0f5032ee5b6a9b9ea316de82bd136315e5277b
+pass1_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 shown=\relax \n\newlabel{sec:first}{{}{1}{}{}{}}\n\gdef \@abspage@last{1}\n
+aux_input_baseline file_index=4 bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 read_seq=0 open_seq=1
+aux_output_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 position=8 id=1 register=1
+prefix next_line=12 line_count=16 bytes=473 sha256=1cc7c9c5d082b9dfab6f75f6be50542d85f5f79144c92782d61f4bb2ecebf377
+original_source bytes=635 sha256=17eba4596eb706abde9421d06ee99a2fb38e2d79b7a26e12bb5b0dfd81f580dc
+edited_source bytes=718 sha256=78fbb62ce8c32f37887bdf6d6eb830dfe2cf944c240d4aefd137748285ca86e3
+boundary=mode=1 input_levels=2 files=5 active_file=0 file_next=12 input_index=1 start=165 loc=166 limit=166 token_len=0 backed_up=false input_line=12 input_first=167 buffer_sha256=2818f5117b8d90f85ea48d1bf050e0193e8dc2619c40bf45d1d283706f338a28 page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2164 sha256=d58bdccce6915aea3a549f3a1723cad8bfbbb1cede7a631ccaf579b52baf175e
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original2_log bytes=2775 sha256=33fb74b33da8e6cf284ec10494eb8e2784b701c6c8dba2258e2ae28998906279
+original2_pdf bytes=28714 sha256=ea0b19db5f42ae69988dff814498494d2790236a0dbfeb2efb42705ca1833c77
+original2_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+clean_log bytes=3006 sha256=d92f57c76c79eeb4f222f5b640144daa500090d2d69be3271a177f6d4dfb3f0f
+clean_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+clean_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+resumed_log bytes=3006 sha256=d92f57c76c79eeb4f222f5b640144daa500090d2d69be3271a177f6d4dfb3f0f
+resumed_pdf bytes=29986 sha256=69f790ae0c6ed2b7aae9b3af9d15235333ca2dba6146c2bbb2ec96c276f8227c
+resumed_aux bytes=102 sha256=6161099f2fcee5da0b3ec93ef5421c3794517be213cea11a08960612543f879f
+V7_refusal=checkpoint-test: boundary rejected: checkpoint source mismatch: file history record 4 "/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-aux-second-pass/v7-refusal/article.aux" no longer translates to the lines actually read | 
+evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-aux-second-pass
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 284 filtered out; finished in 5.59s
+

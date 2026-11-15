@@ -1,0 +1,28 @@
+out-prefix: secondary output
+aux-prefix: main auxiliary
+same-stream: same stream id
+created-new-baseline: created-new secondary
+missing-baseline: created-new output
+baseline-bytes: does not match the exact output input
+baseline-order: invalid/duplicate
+baseline-stream: input baseline
+baseline-path: named a present target other than the bound output input
+raw-phase: cannot be revalidated
+raw-role: does not name either owned output
+file-history: file history 1
+source: source bytes changed
+format: format
+output-dir: output directory
+pdf-token: outside the restored eqtb
+pdf-dest-name: named destination
+pdf-dest-range: out of range
+pdf-outline-kind: capsule Raw object
+pdf-outline-action: action/title
+pdf-role-collision: claimed by both
+pdf-outline-link: outline
+pdf-last-link: pdf_last_link
+pdf-openaction: openaction
+pdf-image-table: image table
+pdf-stale-digest: digest
+raw-external: no longer matches
+legal-neighbor-source: source bytes changed

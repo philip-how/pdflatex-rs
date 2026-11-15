@@ -1,0 +1,4 @@
+primary pass1 capsule was decoded in-test; bytes not retained to keep the repository evidence bounded.
+primary pass2 capsule was decoded in-test; bytes not retained to keep the repository evidence bounded.
+capsule magic LRSCKPTB version 11 profile loaded-format-stable-vmode-latex-article-two-output-outline v1
+frame magic LRSCKFRB, header magic + u64 payload length + SHA-256 payload; State serialized as its own inner bincode payload.

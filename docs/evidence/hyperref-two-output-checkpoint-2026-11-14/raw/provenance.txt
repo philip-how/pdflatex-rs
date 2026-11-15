@@ -1,0 +1,12 @@
+final evidence UTC 2026-11-15T01:09Z-01:14Z (Sunday)
+candidate source HEAD at evidence run: see committed code commit (docs-only tail follows)
+RUST_MIN_STACK: unset (normal test-thread/process stack)
+CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 TMPDIR=/var/tmp CARGO_TARGET_DIR=/var/tmp/hyperref-feature-target
+test binary /var/tmp/hyperref-feature-target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+test binary SHA-256 1051b482754945d5c323fa37a4cc4f34276c2fb96053e27dee6af10cd59fba46
+format /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format bytes 11326570 SHA-256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+fixture docs/evidence/hyperref-two-output-checkpoint-2026-11-14/fixtures/article-two-output.tex
+fixture bytes 557 SHA-256 bda796bab65e70adf49f4ea90a2968ff0aaacfb6c04ea6bca919063acd43c38a
+suite aggregate 579 passed / 0 failed / 65 ignored, 24 sections
+format schema 33, unchanged; no format rebuild
