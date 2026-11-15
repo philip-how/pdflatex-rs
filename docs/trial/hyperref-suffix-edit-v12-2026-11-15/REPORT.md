@@ -11,6 +11,8 @@ review pending**. This is not a public editor/API and makes no latency claim.
 | Base | `3445eb59b105c36aa24c733d029d8e8b3340abf2` |
 | Initial implementation | `2703e6e58c2882b8f7dae0b62536737e65bf3cac` |
 | **Final source/test commit** | `bf1831eb9f37b148c7b49f098113365fae458de9` |
+| Docs commits | `c47f3ae62a1dfb70a33f53652db9a6b1fcfa7e97`, `084a44301aaccc2961e97c9b91a301ed6c5856ed` |
+| Remote branch | `origin/t3/v12-hyperref-suffix-edit` (source commit verified equal before this final docs metadata update) |
 | Source tree digest (`git ls-tree -r <commit> -- crates scripts bench Cargo.toml Cargo.lock vendor .cargo \| sha256sum`) | `d39dbd01b89b42852a67b457c1b522fc9d3d3af907ec820f54b0b0b789e043b6` |
 | Base tree digest, same command | `e38081a658c02f6fe3984858e4b7da52671ccaf00fb4f91e6a906a2afe967fd5` |
 | New module | `crates/lrs-vm/src/checkpoint/loaded_two_output_edit.rs` (SHA-256 `e4988818c8ddd3f964a9d20bd5e55aec75665322bb980af73ebba313a8d5a89f`) |
