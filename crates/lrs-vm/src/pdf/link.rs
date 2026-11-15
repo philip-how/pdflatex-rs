@@ -139,12 +139,14 @@ pub(crate) enum MarkNodeRef {
     Appended(usize),
 }
 
+#[derive(Clone)]
 pub(crate) struct PageAnnot {
     pub object: crate::pdf::PdfObjId,
     pub data: TokenList,
     pub node: MarkNodeRef,
 }
 
+#[derive(Clone)]
 pub(crate) struct PageLink {
     pub object: crate::pdf::PdfObjId,
     pub attr: Option<TokenList>,
@@ -152,6 +154,7 @@ pub(crate) struct PageLink {
     pub node: MarkNodeRef,
 }
 
+#[derive(Clone)]
 pub(crate) struct PageDest {
     pub object: crate::pdf::PdfObjId,
     pub dest_type: PdfDestType,
@@ -165,6 +168,7 @@ pub(crate) struct PageDest {
 /// `\pdfendlink` updates.  The page generation marks references made in the
 /// current page; a reference from a previous page is only replaced by
 /// `append_link` on entry to the next hbox, exactly as the source expects.
+#[derive(Clone)]
 pub(crate) struct LinkLevel {
     pub nesting_level: i32,
     pub link: PdfLinkData,
@@ -174,6 +178,7 @@ pub(crate) struct LinkLevel {
 }
 
 #[derive(Default)]
+#[derive(Clone)]
 pub(crate) struct PdfMarks {
     pub annots: Vec<PageAnnot>,
     pub links: Vec<PageLink>,

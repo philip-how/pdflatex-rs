@@ -66,6 +66,7 @@ impl Default for FontCodeTable {
 /// assignments inside one process deliberately ignore grouping and `\global`
 /// like the source arrays.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct FontCodeStore {
     tables: Vec<FontCodeTable>,
     bindings: Vec<Option<FontCodeId>>,

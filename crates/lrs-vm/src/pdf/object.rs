@@ -232,6 +232,7 @@ pub(crate) enum PdfObjectWriteRecord {
     ObjectStream(PdfObjId),
 }
 
+#[derive(Clone)]
 struct ObjectEntry {
     kind: PdfObjectKind,
     raw: Option<RawObjectDef>,
@@ -268,6 +269,7 @@ struct ObjStreamMembership {
 }
 
 /// One buffered `/ObjStm` object (`pdf_os_buf` plus `pdf_os_objnum`).
+#[derive(Clone)]
 struct ObjStreamBuild {
     object: PdfObjId,
     members: Vec<PdfObjId>,
@@ -276,6 +278,7 @@ struct ObjStreamBuild {
 /// Output order of `pdf_write_obj`/`pdf_os_write_objstream` calls.  Bodies are
 /// kept in the slots; this log only records when an object or a completed
 /// object-stream container was written.
+#[derive(Clone)]
 enum PdfWriteRecord {
     Object(PdfObjId),
     ObjectStream(PdfObjId),
@@ -283,6 +286,7 @@ enum PdfWriteRecord {
 
 /// A document-owned object table.  Bodies are conventional object payloads;
 /// the `N 0 obj` wrapper and final `endobj` are added by `finish`.
+#[derive(Clone)]
 pub struct ObjectStore {
     slots: Vec<ObjectEntry>,
     user_count: i32,

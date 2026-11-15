@@ -550,6 +550,7 @@ pub struct FontFace {
 
 /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct FontCache {
     map: FontMap,
     faces: HashMap<FontId, Rc<FontFace>>,
@@ -605,6 +606,7 @@ pub enum DescriptorStyle {
     },
 }
 
+#[derive(Clone)]
 pub struct DescriptorState {
     pub face: Rc<FontFace>,
     pub style: DescriptorStyle,
