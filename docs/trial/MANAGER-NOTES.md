@@ -349,30 +349,41 @@ reviewed V7/V8 unreadrawprefixalgorithm with V11 twooutput+PDF/outline ownership
 NOT addpublicAPI/widenV11inplace orshipouttransaction. Needcontract+smallproof
 beforeproductionnewprofile. V11unchangedsource only, V8oneauxedit profile;
 rawreceipts/inputbaselines/sourceassociation/outputrollback are keycrossseams.
-## Active hyperref suffix-edit contract research
+## Hyperref suffix-edit contract complete; implementation next
 
-node:delegated-task:command%3Amcp%3A1ceacba1-253d-4b4f-8b30-47d4728c6567%3Adelegate-task%3A95103221-4eaa-41ec-8b3c-0e9ce5d223d5
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase734bfe8e.
-Research/designONLY35–50min/cap65, nochildren/review/Fable/PR/main-trial-siblingpush.
-MapminimalSEPARATEnewprivateprofile combiningV11PDF+twooutputs first/genuine
-secondpass withV7/V8 unreadmainrawprefix edits. V11fullsourcecontractunchanged;
-nonmainhistory/resource/rawreceipt/aux+outinputbaseline/namedregister/PDFgraph/
-appendrollbackchecksretained. Mainrawutilityobservations invalidateedits normally,
-notpath-exempted. Predeclareactualhyperreffixture/suffixtext+section/label/ref
-edit thatchangesPDFnav+aux+out; samepass1aux/outbaseline forcleaneditedpass2.
-Onecoherentprofile/newDTO+sourcecapsuleassociation+cursor/endlinechar/semantic
-negative+all3appendfailretry+twooutputrollback plan. GO-toimplementationorSTOP.
-RetainedACTUAL294testhelpercfdb34ad onlyifhashverified/NONZERO--list; existingV11
-positive/capture andeditedSourceMismatch runtimeevidenceifpossible, NOnewcodebuild
-orclaimsameprocess=freshVMproof. No speed/publiceditor/API/supportclaim.
-Storage1.5GiB NO Cargo/build/targetcleanup, new<=80MiB/stop<1.3GiB; minimalproof
-notall46negativecampaign. Preserveoldsource/helpers/formats/rawproof. Current
-sourceexactfac9153f/native587/0/66/schema33; no corpuspromotion/waivers.
-Own docs/trial/hyperref-suffix-edit-contract-2026-11-15/, manifestfresharchive,
-code/scripts/bench/Cargo/vendor/.cargo+manager+PLANtails empty, ownoriginremote
-SHA+clean. Guardverified11:26ZSundayenabled/boundfutureMonday00:55Zhardstop.
-Completionwakes; ENDturn/no polls. Nextconsumeactualseam/GOorSTOP thenonecoherent
-DeepSeekimplementationifjustified; noGPTreview fordocsresearch. NoactiveGPT.
+DeepSeek95103221 COMPLETEGO-toimplementation docs-onlyb2a9e1b5e294c943779fbc095655d4012632b610,
+origin/t3/hyperref-suffix-edit-profile; rootremote/source+manager+PLANtailchecked,
+14manifestfresharchiveverified; mergedeea7df71. NoV12codeexistsyet. Sourcecontract
+under docs/trial/hyperref-suffix-edit-contract-2026-11-15/. V11retainedACTUALhelper
+294listed, positive1/0; naturalreturnedmainfile_next14/pre-firstshipoutcapture
+10MB. OldV11 editedSourceMismatch confirmed beforeeffects. Cleaneditedpass2
+samepass1aux/out changesPDF+827Baux+517Bout+subsection.2.1dest, PDFoutline still
+2entrypass1baseline; new.out bookmarkappearsPDFnextnaturalpass3. NoV12freshproof.
+
+RootGO separateprivateV12 wrapper: exactnestedV11bytes+SHA, V7EditPrefixIdentity,
+inner/main/cursor/history association thenonlymain-row/lines derivation before
+unchangedV11resume. V11owner ofPDF/twooutputs/baselines/receipts/registers/graph/
+rollback/freshformat staysunchanged. No V11allow-editflag/publichelperwidening.
+Important implementation scrutiny: outerprefix mustbind originalSourceIdentity
+and exactinnerbytes (not merely recomputable innerhash); rejectprefixA+innerB
+includingnormalized-equal/raw-different captures. Non-hostilecapsule model still
+notauthentication. Prefer directtypedDTO mainlinesreplacement (FormatState.files
+ispublic) over restore+recapture whichcoulddiscardserde-skippedcontext. Verify
+serializedfielddiff allowsONLYsource len+sha/mainhistorylen+sha+lines_sha/main
+FileDatalines; allcursor+buffer+context/receipt/nonmain/PDF fields identical.
+ValidateV12captureadmission before V11consumesState; typedrefusalleavesVMusable.
+Allmainrawutilityreceipts stay V11externalreobserved, no exemption.
+
+Storage11:51Z maintenance userauthorized: noactivewriters, removedONLY1260
+rebuildabledeps*.rlib/*.rmeta in8INACTIVEOLDtargets /var/tmp/{latex-loaded-checkpoint-target,
+hyperref-pdf-probe-target,loaded-edit-target,v7-f1-manager-target,v7-package-readiness-target,
+v8-receipt-manager-target,v8-loaded-aux-target,v9-para-target}. Reclaimed2867377293B;
+489executables/formats hashesbefore/afterALLunchanged. No source/history/binary/
+format/rawproofdeletion, canonicaltargetuntouched. Record /var/tmp/latex-rs-cache-maintenance-2026-11-15-third.json.
+Free1.3->4.0GiB, enoughheadroomforONEserialtarget/newfeaturevalidation.
+Current587/0/66/sourcefac9153f/schema33same. Guardverified11:51:45ZSunday
+futureMonday00:55Zenabled/bound. NextONEcoherentDeepSeekV12implementation with
+freshOS editedhyperrefproof+negativeclosure, no benchmark/perf/publicsupportclaim.
 
 ## Retained artifacts and storage
 
@@ -403,7 +414,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T11:26:00Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T11:51:45Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
