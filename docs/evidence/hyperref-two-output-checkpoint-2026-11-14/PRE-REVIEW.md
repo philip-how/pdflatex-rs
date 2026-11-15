@@ -56,9 +56,10 @@ retargets.  Written object-stream members must have an accepted role.
 
 ### Evidence / process
 
-- Current frozen source head: `bf229db1` (source/test commits `3e2848bd`,
-  `ac5c9700`, `9c695656`, `02a9855a`, `bf229db1`).  Final evidence was
-  regenerated once from this frozen head; docs are the only later tail.
+- Final frozen source head: `372702dd` (source/test commits `3e2848bd`,
+  `ac5c9700`, `9c695656`, `02a9855a`, `bf229db1`, `98277e5e`, `75b958e0`,
+  `372702dd`).  Final evidence was regenerated from this head; docs are the
+  only later tail (`0186c041`).
 - Final helper hash and format hash are in `raw/provenance.txt`.
 - Console files now retain stderr/`--nocapture` detail.
 - `primary/` retains all compared log/PDF/aux/out bytes for native and both
