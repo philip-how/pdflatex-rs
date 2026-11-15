@@ -1,0 +1,15 @@
+case,engine,rep,order,phase,discard,wall_ms,cpu_ms,user_ms,sys_ms,rss_kb,pages,pdf_bytes,pdf_sha256,log_bytes,exit,log_errors,load1_before,load1_after
+macro-ifx,baseline,0,0,sample,,453.970,453.117,440.143,12.974,47096,None,None,None,595,0,0,0.33,0.33
+macro-ifx,candidate,0,0,sample,,458.669,457.961,439.963,17.998,47168,None,None,None,595,0,0,0.33,0.33
+macro-ifx,candidate,1,1,sample,,457.935,457.240,440.269,16.971,47224,None,None,None,595,0,0,0.33,0.33
+macro-ifx,baseline,1,1,sample,,459.090,458.465,438.489,19.976,47240,None,None,None,595,0,0,0.33,0.33
+macro-ifx,baseline,2,0,sample,,455.275,454.643,438.656,15.987,47068,None,None,None,595,0,0,0.33,0.33
+macro-ifx,candidate,2,0,sample,,457.888,457.209,445.204,12.005,47200,None,None,None,595,0,0,0.33,0.33
+macro-ifx,candidate,3,1,sample,,458.775,458.109,446.107,12.002,47080,None,None,None,595,0,0,0.33,0.33
+macro-ifx,baseline,3,1,sample,,454.532,453.894,439.898,13.996,47096,None,None,None,595,0,0,0.33,0.39
+macro-ifx,baseline,4,0,sample,,456.156,455.541,439.558,15.983,47156,None,None,None,595,0,0,0.39,0.39
+macro-ifx,candidate,4,0,sample,,456.209,455.530,439.512,16.018,47200,None,None,None,595,0,0,0.39,0.39
+macro-ifx,candidate,5,1,sample,,459.973,459.326,443.315,16.011,47224,None,None,None,595,0,0,0.39,0.39
+macro-ifx,baseline,5,1,sample,,472.404,471.655,456.635,15.020,47084,None,None,None,595,0,0,0.39,0.39
+macro-ifx,baseline,6,0,sample,,454.729,454.068,438.066,16.002,47148,None,None,None,595,0,0,0.39,0.39
+macro-ifx,candidate,6,0,sample,,458.960,458.232,442.224,16.008,47248,None,None,None,595,0,0,0.39,0.39

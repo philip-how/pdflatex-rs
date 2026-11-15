@@ -172,6 +172,13 @@ impl TokenList {
         TokenList(Rc::from(tokens))
     }
 
+    /// Build a shareable list by copying `tokens` once into the `Rc` slice.
+    /// Callers that already own the tokens in reusable scratch storage use
+    /// this instead of cloning into an intermediate `Vec` first.
+    pub(crate) fn from_slice(tokens: &[Token]) -> TokenList {
+        TokenList(Rc::from(tokens))
+    }
+
     #[inline]
     pub fn as_slice(&self) -> &[Token] {
         &self.0

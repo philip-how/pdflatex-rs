@@ -1,0 +1,25 @@
+\input prelude
+\tracingmacros=1
+% §398: a whole brace-group argument loses its outer braces; an unbraced
+% argument keeps its tokens, including an empty or nested group.
+\def\strip#1{[#1]}
+\def\pair#1#2{(#1|#2)}
+\def\until#1.{[#1]}
+\def\delim#1,#2;{<#1><#2>}
+\def\dup#1{#1#1}
+\def\three#1#2#3{#3#2#1}
+\message{\strip{abc}}
+\message{\strip{{a b}}}
+\message{\strip{}}
+\message{\strip x}
+\message{\pair{{a}}{b}}
+\message{\pair {a b} {c d}}
+\message{\pair{}{}}
+\message{\dup{ab}}
+\message{\three{A}{B}{C}}
+\message{\until {a {b} c}.}
+\message{\until a b.}
+\message{\delim {group},{second};}
+\message{DONE}
+\tracingmacros=0
+\end

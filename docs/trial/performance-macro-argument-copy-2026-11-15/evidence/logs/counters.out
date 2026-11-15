@@ -1,0 +1,8 @@
+startup: exit=0 pages=None allocs=429078 bytes=53767009 arg_lists=378 arg_allocs=378 arg_bytes=19216
+macro-csname: exit=0 pages=None allocs=4429152 bytes=124770017 arg_lists=378 arg_allocs=378 arg_bytes=19216
+macro-ifx: exit=0 pages=None allocs=1429168 bytes=69770690 arg_lists=378 arg_allocs=378 arg_bytes=19216
+hello: exit=0 pages=1 allocs=680877 bytes=70803705 arg_lists=45746 arg_allocs=45746 arg_bytes=2705440
+long: exit=0 pages=55 allocs=1275807 bytes=198445491 arg_lists=97956 arg_allocs=97956 arg_bytes=6338056
+gx: exit=0 pages=1 allocs=2081335 bytes=153512894 arg_lists=402798 arg_allocs=402798 arg_bytes=21944584
+arxiv-2611.14493: exit=0 pages=10 allocs=7200205 bytes=708495928 arg_lists=1660689 arg_allocs=1660689 arg_bytes=93506144
+arxiv-2401.02010: exit=0 pages=27 allocs=3035590 bytes=286201438 arg_lists=578811 arg_allocs=578811 arg_bytes=32873240
