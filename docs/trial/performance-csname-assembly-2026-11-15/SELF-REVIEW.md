@@ -38,7 +38,7 @@ push, Fable attempt or shell-created worktree.
       `evidence/raw/`.
 - [x] Targeted result: `\csname` paired 0.882 primary / 0.883 replication,
       ratio-of-medians 0.878 / 0.882.  Real rows secondary: 14493 0.989 /
-      0.989, 02010 0.977 / 0.990; controls 0.982–0.999 paired medians.
+      0.989, 02010 0.977 / 0.990; controls 0.982–0.997 paired medians.
 - [x] Counter distinguishes capacity-added bytes from allocator-request
       bytes, counts only the two local vectors, and reports whole-run and
       whole-routine allocator numbers only as context.  No claim that the
@@ -95,7 +95,7 @@ push, Fable attempt or shell-created worktree.
       hashes and representative artifacts.  Free space stayed above
       ~0.97 GiB at the tightest observed point (after the replication run,
       before timed-dir compaction) and ~1.01 GiB after the full suite; net new
-      evidence is ~1.3 MiB in-repo plus caches.
+      committed evidence is ~2.0 MiB in-repo plus caches.
 
 ## Known limits
 

@@ -20,7 +20,8 @@ slice.
 On the targeted `\csname`×10⁶ workload the paired wall-time ratio is
 **0.878 primary / 0.882 replication** (about 12 % faster).  The two real
 documents are 1.0–2.3 % faster in point estimates, and the other controls are
-neutral to slightly faster; no row regresses beyond its paired noise band.
+neutral to slightly faster.  No row's paired median degrades; individual
+single-engine outliers are retained and shown below.
 The allocation counter shows exactly why the target moves: for a 7-byte name
 the old code performs three local allocator events (two `Token`-vector
 growths plus the second name allocation, ~55 requested bytes), the candidate
@@ -160,7 +161,7 @@ Primary paired ratios in repetition order:
 The predeclared keep rule is met: `\csname` primary paired median 0.882
 (≤0.995) and ratio-of-medians 0.878 (≤0.998), replication 0.883 (≤0.998);
 both real rows are ≤1.010 in both runs; other controls are not consistently
-degraded (paired medians 0.982–0.999).  One `\csname` primary pair is a low
+degraded (paired medians 0.982–0.997).  One `\csname` primary pair is a low
 0.7505 outlier and startup has a 1.0255 pair; both are retained and the
 medians are reported.  No sample was discarded.
 
