@@ -99,66 +99,39 @@ exportedPDF/auxcontract andseparate experimentaldiagnosticsfromacceptance.
 Retainpricingguard; paidDeepSeekallowedSundaynow, hardstopMonday00:55Z.
 Noactivereview/engineer beforethisnewlaunch.
 
-## Active incremental-foundation measurement (first roadmap slice)
+## First measurement + parallel Host design complete; session foundation next
 
-node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3A1fc0b9a8-379d-43c9-874f-ebd289ae85bd
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase3d658f8f,
-budget65–100min/cap120, workitself/nochildren/Arena/reviews/PR/main-trialpush.
-Research/diagnosticsONLY, no retainedcode ornewprofile. E1fixed<=6variedcases
-beforeoutcomes: hello/gx/14493/02010/14140/14514 preferred, samewarmaux/schedules.
-Defineactualend-begindocument+aux setup event, notfirstpageasproxy. Startup/
-preamble/time-to-page/shipout/finalPDFwork separated;3exploratoryruns, observer
-overhead/control, exactsameinputbaselinePDF+allaux/no newerrors. E2separate
-3–4cases coreState/FormatState in-memorycost+size/runtimeownerfootprint, explicitly
-LOWERBOUNDnotwholeVm snapshot. No unsafe/dependency/forkforcing or incompleteDTO
-continuationclaim; inventorymissingHost/PDF/font/threadlocal/IOowners. Return
-actualfractions/pagecost/snapshotmemory/gaps andONEconcretenextengineeringstep+
-acceptancegates. No smallsamplecorpusdistribution or forecastasmeasuredspeed.
-One diagbuild wherepossible/reuseinactivecanonicaltarget/no fullsuite/108/
-reference/formatbuild. Netretained<=250MiB from2.5GiB/HARDstopBEFORE<1.5GiB,
-headroompredict/nooldcleanup/duplicate targets, preserveallproof+formats/helpers.
-Own docs/trial/incremental-foundation-measurement-2026-11-15/, completesourcepatch/
-modules/raw/repro, restoresource+manager+PLANtails empty, manifestfresharchive/
-originremoteSHA+clean. Guardverified13:48:21ZSundayenabled/boundfutureMonday
-00:55Zhardstop. Completionwakes; ENDturn/no polls. Nextconsumefacts+readsample
-limits, choose persistent-session/transactionalHost slice; noGPTreview fordocs.
-THREEadditionalArena reserves remainUNUSED; no reasonyetforstrongerreadvice.
-Currentroot587/0/66/schema33, V12parked, noactiveGPTreview/corpuswaivers.
+DeepSeek1fc0b9a8 COMPLETE docs-only0615615dd2fff4a57a6eb183d7c40a777736d6e3,
+origin/t3/measure-incremental-snapshot-costs; rootreadreport/fielddefinitions,
+remote/source+manager+PLANtail empty/60fresharchivehashes checked; merged51290991.
+Bundle docs/trial/incremental-foundation-measurement-2026-11-15/.
+E1sixfixedcases3exploratoryruns (NOTcorpusdistribution); on4realpaperspreamble
+25–44%docwork, body+shipout+finish211–1577ms. Endpointpreamble firstmain-token
+AFTERmainauxEOF/begindochooks, documentedlookahead/seededauxsamplelimitation.
+FinalPDF1.4–5%, fontsubsettingmainpart, NOTcompressionlatencylever. Heavybody
+pagep9010–90ms/max131ms; firstusefontshipouttail88ms. Baseline/diagallPDF+aux+logs
+exact, observeroverhead<=.81%control. 14514needsretainedlisting+ptcwarminputs,
+sourceunchanged/no pristineacceptanceclaim. No newsourceapproval/speedexit.
+E2DESTRUCTIVEState/FormatState probes neverresume/noPDF,23–43ms path,7.7–13.8MiB,
+RSS+14–42MiB; omitsHost/PDF/fonts/import/runtimeowners. NOTwholeVmclone,fork or
+independenceproof. Don't inferCOWnecessitysolelyfromserializedDTOcost; complete
+in-memoryownerclone notyetmeasured. Needeventualpagelevelreuseformid-docgoal.
 
-## Parallel Host/I/O design complete; measurement still active
+Parallelade7dd02 docs-only012cb541 mergedba3d1957, 3entrymanifestverified;
+Session/Attempt/transactionalFileLayer design under docs/trial/session-host-io-design-2026-11-15/.
+Adoptownersplit, notunreviewedAPIasfact. Journalprefetchedbytes/consumedlines/
+rawwholefileobservationsdistinct; checkpointallowlistNOTgeneraljournal. Openout
+truncation/read-after-write/baselines/aliases/partialcommit/clocks needtests.
 
-DeepSeekade7dd02 COMPLETE docs-only012cb5418943cdb5d3a20bc85b36ba4180295a83,
-origin/t3/session-host-io-design; rootremote/source+manager+PLANtails checked,
-3-entrymanifestfresharchiveverified; mergedba3d1957. No code/build/test/timing.
-Bundle docs/trial/session-host-io-design-2026-11-15/{REPORT.md,SOURCE-MAP.md,
-FIRST-SLICE.md}. ProposedSession(immutableenv/resolver/formatbaseline) +
-independentCompileAttempt(freshVm/State/runtime) + attempt-localFileLayer/
-Journal/OutputTransaction. Designusefulregardlesssnapshotmechanism. Firstuseful
-integratedmilestone repeatedcleancompiles+discard, NOTeditedreuse ornewcapsule.
-DirectFSbypasses mapped (PDFwrite/importstat/rawutilities/font/VF/images/TCX/
-source/openin/env/clock). Overlaymustforwardopenouttruncation/read-after-write,
-sourceoverlay+aliases/negativequeries, preserveper-passinputbaselines. Terminal
-forwardedbytes notrollbackable; capturepolicyfortests. Commitpartialfailure
-explicit, NOcrashatomicmultifileclaim. Externaltoolscommit->tool->nextattempt.
-
-AdoptOWNERsplit, notentireproposedAPI/7modulemigration oropenpolicydecisionsyet.
-Need integrate1fc0measurement whencompletion arrives. Encodedformatbytes alone
-savefileread, NOTbincodedecode; cacheddecodedtemplate/sharing choice unmeasured.
-Oneinvocation/TZpolicyperprocess initially; newattemptclock/random policy must
-matchdeclaredfreshprocessenv, notstaledaemonstartup. Resolvermutablelisting/
-negativecacheperattempt; currentthreadlocalcheckpointguardnotnewjournal.
-PrefetchedFileData bytesvssemanticallyconsumedlinesvsraw-wholefileutility
-observations remainDISTINCT; do notinvalidateallfutureeditsjustbecauseinputwas
-bufferedearly, orignoretruewholefilemetadata/hash observations. Target/canonical
-identity forsymlink/hardlink/retarget + outputpublicationpolicy areopenchoices,
-notapproved 'transparent' equivalent. DefaultCLI/privateprofilesunchanged.
-Owner/routeaudits+targetedtests ANDdifferentialoutputs, no completenessproof.
-
-No replacementagent/buildlaunched: measurement1fc0stillownsserialtarget+timing,
-itsresultneededbeforeintegratedsessionimplementation. DoNOTpollit. Nextconsume
-measurement facts andcombinewith thisdesign intoONEconcreteengineeringbrief.
-OneDeepSeekmeasurementactive/zeroGPTreview; THREEArena reservesUNUSED. Root
-587/0/66/schema33/sourcefac9153f unchanged; V12parked; corpuslimits unchanged.
+FIRSTcoherentengineering: privateSession + freshCompileAttempt + in-memory
+FileLayer/journal+commit/discard, noeditreuse yet. Baselineinitiallyvalidated
+immutableFORMATBYTES: readonce/decodePERATTEMPT explicitlymeasured. Cannotpromise
+all41–48ms fixedcostpaidonce (kpseOnceLock alreadyamortizesHostsetupinprocess).
+Factorthisagainstfreshprocessbaseline, DON'TderiveCloneornewpersistentmaps now.
+OrdinaryCLI/privateprofilesdirectbehaviorunchanged, all6exact sequentialclean
+compilecontrols+failed/cancelledthenhealthyattempt gate. RootsinglefinalSolHIGH
+afterDeepSeekimplementation+independentpre-review; THREEArenareservesunused.
+Currentroot587/0/66/schema33/fac9153f; V12parked. Noactiveagents beforelaunch.
 
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
@@ -572,7 +545,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T13:57:30Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T14:31:53Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
