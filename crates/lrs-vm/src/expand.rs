@@ -104,9 +104,12 @@ impl Vm {
         }
     }
 
-    // §368: \csname.
+    // §368: \csname.  The name is a byte string, so the scan collects the
+    // same `byte().unwrap_or(0)` values directly: no token vector plus a
+    // second byte copy for multiletter names.  `Token::byte` is pure and
+    // `get_x_token` has already fixed `cur_tok` at this point.
     fn do_cs_name(&mut self) {
-        let mut chars: Vec<Token> = Vec::new();
+        let mut name: Vec<u8> = Vec::new();
         let saved_in_csname = self.is_in_csname;
         self.is_in_csname = true;
         loop {
@@ -114,7 +117,7 @@ impl Vm {
             if self.cur_cs != CsId::NONE {
                 break;
             }
-            chars.push(self.cur_tok);
+            name.push(self.cur_tok.byte().unwrap_or(0));
         }
         self.is_in_csname = saved_in_csname;
         if self.cur_cmd != END_CS_NAME {
@@ -127,16 +130,10 @@ impl Vm {
             ]);
             self.back_error();
         }
-        let cs = match chars.len() {
+        let cs = match name.len() {
             0 => CsId(NULL_CS as u32),
-            1 => CsId((SINGLE_BASE + chars[0].byte().unwrap_or(0) as usize) as u32),
-            _ => {
-                let mut name = Vec::with_capacity(chars.len());
-                for t in &chars {
-                    name.push(t.byte().unwrap_or(0));
-                }
-                self.id_lookup(&name)
-            }
+            1 => CsId((SINGLE_BASE + name[0] as usize) as u32),
+            _ => self.id_lookup(&name),
         };
         if self.eqtb.cmd(cs) == UNDEFINED_CS {
             self.eq_define(cs, Meaning::new(RELAX, Payload::Int(256)));

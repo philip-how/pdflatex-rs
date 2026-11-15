@@ -1,0 +1,44 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**03-expansion-csname-bytes.tex
+(./03-expansion-csname-bytes.tex (./prelude.tex) EMPTY:<EMPTY> SINGLE:<A> SPACE:<SPACE> HIGH:<HIGH> LONG:<LONG> LONG-AGAIN:<LONG> EXPANDED:<NESTED>
+! Missing \endcsname inserted.
+<to be read again> 
+                   \innerpart 
+l.23 \expandafter\go\csname outer\inner
+                                       \endcsname
+The control sequence marked <to be read again> should
+not appear between \csname and \endcsname.
+
+AFTER-NESTED
+> \protname=macro:
+->\qP .
+l.28 \show\protname
+                   
+
+NOEXPAND:<NOEXPAND> ACTIVE:<ACTIVE>
+! Undefined control sequence.
+l.39 \edef\activename{\csname x@
+                                y\endcsname}
+The control sequence at the end of the top line
+of your error message was never \def'ed. If you have
+misspelled it (e.g., `\hobx'), type `I' and the correct
+spelling (e.g., `I\hbox'). Otherwise just continue,
+and I'll forget about whatever was undefined.
+
+> \activename=macro:
+->\xy .
+l.40 \show\activename
+                     
+
+! Missing \endcsname inserted.
+<to be read again> 
+                   \relax 
+l.42 \expandafter\go\csname bad\relax
+                                     \endcsname
+The control sequence marked <to be read again> should
+not appear between \csname and \endcsname.
+
+AFTER-MISSING )
+No pages of output.
