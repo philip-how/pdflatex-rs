@@ -1,0 +1,28 @@
+Evidence generated at actual UTC 2026-11-15T03:57:31Z
+
+source commit: 0e4502b476801a74d8e2c4ba3cfedde33f173f83
+source tree: 9a4d498ad5e95731b4be5795d7bce4fbe9a09e1a
+crates tree: f90d76da91b52ccaf9996298af5c646d08da9994
+parent: ed05c69707de600a2547462849801ab14badb0f0
+branch: t3/verify-v11-graph-repair (created at exact source)
+origin feature SHA: 0e4502b476801a74d8e2c4ba3cfedde33f173f83
+source/test tail vs exact source: empty (git diff 0e4502b4 -- crates/)
+
+helper (new, this source): /var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502b4
+  bytes=91159640 sha256=c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901
+retained old helper (3a3f4ab7): /var/tmp/hyperref-canonical-role-2026-11-15/helpers/lrs_vm-final-3a3f4ab7
+  bytes=90915840 sha256=ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a
+retained format: /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+  bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+
+RUST_MIN_STACK: unset in every command
+target: /var/tmp/hyperref-canonical-role-2026-11-15/target (reused serially; CARGO_INCREMENTAL=0, CARGO_BUILD_JOBS=1, TMPDIR=/var/tmp)
+disk free at evidence write: 3.9G
+
+cargo: cargo 1.99.1 (5f94df478 2026-08-27)
+rustc: rustc 1.99.1 (58cf8f9c3 2026-10-13)
+python: Python 3.13.7
+PyMuPDF: 1.26.7
+pdftotext: pdftotext version 25.03.0
+git: git version 2.51.0
+kernel: Linux 6.17.0-41-generic x86_64

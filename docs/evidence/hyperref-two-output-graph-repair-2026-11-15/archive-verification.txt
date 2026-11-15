@@ -1,0 +1,11 @@
+Fresh git-archive verification of the final evidence commit
+
+$ rm -rf /var/tmp/hyperref-graph-repair-2026-11-15/archive-verify
+$ mkdir -p /var/tmp/hyperref-graph-repair-2026-11-15/archive-verify
+$ git archive HEAD | tar -x -C /var/tmp/hyperref-graph-repair-2026-11-15/archive-verify
+$ cd /var/tmp/hyperref-graph-repair-2026-11-15/archive-verify/docs/evidence/hyperref-two-output-graph-repair-2026-11-15
+$ sha256sum -c MANIFEST.sha256
+  rc=0; all listed entries OK (self-excluded manifest)
+
+The external full log is /var/tmp/hyperref-graph-repair-2026-11-15/raw/archive-manifest-check-final.log.
+The working tree was clean and the remote branch SHA matched the final commit.

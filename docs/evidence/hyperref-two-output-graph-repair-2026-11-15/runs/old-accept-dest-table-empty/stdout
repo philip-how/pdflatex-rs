@@ -1,0 +1,18 @@
+
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+
+Package rerunfilecheck Warning: File `article.out' has changed.
+(rerunfilecheck)                Rerun to get outlines right
+(rerunfilecheck)                or use package `bookmark'.
+
+ )
+Output written on article.pdf (1 page, 49290 bytes).
+Transcript written on article.log.RESUME-TWO-OUTPUT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=32 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.log pdf=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.pdf aux=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.aux
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 0.81s
+

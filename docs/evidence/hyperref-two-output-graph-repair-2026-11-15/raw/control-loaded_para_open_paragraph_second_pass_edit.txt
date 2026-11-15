@@ -1,0 +1,41 @@
+
+running 1 test
+test checkpoint::tests::loaded_para_open_paragraph_second_pass_edit ... V9 capsule: input=245B output=142B line=23 paragraph_nodes=666 boundary=mode=102 nest_levels=1 paragraph_nodes=666 paragraph_digest=0f31ed9b4502d5954ff06b3eaf93980a328e392109494fab70fa33b8b9412db2 page_contents=0 page_head=true page_total=589824 total_pages=0 input_levels=2 file_records=31 active_file=0 input_line=23 cond_depth=0 save_depth=0 group_level=1
+V9 original fresh resume matches clean pass 2 in log/PDF/aux
+V9 edited fresh resume matches clean edited pass 2 in log/PDF/aux
+REFUSAL-OK: V9 ContinuationLookup with log/aux rollback
+V9 loaded-format open paragraph pre-first-shipout
+native_pass1=true
+capture_pass2_os_exit=true
+fresh_process_resume=true
+unread_suffix_edit=true
+same_pass1_aux=true
+captured_new_prefix_used=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule bytes=10151664 sha256=7db414901db0163d7c6b34677e4f65af2160d59b3c18211891d2cc2308a3c85a
+pass1_aux bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28
+aux_input bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28 read_seq=0 open_seq=1
+aux_output bytes=142 sha256=98750f35c62014a698b51e32955d97a0581fc99e956b49836c0c5a6e0fd6a004 prefix="\\relax \n\\providecommand*{\\memsetcounter}[2]{}\n\\providecommand \\babel@aux [2]{\\global \\let \\babel@toc \\@gobbletwo }\n\\@nameuse{bbl@beforestart}\n"
+prefix next_line=23 line_count=38 len=655 sha256=744b182fe3c0121d3efb9efb3691afd517961507b64a2c990dc73a8b975a2e1f
+marked_source sha256=b53d31bd0f9801d64e240bd37e25e9ab26f90a5fe6d57d98717f84e1982421ad
+edited_source sha256=1bca7779a9a5f5774b2fd000a603e47366395c7101355a3c787214f2edae8fe2
+boundary=mode=102 nest_levels=1 paragraph_nodes=666 paragraph_digest=0f31ed9b4502d5954ff06b3eaf93980a328e392109494fab70fa33b8b9412db2 page_contents=0 page_head=true page_total=589824 total_pages=0 input_levels=2 file_records=31 active_file=0 input_line=23 cond_depth=0 save_depth=0 group_level=1
+original2.log bytes=17697 sha256=43486e52c1966f13b68596900eb4d7787f879a1102b033b82262fbb2e40f7d80
+original2.pdf bytes=29876 sha256=8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b
+original2.aux bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28
+captured.log bytes=15675 sha256=a56d999ee5841b2e4dcd162f4f446d7015a038845ed3ca93c7cd926e55de56b2
+captured.aux bytes=142 sha256=98750f35c62014a698b51e32955d97a0581fc99e956b49836c0c5a6e0fd6a004
+resumed.log bytes=17697 sha256=43486e52c1966f13b68596900eb4d7787f879a1102b033b82262fbb2e40f7d80
+resumed.pdf bytes=29876 sha256=8bdc817a26978f16edd8f337f60a2a821741faabf9a99fa6be4a62e1d030017b
+resumed.aux bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28
+clean-edited.log bytes=17701 sha256=2a9d51116ecc3caf4e5f3800de4f292ca23e31cacb7f1c7988816cabeae2c72d
+clean-edited.pdf bytes=30428 sha256=afb9aa4a1150145209be40138cc6ef568cb6672b5a4aeea5042415674fb00fd0
+clean-edited.aux bytes=245 sha256=3685dfd0e03ec21dadeddbe240b494b05f4099fe07373b88bfb3fbc2936abe5d
+edited-resumed.log bytes=17701 sha256=2a9d51116ecc3caf4e5f3800de4f292ca23e31cacb7f1c7988816cabeae2c72d
+edited-resumed.pdf bytes=30428 sha256=afb9aa4a1150145209be40138cc6ef568cb6672b5a4aeea5042415674fb00fd0
+edited-resumed.aux bytes=245 sha256=3685dfd0e03ec21dadeddbe240b494b05f4099fe07373b88bfb3fbc2936abe5d
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 287 filtered out; finished in 19.22s
+

@@ -1,0 +1,12 @@
+pass1
+  log bytes=9113 sha256=294ac1ab304b94c8aec841b6e7dfc0de2e00624bbebe81c16117e25b030b09ae
+  pdf bytes=49368 sha256=638262cdd44c7726c1af81b6f8f11d39864fc1c654f564949f277b9d5e0e7c97
+  aux bytes=462 sha256=1f22ecfb0441a89a2222845215d88f424efca3de4bbc94fb8bdc5a21e4fa1785
+  out bytes=251 sha256=467ae7920fa5059513e2376e66bb6ef0ab6e53af948eed27287a360b97e6a2a5
+  equal_all_three= {'log': True, 'pdf': True, 'aux': True, 'out': True}
+pass2
+  log bytes=8966 sha256=fe2b8e120c4f83130030e76342bf77bdf239463e64e05a0c831c780e78ca2f34
+  pdf bytes=49299 sha256=21ce89fdb17fd4983145441457745624335b0f1b77cb70e9c0b27ab6fa03d810
+  aux bytes=632 sha256=d2c552f919a029a4fec8f9b2ef3ad6c25bd5f02d9285e256f2c6abd2fac3eba2
+  out bytes=367 sha256=9868297c37a35cec66951a1f7603f3ae1fca43c4d873f94e0b478c347140f97b
+  equal_all_three= {'log': True, 'pdf': True, 'aux': True, 'out': True}

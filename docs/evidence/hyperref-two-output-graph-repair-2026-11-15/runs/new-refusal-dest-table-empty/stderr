@@ -1,0 +1,1 @@
+RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Pdf("restored PDF object runtime: named destination PdfObjId(2) is missing from the runtime name table"), Pdf("openaction target object 10 has no written action body"), Pdf("outline entry PdfObjId(4) action/title is not a written Other object"), Pdf("outline entry PdfObjId(8) action/title is not a written Other object")])

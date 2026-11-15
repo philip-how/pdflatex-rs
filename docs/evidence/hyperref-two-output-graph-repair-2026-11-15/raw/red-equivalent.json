@@ -1,0 +1,345 @@
+{
+  "source_capsule": {
+    "path": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/evidence/pass2.cap",
+    "bytes": 10056514,
+    "sha256": "e61a134f94c9b21f58312ce69446fc5acf396075b4fec5a6e539036c9f116193"
+  },
+  "captured_prefixes": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/evidence/pass2-captured-prefixes",
+  "mutations": {
+    "dest-table-empty": {
+      "path": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-dest-table-empty.cap",
+      "bytes": 10056467,
+      "sha256": "47ec4cdaf81fc5728abaa1a3da283ec32877c609fd682feff0aa54f83ccf8637"
+    },
+    "outline-ancestry-cycle": {
+      "path": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-outline-ancestry-cycle.cap",
+      "bytes": 10056518,
+      "sha256": "21c8c2a330f3ee7d4f42591167dbe87dc35558ce57a99c877492e80a9a9379d2"
+    }
+  },
+  "runs": [
+    {
+      "label": "new-refusal-dest-table-empty",
+      "job": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job",
+      "helper": "/var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502b4",
+      "helper_sha256": "c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901",
+      "capsule": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-dest-table-empty.cap",
+      "capsule_sha256": "47ec4cdaf81fc5728abaa1a3da283ec32877c609fd682feff0aa54f83ccf8637",
+      "capsule_bytes": 10056467,
+      "status": 40,
+      "stdout": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... ",
+      "stderr": "RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Pdf(\"restored PDF object runtime: named destination PdfObjId(2) is missing from the runtime name table\"), Pdf(\"openaction target object 10 has no written action body\"), Pdf(\"outline entry PdfObjId(4) action/title is not a written Other object\"), Pdf(\"outline entry PdfObjId(8) action/title is not a written Other object\")])\n",
+      "pre": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "post": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "pdf_sha256": null,
+      "pdf_semantics": null
+    },
+    {
+      "label": "old-accept-dest-table-empty",
+      "job": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job",
+      "helper": "/var/tmp/hyperref-canonical-role-2026-11-15/helpers/lrs_vm-final-3a3f4ab7",
+      "helper_sha256": "ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a",
+      "capsule": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-dest-table-empty.cap",
+      "capsule_sha256": "47ec4cdaf81fc5728abaa1a3da283ec32877c609fd682feff0aa54f83ccf8637",
+      "capsule_bytes": 10056467,
+      "status": 0,
+      "stdout": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage rerunfilecheck Warning: File `article.out' has changed.\n(rerunfilecheck)                Rerun to get outlines right\n(rerunfilecheck)                or use package `bookmark'.\n\n )\nOutput written on article.pdf (1 page, 49290 bytes).\nTranscript written on article.log.RESUME-TWO-OUTPUT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=32 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.log pdf=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.pdf aux=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 0.81s\n\n",
+      "stderr": "",
+      "pre": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "post": {
+        "log": {
+          "bytes": 8966,
+          "sha256": "9f13d9868bf7aa01cba393f2f9140cf35f701c6aa752d3a27b3ea60b38676091"
+        },
+        "aux": {
+          "bytes": 632,
+          "sha256": "d2c552f919a029a4fec8f9b2ef3ad6c25bd5f02d9285e256f2c6abd2fac3eba2"
+        },
+        "out": {
+          "bytes": 367,
+          "sha256": "9868297c37a35cec66951a1f7603f3ae1fca43c4d873f94e0b478c347140f97b"
+        },
+        "pdf": {
+          "bytes": 49290,
+          "sha256": "daa8b4ade59f5efbcd48cb2979f71212879462f25d8c0c84785af5b0b0dc1415"
+        }
+      },
+      "pdf_sha256": "daa8b4ade59f5efbcd48cb2979f71212879462f25d8c0c84785af5b0b0dc1415",
+      "pdf_semantics": {
+        "pages": 1,
+        "toc": [
+          [
+            1,
+            "First section",
+            0
+          ],
+          [
+            2,
+            "First subsection",
+            0
+          ]
+        ],
+        "names": {
+          "Doc-Start": {
+            "page": 0,
+            "to": [
+              133.768,
+              667.198
+            ],
+            "zoom": 0.0
+          },
+          "page.1": {
+            "page": 0,
+            "to": [
+              132.768,
+              705.06
+            ],
+            "zoom": 0.0
+          },
+          "section.2": {
+            "page": 0,
+            "to": [
+              133.768,
+              585.85
+            ],
+            "zoom": 0.0
+          }
+        },
+        "links": [
+          {
+            "kind": 4,
+            "xref": 12,
+            "from": "Rect(441.2909851074219, 169.052978515625, 456.0140075683594, 179.9010009765625)",
+            "nameddest": "subsection.1.1",
+            "id": ""
+          },
+          {
+            "kind": 2,
+            "xref": 13,
+            "from": "Rect(132.77200317382812, 181.00799560546875, 260.2929992675781, 192.13299560546875)",
+            "uri": "https://example.invalid/",
+            "id": ""
+          },
+          {
+            "kind": 4,
+            "xref": 14,
+            "from": "Rect(294.83099365234375, 235.7750244140625, 309.5539855957031, 246.62298583984375)",
+            "nameddest": "subsection.1.1",
+            "id": ""
+          }
+        ],
+        "text": "1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n2\nSecond section\nSecond paragraph references Section 1.1 again and closes.\n1\n",
+        "catalog": "<<\n  /Type /Catalog\n  /Pages 24 0 R\n  /Outlines 41 0 R\n  /Names 43 0 R\n  /PageMode /UseOutlines\n  /OpenAction 10 0 R\n>>"
+      }
+    },
+    {
+      "label": "new-refusal-outline-ancestry-cycle",
+      "job": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job",
+      "helper": "/var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502b4",
+      "helper_sha256": "c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901",
+      "capsule": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-outline-ancestry-cycle.cap",
+      "capsule_sha256": "21c8c2a330f3ee7d4f42591167dbe87dc35558ce57a99c877492e80a9a9379d2",
+      "capsule_bytes": 10056518,
+      "status": 40,
+      "stdout": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... ",
+      "stderr": "RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Pdf(\"nonempty outline has no root chain ends\"), Pdf(\"outline forest does not reach every entry from its root chain\")])\n",
+      "pre": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "post": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "pdf_sha256": null,
+      "pdf_semantics": null
+    },
+    {
+      "label": "old-accept-outline-ancestry-cycle",
+      "job": "/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job",
+      "helper": "/var/tmp/hyperref-canonical-role-2026-11-15/helpers/lrs_vm-final-3a3f4ab7",
+      "helper_sha256": "ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a",
+      "capsule": "/var/tmp/hyperref-graph-repair-2026-11-15/mutations/fresh-pass2-outline-ancestry-cycle.cap",
+      "capsule_sha256": "21c8c2a330f3ee7d4f42591167dbe87dc35558ce57a99c877492e80a9a9379d2",
+      "capsule_bytes": 10056518,
+      "status": 0,
+      "stdout": "\nrunning 1 test\ntest checkpoint::tests::loaded_checkpoint_process_helper ... [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./article.aux)\n\nLaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n\n\nPackage rerunfilecheck Warning: File `article.out' has changed.\n(rerunfilecheck)                Rerun to get outlines right\n(rerunfilecheck)                or use package `bookmark'.\n\n )\nOutput written on article.pdf (1 page, 49234 bytes).\nTranscript written on article.log.RESUME-TWO-OUTPUT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=32 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.log pdf=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.pdf aux=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-two-output-hyperref/job/article.aux\nok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 0.81s\n\n",
+      "stderr": "",
+      "pre": {
+        "log": {
+          "bytes": 7916,
+          "sha256": "ad3e41d5b2f45705f9469a6694b0823c398355f9b6591b210bdfa27669f10fa2"
+        },
+        "aux": {
+          "bytes": 138,
+          "sha256": "c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106"
+        },
+        "out": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "pdf": null
+      },
+      "post": {
+        "log": {
+          "bytes": 8966,
+          "sha256": "d1953a90990a6f44655c2b64fba32da44c903844513c6774108d13b23277d0c7"
+        },
+        "aux": {
+          "bytes": 632,
+          "sha256": "d2c552f919a029a4fec8f9b2ef3ad6c25bd5f02d9285e256f2c6abd2fac3eba2"
+        },
+        "out": {
+          "bytes": 367,
+          "sha256": "9868297c37a35cec66951a1f7603f3ae1fca43c4d873f94e0b478c347140f97b"
+        },
+        "pdf": {
+          "bytes": 49234,
+          "sha256": "d3de5ddf2f37e6bb38f36e4dee860074a0a279ff12cf08477d929ecd947e123b"
+        }
+      },
+      "pdf_sha256": "d3de5ddf2f37e6bb38f36e4dee860074a0a279ff12cf08477d929ecd947e123b",
+      "pdf_semantics": {
+        "pages": 1,
+        "toc": [],
+        "names": {
+          "Doc-Start": {
+            "page": 0,
+            "to": [
+              133.768,
+              667.198
+            ],
+            "zoom": 0.0
+          },
+          "page.1": {
+            "page": 0,
+            "to": [
+              132.768,
+              705.06
+            ],
+            "zoom": 0.0
+          },
+          "section.1": {
+            "page": 0,
+            "to": [
+              133.768,
+              667.198
+            ],
+            "zoom": 0.0
+          },
+          "section.2": {
+            "page": 0,
+            "to": [
+              133.768,
+              585.85
+            ],
+            "zoom": 0.0
+          },
+          "subsection.1.1": {
+            "page": 0,
+            "to": [
+              133.768,
+              647.37
+            ],
+            "zoom": 0.0
+          }
+        },
+        "links": [
+          {
+            "kind": 4,
+            "xref": 12,
+            "from": "Rect(441.2909851074219, 169.052978515625, 456.0140075683594, 179.9010009765625)",
+            "page": 0,
+            "to": "Point(133.768, 647.37)",
+            "zoom": 0.0,
+            "nameddest": "subsection.1.1",
+            "id": ""
+          },
+          {
+            "kind": 2,
+            "xref": 13,
+            "from": "Rect(132.77200317382812, 181.00799560546875, 260.2929992675781, 192.13299560546875)",
+            "uri": "https://example.invalid/",
+            "id": ""
+          },
+          {
+            "kind": 4,
+            "xref": 14,
+            "from": "Rect(294.83099365234375, 235.7750244140625, 309.5539855957031, 246.62298583984375)",
+            "page": 0,
+            "to": "Point(133.768, 647.37)",
+            "zoom": 0.0,
+            "nameddest": "subsection.1.1",
+            "id": ""
+          }
+        ],
+        "text": "1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n2\nSecond section\nSecond paragraph references Section 1.1 again and closes.\n1\n",
+        "catalog": "<<\n  /Type /Catalog\n  /Pages 24 0 R\n  /Names 42 0 R\n  /PageMode /UseOutlines\n  /OpenAction 10 0 R\n>>"
+      }
+    }
+  ]
+}

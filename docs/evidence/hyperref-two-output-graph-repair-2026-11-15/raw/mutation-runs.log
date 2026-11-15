@@ -1,0 +1,7 @@
+fresh-pass2-dest-table-empty.cap: 47ec4cdaf81fc5728abaa1a3da283ec32877c609fd682feff0aa54f83ccf8637 10056467 B
+fresh-pass2-outline-ancestry-cycle.cap: 21c8c2a330f3ee7d4f42591167dbe87dc35558ce57a99c877492e80a9a9379d2 10056518 B
+/var/tmp/hyperref-graph-repair-2026-11-15/raw/red-equivalent.json
+new-refusal-dest-table-empty status 40 pdf None toc 0 names 0 stderr RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Pdf("restored PDF object runtime: named destination PdfObjId(2) is missing from the runtime name table"), Pdf("op
+old-accept-dest-table-empty status 0 pdf daa8b4ade59f5efbcd48cb2979f71212879462f25d8c0c84785af5b0b0dc1415 toc 2 names 3 stderr 
+new-refusal-outline-ancestry-cycle status 40 pdf None toc 0 names 0 stderr RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Pdf("nonempty outline has no root chain ends"), Pdf("outline forest does not reach every entry from its root chai
+old-accept-outline-ancestry-cycle status 0 pdf d3de5ddf2f37e6bb38f36e4dee860074a0a279ff12cf08477d929ecd947e123b toc 0 names 5 stderr 
