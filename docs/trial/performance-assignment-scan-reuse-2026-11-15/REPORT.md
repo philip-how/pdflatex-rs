@@ -60,6 +60,11 @@ reused target, and the debug/lib-test helpers were frozen separately after the
 final test build.  Restoring the ordinary source and rebuilding the release
 reproduced SHA-256 `013df9…` byte-identically.
 
+The benchmark raw records name source SHA `2b644087`, the commit at which the
+campaign ran.  The later source/test amend `7ecb5bf6` changed only
+`crates/lrs-vm/tests/trace/PASSING` (adding the new trace name); production
+source is byte-identical and the ordinary release rebuilt byte-identically.
+
 ## Source change
 
 `scan_toks` keeps its existing single working buffer in `scan_toks_head` and
@@ -131,7 +136,7 @@ primary warmups, 24 replica warmups, 112 primary timed samples and 84 replica
 timed samples are retained in `evidence/bench/*/raw/`; the run directories
 remain in the cache.  No sample failed the guards.
 
-### Primary (2026-11-15T20:29Z)
+### Primary (2026-11-15T09:21:26Z-09:22:17Z)
 
 | Workload | Baseline median ± MAD ms | Candidate median ± MAD ms | Ratio of medians | Paired median | Paired min-max | CPU ms base/cand | Peak RSS kB base/cand |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -144,7 +149,7 @@ remain in the cache.  No sample failed the guards.
 | arXiv:2611.14493 | 929.994 ± 1.060 | 901.923 ± 2.179 | 0.9698 | **0.9711** | 0.9597-0.9808 | 928.6 / 900.6 | 64,536 / 64,480 |
 | arXiv:2401.02010 | 355.281 ± 0.955 | 350.280 ± 0.902 | 0.9859 | **0.9837** | 0.9640-0.9898 | 354.2 / 349.1 | 47,100 / 47,084 |
 
-### Replication (2026-11-15T20:32Z, independent target-family run)
+### Replication (2026-11-15T09:22:30Z-09:23:18Z, independent target-family run)
 
 | Workload | Baseline median ± MAD ms | Candidate median ± MAD ms | Ratio of medians | Paired median | Paired min-max |
 |---|---:|---:|---:|---:|---:|
