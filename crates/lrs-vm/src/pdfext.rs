@@ -400,11 +400,12 @@ impl Vm {
                     Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, path).into_bytes(),
                     None => Vec::new(),
                 };
-                if self.tracks_loaded_checkpoints() {
+                if self.tracks_loaded_any() {
                     let (target, role) = crate::classify_raw_file_observation(
                         &self.state.job_name,
                         &name,
                         path.as_deref(),
+                        self.tracks_second_output(),
                     );
                     self.note_raw_file_observation(RawFileObservation::new(
                         crate::RawFileUtility::FileModDate,
@@ -424,11 +425,12 @@ impl Vm {
                 let name = String::from_utf8_lossy(&s).into_owned();
                 let (path, size) = pdfutil::file_size_observed(&name);
                 let result = size.map(|n| n.to_string().into_bytes()).unwrap_or_default();
-                if self.tracks_loaded_checkpoints() {
+                if self.tracks_loaded_any() {
                     let (target, role) = crate::classify_raw_file_observation(
                         &self.state.job_name,
                         &name,
                         path.as_deref(),
+                        self.tracks_second_output(),
                     );
                     self.note_raw_file_observation(RawFileObservation::new(
                         crate::RawFileUtility::FileSize,
@@ -450,11 +452,12 @@ impl Vm {
                     let name = String::from_utf8_lossy(&s).into_owned();
                     let (path, digest) = pdfutil::md5_file_observed(&name);
                     let result = digest.unwrap_or_default();
-                    if self.tracks_loaded_checkpoints() {
+                    if self.tracks_loaded_any() {
                         let (target, role) = crate::classify_raw_file_observation(
                             &self.state.job_name,
                             &name,
                             path.as_deref(),
+                            self.tracks_second_output(),
                         );
                         self.note_raw_file_observation(RawFileObservation::new(
                             crate::RawFileUtility::Md5File,
@@ -512,11 +515,12 @@ impl Vm {
                 } else {
                     let (path, dump) = pdfutil::file_dump_observed(&name, offset, length);
                     let result = dump.unwrap_or_default();
-                    if self.tracks_loaded_checkpoints() {
+                    if self.tracks_loaded_any() {
                         let (target, role) = crate::classify_raw_file_observation(
                             &self.state.job_name,
                             &name,
                             path.as_deref(),
+                            self.tracks_second_output(),
                         );
                         self.note_raw_file_observation(RawFileObservation::new(
                             crate::RawFileUtility::FileDump,

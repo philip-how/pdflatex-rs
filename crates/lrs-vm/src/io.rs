@@ -199,7 +199,7 @@ impl Vm {
             return;
         }
         // `tex.ch` §53.1374: web2c logs successful \openout operations.
-        if self.tracks_loaded_checkpoints() {
+        if self.tracks_loaded_any() {
             self.note_loaded_output_open(stream, &name);
         }
         if self.log_opened && log_openout_enabled() {

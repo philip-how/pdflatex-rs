@@ -252,7 +252,7 @@ impl Vm {
         // representable canonical identity; never reject an ordinary load.
         // Ordinary compilation also never pays the canonicalise/SHA-256 cost:
         // the crate-private tracking constructor is the only way to enable it.
-        let format_identity = if self.tracks_loaded_checkpoints() {
+        let format_identity = if self.tracks_loaded_any() {
             let format_ident = format.format_ident.clone();
             let format_interaction = format.interaction;
             std::fs::canonicalize(&path).ok().and_then(|canonical| {
@@ -446,7 +446,7 @@ impl Vm {
         expected: &crate::checkpoint::LoadedFormatIdentity,
         etex: bool,
     ) -> Result<ResumeFormatPreparation, String> {
-        if !self.tracks_loaded_checkpoints() {
+        if !self.tracks_loaded_any() {
             return Err(
                 "resume format preparation requires loaded-checkpoint tracking".to_string(),
             );

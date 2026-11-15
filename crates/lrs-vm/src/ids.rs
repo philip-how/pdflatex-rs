@@ -87,7 +87,7 @@ impl TokenCapture {
 ///
 /// Serialization writes each list once, in id order; resolution recreates
 /// exactly one `TokenList` per entry so every reference shares its `Rc`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct TokenTable {
     lists: Vec<TokenList>,
 }

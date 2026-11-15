@@ -69,7 +69,7 @@ pub(crate) struct ImageConfigSnapshot {
 }
 
 impl ImageConfigSnapshot {
-    fn capture(config: &crate::pdf::image::ImageConfig) -> Self {
+    pub(super) fn capture(config: &crate::pdf::image::ImageConfig) -> Self {
         ImageConfigSnapshot {
             major: config.major,
             minor: config.minor,
@@ -81,7 +81,7 @@ impl ImageConfigSnapshot {
         }
     }
 
-    fn restore(self) -> crate::pdf::image::ImageConfig {
+    pub(super) fn restore(self) -> crate::pdf::image::ImageConfig {
         crate::pdf::image::ImageConfig {
             major: self.major,
             minor: self.minor,
