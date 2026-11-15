@@ -1,0 +1,23 @@
+# Pinned artifacts and experiment inputs (2026-11-15)
+361ce818ee5ed85a0e49405ce912946ecc46ce5b11fc30d52cf07d0c2b45f0a2  /home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818
+4162416 /home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818
+52ba33e17f8c927c82cdb42622799feb1faf01d423ce914f8dc350376a415dcf  /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate
+4161536 /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate
+9f32d30bb05415df2b6131a96d8e7fe457e097b20cf49da63345ffab60675d89  /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-counter-base-749e8c5d
+4165784 /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-counter-base-749e8c5d
+75ebcbcda4c0fb27891a9aa8bd83ac8a59fcf2d649a49f44f7cfed96a733beea  /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-counter-candidate
+4165432 /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-counter-candidate
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+11326570 /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+2405736 /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+1237bfc8df371a3502200ed48390f27f762a5aa98549178afe36c08c966b07f1  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/instrumentation/base-scancount.rs
+153973ff38e8f3fa266b39e3f69eca8ea285d9f7b4171a789e4d3a0c455ea0b0  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/instrumentation/candidate-scancount.rs
+08b27bd21d5fd82797d60323e4c5bc69bace4a0dc27a8b7c5875cc32458011d5  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/instrumentation/base.patch
+7943a5667d939dbe31a43169b61e5cc8f28deab9932db3a114c4ceb50de877c7  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/instrumentation/candidate.patch
+f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/artifacts/arxiv-2401.02010.pdf
+8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/artifacts/arxiv-2611.14493.pdf
+a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/artifacts/gx.pdf
+cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/artifacts/hello.pdf
+108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6  docs/trial/performance-scanner-token-buffer-2026-11-15/evidence/artifacts/long.pdf
