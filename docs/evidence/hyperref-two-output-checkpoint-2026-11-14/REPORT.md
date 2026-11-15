@@ -9,14 +9,14 @@ outputs (`article.aux`, `article.out`) at the reviewed stable positive
 outer-vertical, empty-current-list, pre-first-shipout boundary.
 
 - First actual UTC `2026-11-14T23:28:43Z` (Saturday, allowed); final evidence
-  run `2026-11-15T02:03Z`-`02:10Z` Sunday.  Hard stop Monday
+  run `2026-11-15T02:14Z`-`02:21Z` Sunday.  Hard stop Monday
   `2026-11-16T00:55Z`.
 - Base/trial `22a30e3a` on `t3/hyperref-two-pass-checkpoint`.
 - Retained genuine schema-33 format, unchanged:
   `/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`,
   11326570 B, SHA-256 `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`.
 - Final test binary `/var/tmp/hyperref-feature-target/debug/deps/lrs_vm-a7deaa6d1f4f3644`,
-  SHA-256 `7f4716a58b31b1cd97be8807409f991c556e9a3e0b32ec689473fb857300a2e8`.
+  SHA-256 `b58c149dc898ff73691948cdd1ae3dbb0400ec7a95cbf62aa9c5cbae88629e31`.
   Normal stack: `RUST_MIN_STACK` unset; no 64 MiB setting.
 - One own target with `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=1`,
   `TMPDIR=/var/tmp`.  No retained target/format/evidence was overwritten or
@@ -161,15 +161,17 @@ Controls: V6 article, V7 suffix edit, V8 second pass, V9 open paragraph and
 V10 PDF shell positives each passed once under the retained format
 (`raw/control-*.txt`).  Final `cargo test -j1 -p lrs-vm -p lrs-kpse`:
 **579 passed / 0 failed / 66 ignored across 24 sections**.  The four new
-ignored independent-process tests and two new non-ignored unit tests account
-for the deltas; all older counts/schedules remain.
+ignored independent-process tests and the new unit tests are included; all
+older counts/schedules remain and 579/0/66 is the actual aggregate.
 
 ## Limits
 
 Fixtures only; one real hyperref article shape, not a broad package support
 claim.  No suffix edit, source patch, HMODE/open-paragraph extension,
 after-shipout/PDF/FS transaction, images/imports, microtype/font runtime,
-public CLI/API, performance or corpus credit.  Corpus accounting remains 106
+public CLI/API, performance or corpus credit.  The accepted outline shape is
+the measured closed-parent/zero-leaf bookmark topology; open bookmarks are an
+explicit refusal, not silently rewritten.  Corpus accounting remains 106
 verified passes plus the accepted 14505 compatibility and 08149 verification
 limitations; the font-six-only deferral is unchanged.  Pre-review disposition
 is recorded in `PRE-REVIEW.md` once the independent DeepSeek pass completes.

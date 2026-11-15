@@ -142,6 +142,9 @@ Measured 2026-11-14:
   earlier one-section discovery fixture had nine slots, one outline and
   `openaction=6`; it is historical, not the final acceptance shape.
 
+The accepted outline count policy is closed parents (`count` negative whose
+magnitude equals the direct-child chain length) and zero-count leaves; an open
+bookmark (`count` positive) is an explicit refusal, not a silent rewrite.
 These are the owners the new family represents.  The discovery source probe is
 removed before the feature commit; the retained real fixtures are the
 acceptance inputs.

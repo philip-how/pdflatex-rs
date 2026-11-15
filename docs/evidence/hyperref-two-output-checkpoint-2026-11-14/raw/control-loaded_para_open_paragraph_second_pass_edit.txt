@@ -8,7 +8,7 @@ unread_suffix_edit=true
 same_pass1_aux=true
 captured_new_prefix_used=true
 format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
-capsule bytes=10152616 sha256=d873be6241a9f813303063143b104ce33a1c67632265c6caddf55a591e6c485a
+capsule bytes=10152616 sha256=199c50c56edb63d0fa9d8c4ba7d27ad838032f01750668c1e9332270b6310559
 pass1_aux bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28
 aux_input bytes=245 sha256=80901671ae61663890ba721f30c98d8fecbc804d5d1e175093f93e32fcd6dc28 read_seq=0 open_seq=1
 aux_output bytes=142 sha256=98750f35c62014a698b51e32955d97a0581fc99e956b49836c0c5a6e0fd6a004 prefix="\\relax \n\\providecommand*{\\memsetcounter}[2]{}\n\\providecommand \\babel@aux [2]{\\global \\let \\babel@toc \\@gobbletwo }\n\\@nameuse{bbl@beforestart}\n"
@@ -33,5 +33,5 @@ edited-resumed.aux bytes=245 sha256=3685dfd0e03ec21dadeddbe240b494b05f4099fe0737
 
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 23.02s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 24.73s
 
