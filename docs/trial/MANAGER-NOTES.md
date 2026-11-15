@@ -28,14 +28,21 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
 - V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
-## One-off Fable 5.2 research authorization — USED, RUNNING
+## One-off Fable 5.2 attempt FAILED; proceed without it
 
-User authorized ONE research opinion through CURSOR (2026-11-15T01:53Z).
-Launched2026-11-15~04:50Z AFTER fresh DeepSeek matched profiles/counters were
-ready; capabilities exactCursor/claude-fable-5-2 options effortmax,300kcontext,
-fastModefalse. This spends authorization; no further Fable calls/rechecks/
-replacements inferred. No providerfallback. Task and nextboundary below.
-DeepSeek owns ensuing experiments/implementation; finalSolHIGH sourcegate stays.
+CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
+says reset2026-11-18. It DID run ~11min source/stackanalysis, but no finished
+report/recommendation/commit/approval. Threadread confirmsfailed/noactiveRun.
+Untracked partialscript preserved in finished checkoutt3-69d4e26a-be53fd5c32710f73
+under docs/trial/fable-performance-direction-2026-11-15/reanalyze_stacks.py;
+/tmp/fable-*.txt partialoutputs may exist. Do not treat unfinishedanalysis as
+validated direction or overwrite it. No productionchange fromattempt.
+User objected to choosingmax; manager acknowledged badbudgetjudgment. User then
+explicitly says go withoutFable. NO retries/reschedule/provider/modelsubstitution
+or extraFable calls. Attempt authorization USED; newcall needs fresh explicit
+userinstruction. Premium 'smart one-off' does not implymax; respectdefault/high.
+Existing DeepSeek max/unlimited engineering and Sol HIGH finalgate remain as
+already authorized. Continue normalproject, no replacementresearch delegate.
 
 ## Current reviewed trial
 
@@ -98,7 +105,7 @@ New helper /var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502
 91159640B SHA c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901.
 No outstanding review/featurefix. Do not repeat these campaigns.
 
-## Current warm-compile research complete; one-off Fable running
+## Current warm-compile research complete
 
 DeepSeek2380b195 COMPLETE, docs-only0b83ca64c6ea0d9d890e203fb417f26288d616ed
 origin/t3/warm-compile-research-bundle; source exact7517ed63. Manager checked
@@ -117,27 +124,42 @@ TokenList::new49%alloccalls/32%bytes real14493,43%/27%02010; not wall percentage
 Real14493late2/7CPUtail kept, same-sessionreplica not reproduced. No binshidden.
 Longlayout/nodeblock remains,macrocontrol mostlyinterpreter. Normaltrackingoff.
 
-One-off Cursor Fable5.2 research RUNNING (authorization USED):
-node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A47da9098-71c8-4cd9-943d-a721dca55dc4
-ExactCursor/claude-fable-5-2 effortmax/context300k/fastModefalse, owncheckout
-basec640da1d (code7517ed63). Budget30–55min/cap75, source/evidence researchonly,
-NOchildren/builds/benchmark/sourcefixes/cleanup/PR/mainpush. Storage2.1GiB so
-read-only source/rawanalysis, own docs-only recommendation+supportingmanifest
-expected docs/trial/fable-performance-direction-2026-11-15/REPORT.md.
-Asked challenge ranking, identify misleadingmetrics, choose ONE next concrete
-DeepSeek experiment withbenefitbounds/risks/test+stopcriteria/mediumtermdirection.
-Important manager objection explicitly in brief: current DeepSeek brief claims
-scratchVm::new formatload10–20mssavings frominclusiveprofile, but earlier
-phase-timed V7restartdiagnosis measured FIRST Host18.568ms, SECOND scratchVm
-only0.253ms. Likely cachedkpse: reconcileactualsource beforechasingstartup.
-Also audit allocationbracket overlap and whyallocshares aren'twallsavings.
-No publiceditor/same-process assumption, no format-vs-editlatency confusion.
+Fable attempt FAILED as recorded above; no finished report. Root warmbundle
+remains evidence, not endorsed Fable direction. ScratchVm startup10–20ms claim
+remains suspect (prior secondVm only0.253ms vs firstHost18.568ms); do not pursue
+without direct phase proof. No source/policy change justified bypartials.
 
-Completion wakes; NO polls/waits/extra Fable. Next consume report and choose
-DeepSeek coherent experiment, no GPT re-research. Root reviewedV11/schema33,
-corpus106+twoacceptedlimits and font6-only unchanged. No active GPT review or
-engineering. No pairedtiming whileotherbuilds active. HardstopMonday00:55 in
-brief; pricingguardlastverified04:08:44Z enabled/boundmanager/future00:55.
+## Active normal DeepSeek macro-argument ownership optimization
+
+node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A724da212-1835-4b81-a40b-00a7f589cd2e
+Provideropencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownprepared
+worktree root37e6e42b (engine7517ed63). User says proceed withoutFable; this is
+ordinary authorized engineering, not a replacementresearchopinion. Budget
+55–85min/cap110, nochildren/reviews/othermodels. Narrowonewin: macro_call
+currently clones temp_head toVecs, trims withanothercopy, thenRc lists. Explore
+one finalTokenList directlyfromselectedslice, pstack owningTokenLists andmove
+toparam_stack while REUSING temp_headcapacity. Avoidnaive mem::take causing
+perargumentgrowth. No TokenListrepresentation/schema/ordinarytracking/checkpoint/
+get_next/hash/PNG/startup changes. Allstrip/delimiter/tracing/runaway/long/outer/
+identity/snapshot semantics exact. If no realwin revertproduction/reporthonest.
+
+Counterbeforeafter separateuntimedbinary; pairedrelease frozen59453d72 vsnew,
+CPU3/warmcache/freshprocess/convergedaux/2warmups/n7eightcontrols, equalpaired
+samples retained/anomalies disclosed. Correctness traces/formatreload/actualPDF/
+fonts/CMap/fullauxunion+all55longpages, relevantcheckpointstate, ONEfullnative
+suiteonfinalcode. No repeatedcorpus/reference/formatbuild. Own demanding pre-
+review; no selfGO, onecoherentSolHIGH final gate only ifworthkeeping.
+Storage1.9GiB: reuse inactive canonicaltest/perf-current-warmtargetsserially,
+keepfrozenhelpers/formats/evidence; incremental0/jobs1/var/tmp, netnew~600MiBcap
+andstopbefore<1GiB. No pre-existingcleanup. Candidateuninstrelease frozenownpath;
+no build/profile whiletiming. New docs/trial/performance-macro-argument-copy-
+2026-11-15/, source/test then evidencecommits/ownbranchpush/archiveverified.
+Manager/PLAN untouched. Corpus106+twoacceptedlimits/font6-only unchanged.
+
+ActualUTC05:03:30Z Sunday allowed; pause75b3d8e5 reverifiedenabled/boundmanager/
+futureMonday2026-11-16T00:55Z BEFOREpaidlaunch; hardstopinbrief. Completion
+wakes, no polls. Next consume measuredwin/correctness/sourcereport and oneSolHIGH
+review ifjustified; don'trepeatFable/research/fullcampaigns or inventwin.
 
 ## Retained artifacts and storage
 
@@ -155,7 +177,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-2.1GiB free last checked. Preserve retained targets/artifacts. New builds normally
+1.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -168,7 +190,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T04:08:44Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T05:03:30Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
