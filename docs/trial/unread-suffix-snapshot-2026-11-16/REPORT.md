@@ -98,7 +98,9 @@ It then changes only `files[0].lines[next..]`. A targeted digest of every other
 owner is asserted unchanged before/after the edit. The original on-disk source
 is moved out of the run directory, so resumed execution cannot silently re-read
 it. This is a **controlled fixture admission**, not a general dependency
-validator.
+validator. The `FileLayer` journal was used only to collect the declared
+observations for this fixture; its event list is diagnostic and is **not**
+treated as a complete dependency-reuse proof.
 
 Each run directory is a fresh copy of the exact baseline; file bytes and
 access/modification metadata are preserved and verified. The measured branch
