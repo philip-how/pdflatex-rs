@@ -16,7 +16,7 @@ V12 remains parked/unmerged; only its fixture bytes are used as test input.
 | Frozen ordinary baseline | `~/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate`, SHA-256 `04fa128243ebb060f78aa195b4249bcfadada310bba3763da682ebd88fdb73671a` |
 | Current ordinary release helper | `/var/tmp/hyperref-canonical-role-2026-11-15/target/release/lrs-vm`, SHA-256 `868f000934b2bbcd9e35471348470b36b66def4fe25b31ce73d306870d69b291` |
 | Campaign evidence | `/var/tmp/lrs-session-campaign-head-2026-11-16/` |
-| Retained debug unit helper | `/var/tmp/lrs-session-foundation-2026-11-16/helpers/lrs_vm-libtest-session`, SHA-256 `0d96f4753e95049ac369970098b69fe0264c04b272be0156912aef13dbbb7b67`; 327 listed tests, 33 session tests |
+| Retained debug unit helper | `/var/tmp/lrs-session-foundation-2026-11-16/helpers/lrs_vm-libtest-session`, SHA-256 `0d96f4753e95049ac369970098b69fe0264c04b272be0156912aef13dbbb7b67`; 327 listed tests = 294 old + 33 new session tests (nonzero inventory) |
 | Retained ordinary release helper | `/var/tmp/lrs-session-foundation-2026-11-16/helpers/lrs-vm-release`, SHA-256 `868f000934b2bbcd9e35471348470b36b66def4fe25b31ce73d306870d69b291` |
 
 No manager/PLAN edit, PR, new worktree, main/trial-sibling push, format build,
