@@ -1,0 +1,110 @@
+process_start	0.002
+diag_config	0.010	snapshot=EndPreamble	pid=2808496
+vm_new	17.506
+run_begin	17.509
+format_load_begin	17.524
+format_read_end	21.030
+format_decode_end	36.841
+format_restore_end	40.379
+format_scrub_end	41.919
+format_scratch_begin	41.920
+format_scratch_end	42.160
+format_load_end	42.231
+main_file	43.062	file=0	depth=2	display=./main.tex
+input_open	43.063	file=0	name=main	ext=.tex	depth=2	display=./main.tex
+input_open	44.942	file=1	name=acmart	ext=.cls	depth=17	display=./acmart.cls
+input_open	46.356	file=2	name=xkeyval	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/xkeyval/xkeyval.sty
+input_open	46.472	file=3	name=xkeyval	ext=.tex	depth=33	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/xkeyval/xkeyval.tex
+input_open	46.527	file=4	name=xkvutils	ext=.tex	depth=34	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/xkeyval/xkvutils.tex
+input_open	46.603	file=5	name=keyval	ext=.tex	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/xkeyval/keyval.tex
+input_open	48.536	file=6	name=xstring	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/xstring/xstring.sty
+input_open	48.722	file=7	name=xstring	ext=.tex	depth=33	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/xstring/xstring.tex
+input_open	51.477	file=8	name=iftex	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty
+input_open	55.800	file=9	name=amsart	ext=.cls	depth=31	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls
+input_open	58.600	file=10	name=amsmath	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty
+input_open	60.231	file=11	name=amstext	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty
+input_open	61.325	file=12	name=amsgen	ext=.sty	depth=75	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty
+input_open	63.243	file=13	name=amsbsy	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty
+input_open	64.994	file=14	name=amsopn	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty
+input_open	70.026	file=15	name=umsa	ext=.fd	depth=39	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd
+input_open	71.291	file=16	name=amsfonts	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+input_open	77.572	file=17	name=microtype	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.sty
+input_open	79.530	file=18	name=etoolbox	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+input_open	85.205	file=19	name=microtype-pdftex	ext=.def	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype-pdftex.def
+input_open	86.842	file=20	name=microtype	ext=.cfg	depth=38	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.cfg
+input_open	127.841	file=21	name=booktabs	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty
+input_open	129.591	file=22	name=refcount	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty
+input_open	130.869	file=23	name=ltxcmds	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+input_open	132.656	file=24	name=infwarerr	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+input_open	134.649	file=25	name=totpages	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/totpages/totpages.sty
+input_open	135.812	file=26	name=everyshi	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/everyshi/everyshi.sty
+input_open	138.527	file=27	name=environ	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/environ/environ.sty
+input_open	139.796	file=28	name=trimspaces	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/trimspaces/trimspaces.sty
+input_open	141.771	file=29	name=natbib	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/natbib/natbib.sty
+input_open	148.252	file=30	name=hyperref	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+input_open	150.150	file=31	name=kvsetkeys	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+input_open	151.966	file=32	name=kvdefinekeys	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+input_open	153.670	file=33	name=pdfescape	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+input_open	155.465	file=34	name=pdftexcmds	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+input_open	158.423	file=35	name=hycolor	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty
+input_open	162.251	file=36	name=nameref	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+input_open	164.008	file=37	name=gettitlestring	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+input_open	165.388	file=38	name=kvoptions	ext=.sty	depth=74	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+input_open	174.119	file=39	name=stringenc	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty
+input_open	176.806	file=40	name=pd1enc	ext=.def	depth=39	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def
+input_open	179.865	file=41	name=intcalc	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty
+input_open	182.072	file=42	name=puenc	ext=.def	depth=40	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def
+input_open	197.609	file=43	name=url	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty
+input_open	200.165	file=44	name=bitset	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+input_open	202.229	file=45	name=bigintcalc	ext=.sty	depth=61	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+input_open	213.253	file=46	name=hpdftex	ext=.def	depth=34	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+input_open	215.452	file=47	name=rerunfilecheck	ext=.sty	depth=48	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+input_open	219.013	file=48	name=uniquecounter	ext=.sty	depth=62	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+input_open	222.804	file=49	name=hyperxmp	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperxmp/hyperxmp.sty
+input_open	225.415	file=50	name=ifmtarg	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/ifmtarg/ifmtarg.sty
+input_open	227.136	file=51	name=ifthen	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/ifthen.sty
+input_open	228.974	file=52	name=ifdraft	ext=.sty	depth=49	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/oberdiek/ifdraft.sty
+input_open	232.507	file=53	name=ifluatex	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifluatex.sty
+input_open	235.240	file=54	name=graphicx	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+input_open	236.824	file=55	name=graphics	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+input_open	237.866	file=56	name=trig	ext=.sty	depth=62	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty
+input_open	238.726	file=57	name=graphics	ext=.cfg	depth=52	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+input_open	239.446	file=58	name=pdftex	ext=.def	depth=52	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def
+input_open	243.169	file=59	name=xcolor	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty
+input_open	253.399	file=60	name=color	ext=.cfg	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg
+input_open	256.734	file=61	name=mathcolor	ext=.ltx	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx
+input_open	259.988	file=62	name=dvipsnam	ext=.def	depth=33	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/dvipsnam.def
+input_open	264.414	file=63	name=svgnam	ext=.def	depth=33	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/svgnam.def
+input_open	271.977	file=64	name=x11nam	ext=.def	depth=33	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/x11nam.def
+input_open	288.121	file=65	name=geometry	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty
+input_open	289.486	file=66	name=ifvtex	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty
+input_open	294.991	file=67	name=manyfoot	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/ncctools/manyfoot.sty
+input_open	296.188	file=68	name=nccfoots	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/ncctools/nccfoots.sty
+input_open	299.179	file=69	name=glyphtounicode	ext=.tex	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftex/glyphtounicode.tex
+input_open	304.021	file=70	name=cmap	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/cmap/cmap.sty
+input_open	310.582	file=71	name=caption	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption.sty
+input_open	312.137	file=72	name=caption3	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption3.sty
+input_open	319.075	file=73	name=caption-ams-smf	ext=.sto	depth=53	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/caption/caption-ams-smf.sto
+input_open	329.240	file=74	name=float	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/float/float.sty
+input_open	334.676	file=75	name=comment	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/comment/comment.sty
+input_open	337.512	file=76	name=fancyhdr	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/fancyhdr/fancyhdr.sty
+input_open	347.981	file=77	name=array	ext=.sty	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty
+input_open	350.885	file=78	name=listings	ext=.sty	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/listings/listings.sty
+input_open	356.211	file=79	name=lstpatch	ext=.sty	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/listings/lstpatch.sty
+input_open	357.159	file=80	name=lstmisc	ext=.sty	depth=26	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/listings/lstmisc.sty
+input_open	359.616	file=81	name=listings	ext=.cfg	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/listings/listings.cfg
+input_open	382.014	file=82	name=balance	ext=.sty	depth=19	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/preprint/balance.sty
+input_open	383.795	file=83	name=l3backend-pdftex	ext=.def	depth=16	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+aux_open	384.682	file=84	depth=5	display=./main.aux
+input_open	384.684	file=84	name=main	ext=.aux	depth=5	display=./main.aux
+aux_eof	385.012	file=84	depth=5
+input_open	386.848	file=85	name=umsa	ext=.fd	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd
+input_open	387.661	file=86	name=umsb	ext=.fd	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd
+input_open	390.227	file=87	name=mt-cmr	ext=.cfg	depth=13	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/mt-cmr.cfg
+input_open	407.509	file=88	name=main	ext=.out	depth=14	display=./main.out
+input_open	407.986	file=89	name=main	ext=.out	depth=14	display=./main.out
+input_open	410.085	file=90	name=supp-pdf	ext=.mkii	depth=12	display=/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+input_open	412.060	file=91	name=epstopdf-base	ext=.sty	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+input_open	413.742	file=92	name=epstopdf-sys	ext=.cfg	depth=25	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+preamble_end	423.475	file=0	line=46	depth=2	mode=1
+snapshot_probe	479.100	boundary=endpreamble	capture_ms=9.641	encode_ms=9.050	decode_ms=18.374	restore_ms=5.579	bytes=13911191	sha256=ca6cde76ffa53790abbff94062e940c6435c978c7895ebc9e0ae75d55a2cc971	restored_ok=true	restore_error=	rss_before_kb=40636	hwm_before_kb=47324	rss_after_kb=80468	hwm_after_kb=80468	cs_slots=48596	cs_entries=47814	meanings=48596	save_stack=0	node_slots=19	node_used=11	fonts=50	file_count=93	file_bytes=2386398	input_levels=2	obj_slots=175	obj_runtime_bodies_bytes=12584	obj_dest_names_bytes=502	obj_write_log=4	pdf_pages=0	pdf_fonts=0	exit=no-pdf-diagnostic-exit

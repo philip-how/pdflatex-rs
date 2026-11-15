@@ -1,0 +1,24 @@
+process_start	0.003
+diag_config	0.011	snapshot=Shipout	pid=2808288
+vm_new	19.345
+run_begin	19.349
+format_load_begin	19.367
+format_read_end	23.538
+format_decode_end	40.849
+format_restore_end	45.224
+format_scrub_end	47.196
+format_scratch_begin	47.201
+format_scratch_end	47.470
+format_load_end	47.564
+main_file	48.281	file=0	depth=2	display=./hello.tex
+input_open	48.283	file=0	name=hello	ext=.tex	depth=2	display=./hello.tex
+input_open	49.963	file=1	name=article	ext=.cls	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+input_open	50.678	file=2	name=size10	ext=.clo	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+input_open	61.288	file=3	name=l3backend-pdftex	ext=.def	depth=16	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+aux_open	62.262	file=4	depth=5	display=./hello.aux
+input_open	62.264	file=4	name=hello	ext=.aux	depth=5	display=./hello.aux
+aux_eof	62.272	file=4	depth=5
+preamble_end	62.906	file=0	line=3	depth=3	mode=102
+shipout_begin	63.490	page_done=0	pdf_pages=0	rss_kb=37296
+shipout_end	67.825	page_done=1	pdf_pages=1	ok=true	rss_kb=37704	hwm_kb=47348
+snapshot_probe	98.973	boundary=first_shipout	capture_ms=5.639	encode_ms=4.949	decode_ms=8.553	restore_ms=4.590	bytes=8098509	sha256=dcbbd2235fe5c7e8ff5d86fbe04bb5a53955e3873785a85ff5783d6677ff2a69	restored_ok=true	restore_error=	rss_before_kb=37704	hwm_before_kb=47348	rss_after_kb=54616	hwm_after_kb=54616	cs_slots=30509	cs_entries=29727	meanings=30509	save_stack=19	node_slots=87	node_used=45	fonts=41	file_count=5	file_bytes=58645	input_levels=15	obj_slots=6	obj_runtime_bodies_bytes=298	obj_dest_names_bytes=0	obj_write_log=1	pdf_pages=1	pdf_fonts=1	exit=no-pdf-diagnostic-exit

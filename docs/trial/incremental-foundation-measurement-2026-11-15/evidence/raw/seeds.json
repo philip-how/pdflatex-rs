@@ -1,0 +1,104 @@
+{
+ "hello": {
+  "case": "hello",
+  "accepted_aux": {
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "first_exit": 0,
+  "second_exit": 0
+ },
+ "gx": {
+  "case": "gx",
+  "accepted_aux": {
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "first_exit": 0,
+  "second_exit": 0
+ },
+ "arxiv-2611.14493": {
+  "case": "arxiv-2611.14493",
+  "source": "retained candidate pass-3",
+  "accepted_aux": {
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  }
+ },
+ "arxiv-2401.02010": {
+  "case": "arxiv-2401.02010",
+  "source": "retained candidate pass-3",
+  "accepted_aux": {
+   "main.aux": {
+    "bytes": 9160,
+    "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+   }
+  }
+ },
+ "arxiv-2611.14140": {
+  "case": "arxiv-2611.14140",
+  "source": "retained candidate pass-4",
+  "accepted_aux": {
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  }
+ },
+ "arxiv-2611.14514": {
+  "case": "arxiv-2611.14514",
+  "source": "retained candidate pass-3",
+  "accepted_aux": {
+   "main.aux": {
+    "bytes": 76545,
+    "sha256": "26d534b27c5214f2aa3f967502d6c35f1fafc376dd26d3d58d77c563f883796f"
+   },
+   "main.bbl": {
+    "bytes": 28978,
+    "sha256": "32d0a224487f55d60891a4af84fdbe0d45748398d5495677f8810476d8ee2c6c"
+   },
+   "main.listing": {
+    "bytes": 832,
+    "sha256": "fd1683a3fddf1e1528e33eec39ea7b77dd829ca4e345bd461fbcea35775579c3"
+   },
+   "main.out": {
+    "bytes": 9007,
+    "sha256": "4fe52367201ba74aa8aaa1d16b441644ad4563da11af278d6a254619be1c5491"
+   },
+   "main.ptc": {
+    "bytes": 9542,
+    "sha256": "b7b1967ab62a3431588be993cbcadd86e5d8b628c84b7b137319a526fb14aec9"
+   }
+  }
+ }
+}

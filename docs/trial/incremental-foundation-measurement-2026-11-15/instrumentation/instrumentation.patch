@@ -1,0 +1,770 @@
+diff --git a/crates/lrs-vm/src/diag.rs b/crates/lrs-vm/src/diag.rs
+new file mode 100644
+index 00000000..cfccc103
+--- /dev/null
++++ b/crates/lrs-vm/src/diag.rs
+@@ -0,0 +1,442 @@
++//! TEMPORARY diagnostic instrumentation, not production code.
++//!
++//! Enabled only by `LRS_DIAG_FILE=<path>`; all records go to that file, never
++//! the TeX log.  `LRS_DIAG_SNAPSHOT=endpreamble|shipout` additionally runs a
++//! destructive State/FormatState capture probe at the chosen boundary and
++//! exits with status 0 before any PDF/aux commit (a no-PDF diagnostic exit).
++//!
++//! This module and its call sites are retained in the measurement bundle as a
++//! complete patch and are reverted before hand-off.
++
++use std::cell::RefCell;
++use std::fs::File;
++use std::io::{BufWriter, Write};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::time::Instant;
++
++use crate::Vm;
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum SnapshotMode {
++    Off,
++    EndPreamble,
++    Shipout,
++}
++
++struct AuxTrack {
++    main_fid: Option<usize>,
++    main_depth: usize,
++    aux_fid: Option<usize>,
++    aux_eof_done: bool,
++    pending: bool,
++    preamble_done: bool,
++}
++
++struct Rec {
++    t0: Instant,
++    out: BufWriter<File>,
++    aux: AuxTrack,
++    snapshot: SnapshotMode,
++}
++
++thread_local! {
++    static REC: RefCell<Option<Rec>> = RefCell::new(None);
++}
++
++static ACTIVE: AtomicBool = AtomicBool::new(false);
++
++pub fn active() -> bool {
++    ACTIVE.load(Ordering::Relaxed)
++}
++
++fn clean(value: &str) -> String {
++    value.replace(['\t', '\r', '\n'], " ")
++}
++
++fn write_rec(rec: &mut Rec, event: &str, fields: &[(&str, String)]) {
++    let t = rec.t0.elapsed().as_secs_f64() * 1000.0;
++    let mut line = format!("{event}\t{t:.3}");
++    for (key, value) in fields {
++        line.push('\t');
++        line.push_str(key);
++        line.push('=');
++        line.push_str(&clean(value));
++    }
++    line.push('\n');
++    let _ = rec.out.write_all(line.as_bytes());
++}
++
++fn record(event: &str, fields: &[(&str, String)]) {
++    if !active() {
++        return;
++    }
++    REC.with(|cell| {
++        if let Some(rec) = cell.borrow_mut().as_mut() {
++            write_rec(rec, event, fields);
++        }
++    });
++}
++
++pub fn event(event: &str) {
++    record(event, &[]);
++}
++
++pub fn init_process() {
++    let Ok(path) = std::env::var("LRS_DIAG_FILE") else {
++        return;
++    };
++    let file = match File::create(&path) {
++        Ok(file) => file,
++        Err(error) => {
++            eprintln!("lrs-diag: cannot create {path}: {error}");
++            return;
++        }
++    };
++    let snapshot = match std::env::var("LRS_DIAG_SNAPSHOT").ok().as_deref() {
++        Some("endpreamble") => SnapshotMode::EndPreamble,
++        Some("shipout") => SnapshotMode::Shipout,
++        _ => SnapshotMode::Off,
++    };
++    REC.with(|cell| {
++        *cell.borrow_mut() = Some(Rec {
++            t0: Instant::now(),
++            out: BufWriter::new(file),
++            aux: AuxTrack {
++                main_fid: None,
++                main_depth: 0,
++                aux_fid: None,
++                aux_eof_done: false,
++                pending: false,
++                preamble_done: false,
++            },
++            snapshot,
++        });
++    });
++    ACTIVE.store(true, Ordering::Relaxed);
++    record("process_start", &[]);
++    record(
++        "diag_config",
++        &[
++            ("snapshot", format!("{snapshot:?}")),
++            ("pid", std::process::id().to_string()),
++        ],
++    );
++}
++
++pub fn finish() {
++    if !active() {
++        return;
++    }
++    let (rss, hwm) = rss_fields();
++    record(
++        "process_end",
++        &[("rss_kb", rss), ("hwm_kb", hwm)],
++    );
++    REC.with(|cell| {
++        if let Some(rec) = cell.borrow_mut().as_mut() {
++            let _ = rec.out.flush();
++        }
++    });
++}
++
++fn rss_fields() -> (String, String) {
++    let text = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let mut rss = String::new();
++    let mut hwm = String::new();
++    for line in text.lines() {
++        if let Some(rest) = line.strip_prefix("VmRSS:") {
++            rss = rest.trim().split_whitespace().next().unwrap_or("").to_string();
++        } else if let Some(rest) = line.strip_prefix("VmHWM:") {
++            hwm = rest.trim().split_whitespace().next().unwrap_or("").to_string();
++        }
++    }
++    (rss, hwm)
++}
++
++pub fn note_vm_new() {
++    event("vm_new");
++}
++
++pub fn note_input_open(
++    file: usize,
++    name: &str,
++    ext: &str,
++    job: &str,
++    depth: usize,
++    display: &str,
++) {
++    if !active() {
++        return;
++    }
++    REC.with(|cell| {
++        let mut borrow = cell.borrow_mut();
++        let Some(rec) = borrow.as_mut() else {
++            return;
++        };
++        if rec.aux.main_fid.is_none() && file == 0 {
++            rec.aux.main_fid = Some(file);
++            rec.aux.main_depth = depth;
++            write_rec(
++                rec,
++                "main_file",
++                &[
++                    ("file", file.to_string()),
++                    ("depth", depth.to_string()),
++                    ("display", display.to_string()),
++                ],
++            );
++        }
++        if rec.aux.aux_fid.is_none() && ext == ".aux" && name == job {
++            rec.aux.aux_fid = Some(file);
++            write_rec(
++                rec,
++                "aux_open",
++                &[
++                    ("file", file.to_string()),
++                    ("depth", depth.to_string()),
++                    ("display", display.to_string()),
++                ],
++            );
++        }
++        write_rec(
++            rec,
++            "input_open",
++            &[
++                ("file", file.to_string()),
++                ("name", name.to_string()),
++                ("ext", ext.to_string()),
++                ("depth", depth.to_string()),
++                ("display", display.to_string()),
++            ],
++        );
++    });
++}
++
++pub fn note_file_eof(fid: usize, depth: usize) {
++    if !active() {
++        return;
++    }
++    REC.with(|cell| {
++        let mut borrow = cell.borrow_mut();
++        let Some(rec) = borrow.as_mut() else {
++            return;
++        };
++        if rec.aux.aux_fid == Some(fid) && !rec.aux.aux_eof_done {
++            rec.aux.aux_eof_done = true;
++            rec.aux.pending = true;
++            write_rec(
++                rec,
++                "aux_eof",
++                &[
++                    ("file", fid.to_string()),
++                    ("depth", depth.to_string()),
++                ],
++            );
++        }
++    });
++}
++
++pub fn note_main_token(vm: &mut Vm) {
++    if !active() {
++        return;
++    }
++    let mut fire = false;
++    REC.with(|cell| {
++        let mut borrow = cell.borrow_mut();
++        let Some(rec) = borrow.as_mut() else {
++            return;
++        };
++        if !rec.aux.pending || rec.aux.preamble_done {
++            return;
++        }
++        let name = vm.cur_input().name.clone();
++        let crate::InputName::File(fid) = name else {
++            return;
++        };
++        if Some(fid) != rec.aux.main_fid {
++            return;
++        }
++        rec.aux.pending = false;
++        rec.aux.preamble_done = true;
++        write_rec(
++            rec,
++            "preamble_end",
++            &[
++                ("file", fid.to_string()),
++                ("line", vm.cur_input().line.to_string()),
++                ("depth", vm.input_stack.len().to_string()),
++                ("mode", vm.mode.to_string()),
++            ],
++        );
++        fire = rec.snapshot == SnapshotMode::EndPreamble;
++    });
++    if fire {
++        snapshot_probe(vm, "endpreamble");
++    }
++}
++
++pub fn note_shipout_begin(vm: &Vm) {
++    if !active() {
++        return;
++    }
++    let (rss, _) = rss_fields();
++    record(
++        "shipout_begin",
++        &[
++            ("page_done", vm.total_pages.to_string()),
++            ("pdf_pages", pdf_pages(vm).to_string()),
++            ("rss_kb", rss),
++        ],
++    );
++}
++
++pub fn note_shipout_end(vm: &mut Vm, ok: bool) {
++    if !active() {
++        return;
++    }
++    let (rss, hwm) = rss_fields();
++    record(
++        "shipout_end",
++        &[
++            ("page_done", vm.total_pages.to_string()),
++            ("pdf_pages", pdf_pages(vm).to_string()),
++            ("ok", ok.to_string()),
++            ("rss_kb", rss),
++            ("hwm_kb", hwm),
++        ],
++    );
++    let fire = ok && vm.total_pages == 1 && {
++        REC.with(|cell| {
++            cell.borrow()
++                .as_ref()
++                .is_some_and(|rec| rec.snapshot == SnapshotMode::Shipout)
++        })
++    };
++    if fire {
++        snapshot_probe(vm, "first_shipout");
++    }
++}
++
++fn pdf_pages(vm: &Vm) -> usize {
++    vm.pdf_doc.as_ref().map(|doc| doc.page_count()).unwrap_or(0)
++}
++
++fn snapshot_probe(vm: &mut Vm, boundary: &str) {
++    let (rss_before, hwm_before) = rss_fields();
++    let cs_slots = vm.state.eqtb.cs.diag_names();
++    let cs_entries = vm.state.eqtb.cs.diag_entries();
++    let meanings = vm.state.eqtb.meanings.len();
++    let save_stack = vm.state.eqtb.save_stack.len();
++    let node_slots = vm.state.nodes.diag_slots();
++    let node_used = vm.state.nodes.diag_used();
++    let fonts = vm.state.fonts.len();
++    let file_count = vm.state.files.len();
++    let file_bytes: usize = vm
++        .state
++        .files
++        .iter()
++        .map(|file| file.lines.iter().map(Vec::len).sum::<usize>())
++        .sum();
++    let input_levels = vm.state.input_stack.len();
++    let (obj_slots, obj_bodies, obj_dest_names, obj_write_log) =
++        vm.state.pdf_objects.diag_runtime_stats();
++    let pdf_pages = pdf_pages(vm);
++    let pdf_fonts = vm
++        .pdf_doc
++        .as_ref()
++        .map(|doc| doc.diag_font_count())
++        .unwrap_or(0);
++
++    let placeholder = crate::State::new(vm.state.interaction, vm.state.etex);
++    let state = std::mem::replace(&mut vm.state, placeholder);
++
++    let start = Instant::now();
++    let format = crate::snapshot::FormatState::capture(state);
++    let capture_ms = start.elapsed().as_secs_f64() * 1000.0;
++
++    let start = Instant::now();
++    let bytes = match bincode::serialize(&format) {
++        Ok(bytes) => bytes,
++        Err(error) => {
++            record(
++                "snapshot_error",
++                &[("boundary", boundary.to_string()), ("error", error.to_string())],
++            );
++            flush_and_exit();
++        }
++    };
++    let encode_ms = start.elapsed().as_secs_f64() * 1000.0;
++    let digest = crate::checkpoint::sha256(&bytes);
++    let digest = digest.iter().map(|b| format!("{b:02x}")).collect::<String>();
++
++    let start = Instant::now();
++    let decoded: crate::snapshot::FormatState = match bincode::deserialize(&bytes) {
++        Ok(decoded) => decoded,
++        Err(error) => {
++            record(
++                "snapshot_error",
++                &[("boundary", boundary.to_string()), ("error", error.to_string())],
++            );
++            flush_and_exit();
++        }
++    };
++    let decode_ms = start.elapsed().as_secs_f64() * 1000.0;
++
++    let start = Instant::now();
++    let restored = decoded.restore();
++    let restore_ms = start.elapsed().as_secs_f64() * 1000.0;
++    let (restored_ok, restore_error) = match restored {
++        Ok(state) => {
++            drop(state);
++            (true, String::new())
++        }
++        Err(error) => (false, error),
++    };
++
++    let (rss_after, hwm_after) = rss_fields();
++    record(
++        "snapshot_probe",
++        &[
++            ("boundary", boundary.to_string()),
++            ("capture_ms", format!("{capture_ms:.3}")),
++            ("encode_ms", format!("{encode_ms:.3}")),
++            ("decode_ms", format!("{decode_ms:.3}")),
++            ("restore_ms", format!("{restore_ms:.3}")),
++            ("bytes", bytes.len().to_string()),
++            ("sha256", digest),
++            ("restored_ok", restored_ok.to_string()),
++            ("restore_error", restore_error),
++            ("rss_before_kb", rss_before),
++            ("hwm_before_kb", hwm_before),
++            ("rss_after_kb", rss_after),
++            ("hwm_after_kb", hwm_after),
++            ("cs_slots", cs_slots.to_string()),
++            ("cs_entries", cs_entries.to_string()),
++            ("meanings", meanings.to_string()),
++            ("save_stack", save_stack.to_string()),
++            ("node_slots", node_slots.to_string()),
++            ("node_used", node_used.to_string()),
++            ("fonts", fonts.to_string()),
++            ("file_count", file_count.to_string()),
++            ("file_bytes", file_bytes.to_string()),
++            ("input_levels", input_levels.to_string()),
++            ("obj_slots", obj_slots.to_string()),
++            ("obj_runtime_bodies_bytes", obj_bodies.to_string()),
++            ("obj_dest_names_bytes", obj_dest_names.to_string()),
++            ("obj_write_log", obj_write_log.to_string()),
++            ("pdf_pages", pdf_pages.to_string()),
++            ("pdf_fonts", pdf_fonts.to_string()),
++            ("exit", "no-pdf-diagnostic-exit".to_string()),
++        ],
++    );
++    flush_and_exit();
++}
++
++fn flush_and_exit() -> ! {
++    REC.with(|cell| {
++        if let Some(rec) = cell.borrow_mut().as_mut() {
++            let _ = rec.out.flush();
++        }
++    });
++    std::process::exit(0)
++}
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index ee875b51..6f2beb71 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -48,6 +48,9 @@ impl Vm {
+                     return;
+                 }
+             }
++            if crate::diag::active() {
++                crate::diag::note_main_token(self);
++            }
+             // tex.web §1030: `if tracing_commands>0 then show_cur_cmd_chr`.
+             if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+                 self.show_cur_cmd_chr();
+diff --git a/crates/lrs-vm/src/dump.rs b/crates/lrs-vm/src/dump.rs
+index 90c96e3f..ca21a672 100644
+--- a/crates/lrs-vm/src/dump.rs
++++ b/crates/lrs-vm/src/dump.rs
+@@ -227,12 +227,14 @@ impl Vm {
+     /// leaves the previous State and ledger untouched.  Ordinary VMs never
+     /// compute the optional checkpoint format identity.
+     pub fn load_format(&mut self, name: &str) -> Result<(), String> {
++        crate::diag::event("format_load_begin");
+         let path = find_format_file(name)
+             .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?;
+         let data = self
+             .host
+             .read_binary(&path)
+             .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
++        crate::diag::event("format_read_end");
+         if data.len() < 12 || &data[..8] != MAGIC {
+             return Err(format!("{} is not an lrs-vm format", path.display()));
+         }
+@@ -246,6 +248,7 @@ impl Vm {
+         let mut cursor = std::io::Cursor::new(&data[12..]);
+         let format: FormatState = bincode::deserialize_from(&mut cursor)
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        crate::diag::event("format_decode_end");
+         // Provenance is optional for ordinary format loading. A valid OS
+         // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
+         // Only the private String-based checkpoint profile requires a
+@@ -286,17 +289,21 @@ impl Vm {
+         let mut state = format
+             .restore()
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        crate::diag::event("format_restore_end");
+         validate_font_param_tables(&state)
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+         let max_print_line = self.host.max_print_line.unwrap_or(79);
+         scrub_loaded_state(&mut state, max_print_line);
++        crate::diag::event("format_scrub_end");
+         let interaction = state.interaction;
+         let etex = state.etex;
+         // A format dumps meanings, not Rust fn pointers; rebuild handlers
+         // without touching the restored eqtb.  Do this before committing the
+         // restored State so a failed load leaves the previous State and
+         // receipt ledger untouched.
++        crate::diag::event("format_scratch_begin");
+         let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
++        crate::diag::event("format_scratch_end");
+         self.state = state;
+         // A schema-33 format always carries the frozen printable pool table;
+         // its bytes are the format's, independent of runtime TCX or prior
+@@ -390,6 +397,7 @@ impl Vm {
+         self.handlers = scratch.handlers;
+         self.loaded_format = format_identity;
+         self.loaded_format_loaded = true;
++        crate::diag::event("format_load_end");
+         Ok(())
+     }
+ }
+diff --git a/crates/lrs-vm/src/eqtb.rs b/crates/lrs-vm/src/eqtb.rs
+index 8c4f5677..171167c6 100644
+--- a/crates/lrs-vm/src/eqtb.rs
++++ b/crates/lrs-vm/src/eqtb.rs
+@@ -1095,6 +1095,14 @@ pub(crate) struct FormatCsTable {
+ }
+ 
+ impl CsTable {
++    pub(crate) fn diag_names(&self) -> usize {
++        self.names.len()
++    }
++
++    pub(crate) fn diag_entries(&self) -> usize {
++        self.hash.len()
++    }
++
+     fn capture_format(self) -> FormatCsTable {
+         let CsTable { names, hash } = self;
+         let mut hash: Vec<_> = hash.into_iter().collect();
+diff --git a/crates/lrs-vm/src/input.rs b/crates/lrs-vm/src/input.rs
+index a894428e..b9b9cd85 100644
+--- a/crates/lrs-vm/src/input.rs
++++ b/crates/lrs-vm/src/input.rs
+@@ -221,6 +221,14 @@ impl Vm {
+             self.note_loaded_input_read(canonical, &display, file, bytes);
+         }
+         self.begin_file_reading(file);
++        crate::diag::note_input_open(
++            file,
++            &fname.name,
++            &fname.ext,
++            &self.job_name,
++            self.input_stack.len(),
++            &display,
++        );
+         // §309: print `(name` with the usual line-fill conventions.
+         let nlen = display.len();
+         if self.term_offset + nlen > self.max_print_line - 2 {
+@@ -405,7 +413,7 @@ impl Vm {
+                         // §336: move to the next line of the file.
+                         self.cur_input_mut().state = LexState::NewLine;
+                         match self.cur_input().name {
+-                            InputName::File(_) => {
++                            InputName::File(fid) => {
+                                 if !self.force_eof && self.read_next_line() {
+                                     continue 'switch;
+                                 }
+@@ -416,6 +424,7 @@ impl Vm {
+                                 // etex.ch §24.362: give the nesting warning
+                                 // before the closing parenthesis.
+                                 self.maybe_file_warning();
++                                crate::diag::note_file_eof(fid, self.input_stack.len());
+                                 // File ended: `goto restart` after cleanup.
+                                 self.print_char(b')' as i32);
+                                 self.open_parens = self.open_parens.saturating_sub(1);
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 181fece3..fbac77d0 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -12,6 +12,7 @@ pub mod assign;
+ mod checkpoint;
+ pub mod cmd;
+ pub mod cond;
++pub mod diag;
+ pub mod dispatch;
+ pub mod dump;
+ pub mod eqtb;
+@@ -1710,6 +1711,7 @@ impl Vm {
+     }
+ 
+     pub fn run(&mut self, file_arg: &str) {
++        crate::diag::event("run_begin");
+         // INITEX fixes the date after primitive initialization as well as
+         // after selecting the format/input (pdftex.web:33401,33602).
+         if self.ini {
+@@ -1785,10 +1787,13 @@ impl Vm {
+         if !self.fatal {
+             self.main_control();
+         }
++        crate::diag::event("main_control_end");
+         if !self.fatal {
+             self.final_cleanup();
+         }
++        crate::diag::event("final_cleanup_end");
+         self.close_files_and_terminate();
++        crate::diag::event("run_end");
+     }
+ 
+     fn print_startup(&mut self) {
+@@ -2055,7 +2060,9 @@ impl Vm {
+         // §pdftex `<Finish the PDF file>`: write committed pages and print
+         // the physical page count/byte summary.  A document with no accepted
+         // pages leaves no PDF file and reports `No pages of output.`.
++        crate::diag::event("final_pdf_begin");
+         let pdf_summary = self.finish_pdf_output();
++        crate::diag::event("final_pdf_end");
+         if self.total_pages == 0 && !self.pdf_aborted {
+             self.print_nl("");
+             self.print_str("No pages of output.");
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..1f008740 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -6,6 +6,7 @@ use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
+ use lrs_vm::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
+ 
+ fn main() -> ExitCode {
++    lrs_vm::diag::init_process();
+     let mut interaction = ERROR_STOP_MODE;
+     let mut etex = false;
+     let mut ini = false;
+@@ -123,7 +124,10 @@ fn main() -> ExitCode {
+         }
+     };
+     let mut vm = match Vm::new(interaction, etex) {
+-        Ok(vm) => vm,
++        Ok(vm) => {
++            lrs_vm::diag::note_vm_new();
++            vm
++        }
+         Err(error) => {
+             let _ = error.write_stderr();
+             return ExitCode::FAILURE;
+@@ -144,6 +148,7 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    lrs_vm::diag::finish();
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/nodes.rs b/crates/lrs-vm/src/nodes.rs
+index 7d7af3e3..33955934 100644
+--- a/crates/lrs-vm/src/nodes.rs
++++ b/crates/lrs-vm/src/nodes.rs
+@@ -1397,6 +1397,14 @@ pub(crate) struct FormatNodeArena {
+ }
+ 
+ impl NodeArena {
++    pub(crate) fn diag_slots(&self) -> usize {
++        self.slots.len()
++    }
++
++    pub(crate) fn diag_used(&self) -> usize {
++        self.slots.iter().filter(|slot| slot.is_some()).count()
++    }
++
+     pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatNodeArena {
+         let NodeArena { slots, free } = self;
+         let slots = slots
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index a9fb82cf..bed179b8 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -308,6 +308,10 @@ impl PdfDocument {
+         self.pages.len()
+     }
+ 
++    pub(crate) fn diag_font_count(&self) -> usize {
++        self.fonts.len()
++    }
++
+     pub fn has_fonts(&self) -> bool {
+         !self.fonts.is_empty()
+     }
+@@ -809,6 +813,7 @@ impl PdfDocument {
+         font_attrs: &font_attr::FontAttrStore,
+         omit_charset: bool,
+     ) -> Result<(String, usize, usize), String> {
++        crate::diag::event("pdf_font_begin");
+         self.write_font_objects(
+             objects,
+             gentounicode,
+@@ -817,6 +822,8 @@ impl PdfDocument {
+             font_attrs,
+             omit_charset,
+         )?;
++        crate::diag::event("pdf_font_end");
++        crate::diag::event("pdf_pages_begin");
+         let root = self.build_pages_tree(objects, pages_attr)?;
+ 
+         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline
+@@ -863,6 +870,8 @@ impl PdfDocument {
+             Some(objects.add_level(PdfObjectKind::Other, body, 3))
+         };
+ 
++        crate::diag::event("pdf_pages_end");
++        crate::diag::event("pdf_objects_begin");
+         let bytes = objects.finish(
+             catalog,
+             info,
+@@ -871,10 +880,13 @@ impl PdfDocument {
+             self.config.major_version,
+             self.config.minor_version,
+         )?;
++        crate::diag::event("pdf_objects_end");
+         let length = bytes.len();
+         let pages = self.pages.len();
++        crate::diag::event("pdf_write_begin");
+         std::fs::write(&self.output_name, &bytes)
+             .map_err(|e| format!("cannot write {}: {e}", self.output_name))?;
++        crate::diag::event("pdf_write_end");
+         Ok((self.output_name, pages, length))
+     }
+ 
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 915f9c30..2a6b1cbb 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -319,6 +319,21 @@ impl Default for ObjectStore {
+ }
+ 
+ impl ObjectStore {
++    pub(crate) fn diag_runtime_stats(&self) -> (usize, usize, usize, usize) {
++        let bodies = self
++            .slots
++            .iter()
++            .filter_map(|slot| slot.body.as_ref().map(Vec::len))
++            .sum();
++        let dest_names = self.dest_names.iter().map(|(name, _)| name.len()).sum();
++        (
++            self.slots.len(),
++            bodies,
++            dest_names,
++            self.write_log.len(),
++        )
++    }
++
+     /// True only when no PDF object has been allocated, written, buffered
+     /// into an object stream, or named.  The initial checkpoint profile
+     /// rejects any runtime output state; the persistent typed table alone is
+diff --git a/crates/lrs-vm/src/pdf/shipout.rs b/crates/lrs-vm/src/pdf/shipout.rs
+index d797e951..037baf6c 100644
+--- a/crates/lrs-vm/src/pdf/shipout.rs
++++ b/crates/lrs-vm/src/pdf/shipout.rs
+@@ -296,12 +296,15 @@ impl Vm {
+     /// Shared consuming hook.  The caller has already removed the root from
+     /// its owning list/register; it is consumed and flushed exactly once.
+     pub(crate) fn ship_out_box(&mut self, root: NodeId, source: ShipoutSource) {
++        crate::diag::note_shipout_begin(self);
+         let mut boxed = ShipoutBox::new(root);
+         let result = self.ship_out_inner(&boxed, source);
++        let ok = result.is_ok();
+         self.nodes.flush_node_list(boxed.take());
+         if let Err(e) = result {
+             self.report_pdf_error(&e);
+         }
++        crate::diag::note_shipout_end(self, ok);
+     }
+ 
+     /// Print a fatal PDF backend error exactly as `pdf_error`/`pdftex_fail`

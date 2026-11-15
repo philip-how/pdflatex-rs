@@ -1,0 +1,38 @@
+process_start	0.002
+diag_config	0.011	snapshot=Off	pid=2806107
+vm_new	18.043
+run_begin	18.045
+format_load_begin	18.061
+format_read_end	21.565
+format_decode_end	37.321
+format_restore_end	40.834
+format_scrub_end	42.425
+format_scratch_begin	42.427
+format_scratch_end	42.667
+format_load_end	42.739
+main_file	43.409	file=0	depth=2	display=./hello.tex
+input_open	43.410	file=0	name=hello	ext=.tex	depth=2	display=./hello.tex
+input_open	44.900	file=1	name=article	ext=.cls	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+input_open	45.542	file=2	name=size10	ext=.clo	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+input_open	56.722	file=3	name=l3backend-pdftex	ext=.def	depth=16	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+aux_open	57.579	file=4	depth=5	display=./hello.aux
+input_open	57.580	file=4	name=hello	ext=.aux	depth=5	display=./hello.aux
+aux_eof	57.586	file=4	depth=5
+preamble_end	58.172	file=0	line=3	depth=3	mode=102
+shipout_begin	58.744	page_done=0	pdf_pages=0	rss_kb=37392
+shipout_end	62.574	page_done=1	pdf_pages=1	ok=true	rss_kb=37672	hwm_kb=47380
+input_open	62.803	file=5	name=hello	ext=.aux	depth=5	display=./hello.aux
+main_control_end	63.007
+final_cleanup_end	63.008
+final_pdf_begin	63.011
+pdf_font_begin	63.185
+pdf_font_end	63.756
+pdf_pages_begin	63.756
+pdf_pages_end	63.760
+pdf_objects_begin	63.760
+pdf_objects_end	63.808
+pdf_write_begin	63.808
+pdf_write_end	63.845
+final_pdf_end	63.909
+run_end	63.918
+process_end	63.974	rss_kb=37672	hwm_kb=47380
