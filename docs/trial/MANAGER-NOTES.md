@@ -28,6 +28,22 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
 - V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
+## Arena reserve: THREE additional strategic sessions authorized
+
+User2026-11-15T13:49Z grants THREE MORE Arena Coding Router advisorysubagents
+forgenuineprogressstalls/especiallyimportantresearchdirectionorarchitecture
+advice. Be frugalbutdonothesitateifprogressactuallystuck; userwantsexcellent,
+ambitiousnear-real-timeeditingproduct. Thisoverridesearlieroneoff-onlyfutureban.
+Reserve:3remaining,0additionalattemptsused. Priorcompleted e6f83e2e isNOToneof3.
+Roottracks eachactualattempt/date/task/purpose/outcome, updatesremainingbefore
+launch; noautomaticretry/childlaunches. Use opencode arena/coding-router-preview
+variantHIGHnotmax, conciseevidencebrief/nochildren/codechanges byadvisor.
+$50accountcreditsharedbudget; spend/routedmodelnotexposed, neverguess. No dollar
+capenforcementavailable. DeepSeekdoesroutineimplementation+tests; Arena only
+forstakes/stalls, notroutinechangeorcode-review. No reservespentnow: next
+measurementphase hasclearsettlingquestions. Rootcanseekimportantdirectionwhen
+neededwithoutwakinguser. Three isauthorizationlimit, notspendingtarget.
+
 ## Latest user direction: one-off Arena strategic advisor (2026-11-15T13:34Z)
 
 User clarified Arena authorization is STRATEGIC RESEARCH/DIRECTION, not V12code
