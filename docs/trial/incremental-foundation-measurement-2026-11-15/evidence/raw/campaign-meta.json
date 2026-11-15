@@ -1,0 +1,126 @@
+{
+ "started_utc": "2026-11-15T14:12:10Z",
+ "frozen": {
+  "path": "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate",
+  "sha256": "04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a"
+ },
+ "diag": {
+  "path": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+  "sha256": "bb00aee5424c18ccacd8de7e369d12328245347422eaa942b65ee2a4f216a167"
+ },
+ "format": {
+  "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "bytes": 11326570,
+  "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+ },
+ "source_head": "3d658f8f75a377bc382a530caae59e8b0778cf52",
+ "status": " M crates/lrs-vm/src/dispatch.rs\n M crates/lrs-vm/src/dump.rs\n M crates/lrs-vm/src/eqtb.rs\n M crates/lrs-vm/src/input.rs\n M crates/lrs-vm/src/lib.rs\n M crates/lrs-vm/src/main.rs\n M crates/lrs-vm/src/nodes.rs\n M crates/lrs-vm/src/pdf/mod.rs\n M crates/lrs-vm/src/pdf/object.rs\n M crates/lrs-vm/src/pdf/shipout.rs\n?? crates/lrs-vm/src/diag.rs\n?? docs/trial/incremental-foundation-measurement-2026-11-15/\n",
+ "cpu": 3,
+ "reps": 3,
+ "timeout_s": 300,
+ "environment": {
+  "SHELL": "/bin/bash",
+  "QT_ACCESSIBILITY": "1",
+  "no_proxy": "127.0.0.1,localhost,::1",
+  "AI_AGENT": "opencode",
+  "OPENCODE_PASSWORD": "1wbTarus_kSI5ERQOCttz9W-0sqgvchuCvotRjwObkc",
+  "T3_BOOT_SERVICE_UNIT": "t3code.service",
+  "SSH_AUTH_SOCK": "/run/user/1000/gcr/ssh",
+  "AGENT": "1",
+  "MEMORY_PRESSURE_WRITE": "c29tZSAyMDAwMDAgMjAwMDAwMAA=",
+  "T3_SERVICE_LAUNCHER_CONTEXT": "{\"protocol\":3,\"childVersion\":\"0.1.9\",\"update\":{\"id\":\"8c999c05-f750-4a0a-b9b6-dbe79366939f\",\"fromVersion\":\"0.1.7\",\"targetVersion\":\"0.1.9\",\"dbPath\":\"/home/philip/.t3/userdata/statev2.sqlite\",\"status\":\"pending\"}}",
+  "GTK_MODULES": "gail:atk-bridge",
+  "PWD": "/home/philip/.t3/worktrees/latex-rs/t3-58e0e706-8239a6872a54d254",
+  "LOGNAME": "philip",
+  "GPG_AGENT_INFO": "/run/user/1000/gnupg/S.gpg-agent:0:1",
+  "SYSTEMD_EXEC_PID": "1966",
+  "NoDefaultCurrentDirectoryInExePath": "1",
+  "OPENCODE_SESSION_ID": "ses_e20851f21ffehCFXxtHyIj43X9",
+  "HOME": "/home/philip",
+  "OPENCODE": "1",
+  "LANG": "C",
+  "MEMORY_PRESSURE_WATCH": "/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/t3code.service/memory.pressure",
+  "INVOCATION_ID": "8c02de4f3c604fcfb628fd8240eaef23",
+  "MANAGERPID": "1806",
+  "TERM": "xterm-256color",
+  "USER": "philip",
+  "NO_PROXY": "127.0.0.1,localhost,::1",
+  "SHLVL": "1",
+  "XDG_RUNTIME_DIR": "/run/user/1000",
+  "T3CODE_HOME": "/home/philip/.t3",
+  "XDG_DATA_DIRS": "/usr/local/share/:/usr/share/:/var/lib/snapd/desktop",
+  "PATH": "/home/philip/.TinyTeX/bin/x86_64-linux:/home/philip/.local/bin:/home/philip/.opencode/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin",
+  "OPENCODE_TERMINAL": "1",
+  "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus",
+  "OPENCODE_CONFIG_CONTENT": "{}",
+  "OLDPWD": "/home/philip/.t3/worktrees/latex-rs/t3-58e0e706-8239a6872a54d254",
+  "_": "/usr/bin/timeout",
+  "SOURCE_DATE_EPOCH": "946684800",
+  "FORCE_SOURCE_DATE": "1",
+  "TZ": "UTC",
+  "LC_ALL": "C",
+  "TMPDIR": "/var/tmp"
+ },
+ "cases": [
+  {
+   "id": "hello",
+   "kind": "fixture",
+   "source": "hello.tex",
+   "job": "hello",
+   "pages": 1,
+   "assets": [],
+   "note": "one-page article; fixed aux seed"
+  },
+  {
+   "id": "gx",
+   "kind": "fixture",
+   "source": "gx-article.tex",
+   "job": "gx-article",
+   "pages": 1,
+   "assets": [
+    "gx-assets"
+   ],
+   "note": "xcolor+graphicx+hyperref PNG/JPEG one page; fixed aux seed"
+  },
+  {
+   "id": "arxiv-2611.14493",
+   "kind": "corpus",
+   "source": "main.tex",
+   "job": "main",
+   "pages": 10,
+   "pass": "pass-3",
+   "note": "acmart, custom font/CMap, retained pass-3 aux"
+  },
+  {
+   "id": "arxiv-2401.02010",
+   "kind": "corpus",
+   "source": "main.tex",
+   "job": "main",
+   "pages": 27,
+   "pass": "pass-3",
+   "note": "math, retained pass-3 aux"
+  },
+  {
+   "id": "arxiv-2611.14140",
+   "kind": "corpus",
+   "source": "Main.tex",
+   "job": "Main",
+   "pages": 52,
+   "pass": "pass-4",
+   "note": "microtype/math.CO, retained pass-4 aux"
+  },
+  {
+   "id": "arxiv-2611.14514",
+   "kind": "corpus",
+   "source": "main.tex",
+   "job": "main",
+   "pages": 55,
+   "pass": "pass-3",
+   "warm": [
+    "main.listing",
+    "main.ptc"
+   ],
+   "note": "long NeurIPS paper; retained pass-3 aux plus retained candidate-generated main.listing/main.ptc warm inputs"
+  }
+ ]
+}

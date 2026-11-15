@@ -1,0 +1,221 @@
+process_start	0.002
+diag_config	0.013	snapshot=Off	pid=2806370
+vm_new	19.300
+run_begin	19.305
+format_load_begin	19.320
+format_read_end	23.145
+format_decode_end	40.741
+format_restore_end	45.059
+format_scrub_end	46.815
+format_scratch_begin	46.819
+format_scratch_end	47.097
+format_load_end	47.181
+main_file	47.932	file=0	depth=2	display=./Main.tex
+input_open	47.933	file=0	name=Main	ext=.tex	depth=2	display=./Main.tex
+input_open	49.617	file=1	name=article	ext=.cls	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+input_open	50.401	file=2	name=size11	ext=.clo	depth=22	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size11.clo
+input_open	54.064	file=3	name=MathStyle	ext=.sty	depth=17	display=./MathStyle.sty
+input_open	55.637	file=4	name=mathtools	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mathtools.sty
+input_open	56.772	file=5	name=keyval	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty
+input_open	58.399	file=6	name=calc	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/calc.sty
+input_open	61.005	file=7	name=mhsetup	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/mathtools/mhsetup.sty
+input_open	63.278	file=8	name=amsmath	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty
+input_open	65.014	file=9	name=amstext	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty
+input_open	66.217	file=10	name=amsgen	ext=.sty	depth=75	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty
+input_open	68.257	file=11	name=amsbsy	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty
+input_open	70.163	file=12	name=amsopn	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty
+input_open	80.403	file=13	name=amssymb	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty
+input_open	81.780	file=14	name=amsfonts	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty
+input_open	87.969	file=15	name=PaperStyle	ext=.sty	depth=17	display=./PaperStyle.sty
+input_open	89.514	file=16	name=geometry	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/geometry/geometry.sty
+input_open	91.004	file=17	name=ifvtex	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifvtex.sty
+input_open	92.202	file=18	name=iftex	ext=.sty	depth=62	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty
+input_open	96.639	file=19	name=parskip	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/parskip/parskip.sty
+input_open	98.136	file=20	name=kvoptions	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+input_open	99.478	file=21	name=ltxcmds	ext=.sty	depth=61	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+input_open	101.399	file=22	name=kvsetkeys	ext=.sty	depth=61	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+input_open	104.483	file=23	name=etoolbox	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+input_open	109.778	file=24	name=microtype	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.sty
+input_open	114.062	file=25	name=microtype-pdftex	ext=.def	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype-pdftex.def
+input_open	115.745	file=26	name=microtype	ext=.cfg	depth=38	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/microtype.cfg
+input_open	132.522	file=27	name=enumitem	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/enumitem/enumitem.sty
+input_open	135.635	file=28	name=xcolor	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/xcolor/xcolor.sty
+input_open	146.762	file=29	name=color	ext=.cfg	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg
+input_open	148.431	file=30	name=pdftex	ext=.def	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def
+input_open	150.212	file=31	name=mathcolor	ext=.ltx	depth=37	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx
+input_open	154.976	file=32	name=amsthm	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty
+input_open	157.426	file=33	name=aliascnt	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/aliascnt/aliascnt.sty
+input_open	160.029	file=34	name=hyperref	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+input_open	162.656	file=35	name=kvdefinekeys	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+input_open	164.545	file=36	name=pdfescape	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+input_open	166.425	file=37	name=pdftexcmds	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+input_open	167.885	file=38	name=infwarerr	ext=.sty	depth=74	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+input_open	170.996	file=39	name=hycolor	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty
+input_open	175.286	file=40	name=nameref	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+input_open	176.574	file=41	name=refcount	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty
+input_open	179.401	file=42	name=gettitlestring	ext=.sty	depth=60	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+input_open	187.642	file=43	name=stringenc	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty
+input_open	190.567	file=44	name=pd1enc	ext=.def	depth=39	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def
+input_open	193.823	file=45	name=intcalc	ext=.sty	depth=46	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty
+input_open	196.155	file=46	name=puenc	ext=.def	depth=40	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def
+input_open	211.759	file=47	name=url	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty
+input_open	214.592	file=48	name=bitset	ext=.sty	depth=47	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+input_open	216.909	file=49	name=bigintcalc	ext=.sty	depth=61	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+input_open	228.407	file=50	name=hpdftex	ext=.def	depth=34	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+input_open	230.838	file=51	name=rerunfilecheck	ext=.sty	depth=48	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+input_open	234.577	file=52	name=uniquecounter	ext=.sty	depth=62	display=/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+input_open	239.450	file=53	name=cleveref	ext=.sty	depth=32	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/cleveref/cleveref.sty
+input_open	257.917	file=54	name=bm	ext=.sty	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty
+input_open	259.983	file=55	name=needspace	ext=.sty	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/needspace/needspace.sty
+input_open	276.446	file=56	name=l3backend-pdftex	ext=.def	depth=16	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+aux_open	277.494	file=57	depth=5	display=./Main.aux
+input_open	277.496	file=57	name=Main	ext=.aux	depth=5	display=./Main.aux
+aux_eof	278.594	file=57	depth=5
+input_open	280.416	file=58	name=graphicx	ext=.sty	depth=19	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+input_open	282.027	file=59	name=graphics	ext=.sty	depth=34	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+input_open	283.105	file=60	name=trig	ext=.sty	depth=49	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty
+input_open	283.961	file=61	name=graphics	ext=.cfg	depth=39	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+input_open	288.030	file=62	name=mt-cmr	ext=.cfg	depth=13	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/mt-cmr.cfg
+input_open	293.156	file=63	name=supp-pdf	ext=.mkii	depth=12	display=/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+input_open	295.333	file=64	name=epstopdf-base	ext=.sty	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+input_open	296.535	file=65	name=epstopdf-sys	ext=.cfg	depth=25	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+input_open	298.918	file=66	name=Main	ext=.out	depth=14	display=./Main.out
+input_open	299.294	file=67	name=Main	ext=.out	depth=14	display=./Main.out
+input_open	324.972	file=68	name=umsa	ext=.fd	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd
+input_open	325.373	file=69	name=mt-msa	ext=.cfg	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/mt-msa.cfg
+input_open	326.030	file=70	name=umsb	ext=.fd	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd
+input_open	326.405	file=71	name=mt-msb	ext=.cfg	depth=20	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/mt-msb.cfg
+preamble_end	341.301	file=0	line=43	depth=2	mode=1
+input_open	341.562	file=72	name=Abstract	ext=.tex	depth=7	display=./Abstract.tex
+shipout_begin	343.757	page_done=0	pdf_pages=0	rss_kb=39100
+shipout_end	351.351	page_done=1	pdf_pages=1	ok=true	rss_kb=42104	hwm_kb=47376
+input_open	355.045	file=73	name=Main	ext=.toc	depth=6	display=./Main.toc
+shipout_begin	360.718	page_done=1	pdf_pages=1	rss_kb=42108
+shipout_end	361.685	page_done=2	pdf_pages=2	ok=true	rss_kb=42372	hwm_kb=47376
+input_open	362.113	file=74	name=Introduction	ext=.tex	depth=7	display=./Sections/Introduction.tex
+shipout_begin	374.130	page_done=2	pdf_pages=2	rss_kb=43424
+shipout_end	376.726	page_done=3	pdf_pages=3	ok=true	rss_kb=43424	hwm_kb=47376
+shipout_begin	382.555	page_done=3	pdf_pages=3	rss_kb=43424
+shipout_end	383.885	page_done=4	pdf_pages=4	ok=true	rss_kb=43424	hwm_kb=47376
+input_open	390.312	file=75	name=Preliminaries	ext=.tex	depth=7	display=./Sections/Preliminaries.tex
+shipout_begin	393.053	page_done=4	pdf_pages=4	rss_kb=43424
+shipout_end	394.109	page_done=5	pdf_pages=5	ok=true	rss_kb=43424	hwm_kb=47376
+shipout_begin	400.095	page_done=5	pdf_pages=5	rss_kb=43424
+shipout_end	401.511	page_done=6	pdf_pages=6	ok=true	rss_kb=43424	hwm_kb=47376
+input_open	405.105	file=76	name=IntegerCubes	ext=.tex	depth=7	display=./Sections/IntegerCubes.tex
+shipout_begin	412.005	page_done=6	pdf_pages=6	rss_kb=43428
+shipout_end	413.598	page_done=7	pdf_pages=7	ok=true	rss_kb=43692	hwm_kb=47376
+shipout_begin	425.867	page_done=7	pdf_pages=7	rss_kb=43692
+shipout_end	427.267	page_done=8	pdf_pages=8	ok=true	rss_kb=43736	hwm_kb=47376
+shipout_begin	431.480	page_done=8	pdf_pages=8	rss_kb=43736
+shipout_end	433.307	page_done=9	pdf_pages=9	ok=true	rss_kb=43768	hwm_kb=47376
+shipout_begin	441.527	page_done=9	pdf_pages=9	rss_kb=43768
+shipout_end	443.121	page_done=10	pdf_pages=10	ok=true	rss_kb=43768	hwm_kb=47376
+shipout_begin	449.708	page_done=10	pdf_pages=10	rss_kb=43768
+shipout_end	451.316	page_done=11	pdf_pages=11	ok=true	rss_kb=43768	hwm_kb=47376
+input_open	452.269	file=77	name=AverageCase	ext=.tex	depth=7	display=./Sections/AverageCase.tex
+shipout_begin	457.680	page_done=11	pdf_pages=11	rss_kb=43768
+shipout_end	458.725	page_done=12	pdf_pages=12	ok=true	rss_kb=43772	hwm_kb=47376
+input_open	463.392	file=78	name=LatticeBalls	ext=.tex	depth=7	display=./Sections/LatticeBalls.tex
+shipout_begin	466.308	page_done=12	pdf_pages=12	rss_kb=43772
+shipout_end	467.317	page_done=13	pdf_pages=13	ok=true	rss_kb=43808	hwm_kb=47376
+shipout_begin	475.151	page_done=13	pdf_pages=13	rss_kb=43808
+shipout_end	476.271	page_done=14	pdf_pages=14	ok=true	rss_kb=43812	hwm_kb=47376
+shipout_begin	483.204	page_done=14	pdf_pages=14	rss_kb=43812
+shipout_end	484.557	page_done=15	pdf_pages=15	ok=true	rss_kb=43828	hwm_kb=47376
+input_open	485.319	file=79	name=AffineBernoulliSurjectivity	ext=.tex	depth=7	display=./Appendices/AffineBernoulliSurjectivity.tex
+shipout_begin	494.977	page_done=15	pdf_pages=15	rss_kb=43828
+shipout_end	496.663	page_done=16	pdf_pages=16	ok=true	rss_kb=44076	hwm_kb=47376
+shipout_begin	511.590	page_done=16	pdf_pages=16	rss_kb=44076
+shipout_end	513.765	page_done=17	pdf_pages=17	ok=true	rss_kb=44436	hwm_kb=47376
+shipout_begin	521.218	page_done=17	pdf_pages=17	rss_kb=44436
+shipout_end	522.478	page_done=18	pdf_pages=18	ok=true	rss_kb=44456	hwm_kb=47376
+shipout_begin	529.331	page_done=18	pdf_pages=18	rss_kb=44456
+shipout_end	530.349	page_done=19	pdf_pages=19	ok=true	rss_kb=44464	hwm_kb=47376
+shipout_begin	536.338	page_done=19	pdf_pages=19	rss_kb=44464
+shipout_end	537.433	page_done=20	pdf_pages=20	ok=true	rss_kb=44472	hwm_kb=47376
+shipout_begin	544.134	page_done=20	pdf_pages=20	rss_kb=44472
+shipout_end	545.468	page_done=21	pdf_pages=21	ok=true	rss_kb=44508	hwm_kb=47376
+shipout_begin	550.847	page_done=21	pdf_pages=21	rss_kb=44508
+shipout_end	552.040	page_done=22	pdf_pages=22	ok=true	rss_kb=44508	hwm_kb=47376
+shipout_begin	559.135	page_done=22	pdf_pages=22	rss_kb=44508
+shipout_end	560.198	page_done=23	pdf_pages=23	ok=true	rss_kb=44516	hwm_kb=47376
+shipout_begin	565.312	page_done=23	pdf_pages=23	rss_kb=44516
+shipout_end	566.464	page_done=24	pdf_pages=24	ok=true	rss_kb=44644	hwm_kb=47376
+shipout_begin	572.676	page_done=24	pdf_pages=24	rss_kb=44644
+shipout_end	574.036	page_done=25	pdf_pages=25	ok=true	rss_kb=44644	hwm_kb=47376
+shipout_begin	580.128	page_done=25	pdf_pages=25	rss_kb=44644
+shipout_end	581.247	page_done=26	pdf_pages=26	ok=true	rss_kb=44676	hwm_kb=47376
+shipout_begin	590.122	page_done=26	pdf_pages=26	rss_kb=44676
+shipout_end	591.143	page_done=27	pdf_pages=27	ok=true	rss_kb=44676	hwm_kb=47376
+shipout_begin	597.740	page_done=27	pdf_pages=27	rss_kb=44676
+shipout_end	598.883	page_done=28	pdf_pages=28	ok=true	rss_kb=44680	hwm_kb=47376
+input_open	602.204	file=80	name=ueuf	ext=.fd	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/ueuf.fd
+input_open	602.646	file=81	name=mt-euf	ext=.cfg	depth=17	display=/home/philip/.TinyTeX/texmf-dist/tex/latex/microtype/mt-euf.cfg
+shipout_begin	608.450	page_done=28	pdf_pages=28	rss_kb=44680
+shipout_end	609.594	page_done=29	pdf_pages=29	ok=true	rss_kb=44740	hwm_kb=47376
+shipout_begin	615.856	page_done=29	pdf_pages=29	rss_kb=44740
+shipout_end	617.060	page_done=30	pdf_pages=30	ok=true	rss_kb=44832	hwm_kb=47376
+shipout_begin	622.328	page_done=30	pdf_pages=30	rss_kb=44832
+shipout_end	623.648	page_done=31	pdf_pages=31	ok=true	rss_kb=44832	hwm_kb=47376
+shipout_begin	630.700	page_done=31	pdf_pages=31	rss_kb=44832
+shipout_end	631.938	page_done=32	pdf_pages=32	ok=true	rss_kb=44832	hwm_kb=47376
+shipout_begin	639.288	page_done=32	pdf_pages=32	rss_kb=44832
+shipout_end	640.749	page_done=33	pdf_pages=33	ok=true	rss_kb=44840	hwm_kb=47376
+input_open	641.314	file=82	name=MomentEstimates	ext=.tex	depth=7	display=./Appendices/MomentEstimates.tex
+shipout_begin	650.966	page_done=33	pdf_pages=33	rss_kb=44840
+shipout_end	651.882	page_done=34	pdf_pages=34	ok=true	rss_kb=44884	hwm_kb=47376
+shipout_begin	659.322	page_done=34	pdf_pages=34	rss_kb=44884
+shipout_end	660.178	page_done=35	pdf_pages=35	ok=true	rss_kb=44924	hwm_kb=47376
+shipout_begin	668.458	page_done=35	pdf_pages=35	rss_kb=44924
+shipout_end	669.485	page_done=36	pdf_pages=36	ok=true	rss_kb=44924	hwm_kb=47376
+shipout_begin	672.752	page_done=36	pdf_pages=36	rss_kb=44924
+shipout_end	673.722	page_done=37	pdf_pages=37	ok=true	rss_kb=44932	hwm_kb=47376
+shipout_begin	680.478	page_done=37	pdf_pages=37	rss_kb=44932
+shipout_end	681.464	page_done=38	pdf_pages=38	ok=true	rss_kb=44940	hwm_kb=47376
+shipout_begin	688.307	page_done=38	pdf_pages=38	rss_kb=44940
+shipout_end	689.377	page_done=39	pdf_pages=39	ok=true	rss_kb=44948	hwm_kb=47376
+shipout_begin	696.100	page_done=39	pdf_pages=39	rss_kb=44948
+shipout_end	697.154	page_done=40	pdf_pages=40	ok=true	rss_kb=44960	hwm_kb=47376
+input_open	701.206	file=83	name=LatticeBallsProofs	ext=.tex	depth=7	display=./Appendices/LatticeBallsProofs.tex
+shipout_begin	702.719	page_done=40	pdf_pages=40	rss_kb=44960
+shipout_end	703.788	page_done=41	pdf_pages=41	ok=true	rss_kb=45032	hwm_kb=47376
+shipout_begin	711.526	page_done=41	pdf_pages=41	rss_kb=45032
+shipout_end	712.499	page_done=42	pdf_pages=42	ok=true	rss_kb=45032	hwm_kb=47376
+shipout_begin	715.783	page_done=42	pdf_pages=42	rss_kb=45032
+shipout_end	716.566	page_done=43	pdf_pages=43	ok=true	rss_kb=45032	hwm_kb=47376
+shipout_begin	721.766	page_done=43	pdf_pages=43	rss_kb=45032
+shipout_end	723.030	page_done=44	pdf_pages=44	ok=true	rss_kb=45124	hwm_kb=47376
+shipout_begin	728.484	page_done=44	pdf_pages=44	rss_kb=45124
+shipout_end	729.495	page_done=45	pdf_pages=45	ok=true	rss_kb=45124	hwm_kb=47376
+shipout_begin	734.018	page_done=45	pdf_pages=45	rss_kb=45124
+shipout_end	734.953	page_done=46	pdf_pages=46	ok=true	rss_kb=45128	hwm_kb=47376
+shipout_begin	743.835	page_done=46	pdf_pages=46	rss_kb=45128
+shipout_end	745.214	page_done=47	pdf_pages=47	ok=true	rss_kb=45204	hwm_kb=47376
+shipout_begin	750.508	page_done=47	pdf_pages=47	rss_kb=45204
+shipout_end	751.513	page_done=48	pdf_pages=48	ok=true	rss_kb=45204	hwm_kb=47376
+shipout_begin	755.959	page_done=48	pdf_pages=48	rss_kb=45204
+shipout_end	766.576	page_done=49	pdf_pages=49	ok=true	rss_kb=45324	hwm_kb=47376
+input_open	768.472	file=84	name=Acknowledgements	ext=.tex	depth=7	display=./Acknowledgements.tex
+input_open	768.930	file=85	name=Main	ext=.bbl	depth=7	display=./Main.bbl
+shipout_begin	772.575	page_done=49	pdf_pages=49	rss_kb=45324
+shipout_end	773.500	page_done=50	pdf_pages=50	ok=true	rss_kb=45324	hwm_kb=47376
+shipout_begin	780.098	page_done=50	pdf_pages=50	rss_kb=45324
+shipout_end	781.000	page_done=51	pdf_pages=51	ok=true	rss_kb=45324	hwm_kb=47376
+shipout_begin	785.450	page_done=51	pdf_pages=51	rss_kb=45324
+shipout_end	786.110	page_done=52	pdf_pages=52	ok=true	rss_kb=45324	hwm_kb=47376
+input_open	786.501	file=86	name=Main	ext=.aux	depth=5	display=./Main.aux
+main_control_end	787.618
+final_cleanup_end	787.620
+final_pdf_begin	787.623
+pdf_font_begin	787.995
+pdf_font_end	805.180
+pdf_pages_begin	805.183
+pdf_pages_end	805.305
+pdf_objects_begin	805.306
+pdf_objects_end	807.988
+pdf_write_begin	807.991
+pdf_write_end	808.174
+final_pdf_end	808.294
+run_end	808.309
+process_end	808.406	rss_kb=47768	hwm_kb=47768

@@ -1,0 +1,2138 @@
+[
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 98713878,
+  "cpu_s": 0.098087,
+  "user_s": 0.075067,
+  "sys_s": 0.02302,
+  "maxrss_kb": 51720,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 99123800,
+  "cpu_s": 0.09848599999999999,
+  "user_s": 0.080397,
+  "sys_s": 0.018089,
+  "maxrss_kb": 51716,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 98107772,
+  "cpu_s": 0.097467,
+  "user_s": 0.076366,
+  "sys_s": 0.021100999999999998,
+  "maxrss_kb": 51824,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/endpreamble/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 103464601,
+  "cpu_s": 0.102875,
+  "user_s": 0.08169499999999999,
+  "sys_s": 0.021179999999999997,
+  "maxrss_kb": 54492,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 103548001,
+  "cpu_s": 0.102971,
+  "user_s": 0.080977,
+  "sys_s": 0.021994,
+  "maxrss_kb": 54500,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "hello",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=hello",
+   "-progname=pdflatex",
+   "hello.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 104003995,
+  "cpu_s": 0.103411,
+  "user_s": 0.084519,
+  "sys_s": 0.018892,
+  "maxrss_kb": 54384,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "hello.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 0,
+  "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "log_errors": [],
+  "input_sha256": "d60ccf812a18db5d0f2e02545b9664662df9a7d4d906a3c16417027b0e364e16",
+  "inputs": {
+   "hello.tex": {
+    "bytes": 70,
+    "sha256": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec"
+   },
+   "hello.aux": {
+    "bytes": 32,
+    "sha256": "fbabe80c887f95a1ede6847f22dd91b380bda9d17ae8bfaa72e1741b16aa41e9"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/hello/first_shipout/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 241376409,
+  "cpu_s": 0.24073599999999998,
+  "user_s": 0.21276699999999998,
+  "sys_s": 0.027968999999999997,
+  "maxrss_kb": 63840,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 243048645,
+  "cpu_s": 0.242375,
+  "user_s": 0.21345,
+  "sys_s": 0.028925,
+  "maxrss_kb": 63724,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 242932715,
+  "cpu_s": 0.2423,
+  "user_s": 0.214381,
+  "sys_s": 0.027919,
+  "maxrss_kb": 63864,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/endpreamble/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 250689202,
+  "cpu_s": 0.250088,
+  "user_s": 0.224183,
+  "sys_s": 0.025904999999999997,
+  "maxrss_kb": 66560,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 253079325,
+  "cpu_s": 0.252423,
+  "user_s": 0.23047399999999998,
+  "sys_s": 0.021949,
+  "maxrss_kb": 66120,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "gx",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=gx-article",
+   "-progname=pdflatex",
+   "gx-article.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 248391549,
+  "cpu_s": 0.247855,
+  "user_s": 0.22187099999999998,
+  "sys_s": 0.025984,
+  "maxrss_kb": 66028,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "gx-article.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "gx-article.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 8192,
+  "log_sha256": "284c8d8fb1c4d6417eaddcc147733b441cbf014c2c40e4ee890e81e912a9700f",
+  "log_errors": [],
+  "input_sha256": "b19e0b67193a81b1dbea4dfe7732736ca046d527420039ee5f521d5b8ba96aea",
+  "inputs": {
+   "gx-article.tex": {
+    "bytes": 564,
+    "sha256": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b"
+   },
+   "cmyk.jpg": {
+    "bytes": 384,
+    "sha256": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7"
+   },
+   "gray.jpg": {
+    "bytes": 375,
+    "sha256": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea"
+   },
+   "gray8.png": {
+    "bytes": 71,
+    "sha256": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a"
+   },
+   "palette2.png": {
+    "bytes": 93,
+    "sha256": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264"
+   },
+   "rgb.jpg": {
+    "bytes": 660,
+    "sha256": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2"
+   },
+   "rgb8.png": {
+    "bytes": 96,
+    "sha256": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a"
+   },
+   "rgba8.png": {
+    "bytes": 79,
+    "sha256": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8"
+   },
+   "gx-article.aux": {
+    "bytes": 265,
+    "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+   },
+   "gx-article.out": {
+    "bytes": 73,
+    "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/gx/first_shipout/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 484979448,
+  "cpu_s": 0.48442999999999997,
+  "user_s": 0.452468,
+  "sys_s": 0.031962,
+  "maxrss_kb": 80296,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 479122451,
+  "cpu_s": 0.478467,
+  "user_s": 0.450499,
+  "sys_s": 0.027968,
+  "maxrss_kb": 80428,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 483458167,
+  "cpu_s": 0.48292199999999996,
+  "user_s": 0.45492699999999997,
+  "sys_s": 0.027995,
+  "maxrss_kb": 80200,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/endpreamble/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 541180980,
+  "cpu_s": 0.540593,
+  "user_s": 0.508558,
+  "sys_s": 0.032035,
+  "maxrss_kb": 88728,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 566864833,
+  "cpu_s": 0.5662619999999999,
+  "user_s": 0.528245,
+  "sys_s": 0.038016999999999995,
+  "maxrss_kb": 88860,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14493",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=main",
+   "-progname=pdflatex",
+   "main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 555742165,
+  "cpu_s": 0.554713,
+  "user_s": 0.515734,
+  "sys_s": 0.038979,
+  "maxrss_kb": 88632,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 24576,
+  "log_sha256": "017199d7a3f15f2dab706c30f89eb78c4cf4645b09acf5b289c923f1aec24344",
+  "log_errors": [],
+  "input_sha256": "4c99596cc34aafd794690e9846789936981135226852a5f35d682189b113d180",
+  "inputs": {
+   "00README.json": {
+    "bytes": 472,
+    "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+   },
+   "ACM-Reference-Format.bst": {
+    "bytes": 93560,
+    "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+   },
+   "acmart.cls": {
+    "bytes": 122400,
+    "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+   },
+   "main.bbl": {
+    "bytes": 6381,
+    "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+   },
+   "main.tex": {
+    "bytes": 53803,
+    "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+   },
+   "plot6_tool_count_vs_variance.png": {
+    "bytes": 80171,
+    "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+   },
+   "plot7_category_vs_variance.png": {
+    "bytes": 78065,
+    "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+   },
+   "plot_stability_heatmap.png": {
+    "bytes": 83214,
+    "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+   },
+   "references.bib": {
+    "bytes": 2986,
+    "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+   },
+   "main.aux": {
+    "bytes": 14617,
+    "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+   },
+   "main.out": {
+    "bytes": 9267,
+    "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14493/first_shipout/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 364798055,
+  "cpu_s": 0.364054,
+  "user_s": 0.33205,
+  "sys_s": 0.032004,
+  "maxrss_kb": 74864,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 364716456,
+  "cpu_s": 0.364116,
+  "user_s": 0.347111,
+  "sys_s": 0.017005,
+  "maxrss_kb": 75076,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "endpreamble",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 364547293,
+  "cpu_s": 0.363921,
+  "user_s": 0.337927,
+  "sys_s": 0.025994,
+  "maxrss_kb": 74860,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/endpreamble/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "endpreamble"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r00",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r00",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 372839162,
+  "cpu_s": 0.372193,
+  "user_s": 0.343178,
+  "sys_s": 0.029015,
+  "maxrss_kb": 78896,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r00/diag.tsv",
+  "rep": 0,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r01",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r01",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 374381875,
+  "cpu_s": 0.373758,
+  "user_s": 0.33977999999999997,
+  "sys_s": 0.033978,
+  "maxrss_kb": 79144,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r01/diag.tsv",
+  "rep": 1,
+  "boundary": "first_shipout"
+ },
+ {
+  "case": "arxiv-2611.14140",
+  "engine": "diag",
+  "tag": "r02",
+  "snapshot": "shipout",
+  "cmd": [
+   "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/bin/lrs-vm-diag-3d658f8f",
+   "-interaction=batchmode",
+   "-no-shell-escape",
+   "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+   "-jobname=Main",
+   "-progname=pdflatex",
+   "Main.tex"
+  ],
+  "cwd": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r02",
+  "exit": 0,
+  "timed_out": false,
+  "wall_ns": 373212096,
+  "cpu_s": 0.3726,
+  "user_s": 0.348562,
+  "sys_s": 0.024038,
+  "maxrss_kb": 79032,
+  "pdf": null,
+  "pages": null,
+  "aux_after": {
+   "Main.aux": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "extra_after": {},
+  "log_bytes": 16384,
+  "log_sha256": "890a5d19cd739f879f56206d7fa04ccbac59bb97cd91c674c6cac9afe4b7628d",
+  "log_errors": [],
+  "input_sha256": "87665ecbf6d8181078510df68c68120d733a2cb06a6030a8fd49c288ea141184",
+  "inputs": {
+   "00README.json": {
+    "bytes": 298,
+    "sha256": "5f31858587214ae742a645bbaab0cb2490957db20ae65fba5f14faa825834bcf"
+   },
+   "Abstract.tex": {
+    "bytes": 1551,
+    "sha256": "c46d7dd2bc81f63f9ad1066874eb0b2bccf938fc9db6cbca41bcbee4387ebb79"
+   },
+   "Acknowledgements.tex": {
+    "bytes": 365,
+    "sha256": "6b0eb1c1a77202f5b52f97c20c61a1aa1e603ff04472395672548f7ff07b2974"
+   },
+   "Appendices/AffineBernoulliSurjectivity.tex": {
+    "bytes": 67014,
+    "sha256": "30a0ff3a3e6d6ad7750776648cb11e3d7ac41ef652501f3462ff0f65a2beb2b8"
+   },
+   "Appendices/LatticeBallsProofs.tex": {
+    "bytes": 27347,
+    "sha256": "f30b3e5297daedee2bdc43e1e4136d4a7c718d40ae388d08664c9bcaae9d7b33"
+   },
+   "Appendices/MomentEstimates.tex": {
+    "bytes": 23725,
+    "sha256": "19f515e9cacdf50f937d63066d8d14cfe791c4f7939687b8228d1cf848b6e51f"
+   },
+   "Main.tex": {
+    "bytes": 2073,
+    "sha256": "65a561777226d135cb5534266ab89a9eb783ec6180b482e43269312f0787bfa3"
+   },
+   "MathStyle.sty": {
+    "bytes": 2787,
+    "sha256": "4116a6f4bd493a97a1d1b70d8868f757030a3980ba68a4f266eddc79b988d638"
+   },
+   "PaperStyle.sty": {
+    "bytes": 5955,
+    "sha256": "64ae6436949632c06b78563997bae20950f42ef712c8f64441f8aabbe3c01308"
+   },
+   "References.bib": {
+    "bytes": 14476,
+    "sha256": "f2302694935e5e1cb8734570b8c9125fa436b7a074068d79b25d0f179df39a02"
+   },
+   "Sections/AverageCase.tex": {
+    "bytes": 5154,
+    "sha256": "84953f232242061f7cdca82832fa7b9683e4acc39d8deca718ba2cce6f1cc66c"
+   },
+   "Sections/IntegerCubes.tex": {
+    "bytes": 19196,
+    "sha256": "c31292131acc4d8719b4a9877442a96c7cb03747a40d1efdd5b62ddee29af01e"
+   },
+   "Sections/Introduction.tex": {
+    "bytes": 11464,
+    "sha256": "6eae8ea3e0331f1760aa391ac240162aac606dcdce4480d640d3c4dc401f0d85"
+   },
+   "Sections/LatticeBalls.tex": {
+    "bytes": 7441,
+    "sha256": "aa493fd458f013a429249b13675993c6a1c7ee90ffbc38d0d17a78cb2343d46f"
+   },
+   "Sections/Preliminaries.tex": {
+    "bytes": 5366,
+    "sha256": "06c10c3cfbf76af3e4639ac301af7d537593046f964c1f66b0cb7f92d81ed2db"
+   },
+   "Main.aux": {
+    "bytes": 24327,
+    "sha256": "6e3cb5937d8a09a62cdf77fb9568ba989418b579a73bc29b3d70549e6653a5e9"
+   },
+   "Main.bbl": {
+    "bytes": 8125,
+    "sha256": "f37fbbe2a38944f5b4c08d4c2ece522be3f012ca398d05e0966881cafb17b876"
+   },
+   "Main.out": {
+    "bytes": 3823,
+    "sha256": "7ab0b4d18ff4bbba546f33afced0ba9c169c304a3c212d45a5cf212b8126216a"
+   },
+   "Main.toc": {
+    "bytes": 2477,
+    "sha256": "9de93f815ed90e2c602b3a4d1b296c896757a6a9b4ecec58998ad56eb1a4da7f"
+   }
+  },
+  "diag": "/home/philip/.cache/latex-rs-incremental-foundation-2026-11-15/runs-e2/arxiv-2611.14140/first_shipout/r02/diag.tsv",
+  "rep": 2,
+  "boundary": "first_shipout"
+ }
+]

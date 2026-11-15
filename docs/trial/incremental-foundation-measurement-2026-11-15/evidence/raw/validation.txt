@@ -1,0 +1,18 @@
+E1 validation: 42 measured samples (frozen/diag/diag-off).
+arxiv-2401.02010: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139']
+arxiv-2611.14140: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['4ec48f2e413c7d5f2bd19593d7f1ef635d9c0635c62aa0ed2b17a4bbcafe19de']
+arxiv-2611.14493: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f']
+arxiv-2611.14514: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['a8e0f5caf818dc9639aa99b7c4a1631050f38850b63b387588817b5148823f52']
+gx: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['4fba29d98c1b3f988992d9c12f7b8cd2e67adc47c062a8a35150dce87b0e997a']
+hello: pdf_variants=1 aux_variants=1 log_variants=1 extra_variants=1 new_errors=0 fatal=0 pdf=['cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea']
+
+E2 validation: 24 measured probes.
+exit_codes=[0] pdfs_written=0 fatal=0
+arxiv-2611.14140/endpreamble: n=3 snapshot_sha_variants=1 pdfs=0
+arxiv-2611.14140/first_shipout: n=3 snapshot_sha_variants=1 pdfs=0
+arxiv-2611.14493/endpreamble: n=3 snapshot_sha_variants=1 pdfs=0
+arxiv-2611.14493/first_shipout: n=3 snapshot_sha_variants=1 pdfs=0
+gx/endpreamble: n=3 snapshot_sha_variants=1 pdfs=0
+gx/first_shipout: n=3 snapshot_sha_variants=1 pdfs=0
+hello/endpreamble: n=3 snapshot_sha_variants=1 pdfs=0
+hello/first_shipout: n=3 snapshot_sha_variants=1 pdfs=0
