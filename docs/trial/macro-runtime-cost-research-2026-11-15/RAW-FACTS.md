@@ -106,6 +106,11 @@ the `pstack` allocation: its direct `malloc <- macro_call` sample is the
 `TokenList::default()` allocation from `Option::unwrap_or_default()` at
 `expand.rs:210`, not the `Vec` push at 252/417.
 
+Provenance: these counters were built at the post-macro-argument source
+`2a9aa33e`.  `git diff 2a9aa33e..8efa96c0 -- crates/lrs-vm/src/expand.rs`
+changes only `do_cs_name`; `macro_call` is byte-identical, so the counts apply
+to the current reviewed source.  They are not a new measurement.
+
 ## Real-paper profile leaf shares (`55508c37`)
 
 Source `docs/trial/performance-reviewed-current-2026-11-15/profile/*-symbolized.txt`.
