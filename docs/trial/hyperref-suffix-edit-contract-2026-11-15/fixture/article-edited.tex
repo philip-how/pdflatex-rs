@@ -1,0 +1,17 @@
+\documentclass{article}
+\usepackage{hyperref}
+\everyjob={\message{REPLAYED-EVERYJOB}}
+\begin{document}
+\section{First section}
+\subsection{First subsection}
+First paragraph carries \textbf{bold text}, a bookmark target\label{sec:first}, a reference to \ref{sec:first}, and \url{https://example.invalid/}; it must resolve the section anchor and link.
+\makeatletter
+\@ifundefined{r@sec:first}{}{\section{Second section}\label{sec:second}}
+\makeatother
+
+\typeout{HYPERREF-PREFIX-ONCE}
+\catcode`\|=13 \let|=\relax
+|
+\subsection{Edited destination}\label{sec:edited}
+Second paragraph references Sections~\ref{sec:first} and~\ref{sec:second} again and closes.
+\end{document}

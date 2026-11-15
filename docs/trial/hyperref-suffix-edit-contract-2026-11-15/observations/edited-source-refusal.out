@@ -1,0 +1,3 @@
+
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... RESUME-TWO-OUTPUT-REJECT: SourceMismatch { detail: "source bytes changed (captured 597 B / f53c6239572296d815421ee5a2a5f1b87872ea9e4a7bd867d6a95aeffa5083ab, found 669 B / cd9bf88d6160f9d011ab0d2b2e415c39df7455d40f957cd79ca23100492ea2f8)" }
