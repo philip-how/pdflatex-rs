@@ -225,11 +225,31 @@ with six new tests; final reverted full native581/0/66. Do not compare unlike
 suite scopes. Report+40-entry manifest verified; candidate patch retained under
  docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/.
 Current production remains reviewed343260f4/sourcec25ecb10, schema33 unchanged.
-No active review or engineer; next bounded research targets token construction
-ownership/call-site costs before selecting a representation change. Existing
-PNG IDAT copy fast path already exists (image.rs png_copy_allowed/shipout.rs);
-do not propose adding it without inspecting actual ineligibility causes.
+Existing PNG IDAT copy fast path already exists (image.rs png_copy_allowed/
+shipout.rs); do not propose adding it without actual ineligibility evidence.
 Storage now1.7GiB; latest build grew~0.7GiB, preserve all frozen proof/helpers.
+
+## Active bounded token-list ownership research
+
+node:delegated-task:command%3Amcp%3Aca84d22b-4777-40f9-ad6c-ca3497d61d01%3Adelegate-task%3Ae996764f-0018-4d16-b107-2c4c9dc72e84
+DeepSeek/opencode-go/deepseek-v4.1-flash variantmax, prepared isolated checkout
+from7ede41cb. Budget35–55min/cap70; research ONLY, no retained production/test
+changes, no children/Fable/reviews/PR/main-trial-sibling push. Discriminate
+owned-Vec new vs borrowed from_slice costs/callsites/length/capacity/lifetime;
+existing Rc<[Token]> has16bytehandle/from_slice1allocation. Naive Rc<Vec> adds
+from_slice allocation; hybrid handle growth and snapshot ptridentity matter.
+At most2 standalone safe-Rust alternatives using real histograms; microbench
+is not engine speed. Prefer narrow callsite; return ONE viable exact seam,
+measured allocation/copy ceiling and predeclared engine experiment, or STOP.
+Existing retained counters first; at most ONE targeted diagnostic Cargo build
+if essential, reused inactive canonical target, no broad suite/timing. Preserve
+complete instrumentation/module/repro and restore source. No dependency/unsafe/
+schema/API change. Netdisk<=250MiB, stop<1.3GiB from1.7GiB; preserve oldartifacts.
+Docs-only own feature+manifest/fresharchive/remotesame/cleantree; manager+PLAN
+untouched. Guard verifiedenabled/bound08:30:09ZSunday, hardstopMonday
+2026-11-16T00:55:00Z included. Completion wakes; do not poll. Nextconsume
+actual research and select measured engineering, no automatic source review.
+Currentroot581/0/66/schema33/corpus106+accepted14505/08149/font6 unchanged.
 
 ## Retained artifacts and storage
 
