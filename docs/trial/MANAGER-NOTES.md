@@ -301,29 +301,40 @@ before+after ALLunchanged. No source/history/rawproof/binary/format deletions.
 Record /var/tmp/latex-rs-cache-maintenance-2026-11-15-second.json.
 Free1.4->2.6GiB; currentcanonicaltargetuntouched. Nextbuild muststop<1.3GiB,
 not repeatstoplineviolation. Current585/0/66/source6c293add/schema33 same.
-## Active bounded clone-free flush experiment
+## Clone-free flush KEEP; final independent review active
 
-node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3Af4a1350f-18fa-4950-b2b0-11842f477042
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase1e3827f5.
-Budget65–95min/cap110; nochildren/reviews/Fable/PR/main-trial-siblingpush.
-SourceONLYflush_node_list clone->next+childsnapshot with exactrecursion/span/
-freeorder/invalidnode/aliasbehavior, copy_node_list untouched. Predeclareproof;
-actualflushVISITS andvariant/freewalkdigest parity, actualslotclonesZERO;
-focusedallvariant/freeorder/oracletrace checks, thenprimaryn7all8rows. KEEPonly
-long<=.990+control/realmedians<=1.015/RSS<=1.10/exactPDFauxgates; ONEreplicaONLY
-ifqualifies, samelongthreshold. Missmeansrevert/noretries/rescue orGPTreview.
-OnefinalfullnativeONLYifkept, accountvs585, trace+formatreload+affectedcontrols.
-ACTUALlibtestexe must--list expectedtests NONZERO beforefreezing; priorfakehelper
-historicalonly. Fullstrict55long/10+27real/hello/gx/11aux/fonts/CMap/status/twopassgx.
-Baseline013df976/format a527retained; targetprototypea582NOTordinarybaseline.
-Storage2.6GiB/canonicalinactive reuseonly/netretained<=350MiB/HARDstop<1.3GiB,
-headroomcheckBEFOREdebug/fullbuild; no oldcleanup, preserveproof/helpers/formats.
-Ownsource/test+docseparate/docs/trial/performance-flush-node-clone-2026-11-15/,
-completeinstrumentation/repro/raw/selfreview/manifestfresharchive/remotesame/clean;
-manager+PLANuntouched. Guardverified10:11ZSundayenabled/boundfuture
-Monday2026-11-16T00:55Z hardstop. Completionwakes; ENDturn/no polls.
-NextconsumeactualKEEP/revert; ONEindependentSolHIGHonlyifkept. NoactiveGPTreview.
-Currentroot585/0/66/schema33/corpus106+acceptedlimitations/font6unchanged.
+DeepSeekf4a1350f COMPLETEKEEPpendingreview. Candidateorigin/t3/optimize-flush-node-list
+fac9153f9107de71100c168a91f8410304e2c307; code/tests8efa96c0fa20cfaeec1bfe6fadb53c1b41ad13a3,
+base1e3827f5. ONLYnodes.rsproduction/tests, twofocusedunits. Rootreadcode/proof/
+fullreport, remoteSHA/source8efa..HEADtail empty/manager+PLANunchanged verified;
+31manifestfresharchivechecked. CandidateNOTmerged. Source-order snapshots next+
+5children, Unsetseparatespan afterlist, exactfreeorder/NodeIdreuse. Noarena/schema/
+copy_node_list/get/link/unsafe/dependency change. Visits691300/539619/588099exact,
+actualflushslot+nodeclonesbaselinevisits/candidateZERO;variant/child/freecount+
+FNVdigestsparity. Primarylongpaired.9820,replica.9879<=.990, controls/real<=1.015,
+RSSmax1.0025. No retries/thirdcampaign. BroadPDFbytes/strict55+10+27/11aux/fonts/
+CMaps/status/twopassgx exactsupplied. Fullnative587/0/66 (+2), lib272pass+22ignored.
+Actual294testexe frozen+--listnamescheckedbyengineer, unlikeprior0testhelper.
+Candidatecache ~/.cache/latex-rs-perf-flush-node-clone-2026-11-15/:
+ordinary04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a;
+helpers/lrs_vm-libtest-flush SHA cfdb34ad08ae6f49859123769e8c810e56e46b4153803bea0643a37a7b80708e;
+debugCLI26cd677b7f513e68ab9d5c7babe8c52caa57f9d6064f091952b695ce8916bbb7.
+Timedworkingtreeuncommitted/treehashstable, productionfunctionmatchescommit;
+reviewmustcheckprovenance. Finalbuildcrossedstopline1.353GB=1.26GiB vs1.3GiB;
+engineerremovedONLYownnewintermediatesafterfreeze, final2.06GB, preservedoldproof.
+Operationdeviationagainexplicit, notcomplianceclaim. No independentrootunitexecutionyet.
+Bundle docs/trial/performance-flush-node-clone-2026-11-15/.
+
+ActiveONESolHIGHfinalreview:
+node:delegated-task:command%3Amcp%3A1ceacba1-253d-4b4f-8b30-47d4728c6567%3Adelegate-task%3Ae5fea478-3b4b-49d7-b872-a20c1bc8e673
+Codex/gpt-6.1-sol reasoningEfforthigh, isolated, exactfac9153f vs1e3827f5,
+budget25–40/cap50. No edits/children/builds/broadcampaign/rebenchmark. Hashverified
+ACTUALlibtestexe/new+affectedunits/freshoracles+freeorder/ownership/sourceaudit;
+verifyrawgates/sampleguards/supplied587suite/provenance. Nonblockwording:
+Stringdeepclone notrefcount;112Bstride notactualmemcpy; pairedvsROMlabels.
+Report /var/tmp/review-flush-fac9153f/REVIEW.md. Completionwakes; ENDturn/no polls.
+Nextreadfully/rootfixsmallfindings/mergeexactcodeONLYafterGO, preserveevidence.
+RootCURRENT585/0/66/source6c293add/schema33, noactiveDeepSeek; corpuslimitsunchanged.
 
 ## Retained artifacts and storage
 
