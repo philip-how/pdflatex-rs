@@ -3024,6 +3024,14 @@ fn resume_loaded_two_output_body(
     validate_file_history(&file_history, source_path, &vm.host, &outputs)?;
     validate_dependencies(&dependencies, source_path)?;
     validate_environment(vm, &host, &out_dir)?;
+    if vm.host.translate_display != host.translate_display
+        || vm.host.xord.as_slice() != host.xord.as_slice()
+        || vm.host.xprn.as_slice() != host.xprn.as_slice()
+    {
+        return Err(CheckpointError::EnvironmentMismatch {
+            detail: "TCX character translation differs from capture".to_string(),
+        });
+    }
 
     let log_path = out_dir.join(&log.log_name);
     let log_canonical = canonical(&log_path)?;
