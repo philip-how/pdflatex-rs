@@ -1,0 +1,5896 @@
+{
+  "meta": {
+    "label": "paired frozen 7517ed63 BASELINE vs macro-argument CANDIDATE, fresh processes, n=7",
+    "tag": "repl",
+    "started_utc": "2026-11-15T05:21:22Z",
+    "source_sha": "37e6e42b433e88a1bb065f1b07b8700c94797269",
+    "branch": "t3/optimize-macro-argument-ownership",
+    "git_status_porcelain": " M crates/lrs-vm/src/expand.rs\n M crates/lrs-vm/src/ids.rs\n M crates/lrs-vm/tests/trace/PASSING\n?? crates/lrs-vm/tests/trace/02-macros-argument-braces.log\n?? crates/lrs-vm/tests/trace/02-macros-argument-braces.tex\n?? docs/trial/performance-macro-argument-copy-2026-11-15/\n",
+    "baseline_binary": "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+    "baseline_sha256": "59453d72c6fb47088108c08d6cd2f632f2881e6b06a2146eb73737fc1d1ae8eb",
+    "baseline_bytes": 4163120,
+    "candidate_binary": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+    "candidate_sha256": "361ce818ee5ed85a0e49405ce912946ecc46ce5b11fc30d52cf07d0c2b45f0a2",
+    "candidate_bytes": 4162416,
+    "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "format_bytes": 11326570,
+    "cpu_affinity": 3,
+    "environment": {
+      "SOURCE_DATE_EPOCH": "946684800",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TMPDIR": "/var/tmp"
+    },
+    "real_cases": "warm converged pass-3 aux for both engines, one pass",
+    "build_excluded": true,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "kernel": "6.17.0-41-generic",
+    "disk_free_bytes": 1763856384,
+    "tree_digest_before": "9b8d4bee9de2cc7c490962697d27dc719bc8bf84a9fc6f1d544d4b0d92185831",
+    "finished_utc": "2026-11-15T05:22:05Z",
+    "tree_digest_after": "9b8d4bee9de2cc7c490962697d27dc719bc8bf84a9fc6f1d544d4b0d92185831",
+    "tree_digest_stable": true
+  },
+  "cases": {
+    "macro-csname": {
+      "config": {
+        "fixture": "macro-csname.tex",
+        "assets": [],
+        "job": "macro-csname",
+        "reps": 7,
+        "warmups": 2,
+        "timeout_s": 180,
+        "expected_pages": null
+      },
+      "samples": [
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 496997886,
+          "cpu_s": 0.496315,
+          "user_s": 0.477342,
+          "sys_s": 0.018973,
+          "maxrss_kb": 47072,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.78",
+              "0.61",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 2360,
+              "3": 412,
+              "4": 4140,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 796,
+              "3": 4064,
+              "4": 400,
+              "5": 400,
+              "6": 1267,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 511809625,
+          "cpu_s": 0.51115,
+          "user_s": 0.494179,
+          "sys_s": 0.016971,
+          "maxrss_kb": 47144,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 796,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 755,
+              "3": 3985,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 502066743,
+          "cpu_s": 0.5013259999999999,
+          "user_s": 0.484315,
+          "sys_s": 0.017011,
+          "maxrss_kb": 47108,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 4200,
+              "1": 400,
+              "2": 755,
+              "3": 1614,
+              "4": 4081,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 401,
+              "2": 400,
+              "3": 3843,
+              "4": 2541,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 500277905,
+          "cpu_s": 0.49960799999999994,
+          "user_s": 0.48162299999999997,
+          "sys_s": 0.017984999999999998,
+          "maxrss_kb": 47152,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 401,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4073,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4150
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 498437197,
+          "cpu_s": 0.497698,
+          "user_s": 0.47870999999999997,
+          "sys_s": 0.018987999999999998,
+          "maxrss_kb": 47080,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 636,
+              "4": 4173,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1080,
+              "1": 400,
+              "2": 400,
+              "3": 4125,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 503290530,
+          "cpu_s": 0.5026189999999999,
+          "user_s": 0.482635,
+          "sys_s": 0.019984,
+          "maxrss_kb": 47200,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 2,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 2924,
+              "3": 2800,
+              "4": 3815,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4165,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 502553282,
+          "cpu_s": 0.501822,
+          "user_s": 0.486828,
+          "sys_s": 0.014993999999999999,
+          "maxrss_kb": 47096,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4172,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 392,
+              "2": 400,
+              "3": 3906,
+              "4": 3158,
+              "5": 1688,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 498333264,
+          "cpu_s": 0.497602,
+          "user_s": 0.486589,
+          "sys_s": 0.011013,
+          "maxrss_kb": 47080,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 392,
+              "2": 400,
+              "3": 400,
+              "4": 4173,
+              "5": 1688,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3939,
+              "4": 2853,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 498044727,
+          "cpu_s": 0.497417,
+          "user_s": 0.487409,
+          "sys_s": 0.010008,
+          "maxrss_kb": 47072,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 965,
+              "4": 4133,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3250,
+              "2": 400,
+              "3": 3891,
+              "4": 3972,
+              "5": 2189,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 548645822,
+          "cpu_s": 0.5479769999999999,
+          "user_s": 0.533978,
+          "sys_s": 0.013999,
+          "maxrss_kb": 47156,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.80",
+              "0.62",
+              "0.45"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3188,
+              "2": 400,
+              "3": 400,
+              "4": 3800,
+              "5": 3399,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4047,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 506203411,
+          "cpu_s": 0.5053869999999999,
+          "user_s": 0.49040599999999995,
+          "sys_s": 0.014981,
+          "maxrss_kb": 47188,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 652,
+              "4": 4142,
+              "5": 400,
+              "6": 400,
+              "7": 3868
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4130,
+              "4": 400,
+              "5": 2901,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 496726856,
+          "cpu_s": 0.496079,
+          "user_s": 0.482077,
+          "sys_s": 0.014001999999999999,
+          "maxrss_kb": 47092,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4003,
+              "4": 2869,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/baseline/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 497969209,
+          "cpu_s": 0.497176,
+          "user_s": 0.481139,
+          "sys_s": 0.016037,
+          "maxrss_kb": 47080,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 2278,
+              "4": 3871,
+              "5": 2623,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 1686,
+              "2": 400,
+              "3": 4002,
+              "4": 2668,
+              "5": 1732,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "macro-csname",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=macro-csname",
+            "-progname=pdflatex",
+            "macro-csname.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/macro-csname/candidate/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 502437093,
+          "cpu_s": 0.501782,
+          "user_s": 0.48479,
+          "sys_s": 0.016992,
+          "maxrss_kb": 47152,
+          "pdf_bytes": null,
+          "pdf_sha256": null,
+          "pages": null,
+          "log_bytes": 604,
+          "log_error_lines": 0,
+          "count_marker": "CSNAME-COUNT=1000000 ) ",
+          "aux": {},
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 1686,
+              "2": 400,
+              "3": 401,
+              "4": 4173,
+              "5": 1732,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2805,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 2719,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "baseline": {
+            "wall_ms": {
+              "n": 7,
+              "median": 498.044727,
+              "mean": 498.1124348571429,
+              "min": 496.726856,
+              "max": 500.277905,
+              "stdev": 1.1569098800804656,
+              "mad": 0.392470000000003
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 497.417,
+              "mean": 497.4135714285714,
+              "min": 496.079,
+              "max": 499.60799999999995,
+              "stdev": 1.1529898607739686,
+              "mad": 0.2810000000000059
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47080.0,
+              "mean": 47089.71428571428,
+              "min": 47072.0,
+              "max": 47152.0,
+              "stdev": 28.270799338506425,
+              "mad": 8.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [
+              "CSNAME-COUNT=1000000 ) "
+            ],
+            "pdf_sha256": [],
+            "pdf_bytes": [],
+            "samples": 7
+          },
+          "candidate": {
+            "wall_ms": {
+              "n": 7,
+              "median": 503.29053,
+              "mean": 511.0009294285714,
+              "min": 502.066743,
+              "max": 548.645822,
+              "stdev": 16.954744155424887,
+              "mad": 1.2237870000000157
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 502.6189999999999,
+              "mean": 510.29471428571424,
+              "min": 501.32599999999996,
+              "max": 547.977,
+              "stdev": 16.972425909047168,
+              "mad": 1.2929999999999495
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47152.0,
+              "mean": 47149.142857142855,
+              "min": 47096.0,
+              "max": 47200.0,
+              "stdev": 38.06760902844907,
+              "mad": 36.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [
+              "CSNAME-COUNT=1000000 ) "
+            ],
+            "pdf_sha256": [],
+            "pdf_bytes": [],
+            "samples": 7
+          }
+        },
+        "paired_candidate_over_baseline": {
+          "n": 7,
+          "median": 1.0097371003392428,
+          "min": 1.0035756885965212,
+          "max": 1.1015994995164358
+        },
+        "ratio_of_medians": 1.010532794979275
+      }
+    },
+    "long": {
+      "config": {
+        "fixture": "long.tex",
+        "assets": [],
+        "job": "long",
+        "reps": 7,
+        "warmups": 2,
+        "timeout_s": 180,
+        "expected_pages": 55
+      },
+      "samples": [
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 177674255,
+          "cpu_s": 0.176722,
+          "user_s": 0.156754,
+          "sys_s": 0.019968,
+          "maxrss_kb": 47064,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 394,
+              "4": 4139,
+              "5": 400,
+              "6": 400,
+              "7": 4136
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2662,
+              "1": 3672,
+              "2": 400,
+              "3": 3800,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 175225338,
+          "cpu_s": 0.174066,
+          "user_s": 0.15706,
+          "sys_s": 0.017006,
+          "maxrss_kb": 47152,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2662,
+              "1": 400,
+              "2": 400,
+              "3": 1013,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3946,
+              "4": 1309,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 178633364,
+          "cpu_s": 0.17748899999999998,
+          "user_s": 0.16352999999999998,
+          "sys_s": 0.013959,
+          "maxrss_kb": 47184,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 457,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 178054350,
+          "cpu_s": 0.17707499999999998,
+          "user_s": 0.162069,
+          "sys_s": 0.015005999999999999,
+          "maxrss_kb": 47180,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 401,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 2909,
+              "3": 3996,
+              "4": 3153,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 181079419,
+          "cpu_s": 0.18006999999999998,
+          "user_s": 0.16106299999999998,
+          "sys_s": 0.019007,
+          "maxrss_kb": 47200,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1298,
+              "1": 400,
+              "2": 531,
+              "3": 3977,
+              "4": 3432,
+              "5": 400,
+              "6": 400,
+              "7": 4210
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 175990517,
+          "cpu_s": 0.17500899999999997,
+          "user_s": 0.16000899999999998,
+          "sys_s": 0.015,
+          "maxrss_kb": 47184,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2113,
+              "1": 400,
+              "2": 531,
+              "3": 401,
+              "4": 4174,
+              "5": 1004,
+              "6": 400,
+              "7": 4210
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3992,
+              "4": 2716,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 175934432,
+          "cpu_s": 0.174867,
+          "user_s": 0.161877,
+          "sys_s": 0.01299,
+          "maxrss_kb": 47240,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4108,
+              "4": 2176,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 178379836,
+          "cpu_s": 0.177338,
+          "user_s": 0.160306,
+          "sys_s": 0.017032,
+          "maxrss_kb": 47104,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1232,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 2,
+            "freq_mhz": {
+              "0": 1250,
+              "1": 3997,
+              "2": 2779,
+              "3": 4027,
+              "4": 1338,
+              "5": 400,
+              "6": 1504,
+              "7": 3919
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 178324186,
+          "cpu_s": 0.177163,
+          "user_s": 0.15914699999999998,
+          "sys_s": 0.018016,
+          "maxrss_kb": 47068,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1250,
+              "1": 3997,
+              "2": 2779,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 1504,
+              "7": 3919
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3941,
+              "4": 2592,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 176300608,
+          "cpu_s": 0.17515699999999998,
+          "user_s": 0.159234,
+          "sys_s": 0.015923,
+          "maxrss_kb": 47188,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1912,
+              "1": 400,
+              "2": 400,
+              "3": 1138,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 1902,
+              "2": 2138,
+              "3": 4067,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 177754849,
+          "cpu_s": 0.176747,
+          "user_s": 0.159772,
+          "sys_s": 0.016975,
+          "maxrss_kb": 47148,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.82",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 823,
+              "2": 2138,
+              "3": 1246,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4144,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 178088201,
+          "cpu_s": 0.17706,
+          "user_s": 0.157054,
+          "sys_s": 0.020006,
+          "maxrss_kb": 47180,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1121,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4068,
+              "4": 3106,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/baseline/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 177842973,
+          "cpu_s": 0.176705,
+          "user_s": 0.15574,
+          "sys_s": 0.020964999999999998,
+          "maxrss_kb": 47092,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 979,
+              "4": 4200,
+              "5": 937,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "long",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=long",
+            "-progname=pdflatex",
+            "long.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/long/candidate/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 195743922,
+          "cpu_s": 0.194575,
+          "user_s": 0.176615,
+          "sys_s": 0.01796,
+          "maxrss_kb": 47092,
+          "pdf_bytes": 154022,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "pages": 55,
+          "log_bytes": 2600,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "long.aux": {
+              "bytes": 1612,
+              "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 650,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3635,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 2490,
+              "6": 400,
+              "7": 3949
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "baseline": {
+            "wall_ms": {
+              "n": 7,
+              "median": 178.088201,
+              "mean": 178.49188857142858,
+              "min": 177.674255,
+              "max": 181.079419,
+              "stdev": 1.1676196143431974,
+              "mad": 0.24522799999999734
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 177.075,
+              "mean": 177.44757142857142,
+              "min": 176.705,
+              "max": 180.07,
+              "stdev": 1.1787709499223975,
+              "mad": 0.26300000000000523
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47104.0,
+              "mean": 47126.857142857145,
+              "min": 47064.0,
+              "max": 47200.0,
+              "stdev": 57.952361388266056,
+              "mad": 40.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6"
+            ],
+            "pdf_bytes": [
+              154022
+            ],
+            "samples": 7
+          },
+          "candidate": {
+            "wall_ms": {
+              "n": 7,
+              "median": 176.300608,
+              "mean": 179.36900428571428,
+              "min": 175.225338,
+              "max": 195.743922,
+              "stdev": 7.315281758586761,
+              "mad": 1.0752700000000175
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 175.15699999999998,
+              "mean": 178.27285714285713,
+              "min": 174.066,
+              "max": 194.575,
+              "stdev": 7.284245246387839,
+              "mad": 1.0909999999999798
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47184.0,
+              "mean": 47169.71428571428,
+              "min": 47092.0,
+              "max": 47240.0,
+              "stdev": 45.65710709814441,
+              "mad": 32.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6"
+            ],
+            "pdf_bytes": [
+              154022
+            ],
+            "samples": 7
+          }
+        },
+        "paired_candidate_over_baseline": {
+          "n": 7,
+          "median": 0.9886522515796036,
+          "min": 0.9718968504090463,
+          "max": 1.1006559252695354
+        },
+        "ratio_of_medians": 0.9899623164815956
+      }
+    },
+    "gx": {
+      "config": {
+        "fixture": "gx-article.tex",
+        "assets": [
+          "gx-assets"
+        ],
+        "job": "gx-article",
+        "reps": 7,
+        "warmups": 2,
+        "timeout_s": 120,
+        "expected_pages": 1
+      },
+      "samples": [
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 211537307,
+          "cpu_s": 0.210394,
+          "user_s": 0.193443,
+          "sys_s": 0.016951,
+          "maxrss_kb": 47240,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3269,
+              "2": 400,
+              "3": 4117,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 204470794,
+          "cpu_s": 0.20343799999999998,
+          "user_s": 0.19341699999999998,
+          "sys_s": 0.010021,
+          "maxrss_kb": 47192,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2232,
+              "2": 400,
+              "3": 400,
+              "4": 4116,
+              "5": 897,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 202056510,
+          "cpu_s": 0.200927,
+          "user_s": 0.184933,
+          "sys_s": 0.015993999999999998,
+          "maxrss_kb": 47188,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3959,
+              "4": 2586,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212434779,
+          "cpu_s": 0.21140299999999998,
+          "user_s": 0.19336899999999999,
+          "sys_s": 0.018033999999999998,
+          "maxrss_kb": 47068,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2178,
+              "2": 400,
+              "3": 1928,
+              "4": 4092,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4044,
+              "4": 2647,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212013827,
+          "cpu_s": 0.21100499999999997,
+          "user_s": 0.18900499999999998,
+          "sys_s": 0.022,
+          "maxrss_kb": 47220,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 203956834,
+          "cpu_s": 0.202949,
+          "user_s": 0.18595399999999998,
+          "sys_s": 0.016995,
+          "maxrss_kb": 47076,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 401,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 205823328,
+          "cpu_s": 0.20480299999999999,
+          "user_s": 0.188819,
+          "sys_s": 0.015983999999999998,
+          "maxrss_kb": 47200,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1555,
+              "1": 400,
+              "2": 400,
+              "3": 391,
+              "4": 4134,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3974,
+              "4": 2804,
+              "5": 400,
+              "6": 3707,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 210552002,
+          "cpu_s": 0.20944,
+          "user_s": 0.191403,
+          "sys_s": 0.018036999999999997,
+          "maxrss_kb": 47064,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1123,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4052,
+              "4": 2996,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212621141,
+          "cpu_s": 0.211606,
+          "user_s": 0.198569,
+          "sys_s": 0.013037,
+          "maxrss_kb": 47060,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 776,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3377,
+              "2": 400,
+              "3": 4052,
+              "4": 2487,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 202243673,
+          "cpu_s": 0.20111199999999999,
+          "user_s": 0.183102,
+          "sys_s": 0.018009999999999998,
+          "maxrss_kb": 47192,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2322,
+              "1": 400,
+              "2": 400,
+              "3": 401,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4050,
+              "4": 2767,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 203987429,
+          "cpu_s": 0.20277799999999999,
+          "user_s": 0.186796,
+          "sys_s": 0.015982,
+          "maxrss_kb": 47104,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 776,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1938,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 210860841,
+          "cpu_s": 0.209759,
+          "user_s": 0.194705,
+          "sys_s": 0.015054,
+          "maxrss_kb": 47184,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 4202,
+              "1": 400,
+              "2": 400,
+              "3": 538,
+              "4": 4200,
+              "5": 1285,
+              "6": 773,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4045,
+              "4": 3278,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/baseline/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 212010938,
+          "cpu_s": 0.210844,
+          "user_s": 0.192858,
+          "sys_s": 0.017986,
+          "maxrss_kb": 47272,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1117,
+              "4": 4200,
+              "5": 1207,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2887,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "gx",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/gx/candidate/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 203278745,
+          "cpu_s": 0.202171,
+          "user_s": 0.18215399999999998,
+          "sys_s": 0.020017,
+          "maxrss_kb": 47188,
+          "pdf_bytes": 29680,
+          "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+          "pages": 1,
+          "log_bytes": 12739,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "gx-article.aux": {
+              "bytes": 265,
+              "sha256": "52a7b0753c035f94b84613eff0f631013ca10aea0bb4efc2456adc6189ed51ea"
+            },
+            "gx-article.out": {
+              "bytes": 73,
+              "sha256": "2fdffc4f4e107208f04495386f2abd416a2d5861f858dd17fe2930e7ee408832"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2887,
+              "2": 400,
+              "3": 1109,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.83",
+              "0.63",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 820,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "baseline": {
+            "wall_ms": {
+              "n": 7,
+              "median": 212.010938,
+              "mean": 211.7186907142857,
+              "min": 210.552002,
+              "max": 212.621141,
+              "stdev": 0.7777833454145451,
+              "mad": 0.4736310000000117
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 210.844,
+              "mean": 210.63585714285713,
+              "min": 209.44,
+              "max": 211.606,
+              "stdev": 0.8130931534519671,
+              "mad": 0.5589999999999975
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47184.0,
+              "mean": 47158.28571428572,
+              "min": 47060.0,
+              "max": 47272.0,
+              "stdev": 91.99585912006091,
+              "mad": 88.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19"
+            ],
+            "pdf_bytes": [
+              29680
+            ],
+            "samples": 7
+          },
+          "candidate": {
+            "wall_ms": {
+              "n": 7,
+              "median": 203.956834,
+              "mean": 203.68818757142859,
+              "min": 202.05651,
+              "max": 205.823328,
+              "stdev": 1.3070100147148667,
+              "mad": 0.6780889999999999
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 202.778,
+              "mean": 202.59685714285712,
+              "min": 200.927,
+              "max": 204.803,
+              "stdev": 1.348207628491921,
+              "mad": 0.6599999999999966
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47188.0,
+              "mean": 47162.857142857145,
+              "min": 47076.0,
+              "max": 47200.0,
+              "stdev": 50.58138185613547,
+              "mad": 4.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19"
+            ],
+            "pdf_bytes": [
+              29680
+            ],
+            "samples": 7
+          }
+        },
+        "paired_candidate_over_baseline": {
+          "n": 7,
+          "median": 0.9619977946061037,
+          "min": 0.9511460927026455,
+          "max": 0.9775415386456406
+        },
+        "ratio_of_medians": 0.9620109034185773
+      }
+    },
+    "arxiv-2611.14493": {
+      "config": {
+        "fixture": null,
+        "assets": [],
+        "job": "main",
+        "reps": 7,
+        "warmups": 2,
+        "timeout_s": 180,
+        "expected_pages": 10
+      },
+      "samples": [
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1017094147,
+          "cpu_s": 1.0158939999999999,
+          "user_s": 0.9878969999999999,
+          "sys_s": 0.027996999999999998,
+          "maxrss_kb": 64400,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.85",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 600,
+              "4": 4172,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.85",
+              "0.64",
+              "0.46"
+            ],
+            "running": 2,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3939,
+              "4": 1023,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 982368278,
+          "cpu_s": 0.98122,
+          "user_s": 0.959216,
+          "sys_s": 0.022004,
+          "maxrss_kb": 64404,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.85",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2274,
+              "1": 400,
+              "2": 400,
+              "3": 4101,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1001173863,
+          "cpu_s": 0.9848859999999999,
+          "user_s": 0.9588629999999999,
+          "sys_s": 0.026022999999999998,
+          "maxrss_kb": 64632,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2274,
+              "1": 3385,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2050,
+              "1": 400,
+              "2": 400,
+              "3": 3748,
+              "4": 2607,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1013520436,
+          "cpu_s": 1.012189,
+          "user_s": 0.9812139999999999,
+          "sys_s": 0.030975,
+          "maxrss_kb": 64428,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 4200,
+              "1": 400,
+              "2": 400,
+              "3": 513,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 3402
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4002,
+              "4": 400,
+              "5": 400,
+              "6": 2271,
+              "7": 3876
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1016941385,
+          "cpu_s": 1.015651,
+          "user_s": 0.992637,
+          "sys_s": 0.023014,
+          "maxrss_kb": 64520,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 401,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4070,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 3975
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 979233467,
+          "cpu_s": 0.977908,
+          "user_s": 0.946911,
+          "sys_s": 0.030997,
+          "maxrss_kb": 64536,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1496,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 3975
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 1846,
+              "1": 400,
+              "2": 400,
+              "3": 3917,
+              "4": 400,
+              "5": 400,
+              "6": 3371,
+              "7": 3890
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 980830184,
+          "cpu_s": 0.9796549999999999,
+          "user_s": 0.953665,
+          "sys_s": 0.02599,
+          "maxrss_kb": 64484,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.86",
+              "0.64",
+              "0.46"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 3380,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4146,
+              "5": 400,
+              "6": 400,
+              "7": 995
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4066,
+              "4": 2904,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1013594805,
+          "cpu_s": 1.010922,
+          "user_s": 0.980954,
+          "sys_s": 0.029967999999999998,
+          "maxrss_kb": 64512,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1073,
+              "4": 4076,
+              "5": 2386,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2616,
+              "1": 400,
+              "2": 400,
+              "3": 3906,
+              "4": 400,
+              "5": 3497,
+              "6": 400,
+              "7": 3900
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1015506603,
+          "cpu_s": 1.014165,
+          "user_s": 0.991162,
+          "sys_s": 0.023003,
+          "maxrss_kb": 64480,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 3802,
+              "1": 400,
+              "2": 578,
+              "3": 401,
+              "4": 4160,
+              "5": 3497,
+              "6": 400,
+              "7": 394
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3684,
+              "4": 3375,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 979778987,
+          "cpu_s": 0.9785389999999999,
+          "user_s": 0.952552,
+          "sys_s": 0.025987,
+          "maxrss_kb": 64520,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 3,
+            "freq_mhz": {
+              "0": 2126,
+              "1": 400,
+              "2": 400,
+              "3": 397,
+              "4": 3954,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 488,
+              "3": 4076,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 4134
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 979863295,
+          "cpu_s": 0.978641,
+          "user_s": 0.947653,
+          "sys_s": 0.030987999999999998,
+          "maxrss_kb": 64564,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 2388,
+              "1": 400,
+              "2": 400,
+              "3": 401,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 993
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 528,
+              "3": 3785,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1020422281,
+          "cpu_s": 1.019043,
+          "user_s": 0.982042,
+          "sys_s": 0.037001,
+          "maxrss_kb": 64636,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.87",
+              "0.65",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1210,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4100,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/baseline/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 1019187428,
+          "cpu_s": 1.008037,
+          "user_s": 0.991054,
+          "sys_s": 0.016982999999999998,
+          "maxrss_kb": 64636,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 664,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 2436
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4066,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2611.14493",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2611.14493/candidate/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 986129241,
+          "cpu_s": 0.984876,
+          "user_s": 0.95788,
+          "sys_s": 0.026996,
+          "maxrss_kb": 64476,
+          "pdf_bytes": 585407,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "pages": 10,
+          "log_bytes": 31216,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 14617,
+              "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+            },
+            "main.out": {
+              "bytes": 9267,
+              "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+            },
+            "main.bbl": {
+              "bytes": 6381,
+              "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 947,
+              "4": 4141,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3725,
+              "4": 600,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "baseline": {
+            "wall_ms": {
+              "n": 7,
+              "median": 1016.941385,
+              "mean": 1016.6095835714285,
+              "min": 1013.520436,
+              "max": 1020.422281,
+              "stdev": 2.625995880227143,
+              "mad": 2.246042999999986
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 1014.165,
+              "mean": 1013.7001428571429,
+              "min": 1008.037,
+              "max": 1019.0429999999999,
+              "stdev": 3.6389990578257554,
+              "mad": 1.975999999999999
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 64512.0,
+              "mean": 64516.0,
+              "min": 64400.0,
+              "max": 64636.0,
+              "stdev": 92.49144104546467,
+              "mad": 84.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f"
+            ],
+            "pdf_bytes": [
+              585407
+            ],
+            "samples": 7
+          },
+          "candidate": {
+            "wall_ms": {
+              "n": 7,
+              "median": 980.830184,
+              "mean": 984.1967592857143,
+              "min": 979.233467,
+              "max": 1001.173863,
+              "stdev": 7.848180299339757,
+              "mad": 1.538094000000001
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 979.655,
+              "mean": 980.8178571428572,
+              "min": 977.908,
+              "max": 984.886,
+              "stdev": 2.9701692111489377,
+              "mad": 1.5650000000000546
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 64520.0,
+              "mean": 64516.57142857143,
+              "min": 64404.0,
+              "max": 64632.0,
+              "stdev": 72.2746085954054,
+              "mad": 44.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f"
+            ],
+            "pdf_bytes": [
+              585407
+            ],
+            "samples": 7
+          }
+        },
+        "paired_candidate_over_baseline": {
+          "n": 7,
+          "median": 0.9658577634111585,
+          "min": 0.9602527436383957,
+          "max": 0.9878181311777713
+        },
+        "ratio_of_medians": 0.964490381124572
+      }
+    },
+    "arxiv-2401.02010": {
+      "config": {
+        "fixture": null,
+        "assets": [],
+        "job": "main",
+        "reps": 7,
+        "warmups": 2,
+        "timeout_s": 180,
+        "expected_pages": 27
+      },
+      "samples": [
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 420234632,
+          "cpu_s": 0.418917,
+          "user_s": 0.396922,
+          "sys_s": 0.021995,
+          "maxrss_kb": 47108,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1157,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 3864,
+              "2": 400,
+              "3": 3924,
+              "4": 3248,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 0,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r000",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 368996158,
+          "cpu_s": 0.367994,
+          "user_s": 0.347995,
+          "sys_s": 0.019999,
+          "maxrss_kb": 47108,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.88",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 457,
+              "2": 400,
+              "3": 2144,
+              "4": 3904,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3917,
+              "4": 2290,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 371971710,
+          "cpu_s": 0.370844,
+          "user_s": 0.352852,
+          "sys_s": 0.017991999999999998,
+          "maxrss_kb": 47176,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 1867,
+              "2": 400,
+              "3": 430,
+              "4": 3953,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2091,
+              "2": 400,
+              "3": 4128,
+              "4": 2918,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 1,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r001",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 384333495,
+          "cpu_s": 0.383086,
+          "user_s": 0.36508199999999996,
+          "sys_s": 0.018004,
+          "maxrss_kb": 47188,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 2091,
+              "2": 400,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4126,
+              "4": 3372,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 382127558,
+          "cpu_s": 0.380929,
+          "user_s": 0.362933,
+          "sys_s": 0.017995999999999998,
+          "maxrss_kb": 47108,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 523,
+              "4": 3807,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 3992,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 2,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r002",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 370609255,
+          "cpu_s": 0.369535,
+          "user_s": 0.349561,
+          "sys_s": 0.019974,
+          "maxrss_kb": 47200,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 1323,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4088,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 372474400,
+          "cpu_s": 0.37145999999999996,
+          "user_s": 0.34843199999999996,
+          "sys_s": 0.023028,
+          "maxrss_kb": 47100,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 4032,
+              "1": 605,
+              "2": 2936,
+              "3": 1264,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 1255
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 3,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r003",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 382772226,
+          "cpu_s": 0.38169,
+          "user_s": 0.36866699999999997,
+          "sys_s": 0.013023,
+          "maxrss_kb": 47200,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1123,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 3824,
+              "3": 3966,
+              "4": 400,
+              "5": 400,
+              "6": 1381,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 382771972,
+          "cpu_s": 0.38156799999999996,
+          "user_s": 0.36059199999999997,
+          "sys_s": 0.020975999999999998,
+          "maxrss_kb": 47224,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 408,
+              "2": 1079,
+              "3": 400,
+              "4": 4200,
+              "5": 400,
+              "6": 487,
+              "7": 2272
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4002,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 4,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r004",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 371205908,
+          "cpu_s": 0.370174,
+          "user_s": 0.350219,
+          "sys_s": 0.019955,
+          "maxrss_kb": 47240,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1082,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4027,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 372663006,
+          "cpu_s": 0.371608,
+          "user_s": 0.354581,
+          "sys_s": 0.017027,
+          "maxrss_kb": 47260,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1528,
+              "4": 4125,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 2,
+            "freq_mhz": {
+              "0": 400,
+              "1": 690,
+              "2": 1119,
+              "3": 4026,
+              "4": 2372,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 5,
+          "order": 1,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r005",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 382369233,
+          "cpu_s": 0.381262,
+          "user_s": 0.364295,
+          "sys_s": 0.016967,
+          "maxrss_kb": 47192,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 690,
+              "2": 580,
+              "3": 463,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4005,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "baseline",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-current-warm-2026-11-15/bin/lrs-vm-release-7517ed63",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/baseline/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 381707805,
+          "cpu_s": 0.380586,
+          "user_s": 0.35861,
+          "sys_s": 0.021976,
+          "maxrss_kb": 47076,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 400,
+              "4": 4141,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 4086,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        },
+        {
+          "case": "arxiv-2401.02010",
+          "engine": "candidate",
+          "phase": "sample",
+          "rep": 6,
+          "order": 0,
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=main",
+            "-progname=pdflatex",
+            "main.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-macro-argument-2026-11-15/bench/runs-repl/sample/arxiv-2401.02010/candidate/r006",
+          "exit": 0,
+          "timed_out": false,
+          "wall_ns": 377154051,
+          "cpu_s": 0.37608499999999995,
+          "user_s": 0.35908199999999996,
+          "sys_s": 0.017003,
+          "maxrss_kb": 47064,
+          "pdf_bytes": 389815,
+          "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+          "pages": 27,
+          "log_bytes": 18251,
+          "log_error_lines": 0,
+          "count_marker": null,
+          "aux": {
+            "main.aux": {
+              "bytes": 9160,
+              "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+            }
+          },
+          "discard": null,
+          "load_before": {
+            "loadavg": [
+              "0.89",
+              "0.66",
+              "0.47"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 400,
+              "1": 400,
+              "2": 400,
+              "3": 1240,
+              "4": 4200,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          },
+          "load_after": {
+            "loadavg": [
+              "0.90",
+              "0.67",
+              "0.48"
+            ],
+            "running": 1,
+            "freq_mhz": {
+              "0": 817,
+              "1": 400,
+              "2": 400,
+              "3": 4200,
+              "4": 400,
+              "5": 400,
+              "6": 400,
+              "7": 400
+            },
+            "other_engines": []
+          }
+        }
+      ],
+      "summary": {
+        "engines": {
+          "baseline": {
+            "wall_ms": {
+              "n": 7,
+              "median": 382.771972,
+              "mean": 388.0452744285714,
+              "min": 381.707805,
+              "max": 420.234632,
+              "stdev": 14.218210965793174,
+              "mad": 0.6444139999999834
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 381.568,
+              "mean": 386.8625714285714,
+              "min": 380.58599999999996,
+              "max": 418.917,
+              "stdev": 14.156893984406118,
+              "mad": 0.6389999999999532
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47188.0,
+              "mean": 47156.57142857143,
+              "min": 47076.0,
+              "max": 47224.0,
+              "stdev": 57.56983337031396,
+              "mad": 36.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"
+            ],
+            "pdf_bytes": [
+              389815
+            ],
+            "samples": 7
+          },
+          "candidate": {
+            "wall_ms": {
+              "n": 7,
+              "median": 371.97171,
+              "mean": 372.1534982857143,
+              "min": 368.996158,
+              "max": 377.154051,
+              "stdev": 2.538128011125827,
+              "mad": 0.765801999999951
+            },
+            "cpu_ms": {
+              "n": 7,
+              "median": 370.844,
+              "mean": 371.09999999999997,
+              "min": 367.99399999999997,
+              "max": 376.0849999999999,
+              "stdev": 2.5251192051069378,
+              "mad": 0.76400000000001
+            },
+            "rss_kb": {
+              "n": 7,
+              "median": 47176.0,
+              "mean": 47164.0,
+              "min": 47064.0,
+              "max": 47260.0,
+              "stdev": 74.90438349433674,
+              "mad": 68.0
+            },
+            "errors": 0,
+            "nonzero_exit": 0,
+            "count_markers": [],
+            "pdf_sha256": [
+              "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"
+            ],
+            "pdf_bytes": [
+              389815
+            ],
+            "samples": 7
+          }
+        },
+        "paired_candidate_over_baseline": {
+          "n": 7,
+          "median": 0.9698574395935087,
+          "min": 0.8780717482608621,
+          "max": 0.98807005269384
+        },
+        "ratio_of_medians": 0.9717840835012862
+      }
+    }
+  },
+  "discarded_samples": []
+}

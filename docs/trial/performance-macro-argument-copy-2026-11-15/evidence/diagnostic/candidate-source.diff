@@ -1,0 +1,118 @@
+diff --git a/crates/lrs-vm/src/expand.rs b/crates/lrs-vm/src/expand.rs
+index 077d891d..9ee038d5 100644
+--- a/crates/lrs-vm/src/expand.rs
++++ b/crates/lrs-vm/src/expand.rs
+@@ -15,6 +15,22 @@ pub const EXPANDED_CODE: i32 = 6;
+ pub const JOB_NAME_CODE: i32 = 33;
+ pub const ETEX_REVISION: &str = ".6";
+ 
++/// §398 `found`: one macro parameter's text.  TeX removes the outer braces
++/// when the whole argument was a single brace group (`m == 1`); the scratch
++/// `temp_head` stays reusable and only the final list is copied into a
++/// shareable handle.
++fn macro_argument(tokens: &[Token], m: i32) -> TokenList {
++    if m == 1 && tokens.last().map(|t| t.is_brace()).unwrap_or(false) {
++        if tokens.len() >= 2 {
++            TokenList::from_slice(&tokens[1..tokens.len() - 1])
++        } else {
++            TokenList::default()
++        }
++    } else {
++        TokenList::from_slice(tokens)
++    }
++}
++
+ impl Vm {
+     // §366: expand.  Save the quantities the basic scanners communicate
+     // through globals, so a nested expansion cannot clobber them.
+@@ -184,6 +200,9 @@ impl Vm {
+ 
+     // §390-399: macro_call.
+     pub fn macro_call(&mut self) {
++        // The reusable `temp_head` scratch buffer holds the current argument.
++        // A single handle is made from the selected slice: no intermediate
++        // `Vec` clone and no second copy for the brace strip.
+         let save_status = self.scanner_status;
+         let save_warning = self.warning_index;
+         self.warning_index = self.cur_cs;
+@@ -194,7 +213,7 @@ impl Vm {
+             .unwrap_or_default();
+         let mut r = 0usize;
+         let mut n = 0usize;
+-        let mut pstack: Vec<Vec<Token>> = Vec::new();
++        let mut pstack: Vec<TokenList> = Vec::new();
+         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+             self.trace_macro_expansion(body.clone());
+         }
+@@ -232,19 +251,11 @@ impl Vm {
+                             }
+                             // found
+                             if s.is_some() {
+-                                let mut param = self.temp_head.clone();
+-                                if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+-                                    if param.len() >= 2 {
+-                                        param = param[1..param.len() - 1].to_vec();
+-                                    } else {
+-                                        param.clear();
+-                                    }
+-                                }
++                                let param = macro_argument(&self.temp_head, m);
+                                 pstack.push(param);
+                                 n += 1;
+                                 if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+-                                    let param = pstack[n - 1].clone();
+-                                    self.trace_macro_argument(match_chr, n, &param);
++                                    self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                                 }
+                             }
+                             if at(r).is_end_match() {
+@@ -405,19 +416,11 @@ impl Vm {
+                     }
+                     // `found` reached with a delimiter for a non-empty `s`.
+                     if s.is_some() {
+-                        let mut param = self.temp_head.clone();
+-                        if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+-                            if param.len() >= 2 {
+-                                param = param[1..param.len() - 1].to_vec();
+-                            } else {
+-                                param.clear();
+-                            }
+-                        }
++                        let param = macro_argument(&self.temp_head, m);
+                         pstack.push(param);
+                         n += 1;
+                         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+-                            let param = pstack[n - 1].clone();
+-                            self.trace_macro_argument(match_chr, n, &param);
++                            self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                         }
+                     }
+                     if at(r).is_end_match() {
+@@ -441,8 +444,7 @@ impl Vm {
+         self.input_stack[idx].loc = body_pos;
+         if n > 0 {
+             for p in pstack.into_iter().take(n) {
+-                let list = TokenList::new(p);
+-                self.param_stack.push(list);
++                self.param_stack.push(p);
+             }
+         }
+         self.scanner_status = save_status;
+diff --git a/crates/lrs-vm/src/ids.rs b/crates/lrs-vm/src/ids.rs
+index 34a63dfd..76ae70fa 100644
+--- a/crates/lrs-vm/src/ids.rs
++++ b/crates/lrs-vm/src/ids.rs
+@@ -172,6 +172,13 @@ impl TokenList {
+         TokenList(Rc::from(tokens))
+     }
+ 
++    /// Build a shareable list by copying `tokens` once into the `Rc` slice.
++    /// Callers that already own the tokens in reusable scratch storage use
++    /// this instead of cloning into an intermediate `Vec` first.
++    pub(crate) fn from_slice(tokens: &[Token]) -> TokenList {
++        TokenList(Rc::from(tokens))
++    }
++
+     #[inline]
+     pub fn as_slice(&self) -> &[Token] {
+         &self.0

@@ -1,0 +1,8 @@
+macro-ifx rep 1/7: baseline 453.970 ms vs candidate 458.669 ms
+macro-ifx rep 2/7: baseline 456.530 ms vs candidate 458.302 ms
+macro-ifx rep 3/7: baseline 455.275 ms vs candidate 457.935 ms
+macro-ifx rep 4/7: baseline 454.904 ms vs candidate 458.302 ms
+macro-ifx rep 5/7: baseline 455.275 ms vs candidate 457.935 ms
+macro-ifx rep 6/7: baseline 455.716 ms vs candidate 458.302 ms
+macro-ifx rep 7/7: baseline 455.275 ms vs candidate 458.669 ms
+DONE macro-ifx: baseline 455.275±0.881 ms vs candidate 458.669±0.734 ms, ratio 1.007 (paired 1.006)

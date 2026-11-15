@@ -1,0 +1,182 @@
+diff --git a/crates/lrs-vm/src/expand.rs b/crates/lrs-vm/src/expand.rs
+index 077d891d..772a9b89 100644
+--- a/crates/lrs-vm/src/expand.rs
++++ b/crates/lrs-vm/src/expand.rs
+@@ -15,6 +15,22 @@ pub const EXPANDED_CODE: i32 = 6;
+ pub const JOB_NAME_CODE: i32 = 33;
+ pub const ETEX_REVISION: &str = ".6";
+ 
++/// §398 `found`: one macro parameter's text.  TeX removes the outer braces
++/// when the whole argument was a single brace group (`m == 1`); the scratch
++/// `temp_head` stays reusable and only the final list is copied into a
++/// shareable handle.
++fn macro_argument(tokens: &[Token], m: i32) -> TokenList {
++    if m == 1 && tokens.last().map(|t| t.is_brace()).unwrap_or(false) {
++        if tokens.len() >= 2 {
++            TokenList::from_slice(&tokens[1..tokens.len() - 1])
++        } else {
++            TokenList::default()
++        }
++    } else {
++        TokenList::from_slice(tokens)
++    }
++}
++
+ impl Vm {
+     // §366: expand.  Save the quantities the basic scanners communicate
+     // through globals, so a nested expansion cannot clobber them.
+@@ -184,6 +200,10 @@ impl Vm {
+ 
+     // §390-399: macro_call.
+     pub fn macro_call(&mut self) {
++        crate::perfcount::MACRO_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        // The reusable `temp_head` scratch buffer holds the current argument.
++        // A single handle is made from the selected slice: no intermediate
++        // `Vec` clone and no second copy for the brace strip.
+         let save_status = self.scanner_status;
+         let save_warning = self.warning_index;
+         self.warning_index = self.cur_cs;
+@@ -194,7 +214,7 @@ impl Vm {
+             .unwrap_or_default();
+         let mut r = 0usize;
+         let mut n = 0usize;
+-        let mut pstack: Vec<Vec<Token>> = Vec::new();
++        let mut pstack: Vec<TokenList> = Vec::new();
+         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+             self.trace_macro_expansion(body.clone());
+         }
+@@ -232,19 +252,22 @@ impl Vm {
+                             }
+                             // found
+                             if s.is_some() {
+-                                let mut param = self.temp_head.clone();
+-                                if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+-                                    if param.len() >= 2 {
+-                                        param = param[1..param.len() - 1].to_vec();
+-                                    } else {
+-                                        param.clear();
+-                                    }
+-                                }
++                                let __pc = crate::perfcount::snapshot();
++                                let param = macro_argument(&self.temp_head, m);
++                                crate::perfcount::record(
++                                    __pc,
++                                    &crate::perfcount::ARG_LISTS,
++                                    &crate::perfcount::ARG_ALLOCS,
++                                    &crate::perfcount::ARG_BYTES,
++                                );
++                                crate::perfcount::PARAM_TOKENS
++                                    .fetch_add(param.len() as u64, std::sync::atomic::Ordering::Relaxed);
++                                crate::perfcount::PSTACK_PUSHES
++                                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                 pstack.push(param);
+                                 n += 1;
+                                 if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+-                                    let param = pstack[n - 1].clone();
+-                                    self.trace_macro_argument(match_chr, n, &param);
++                                    self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                                 }
+                             }
+                             if at(r).is_end_match() {
+@@ -405,19 +428,22 @@ impl Vm {
+                     }
+                     // `found` reached with a delimiter for a non-empty `s`.
+                     if s.is_some() {
+-                        let mut param = self.temp_head.clone();
+-                        if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+-                            if param.len() >= 2 {
+-                                param = param[1..param.len() - 1].to_vec();
+-                            } else {
+-                                param.clear();
+-                            }
+-                        }
++                        let __pc = crate::perfcount::snapshot();
++                        let param = macro_argument(&self.temp_head, m);
++                        crate::perfcount::record(
++                            __pc,
++                            &crate::perfcount::ARG_LISTS,
++                            &crate::perfcount::ARG_ALLOCS,
++                            &crate::perfcount::ARG_BYTES,
++                        );
++                        crate::perfcount::PARAM_TOKENS
++                            .fetch_add(param.len() as u64, std::sync::atomic::Ordering::Relaxed);
++                        crate::perfcount::PSTACK_PUSHES
++                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                         pstack.push(param);
+                         n += 1;
+                         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+-                            let param = pstack[n - 1].clone();
+-                            self.trace_macro_argument(match_chr, n, &param);
++                            self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                         }
+                     }
+                     if at(r).is_end_match() {
+@@ -439,10 +465,11 @@ impl Vm {
+         let idx = self.input_stack.len() - 1;
+         self.input_stack[idx].name = InputName::Macro(self.warning_index);
+         self.input_stack[idx].loc = body_pos;
++        crate::perfcount::MACRO_ARGS
++            .fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+         if n > 0 {
+             for p in pstack.into_iter().take(n) {
+-                let list = TokenList::new(p);
+-                self.param_stack.push(list);
++                self.param_stack.push(p);
+             }
+         }
+         self.scanner_status = save_status;
+diff --git a/crates/lrs-vm/src/ids.rs b/crates/lrs-vm/src/ids.rs
+index 34a63dfd..71868ce9 100644
+--- a/crates/lrs-vm/src/ids.rs
++++ b/crates/lrs-vm/src/ids.rs
+@@ -169,6 +169,21 @@ impl Default for TokenList {
+ 
+ impl TokenList {
+     pub fn new(tokens: Vec<Token>) -> TokenList {
++        let __pc = crate::perfcount::snapshot();
++        let list = TokenList(Rc::from(tokens));
++        crate::perfcount::record(
++            __pc,
++            &crate::perfcount::TOKEN_LIST_NEW_CALLS,
++            &crate::perfcount::TOKEN_LIST_NEW_ALLOCS,
++            &crate::perfcount::TOKEN_LIST_NEW_BYTES,
++        );
++        list
++    }
++
++    /// Build a shareable list by copying `tokens` once into the `Rc` slice.
++    /// Callers that already own the tokens in reusable scratch storage use
++    /// this instead of cloning into an intermediate `Vec` first.
++    pub(crate) fn from_slice(tokens: &[Token]) -> TokenList {
+         TokenList(Rc::from(tokens))
+     }
+ 
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..6e10bf50 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -34,6 +34,7 @@ pub mod pdf;
+ pub mod pdfext;
+ pub mod pdfregex;
+ pub mod pdfstate;
++pub mod perfcount;
+ pub mod pdfutil;
+ pub mod print;
+ pub mod registry;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..06f685b3 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -5,7 +5,12 @@ use lrs_vm::Vm;
+ use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
+ use lrs_vm::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
+ 
++#[global_allocator]
++static PERFCOUNT_ALLOC: lrs_vm::perfcount::CountingAlloc =
++    lrs_vm::perfcount::CountingAlloc;
++
+ fn main() -> ExitCode {
++    let _perf_dump = lrs_vm::perfcount::DumpOnDrop;
+     let mut interaction = ERROR_STOP_MODE;
+     let mut etex = false;
+     let mut ini = false;
