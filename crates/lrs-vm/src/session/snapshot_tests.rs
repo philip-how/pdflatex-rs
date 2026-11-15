@@ -439,6 +439,56 @@ fn prepare_case_b(root: &Path) -> PathBuf {
 
 /// One exact continuation row from a frozen template.  Every attempt reads a
 /// fresh metadata-identical copy; the template is verified unchanged.
+fn assert_pdf_contract(
+    files: &[(String, Vec<u8>)],
+    expected_pages: usize,
+    min_images: usize,
+    require_annots: bool,
+) {
+    let (_, pdf) = files
+        .iter()
+        .find(|(name, _)| name.ends_with(".pdf"))
+        .expect("PDF artifact");
+    let doc = lopdf::Document::load_mem(pdf).expect("parse actual PDF");
+    let pages = doc.get_pages();
+    assert_eq!(pages.len(), expected_pages, "PDF page count");
+    let mut images = 0;
+    let mut annots = 0;
+    for object in doc.objects.values() {
+        if let lopdf::Object::Stream(stream) = object {
+            if stream
+                .dict
+                .get(b"Subtype")
+                .and_then(lopdf::Object::as_name)
+                .is_ok_and(|name| name == b"Image")
+            {
+                images += 1;
+            }
+        }
+        if let lopdf::Object::Dictionary(dict) = object {
+            if dict
+                .get(b"Type")
+                .and_then(lopdf::Object::as_name)
+                .is_ok_and(|name| name == b"Annot")
+            {
+                annots += 1;
+            }
+        }
+    }
+    assert!(
+        images >= min_images,
+        "PDF image objects {images} < {min_images}"
+    );
+    if require_annots {
+        assert!(annots >= 1, "PDF annotation objects missing");
+        let link = doc.objects.values().any(|object| {
+            matches!(object, lopdf::Object::Dictionary(dict)
+                if dict.get(b"Subtype").and_then(lopdf::Object::as_name).is_ok_and(|name| name == b"Link"))
+        });
+        assert!(link, "PDF link annotation missing");
+    }
+}
+
 fn exact_row(
     template: &Path,
     tag: &str,
@@ -460,6 +510,17 @@ fn exact_row(
     let oracle_dir = oracle_root.join("run");
     copy_tree_preserving(template, &oracle_dir);
     let (expected, expected_terminal) = clean_run(&oracle_dir, source, job);
+    let (min_images, require_annots) = if tag == "hyperref" {
+        (2, true)
+    } else {
+        (0, false)
+    };
+    assert_pdf_contract(
+        &expected,
+        expected_pages as usize,
+        min_images,
+        require_annots,
+    );
     if let Some(out) = evidence_dir() {
         evidence_artifacts(&out, tag, boundary, "oracle", &expected);
         evidence_terminal(&out, tag, boundary, "oracle", &expected_terminal);
