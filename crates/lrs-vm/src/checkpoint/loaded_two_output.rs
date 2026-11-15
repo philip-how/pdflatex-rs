@@ -2524,6 +2524,17 @@ fn restore_two_output_state(
         )));
     }
     for output in outputs {
+        let expected_name = match output.kind {
+            OwnedOutputKind::MainAux => "@mainaux",
+            OwnedOutputKind::Secondary => "@outlinefile",
+        };
+        if output.register_name != expected_name {
+            failures.push(BoundaryViolation::Host(format!(
+                "owned {} stream {} must bind canonical restored write register {expected_name}, not {:?}",
+                output_kind_name(output.kind), output.id, output.register_name
+            )));
+            continue;
+        }
         let value = restored
             .eqtb
             .named_numeric_register_value(output.register_name.as_bytes());

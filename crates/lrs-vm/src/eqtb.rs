@@ -1693,15 +1693,14 @@ impl Eqtb {
         cs
     }
 
-    /// Value of a named numeric meaning (`\chardef`/`\mathchardef`/`\count`
-    /// register), used by the private checkpoint to bind an output stream id
-    /// to the actual write register in the restored interpreter.  Names are
-    /// exact eqtb names; this is not source-text or package matching.
+    /// The numeric character definition produced by LaTeX's newwrite.
+    /// Primitive integer payloads and unrelated count registers are not write
+    /// register identities, even when their numeric values happen to agree.
     pub(crate) fn named_numeric_register_value(&self, name: &[u8]) -> Option<i32> {
         let cs = self.cs.lookup(name)?;
-        match self.meaning(cs).payload {
-            Payload::Int(value) | Payload::Char(value) => Some(value),
-            Payload::IntReg(register) => Some(self.int_regs.get(register)),
+        let meaning = self.meaning(cs);
+        match (meaning.cmd, &meaning.payload) {
+            (cmd::CHAR_GIVEN, Payload::Char(value)) => Some(*value),
             _ => None,
         }
     }

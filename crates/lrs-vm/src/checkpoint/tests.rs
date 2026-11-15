@@ -10210,6 +10210,14 @@ fn loaded_two_output_negatives_are_fail_closed() {
         &captured1_aux,
         &captured1_out,
     );
+    let pass1_renamed = root.join("pass1-renamed-register-retarget.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_renamed, |capsule| {
+        capsule.outputs[1].register_name = "or".to_string();
+        capsule.outputs[1].register_value = 4;
+        capsule.outputs[1].id = 4;
+    });
+    assert_two_output_failure(&job, &job_source, &format, &pass1_renamed,
+        "restored write register", &captured1_log, &captured1_aux, &captured1_out);
     let pass1_mutated = root.join("pass1-missing-to-present.cap");
     rewrite_two_output_capsule(&capsule1, &pass1_mutated, |capsule| {
         for observation in &mut capsule.raw_files {
@@ -10576,6 +10584,16 @@ fn loaded_two_output_negatives_are_fail_closed() {
             }
         }),
         "restored write register",
+    );
+    check(
+        "secondary-name-and-id-retarget", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].register_name = "or".to_string();
+            capsule.outputs[1].register_value = 4;
+            capsule.outputs[1].id = 4;
+            capsule.outputs[1].input.as_mut().unwrap().open_stream = 4;
+        }), "restored write register",
     );
     check(
         "output-position",
