@@ -194,7 +194,7 @@ final libtest executables are frozen at
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `lrs_vm-libtest-snapshot-core` | 97,380,136 | `4670d456992311264ef636c1e0441d03a207eb7ba33af4728879ee270a2cfa9d` |
+| `lrs_vm-libtest-snapshot-core` | 97,341,120 | `4b3ed3b292aeb305090e4ce7926d8f5a770b4dc6608a27f3462b94908736425e` |
 | `lrs_kpse-libtest-snapshot-core` | 8,557,216 | `56544a56f3e455365e574c191aaf2df9ff70868edf9da377887f1bd496ddbd32` |
 
 `lrs_vm-libtest-snapshot-core --list` is non-empty (341 named tests) and
@@ -230,3 +230,20 @@ COW/fork/page-retention policy or new dependency was added.
 
 This is not a self-GO. The remaining acceptance is independent review of this
 coherent delta on its exact head.
+
+## Independent pre-review attempt
+
+Exactly one authorized DeepSeek pre-review child
+(`opencode/opencode-go/deepseek-v4.1-flash`, variant `max`, isolated worktree,
+read-only brief/no-grandchildren/hard stop 00:45Z) was launched after the
+first pushed proof head. Its provider required interactive command approval
+for its first read-only command, which this implementation sub-agent cannot
+grant, so it produced no findings, made no edits and ran no grandchildren; it
+was canceled before review output. No child review coverage exists.
+
+The final-head coverage is therefore the implementation sub-agent's own
+source/test/doc review plus the retained campaigns, followed by a small
+self-review repair commit: it adds branch-to-branch shared-font assertions,
+tightens the aux filename match, and records this disclosure. The root still
+owns independent review and the final acceptance decision.
+
