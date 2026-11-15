@@ -39,6 +39,13 @@ Nonblockingreviewfindings recorded ROOT-ERRATA.md withoutrewritingoriginaleviden
 
 Next: bounded source-backed admission/invalidation contract, covering all actualreads/negative lookups/raw observations/ownedaux baselines/mainprefix; notnewcapsule. No activepaidengineering now; guardSunday23:54Z verifiedenabled/boundfutureMonday00:55Z. PaidDS muststop bybuffer; do notlaunchlargejob inremaininghour. Free1.73GiB/no buildbeforeheadroom. ThreeArena reservesunused. Corpus106+accepted14505/08149/font6 unchanged.
 
+## Active bounded edit-admission source audit
+
+Task `node:delegated-task:command%3Amcp%3Ac59c379f-337f-4560-ac5a-240b8a581ca8%3Adelegate-task%3Ab3aad516-a7ee-4ad4-8039-f2755e78d07b`
+DeepSeek opencode-go/deepseek-v4.1-flash/max, isolated base89ce2e8d, launchSunday23:54Z. Read-onlysource/design docs-only; aim30–40min/cap45 orMonday00:40Z earlier; absolutepaidstop00:55. No children/code/tests/builds/benchmarks/reviews/PR/cleanup/manager+PLAN edits. Completionwakes; endturn/no polls. Guard verified23:54 enabled/bound/future00:55. Newpaidlargeimplementation mustwaitnextallowedwindow; no workarounds.
+
+Deliver concrete minimal Rust producer/receipt/validation/derivation contract for actualmain-unreadsuffixreuse, positive/negative lookup/searchshadowing/cache handling, resource/raw/read/openin observations, event-time ownedaux inputbaseline/outputprefix, mainrawrefusal/prefixbinding/overlay consistency, immutableSessionenv. Diagnosticjournal notcompleteproof. Conservativecompleteexternalhashing+unsupportedrefusals acceptable; no handwavedTeXdistimmutability. Actualtableandred-green negativeplan, firstcoherentimplementationbrief; underdocs/trial/session-edit-admission-contract-2026-11-16/, verifydocs-only/remote/manifest. Currentreviewed635/0/66/source473c5a13, nonblockingpausedcachedstatus fixroot-ownedlater. ThreeArena reservesunused/free1.73GiB.
+
 ## Latest user direction and GPT budget
 
 2026-11-14: user reports exhausting Codex allowance in about24h, only two more
