@@ -254,10 +254,10 @@ fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
                 return false;
             }
             let aux_name = format!("{}.aux", vm.job_name);
-            let aux_eof = vm
-                .files
-                .iter()
-                .any(|file| file.display.ends_with(&aux_name) && file.next >= file.lines.len());
+            let aux_eof = vm.files.iter().any(|file| {
+                (file.display == aux_name || file.display.ends_with(&format!("/{aux_name}")))
+                    && file.next >= file.lines.len()
+            });
             if !aux_eof {
                 return false;
             }

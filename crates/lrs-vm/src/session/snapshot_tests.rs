@@ -818,6 +818,33 @@ fn snapshot_preserves_shared_char_store_aliases_and_isolates_branches() {
         },
     );
     assert_eq!(first[0].char_info.get(67).width_index, 0);
+
+    // Two branches from an already captured font set keep the alias relation
+    // within each branch and remain isolated from each other and the snapshot.
+    let branch_a = deep_clone_fonts(&first);
+    let branch_b = deep_clone_fonts(&first);
+    assert_eq!(
+        branch_a[0].char_info.identity(),
+        branch_a[1].char_info.identity()
+    );
+    assert_eq!(
+        branch_b[0].char_info.identity(),
+        branch_b[1].char_info.identity()
+    );
+    assert_ne!(
+        branch_a[0].char_info.identity(),
+        branch_b[0].char_info.identity()
+    );
+    branch_a[0].char_info.set(
+        68,
+        CharInfo {
+            width_index: 13,
+            ..Default::default()
+        },
+    );
+    assert_eq!(branch_a[1].char_info.get(68).width_index, 13);
+    assert_eq!(branch_b[1].char_info.get(68).width_index, 0);
+    assert_eq!(first[0].char_info.get(68).width_index, 0);
 }
 
 #[test]
