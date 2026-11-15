@@ -272,11 +272,30 @@ Currentnormalrelease ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-v
 SHA013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a.
 Priorbaseline31ba09 retained. DebugCLIhelper0d2cfa10 retained; zerotesthelper
 6e46e49a historicalonly. Currentfreespace1.9GiB. NoactiveGPT/DeepSeekreview.
-Nextdirection: boundedlong-layout nodeaccess/clone research only, disambiguate
-inlineprofile attribution beforecode, keep no productionchange. Sourcecurrently
-exact6c293add; currentmatchedpdfTeXcomparison still priora2b303c3, don'tsplice
-newpairedbenchmarks into oldoraclemedians. Corpus106+acceptedlimitationssame.
-Guardverifiedenabled/bound09:43:57ZSunday, hardstopMonday00:55Z.
+Updated45-entrymanifest verified fromfreshgitarchive83ccc029; rootproduction
+byteexact6c293add acrosscrates/scripts/bench/Cargo/vendor/.cargo. NoactiveGPT.
+
+## Active bounded long-layout node research
+
+node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3A06639945-a18e-4879-af17-8b3eb5e16ee9
+DeepSeek opencode-go/deepseek-v4.1-flash variantmax, preparedbase83ccc029.
+ResearchONLY35–50min/cap65; nochildren/Fable/review/PR/main-trial-siblingpush.
+Discriminate priorlong NodeArena Option.as_ref7.1%leaf/clone~5.4% attribution:
+actual redundantaccess/wholeNodeclone or payloadalloc vs inlineartifact.
+Readexistingprofiles/counters+callers/disassembly first, atmostONEtemporary
+focuseddiagnostic build ifindispensable; actualvariant/frequency/payloadcost on
+long55+real14493/02010; no broadtiming/suite. ONEexactnarrowborrow/scalarsnapshot
+seam withsourceproof/realisticceiling/predeclaredfuturegates orSTOP. Noallocator/
+representation/schema/unsafe rewrite, no get_next retry. Sourcechangesreverted.
+Preservefullinstrumentation/module/repro. Netnew<=200MiB, HARDstop<1.3GiB from
+1.9GiB, prefernobuild; canonicalinactive reuseonly/no oldcleanup. Cannotcross
+stopline as lastengineerdid; reportblocker instead. OldlibtesthelperZEROtests.
+Frozenordinary013df976/format a527same. Corpuslimits/current585/0/66 unchanged.
+Own docs/trial/node-access-clone-research-2026-11-15/, fresharchivemanifest/
+remoteSHA+clean/source+manager+PLANtails empty. No sourceapprovalclaim.
+Guardverified09:43:57ZSundayenabled/bound, hardstopMonday2026-11-16T00:55Z.
+Completionwakes; ENDturn/no polls. Nextconsumeactualrecommendation andchoose
+one measured engineering experiment; no GPTreview for research-only.
 
 ## Retained artifacts and storage
 
