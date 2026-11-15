@@ -38,8 +38,9 @@ Then use that single pass to challenge assumptions and rank optimisation
 experiments by expected benefit, correctness risk and concrete validation.
 DeepSeek does preparation and subsequent implementation; this is a research
 second opinion, not a replacement for the final independent review gate.
-At launch discover the exact available Fable5.2 model/provider with capabilities;
-if unavailable report it, no automatic model substitution. Record task/result
+User clarified Fable5.2 is available through CURSOR. At launch discover its
+exact Cursor model ID/options with capabilities; if unavailable report it, no
+automatic model/provider substitution. Record task/result
 and mark this authorization used immediately when launched; no recurring Fable
 reviews or extra calls inferred. No fixed-time automation requested.
 
