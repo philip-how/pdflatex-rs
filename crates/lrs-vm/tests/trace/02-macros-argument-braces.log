@@ -1,0 +1,48 @@
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+**02-macros-argument-braces.tex
+(./02-macros-argument-braces.tex (./prelude.tex)
+\strip #1->[#1]
+#1<-abc
+ [abc]
+\strip #1->[#1]
+#1<-{a b}
+ [{a b}]
+\strip #1->[#1]
+#1<-
+ []
+\strip #1->[#1]
+#1<-x
+ [x]
+\pair #1#2->(#1|#2)
+#1<-{a}
+#2<-b
+ ({a}|b)
+\pair #1#2->(#1|#2)
+#1<-a b
+#2<-c d
+ (a b|c d)
+\pair #1#2->(#1|#2)
+#1<-
+#2<-
+ (|)
+\dup #1->#1#1
+#1<-ab
+ abab
+\three #1#2#3->#3#2#1
+#1<-A
+#2<-B
+#3<-C
+ CBA
+\until #1.->[#1]
+#1<-a {b} c
+ [a {b} c]
+\until #1.->[#1]
+#1<-a b
+ [a b]
+\delim #1,#2;-><#1><#2>
+#1<-group
+#2<-second
+ <group><second> DONE )
+No pages of output.

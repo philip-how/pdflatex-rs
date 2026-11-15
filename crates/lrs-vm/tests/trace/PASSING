@@ -8,6 +8,7 @@
 01-lexer-endlinechar
 01-lexer-spaces
 01-lexer-tab-catcode
+02-macros-argument-braces
 02-macros-argument-spaces
 02-macros-byte-names
 02-macros-delimited
