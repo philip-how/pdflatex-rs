@@ -204,7 +204,7 @@ final libtest executables are frozen at
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `lrs_vm-libtest-snapshot-core` | 97,379,976 | `37753aa7cb76c54962ab1084573f23b9d313e77164cf897a5ee2e771335e4c51` |
+| `lrs_vm-libtest-snapshot-core` | 97,382,368 | `934ebcad1e9e8fd7df4ac250411e37d2cbf4d03e611523492a35c1cb0276a40b` |
 | `lrs_kpse-libtest-snapshot-core` | 8,557,216 | `56544a56f3e455365e574c191aaf2df9ff70868edf9da377887f1bd496ddbd32` |
 
 `lrs_vm-libtest-snapshot-core --list` is non-empty (341 named tests) and
@@ -236,7 +236,21 @@ distribution, process `TZ` or resolver memo state change. This module does
 not validate or relabel arbitrary new source-suffix edits; general
 read-journal invalidation remains the next separate feature. No automatic
 edit reuse, V13/capsule/FormatState roundtrip, public API/CLI/daemon/editor,
-COW/fork/page-retention policy or new dependency was added.
+COW/fork/page-retention policy or new dependency was added. Publication
+temp-name atomic counters and attempt `Instant`/wall-time bookkeeping are
+transient, not semantic output state, and are not captured; the file-layer
+journal is captured but remains diagnostic, not a dependency proof.
+
+No corpus 106/108, reference, 14505/08149, font6, format-build or broad
+timing campaign was run or changed; those counts remain outside this slice.
+No Arena/GPT/Fable call was made, no PR was opened, no manager/PLAN file was
+edited, and no main/trial/sibling branch was pushed. The only worktree
+created was the authorized single pre-review child's isolated checkout; it
+was left clean at its prepared commit and produced no review output.
+
+Feature source/test commits: `37fe71fc`, `448708e4`, `ef927f5e`,
+`d12d7236`, plus the tip commit containing this report. Evidence/docs
+commits: `b2bbee99`, `31ec3160`, `7205b308`, `9b435b89`, plus the tip.
 
 This is not a self-GO. The remaining acceptance is independent review of this
 coherent delta on its exact head.
