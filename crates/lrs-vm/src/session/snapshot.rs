@@ -1,0 +1,696 @@
+//! Crate-private one-checkpoint in-memory snapshot of a session attempt.
+//!
+//! This is not a public API, a serialized capsule, a format representation or
+//! an incremental editor.  It captures the live interpreter at one stable
+//! top-of-`main_control` boundary (after fetch/reswitch, before dispatch) and
+//! can produce independent continuations without replaying startup,
+//! `\everyjob`, an input prefix or finalization.
+//!
+//! Supported profile: fixed clock, captured/closed terminal, closed stdin, a
+//! session [`FileLayer`](super::io::FileLayer) that has not been committed.
+//! Native handles, forwarded terminal bytes, live clocks, active loaded
+//! checkpoint guards and unsupported actual state are refused before a
+//! snapshot is installed; an omitted owner is never reset to a default.
+//!
+//! Ownership rules:
+//! - `TokenList` (`Rc<[Token]>`), `FontFace`, `ParsedVf` and packet byte
+//!   slices are immutable handles; cloning keeps source sharing.
+//! - `CharInfoStore` is `Rc<RefCell<Vec<CharInfo>>>` and is mutable.  The
+//!   clone keeps one fresh store per source identity, so source `char_base`
+//!   aliases survive and branches cannot mutate each other.  `State.fonts` is
+//!   the only reachable owner of a `CharInfoStore`; `PdfDocument` and the PDF
+//!   font caches own only immutable `Rc<FontFace>` values (audited by type).
+//! - The session resolver `Arc<Kpse>` is shared because its `Mutex` state is a
+//!   lookup memo cache only, with no TeX-visible mutation or output.  The
+//!   snapshot path never calls `clear_caches`.
+//! - `Host.term` and native file handles are not captured; a session host with
+//!   any of them present is refused.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+#[cfg(test)]
+use crate::ids::TokenList;
+use crate::{InputName, Vm};
+
+use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
+
+/// The stable main-control boundaries this core supports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SnapshotBoundary {
+    /// Main source is the current input, no page has shipped, and the job's
+    /// auxiliary has been read to EOF.  This is an end-of-preamble position
+    /// for the supported LaTeX session profile.
+    EndPreamble,
+    /// The first loop top after one page has been counted as shipped.
+    AfterFirstShipout,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SnapshotError {
+    /// The owning attempt has not been paused at a supported boundary.
+    NotPaused,
+    /// The attempt/source/host is outside the fixed private profile.
+    Unsupported(String),
+    /// Restoring into a different `Session` identity/baseline is forbidden.
+    DifferentSession,
+}
+
+impl std::fmt::Display for SnapshotError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SnapshotError::NotPaused => write!(f, "attempt is not paused at a snapshot boundary"),
+            SnapshotError::Unsupported(reason) => write!(f, "snapshot unsupported: {reason}"),
+            SnapshotError::DifferentSession => {
+                write!(
+                    f,
+                    "snapshot belongs to a different session identity/baseline"
+                )
+            }
+        }
+    }
+}
+
+struct SnapshotIdentity {
+    /// Process-local `Session` identity.  The handle is compared by pointer,
+    /// never serialized and never derived from a path or format name.
+    session: Arc<()>,
+    cwd: std::path::PathBuf,
+    format_sha256: [u8; 32],
+}
+
+/// An immutable checkpoint that can instantiate independent paused attempts.
+pub(crate) struct SessionSnapshot {
+    identity: SnapshotIdentity,
+    boundary: SnapshotBoundary,
+    /// Exact command-line source argument retained for diagnostics; resume
+    /// never re-runs startup from it.
+    source_arg: String,
+    vm: Vm,
+}
+
+/// Result of running toward a requested boundary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RunUntil {
+    Paused(AttemptStatus),
+    /// The job ended before the requested boundary; the attempt is finished
+    /// (not paused) and must be discarded or committed by the normal rules.
+    Finished(AttemptStatus),
+}
+
+impl CompileAttempt {
+    /// Run until `boundary` and stop there without `final_cleanup`, file close
+    /// or publication.  The fetched control token remains in the interpreter
+    /// state for [`CompileAttempt::try_continue`] to dispatch exactly once.
+    pub(crate) fn try_run_until(
+        &mut self,
+        boundary: SnapshotBoundary,
+    ) -> Result<RunUntil, AttemptError> {
+        match self.phase {
+            AttemptPhase::Prepared => {}
+            AttemptPhase::Running => return Err(AttemptError::AlreadyRunning),
+            _ => return Err(AttemptError::AlreadyFinished),
+        }
+        self.phase = AttemptPhase::Running;
+        let start = std::time::Instant::now();
+        if !self.vm.start_job(&self.source_arg) {
+            self.run_time = Some(start.elapsed());
+            self.finish_phase();
+            return Ok(RunUntil::Finished(self.status));
+        }
+        if self.vm.fatal {
+            self.vm.finish_after_control();
+            self.run_time = Some(start.elapsed());
+            self.finish_phase();
+            return Ok(RunUntil::Finished(self.status));
+        }
+        let paused = self
+            .vm
+            .main_control_until(|vm| boundary_reached(vm, boundary));
+        self.run_time = Some(start.elapsed());
+        if paused {
+            self.status = AttemptStatus {
+                exit_failure: self.vm.exit_failure(),
+                pages: self.vm.total_pages,
+            };
+            self.phase = AttemptPhase::Paused;
+            self.paused_at = Some(boundary);
+            return Ok(RunUntil::Paused(self.status));
+        }
+        self.vm.finish_after_control();
+        self.finish_phase();
+        Ok(RunUntil::Finished(self.status))
+    }
+
+    /// Continue a paused attempt to normal completion.  Final cleanup and
+    /// file close run exactly once here, never at pause or snapshot creation.
+    pub(crate) fn try_continue(&mut self) -> Result<AttemptStatus, AttemptError> {
+        if self.phase != AttemptPhase::Paused {
+            return Err(AttemptError::NotPaused);
+        }
+        self.phase = AttemptPhase::Running;
+        let start = std::time::Instant::now();
+        self.vm.main_control_continue();
+        self.vm.finish_after_control();
+        self.run_time = Some(start.elapsed());
+        self.paused_at = None;
+        self.finish_phase();
+        Ok(self.status)
+    }
+
+    /// Capture the paused interpreter.  The clone is staged locally; any
+    /// refusal leaves the owning attempt paused and fully usable.
+    pub(crate) fn snapshot(&self) -> Result<SessionSnapshot, SnapshotError> {
+        if self.phase != AttemptPhase::Paused {
+            return Err(SnapshotError::NotPaused);
+        }
+        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
+            return Err(SnapshotError::Unsupported(
+                "active loaded-checkpoint tracking guards are not snapshotable".into(),
+            ));
+        }
+        let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
+        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        Ok(SessionSnapshot {
+            identity: SnapshotIdentity {
+                session: Arc::clone(&self.session_identity()),
+                cwd: self.session_cwd(),
+                format_sha256: self.session_format_sha256(),
+            },
+            boundary,
+            source_arg: self.source_arg.clone(),
+            vm,
+        })
+    }
+
+    fn session_identity(&self) -> Arc<()> {
+        // The attempt's session handle is carried in the host's resolver
+        // identity?  No: keep the handle on the attempt below.
+        Arc::clone(&self.session_identity)
+    }
+
+    fn session_cwd(&self) -> std::path::PathBuf {
+        self.session_cwd.clone()
+    }
+
+    fn session_format_sha256(&self) -> [u8; 32] {
+        self.session_format_sha256
+    }
+}
+
+impl SessionSnapshot {
+    pub(crate) fn boundary(&self) -> SnapshotBoundary {
+        self.boundary
+    }
+
+    /// Instantiate an independent paused attempt from this immutable
+    /// snapshot.  The same session identity and immutable launch baseline are
+    /// required; startup, `\everyjob` and source prefixes are not replayed.
+    pub(crate) fn instantiate(&self, session: &Session) -> Result<CompileAttempt, SnapshotError> {
+        if !Arc::ptr_eq(&self.identity.session, &session.identity) {
+            return Err(SnapshotError::DifferentSession);
+        }
+        if self.identity.cwd != session.env.cwd
+            || self.identity.format_sha256 != session.format.sha256
+        {
+            return Err(SnapshotError::DifferentSession);
+        }
+        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        Ok(CompileAttempt {
+            vm,
+            source_arg: self.source_arg.clone(),
+            prepared: std::time::Instant::now(),
+            setup: std::time::Duration::ZERO,
+            run_time: None,
+            status: AttemptStatus::default(),
+            phase: AttemptPhase::Paused,
+            paused_at: Some(self.boundary),
+            session_identity: Arc::clone(&self.identity.session),
+            session_cwd: self.identity.cwd.clone(),
+            session_format_sha256: self.identity.format_sha256,
+        })
+    }
+
+    /// Read-only view of the captured interpreter for crate tests.
+    #[cfg(test)]
+    pub(crate) fn captured_vm(&self) -> &Vm {
+        &self.vm
+    }
+
+    /// Cheap diagnostic digest of the mutable graph.  This is a test aid, not
+    /// a serialization or a completeness proof; semantic independence is
+    /// checked by continuing a later branch and comparing full outputs.
+    #[cfg(test)]
+    pub(crate) fn fingerprint(&self) -> String {
+        fingerprint(&self.vm)
+    }
+}
+
+fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
+    match boundary {
+        SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
+        SnapshotBoundary::EndPreamble => {
+            if vm.job_name.is_empty() || vm.total_pages != 0 {
+                return false;
+            }
+            let aux_name = format!("{}.aux", vm.job_name);
+            let aux_eof = vm
+                .files
+                .iter()
+                .any(|file| file.display.ends_with(&aux_name) && file.next >= file.lines.len());
+            if !aux_eof {
+                return false;
+            }
+            matches!(vm.cur_input().name, InputName::File(0))
+        }
+    }
+}
+
+/// The complete typed copy.  Destructuring of `Vm` and `State` is exhaustive:
+/// adding an owner is a compile error until this module gives it an explicit
+/// sharing/capture decision.
+pub(crate) fn deep_clone_vm(vm: &Vm) -> Result<Vm, String> {
+    let Vm {
+        state,
+        handlers,
+        host,
+        loaded_format,
+        loaded_format_loaded,
+        loaded_checkpoint_tracking,
+        ini,
+        shell_escape,
+        expr_had_error,
+        primitive_payload,
+        reswitch,
+        cancel_boundary,
+        disc_stack,
+        eqno,
+        set_box_allowed,
+        scan_toks_head,
+        scan_toks_spare,
+        pdf_doc,
+        pdf_font_cache,
+        pdf_font_attrs,
+        font_codes,
+        font_expand,
+        pdf_vf,
+        pdf_color,
+        pdf_regex,
+        pdf_graphics,
+        pdf_marks,
+        pdf_meta,
+        pdf_last_annot,
+        pdf_last_link,
+        doing_leaders,
+        pdf_last_x_pos,
+        pdf_last_y_pos,
+        pdf_retval,
+        pdf_pending_objects,
+        pdf_last_ximage_pages,
+        pdf_last_ximage_colordepth,
+        pdf_warn_pagebox,
+        pdf_transparent_page_group,
+        pdf_transparent_page_group_written,
+        pdf_page_group_val,
+        pdf_image_config,
+        pdf_form_active,
+        pdf_shipping_page,
+        pdf_cur_page_height,
+        pdf_aborted,
+        raw_file_observations,
+        raw_file_observation_overflow,
+        raw_file_observation_phases,
+        loaded_input_reads,
+        loaded_input_read_overflow,
+        loaded_output_opens,
+        loaded_event_seq,
+    } = vm;
+    Ok(Vm {
+        state: deep_clone_state(state),
+        handlers: handlers.clone(),
+        host: host.clone_session_host()?,
+        loaded_format: loaded_format.clone(),
+        loaded_format_loaded: *loaded_format_loaded,
+        loaded_checkpoint_tracking: *loaded_checkpoint_tracking,
+        ini: *ini,
+        shell_escape: shell_escape.clone(),
+        expr_had_error: *expr_had_error,
+        primitive_payload: primitive_payload.clone(),
+        reswitch: *reswitch,
+        cancel_boundary: *cancel_boundary,
+        disc_stack: disc_stack.clone(),
+        eqno: eqno.clone(),
+        set_box_allowed: *set_box_allowed,
+        scan_toks_head: scan_toks_head.clone(),
+        scan_toks_spare: scan_toks_spare.clone(),
+        pdf_doc: pdf_doc.clone(),
+        pdf_font_cache: pdf_font_cache.clone(),
+        pdf_font_attrs: pdf_font_attrs.clone(),
+        font_codes: font_codes.clone(),
+        font_expand: font_expand.clone(),
+        pdf_vf: pdf_vf.clone(),
+        pdf_color: pdf_color.clone(),
+        pdf_regex: pdf_regex.clone(),
+        pdf_graphics: pdf_graphics.clone(),
+        pdf_marks: pdf_marks.clone(),
+        pdf_meta: pdf_meta.clone(),
+        pdf_last_annot: *pdf_last_annot,
+        pdf_last_link: *pdf_last_link,
+        doing_leaders: *doing_leaders,
+        pdf_last_x_pos: *pdf_last_x_pos,
+        pdf_last_y_pos: *pdf_last_y_pos,
+        pdf_retval: *pdf_retval,
+        pdf_pending_objects: pdf_pending_objects.clone(),
+        pdf_last_ximage_pages: *pdf_last_ximage_pages,
+        pdf_last_ximage_colordepth: *pdf_last_ximage_colordepth,
+        pdf_warn_pagebox: *pdf_warn_pagebox,
+        pdf_transparent_page_group: *pdf_transparent_page_group,
+        pdf_transparent_page_group_written: *pdf_transparent_page_group_written,
+        pdf_page_group_val: *pdf_page_group_val,
+        pdf_image_config: *pdf_image_config,
+        pdf_form_active: pdf_form_active.clone(),
+        pdf_shipping_page: *pdf_shipping_page,
+        pdf_cur_page_height: *pdf_cur_page_height,
+        pdf_aborted: *pdf_aborted,
+        raw_file_observations: raw_file_observations.clone(),
+        raw_file_observation_overflow: *raw_file_observation_overflow,
+        raw_file_observation_phases: raw_file_observation_phases.clone(),
+        loaded_input_reads: loaded_input_reads.clone(),
+        loaded_input_read_overflow: *loaded_input_read_overflow,
+        loaded_output_opens: loaded_output_opens.clone(),
+        loaded_event_seq: *loaded_event_seq,
+    })
+}
+
+#[allow(clippy::too_many_lines)]
+fn deep_clone_state(state: &crate::State) -> crate::State {
+    let crate::State {
+        eqtb,
+        nodes,
+        nest,
+        cur_list,
+        box_specs,
+        box_contexts,
+        depth_threshold,
+        breadth_max,
+        display_prefix,
+        font_in_short_display,
+        fonts,
+        font_param_tables,
+        hyph,
+        param_stack,
+        cond,
+        shown_mode,
+        is_in_csname,
+        pdf,
+        pdf_objects,
+        pdf_images,
+        pdf_image_data,
+        pdf_imports,
+        input_stack,
+        buffer,
+        first,
+        in_open,
+        files,
+        pseudo_files,
+        read_open,
+        open_parens,
+        force_eof,
+        par_loc,
+        temp_head,
+        pstack,
+        cur_val,
+        cur_order,
+        radix,
+        align_state,
+        align_stack,
+        preamble,
+        cur_align,
+        cur_span,
+        cur_loop,
+        cur_head,
+        cur_tail,
+        scanner_status,
+        warning_index,
+        long_state,
+        name_in_progress,
+        cur_cmd,
+        cur_chr,
+        cur_cs,
+        cur_tok,
+        mode,
+        interaction,
+        history,
+        error_count,
+        help_line,
+        help_ptr,
+        use_err_help,
+        long_help_seen,
+        deletions_allowed,
+        done,
+        fatal,
+        selector,
+        old_setting,
+        term_offset,
+        file_offset,
+        tally,
+        max_print_line,
+        error_line,
+        half_error_line,
+        trick_buf,
+        trick_count,
+        first_count,
+        string_buf,
+        context_l,
+        log_name,
+        log_opened,
+        job_name,
+        format_ident,
+        first_input_line,
+        etex,
+        startup_done,
+        after_token,
+        dead_cycles,
+        total_pages,
+        output_active,
+        pack_begin_line,
+        adjust_active,
+        adjust_head,
+        adjust_tail,
+        page_head,
+        page_tail,
+        page_contents,
+        page_goal,
+        page_total,
+        page_depth,
+        page_stretch,
+        page_shrink,
+        page_max_depth,
+        best_page_break,
+        least_page_cost,
+        best_size,
+        page_ins,
+        hold_head,
+        hold_tail,
+        top_mark,
+        first_mark,
+        bot_mark,
+        mark_classes,
+        insert_stack,
+        last_penalty,
+        last_kern,
+        last_glue,
+        last_node_type,
+        last_badness,
+        insert_penalties,
+        mag_set,
+        split_first_mark,
+        split_bot_mark,
+    } = state;
+    crate::State {
+        eqtb: eqtb.clone(),
+        nodes: nodes.clone(),
+        nest: nest.clone(),
+        cur_list: cur_list.clone(),
+        box_specs: box_specs.clone(),
+        box_contexts: box_contexts.clone(),
+        depth_threshold: *depth_threshold,
+        breadth_max: *breadth_max,
+        display_prefix: display_prefix.clone(),
+        font_in_short_display: *font_in_short_display,
+        fonts: deep_clone_fonts(fonts),
+        font_param_tables: font_param_tables.clone(),
+        hyph: hyph.clone(),
+        param_stack: param_stack.clone(),
+        cond: cond.clone(),
+        shown_mode: *shown_mode,
+        is_in_csname: *is_in_csname,
+        pdf: pdf.clone(),
+        pdf_objects: pdf_objects.clone(),
+        pdf_images: pdf_images.clone(),
+        pdf_image_data: pdf_image_data.clone(),
+        pdf_imports: pdf_imports.clone(),
+        input_stack: input_stack.clone(),
+        buffer: buffer.clone(),
+        first: *first,
+        in_open: *in_open,
+        files: files.clone(),
+        pseudo_files: pseudo_files.clone(),
+        read_open: *read_open,
+        open_parens: *open_parens,
+        force_eof: *force_eof,
+        par_loc: *par_loc,
+        temp_head: temp_head.clone(),
+        pstack: pstack.clone(),
+        cur_val: cur_val.clone(),
+        cur_order: *cur_order,
+        radix: *radix,
+        align_state: *align_state,
+        align_stack: align_stack.clone(),
+        preamble: *preamble,
+        cur_align: *cur_align,
+        cur_span: *cur_span,
+        cur_loop: *cur_loop,
+        cur_head: *cur_head,
+        cur_tail: *cur_tail,
+        scanner_status: *scanner_status,
+        warning_index: *warning_index,
+        long_state: *long_state,
+        name_in_progress: *name_in_progress,
+        cur_cmd: *cur_cmd,
+        cur_chr: *cur_chr,
+        cur_cs: *cur_cs,
+        cur_tok: *cur_tok,
+        mode: *mode,
+        interaction: *interaction,
+        history: *history,
+        error_count: *error_count,
+        help_line: help_line.clone(),
+        help_ptr: *help_ptr,
+        use_err_help: *use_err_help,
+        long_help_seen: *long_help_seen,
+        deletions_allowed: *deletions_allowed,
+        done: *done,
+        fatal: *fatal,
+        selector: *selector,
+        old_setting: *old_setting,
+        term_offset: *term_offset,
+        file_offset: *file_offset,
+        tally: *tally,
+        max_print_line: *max_print_line,
+        error_line: *error_line,
+        half_error_line: *half_error_line,
+        trick_buf: trick_buf.clone(),
+        trick_count: *trick_count,
+        first_count: *first_count,
+        string_buf: string_buf.clone(),
+        context_l: *context_l,
+        log_name: log_name.clone(),
+        log_opened: *log_opened,
+        job_name: job_name.clone(),
+        format_ident: format_ident.clone(),
+        first_input_line: first_input_line.clone(),
+        etex: *etex,
+        startup_done: *startup_done,
+        after_token: *after_token,
+        dead_cycles: *dead_cycles,
+        total_pages: *total_pages,
+        output_active: *output_active,
+        pack_begin_line: *pack_begin_line,
+        adjust_active: *adjust_active,
+        adjust_head: *adjust_head,
+        adjust_tail: *adjust_tail,
+        page_head: *page_head,
+        page_tail: *page_tail,
+        page_contents: *page_contents,
+        page_goal: *page_goal,
+        page_total: *page_total,
+        page_depth: *page_depth,
+        page_stretch: *page_stretch,
+        page_shrink: *page_shrink,
+        page_max_depth: *page_max_depth,
+        best_page_break: *best_page_break,
+        least_page_cost: *least_page_cost,
+        best_size: *best_size,
+        page_ins: page_ins.clone(),
+        hold_head: *hold_head,
+        hold_tail: *hold_tail,
+        top_mark: top_mark.clone(),
+        first_mark: first_mark.clone(),
+        bot_mark: bot_mark.clone(),
+        mark_classes: mark_classes.clone(),
+        insert_stack: insert_stack.clone(),
+        last_penalty: *last_penalty,
+        last_kern: *last_kern,
+        last_glue: *last_glue,
+        last_node_type: *last_node_type,
+        last_badness: *last_badness,
+        insert_penalties: *insert_penalties,
+        mag_set: *mag_set,
+        split_first_mark: split_first_mark.clone(),
+        split_bot_mark: split_bot_mark.clone(),
+    }
+}
+
+/// Clone fonts while preserving actual `char_base` alias identity.  A real
+/// TFM gets an independent store; an automatically expanded font shares its
+/// base's store and that relation survives capture.
+pub(crate) fn deep_clone_fonts(fonts: &[crate::fonts::FontInfo]) -> Vec<crate::fonts::FontInfo> {
+    let mut aliases: HashMap<usize, crate::fonts::CharInfoStore> = HashMap::new();
+    fonts
+        .iter()
+        .map(|font| {
+            let mut copy = font.clone();
+            let identity = font.char_info.identity();
+            let store = aliases
+                .entry(identity)
+                .or_insert_with(|| copy.char_info.clone());
+            copy.char_info = store.shared();
+            copy
+        })
+        .collect()
+}
+
+/// The pending control token list and input depth are the continuation.  Kept
+/// explicit so the retained module names what resume must not re-fetch.
+#[cfg(test)]
+pub(crate) fn pending_tokens(vm: &Vm) -> (Option<TokenList>, usize) {
+    (
+        vm.after_token.map(|token| TokenList::new(vec![token])),
+        vm.input_stack.len(),
+    )
+}
+
+#[cfg(test)]
+fn fingerprint(vm: &Vm) -> String {
+    use std::hash::{Hash, Hasher};
+    let layer = vm.host.journal().map(|journal| journal.events().len());
+    let inputs: Vec<(usize, usize, usize, usize)> = vm
+        .input_stack
+        .iter()
+        .map(|level| (level.start, level.loc, level.limit, level.list.len()))
+        .collect();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    vm.job_name.hash(&mut hasher);
+    vm.total_pages.hash(&mut hasher);
+    vm.cur_cmd.hash(&mut hasher);
+    vm.cur_chr.hash(&mut hasher);
+    vm.cur_tok.hash(&mut hasher);
+    vm.mode.hash(&mut hasher);
+    vm.history.hash(&mut hasher);
+    vm.fatal.hash(&mut hasher);
+    vm.nodes.live_count().hash(&mut hasher);
+    vm.eqtb.meanings.len().hash(&mut hasher);
+    vm.eqtb.save_stack.len().hash(&mut hasher);
+    vm.state.files.len().hash(&mut hasher);
+    vm.state.fonts.len().hash(&mut hasher);
+    vm.state.pdf_image_data.len().hash(&mut hasher);
+    vm.state.pdf_imports.open_count().hash(&mut hasher);
+    vm.pdf_doc
+        .as_ref()
+        .map_or(0, |doc| doc.page_count())
+        .hash(&mut hasher);
+    inputs.hash(&mut hasher);
+    layer.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}

@@ -236,6 +236,7 @@ impl PdfDocument {
 
 /// One committed page.  The parent is the source-created Pages object
 /// (`pdftex.web:19408-19422`).
+#[derive(Clone)]
 struct CommittedPage {
     object: PdfObjId,
     parent: PdfObjId,
@@ -253,6 +254,7 @@ pub(crate) struct PageBuild {
 /// Runtime font resource (`/F<canonical>`), shared by all VM fonts with the
 /// same map identity and TFM name at any size (design §8.3).  Filled at
 /// document finalization so late `\pdfglyphtounicode` updates are visible.
+#[derive(Clone)]
 pub(crate) struct PdfFont {
     pub canonical: u32,
     pub object: PdfObjId,
@@ -265,6 +267,7 @@ pub(crate) struct PdfFont {
     pub used: BTreeSet<u8>,
 }
 
+#[derive(Clone)]
 pub struct PdfDocument {
     output_name: String,
     config: PdfConfig,

@@ -128,6 +128,7 @@ pub struct ImageTable {
 
 /// Live source image table.  Load re-opens every file, matching
 /// `undumpimagemeta`, and refreshes the source metadata before use.
+#[derive(Clone)]
 pub struct ImageStore {
     table: ImageTable,
     /// Warnings produced while reopening PDF images at undump; the caller

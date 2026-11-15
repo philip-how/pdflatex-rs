@@ -26,6 +26,9 @@
 //! - publication is per-attempt and not crash-atomic across files.
 
 mod io;
+mod snapshot;
+#[cfg(test)]
+mod snapshot_tests;
 #[cfg(test)]
 mod tests;
 
@@ -218,7 +221,7 @@ pub(crate) struct CompileRequest {
     pub(crate) job_name: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AttemptStatus {
     pub(crate) exit_failure: bool,
     pub(crate) pages: i32,
@@ -243,6 +246,9 @@ pub(crate) struct CommittedAttempt {
 
 /// One process-local session identity and reusable baseline.
 pub(crate) struct Session {
+    /// Opaque process-local identity.  A snapshot binds this handle so it can
+    /// only be restored into the exact `Session` that produced it.
+    identity: Arc<()>,
     env: SessionEnv,
     profile: SessionProfile,
     resolver: Arc<Kpse>,
@@ -373,6 +379,7 @@ impl Session {
         let tz = vars.get("TZ").cloned();
         let format = FormatBaseline::load(format_path)?;
         Ok(Session {
+            identity: Arc::new(()),
             env: SessionEnv {
                 output_root: cwd.clone(),
                 cwd,
@@ -501,7 +508,43 @@ impl Session {
             setup,
             run_time: None,
             status: AttemptStatus::default(),
+            phase: AttemptPhase::Prepared,
+            paused_at: None,
+            session_identity: Arc::clone(&self.identity),
+            session_cwd: self.env.cwd.clone(),
+            session_format_sha256: self.format.sha256,
         })
+    }
+}
+
+/// Explicit lifecycle for one compile attempt.  A paused attempt has not
+/// finalized, closed or published anything; only a finished attempt may be
+/// committed, and no phase may run twice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AttemptPhase {
+    Prepared,
+    Running,
+    Paused,
+    Finished,
+    Fatal,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum AttemptError {
+    NotPrepared,
+    AlreadyRunning,
+    AlreadyFinished,
+    NotPaused,
+}
+
+impl std::fmt::Display for AttemptError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AttemptError::NotPrepared => write!(f, "attempt has not been prepared"),
+            AttemptError::AlreadyRunning => write!(f, "attempt is already running"),
+            AttemptError::AlreadyFinished => write!(f, "attempt already ran to completion"),
+            AttemptError::NotPaused => write!(f, "attempt is not paused at a snapshot boundary"),
+        }
     }
 }
 
@@ -513,6 +556,13 @@ pub(crate) struct CompileAttempt {
     setup: Duration,
     run_time: Option<Duration>,
     status: AttemptStatus,
+    phase: AttemptPhase,
+    paused_at: Option<snapshot::SnapshotBoundary>,
+    /// Snapshot admission binds one exact session identity and immutable
+    /// launch baseline; a restored attempt carries them for nested capture.
+    session_identity: Arc<()>,
+    session_cwd: std::path::PathBuf,
+    session_format_sha256: [u8; 32],
 }
 
 impl CompileAttempt {
@@ -536,23 +586,54 @@ impl CompileAttempt {
         self.status
     }
 
+    pub(crate) fn phase(&self) -> AttemptPhase {
+        self.phase
+    }
+
     /// Execute the compile.  A recovered TeX error stays in the VM history;
-    /// the caller decides whether to publish or discard.
+    /// the caller decides whether to publish or discard.  Misuse is rejected
+    /// by [`CompileAttempt::try_run`]; this convenience wrapper keeps the
+    /// ordinary one-shot call sites unchanged.
     pub(crate) fn run(&mut self) -> AttemptStatus {
+        self.try_run()
+            .expect("CompileAttempt::run requires a freshly prepared attempt")
+    }
+
+    pub(crate) fn try_run(&mut self) -> Result<AttemptStatus, AttemptError> {
+        match self.phase {
+            AttemptPhase::Prepared => {}
+            AttemptPhase::Running => return Err(AttemptError::AlreadyRunning),
+            _ => return Err(AttemptError::AlreadyFinished),
+        }
+        self.phase = AttemptPhase::Running;
         let start = Instant::now();
         self.vm.run(&self.source_arg);
         let elapsed = start.elapsed();
         self.run_time = Some(elapsed);
+        self.finish_phase();
+        Ok(self.status)
+    }
+
+    fn finish_phase(&mut self) {
         self.status = AttemptStatus {
             exit_failure: self.vm.exit_failure(),
             pages: self.vm.total_pages,
         };
-        self.status
+        self.phase = if self.vm.fatal || self.vm.pdf_aborted {
+            AttemptPhase::Fatal
+        } else {
+            AttemptPhase::Finished
+        };
     }
 
     /// Publish this attempt's log, named outputs and PDF.  Prior durable
     /// artifacts are unchanged if this is never called.
     pub(crate) fn commit(self) -> Result<CommittedAttempt, CommitError> {
+        match self.phase {
+            AttemptPhase::Finished => {}
+            AttemptPhase::Fatal => return Err(CommitError::FatalAttempt),
+            _ => return Err(CommitError::NotFinished),
+        }
         if self.vm.fatal || self.vm.pdf_aborted {
             return Err(CommitError::FatalAttempt);
         }

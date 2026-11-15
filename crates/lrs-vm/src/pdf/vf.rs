@@ -510,6 +510,7 @@ impl<'a> PacketReader<'a> {
 /// Runtime `pdf_font_type` / `vf_*` arrays.  Not serialized and cleared on
 /// format load.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct VfStore {
     kinds: Vec<Option<VfKind>>,
     fonts: Vec<Option<Rc<ParsedVf>>>,

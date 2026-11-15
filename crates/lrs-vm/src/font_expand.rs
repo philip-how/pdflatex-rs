@@ -50,6 +50,7 @@ pub struct FontExpandInfo {
 
 /// Runtime-only per-font expansion state, keyed by [`FontId`].
 #[derive(Default)]
+#[derive(Clone)]
 pub struct FontExpandStore {
     entries: Vec<Option<FontExpandInfo>>,
 }

@@ -1079,6 +1079,7 @@ impl SaveEntry {
 }
 
 /// Interned control-sequence names, separate from their meanings.
+#[derive(Clone)]
 pub struct CsTable {
     names: Vec<Option<Vec<u8>>>,
     hash: HashMap<Vec<u8>, CsId>,
@@ -1194,6 +1195,7 @@ impl CsTable {
 
 /// A register file: dense 0..255, sparse above, with a level per slot.
 #[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct RegFile<T: Clone> {
     default: T,
     dense: Vec<T>,
@@ -1299,6 +1301,7 @@ impl<T: Clone> RegFile<T> {
     }
 }
 
+#[derive(Clone)]
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,

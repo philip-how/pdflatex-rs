@@ -137,6 +137,7 @@ impl InputState {
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone)]
 pub struct FileData {
     pub name: String,
     pub display: String,
@@ -1720,6 +1721,24 @@ impl Vm {
     }
 
     pub fn run(&mut self, file_arg: &str) {
+        if !self.start_job(file_arg) {
+            return;
+        }
+        if !self.fatal {
+            self.main_control();
+        }
+        if !self.fatal {
+            self.final_cleanup();
+        }
+        self.close_files_and_terminate();
+    }
+
+    /// The ordinary `run` prefix through the interpreter's first control
+    /// token.  Shared by the ordinary driver and the crate-private snapshot
+    /// pause path; it performs exactly the same startup effects and never
+    /// finalizes the job.  Returns false only for the `&format` load-abort
+    /// path, where the ordinary driver also returns without closing files.
+    pub(crate) fn start_job(&mut self, file_arg: &str) -> bool {
         // INITEX fixes the date after primitive initialization as well as
         // after selecting the format/input (pdftex.web:33401,33602).
         if self.ini {
@@ -1736,7 +1755,7 @@ impl Vm {
             if let Err(e) = self.load_format(format_name) {
                 eprintln!("{e}");
                 self.fatal = true;
-                return;
+                return false;
             }
             file_name = rest.trim_start().to_string();
         }
@@ -1792,9 +1811,12 @@ impl Vm {
             self.start_input();
         }
         self.history = SPOTLESS;
-        if !self.fatal {
-            self.main_control();
-        }
+        true
+    }
+
+    /// Complete a job whose control loop has returned, exactly once: the
+    /// ordinary cleanup and file close, honoring the same fatal gate.
+    pub(crate) fn finish_after_control(&mut self) {
         if !self.fatal {
             self.final_cleanup();
         }
