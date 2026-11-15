@@ -275,27 +275,34 @@ Priorbaseline31ba09 retained. DebugCLIhelper0d2cfa10 retained; zerotesthelper
 Updated45-entrymanifest verified fromfreshgitarchive83ccc029; rootproduction
 byteexact6c293add acrosscrates/scripts/bench/Cargo/vendor/.cargo. NoactiveGPT.
 
-## Active bounded long-layout node research
+## Long-layout node research complete; flush experiment next
 
-node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3A06639945-a18e-4879-af17-8b3eb5e16ee9
-DeepSeek opencode-go/deepseek-v4.1-flash variantmax, preparedbase83ccc029.
-ResearchONLY35–50min/cap65; nochildren/Fable/review/PR/main-trial-siblingpush.
-Discriminate priorlong NodeArena Option.as_ref7.1%leaf/clone~5.4% attribution:
-actual redundantaccess/wholeNodeclone or payloadalloc vs inlineartifact.
-Readexistingprofiles/counters+callers/disassembly first, atmostONEtemporary
-focuseddiagnostic build ifindispensable; actualvariant/frequency/payloadcost on
-long55+real14493/02010; no broadtiming/suite. ONEexactnarrowborrow/scalarsnapshot
-seam withsourceproof/realisticceiling/predeclaredfuturegates orSTOP. Noallocator/
-representation/schema/unsafe rewrite, no get_next retry. Sourcechangesreverted.
-Preservefullinstrumentation/module/repro. Netnew<=200MiB, HARDstop<1.3GiB from
-1.9GiB, prefernobuild; canonicalinactive reuseonly/no oldcleanup. Cannotcross
-stopline as lastengineerdid; reportblocker instead. OldlibtesthelperZEROtests.
-Frozenordinary013df976/format a527same. Corpuslimits/current585/0/66 unchanged.
-Own docs/trial/node-access-clone-research-2026-11-15/, fresharchivemanifest/
-remoteSHA+clean/source+manager+PLANtails empty. No sourceapprovalclaim.
-Guardverified09:43:57ZSundayenabled/bound, hardstopMonday2026-11-16T00:55Z.
-Completionwakes; ENDturn/no polls. Nextconsumeactualrecommendation andchoose
-one measured engineering experiment; no GPTreview for research-only.
+DeepSeek06639945 COMPLETE docs-only131b8e33aafeafb3478aa16f6dcc48793213246e,
+origin/t3/node-access-clone-research; rootremote/source+manager+PLANtail verified,
+20-entrymanifest fresharchivechecked; mergedbeed8978. No production/testchange.
+Bundle docs/trial/node-access-clone-research-2026-11-15/. STOP onget/linkrewrite:
+7.1%Optionleaf isinlinecaller attribution. STOP copy_node_list clone removal:
+semanticdeepcopy. Narrowchosenflush_node_list clones691300/539619/588099slots
+(long/14493/02010), heapminority51/5403/1650: predominately112Bscalarcopy, not
+heapallocations. Profileflushcloneunion~2.08%long. Prototypechild-ID+nextlink
+snapshot (5slotsmax, separateUnsetspanchain) compiled andmatched55/10/27PDFs+
+14traces, NOTtimed/kept. Expectedlong1–2.5%, real<=0.5 notuniversalspeedclaim.
+NextONEengineexperiment thresholdlongpaired<=.990primaryANDreplica, NOcontrol/
+realmedian>1.015, RSS<=1.10, strict55/allaux/fonts/statusexact. No rescues/retries.
+Must preserveallchildren/free/nextlinkorderinclUnsetspan,Noad5,Choice4,invalidids;
+copy_node_list untouched. Counter distinguishesflushVISITS vs actualclones.
+Prototypepatch retained completeinstrumentation/flush-prototype.patch.
+
+Storage10:13Z userauthorizedmaintenance: noactivecargo/rustc/enginewriters,
+removedONLY564rebuildable*.rlib/*.rmeta fromdeps in4INACTIVEOLDtargets
+/var/tmp/{v10-review-fix-target,v10-pdf-shell-target,v9-state-repair-target,
+hyperref-feature-target}. Reclaimed1210686665B;224executables/formats hashed
+before+after ALLunchanged. No source/history/rawproof/binary/format deletions.
+Record /var/tmp/latex-rs-cache-maintenance-2026-11-15-second.json.
+Free1.4->2.6GiB; currentcanonicaltargetuntouched. Nextbuild muststop<1.3GiB,
+not repeatstoplineviolation. Current585/0/66/source6c293add/schema33 same.
+Noactiveengineer/reviewer yet. Guardverified10:11ZSundayenabled/boundfuture
+Monday2026-11-16T00:55Z. NextlaunchoneboundedDeepSeekflushexperiment.
 
 ## Retained artifacts and storage
 
