@@ -1,0 +1,86 @@
+{
+  "binary": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrs-vm-tokenlist-counter",
+  "sha256": "4b110a93866ba78ea6ce8e70dc8b01f7f30ec0031e527b053af994aaab8d93d9",
+  "runs": {
+    "long": {
+      "case": "long",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 55,
+      "counts": {
+        "new_calls": 45175,
+        "new_tokens": 603112,
+        "new_bytes": 2412448,
+        "from_slice_calls": 97956,
+        "from_slice_tokens": 1125179,
+        "new_max_len": 1784
+      },
+      "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+      "valid": true
+    },
+    "macro-csname": {
+      "case": "macro-csname",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "new_calls": 19456,
+        "new_tokens": 375198,
+        "new_bytes": 1500792,
+        "from_slice_calls": 378,
+        "from_slice_tokens": 3006,
+        "new_max_len": 1784
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "macro-ifx": {
+      "case": "macro-ifx",
+      "exit": 0,
+      "log_errors": [],
+      "pages": null,
+      "counts": {
+        "new_calls": 19458,
+        "new_tokens": 375213,
+        "new_bytes": 1500852,
+        "from_slice_calls": 378,
+        "from_slice_tokens": 3006,
+        "new_max_len": 1784
+      },
+      "pdf_sha256": null,
+      "valid": true
+    },
+    "arxiv-2611.14493": {
+      "case": "arxiv-2611.14493",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 10,
+      "counts": {
+        "new_calls": 687936,
+        "new_tokens": 12854811,
+        "new_bytes": 51419244,
+        "from_slice_calls": 1660689,
+        "from_slice_tokens": 15675050,
+        "new_max_len": 20915
+      },
+      "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+      "valid": true
+    },
+    "arxiv-2401.02010": {
+      "case": "arxiv-2401.02010",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 27,
+      "counts": {
+        "new_calls": 249823,
+        "new_tokens": 3336386,
+        "new_bytes": 13345544,
+        "from_slice_calls": 578811,
+        "from_slice_tokens": 5521186,
+        "new_max_len": 2190
+      },
+      "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+      "valid": true
+    }
+  }
+}

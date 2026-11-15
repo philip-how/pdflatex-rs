@@ -1,0 +1,168 @@
+
+== leaf function (samples=1080) ==
+   184  17.04%  <lrs_vm::Vm>::get_next
+   145  13.43%  external
+    38   3.52%  <lrs_vm::token::Token>::kind
+    29   2.69%  malloc
+    24   2.22%  core::intrinsics::unlikely
+    24   2.22%  <miniz_oxide::deflate::core::DictOxide>::find_match
+    23   2.13%  <lrs_vm::eqtb::Payload>::as_value
+    19   1.76%  <alloc::rc::Rc<[lrs_vm::token::Token]> as core::ops::drop::Drop>::drop
+    18   1.67%  __libc_free
+    13   1.20%  <lrs_vm::ids::CsId as core::cmp::PartialEq>::eq
+    13   1.20%  lrs_vm::pdf::content::divide_scaled
+    11   1.02%  <alloc::vec::Vec<u8>>::push_mut
+    11   1.02%  <lrs_vm::Vm>::macro_call
+    11   1.02%  <lrs_vm::nodes::Node as core::clone::Clone>::clone
+    11   1.02%  <alloc::vec::Vec<lrs_vm::InputState>>::as_slice
+    10   0.93%  <usize>::wrapping_add
+    10   0.93%  <lrs_vm::nodes::NodeArena>::alloc
+    10   0.93%  core::core_arch::x86::sse2::_mm_movemask_epi8
+     9   0.83%  core::intrinsics::rotate_left::<u64>
+     9   0.83%  <core::io::cursor::Cursor<&[u8]> as alloc::io::read::Read>::read_exact
+     9   0.83%  core::mem::replace::<usize>
+     9   0.83%  <lrs_vm::Vm>::get_x_token
+     9   0.83%  <lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone
+     8   0.74%  core::ptr::copy_nonoverlapping::<u8>
+     8   0.74%  <alloc::vec::Vec<lrs_vm::token::Token>>::push_mut
+     8   0.74%  <lrs_vm::Vm>::get_token
+     8   0.74%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref
+     8   0.74%  <usize as core::slice::index::SliceIndex<[lrs_vm::token::Token]>>::get
+     7   0.65%  <core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write
+     7   0.65%  <lrs_vm::token::Token as core::cmp::PartialEq>::eq
+     7   0.65%  <alloc::vec::Vec<lrs_vm::eqtb::Meaning>>::as_slice
+     7   0.65%  <lrs_vm::Vm>::end_token_list
+     7   0.65%  core::ptr::drop_glue::<core::option::Option<lrs_vm::InputState>>
+     6   0.56%  core::ptr::write::<u8>
+     6   0.56%  <hashbrown::raw::RawTable<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)>>::find::<hashbrown::map::equivalent_key<[u8], alloc::vec::Vec<u8>, lrs_vm::ids::CsId>::{closure#0}>::{closure#0}
+
+== inclusive function (samples=1080) ==
+  1077  99.72%  external
+  1062  98.33%  lrs_vm::main
+  1062  98.33%  std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>
+  1062  98.33%  <std::sys::process::unix::common::ExitCode>::as_i32
+  1062  98.33%  <std::process::ExitCode>::to_i32
+  1062  98.33%  std::rt::lang_start::<std::process::ExitCode>::{closure#0}
+  1062  98.33%  std::rt::lang_start_internal::{closure#0}
+  1062  98.33%  std::panicking::catch_unwind::do_call::<std::rt::lang_start_internal::{closure#0}, isize>
+  1062  98.33%  std::panicking::catch_unwind::<isize, std::rt::lang_start_internal::{closure#0}>
+  1062  98.33%  std::panic::catch_unwind::<std::rt::lang_start_internal::{closure#0}, isize>
+  1062  98.33%  std::rt::lang_start_internal
+  1062  98.33%  main
+  1060  98.15%  __libc_start_main
+  1059  98.06%  _start
+   998  92.41%  <lrs_vm::Vm>::run
+   881  81.57%  <lrs_vm::Vm>::main_control_loop
+   520  48.15%  <lrs_vm::Vm>::get_x_token
+   428  39.63%  <lrs_vm::Vm>::dispatch
+   394  36.48%  <lrs_vm::Vm>::expand
+   391  36.20%  core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>
+   353  32.69%  <lrs_vm::Vm>::get_next
+   345  31.94%  <lrs_vm::Vm>::scan_toks
+   344  31.85%  <alloc::rc::Rc<[lrs_vm::token::Token]> as core::convert::From<alloc::vec::Vec<lrs_vm::token::Token>>>::from
+   344  31.85%  <lrs_vm::ids::TokenList>::new
+   343  31.76%  <core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new
+   343  31.76%  <core::mem::manually_drop::ManuallyDrop<alloc::vec::Vec<lrs_vm::token::Token>>>::new
+   343  31.76%  <alloc::vec::Vec<lrs_vm::token::Token>>::into_raw_parts_with_alloc
+   262  24.26%  <lrs_vm::Vm>::macro_call
+   228  21.11%  <lrs_vm::Vm>::conv_toks
+   224  20.74%  core::mem::replace::<core::option::Option<lrs_vm::token::Token>>
+   224  20.74%  <core::option::Option<lrs_vm::token::Token>>::take
+   224  20.74%  <lrs_vm::Vm>::run_prefixed_command
+   196  18.15%  <lrs_vm::Vm>::back_list
+   189  17.50%  <lrs_vm::Vm>::get_token
+   185  17.13%  lrs_vm::expand::expand_after_dispatch
+
+== leaf function+line (samples=1080) ==
+   145  13.43%  external @ unknown shared library
+    42   3.89%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:473
+    34   3.15%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:259
+    29   2.69%  malloc @ shared library
+    27   2.50%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:532
+    24   2.22%  core::intrinsics::unlikely @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/intrinsics/mod.rs:478
+    20   1.85%  <lrs_vm::token::Token>::kind @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/token.rs:120
+    18   1.67%  __libc_free @ shared library
+    18   1.67%  <alloc::rc::Rc<[lrs_vm::token::Token]> as core::ops::drop::Drop>::drop @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/rc.rs:2500
+    16   1.48%  <lrs_vm::eqtb::Payload>::as_value @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/eqtb.rs:795
+    13   1.20%  <lrs_vm::ids::CsId as core::cmp::PartialEq>::eq @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/ids.rs:17
+    13   1.20%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:544
+    12   1.11%  lrs_vm::pdf::content::divide_scaled @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/pdf/content.rs:32
+    11   1.02%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:?
+    11   1.02%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:477
+    10   0.93%  <usize>::wrapping_add @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/num/uint_macros.rs:2652
+    10   0.93%  <lrs_vm::nodes::NodeArena>::alloc @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/nodes.rs:1455
+    10   0.93%  core::core_arch::x86::sse2::_mm_movemask_epi8 @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/../../stdarch/crates/core_arch/src/x86/sse2.rs:1569
+     9   0.83%  core::intrinsics::rotate_left::<u64> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/intrinsics/mod.rs:2215
+     9   0.83%  <core::io::cursor::Cursor<&[u8]> as alloc::io::read::Read>::read_exact @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/io/cursor.rs:52
+     9   0.83%  core::mem::replace::<usize> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/mem/mod.rs:976
+     9   0.83%  <miniz_oxide::deflate::core::DictOxide>::find_match @ /home/philip/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/miniz_oxide-0.9.1/src/deflate/core.rs:1410
+     9   0.83%  <lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/nodes.rs:1372
+     8   0.74%  core::ptr::copy_nonoverlapping::<u8> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:573
+     8   0.74%  <lrs_vm::Vm>::get_next @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/slice/mod.rs:?
+     8   0.74%  <lrs_vm::token::Token>::kind @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/token.rs:118
+     8   0.74%  <core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/option.rs:743
+     8   0.74%  <lrs_vm::token::Token>::kind @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/token.rs:115
+     8   0.74%  <lrs_vm::nodes::Node as core::clone::Clone>::clone @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/nodes.rs:981
+     7   0.65%  <lrs_vm::token::Token as core::cmp::PartialEq>::eq @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/token.rs:25
+     7   0.65%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:266
+     7   0.65%  <alloc::vec::Vec<lrs_vm::eqtb::Meaning>>::as_slice @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1865
+     7   0.65%  core::ptr::drop_glue::<core::option::Option<lrs_vm::InputState>> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:847
+     7   0.65%  <alloc::vec::Vec<lrs_vm::InputState>>::as_slice @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1865
+     6   0.56%  core::ptr::write::<u8> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     6   0.56%  <hashbrown::raw::RawTable<(alloc::vec::Vec<u8>, lrs_vm::ids::CsId)>>::find::<hashbrown::map::equivalent_key<[u8], alloc::vec::Vec<u8>, lrs_vm::ids::CsId>::{closure#0}>::{closure#0} @ /rust/deps/hashbrown-0.17.1/src/raw.rs:1202
+     6   0.56%  <usize as core::slice::index::SliceIndex<[lrs_vm::eqtb::Meaning]>>::index @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/slice/index.rs:238
+     6   0.56%  <lrs_vm::Vm>::get_next @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/input.rs:469
+     6   0.56%  <lrs_vm::eqtb::Payload>::as_value @ /home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/crates/lrs-vm/src/eqtb.rs:797
+     6   0.56%  <miniz_oxide::deflate::core::DictOxide>::find_match @ /home/philip/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/miniz_oxide-0.9.1/src/deflate/core.rs:?
+     6   0.56%  core::ptr::read::<lrs_vm::InputState> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1755
+     6   0.56%  <usize as core::slice::index::SliceIndex<[lrs_vm::token::Token]>>::get @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/slice/index.rs:184
+     5   0.46%  <alloc::raw_vec::RawVecInner>::non_null::<u8> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/raw_vec/mod.rs:611
+     5   0.46%  core::ptr::write::<alloc::vec::Vec<u8>> @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ptr/mod.rs:1963
+     5   0.46%  <alloc::vec::Vec<u8>>::push_mut @ /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/alloc/src/vec/mod.rs:1029
+
+== call edge (callee <- caller) (samples=1080) ==
+  1062  98.33%  ('std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>', '<std::sys::process::unix::common::ExitCode>::as_i32')
+  1062  98.33%  ('<std::sys::process::unix::common::ExitCode>::as_i32', 'std::rt::lang_start_internal::{closure#0}')
+  1062  98.33%  ('std::rt::lang_start_internal::{closure#0}', 'main')
+  1061  98.24%  ('main', 'external')
+  1060  98.15%  ('external', '__libc_start_main')
+  1059  98.06%  ('__libc_start_main', '_start')
+  1047  96.94%  ('lrs_vm::main', 'std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> std::process::ExitCode, std::process::ExitCode>')
+   953  88.24%  ('<lrs_vm::Vm>::run', 'lrs_vm::main')
+   498  46.11%  ('<lrs_vm::Vm>::scan_toks', '<core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new')
+   454  42.04%  ('<lrs_vm::Vm>::get_x_token', '<lrs_vm::Vm>::run')
+   447  41.39%  ('lrs_vm::expand::expand_after', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+   446  41.30%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', 'lrs_vm::expand::expand_after')
+   393  36.39%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<lrs_vm::Vm>::get_x_token')
+   378  35.00%  ('<core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+   353  32.69%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<lrs_vm::Vm>::scan_toks')
+   224  20.74%  ('core::mem::replace::<core::option::Option<lrs_vm::token::Token>>', '<lrs_vm::Vm>::run')
+   174  16.11%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<alloc::vec::Vec<lrs_vm::token::Token>>::new')
+   165  15.28%  ('<lrs_vm::Vm>::conv_toks', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+   164  15.19%  ('<core::mem::maybe_dangling::MaybeDangling<alloc::vec::Vec<lrs_vm::token::Token>>>::new', 'core::mem::replace::<core::option::Option<lrs_vm::token::Token>>')
+   142  13.15%  ('<lrs_vm::Vm>::ins_the_toks', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+   138  12.78%  ('<lrs_vm::Vm>::vlist_out', '<lrs_vm::Vm>::vlist_out')
+   111  10.28%  ('<lrs_vm::Vm>::get_next', '<lrs_vm::ids::CsId as core::cmp::PartialEq>::eq')
+   107   9.91%  ('<lrs_vm::Vm>::leader_ship', '<lrs_vm::Vm>::run')
+   102   9.44%  ('external', 'external')
+   100   9.26%  ('<alloc::vec::Vec<lrs_vm::token::Token>>::new', '<lrs_vm::Vm>::ins_the_toks')
+    92   8.52%  ('<lrs_vm::Vm>::get_x_token', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+    88   8.15%  ('<lrs_vm::ids::CsId as core::cmp::PartialEq>::eq', '<lrs_vm::Vm>::get_x_token')
+    80   7.41%  ('<lrs_vm::Vm>::dispatch', '<lrs_vm::Vm>::run')
+    77   7.13%  ('<lrs_vm::Vm>::get_x_token', '<lrs_vm::Vm>::conv_toks')
+    76   7.04%  ('<lrs_vm::nodes::NodeArena>::copy_node_list', '<lrs_vm::nodes::NodeArena>::copy_node_list')
+    74   6.85%  ('<alloc::vec::Vec<lrs_vm::token::Token>>::new', '<lrs_vm::Vm>::scan_toks')
+    71   6.57%  ('core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>', '<lrs_vm::Vm>::conv_toks')
+    70   6.48%  ('<lrs_vm::Vm>::hlist_out', '<lrs_vm::Vm>::vlist_out')
+    69   6.39%  ('<lrs_vm::Vm>::vlist_out', '<lrs_vm::Vm>::ship_out_inner')
+    69   6.39%  ('<lrs_vm::Vm>::ship_out_inner', '<lrs_vm::Vm>::leader_ship')
+    63   5.83%  ('<lrs_vm::ids::CsId as core::cmp::PartialEq>::eq', 'core::ptr::drop_glue::<lrs_vm::scan::ScannedValue>')
+    57   5.28%  ('<lrs_vm::Vm>::get_next', '<lrs_vm::Vm>::get_x_token')
+    52   4.81%  ('<lrs_vm::nodes::NodeArena>::flush_node_list', '<lrs_vm::nodes::NodeArena>::flush_node_list')
+    48   4.44%  ('<alloc::raw_vec::RawVecInner>::current_memory', '<lrs_vm::Vm>::run')
+    48   4.44%  ('<lrs_vm::Vm>::scan_expr', '<lrs_vm::Vm>::scan_last_item')
+    47   4.35%  ('<lrs_kpse::Kpse>::with_env::<std::path::PathBuf, alloc::vec::Vec<(alloc::string::String, alloc::string::String)>>', '<core::cell::Cell<u32>>::get')
+    47   4.35%  ('<core::cell::Cell<u32>>::get', '<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>')
+    47   4.35%  ('<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::initialize<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>::{closure#0}>', '<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_try_init::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>')
+    47   4.35%  ('<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_try_init::<<std::sync::once_lock::OnceLock<core::option::Option<lrs_kpse::Kpse>>>::get_or_init<lrs_vm::host::kpse::{closure#0}>::{closure#0}, !>', '<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch')
+    47   4.35%  ('<core::result::Result<lrs_vm::host::Host, lrs_vm::host::StartupError> as core::ops::try_trait::Try>::branch', 'lrs_vm::main')

@@ -1,0 +1,940 @@
+{
+  "raw": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/raw/raw.json",
+  "meta": {
+    "label": "reviewed current lrs-vm vs pinned pdfTeX, matched fresh processes",
+    "run_id": "current-2026-11-15T0730Z",
+    "started_utc": "2026-11-15T07:27:43Z",
+    "base_sha": "55508c3721a03b61897aa26978fa94e77207d60e",
+    "branch": "t3/reviewed-current-performance-2026-11-15",
+    "git_head": "55508c3721a03b61897aa26978fa94e77207d60e",
+    "git_status_porcelain": "?? docs/trial/performance-reviewed-current-2026-11-15/\n",
+    "lrs_binary": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+    "lrs_sha256": "31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96",
+    "lrs_bytes": 4161040,
+    "lrs_format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "lrs_format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "lrs_format_bytes": 11326570,
+    "pdftex_binary": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+    "pdftex_resolved": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+    "pdftex_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+    "pdftex_bytes": 2405736,
+    "pdftex_version": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+    "pdftex_format": "/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+    "pdftex_format_sha256": "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946",
+    "pdftex_format_bytes": 2314253,
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "cargo 1.99.1 (5f94df478 2026-08-27)",
+    "cpu_affinity": 3,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+    "cpus": 8,
+    "kernel": "6.17.0-41-generic",
+    "mem_total_kb": 6882092,
+    "disk_free_bytes": 3095732224,
+    "interaction": "batchmode",
+    "shell_escape": "-no-shell-escape on both engines",
+    "environment": {
+      "SOURCE_DATE_EPOCH": "946684800",
+      "FORCE_SOURCE_DATE": "1",
+      "TZ": "UTC",
+      "LC_ALL": "C",
+      "LANG": "C",
+      "TMPDIR": "/var/tmp"
+    },
+    "cwd_policy": "fresh directory and identical inputs per sample",
+    "cache_policy": "warm filesystem cache; explicit pre-read; no drop",
+    "reps": 7,
+    "warmups": 2,
+    "load_limit": 2.0,
+    "invalid_policy": "fail closed on timeout, nonzero exit, any ! log line, missing/wrong-page PDF, competing process or load1>2; warmups included; no retry or discard",
+    "corpus_snapshot": "/home/philip/.cache/latex-rs-build-tmp/corpus-current-108-readiness-2026-11-13",
+    "corpus_inventory_sha256": "f59ee22b3e5683b9083ff94d54ada253bedbd3d14622fb7db3c61b68c1dd40fc",
+    "fixture_sha256": {
+      "gx-article.tex": "69e4867394603540d3a9fe32ac73e12eeb1ad4783bcacac2193788512a5cdb5b",
+      "gx-assets/cmyk.jpg": "65b31eb8489a13e5a370d6cf6b85e2d1f59b27ca13b9d4543fa18f9175bfa0f7",
+      "gx-assets/gray.jpg": "596e00d0abbe60bb8d76b666a7a0b8f1abf5ff09e4e57440f8587200f24e90ea",
+      "gx-assets/gray8.png": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a",
+      "gx-assets/palette2.png": "c4ab1fc1ae4205b549069be32ac3e3d4414519fc18a9e5d34dfea1fba4f24264",
+      "gx-assets/rgb.jpg": "93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2",
+      "gx-assets/rgb8.png": "846393d1689132c55214f25e5b6ed9a9c98c6c3fcf27d5f597a16d571325a24a",
+      "gx-assets/rgba8.png": "ba4ee65cb8250fe162297fab83187a6f40d42a70abaef3185428ea2c18d56df8",
+      "hello.tex": "ca62d51019d24b7caa9bbc34d6167a86e9a5984e31dd842cecf6057fa80884ec",
+      "long.tex": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1",
+      "macro-csname.tex": "b51820d1222846e43bee5cd0f9bcba889042a8aa56e6fb65e75a1fc325d214e2",
+      "macro-ifx.tex": "189e9a953aa024230808bc514757d5bd804fcde89d34640efd1c8cc9577e7725",
+      "probe.tex": "bb8abb82b1d39b998971e8775e4d81df4d6b9194c549c04f524a8e98b9f349f9",
+      "startup.tex": "211e16750395cd479d813a74e0c869f7f685371ee5f51e61d2cbcb563a871d90"
+    },
+    "source_tree_sha256": "53b4e3ebd63159ace2e3328d432eed52a583e6f29a72d8501a93c213d3e0ab12",
+    "saved_utc": "2026-11-15T07:28:29Z",
+    "finished_utc": "2026-11-15T07:28:29Z",
+    "source_tree_sha256_after": "53b4e3ebd63159ace2e3328d432eed52a583e6f29a72d8501a93c213d3e0ab12",
+    "source_tree_stable": true,
+    "pins_after": {
+      "lrs": "31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96",
+      "lrs_format": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+      "pdftex": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+      "pdftex_format": "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946"
+    },
+    "pins_stable": true
+  },
+  "cases": {
+    "startup": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "7a31164bfca02316b1b2473be74db6a4785a78955892e0540d106ab886b899ba"
+      ],
+      "pdf_vs_pdftex": null,
+      "fixed_hash": null,
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 49154498,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=startup",
+          "-progname=pdflatex",
+          "startup.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 42118426,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=startup",
+          "-progname=pdflatex",
+          "startup.tex"
+        ]
+      }
+    },
+    "macro-csname": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "8bf3aa2f15b51691b4189d78a94aea26004e1ab0e5d6168a894d7d175ccebf2b"
+      ],
+      "pdf_vs_pdftex": null,
+      "fixed_hash": null,
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 453946402,
+        "log_errors": [],
+        "count_marker": "CSNAME-COUNT=1000000 ) ",
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=macro-csname",
+          "-progname=pdflatex",
+          "macro-csname.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 326416415,
+        "log_errors": [],
+        "count_marker": "CSNAME-COUNT=1000000 ) ",
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=macro-csname",
+          "-progname=pdflatex",
+          "macro-csname.tex"
+        ]
+      }
+    },
+    "macro-ifx": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "08277cf209d6cce00a2a6638747e803511188960acb972a00bb248d88b5de443"
+      ],
+      "pdf_vs_pdftex": null,
+      "fixed_hash": null,
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 463373093,
+        "log_errors": [],
+        "count_marker": "IFX-COUNT=1000000 ) ",
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=macro-ifx",
+          "-progname=pdflatex",
+          "macro-ifx.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 320735427,
+        "log_errors": [],
+        "count_marker": "IFX-COUNT=1000000 ) ",
+        "pdf_bytes": null,
+        "pdf_sha256": null,
+        "pages": null,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=macro-ifx",
+          "-progname=pdflatex",
+          "macro-ifx.tex"
+        ]
+      }
+    },
+    "hello": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "f838e40c856c41fde1f4cc924ec56fbabf14bd33f9b13fb652d37f23faf63de0"
+      ],
+      "pdf_vs_pdftex": {
+        "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/hello/lrs/r006/hello.pdf",
+        "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/hello/pdftex/r006/hello.pdf",
+        "ours_pages": 1,
+        "oracle_pages": 1,
+        "ours_bytes": 12834,
+        "oracle_bytes": 12864,
+        "ours_sha256": "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea",
+        "oracle_sha256": "ffaade6ace37be6b3f7bbd2364d111466158b90326d717c773a7992969313cb2",
+        "gate_exit": 0,
+        "gate_stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/hello/pdftex/r006/hello.pdf",
+        "gate_stderr": "",
+        "text_equal": true,
+        "fonts_equal": true,
+        "tounicode_equal": true
+      },
+      "fixed_hash": {
+        "expected": "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea",
+        "observed": "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea",
+        "unchanged": true
+      },
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [
+        "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea"
+      ],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 68529137,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 12834,
+        "pdf_sha256": "cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea",
+        "pages": 1,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=hello",
+          "-progname=pdflatex",
+          "hello.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 59758249,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 12864,
+        "pdf_sha256": "ffaade6ace37be6b3f7bbd2364d111466158b90326d717c773a7992969313cb2",
+        "pages": 1,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=hello",
+          "-progname=pdflatex",
+          "hello.tex"
+        ]
+      }
+    },
+    "long": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "824132e021f8e46ca44a46a66013abca89b3dbd431b2a7b0dc54bb0838a520af"
+      ],
+      "pdf_vs_pdftex": {
+        "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/long/lrs/r006/long.pdf",
+        "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/long/pdftex/r006/long.pdf",
+        "ours_pages": 55,
+        "oracle_pages": 55,
+        "ours_bytes": 154022,
+        "oracle_bytes": 154359,
+        "ours_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "oracle_sha256": "4033742d79f238eefd0cf96f92fac2fbea4076b5019bd80d436435a3b4ccfc04",
+        "gate_exit": 0,
+        "gate_stdout": "pdf-verify: 55 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/long/pdftex/r006/long.pdf",
+        "gate_stderr": "",
+        "text_equal": true,
+        "fonts_equal": true,
+        "tounicode_equal": true
+      },
+      "fixed_hash": {
+        "expected": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "observed": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "unchanged": true
+      },
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [
+        "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6"
+      ],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 175529418,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 154022,
+        "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+        "pages": 55,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=long",
+          "-progname=pdflatex",
+          "long.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 129348003,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 154359,
+        "pdf_sha256": "4033742d79f238eefd0cf96f92fac2fbea4076b5019bd80d436435a3b4ccfc04",
+        "pages": 55,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=long",
+          "-progname=pdflatex",
+          "long.tex"
+        ]
+      }
+    },
+    "gx": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "4aa122333f30a873b001a298fd09f69a612915b7dedb7ba709f9035499b0e7eb"
+      ],
+      "pdf_vs_pdftex": {
+        "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/gx/lrs/r006/gx-article.pdf",
+        "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/gx/pdftex/r006/gx-article.pdf",
+        "ours_pages": 1,
+        "oracle_pages": 1,
+        "ours_bytes": 29680,
+        "oracle_bytes": 29766,
+        "ours_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+        "oracle_sha256": "695bf09cac54529d593b145bd545f76b8fefb31aec0bb115b8ace10e93f9de69",
+        "gate_exit": 0,
+        "gate_stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/gx/pdftex/r006/gx-article.pdf",
+        "gate_stderr": "",
+        "text_equal": true,
+        "fonts_equal": true,
+        "tounicode_equal": true
+      },
+      "fixed_hash": {
+        "expected": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+        "observed": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+        "unchanged": true
+      },
+      "real_candidate": null,
+      "real_reference": null,
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [
+        "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19"
+      ],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 193742136,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 29680,
+        "pdf_sha256": "a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19",
+        "pages": 1,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=gx-article",
+          "-progname=pdflatex",
+          "gx-article.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 150990799,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 29766,
+        "pdf_sha256": "695bf09cac54529d593b145bd545f76b8fefb31aec0bb115b8ace10e93f9de69",
+        "pages": 1,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=gx-article",
+          "-progname=pdflatex",
+          "gx-article.tex"
+        ]
+      }
+    },
+    "arxiv-2611.14493": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "a30a2af620bf571f51ac58be97cbdc0c7c112ab4be33e330792ebf6a7240d9ae"
+      ],
+      "pdf_vs_pdftex": {
+        "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2611.14493/lrs/r006/main.pdf",
+        "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2611.14493/pdftex/r006/main.pdf",
+        "ours_pages": 10,
+        "oracle_pages": 10,
+        "ours_bytes": 585407,
+        "oracle_bytes": 577493,
+        "ours_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "oracle_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+        "gate_exit": 0,
+        "gate_stdout": "pdf-verify: 10 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2611.14493/pdftex/r006/main.pdf",
+        "gate_stderr": "",
+        "text_equal": true,
+        "fonts_equal": true,
+        "tounicode_equal": true
+      },
+      "fixed_hash": null,
+      "real_candidate": {
+        "expected_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "observed_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "expected_bytes": 585407,
+        "observed_bytes": 585407,
+        "equal": true
+      },
+      "real_reference": {
+        "expected_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+        "observed_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+        "expected_bytes": 577493,
+        "observed_bytes": 577493,
+        "equal": true
+      },
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [
+        "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f"
+      ],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 938885141,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 585407,
+        "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+        "pages": 10,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=main",
+          "-progname=pdflatex",
+          "main.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 849585938,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 577493,
+        "pdf_sha256": "8990b4254559772f39412e313105ec545abb895e5dbca86c3c99d191a8958ea6",
+        "pages": 10,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=main",
+          "-progname=pdflatex",
+          "main.tex"
+        ]
+      },
+      "real_lrs_aux_converged": true,
+      "real_pdftex_aux_converged": true
+    },
+    "arxiv-2401.02010": {
+      "pass": true,
+      "all_records": 18,
+      "warmups": 4,
+      "samples": 14,
+      "input_tree_sha256": [
+        "af3ea88a922f685f857c8b3163db47c2f254982e8a53f4c5091c78d203bc5dd0"
+      ],
+      "pdf_vs_pdftex": {
+        "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2401.02010/lrs/r006/main.pdf",
+        "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2401.02010/pdftex/r006/main.pdf",
+        "ours_pages": 27,
+        "oracle_pages": 27,
+        "ours_bytes": 389815,
+        "oracle_bytes": 389941,
+        "ours_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "oracle_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+        "gate_exit": 0,
+        "gate_stdout": "pdf-verify: 27 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bench/current-2026-11-15T0730Z/runs/sample/arxiv-2401.02010/pdftex/r006/main.pdf",
+        "gate_stderr": "",
+        "text_equal": true,
+        "fonts_equal": true,
+        "tounicode_equal": true
+      },
+      "fixed_hash": null,
+      "real_candidate": {
+        "expected_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "observed_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "expected_bytes": 389815,
+        "observed_bytes": 389815,
+        "equal": true
+      },
+      "real_reference": {
+        "expected_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+        "observed_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+        "expected_bytes": 389941,
+        "observed_bytes": 389941,
+        "equal": true
+      },
+      "aux_equal_lrs_pdftex": {
+        ".aux": true,
+        ".bbl": true,
+        ".bcf": true,
+        ".idx": true,
+        ".ind": true,
+        ".lof": true,
+        ".lot": true,
+        ".nav": true,
+        ".out": true,
+        ".snm": true,
+        ".toc": true
+      },
+      "all_accepted_pdf_hashes": [
+        "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"
+      ],
+      "all_accepted_aux_equal": true,
+      "rep": 6,
+      "lrs": {
+        "exit": 0,
+        "wall_ns": 355488063,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 389815,
+        "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+        "pages": 27,
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=main",
+          "-progname=pdflatex",
+          "main.tex"
+        ]
+      },
+      "pdftex": {
+        "exit": 0,
+        "wall_ns": 273222765,
+        "log_errors": [],
+        "count_marker": null,
+        "pdf_bytes": 389941,
+        "pdf_sha256": "7d66687a4a648faada7fea62f18704ed3874ec707ac16574768255c8ff99bf4c",
+        "pages": 27,
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=main",
+          "-progname=pdflatex",
+          "main.tex"
+        ]
+      },
+      "real_lrs_aux_converged": true,
+      "real_pdftex_aux_converged": true
+    }
+  },
+  "gx_two_pass": {
+    "passes": {
+      "lrs": [
+        {
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/lrs",
+          "exit": 0,
+          "wall_ms": 194.214499,
+          "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/lrs/gx-article.log",
+          "log_errors": [],
+          "status_lines": []
+        },
+        {
+          "cmd": [
+            "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/lrs",
+          "exit": 0,
+          "wall_ms": 195.037485,
+          "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/lrs/gx-article.log",
+          "log_errors": [],
+          "status_lines": []
+        }
+      ],
+      "pdftex": [
+        {
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex",
+          "exit": 0,
+          "wall_ms": 152.055524,
+          "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex/gx-article.log",
+          "log_errors": [],
+          "status_lines": []
+        },
+        {
+          "cmd": [
+            "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+            "-interaction=batchmode",
+            "-no-shell-escape",
+            "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+            "-jobname=gx-article",
+            "-progname=pdflatex",
+            "gx-article.tex"
+          ],
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex",
+          "exit": 0,
+          "wall_ms": 151.988049,
+          "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex/gx-article.log",
+          "log_errors": [],
+          "status_lines": []
+        }
+      ]
+    },
+    "aux": {
+      ".aux": true,
+      ".bbl": true,
+      ".bcf": true,
+      ".idx": true,
+      ".ind": true,
+      ".lof": true,
+      ".lot": true,
+      ".nav": true,
+      ".out": true,
+      ".snm": true,
+      ".toc": true
+    },
+    "pdf": {
+      "ours": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/lrs/gx-article.pdf",
+      "oracle": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex/gx-article.pdf",
+      "ours_pages": 1,
+      "oracle_pages": 1,
+      "ours_bytes": 29779,
+      "oracle_bytes": 29860,
+      "ours_sha256": "4fba29d98c1b3f988992d9c12f7b8cd2e67adc47c062a8a35150dce87b0e997a",
+      "oracle_sha256": "83abccba8436a1ccaba36495a091cbf7ff33e65f25b763a99d4ae48db8eb6c36",
+      "gate_exit": 0,
+      "gate_stdout": "pdf-verify: 1 page(s), media, normalized streams and 144 dpi rasters match /home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/gx-two-pass/pdftex/gx-article.pdf",
+      "gate_stderr": "",
+      "text_equal": true,
+      "fonts_equal": true,
+      "tounicode_equal": true
+    },
+    "pass": true
+  },
+  "status_probe": {
+    "cmd": {
+      "lrs": [
+        "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+        "-interaction=batchmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+        "-jobname=status-probe",
+        "-progname=pdflatex",
+        "status-probe.tex"
+      ],
+      "pdftex": [
+        "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+        "-interaction=batchmode",
+        "-no-shell-escape",
+        "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+        "-jobname=status-probe",
+        "-progname=pdflatex",
+        "status-probe.tex"
+      ]
+    },
+    "runs": {
+      "lrs": {
+        "cmd": [
+          "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+          "-jobname=status-probe",
+          "-progname=pdflatex",
+          "status-probe.tex"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/status-probe/lrs",
+        "exit": 0,
+        "wall_ms": 49.316344,
+        "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/status-probe/lrs/status-probe.log",
+        "log_errors": [],
+        "status_lines": [
+          "STATUS-END=macro:->\\spacefactor \\@m {}@end STATUS-MIDDLE=\\middle STATUS-FONTATTR=\\pdffontattr STATUS-NOBUILTIN=\\pdfnobuiltintounicode STATUS-LSFONT=\\letterspacefont STATUS-TAGCODE=\\tagcode STATUS-LS-NAME=cmr10+73ls STATUS-LS-TAG-BASE=1 STATUS-LS-TAG-LS=1 STATUS-ATTR-DONE STATUS-BOX-DONE ) "
+        ]
+      },
+      "pdftex": {
+        "cmd": [
+          "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+          "-interaction=batchmode",
+          "-no-shell-escape",
+          "-fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+          "-jobname=status-probe",
+          "-progname=pdflatex",
+          "status-probe.tex"
+        ],
+        "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/status-probe/pdftex",
+        "exit": 0,
+        "wall_ms": 42.112935,
+        "log": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/verification/current-2026-11-15T0730Z/status-probe/pdftex/status-probe.log",
+        "log_errors": [],
+        "status_lines": [
+          "STATUS-END=macro:->\\spacefactor \\@m {}@end STATUS-MIDDLE=\\middle STATUS-FONTATTR=\\pdffontattr STATUS-NOBUILTIN=\\pdfnobuiltintounicode STATUS-LSFONT=\\letterspacefont STATUS-TAGCODE=\\tagcode STATUS-LS-NAME=cmr10+73ls STATUS-LS-TAG-BASE=1 STATUS-LS-TAG-LS=1 STATUS-ATTR-DONE STATUS-BOX-DONE ) "
+        ]
+      }
+    },
+    "lines_equal": true,
+    "lines": [
+      "STATUS-END=macro:->\\spacefactor \\@m {}@end STATUS-MIDDLE=\\middle STATUS-FONTATTR=\\pdffontattr STATUS-NOBUILTIN=\\pdfnobuiltintounicode STATUS-LSFONT=\\letterspacefont STATUS-TAGCODE=\\tagcode STATUS-LS-NAME=cmr10+73ls STATUS-LS-TAG-BASE=1 STATUS-LS-TAG-LS=1 STATUS-ATTR-DONE STATUS-BOX-DONE ) "
+    ],
+    "marker_count": 11,
+    "both_zero_exit": true,
+    "both_no_errors": true,
+    "pass": true
+  },
+  "hashes_after": {
+    "lrs": {
+      "path": "/home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate",
+      "exists": true,
+      "bytes": 4161040,
+      "observed_sha256": "31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96",
+      "expected_sha256": "31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96",
+      "equal": true
+    },
+    "lrs_format": {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "exists": true,
+      "bytes": 11326570,
+      "observed_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+      "expected_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+      "equal": true
+    },
+    "pdftex": {
+      "path": "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex",
+      "exists": true,
+      "bytes": 2405736,
+      "observed_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+      "expected_sha256": "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b",
+      "equal": true
+    },
+    "pdftex_format": {
+      "path": "/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt",
+      "exists": true,
+      "bytes": 2314253,
+      "observed_sha256": "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946",
+      "expected_sha256": "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946",
+      "equal": true
+    }
+  },
+  "failures": [],
+  "source_status_porcelain": "",
+  "all_pass": true
+}

@@ -1,0 +1,123 @@
+diff --git a/crates/lrs-vm/src/input.rs b/crates/lrs-vm/src/input.rs
+index a894428e..644b8dd5 100644
+--- a/crates/lrs-vm/src/input.rs
++++ b/crates/lrs-vm/src/input.rs
+@@ -11,6 +11,23 @@ use crate::{
+     MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, V_TEMPLATE, Vm,
+ };
+ 
++// TEMPORARY diagnostic counters, evidence-only.
++pub static GN: [std::sync::atomic::AtomicU64; 14] =
++    [const { std::sync::atomic::AtomicU64::new(0) }; 14];
++
++pub fn dump_get_next_counts() {
++    const NAMES: [&str; 14] = [
++        "calls", "token_list_iterations", "tl_char", "tl_cs", "tl_param",
++        "tl_other", "tl_backed_up", "tl_end", "tl_dont_expand",
++        "alignment_template", "file_path_iterations", "restart_iterations",
++        "unused12", "tl_cs_outer",
++    ];
++    for (name, counter) in NAMES.iter().zip(GN.iter()) {
++        eprintln!("GN {} {}",
++                  name, counter.load(std::sync::atomic::Ordering::Relaxed));
++    }
++}
++
+ impl Vm {
+     pub fn end_line_char(&self) -> u8 {
+         self.eqtb.int_par(END_LINE_CHAR_CODE) as u8
+@@ -257,13 +274,16 @@ impl Vm {
+ 
+     // §332-365: get_next.
+     pub fn get_next(&mut self) {
++        GN[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         // A substituted primitive meaning only describes the token that was
+         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
+         self.primitive_payload = None;
+         'restart: loop {
++            GN[11].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+             self.cur_cs = CsId::NONE;
+             let state = self.cur_input().state;
+             if state != LexState::TokenList {
++                GN[10].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                 'switch: loop {
+                     let loc = self.cur_input().loc;
+                     let limit = self.cur_input().limit;
+@@ -463,6 +483,10 @@ impl Vm {
+                     }
+                 }
+             } else {
++                GN[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                if self.cur_input().backed_up_token.is_some() {
++                    GN[6].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                }
+                 // §340: input from a token list.
+                 let (loc, len, token) = {
+                     let lvl = self.cur_input();
+@@ -473,11 +497,14 @@ impl Vm {
+                     self.cur_input_mut().loc += 1;
+                     match t.kind() {
+                         TokenKind::Cs(cs) => {
++                            GN[3].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                             self.cur_cs = cs;
+                             self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
+                             self.cur_chr = self.eqtb.equiv(cs.0 as usize);
+                             if self.cur_cmd >= OUTER_CALL {
++                                GN[13].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                 if self.cur_cmd == DONT_EXPAND {
++                                    GN[8].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                     // §341: get next token suppressing expansion.
+                                     let (l, len, next) = {
+                                         let lvl = self.cur_input();
+@@ -502,6 +529,7 @@ impl Vm {
+                             }
+                         }
+                         TokenKind::Char(cat, byte) => {
++                            GN[2].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                             self.cur_cmd = cat;
+                             self.cur_chr = byte as i32;
+                             match cat {
+@@ -511,6 +539,7 @@ impl Vm {
+                             }
+                         }
+                         TokenKind::Param(n) => {
++                            GN[4].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                             let start = self.cur_input().limit;
+                             let list = self
+                                 .param_stack
+@@ -520,9 +549,12 @@ impl Vm {
+                             self.begin_token_list(list, PARAMETER);
+                             continue 'restart;
+                         }
+-                        _ => {}
++                        _ => {
++                            GN[5].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++                        }
+                     }
+                 } else {
++                    GN[7].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                     self.end_token_list();
+                     continue 'restart;
+                 }
+@@ -533,6 +565,7 @@ impl Vm {
+                 && self.cur_cmd >= TAB_MARK
+                 && self.align_state == 0
+             {
++                GN[9].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                 self.insert_v_template();
+                 if self.done {
+                     return;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..362a427d 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,9 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    if std::env::var_os("LRS_GET_NEXT_COUNTERS").is_some() {
++        lrs_vm::input::dump_get_next_counts();
++    }
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and

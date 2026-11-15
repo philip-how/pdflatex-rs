@@ -1,0 +1,177 @@
+diff --git a/crates/lrs-vm/src/dump.rs b/crates/lrs-vm/src/dump.rs
+index 90c96e3f..69ef26ec 100644
+--- a/crates/lrs-vm/src/dump.rs
++++ b/crates/lrs-vm/src/dump.rs
+@@ -227,12 +227,15 @@ impl Vm {
+     /// leaves the previous State and ledger untouched.  Ordinary VMs never
+     /// compute the optional checkpoint format identity.
+     pub fn load_format(&mut self, name: &str) -> Result<(), String> {
++        let phase_t0 = std::time::Instant::now();
+         let path = find_format_file(name)
+             .ok_or_else(|| format!("I can't find the format file `{name}{FORMAT_EXTENSION}'!"))?;
++        let phase_find = phase_t0.elapsed();
+         let data = self
+             .host
+             .read_binary(&path)
+             .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
++        let phase_read = phase_t0.elapsed();
+         if data.len() < 12 || &data[..8] != MAGIC {
+             return Err(format!("{} is not an lrs-vm format", path.display()));
+         }
+@@ -243,9 +246,11 @@ impl Vm {
+                 path.display()
+             ));
+         }
++        let phase_header = phase_t0.elapsed();
+         let mut cursor = std::io::Cursor::new(&data[12..]);
+         let format: FormatState = bincode::deserialize_from(&mut cursor)
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        let phase_decode = phase_t0.elapsed();
+         // Provenance is optional for ordinary format loading. A valid OS
+         // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
+         // Only the private String-based checkpoint profile requires a
+@@ -269,6 +274,7 @@ impl Vm {
+         } else {
+             None
+         };
++        let phase_identity = phase_t0.elapsed();
+         let printable = {
+             let footer = &data[12 + cursor.position() as usize..];
+             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
+@@ -283,13 +289,17 @@ impl Vm {
+             }
+             table
+         };
++        let phase_footer = phase_t0.elapsed();
+         let mut state = format
+             .restore()
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        let phase_restore = phase_t0.elapsed();
+         validate_font_param_tables(&state)
+             .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
++        let phase_validate = phase_t0.elapsed();
+         let max_print_line = self.host.max_print_line.unwrap_or(79);
+         scrub_loaded_state(&mut state, max_print_line);
++        let phase_scrub = phase_t0.elapsed();
+         let interaction = state.interaction;
+         let etex = state.etex;
+         // A format dumps meanings, not Rust fn pointers; rebuild handlers
+@@ -297,6 +307,7 @@ impl Vm {
+         // restored State so a failed load leaves the previous State and
+         // receipt ledger untouched.
+         let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
++        let phase_scratch = phase_t0.elapsed();
+         self.state = state;
+         // A schema-33 format always carries the frozen printable pool table;
+         // its bytes are the format's, independent of runtime TCX or prior
+@@ -390,6 +401,25 @@ impl Vm {
+         self.handlers = scratch.handlers;
+         self.loaded_format = format_identity;
+         self.loaded_format_loaded = true;
++        let phase_end = phase_t0.elapsed();
++        eprintln!(
++            "PHASE load_format find_ms={:.3} read_ms={:.3} header_ms={:.3} \
++             decode_ms={:.3} identity_ms={:.3} footer_ms={:.3} \
++             restore_ms={:.3} validate_ms={:.3} scrub_ms={:.3} \
++             scratch_ms={:.3} tail_ms={:.3} total_ms={:.3}",
++            phase_find.as_secs_f64() * 1e3,
++            (phase_read - phase_find).as_secs_f64() * 1e3,
++            (phase_header - phase_read).as_secs_f64() * 1e3,
++            (phase_decode - phase_header).as_secs_f64() * 1e3,
++            (phase_identity - phase_decode).as_secs_f64() * 1e3,
++            (phase_footer - phase_identity).as_secs_f64() * 1e3,
++            (phase_restore - phase_footer).as_secs_f64() * 1e3,
++            (phase_validate - phase_restore).as_secs_f64() * 1e3,
++            (phase_scrub - phase_validate).as_secs_f64() * 1e3,
++            (phase_scratch - phase_scrub).as_secs_f64() * 1e3,
++            (phase_end - phase_scratch).as_secs_f64() * 1e3,
++            phase_end.as_secs_f64() * 1e3
++        );
+         Ok(())
+     }
+ }
+diff --git a/crates/lrs-vm/src/host.rs b/crates/lrs-vm/src/host.rs
+index aa00a92c..0d863588 100644
+--- a/crates/lrs-vm/src/host.rs
++++ b/crates/lrs-vm/src/host.rs
+@@ -124,6 +124,11 @@ pub struct Host {
+ 
+ impl Host {
+     pub fn new() -> Result<Host, StartupError> {
++        static PHASE_CALL: std::sync::atomic::AtomicUsize =
++            std::sync::atomic::AtomicUsize::new(0);
++        let phase_call =
++            PHASE_CALL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        let phase_t0 = std::time::Instant::now();
+         let (start_secs, start_micros) = Self::now_parts();
+         let source_date_epoch = Self::read_source_date_epoch()?;
+         let mut host = Host {
+@@ -163,10 +168,12 @@ impl Host {
+         host.day = tm.tm_mday;
+         host.time = tm.tm_hour * 60 + tm.tm_min;
+ 
++        let phase_pre_kpse = phase_t0.elapsed();
+         let mut max_print_line = kpse()
+             .and_then(|k| k.var_value("max_print_line"))
+             .and_then(|s| s.trim().parse::<usize>().ok())
+             .filter(|&n| n > 0);
++        let phase_kpse = phase_t0.elapsed();
+         if let Ok(s) = std::env::var("LRS_MAX_PRINT_LINE") {
+             if let Ok(n) = s.trim().parse::<usize>() {
+                 if n > 0 {
+@@ -175,6 +182,14 @@ impl Host {
+             }
+         }
+         host.max_print_line = max_print_line;
++        eprintln!(
++            "PHASE host_new call={phase_call} pre_kpse_ms={:.3} kpse_ms={:.3} \
++             post_ms={:.3} total_ms={:.3}",
++            phase_pre_kpse.as_secs_f64() * 1e3,
++            (phase_kpse - phase_pre_kpse).as_secs_f64() * 1e3,
++            (phase_t0.elapsed() - phase_kpse).as_secs_f64() * 1e3,
++            phase_t0.elapsed().as_secs_f64() * 1e3
++        );
+         Ok(host)
+     }
+ 
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..c158b9a1 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -1015,9 +1015,16 @@ impl Vm {
+         etex: bool,
+         loaded_checkpoint_tracking: LoadedCheckpointTracking,
+     ) -> Result<Vm, crate::host::StartupError> {
++        static PHASE_CALL: std::sync::atomic::AtomicUsize =
++            std::sync::atomic::AtomicUsize::new(0);
++        let phase_call =
++            PHASE_CALL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        let phase_t0 = std::time::Instant::now();
+         let host = Host::new()?;
++        let phase_host = phase_t0.elapsed();
+         let mut state = State::new(interaction, etex);
+         state.pdf = crate::pdfstate::PdfState::new(&host);
++        let phase_state = phase_t0.elapsed();
+         let mut vm = Vm {
+             state,
+             handlers: crate::registry::Handlers::new(),
+@@ -1080,8 +1087,19 @@ impl Vm {
+         vm.eqtb.set_int_par(MONTH_CODE, month);
+         vm.eqtb.set_int_par(DAY_CODE, day);
+         vm.eqtb.set_int_par(TIME_CODE, time);
++        let phase_construct = phase_t0.elapsed();
+         vm.init_primitives();
++        let phase_primitives = phase_t0.elapsed();
+         vm.history = FATAL_ERROR_STOP;
++        eprintln!(
++            "PHASE vm_new call={phase_call} host_ms={:.3} state_ms={:.3} \
++             construct_ms={:.3} primitives_ms={:.3} total_ms={:.3}",
++            phase_host.as_secs_f64() * 1e3,
++            (phase_state - phase_host).as_secs_f64() * 1e3,
++            (phase_construct - phase_state).as_secs_f64() * 1e3,
++            (phase_primitives - phase_construct).as_secs_f64() * 1e3,
++            phase_t0.elapsed().as_secs_f64() * 1e3
++        );
+         Ok(vm)
+     }
+ 

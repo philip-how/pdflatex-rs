@@ -1,0 +1,21 @@
+% Feature-status probe.  Run under both genuine pdflatex formats; the
+% harness compares every STATUS-* log line and requires exit 0 / no TeX
+% errors.  Log-only on purpose: runtime PDF parity is covered by the fixed
+% workloads, while this checks that existing primitives/meanings were not
+% dropped from the current engine.
+\message{STATUS-END=\meaning\@@end}
+\message{STATUS-MIDDLE=\meaning\middle}
+\message{STATUS-FONTATTR=\meaning\pdffontattr}
+\message{STATUS-NOBUILTIN=\meaning\pdfnobuiltintounicode}
+\message{STATUS-LSFONT=\meaning\letterspacefont}
+\message{STATUS-TAGCODE=\meaning\tagcode}
+\font\base=cmr10
+\letterspacefont\ls\base 73
+\message{STATUS-LS-NAME=\fontname\ls}
+\message{STATUS-LS-TAG-BASE=\the\tagcode\base`f}
+\message{STATUS-LS-TAG-LS=\the\tagcode\ls`f}
+\pdffontattr\base{/StatusProbe (yes)}
+\pdfnobuiltintounicode\base
+\message{STATUS-ATTR-DONE}
+\setbox0=\hbox{\ls ff fi A}\message{STATUS-BOX-DONE}
+\csname @@end\endcsname

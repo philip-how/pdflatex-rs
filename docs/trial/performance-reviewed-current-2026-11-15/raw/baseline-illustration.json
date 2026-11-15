@@ -1,0 +1,275 @@
+{
+  "baseline": "/home/philip/.cache/latex-rs-build-tmp/perf-baseline-2026-11-14-target/release/lrs-vm",
+  "baseline_sha256": "8a47496b5b0885914018938ebdfba87caa69e505e5157e49318a1074401dff0c",
+  "current": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrs-vm-reviewed-current",
+  "current_sha256": "31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96",
+  "reps": 3,
+  "cases": {
+    "long": {
+      "config": {
+        "timeout": 180,
+        "pages": 55
+      },
+      "warmups": [
+        {
+          "engine": "baseline",
+          "wall_ns": 227821789,
+          "cpu_s": 0.216005,
+          "maxrss_kb": 46992,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/warmup/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 174473494,
+          "cpu_s": 0.17345,
+          "maxrss_kb": 47104,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/warmup/current"
+        }
+      ],
+      "samples": [
+        {
+          "engine": "baseline",
+          "wall_ns": 214665680,
+          "cpu_s": 0.213715,
+          "maxrss_kb": 46856,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r0/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 173274970,
+          "cpu_s": 0.17216599999999999,
+          "maxrss_kb": 47080,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r0/current"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 173419677,
+          "cpu_s": 0.172315,
+          "maxrss_kb": 47204,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r1/current"
+        },
+        {
+          "engine": "baseline",
+          "wall_ns": 218315054,
+          "cpu_s": 0.217233,
+          "maxrss_kb": 47084,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r1/baseline"
+        },
+        {
+          "engine": "baseline",
+          "wall_ns": 216177240,
+          "cpu_s": 0.215229,
+          "maxrss_kb": 46856,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r2/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 173127478,
+          "cpu_s": 0.172173,
+          "maxrss_kb": 47104,
+          "exit": 0,
+          "pages": 55,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/long/r2/current"
+        }
+      ],
+      "pairs": [
+        {
+          "rep": 0,
+          "baseline_ms": 214.66568,
+          "current_ms": 173.27497,
+          "current_over_baseline": 0.8071852473110745,
+          "baseline_cpu_ms": 213.71499999999997,
+          "current_cpu_ms": 172.166
+        },
+        {
+          "rep": 1,
+          "baseline_ms": 218.315054,
+          "current_ms": 173.419677,
+          "current_over_baseline": 0.7943551020535671,
+          "baseline_cpu_ms": 217.233,
+          "current_cpu_ms": 172.315
+        },
+        {
+          "rep": 2,
+          "baseline_ms": 216.17724,
+          "current_ms": 173.127478,
+          "current_over_baseline": 0.8008589525890885,
+          "baseline_cpu_ms": 215.229,
+          "current_cpu_ms": 172.173
+        }
+      ],
+      "median_ratio": 0.8008589525890885
+    },
+    "arxiv-2611.14493": {
+      "config": {
+        "timeout": 180,
+        "pages": 10
+      },
+      "warmups": [
+        {
+          "engine": "baseline",
+          "wall_ns": 1039794248,
+          "cpu_s": 1.038683,
+          "maxrss_kb": 64556,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/warmup/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 932912359,
+          "cpu_s": 0.931785,
+          "maxrss_kb": 64636,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/warmup/current"
+        }
+      ],
+      "samples": [
+        {
+          "engine": "baseline",
+          "wall_ns": 1054471744,
+          "cpu_s": 1.053157,
+          "maxrss_kb": 64552,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r0/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 929401246,
+          "cpu_s": 0.9283039999999999,
+          "maxrss_kb": 64632,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r0/current"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 938192865,
+          "cpu_s": 0.929001,
+          "maxrss_kb": 64404,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r1/current"
+        },
+        {
+          "engine": "baseline",
+          "wall_ns": 1038891108,
+          "cpu_s": 1.0375969999999999,
+          "maxrss_kb": 64396,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r1/baseline"
+        },
+        {
+          "engine": "baseline",
+          "wall_ns": 1106670837,
+          "cpu_s": 1.105307,
+          "maxrss_kb": 64476,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r2/baseline"
+        },
+        {
+          "engine": "current",
+          "wall_ns": 931077622,
+          "cpu_s": 0.929982,
+          "maxrss_kb": 64636,
+          "exit": 0,
+          "pages": 10,
+          "log_errors": [],
+          "invalid_reason": null,
+          "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+          "cwd": "/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/baseline-illustration/arxiv-2611.14493/r2/current"
+        }
+      ],
+      "pairs": [
+        {
+          "rep": 0,
+          "baseline_ms": 1054.471744,
+          "current_ms": 929.401246,
+          "current_over_baseline": 0.8813903751222755,
+          "baseline_cpu_ms": 1053.157,
+          "current_cpu_ms": 928.3039999999999
+        },
+        {
+          "rep": 1,
+          "baseline_ms": 1038.891108,
+          "current_ms": 938.192865,
+          "current_over_baseline": 0.903071416990124,
+          "baseline_cpu_ms": 1037.597,
+          "current_cpu_ms": 929.001
+        },
+        {
+          "rep": 2,
+          "baseline_ms": 1106.670837,
+          "current_ms": 931.077622,
+          "current_over_baseline": 0.8413320301490876,
+          "baseline_cpu_ms": 1105.307,
+          "current_cpu_ms": 929.982
+        }
+      ],
+      "median_ratio": 0.8813903751222755
+    }
+  }
+}

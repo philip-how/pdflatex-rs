@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/docs/trial/performance-reviewed-current-2026-11-15/helpers/bench_reviewed_current.py", line 609, in <module>
+    raise SystemExit(main())
+  File "/home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/docs/trial/performance-reviewed-current-2026-11-15/helpers/bench_reviewed_current.py", line 443, in main
+    read_into_cache(inputs)
+  File "/home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/docs/trial/performance-reviewed-current-2026-11-15/helpers/bench_reviewed_current.py", line 131, in read_into_cache
+    with p.open("rb") as f:
+  File "/usr/lib/python3.13/pathlib/_local.py", line 539, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+FileNotFoundError: [Errno 2] No such file or directory: '/home/philip/.t3/worktrees/latex-rs/t3-7d511816-33c803c38a62051e/docs/docs/trial/benchmark-2026-11-11/fixtures/startup.tex'

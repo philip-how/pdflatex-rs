@@ -1,0 +1,64 @@
+startup rep 1/7: lrs 48.634 ms vs pdftex 42.136 ms
+startup rep 2/7: lrs 48.714 ms vs pdftex 41.886 ms
+startup rep 3/7: lrs 48.640 ms vs pdftex 41.866 ms
+startup rep 4/7: lrs 48.717 ms vs pdftex 41.752 ms
+startup rep 5/7: lrs 48.794 ms vs pdftex 41.718 ms
+startup rep 6/7: lrs 48.821 ms vs pdftex 41.770 ms
+startup rep 7/7: lrs 48.849 ms vs pdftex 41.821 ms
+DONE startup: lrs 48.849±0.209 ms (7), pdftex 41.821±0.184 ms (7), ratio 1.168 (paired median 1.171), RSS 47152/37012 kB
+macro-csname rep 1/7: lrs 446.073 ms vs pdftex 326.015 ms
+macro-csname rep 2/7: lrs 447.774 ms vs pdftex 329.621 ms
+macro-csname rep 3/7: lrs 446.113 ms vs pdftex 327.484 ms
+macro-csname rep 4/7: lrs 446.160 ms vs pdftex 328.566 ms
+macro-csname rep 5/7: lrs 446.206 ms vs pdftex 327.484 ms
+macro-csname rep 6/7: lrs 446.853 ms vs pdftex 326.749 ms
+macro-csname rep 7/7: lrs 447.500 ms vs pdftex 326.416 ms
+DONE macro-csname: lrs 447.500±1.387 ms (7), pdftex 326.416±1.067 ms (7), ratio 1.371 (paired median 1.368), RSS 47160/37172 kB
+macro-ifx rep 1/7: lrs 459.621 ms vs pdftex 330.684 ms
+macro-ifx rep 2/7: lrs 459.258 ms vs pdftex 324.561 ms
+macro-ifx rep 3/7: lrs 459.621 ms vs pdftex 323.974 ms
+macro-ifx rep 4/7: lrs 462.001 ms vs pdftex 324.802 ms
+macro-ifx rep 5/7: lrs 459.891 ms vs pdftex 323.974 ms
+macro-ifx rep 6/7: lrs 462.135 ms vs pdftex 322.099 ms
+macro-ifx rep 7/7: lrs 463.373 ms vs pdftex 320.735 ms
+DONE macro-ifx: lrs 463.373±3.482 ms (7), pdftex 320.735±2.298 ms (7), ratio 1.445 (paired median 1.441), RSS 47184/37316 kB
+hello rep 1/7: lrs 69.173 ms vs pdftex 59.733 ms
+hello rep 2/7: lrs 69.002 ms vs pdftex 60.596 ms
+hello rep 3/7: lrs 68.830 ms vs pdftex 59.939 ms
+hello rep 4/7: lrs 68.913 ms vs pdftex 59.865 ms
+hello rep 5/7: lrs 68.996 ms vs pdftex 59.939 ms
+hello rep 6/7: lrs 69.084 ms vs pdftex 59.865 ms
+hello rep 7/7: lrs 68.996 ms vs pdftex 59.790 ms
+DONE hello: lrs 68.996±0.359 ms (7), pdftex 59.790±0.076 ms (7), ratio 1.154 (paired median 1.147), RSS 47156/39308 kB
+long rep 1/7: lrs 173.246 ms vs pdftex 128.178 ms
+long rep 2/7: lrs 173.069 ms vs pdftex 128.216 ms
+long rep 3/7: lrs 173.246 ms vs pdftex 128.255 ms
+long rep 4/7: lrs 173.069 ms vs pdftex 128.288 ms
+long rep 5/7: lrs 173.246 ms vs pdftex 128.286 ms
+long rep 6/7: lrs 173.262 ms vs pdftex 128.303 ms
+long rep 7/7: lrs 173.279 ms vs pdftex 128.320 ms
+DONE long: lrs 173.279±0.452 ms (7), pdftex 128.320±0.142 ms (7), ratio 1.350 (paired median 1.351), RSS 47176/39464 kB
+gx rep 1/7: lrs 193.284 ms vs pdftex 151.795 ms
+gx rep 2/7: lrs 193.993 ms vs pdftex 152.036 ms
+gx rep 3/7: lrs 194.644 ms vs pdftex 151.921 ms
+gx rep 4/7: lrs 193.964 ms vs pdftex 151.858 ms
+gx rep 5/7: lrs 194.263 ms vs pdftex 151.921 ms
+gx rep 6/7: lrs 194.412 ms vs pdftex 151.887 ms
+gx rep 7/7: lrs 194.263 ms vs pdftex 151.852 ms
+DONE gx: lrs 194.263±0.439 ms (7), pdftex 151.852±0.247 ms (7), ratio 1.279 (paired median 1.279), RSS 47180/39676 kB
+arxiv-2611.14493 rep 1/7: lrs 927.278 ms vs pdftex 847.816 ms
+arxiv-2611.14493 rep 2/7: lrs 928.036 ms vs pdftex 848.588 ms
+arxiv-2611.14493 rep 3/7: lrs 928.794 ms vs pdftex 849.359 ms
+arxiv-2611.14493 rep 4/7: lrs 933.477 ms vs pdftex 849.607 ms
+arxiv-2611.14493 rep 5/7: lrs 928.794 ms vs pdftex 849.359 ms
+arxiv-2611.14493 rep 6/7: lrs 929.121 ms vs pdftex 848.843 ms
+arxiv-2611.14493 rep 7/7: lrs 929.447 ms vs pdftex 849.359 ms
+DONE arxiv-2611.14493: lrs 929.447±2.170 ms (7), pdftex 849.359±1.033 ms (7), ratio 1.094 (paired median 1.096), RSS 64476/41844 kB
+arxiv-2401.02010 rep 1/7: lrs 356.141 ms vs pdftex 273.498 ms
+arxiv-2401.02010 rep 2/7: lrs 356.348 ms vs pdftex 273.944 ms
+arxiv-2401.02010 rep 3/7: lrs 356.141 ms vs pdftex 273.708 ms
+arxiv-2401.02010 rep 4/7: lrs 356.348 ms vs pdftex 274.049 ms
+arxiv-2401.02010 rep 5/7: lrs 356.141 ms vs pdftex 273.708 ms
+arxiv-2401.02010 rep 6/7: lrs 356.348 ms vs pdftex 274.049 ms
+arxiv-2401.02010 rep 7/7: lrs 356.141 ms vs pdftex 273.708 ms
+DONE arxiv-2401.02010: lrs 356.141±0.653 ms (7), pdftex 273.708±0.682 ms (7), ratio 1.301 (paired median 1.301), RSS 47148/42000 kB

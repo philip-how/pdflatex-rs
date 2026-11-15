@@ -1,0 +1,127 @@
+%%% -*-BibTeX-*-
+%%% Do NOT edit. File created by BibTeX with style
+%%% ACM-Reference-Format-Journals [18-Jan-2012].
+
+\begin{thebibliography}{11}
+
+%%% ====================================================================
+%%% NOTE TO THE USER: you can override these defaults by providing
+%%% customized versions of any of these macros before the \bibliography
+%%% command.  Each of them MUST provide its own final punctuation,
+%%% except for \shownote{} and \showURL{}.  The latter two
+%%% do not use final punctuation, in order to avoid confusing it with
+%%% the Web address.
+%%%
+%%% To suppress output of a particular field, define its macro to expand
+%%% to an empty string, or better, \unskip, like this:
+%%%
+%%% \newcommand{\showURL}[1]{\unskip}   % LaTeX syntax
+%%%
+%%% \def \showURL #1{\unskip}           % plain TeX syntax
+%%%
+%%% ====================================================================
+
+\ifx \showCODEN    \undefined \def \showCODEN     #1{\unskip}     \fi
+\ifx \showISBNx    \undefined \def \showISBNx     #1{\unskip}     \fi
+\ifx \showISBNxiii \undefined \def \showISBNxiii  #1{\unskip}     \fi
+\ifx \showISSN     \undefined \def \showISSN      #1{\unskip}     \fi
+\ifx \showLCCN     \undefined \def \showLCCN      #1{\unskip}     \fi
+\ifx \shownote     \undefined \def \shownote      #1{#1}          \fi
+\ifx \showarticletitle \undefined \def \showarticletitle #1{#1}   \fi
+\ifx \showURL      \undefined \def \showURL       {\relax}        \fi
+% The following commands are used for tagged output and should be
+% invisible to TeX
+\providecommand\bibfield[2]{#2}
+\providecommand\bibinfo[2]{#2}
+\providecommand\natexlab[1]{#1}
+\providecommand\showeprint[2][]{arXiv:#2}
+
+\bibitem[Agrawal et~al\mbox{.}(2024)]%
+        {agrawal2024}
+\bibfield{author}{\bibinfo{person}{Divyansh Agrawal} {et~al\mbox{.}}} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{Prompt leakage effect and defense strategies for multi-turn {LLM} interactions}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2404.16251}}  \bibinfo{volume}{abs/2404.16251} (\bibinfo{year}{2024}), \bibinfo{pages}{1--15}.
+\newblock
+
+
+\bibitem[Atil et~al\mbox{.}(2024)]%
+        {atil2024}
+\bibfield{author}{\bibinfo{person}{Berk Atil} {et~al\mbox{.}}} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{{LLM} stability: A detailed analysis with some surprises}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2408.04667}}  \bibinfo{volume}{abs/2408.04667} (\bibinfo{year}{2024}), \bibinfo{pages}{1--12}.
+\newblock
+
+
+\bibitem[Bland and Altman(1996)]%
+        {bland1996}
+\bibfield{author}{\bibinfo{person}{J.~Martin Bland} {and} \bibinfo{person}{Douglas~G. Altman}.} \bibinfo{year}{1996}\natexlab{}.
+\newblock \showarticletitle{Statistics notes: Measurement error}.
+\newblock \bibinfo{journal}{\emph{BMJ}} \bibinfo{volume}{313}, \bibinfo{number}{7059} (\bibinfo{year}{1996}), \bibinfo{pages}{744}.
+\newblock
+
+
+\bibitem[Fourney et~al\mbox{.}(2024)]%
+        {fourney2024}
+\bibfield{author}{\bibinfo{person}{Adam Fourney} {et~al\mbox{.}}} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{Magentic-One: A generalist multi-agent system for solving complex tasks}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2411.04468}}  \bibinfo{volume}{abs/2411.04468} (\bibinfo{year}{2024}), \bibinfo{pages}{1--15}.
+\newblock
+
+
+\bibitem[Li et~al\mbox{.}(2024)]%
+        {li2024}
+\bibfield{author}{\bibinfo{person}{Haitao Li} {et~al\mbox{.}}} \bibinfo{year}{2024}\natexlab{}.
+\newblock \showarticletitle{{LLMs}-as-judges: A comprehensive survey on {LLM}-based evaluation methods}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2412.05579}}  \bibinfo{volume}{abs/2412.05579} (\bibinfo{year}{2024}), \bibinfo{pages}{1--25}.
+\newblock
+
+
+\bibitem[Livingston and Lewis(1995)]%
+        {livingston1995}
+\bibfield{author}{\bibinfo{person}{Samuel~A. Livingston} {and} \bibinfo{person}{Charles Lewis}.} \bibinfo{year}{1995}\natexlab{}.
+\newblock \showarticletitle{Estimating the consistency and accuracy of classifications based on test scores}.
+\newblock \bibinfo{journal}{\emph{Journal of Educational Measurement}} \bibinfo{volume}{32}, \bibinfo{number}{2} (\bibinfo{year}{1995}), \bibinfo{pages}{179--197}.
+\newblock
+
+
+\bibitem[Mohammadi et~al\mbox{.}(2025)]%
+        {mohammadi2025}
+\bibfield{author}{\bibinfo{person}{Mahmoud Mohammadi} {et~al\mbox{.}}} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{Evaluation and benchmarking of {LLM} agents: A survey}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2507.21504}}  \bibinfo{volume}{abs/2507.21504} (\bibinfo{year}{2025}), \bibinfo{pages}{1--30}.
+\newblock
+
+
+\bibitem[Mustahsan et~al\mbox{.}(2025)]%
+        {mustahsan2025}
+\bibfield{author}{\bibinfo{person}{Zairah Mustahsan} {et~al\mbox{.}}} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{Stochasticity in agentic evaluations: Quantifying inconsistency with intraclass correlation}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2512.06710}}  \bibinfo{volume}{abs/2512.06710} (\bibinfo{year}{2025}), \bibinfo{pages}{1--10}.
+\newblock
+
+
+\bibitem[Park et~al\mbox{.}(2025)]%
+        {park2025}
+\bibfield{author}{\bibinfo{person}{Junhyung Park} {et~al\mbox{.}}} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{Fact-consistency evaluation of text-to-{SQL} generation for business intelligence using {Exaone} 3.5}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2505.00060}}  \bibinfo{volume}{abs/2505.00060} (\bibinfo{year}{2025}), \bibinfo{pages}{1--10}.
+\newblock
+
+
+\bibitem[Yu(2025)]%
+        {yu2025}
+\bibfield{author}{\bibinfo{person}{Fangyi Yu}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \showarticletitle{When {AIs} judge {AIs}: The rise of agent-as-a-judge evaluation for {LLMs}}.
+\newblock \bibinfo{journal}{\emph{arXiv preprint arXiv:2508.02994}}  \bibinfo{volume}{abs/2508.02994} (\bibinfo{year}{2025}), \bibinfo{pages}{1--12}.
+\newblock
+
+
+\bibitem[Zheng et~al\mbox{.}(2023)]%
+        {zheng2023}
+\bibfield{author}{\bibinfo{person}{Lianmin Zheng} {et~al\mbox{.}}} \bibinfo{year}{2023}\natexlab{}.
+\newblock \showarticletitle{Judging {LLM}-as-a-judge with {MT-Bench} and {Chatbot Arena}}.
+\newblock \bibinfo{journal}{\emph{Advances in Neural Information Processing Systems}}  \bibinfo{volume}{36} (\bibinfo{year}{2023}), \bibinfo{pages}{46595--46623}.
+\newblock
+
+
+\end{thebibliography}

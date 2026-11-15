@@ -1,0 +1,68 @@
+diff --git a/crates/lrs-vm/src/ids.rs b/crates/lrs-vm/src/ids.rs
+index 76ae70fa..2885fd94 100644
+--- a/crates/lrs-vm/src/ids.rs
++++ b/crates/lrs-vm/src/ids.rs
+@@ -167,8 +167,39 @@ impl Default for TokenList {
+     }
+ }
+ 
++// TEMPORARY diagnostic counters, evidence-only.
++pub static TL_COUNTS: [std::sync::atomic::AtomicU64; 6] =
++    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
++
++pub fn dump_token_list_counts() {
++    const NAMES: [&str; 6] = [
++        "new_calls", "new_tokens", "new_bytes", "from_slice_calls",
++        "from_slice_tokens", "new_max_len",
++    ];
++    for (name, counter) in NAMES.iter().zip(TL_COUNTS.iter()) {
++        eprintln!("TL {} {}",
++                  name, counter.load(std::sync::atomic::Ordering::Relaxed));
++    }
++}
++
+ impl TokenList {
+     pub fn new(tokens: Vec<Token>) -> TokenList {
++        TL_COUNTS[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        TL_COUNTS[1].fetch_add(tokens.len() as u64,
++                               std::sync::atomic::Ordering::Relaxed);
++        TL_COUNTS[2].fetch_add((tokens.len() * std::mem::size_of::<Token>()) as u64,
++                               std::sync::atomic::Ordering::Relaxed);
++        let len = tokens.len() as u64;
++        let mut old = TL_COUNTS[5].load(std::sync::atomic::Ordering::Relaxed);
++        while len > old {
++            match TL_COUNTS[5].compare_exchange_weak(
++                old, len,
++                std::sync::atomic::Ordering::Relaxed,
++                std::sync::atomic::Ordering::Relaxed) {
++                Ok(_) => break,
++                Err(observed) => old = observed,
++            }
++        }
+         TokenList(Rc::from(tokens))
+     }
+ 
+@@ -176,6 +207,9 @@ impl TokenList {
+     /// Callers that already own the tokens in reusable scratch storage use
+     /// this instead of cloning into an intermediate `Vec` first.
+     pub(crate) fn from_slice(tokens: &[Token]) -> TokenList {
++        TL_COUNTS[3].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
++        TL_COUNTS[4].fetch_add(tokens.len() as u64,
++                               std::sync::atomic::Ordering::Relaxed);
+         TokenList(Rc::from(tokens))
+     }
+ 
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..09fe1643 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,9 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    if std::env::var_os("LRS_TOKEN_LIST_COUNTERS").is_some() {
++        lrs_vm::ids::dump_token_list_counts();
++    }
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
