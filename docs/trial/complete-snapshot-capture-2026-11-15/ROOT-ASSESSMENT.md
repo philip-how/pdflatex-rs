@@ -1,0 +1,12 @@
+# Root assessment of complete-copy research
+
+Research head `4b8430ca`, docs-only, merged for retention. Protected source matches reviewed session code; all 16 original manifest entries verified in a fresh git archive. Reviewed production accounting stays 628/0/66/schema33. This is not independent approval of the experimental copy module.
+
+The typed owner map and raw within-attempt branch equality are useful evidence for retaining direct copy as a one-checkpoint baseline. Empty image/import/VF/expansion stores and fixed-clock/global-state restrictions remain coverage limits. Fingerprint/one register mutation is not a complete alias-isolation proof; exercise actual mutable CharInfoStore and nonempty backend state next. Multiple-page memory extrapolation is illustrative: retained page state can grow, so 430MiB is not a measured document-snapshot footprint or guaranteed ceiling.
+
+Two evidence issues must stay visible:
+
+1. In `deepsnap_tests.rs`, `prepare(case)` is outside the boundary loop, but the commit trial is inside it. The first boundary publishes pass-2 aux/out; the next boundary then reads advanced durable inputs. Hyperref rows therefore use different pass baselines. Within each row original/A/B equality remains valid, but cross-boundary PDF/annotation differences do not measure a snapshot effect. Commit trials must use separate cloned baseline directories or reset exact original baseline bytes/metadata between boundaries/repetitions. Neither source nor prior raw records will be silently rewritten.
+2. `evidence/pdf-hashes.tsv` lists the same hyperref SHA-256 for PDFs of 50,513 and 49,975 bytes. This cannot be a trustworthy byte-level identity record. Do not cite those hash rows as verified evidence. Future records must compute path/length/hash together from actual retained bytes and compare automatically; no manually assembled headline hash table. The raw equality assertions and 02010 retained-hash observation are distinct evidence, not a repair of this inconsistent row.
+
+Next experiment: lock pass inputs, prove uninstrumented ordinary/session baseline equivalence, exercise nonempty image/import runtime, and perform an actual unread-suffix edit after capture. Compare full edited continuation with clean edited execution from identical pass inputs; retain prefix/refusal and branch-isolation controls. Research only until independent review of a coherent production mechanism. Sharing/COW implementation follows measured owner costs/memory, not premature page-per-snapshot adoption. No Arena reserve spent.
