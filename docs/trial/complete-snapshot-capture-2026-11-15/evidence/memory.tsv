@@ -17,7 +17,6 @@ plain-article	end-preamble	0	extra-snapshot	6	5.153	107028	107028
 plain-article	end-preamble	0	extra-snapshot	7	5.131	117856	117856
 plain-article	end-preamble	0	extra-snapshot	8	5.314	128676	128676
 plain-article	end-preamble	0	retained-total	8	0	128680	128680
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	end-preamble	1	capture-boundary	1	3.564	50284	53204
 plain-article	end-preamble	1	capture-boundary-after	1	0	53204	53204
 plain-article	end-preamble	1	capture-after-run	1	0	57016	57016
@@ -36,7 +35,6 @@ plain-article	end-preamble	1	extra-snapshot	6	5.305	107028	107028
 plain-article	end-preamble	1	extra-snapshot	7	5.143	117856	117856
 plain-article	end-preamble	1	extra-snapshot	8	5.151	128676	128676
 plain-article	end-preamble	1	retained-total	8	0	128680	128680
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	end-preamble	2	capture-boundary	1	3.566	50352	53272
 plain-article	end-preamble	2	capture-boundary-after	1	0	53272	53272
 plain-article	end-preamble	2	capture-after-run	1	0	57084	57084
@@ -55,7 +53,6 @@ plain-article	end-preamble	2	extra-snapshot	6	5.034	107096	107096
 plain-article	end-preamble	2	extra-snapshot	7	5.246	117924	117924
 plain-article	end-preamble	2	extra-snapshot	8	5.348	128744	128744
 plain-article	end-preamble	2	retained-total	8	0	128748	128748
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	end-preamble	3	capture-boundary	1	3.596	49992	52912
 plain-article	end-preamble	3	capture-boundary-after	1	0	52912	52912
 plain-article	end-preamble	3	capture-after-run	1	0	56916	56916
@@ -74,7 +71,6 @@ plain-article	end-preamble	3	extra-snapshot	6	5.039	106928	106928
 plain-article	end-preamble	3	extra-snapshot	7	5.263	117752	117752
 plain-article	end-preamble	3	extra-snapshot	8	5.169	128580	128580
 plain-article	end-preamble	3	retained-total	8	0	128580	128580
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	end-preamble	4	capture-boundary	1	3.660	50056	52976
 plain-article	end-preamble	4	capture-boundary-after	1	0	52976	52976
 plain-article	end-preamble	4	capture-after-run	1	0	56980	56980
@@ -93,7 +89,6 @@ plain-article	end-preamble	4	extra-snapshot	6	5.247	106992	106992
 plain-article	end-preamble	4	extra-snapshot	7	5.274	117820	117820
 plain-article	end-preamble	4	extra-snapshot	8	5.363	128640	128640
 plain-article	end-preamble	4	retained-total	8	0	128644	128644
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	after-first-shipout	0	capture-boundary	1	5.369	50492	57912
 plain-article	after-first-shipout	0	capture-boundary-after	1	0	57912	57912
 plain-article	after-first-shipout	0	capture-after-run	1	0	59360	59360
@@ -112,7 +107,6 @@ plain-article	after-first-shipout	0	extra-snapshot	6	6.359	120460	120460
 plain-article	after-first-shipout	0	extra-snapshot	7	6.193	133184	133184
 plain-article	after-first-shipout	0	extra-snapshot	8	6.565	145900	145900
 plain-article	after-first-shipout	0	retained-total	8	0	145900	145900
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	after-first-shipout	1	capture-boundary	1	5.864	50380	57736
 plain-article	after-first-shipout	1	capture-boundary-after	1	0	57736	57736
 plain-article	after-first-shipout	1	capture-after-run	1	0	59248	59248
@@ -131,7 +125,6 @@ plain-article	after-first-shipout	1	extra-snapshot	6	6.573	120348	120348
 plain-article	after-first-shipout	1	extra-snapshot	7	6.165	133072	133072
 plain-article	after-first-shipout	1	extra-snapshot	8	6.361	145788	145788
 plain-article	after-first-shipout	1	retained-total	8	0	145788	145788
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	after-first-shipout	2	capture-boundary	1	5.251	50432	57788
 plain-article	after-first-shipout	2	capture-boundary-after	1	0	57788	57788
 plain-article	after-first-shipout	2	capture-after-run	1	0	59300	59300
@@ -150,7 +143,6 @@ plain-article	after-first-shipout	2	extra-snapshot	6	6.155	120400	120400
 plain-article	after-first-shipout	2	extra-snapshot	7	6.367	133124	133124
 plain-article	after-first-shipout	2	extra-snapshot	8	6.167	145840	145840
 plain-article	after-first-shipout	2	retained-total	8	0	145840	145840
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	after-first-shipout	3	capture-boundary	1	5.379	50676	58032
 plain-article	after-first-shipout	3	capture-boundary-after	1	0	58032	58032
 plain-article	after-first-shipout	3	capture-after-run	1	0	59416	59416
@@ -169,7 +161,6 @@ plain-article	after-first-shipout	3	extra-snapshot	6	6.154	120524	120524
 plain-article	after-first-shipout	3	extra-snapshot	7	6.372	133240	133240
 plain-article	after-first-shipout	3	extra-snapshot	8	6.188	145956	145956
 plain-article	after-first-shipout	3	retained-total	8	0	145956	145956
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 plain-article	after-first-shipout	4	capture-boundary	1	5.368	50508	57864
 plain-article	after-first-shipout	4	capture-boundary-after	1	0	57864	57864
 plain-article	after-first-shipout	4	capture-after-run	1	0	59376	59376
@@ -188,7 +179,6 @@ plain-article	after-first-shipout	4	extra-snapshot	6	6.400	120476	120476
 plain-article	after-first-shipout	4	extra-snapshot	7	6.160	133200	133200
 plain-article	after-first-shipout	4	extra-snapshot	8	6.359	145916	145916
 plain-article	after-first-shipout	4	retained-total	8	0	145916	145916
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	end-preamble	0	capture-boundary	1	5.950	53260	59864
 hyperref-second-pass	end-preamble	0	capture-boundary-after	1	0	59864	59864
 hyperref-second-pass	end-preamble	0	capture-after-run	1	0	63652	63652
@@ -207,7 +197,6 @@ hyperref-second-pass	end-preamble	0	extra-snapshot	6	7.554	127436	127436
 hyperref-second-pass	end-preamble	0	extra-snapshot	7	7.212	141072	141072
 hyperref-second-pass	end-preamble	0	extra-snapshot	8	7.141	154700	154700
 hyperref-second-pass	end-preamble	0	retained-total	8	0	154700	154700
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	end-preamble	1	capture-boundary	1	5.884	53116	59720
 hyperref-second-pass	end-preamble	1	capture-boundary-after	1	0	59720	59720
 hyperref-second-pass	end-preamble	1	capture-after-run	1	0	63508	63508
@@ -226,7 +215,6 @@ hyperref-second-pass	end-preamble	1	extra-snapshot	6	7.121	127292	127292
 hyperref-second-pass	end-preamble	1	extra-snapshot	7	7.161	140924	140924
 hyperref-second-pass	end-preamble	1	extra-snapshot	8	6.929	154556	154556
 hyperref-second-pass	end-preamble	1	retained-total	8	0	154556	154556
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	end-preamble	2	capture-boundary	1	5.878	53152	59820
 hyperref-second-pass	end-preamble	2	capture-boundary-after	1	0	59820	59820
 hyperref-second-pass	end-preamble	2	capture-after-run	1	0	63640	63640
@@ -245,7 +233,6 @@ hyperref-second-pass	end-preamble	2	extra-snapshot	6	7.114	127392	127392
 hyperref-second-pass	end-preamble	2	extra-snapshot	7	7.017	141028	141028
 hyperref-second-pass	end-preamble	2	extra-snapshot	8	7.141	154656	154656
 hyperref-second-pass	end-preamble	2	retained-total	8	0	154656	154656
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	end-preamble	3	capture-boundary	1	6.361	51208	60240
 hyperref-second-pass	end-preamble	3	capture-boundary-after	1	0	60240	60240
 hyperref-second-pass	end-preamble	3	capture-after-run	1	0	64028	64028
@@ -264,7 +251,6 @@ hyperref-second-pass	end-preamble	3	extra-snapshot	6	7.127	127296	127296
 hyperref-second-pass	end-preamble	3	extra-snapshot	7	7.207	140928	140928
 hyperref-second-pass	end-preamble	3	extra-snapshot	8	6.974	154560	154560
 hyperref-second-pass	end-preamble	3	retained-total	8	0	154560	154560
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	end-preamble	4	capture-boundary	1	5.863	53152	59820
 hyperref-second-pass	end-preamble	4	capture-boundary-after	1	0	59820	59820
 hyperref-second-pass	end-preamble	4	capture-after-run	1	0	63608	63608
@@ -283,7 +269,6 @@ hyperref-second-pass	end-preamble	4	extra-snapshot	6	7.122	127392	127392
 hyperref-second-pass	end-preamble	4	extra-snapshot	7	6.947	141024	141024
 hyperref-second-pass	end-preamble	4	extra-snapshot	8	7.138	154656	154656
 hyperref-second-pass	end-preamble	4	retained-total	8	0	154656	154656
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	after-first-shipout	0	capture-boundary	1	7.809	53208	64916
 hyperref-second-pass	after-first-shipout	0	capture-boundary-after	1	0	64916	64916
 hyperref-second-pass	after-first-shipout	0	capture-after-run	1	0	66304	66304
@@ -302,7 +287,6 @@ hyperref-second-pass	after-first-shipout	0	extra-snapshot	6	8.226	142424	142424
 hyperref-second-pass	after-first-shipout	0	extra-snapshot	7	8.267	158156	158156
 hyperref-second-pass	after-first-shipout	0	extra-snapshot	8	8.267	173888	173888
 hyperref-second-pass	after-first-shipout	0	retained-total	8	0	173888	173888
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	after-first-shipout	1	capture-boundary	1	7.800	53120	64764
 hyperref-second-pass	after-first-shipout	1	capture-boundary-after	1	0	64764	64764
 hyperref-second-pass	after-first-shipout	1	capture-after-run	1	0	66124	66124
@@ -321,7 +305,6 @@ hyperref-second-pass	after-first-shipout	1	extra-snapshot	6	8.266	142272	142272
 hyperref-second-pass	after-first-shipout	1	extra-snapshot	7	8.299	158008	158008
 hyperref-second-pass	after-first-shipout	1	extra-snapshot	8	8.265	173736	173736
 hyperref-second-pass	after-first-shipout	1	retained-total	8	0	173740	173740
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	after-first-shipout	2	capture-boundary	1	8.004	53240	64884
 hyperref-second-pass	after-first-shipout	2	capture-boundary-after	1	0	64884	64884
 hyperref-second-pass	after-first-shipout	2	capture-after-run	1	0	66272	66272
@@ -340,7 +323,6 @@ hyperref-second-pass	after-first-shipout	2	extra-snapshot	6	8.248	142392	142392
 hyperref-second-pass	after-first-shipout	2	extra-snapshot	7	8.296	158124	158124
 hyperref-second-pass	after-first-shipout	2	extra-snapshot	8	8.269	173856	173856
 hyperref-second-pass	after-first-shipout	2	retained-total	8	0	173856	173856
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	after-first-shipout	3	capture-boundary	1	7.731	53236	64880
 hyperref-second-pass	after-first-shipout	3	capture-boundary-after	1	0	64880	64880
 hyperref-second-pass	after-first-shipout	3	capture-after-run	1	0	66236	66236
@@ -359,7 +341,6 @@ hyperref-second-pass	after-first-shipout	3	extra-snapshot	6	8.224	142392	142392
 hyperref-second-pass	after-first-shipout	3	extra-snapshot	7	8.301	158124	158124
 hyperref-second-pass	after-first-shipout	3	extra-snapshot	8	8.389	173856	173856
 hyperref-second-pass	after-first-shipout	3	retained-total	8	0	173856	173856
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 hyperref-second-pass	after-first-shipout	4	capture-boundary	1	7.848	53256	64900
 hyperref-second-pass	after-first-shipout	4	capture-boundary-after	1	0	64900	64900
 hyperref-second-pass	after-first-shipout	4	capture-after-run	1	0	66256	66256
@@ -378,7 +359,6 @@ hyperref-second-pass	after-first-shipout	4	extra-snapshot	6	8.679	142408	142408
 hyperref-second-pass	after-first-shipout	4	extra-snapshot	7	8.592	158144	158144
 hyperref-second-pass	after-first-shipout	4	extra-snapshot	8	8.070	173872	173872
 hyperref-second-pass	after-first-shipout	4	retained-total	8	0	173876	173876
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	end-preamble	0	capture-boundary	1	6.526	50340	60056
 arxiv-2401.02010	end-preamble	0	capture-boundary-after	1	0	60056	60056
 arxiv-2401.02010	end-preamble	0	capture-after-run	1	0	69836	69836
@@ -397,7 +377,6 @@ arxiv-2401.02010	end-preamble	0	extra-snapshot	6	7.366	128484	128484
 arxiv-2401.02010	end-preamble	0	extra-snapshot	7	7.153	142224	142224
 arxiv-2401.02010	end-preamble	0	extra-snapshot	8	7.254	155960	155960
 arxiv-2401.02010	end-preamble	0	retained-total	8	0	155960	155960
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	end-preamble	1	capture-boundary	1	6.586	50372	60088
 arxiv-2401.02010	end-preamble	1	capture-boundary-after	1	0	60088	60088
 arxiv-2401.02010	end-preamble	1	capture-after-run	1	0	69872	69872
@@ -416,7 +395,6 @@ arxiv-2401.02010	end-preamble	1	extra-snapshot	6	7.296	128516	128516
 arxiv-2401.02010	end-preamble	1	extra-snapshot	7	7.221	142260	142260
 arxiv-2401.02010	end-preamble	1	extra-snapshot	8	7.047	155992	155992
 arxiv-2401.02010	end-preamble	1	retained-total	8	0	155996	155996
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	end-preamble	2	capture-boundary	1	6.495	50488	60204
 arxiv-2401.02010	end-preamble	2	capture-boundary-after	1	0	60204	60204
 arxiv-2401.02010	end-preamble	2	capture-after-run	1	0	69856	69856
@@ -435,7 +413,6 @@ arxiv-2401.02010	end-preamble	2	extra-snapshot	6	7.186	128504	128504
 arxiv-2401.02010	end-preamble	2	extra-snapshot	7	7.339	142244	142244
 arxiv-2401.02010	end-preamble	2	extra-snapshot	8	7.120	155980	155980
 arxiv-2401.02010	end-preamble	2	retained-total	8	0	155984	155984
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	end-preamble	3	capture-boundary	1	6.622	50312	60028
 arxiv-2401.02010	end-preamble	3	capture-boundary-after	1	0	60028	60028
 arxiv-2401.02010	end-preamble	3	capture-after-run	1	0	69880	69880
@@ -454,7 +431,6 @@ arxiv-2401.02010	end-preamble	3	extra-snapshot	6	7.282	128524	128524
 arxiv-2401.02010	end-preamble	3	extra-snapshot	7	7.264	142268	142268
 arxiv-2401.02010	end-preamble	3	extra-snapshot	8	7.035	156004	156004
 arxiv-2401.02010	end-preamble	3	retained-total	8	0	156004	156004
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	end-preamble	4	capture-boundary	1	6.547	50452	60232
 arxiv-2401.02010	end-preamble	4	capture-boundary-after	1	0	60232	60232
 arxiv-2401.02010	end-preamble	4	capture-after-run	1	0	70024	70024
@@ -473,7 +449,6 @@ arxiv-2401.02010	end-preamble	4	extra-snapshot	6	7.193	128596	128596
 arxiv-2401.02010	end-preamble	4	extra-snapshot	7	7.273	142332	142332
 arxiv-2401.02010	end-preamble	4	extra-snapshot	8	7.120	156072	156072
 arxiv-2401.02010	end-preamble	4	retained-total	8	0	156076	156076
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	after-first-shipout	0	capture-boundary	1	9.296	52476	68908
 arxiv-2401.02010	after-first-shipout	0	capture-boundary-after	1	0	68908	68908
 arxiv-2401.02010	after-first-shipout	0	capture-after-run	1	0	73712	73712
@@ -492,7 +467,6 @@ arxiv-2401.02010	after-first-shipout	0	extra-snapshot	6	8.884	153372	153372
 arxiv-2401.02010	after-first-shipout	0	extra-snapshot	7	8.805	170496	170496
 arxiv-2401.02010	after-first-shipout	0	extra-snapshot	8	8.757	187620	187620
 arxiv-2401.02010	after-first-shipout	0	retained-total	8	0	187624	187624
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	after-first-shipout	1	capture-boundary	1	9.328	52448	68880
 arxiv-2401.02010	after-first-shipout	1	capture-boundary-after	1	0	68880	68880
 arxiv-2401.02010	after-first-shipout	1	capture-after-run	1	0	73616	73616
@@ -511,7 +485,6 @@ arxiv-2401.02010	after-first-shipout	1	extra-snapshot	6	8.840	153268	153268
 arxiv-2401.02010	after-first-shipout	1	extra-snapshot	7	8.771	170392	170392
 arxiv-2401.02010	after-first-shipout	1	extra-snapshot	8	8.761	187520	187520
 arxiv-2401.02010	after-first-shipout	1	retained-total	8	0	187524	187524
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	after-first-shipout	2	capture-boundary	1	9.291	52508	68940
 arxiv-2401.02010	after-first-shipout	2	capture-boundary-after	1	0	68940	68940
 arxiv-2401.02010	after-first-shipout	2	capture-after-run	1	0	73676	73676
@@ -530,7 +503,6 @@ arxiv-2401.02010	after-first-shipout	2	extra-snapshot	6	8.752	153328	153328
 arxiv-2401.02010	after-first-shipout	2	extra-snapshot	7	8.756	170460	170460
 arxiv-2401.02010	after-first-shipout	2	extra-snapshot	8	8.972	187584	187584
 arxiv-2401.02010	after-first-shipout	2	retained-total	8	0	187584	187584
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	after-first-shipout	3	capture-boundary	1	9.971	52516	68948
 arxiv-2401.02010	after-first-shipout	3	capture-boundary-after	1	0	68948	68948
 arxiv-2401.02010	after-first-shipout	3	capture-after-run	1	0	73688	73688
@@ -549,7 +521,6 @@ arxiv-2401.02010	after-first-shipout	3	extra-snapshot	6	8.854	153344	153344
 arxiv-2401.02010	after-first-shipout	3	extra-snapshot	7	8.954	170468	170468
 arxiv-2401.02010	after-first-shipout	3	extra-snapshot	8	8.825	187592	187592
 arxiv-2401.02010	after-first-shipout	3	retained-total	8	0	187592	187592
-case	boundary	run	phase	snapshots	ms	rss_kb	hwm_kb
 arxiv-2401.02010	after-first-shipout	4	capture-boundary	1	9.314	52492	68988
 arxiv-2401.02010	after-first-shipout	4	capture-boundary-after	1	0	68988	68988
 arxiv-2401.02010	after-first-shipout	4	capture-after-run	1	0	73784	73784

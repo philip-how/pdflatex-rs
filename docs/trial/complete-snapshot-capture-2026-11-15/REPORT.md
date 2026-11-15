@@ -329,7 +329,10 @@ thresholds, not permission to discard state. No self-GO.
   raw TSVs.
 - `evidence/` holds the raw timing rows (30 measured + warmups excluded),
   five-process memory records, owner-cost rows, commit evidence, PDF hashes and
-  campaign metadata. Raw values are not post-filtered or discarded.
+  campaign metadata. `memory.raw.tsv` is the exact append stream; `memory.tsv`
+  is the same 540 rows with repeated per-process headers removed. Raw values
+  are not post-filtered or discarded; column definitions are in
+  `evidence/README.md`.
 - Source was restored after the campaign; the protected `crates scripts bench
   Cargo.toml Cargo.lock vendor .cargo` diff is empty and `git apply --check` of
   the retained patch passes. No retained target/binary/format/evidence was
