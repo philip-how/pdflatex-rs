@@ -53,6 +53,21 @@ Report /home/philip/.t3/worktrees/latex-rs/t3-53073bd6-591ff2e043295c00/docs/tri
 Currentrootstill587/0/66/schema33/reviewedfac9153f. Arena advisor mayinspect V12
 as pendingprototype, notapprovedsupport. No otheractivepaidimplementation known.
 
+## Active ONE Arena strategic advisor
+
+node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3Ae6f83e2e-4852-4683-a086-d072b2567a0b
+OpenCode arena/coding-router-preview variant HIGH (notmax), preparedbase878868d3.
+Cataloguser-requestedproviderchange checked; actualroutedmodelnotyetexposed.
+Oneconcisebrief: prioritize near-real-time edits then ordinaryfasterthanpdfTeX;
+may challengeANYarchitecture, rankedactionableroadmap/whatdefer/settlingevidence.
+No codechanges/builds/broadcampaigns/children/followupmodelcalls/commits/pushes.
+$50accountcreditconserve, notfullsessionallowance; no enforceablecostcapavailable,
+no spend/routedmodelclaims withoutreliablemetadata. Noautomaticretry/followup.
+Report /var/tmp/latex-rs-arena-strategic-advice-2026-11-15/REPORT.md.
+Completionwakes; ENDturn/no polls. Nextreadreport fully, convey rankedplan and
+materialtradeoffs, apply userpriority before anyresumedcodework. V12remains
+unmerged/unreviewed; userauthorizedstrategicadvice NOTsubstitutioncode-review.
+
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
 CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
