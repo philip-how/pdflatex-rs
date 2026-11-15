@@ -38,6 +38,7 @@ pub mod pdfutil;
 pub mod print;
 pub mod registry;
 pub mod scan;
+mod session;
 pub mod shellescape;
 pub mod snapshot;
 pub mod token;
@@ -46,9 +47,9 @@ pub mod tracing;
 
 use cmd::*;
 use eqtb::*;
-use serde::{Deserialize, Serialize};
 use host::Host;
 use ids::*;
+use serde::{Deserialize, Serialize};
 use token::*;
 
 // §54: selectors.
@@ -401,12 +402,16 @@ pub(crate) enum RawFileTarget {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum RawFileRole {
     External,
-    OwnedAux { expected: Vec<u8> },
+    OwnedAux {
+        expected: Vec<u8>,
+    },
     /// A second file output owned by the two-output private profile.  It is
     /// produced only when the VM is created with that explicit policy; every
     /// older profile refuses the role rather than inheriting a path-only
     /// exemption.
-    OwnedOut { expected: Vec<u8> },
+    OwnedOut {
+        expected: Vec<u8>,
+    },
 }
 
 #[cfg(unix)]
@@ -468,15 +473,14 @@ pub(crate) fn classify_raw_file_observation(
 
     let role = cwd
         .and_then(|cwd| {
-            missing_owned_output_identity(&cwd, &aux_name, request).map(|expected| {
-                RawFileRole::OwnedAux { expected }
-            })
-            .or_else(|| {
-                track_second_output.then(|| {
-                    missing_owned_output_identity(&cwd, &out_name, request)
-                        .map(|expected| RawFileRole::OwnedOut { expected })
-                })?
-            })
+            missing_owned_output_identity(&cwd, &aux_name, request)
+                .map(|expected| RawFileRole::OwnedAux { expected })
+                .or_else(|| {
+                    track_second_output.then(|| {
+                        missing_owned_output_identity(&cwd, &out_name, request)
+                            .map(|expected| RawFileRole::OwnedOut { expected })
+                    })?
+                })
         })
         .unwrap_or(RawFileRole::External);
     (RawFileTarget::Missing, role)
@@ -1020,6 +1024,18 @@ impl Vm {
         loaded_checkpoint_tracking: LoadedCheckpointTracking,
     ) -> Result<Vm, crate::host::StartupError> {
         let host = Host::new()?;
+        Self::new_with_host(host, interaction, etex, loaded_checkpoint_tracking)
+    }
+
+    /// Build a VM around an already constructed host.  The session attempt
+    /// uses this to install its attempt-local host without reading the live
+    /// environment a second time.
+    pub(crate) fn new_with_host(
+        host: Host,
+        interaction: u8,
+        etex: bool,
+        loaded_checkpoint_tracking: LoadedCheckpointTracking,
+    ) -> Result<Vm, crate::host::StartupError> {
         let mut state = State::new(interaction, etex);
         state.pdf = crate::pdfstate::PdfState::new(&host);
         let mut vm = Vm {
@@ -1093,10 +1109,7 @@ impl Vm {
     /// Install the launch-time shell-escape policy.  This is runtime process
     /// state: a later `load_format` must not replace it with a value baked
     /// into the format.
-    pub fn set_shell_escape_policy(
-        &mut self,
-        policy: crate::shellescape::ShellEscapePolicy,
-    ) {
+    pub fn set_shell_escape_policy(&mut self, policy: crate::shellescape::ShellEscapePolicy) {
         self.shell_escape = policy;
     }
 
@@ -1112,7 +1125,9 @@ impl Vm {
         let phase = self.raw_observation_phase(&observation);
         // Equal bytes/results do not make observations from opposite sides of
         // openout the same event. Keep receipt and phase identity together.
-        if self.raw_file_observations.iter()
+        if self
+            .raw_file_observations
+            .iter()
             .zip(&self.raw_file_observation_phases)
             .any(|(saved, saved_phase)| saved == &observation && saved_phase == &phase)
         {
@@ -1130,10 +1145,7 @@ impl Vm {
     /// `\openout` (input baseline) or follows it (owned output).  The same
     /// canonical path is insufficient: only the actual open event separates
     /// the two roles.
-    fn raw_observation_phase(
-        &self,
-        observation: &RawFileObservation,
-    ) -> RawFileObservationPhase {
+    fn raw_observation_phase(&self, observation: &RawFileObservation) -> RawFileObservationPhase {
         let expected = match &observation.role {
             RawFileRole::OwnedAux { expected } => expected,
             RawFileRole::OwnedOut { expected } => {
@@ -1177,9 +1189,7 @@ impl Vm {
         let file_name = std::path::Path::new(display)
             .file_name()
             .and_then(|name| name.to_str())?;
-        if file_name != aux_name
-            && !(self.tracks_second_output() && file_name == out_name)
-        {
+        if file_name != aux_name && !(self.tracks_second_output() && file_name == out_name) {
             return None;
         }
         let canonical = std::fs::canonicalize(path).ok()?;
@@ -1203,8 +1213,8 @@ impl Vm {
             self.loaded_input_read_overflow = true;
             return;
         }
-        let modified = crate::host::Host::file_metadata(&canonical)
-            .and_then(|(_, modified)| modified);
+        let modified =
+            crate::host::Host::file_metadata(&canonical).and_then(|(_, modified)| modified);
         let len = bytes.len() as u64;
         let sha256 = crate::checkpoint::sha256(&bytes);
         let seq = self.loaded_event_seq;
@@ -1713,7 +1723,7 @@ impl Vm {
         // INITEX fixes the date after primitive initialization as well as
         // after selecting the format/input (pdftex.web:33401,33602).
         if self.ini {
-            Host::warn_force_source_date();
+            self.host.warn_force_source_date_effective();
         }
         // §1308/pdfTeX `open_fmt_file`: `&name file` selects a format on the
         // first line of input.
@@ -1730,7 +1740,7 @@ impl Vm {
             }
             file_name = rest.trim_start().to_string();
         }
-        Host::warn_force_source_date();
+        self.host.warn_force_source_date_effective();
         self.print_startup();
         // §1308: the command-line file name is the first line of input.
         let bytes = file_name.as_bytes().to_vec();
@@ -1953,7 +1963,10 @@ impl Vm {
             // pdfTeX opened the file at the first `\pdfobj`/shipout
             // initialization; with no accepted pages it remains empty and
             // `No pages of output.` is printed.
-            let _ = std::fs::write(doc.output_name(), b"");
+            let name = doc.output_name().to_string();
+            // Native zero-page output ignores the empty-file write error;
+            // ordinary CLI behavior stays byte/status compatible.
+            let _ = self.host.publish_pdf(&name, b"");
             return None;
         }
         let creation_date = crate::pdfutil::creation_date(&self.pdf, &self.host);
@@ -1988,7 +2001,17 @@ impl Vm {
             &self.pdf_font_attrs,
             omit_charset,
         ) {
-            Ok(summary) => Some(summary),
+            Ok(finished) => {
+                if let Err(error) = self
+                    .host
+                    .publish_pdf(&finished.output_name, &finished.bytes)
+                {
+                    self.report_pdf_publish_error(&finished.output_name, &error);
+                    None
+                } else {
+                    Some((finished.output_name, finished.pages, finished.bytes.len()))
+                }
+            }
             Err(e) => {
                 self.print_nl("");
                 self.print_str("lrs-vm: ");
@@ -2002,6 +2025,18 @@ impl Vm {
         };
         self.flush_pdf_font_warnings();
         result
+    }
+
+    fn report_pdf_publish_error(&mut self, name: &str, error: &std::io::Error) {
+        self.print_nl("");
+        self.print_str("lrs-vm: cannot write ");
+        self.print_str(name);
+        self.print_str(": ");
+        self.print_str(&error.to_string());
+        self.print_ln();
+        self.history = crate::cmd::FATAL_ERROR_STOP;
+        self.done = true;
+        self.fatal = true;
     }
 
     /// Drain map/subset warnings gathered by the runtime font cache.  Called

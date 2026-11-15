@@ -280,6 +280,15 @@ pub struct PdfDocument {
     font_index: HashMap<u32, usize>,
 }
 
+/// Serialized final PDF.  Publication is the caller's responsibility so the
+/// ordinary CLI can write directly while a session attempt writes into its
+/// transactional overlay.
+pub struct FinishedPdf {
+    pub output_name: String,
+    pub pages: usize,
+    pub bytes: Vec<u8>,
+}
+
 impl PdfDocument {
     pub fn new(output_name: String, config: PdfConfig) -> PdfDocument {
         PdfDocument {
@@ -794,10 +803,10 @@ impl PdfDocument {
     }
 
     /// Fill the page tree, outlines, name tree, catalog and Info dictionary,
-    /// then serialize the objects and write the file.  The caller prints the
-    /// final summary from the returned length.  `pages_attr` is read at this
-    /// document-finalization point, so a late `\pdfpagesattr` applies to the
-    /// root Pages object as in pdfTeX.
+    /// then serialize the objects.  The caller prints the final summary from
+    /// the returned length and publishes the bytes.  `pages_attr` is read at
+    /// this document-finalization point, so a late `\pdfpagesattr` applies to
+    /// the root Pages object as in pdfTeX.
     pub fn finish(
         mut self,
         objects: &mut ObjectStore,
@@ -808,7 +817,7 @@ impl PdfDocument {
         font_cache: &mut font::FontCache,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
-    ) -> Result<(String, usize, usize), String> {
+    ) -> Result<FinishedPdf, String> {
         self.write_font_objects(
             objects,
             gentounicode,
@@ -871,11 +880,11 @@ impl PdfDocument {
             self.config.major_version,
             self.config.minor_version,
         )?;
-        let length = bytes.len();
-        let pages = self.pages.len();
-        std::fs::write(&self.output_name, &bytes)
-            .map_err(|e| format!("cannot write {}: {e}", self.output_name))?;
-        Ok((self.output_name, pages, length))
+        Ok(FinishedPdf {
+            pages: self.pages.len(),
+            output_name: self.output_name,
+            bytes,
+        })
     }
 
     /// `<Output outlines>`/`<Output PDF outline entries>` (`pdftex.web`).

@@ -10,6 +10,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::State;
 use crate::cmd::*;
 use crate::eqtb::*;
 use crate::host::Host;
@@ -17,7 +18,6 @@ use crate::ids::{CsId, FontId, FontParamTableId};
 use crate::pdf::content::round_xn_over_d;
 use crate::pdf::vf::{self, ParsedVf, VfKind, VfLocal};
 use crate::registry::Registry;
-use crate::State;
 
 /// One persistent `font_info` parameter block (`param_base`).
 ///
@@ -990,6 +990,27 @@ pub fn read_font_info(nom: &str, aire: &str, s: i32) -> Result<ParsedFont, TfmEr
     parse_tfm(&data, nom, aire, s)
 }
 
+/// Session/native seam for the TFM read.  The native path delegates to the
+/// static resolver exactly as before; an attempt consults its file view.
+pub(crate) fn read_font_info_io(
+    host: &mut Host,
+    nom: &str,
+    aire: &str,
+    s: i32,
+) -> Result<ParsedFont, TfmError> {
+    let mut full = String::with_capacity(aire.len() + nom.len() + 4);
+    full.push_str(aire);
+    full.push_str(nom);
+    full.push_str(".tfm");
+    let Some((path, _display)) = host.find_file_io(&full, lrs_kpse::Format::Tfm) else {
+        return Err(TfmError::NotFound);
+    };
+    let data = host
+        .read_file_io(&path, crate::session::ReadMode::Whole)
+        .ok_or(TfmError::NotFound)?;
+    parse_tfm(&data, nom, aire, s)
+}
+
 /// pdfTeX `vf_replace_z` (`pdftex.web:17703-17710`): scale a four-byte
 /// fix_word for the synthetic letterspacing packets.  The loop threshold is
 /// octal `@'40000000` = 2^23, and it mutates `vf_z` itself.
@@ -1431,7 +1452,7 @@ impl crate::Vm {
 
         let font = match found {
             Some(f) => f,
-            None => match read_font_info(&file.name, &file.area, s) {
+            None => match read_font_info_io(&mut self.host, &file.name, &file.area, s) {
                 Ok(mut parsed) => {
                     let used: usize = self.fonts.iter().map(|f| f.words).sum();
                     if self.font_ptr().0 as usize == FONT_MAX
@@ -1503,7 +1524,7 @@ impl crate::Vm {
         };
         // `read_font_info(u,font_name[f],"",font_size[f])` allocates a fresh
         // internal font and parameter block; it does not reuse the base.
-        let mut parsed = match read_font_info(&name, "", size) {
+        let mut parsed = match read_font_info_io(&mut self.host, &name, "", size) {
             Ok(parsed) => parsed,
             Err(err) => {
                 self.report_font_error(u, &name, "", size, err);
@@ -1744,26 +1765,38 @@ mod tests {
         info.ec = 255;
         info.widths = vec![1, 1];
         info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
-        info.char_info.set(b'a', CharInfo {
-            width_index: 1,
-            tag: LIG_TAG,
-            ..CharInfo::default()
-        });
-        info.char_info.set(b'b', CharInfo {
-            width_index: 1,
-            tag: LIST_TAG,
-            ..CharInfo::default()
-        });
-        info.char_info.set(b'c', CharInfo {
-            width_index: 1,
-            tag: EXT_TAG,
-            ..CharInfo::default()
-        });
-        info.char_info.set(b'd', CharInfo {
-            width_index: 1,
-            tag: NO_TAG,
-            ..CharInfo::default()
-        });
+        info.char_info.set(
+            b'a',
+            CharInfo {
+                width_index: 1,
+                tag: LIG_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            b'b',
+            CharInfo {
+                width_index: 1,
+                tag: LIST_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            b'c',
+            CharInfo {
+                width_index: 1,
+                tag: EXT_TAG,
+                ..CharInfo::default()
+            },
+        );
+        info.char_info.set(
+            b'd',
+            CharInfo {
+                width_index: 1,
+                tag: NO_TAG,
+                ..CharInfo::default()
+            },
+        );
         assert_eq!(info.get_tag_code(b'a'), 1);
         assert_eq!(info.get_tag_code(b'b'), 2);
         assert_eq!(info.get_tag_code(b'c'), 4);
@@ -1855,7 +1888,20 @@ mod tests {
         );
         assert_eq!(
             packets[&200].as_ref(),
-            &[vf::RIGHT4, 0, 0, 204, 204, vf::SET1, 200, vf::RIGHT4, 0, 0, 204, 204]
+            &[
+                vf::RIGHT4,
+                0,
+                0,
+                204,
+                204,
+                vf::SET1,
+                200,
+                vf::RIGHT4,
+                0,
+                0,
+                204,
+                204
+            ]
         );
         // No packet outside [bc,ec].
         assert!(!packets.contains_key(&(b'A' - 1)));

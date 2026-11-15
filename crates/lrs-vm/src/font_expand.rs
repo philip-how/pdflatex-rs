@@ -18,7 +18,7 @@
 
 use crate::Vm;
 use crate::eqtb::{DEFAULT_HYPHEN_CHAR_CODE, DEFAULT_SKEW_CHAR_CODE};
-use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info};
+use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info_io};
 use crate::ids::{CsId, FontId, NodeId};
 use crate::nodes::{MarginSide, Node};
 use crate::pdf::content::round_xn_over_d;
@@ -227,7 +227,7 @@ impl Vm {
             return k;
         }
         let area = self.font(font).area.clone();
-        match read_font_info(&name, &area, size) {
+        match read_font_info_io(&mut self.host, &name, &area, size) {
             Ok(mut parsed) => {
                 let used: usize = self.fonts.iter().map(|f| f.words).sum();
                 if self.font_ptr().0 as usize == FONT_MAX
@@ -783,38 +783,50 @@ mod tests {
         info.depths = vec![0, 20];
         info.italics = vec![0, 7, -7];
         info.char_info = CharInfoStore::from(vec![CharInfo::default(); 256]);
-        info.char_info.set(b'a', CharInfo {
-            width_index: 1,
-            height_index: 1,
-            depth_index: 1,
-            italic_index: 1,
-            tag: 0,
-            remainder: 0,
-        });
-        info.char_info.set(b'b', CharInfo {
-            width_index: 2,
-            height_index: 1,
-            depth_index: 0,
-            italic_index: 2,
-            tag: 0,
-            remainder: 0,
-        });
-        info.char_info.set(b'c', CharInfo {
-            width_index: 3,
-            height_index: 1,
-            depth_index: 1,
-            italic_index: 1,
-            tag: 0,
-            remainder: 0,
-        });
-        info.char_info.set(b'd', CharInfo {
-            width_index: 4,
-            height_index: 1,
-            depth_index: 1,
-            italic_index: 1,
-            tag: 0,
-            remainder: 0,
-        });
+        info.char_info.set(
+            b'a',
+            CharInfo {
+                width_index: 1,
+                height_index: 1,
+                depth_index: 1,
+                italic_index: 1,
+                tag: 0,
+                remainder: 0,
+            },
+        );
+        info.char_info.set(
+            b'b',
+            CharInfo {
+                width_index: 2,
+                height_index: 1,
+                depth_index: 0,
+                italic_index: 2,
+                tag: 0,
+                remainder: 0,
+            },
+        );
+        info.char_info.set(
+            b'c',
+            CharInfo {
+                width_index: 3,
+                height_index: 1,
+                depth_index: 1,
+                italic_index: 1,
+                tag: 0,
+                remainder: 0,
+            },
+        );
+        info.char_info.set(
+            b'd',
+            CharInfo {
+                width_index: 4,
+                height_index: 1,
+                depth_index: 1,
+                italic_index: 1,
+                tag: 0,
+                remainder: 0,
+            },
+        );
         info.bc = b'a';
         info.ec = b'd';
         info.lig_kern = vec![LigKern::default()];

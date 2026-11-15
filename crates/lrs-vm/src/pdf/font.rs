@@ -195,9 +195,7 @@ impl FontMap {
 
     fn lookup_replacement(&mut self, ps_name: &str) -> Option<MapEntry> {
         let (name, slant, extend) = split_ps_transform(ps_name);
-        let slot = *self
-            .ps_entries
-            .get(&(name.to_string(), slant, extend))?;
+        let slot = *self.ps_entries.get(&(name.to_string(), slant, extend))?;
         self.slots[slot].in_use = true;
         Some(self.slots[slot].entry.clone())
     }
@@ -332,21 +330,30 @@ impl FontMap {
         }
     }
 
-    fn process_file(
+    fn process_file_in(
         &mut self,
+        mut host: Option<&mut Host>,
         name: &[u8],
         mode: MapMode,
         suppress_dup: bool,
         events: &mut Vec<MapEvent>,
     ) -> bool {
-        let Some((path, _display)) = Host::find_file_bytes(name, lrs_kpse::Format::Map) else {
+        let found = match host.as_deref_mut() {
+            Some(host) => host.find_file_bytes_io(name, lrs_kpse::Format::Map),
+            None => Host::find_file_bytes(name, lrs_kpse::Format::Map),
+        };
+        let Some((path, _display)) = found else {
             events.push(MapEvent::Warning {
                 file: Some(display_bytes(name)),
                 message: "cannot open font map file".to_string(),
             });
             return false;
         };
-        let Some(data) = Host::read_file(&path) else {
+        let data = match host.as_deref_mut() {
+            Some(host) => host.read_file_io(&path, crate::session::ReadMode::Whole),
+            None => Host::read_file(&path),
+        };
+        let Some(data) = data else {
             events.push(MapEvent::Warning {
                 file: Some(display_bytes(name)),
                 message: "cannot open font map file".to_string(),
@@ -356,7 +363,10 @@ impl FontMap {
         // `fm_read_info` leaves `cur_file_name` pointing at the opened
         // path, including a kpathsea-added `.map` suffix.
         let path_text = path.to_string_lossy();
-        let display = path_text.strip_prefix("./").unwrap_or(&path_text).to_string();
+        let display = path_text
+            .strip_prefix("./")
+            .unwrap_or(&path_text)
+            .to_string();
         events.push(MapEvent::BeginFile(display.clone()));
         let mut changed = false;
         for raw in normalized_map_file_lines(&data) {
@@ -371,11 +381,25 @@ impl FontMap {
 /// missing default file is a warning, not a fatal error; the following font
 /// lookup is what fails visibly.
 fn ensure_default_map(map: &mut FontMap, events: &mut Vec<MapEvent>) -> bool {
+    ensure_default_map_in(None, map, events)
+}
+
+fn ensure_default_map_in(
+    mut host: Option<&mut Host>,
+    map: &mut FontMap,
+    events: &mut Vec<MapEvent>,
+) -> bool {
     if !map.default_pending {
         return false;
     }
     map.default_pending = false;
-    map.process_file(b"pdftex.map", MapMode::DupIgnore, false, events)
+    map.process_file_in(
+        host.as_deref_mut(),
+        b"pdftex.map",
+        MapMode::DupIgnore,
+        false,
+        events,
+    )
 }
 
 /// Source `append_char_to_buf` normalization for MAPFILE lines: tab becomes
@@ -448,9 +472,12 @@ fn parse_signed_decimal_prefix(bytes: &str) -> Option<(i32, usize)> {
     if i == start {
         return None;
     }
-    std::str::from_utf8(&bytes[..i]).ok()?.parse().ok().map(|v| (v, i))
+    std::str::from_utf8(&bytes[..i])
+        .ok()?
+        .parse()
+        .ok()
+        .map(|v| (v, i))
 }
-
 
 /// Why a font face could not be resolved.  These are visible fatal errors;
 /// no substitute face or encoding is ever invented.
@@ -650,10 +677,28 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
     ) -> Result<Rc<FontFace>, FontError> {
+        self.face_in(None, id, info)
+    }
+
+    pub(crate) fn face_io(
+        &mut self,
+        host: &mut Host,
+        id: FontId,
+        info: &crate::fonts::FontInfo,
+    ) -> Result<Rc<FontFace>, FontError> {
+        self.face_in(Some(host), id, info)
+    }
+
+    fn face_in(
+        &mut self,
+        mut host: Option<&mut Host>,
+        id: FontId,
+        info: &crate::fonts::FontInfo,
+    ) -> Result<Rc<FontFace>, FontError> {
         if let Some(face) = self.faces.get(&id) {
             return Ok(face.clone());
         }
-        self.ensure_default_loaded();
+        self.ensure_default_loaded(host.as_deref_mut());
         let entry = self.map.lookup_tfm(&info.name).ok_or_else(|| {
             if let Some(error) = self.map.error_for(&info.name) {
                 FontError::new(error.to_string())
@@ -664,7 +709,7 @@ impl FontCache {
         if let Some(reason) = &entry.unsupported {
             return Err(FontError::new(reason.clone()));
         }
-        let face = load_face(&entry, FaceLoadPolicy::Native)?;
+        let face = load_face_in(host.as_deref_mut(), &entry, FaceLoadPolicy::Native)?;
         let face = Rc::new(face);
         self.faces.insert(id, face.clone());
         Ok(face)
@@ -676,6 +721,26 @@ impl FontCache {
     /// `pdftex_warn` diagnostics at the primitive, not at document end.
     pub fn map_operation(
         &mut self,
+        file: bool,
+        argument: &[u8],
+        suppress_dup: bool,
+    ) -> Vec<MapEvent> {
+        self.map_operation_in(None, file, argument, suppress_dup)
+    }
+
+    pub(crate) fn map_operation_io(
+        &mut self,
+        host: &mut Host,
+        file: bool,
+        argument: &[u8],
+        suppress_dup: bool,
+    ) -> Vec<MapEvent> {
+        self.map_operation_in(Some(host), file, argument, suppress_dup)
+    }
+
+    fn map_operation_in(
+        &mut self,
+        mut host: Option<&mut Host>,
         file: bool,
         argument: &[u8],
         suppress_dup: bool,
@@ -709,7 +774,7 @@ impl FontCache {
             }
         };
         if !default_blocked_here {
-            self.ensure_default_loaded_events(&mut events);
+            self.ensure_default_loaded_events(host.as_deref_mut(), &mut events);
         }
         if s.first() == Some(&b' ') {
             s = &s[1..];
@@ -718,12 +783,9 @@ impl FontCache {
             return events;
         }
         let changed = if file {
-            let name = s
-                .split(|&b| b == b' ')
-                .next()
-                .unwrap_or(&[]);
+            let name = s.split(|&b| b == b' ').next().unwrap_or(&[]);
             self.map
-                .process_file(name, mode, suppress_dup, &mut events)
+                .process_file_in(host.as_deref_mut(), name, mode, suppress_dup, &mut events)
         } else {
             self.map
                 .process_line(s, mode, suppress_dup, None, &mut events)
@@ -736,9 +798,9 @@ impl FontCache {
         events
     }
 
-    fn ensure_default_loaded(&mut self) {
+    fn ensure_default_loaded(&mut self, mut host: Option<&mut Host>) {
         let mut events = Vec::new();
-        self.ensure_default_loaded_events(&mut events);
+        self.ensure_default_loaded_events(host.as_deref_mut(), &mut events);
         self.map_events.extend(events);
     }
 
@@ -746,8 +808,12 @@ impl FontCache {
         std::mem::take(&mut self.map_events)
     }
 
-    fn ensure_default_loaded_events(&mut self, events: &mut Vec<MapEvent>) {
-        let changed = ensure_default_map(&mut self.map, events);
+    fn ensure_default_loaded_events(
+        &mut self,
+        mut host: Option<&mut Host>,
+        events: &mut Vec<MapEvent>,
+    ) {
+        let changed = ensure_default_map_in(host.as_deref_mut(), &mut self.map, events);
         if changed {
             self.replacement_faces.clear();
         }
@@ -907,15 +973,11 @@ impl FontCache {
                     all_glyphs,
                     &subset_tag,
                 )?;
-                self.warnings.extend(
-                    output
-                        .warnings
-                        .into_iter()
-                        .map(|message| FontWarning {
-                            file: None,
-                            message,
-                        }),
-                );
+                self.warnings
+                    .extend(output.warnings.into_iter().map(|message| FontWarning {
+                        file: None,
+                        message,
+                    }));
                 tag = Some(subset_tag);
                 charset = Some(output.charset.clone());
                 program = output.program;
@@ -931,7 +993,8 @@ impl FontCache {
                     filter,
                     format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n").as_bytes(),
                 ),
-            );            let state = self.descriptors.get_mut(&key).expect("collected above");
+            );
+            let state = self.descriptors.get_mut(&key).expect("collected above");
             state.tag = tag.clone();
             state.charset = charset.clone().unwrap_or_default();
             let name = tagged_name(&face.ps_name, tag.as_deref());
@@ -975,22 +1038,46 @@ impl FontCache {
     /// whose program file is unavailable is not eligible and the source font
     /// is copied instead.
     pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Rc<FontFace>>, FontError> {
+        self.replacement_face_in(None, base_font)
+    }
+
+    pub(crate) fn replacement_face_io(
+        &mut self,
+        host: &mut Host,
+        base_font: &str,
+    ) -> Result<Option<Rc<FontFace>>, FontError> {
+        self.replacement_face_in(Some(host), base_font)
+    }
+
+    fn replacement_face_in(
+        &mut self,
+        mut host: Option<&mut Host>,
+        base_font: &str,
+    ) -> Result<Option<Rc<FontFace>>, FontError> {
         let name = strip_subset_tag(base_font);
         if let Some(cached) = self.replacement_faces.get(name) {
             return Ok(cached.clone());
         }
-        self.ensure_default_loaded();
+        self.ensure_default_loaded(host.as_deref_mut());
         let entry = self.map.replacement_entry(base_font).cloned();
         let available = entry.as_ref().and_then(|entry| entry.font_file.as_deref());
         let face = match entry {
             Some(entry)
-                if available
-                    .is_some_and(|file| Host::find_file_bytes(file, lrs_kpse::Format::Type1).is_some()) =>
+                if available.is_some_and(|file| match host.as_deref_mut() {
+                    Some(host) => host
+                        .find_file_bytes_io(file, lrs_kpse::Format::Type1)
+                        .is_some(),
+                    None => Host::find_file_bytes(file, lrs_kpse::Format::Type1).is_some(),
+                }) =>
             {
                 if let Some(reason) = &entry.unsupported {
                     return Err(FontError::new(reason.clone()));
                 }
-                let face = Rc::new(load_face(&entry, FaceLoadPolicy::EmbeddedReplacement)?);
+                let face = Rc::new(load_face_in(
+                    host.as_deref_mut(),
+                    &entry,
+                    FaceLoadPolicy::EmbeddedReplacement,
+                )?);
                 // An unavailable replacement copies the source font and must
                 // remain mutable; pin only a successfully selected program.
                 self.map.lookup_replacement(base_font);
@@ -1112,7 +1199,10 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
     if line.is_empty() || is_cfg_comment(line[0]) {
         return (None, warnings);
     }
-    let mut cur = MapCursor { bytes: line, pos: 0 };
+    let mut cur = MapCursor {
+        bytes: line,
+        pos: 0,
+    };
     let mut entry = MapEntry {
         tfm_name: String::new(),
         ps_name: None,
@@ -1174,10 +1264,8 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
                             while !matches!(cur.peek(), None | Some(b' ' | b'"')) {
                                 cur.pos += 1;
                             }
-                            let name = String::from_utf8_lossy(
-                                &line[name_start..cur.pos],
-                            )
-                            .into_owned();
+                            let name =
+                                String::from_utf8_lossy(&line[name_start..cur.pos]).into_owned();
                             warnings.push(format!(
                                 "invalid entry for `{}': unknown name `{name}' ignored",
                                 entry.tfm_name
@@ -1430,22 +1518,16 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
         warnings.push("invalid map entry: tfm missing".to_string());
         bad += 1;
     }
-    if entry.format == MapFormat::TrueType
-        && entry.encoding_file.is_some()
-        && !entry.subsetted
-    {
+    if entry.format == MapFormat::TrueType && entry.encoding_file.is_some() && !entry.subsetted {
         warnings.push(format!(
             "invalid entry for `{}': only subsetted TrueType fonts can be reencoded",
             entry.tfm_name
         ));
         bad += 2;
     }
-    let t1_included = entry.format == MapFormat::Type1
-        && entry.font_file.is_some()
-        && entry.included;
-    if (entry.slant != 0 || entry.extend != 0)
-        && (entry.tfm_name.is_empty() || !t1_included)
-    {
+    let t1_included =
+        entry.format == MapFormat::Type1 && entry.font_file.is_some() && entry.included;
+    if (entry.slant != 0 || entry.extend != 0) && (entry.tfm_name.is_empty() || !t1_included) {
         warnings.push(format!(
             "invalid entry for `{}': SlantFont/ExtendFont can be used only with embedded Type1 fonts",
             entry.tfm_name
@@ -1468,7 +1550,10 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
         ));
         bad += 16;
     }
-    if entry.unsupported.as_deref().is_some_and(|s| s.starts_with("PidEid="))
+    if entry
+        .unsupported
+        .as_deref()
+        .is_some_and(|s| s.starts_with("PidEid="))
         && !(entry.format == MapFormat::TrueType
             && entry.subsetted
             && entry.encoding_file.is_none())
@@ -1498,8 +1583,11 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
     bad == 0
 }
 
-
-fn load_face(entry: &MapEntry, policy: FaceLoadPolicy) -> Result<FontFace, FontError> {
+fn load_face_in(
+    mut host: Option<&mut Host>,
+    entry: &MapEntry,
+    policy: FaceLoadPolicy,
+) -> Result<FontFace, FontError> {
     let Some(file) = entry.font_file.as_deref() else {
         return Err(FontError::new(format!(
             "map entry for {} has no embedded font file",
@@ -1523,14 +1611,21 @@ fn load_face(entry: &MapEntry, policy: FaceLoadPolicy) -> Result<FontFace, FontE
             entry.font_file_display()
         )));
     }
-    let Some((path, _)) = Host::find_file_bytes(file, lrs_kpse::Format::Type1) else {
+    let found = match host.as_deref_mut() {
+        Some(host) => host.find_file_bytes_io(file, lrs_kpse::Format::Type1),
+        None => Host::find_file_bytes(file, lrs_kpse::Format::Type1),
+    };
+    let Some((path, _)) = found else {
         return Err(FontError::new(format!(
             "Type 1 font file not found: {}",
             entry.font_file_display()
         )));
     };
-    let bytes = Host::read_file(&path)
-        .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
+    let bytes = match host.as_deref_mut() {
+        Some(host) => host.read_file_io(&path, crate::session::ReadMode::Whole),
+        None => Host::read_file(&path),
+    }
+    .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
     let parts = PfbParts::parse(&bytes)?;
 
     let clear = &parts.program[..parts.len1 as usize];
@@ -1557,14 +1652,21 @@ fn load_face(entry: &MapEntry, policy: FaceLoadPolicy) -> Result<FontFace, FontE
     let (encoding, enc_file) = match policy {
         FaceLoadPolicy::Native => {
             let encoding = if let Some(enc) = &entry.encoding_file {
-                let Some((enc_path, _)) = Host::find_file_bytes(enc, lrs_kpse::Format::Enc) else {
+                let found = match host.as_deref_mut() {
+                    Some(host) => host.find_file_bytes_io(enc, lrs_kpse::Format::Enc),
+                    None => Host::find_file_bytes(enc, lrs_kpse::Format::Enc),
+                };
+                let Some((enc_path, _)) = found else {
                     return Err(FontError::new(format!(
                         "encoding file not found: {}",
                         display_bytes(enc)
                     )));
                 };
-                let enc_data = Host::read_file(&enc_path)
-                    .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
+                let enc_data = match host.as_deref_mut() {
+                    Some(host) => host.read_file_io(&enc_path, crate::session::ReadMode::Whole),
+                    None => Host::read_file(&enc_path),
+                }
+                .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
                 parse_enc_file(&enc_data)?
             } else {
                 builtin_encoding.clone()
@@ -1906,9 +2008,7 @@ fn parse_c_int_prefix(bytes: &[u8]) -> Option<(i32, usize)> {
     };
     let (radix, start) = if bytes.get(i) == Some(&b'0')
         && matches!(bytes.get(i + 1), Some(b'x') | Some(b'X'))
-        && bytes
-            .get(i + 2)
-            .is_some_and(|b| b.is_ascii_hexdigit())
+        && bytes.get(i + 2).is_some_and(|b| b.is_ascii_hexdigit())
     {
         (16, i + 2)
     } else if bytes.get(i) == Some(&b'0') {
@@ -2049,24 +2149,17 @@ fn parse_builtin_dup_encoding(
             .map(|offset| pos + offset)
             .unwrap_or(text.len());
         let line = &text[pos..end];
-        if line == b"def"
-            && (pos == 0
-                || matches!(text[pos - 1], b' ' | b'\t' | b'\n' | b'\r'))
-        {
+        if line == b"def" && (pos == 0 || matches!(text[pos - 1], b' ' | b'\t' | b'\n' | b'\r')) {
             return Ok(());
         }
         if let Some((used, action)) = parse_dup_statement(line) {
             match action {
-                DupAction::Put(code, name)
-                    if valid_type1_code(code) && name != b".notdef" =>
-                {
+                DupAction::Put(code, name) if valid_type1_code(code) && name != b".notdef" => {
                     encoding[code as usize] = Some(name);
                 }
                 DupAction::Put(..) => {}
                 DupAction::Copy { from, to, count }
-                    if valid_type1_code(from)
-                        && valid_type1_code(to)
-                        && count >= 0 =>
+                    if valid_type1_code(from) && valid_type1_code(to) && count >= 0 =>
                 {
                     for offset in 0..count {
                         let source = from + offset;
@@ -2764,12 +2857,7 @@ pub fn write_tounicode(
             let Some(UniRendered::Numeric(code)) = gtab[i] else {
                 unreachable!()
             };
-            out_push!(
-                "<{:02X}> <{:02X}> <{}>\n",
-                i,
-                i + n - 1,
-                utf16be(code)
-            );
+            out_push!("<{:02X}> <{:02X}> <{}>\n", i, i + n - 1, utf16be(code));
             i += n;
         }
         out_push!("endbfrange\n");
@@ -2794,10 +2882,7 @@ pub fn write_tounicode(
             }
             match &gtab[i] {
                 Some(UniRendered::Hex(digits)) => {
-                    out_push!(
-                        "<{i:02X}> <{}>\n",
-                        String::from_utf8_lossy(digits)
-                    );
+                    out_push!("<{i:02X}> <{}>\n", String::from_utf8_lossy(digits));
                 }
                 Some(UniRendered::Numeric(code)) => {
                     out_push!("<{i:02X}> <{}>\n", utf16be(*code));
@@ -2873,7 +2958,10 @@ mod tests {
         assert_eq!(cmr.font_file.as_deref(), Some(b"cmr10.pfb".as_slice()));
         assert!(cmr.encoding_file.is_none());
         let ec = map.get("ecrm1000").unwrap();
-        assert_eq!(ec.encoding_file.as_deref(), Some(b"cm-super-t1.enc".as_slice()));
+        assert_eq!(
+            ec.encoding_file.as_deref(),
+            Some(b"cm-super-t1.enc".as_slice())
+        );
         assert_eq!(ec.font_file.as_deref(), Some(b"sfrm1000.pfb".as_slice()));
         assert!(map.get("CMR10").is_none());
         assert!(cmr.included && cmr.subsetted);
@@ -2890,11 +2978,17 @@ mod tests {
             let entry = map.get(tfm).unwrap();
             assert!(entry.included, "{tfm}");
             assert!(!entry.subsetted, "{tfm} must be whole embedding");
-            assert_eq!(entry.font_file.as_deref(), Some(format!("{tfm}.pfb").as_bytes()));
+            assert_eq!(
+                entry.font_file.as_deref(),
+                Some(format!("{tfm}.pfb").as_bytes())
+            );
         }
         let reencoded = map.get("e").unwrap();
         assert!(reencoded.subsetted);
-        assert_eq!(reencoded.encoding_file.as_deref(), Some(b"e.enc".as_slice()));
+        assert_eq!(
+            reencoded.encoding_file.as_deref(),
+            Some(b"e.enc".as_slice())
+        );
         assert_eq!(reencoded.font_file.as_deref(), Some(b"e.pfb".as_slice()));
     }
 
@@ -3001,7 +3095,12 @@ mod tests {
         assert!(cmap.contains("<42> <D83DDE00>"));
         assert!(cmap.contains("<43> <D800>"));
         assert!(cmap.contains("1 begincodespacerange"));
-        let cmap = write_tounicode(&encoding, "ecrm1000", Some(b"cm-super-t1.enc".as_slice()), &map);
+        let cmap = write_tounicode(
+            &encoding,
+            "ecrm1000",
+            Some(b"cm-super-t1.enc".as_slice()),
+            &map,
+        );
         assert!(cmap.contains("/CMapName /TeX-ecrm1000-cm-super-t1-0 def"));
     }
 
@@ -3036,7 +3135,12 @@ mod tests {
         let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
         encoding[65] = Some(b"A".to_vec());
         encoding[255] = Some(b"germandbls".to_vec());
-        let cmap = write_tounicode(&encoding, "ecrm1000", Some(b"cm-super-t1.enc".as_slice()), &map);
+        let cmap = write_tounicode(
+            &encoding,
+            "ecrm1000",
+            Some(b"cm-super-t1.enc".as_slice()),
+            &map,
+        );
         assert!(cmap.contains("<FF> <00FF>"), "{cmap}");
         // The dummy `A` name has no mapping and must stay absent; the point
         // is that slot 255 still completes without reading gtab[256].
@@ -3167,18 +3271,22 @@ def\n";
         // A predefined encoding other than StandardEncoding is a source
         // failure, not a silently empty vector.
         let unknown = parse_builtin_encoding(b"/Encoding ISOLatin1Encoding def\n");
-        assert!(unknown
-            .unwrap_err()
-            .0
-            .contains("unknown predefined encoding"));
+        assert!(
+            unknown
+                .unwrap_err()
+                .0
+                .contains("unknown predefined encoding")
+        );
 
         // The source reads lines until the terminating `def`; a truncated
         // program remains a visible error.
         let truncated = parse_builtin_encoding(b"/Encoding 256 array\ndup 0/A put\n");
-        assert!(truncated
-            .unwrap_err()
-            .0
-            .contains("unterminated Type 1 /Encoding"));
+        assert!(
+            truncated
+                .unwrap_err()
+                .0
+                .contains("unterminated Type 1 /Encoding")
+        );
     }
 
     #[test]
@@ -3201,26 +3309,42 @@ def\n";
         // TFM alias order must not change the selected program.
         let first = parse_map(b"cmr10 CMR10 <cmr10.pfb\nother CMR10 <cmbx10.pfb\n");
         assert_eq!(
-            first.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            first
+                .replacement_entry("CMR10")
+                .unwrap()
+                .font_file
+                .as_deref(),
             Some(b"cmr10.pfb".as_slice())
         );
         let reversed = parse_map(b"other CMR10 <cmbx10.pfb\ncmr10 CMR10 <cmr10.pfb\n");
         assert_eq!(
-            reversed.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            reversed
+                .replacement_entry("CMR10")
+                .unwrap()
+                .font_file
+                .as_deref(),
             Some(b"cmbx10.pfb".as_slice())
         );
         // A duplicate TFM line exits avl_do_entry before the ps link, so it
         // cannot smuggle a second PostScript alias into replacement.
         let duplicate_tfm = parse_map(b"cmr10 CMR10 <cmr10.pfb\ncmr10 CMBX10 <cmbx10.pfb\n");
         assert_eq!(
-            duplicate_tfm.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            duplicate_tfm
+                .replacement_entry("CMR10")
+                .unwrap()
+                .font_file
+                .as_deref(),
             Some(b"cmr10.pfb".as_slice())
         );
         assert!(duplicate_tfm.replacement_entry("CMBX10").is_none());
         // ps_tree only receives embedded Type1 font files.
         let non_type1 = parse_map(b"t CMR10 <cmr10.ttf\np CMR10 <cmr10.pfb\n");
         assert_eq!(
-            non_type1.replacement_entry("CMR10").unwrap().font_file.as_deref(),
+            non_type1
+                .replacement_entry("CMR10")
+                .unwrap()
+                .font_file
+                .as_deref(),
             Some(b"cmr10.pfb".as_slice())
         );
         let noembed = parse_map(b"a CMR10 cmr10.pfb\n");
@@ -3238,10 +3362,7 @@ def\n";
         let c = map.get("c").unwrap();
         assert_eq!(a.font_file.as_deref(), Some(b"caf\xe9.pfb".as_slice()));
         assert_eq!(b.font_file.as_deref(), Some(b"caf\xff.pfb".as_slice()));
-        assert_eq!(
-            c.encoding_file.as_deref(),
-            Some(b"caf\xe9.enc".as_slice())
-        );
+        assert_eq!(c.encoding_file.as_deref(), Some(b"caf\xe9.enc".as_slice()));
         // Both names collapse to the same replacement-character text, so a
         // lossy string key would merge two distinct source programs.
         assert_eq!(a.font_file_display(), b.font_file_display());
@@ -3258,13 +3379,7 @@ def\n";
         assert!(probe.replacement_entry("CMR10").is_some());
         let mut events = Vec::new();
         let replacement = parse_one("cmr10 CMR10 <cmbx10.pfb").unwrap();
-        assert!(probe.do_entry(
-            replacement,
-            MapMode::Replace,
-            false,
-            None,
-            &mut events
-        ));
+        assert!(probe.do_entry(replacement, MapMode::Replace, false, None, &mut events));
         assert_eq!(
             probe.get("cmr10").unwrap().font_file.as_deref(),
             Some(b"cmbx10.pfb".as_slice())
@@ -3276,13 +3391,7 @@ def\n";
         assert!(probe_delete.replacement_entry("CMR10").is_some());
         let mut events = Vec::new();
         let deletion = parse_one("cmr10 CMR10 <missing.pfb").unwrap();
-        assert!(probe_delete.do_entry(
-            deletion,
-            MapMode::Delete,
-            false,
-            None,
-            &mut events
-        ));
+        assert!(probe_delete.do_entry(deletion, MapMode::Delete, false, None, &mut events));
         assert!(probe_delete.get("cmr10").is_none());
         assert!(events.is_empty(), "{events:?}");
 
@@ -3292,13 +3401,7 @@ def\n";
         assert!(selected.lookup_replacement("CMR10").is_some());
         let mut events = Vec::new();
         let replacement = parse_one("cmr10 CMR10 <cmbx10.pfb").unwrap();
-        assert!(!selected.do_entry(
-            replacement,
-            MapMode::Replace,
-            false,
-            None,
-            &mut events
-        ));
+        assert!(!selected.do_entry(replacement, MapMode::Replace, false, None, &mut events));
         assert!(matches!(
             &events[0],
             MapEvent::Warning { message, .. }
@@ -3324,13 +3427,7 @@ def\n";
         let mut map = parse_map(b"cmr10 CMR10 <cmr10.pfb\n");
         let mut events = Vec::new();
         let replacement = parse_one("cmr10 CMBX10 <cmbx10.pfb").unwrap();
-        assert!(map.do_entry(
-            replacement,
-            MapMode::Replace,
-            false,
-            None,
-            &mut events
-        ));
+        assert!(map.do_entry(replacement, MapMode::Replace, false, None, &mut events));
         assert_eq!(
             map.get("cmr10").unwrap().font_file.as_deref(),
             Some(b"cmbx10.pfb".as_slice())
@@ -3354,13 +3451,7 @@ def\n";
         assert!(map.lookup_tfm("cmr10").is_some());
         let mut events = Vec::new();
         let replacement = parse_one("cmr10 CMBX10 <cmbx10.pfb").unwrap();
-        assert!(!map.do_entry(
-            replacement,
-            MapMode::Replace,
-            false,
-            None,
-            &mut events
-        ));
+        assert!(!map.do_entry(replacement, MapMode::Replace, false, None, &mut events));
         assert_eq!(
             map.get("cmr10").unwrap().font_file.as_deref(),
             Some(b"cmr10.pfb".as_slice())
@@ -3416,9 +3507,7 @@ def\n";
 
     #[test]
     fn replacement_lookup_obeys_source_slant_extend_suffix() {
-        let map = parse_map(
-            b"cmr10 CMR10 <cmr10.pfb\nsl CMR10 \" 0.167 SlantFont \" <cmr10.pfb\n",
-        );
+        let map = parse_map(b"cmr10 CMR10 <cmr10.pfb\nsl CMR10 \" 0.167 SlantFont \" <cmr10.pfb\n");
         assert_eq!(
             map.replacement_entry("CMR10-Slant_167")
                 .unwrap()
@@ -3428,7 +3517,12 @@ def\n";
         );
         // The transformed entry is in ps_tree, but this backend defers its
         // unsupported embedding until it is actually selected.
-        assert!(map.replacement_entry("CMR10-Slant_167").unwrap().unsupported.is_some());
+        assert!(
+            map.replacement_entry("CMR10-Slant_167")
+                .unwrap()
+                .unsupported
+                .is_some()
+        );
         assert_eq!(
             map.replacement_entry("ABCDEF+CMR10-Slant_167")
                 .unwrap()

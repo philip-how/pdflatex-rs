@@ -9,8 +9,7 @@
 use crate::Vm;
 use crate::eqtb::GlueSpec;
 use crate::eqtb::*;
-use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info};
-use crate::host::Host;
+use crate::fonts::{FONT_MAX, FONT_MEM_SIZE, read_font_info_io};
 use crate::ids::{CsId, FontId, NodeId, TokenList};
 use crate::nodes::{
     A_LEADERS, BoxNode, C_LEADERS, ColorStackCommand, MAX_DIMEN, NULL_FLAG, Node, PdfWhatsit,
@@ -678,7 +677,8 @@ impl Vm {
         };
         let face_result = {
             let info = &self.state.fonts[resource_font.0 as usize];
-            self.pdf_font_cache.face(resource_font, info)
+            self.pdf_font_cache
+                .face_io(&mut self.host, resource_font, info)
         };
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
@@ -747,7 +747,7 @@ impl Vm {
         if let Some(font) = existing {
             return font;
         }
-        match read_font_info(name, "", size) {
+        match read_font_info_io(&mut self.host, name, "", size) {
             Ok(mut parsed) => {
                 let used: usize = self.fonts.iter().map(|font| font.words).sum();
                 if self.font_ptr().0 as usize == FONT_MAX
@@ -810,12 +810,13 @@ impl Vm {
         if expand.auto_expand {
             if let Some(base) = expand.blink {
                 if self.ensure_vf_kind(base)? == VfKind::Virtual {
-                    let base_vf = self.pdf_vf.font(base).ok_or_else(|| {
-                        ShipoutError::VirtualFont {
-                            tag: "vf".to_string(),
-                            message: "missing virtual font".to_string(),
-                        }
-                    })?;
+                    let base_vf =
+                        self.pdf_vf
+                            .font(base)
+                            .ok_or_else(|| ShipoutError::VirtualFont {
+                                tag: "vf".to_string(),
+                                message: "missing virtual font".to_string(),
+                            })?;
                     let mut locals = Vec::with_capacity(base_vf.locals.len());
                     for local in &base_vf.locals {
                         let expanded = self.auto_expand_font(local.font, expand.expand_ratio);
@@ -841,14 +842,17 @@ impl Vm {
 
         let info = self.font(font).clone();
         let file = format!("{}.vf", info.name);
-        let Some((path, _display)) = Host::find_file(&file, lrs_kpse::Format::Vf) else {
+        let Some((path, _display)) = self.host.find_file_io(&file, lrs_kpse::Format::Vf) else {
             self.pdf_vf.set_kind(font, VfKind::Real);
             return Ok(VfKind::Real);
         };
-        let data = Host::read_file(&path).ok_or_else(|| ShipoutError::VirtualFont {
-            tag: "vf".to_string(),
-            message: "unexpected EOF or error".to_string(),
-        })?;
+        let data = self
+            .host
+            .read_file_io(&path, crate::session::ReadMode::Whole)
+            .ok_or_else(|| ShipoutError::VirtualFont {
+                tag: "vf".to_string(),
+                message: "unexpected EOF or error".to_string(),
+            })?;
         let mut sink = VfRuntimeSink {
             vm: self,
             vf_name: info.name.clone(),
@@ -878,9 +882,7 @@ impl Vm {
             VfKind::Virtual => {
                 self.vf_do_packet(font, character, content, cursor, resources, depth, at)
             }
-            VfKind::Real => {
-                self.pdf_emit_char(font, character, content, cursor, resources, at)
-            }
+            VfKind::Real => self.pdf_emit_char(font, character, content, cursor, resources, at),
         }
     }
 
@@ -1022,12 +1024,7 @@ impl Vm {
                     let rule_wd = reader.scaled(4, packet_size).map_err(vf_shipout_error)?;
                     if rule_wd > 0 && rule_ht > 0 {
                         content
-                            .set_rule(
-                                cursor.h,
-                                cursor.v,
-                                rule_wd as i64,
-                                rule_ht as i64,
-                            )
+                            .set_rule(cursor.h, cursor.v, rule_wd as i64, rule_ht as i64)
                             .map_err(|_| ShipoutError::DimensionOverflow { at })?;
                         if cmd == vf::SET_RULE {
                             cursor.h += rule_wd as i64;
@@ -1092,15 +1089,7 @@ impl Vm {
             }
             if let Some((paint_char, char_move)) = paint {
                 let f = require_font(f)?;
-                self.vf_output_char(
-                    f,
-                    paint_char,
-                    content,
-                    cursor,
-                    resources,
-                    depth,
-                    at,
-                )?;
+                self.vf_output_char(f, paint_char, content, cursor, resources, depth, at)?;
                 if char_move {
                     cursor.h += self.font(f).char_width(paint_char) as i64;
                 }
@@ -1230,10 +1219,7 @@ impl Vm {
         // `<Set fix_int...>`/object-stream gate (`pdftex.web:15489-15500`).
         // The value is clamped (not an error), and a positive level with a
         // fixed version below 1.5 is disabled with the source warning.
-        let mut objcompress_level = self
-            .eqtb
-            .int_par(PDF_OBJCOMPRESSLEVEL_CODE)
-            .clamp(0, 3);
+        let mut objcompress_level = self.eqtb.int_par(PDF_OBJCOMPRESSLEVEL_CODE).clamp(0, 3);
         if !((major > 1) || minor >= 5) && objcompress_level > 0 {
             self.pdf_warning_web(
                 "Object streams",
@@ -2154,7 +2140,9 @@ impl Vm {
             &image_refs,
             image_procset,
         );
-        self.state.pdf_objects.put_level(resources_object, resources_body, 1);
+        self.state
+            .pdf_objects
+            .put_level(resources_object, resources_body, 1);
 
         let mut header = b"/Type /XObject\n/Subtype /Form\n".to_vec();
         if let Some(attr) = attr {
@@ -2428,15 +2416,19 @@ impl Vm {
         let bytes = if let Some(bytes) = self.state.pdf_image_data.remove(&def.image) {
             bytes
         } else {
-            let file = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
+            let file = self
+                .host
+                .find_file_bytes_io(&entry.name, lrs_kpse::Format::Tex)
                 .ok_or(ShipoutError::PdfError {
                     primitive: "image",
                     message: "cannot find image file",
                 })?;
-            crate::host::Host::read_file(&file.0).ok_or(ShipoutError::PdfError {
-                primitive: "image",
-                message: "cannot find image file",
-            })?
+            self.host
+                .read_file_io(&file.0, crate::session::ReadMode::Whole)
+                .ok_or(ShipoutError::PdfError {
+                    primitive: "image",
+                    message: "cannot find image file",
+                })?
         };
         let parsed = crate::pdf::image::parse_image(&bytes, Some(entry.kind)).map_err(|error| {
             ShipoutError::PdfError {
@@ -2642,7 +2634,9 @@ impl Vm {
                     message: "cannot find image file",
                 },
             )?;
-            let path = crate::host::Host::find_file_bytes(&entry.name, lrs_kpse::Format::Tex)
+            let path = self
+                .host
+                .find_file_bytes_io(&entry.name, lrs_kpse::Format::Tex)
                 .map(|(path, _display)| path);
             SourceEntry::open(
                 SourceDocument::open(&bytes).map_err(|_error| ShipoutError::PdfError {
@@ -2876,6 +2870,7 @@ impl Vm {
                     &mut self.state.pdf_objects,
                     resources,
                     &mut self.pdf_font_cache,
+                    &mut self.host,
                     config.copy_fonts,
                     &mut warnings,
                 )
@@ -3028,9 +3023,16 @@ impl Vm {
         // inclusions.  The parsed document may be retained as the single
         // released record, but its copied-object identity map is empty.
         source_entry.source = source;
-        self.state
-            .pdf_imports
-            .finish_write(entry.name.clone(), source_entry, self.ini);
+        let stat = source_entry
+            .path
+            .clone()
+            .and_then(|path| self.host.source_file_stat_io(&path));
+        self.state.pdf_imports.finish_write_with_stat(
+            entry.name.clone(),
+            source_entry,
+            self.ini,
+            stat,
+        );
         Ok(())
     }
 
@@ -3166,8 +3168,7 @@ impl Vm {
             None
         };
         let body = if def.file {
-            let Some((path, _)) = crate::host::Host::find_file_bytes(&data, lrs_kpse::Format::Tex)
-            else {
+            let Some((path, _)) = self.host.find_file_bytes_io(&data, lrs_kpse::Format::Tex) else {
                 self.print_nl("! ");
                 self.print_bytes(&data);
                 self.print_str(" not found.");
@@ -3176,7 +3177,10 @@ impl Vm {
                     message: "cannot open file for embedding",
                 });
             };
-            let Some(mut bytes) = crate::host::Host::read_file(&path) else {
+            let Some(mut bytes) = self
+                .host
+                .read_file_io(&path, crate::session::ReadMode::Whole)
+            else {
                 self.print_nl("! ");
                 self.print_bytes(&data);
                 self.print_str(" not found.");

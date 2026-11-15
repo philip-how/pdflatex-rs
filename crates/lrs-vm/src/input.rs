@@ -2,7 +2,6 @@
 
 use crate::cmd::*;
 use crate::eqtb::*;
-use crate::host::Host;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
@@ -70,6 +69,10 @@ impl Vm {
     }
 
     pub fn end_file_reading(&mut self) {
+        if let InputName::File(fid) = self.cur_input().name {
+            let next = self.files.get(fid).map_or(0, |file| file.next);
+            self.host.note_source_consumed(fid, next);
+        }
         let start = self.cur_input().start;
         self.first = start;
         // etex.ch §24.362: warn when groups or conditionals begun in this
@@ -186,7 +189,7 @@ impl Vm {
             self.fatal_error("*** (job aborted, unsupported pipe input)");
             return;
         }
-        let Some((path, display)) = Host::find_file(&full, lrs_kpse::Format::Tex) else {
+        let Some((path, display)) = self.host.find_file_io(&full, lrs_kpse::Format::Tex) else {
             // §537 `prompt_file_name`: the attempted name (without the
             // default .tex), the current line, then the batch-mode abort.
             self.print_err("I can't find file `");
@@ -203,12 +206,12 @@ impl Vm {
             self.open_log_file();
         }
         let tracked_aux = self.loaded_aux_input_candidate(&path, &display);
-        let (lines, tracked_bytes) = match tracked_aux {
-            Some(_) => {
-                let (bytes, lines) = self.host.read_file_lines_with_bytes(&path);
-                (lines, Some(bytes))
-            }
-            None => (self.host.read_file_lines(&path), None),
+        let session = self.host.in_session();
+        let (lines, raw_bytes) = if session || tracked_aux.is_some() {
+            let (bytes, lines) = self.host.read_file_lines_io(&path);
+            (lines, Some(bytes))
+        } else {
+            (self.host.read_file_lines(&path), None)
         };
         let file = self.files.len();
         self.files.push(FileData {
@@ -217,7 +220,12 @@ impl Vm {
             lines,
             next: 0,
         });
-        if let (Some(canonical), Some(bytes)) = (tracked_aux, tracked_bytes) {
+        if session {
+            let prefetched = raw_bytes.as_ref().map_or(0, Vec::len);
+            let lines = self.files[file].lines.len();
+            self.host.note_source_open(file, &path, prefetched, lines);
+        }
+        if let (Some(canonical), Some(bytes)) = (tracked_aux, raw_bytes) {
             self.note_loaded_input_read(canonical, &display, file, bytes);
         }
         self.begin_file_reading(file);
@@ -529,10 +537,7 @@ impl Vm {
             }
             // §340: if an alignment entry has just ended, insert the
             // \<v_j> template and retry the delimiter token.
-            if self.cur_cmd <= CAR_RET
-                && self.cur_cmd >= TAB_MARK
-                && self.align_state == 0
-            {
+            if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
                 self.insert_v_template();
                 if self.done {
                     return;
@@ -1006,15 +1011,9 @@ impl Vm {
     }
 
     fn read_terminal_line(&mut self) -> Vec<u8> {
-        use std::io::BufRead;
         self.print_ln();
         self.host.flush_term(); // tex.web §62: update_terminal before input
-        let mut line = String::new();
-        let _ = std::io::stdin().lock().read_line(&mut line);
-        while line.ends_with('\n') || line.ends_with('\r') {
-            line.pop();
-        }
-        line.into_bytes()
+        self.host.read_stdin_line()
     }
 
     // double quote toggles TeX's quoted state and is not part of the name;
@@ -1168,8 +1167,8 @@ pub fn expand_input(vm: &mut Vm) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmd::BATCH_MODE;
     use crate::Vm;
+    use crate::cmd::BATCH_MODE;
 
     fn u_template(byte: u8) -> TokenList {
         TokenList::new(vec![Token::other(byte)])
@@ -1204,7 +1203,6 @@ mod tests {
             assert_eq!(vm.align_state, 0);
         }
     }
-
 }
 
 pub fn register(r: &mut Registry) {

@@ -7,7 +7,10 @@ use crate::nodes::{Node, Whatsit};
 use crate::pdf::ShipoutError;
 use crate::registry::Registry;
 use crate::token::*;
-use crate::{FileName, LOG_ONLY, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, TERM_ONLY, Vm, WRITE_TEXT};
+use crate::{
+    FileName, LOG_ONLY, NEW_STRING, READ_CLOSED, READ_JUST_OPEN, TERM_AND_LOG, TERM_ONLY, Vm,
+    WRITE_TEXT,
+};
 
 // §1341: extension subtypes.
 pub const OPEN_NODE: i32 = 0;
@@ -84,7 +87,7 @@ impl Vm {
             fname.ext = ".tex".to_string();
         }
         let full = fname.full();
-        match crate::host::Host::find_file(&full, lrs_kpse::Format::Tex) {
+        match self.host.find_file_io(&full, lrs_kpse::Format::Tex) {
             Some((path, _)) if self.host.open_in_file(n, &path) => {
                 self.read_open[n as usize] = READ_JUST_OPEN;
             }
@@ -130,10 +133,9 @@ impl Vm {
                 }
                 if let Err(e) = self.write_raw_object_immediate(id) {
                     match &e {
-                        ShipoutError::PdfError {
-                            primitive,
-                            message,
-                        } => self.pdf_error_scan(primitive, message),
+                        ShipoutError::PdfError { primitive, message } => {
+                            self.pdf_error_scan(primitive, message)
+                        }
                         _ => self.report_pdf_error(&e),
                     }
                 }
@@ -147,10 +149,9 @@ impl Vm {
                 let id = self.state.pdf_objects.last_xform();
                 if let Err(e) = self.write_form_object_immediate(id) {
                     match &e {
-                        ShipoutError::PdfError {
-                            primitive,
-                            message,
-                        } => self.pdf_error_scan(primitive, message),
+                        ShipoutError::PdfError { primitive, message } => {
+                            self.pdf_error_scan(primitive, message)
+                        }
                         _ => self.report_pdf_error(&e),
                     }
                 }
@@ -202,7 +203,7 @@ impl Vm {
         if self.tracks_loaded_any() {
             self.note_loaded_output_open(stream, &name);
         }
-        if self.log_opened && log_openout_enabled() {
+        if self.log_opened && self.host.log_openout_effective() {
             let old = self.selector;
             if self.eqtb.int_par(TRACING_ONLINE_CODE) <= 0 {
                 self.selector = crate::LOG_ONLY;

@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::session::{FileLayer, Journal, ReadMode, SessionEnv, StdinPolicy, TerminalPolicy};
+
 /// A failure detected while capturing process-wide startup state, before the
 /// interpreter has an input stream or log.  The source reports these through
 /// `FATAL`/`FATAL1`: a single stderr line and exit status 1, with no banner,
@@ -87,6 +89,16 @@ pub struct ReadStream {
     pub next: usize,
 }
 
+/// Runtime state that exists only for a session attempt.  It owns the
+/// attempt's file view, captured terminal bytes and stdin policy; the native
+/// fields on [`Host`] stay untouched (and unused) in session mode.
+pub(crate) struct AttemptHost {
+    pub(crate) layer: FileLayer,
+    pub(crate) terminal: Vec<u8>,
+    pub(crate) terminal_policy: TerminalPolicy,
+    pub(crate) stdin: StdinPolicy,
+}
+
 pub struct Host {
     pub term: BufWriter<Stdout>,
     pub log_file: Option<BufWriter<File>>,
@@ -120,12 +132,27 @@ pub struct Host {
     pub translate_display: Option<String>,
     pub xord: [u8; 256],
     pub xprn: [bool; 256],
+    /// Session attempt view, or `None` for the ordinary/native path.
+    pub(crate) attempt: Option<Box<AttemptHost>>,
+    /// Captured `FORCE_SOURCE_DATE` bytes.  Native hosts fill this from the
+    /// live environment at construction; sessions use their captured value.
+    force_source_date_raw: Option<Vec<u8>>,
+    /// Whether `\pdffilemoddate` uses UTC (source `FORCE_SOURCE_DATE` with a
+    /// present `SOURCE_DATE_EPOCH`).
+    file_date_utc: bool,
+    /// Captured `log_openout` policy for session attempts.
+    log_openout: bool,
+    /// A fixed session clock also fixes the elapsed-timer observation; it
+    /// must not expose process uptime.
+    fixed_clock: bool,
 }
 
 impl Host {
     pub fn new() -> Result<Host, StartupError> {
         let (start_secs, start_micros) = Self::now_parts();
         let source_date_epoch = Self::read_source_date_epoch()?;
+        let force_source_date_raw = std::env::var_os("FORCE_SOURCE_DATE")
+            .map(|value| c_string_bytes(value.as_bytes()).to_vec());
         let mut host = Host {
             term: BufWriter::new(std::io::stdout()),
             log_file: None,
@@ -145,13 +172,19 @@ impl Host {
             translate_display: None,
             xord: std::array::from_fn(|i| i as u8),
             xprn: std::array::from_fn(|i| (32..=126).contains(&i)),
+            attempt: None,
+            force_source_date_raw,
+            file_date_utc: false,
+            log_openout: crate::io::log_openout_enabled(),
+            fixed_clock: false,
         };
         // §134: `\year`, `\month`, `\day` and `\time` come from the start
         // time.  `get_date_and_time` (texmfmp.c) uses `gmtime` only when
         // `FORCE_SOURCE_DATE=1` (and then `SOURCE_DATE_EPOCH` fixes the
         // clock); otherwise it uses the current time broken down with
         // `localtime`, so the source epoch alone does not change them.
-        let force = Self::force_source_date();
+        let force = host.force_source_date_effective();
+        host.file_date_utc = force && source_date_epoch.is_some();
         let clock = if force {
             source_date_epoch.unwrap_or(start_secs)
         } else {
@@ -176,6 +209,104 @@ impl Host {
         }
         host.max_print_line = max_print_line;
         Ok(host)
+    }
+
+    /// Build the host for one session attempt from the captured session
+    /// environment and attempt clock.  This constructor never reads the live
+    /// environment or the process-global resolver.
+    pub(crate) fn new_session(
+        env: &SessionEnv,
+        start_secs: i64,
+        start_micros: i64,
+        layer: FileLayer,
+        terminal: TerminalPolicy,
+        stdin: StdinPolicy,
+        fixed_clock: bool,
+    ) -> Host {
+        let force = env.force_source_date();
+        let clock = if force {
+            env.source_date_epoch.unwrap_or(start_secs)
+        } else {
+            start_secs
+        };
+        let tm = broken_down_time(clock, force);
+        Host {
+            term: BufWriter::new(std::io::stdout()),
+            log_file: None,
+            open_out: HashMap::new(),
+            open_out_paths: HashMap::new(),
+            open_out_created_new: HashMap::new(),
+            created_out_files: Vec::new(),
+            open_in: HashMap::new(),
+            year: tm.tm_year + 1900,
+            month: tm.tm_mon + 1,
+            day: tm.tm_mday,
+            time: tm.tm_hour * 60 + tm.tm_min,
+            max_print_line: env.max_print_line,
+            start_secs,
+            start_micros,
+            source_date_epoch: env.source_date_epoch,
+            translate_display: None,
+            xord: std::array::from_fn(|i| i as u8),
+            xprn: std::array::from_fn(|i| (32..=126).contains(&i)),
+            attempt: Some(Box::new(AttemptHost {
+                layer,
+                terminal: Vec::new(),
+                terminal_policy: terminal,
+                stdin,
+            })),
+            force_source_date_raw: env.force_source_date_raw.clone(),
+            file_date_utc: env.use_utc_file_dates(),
+            log_openout: env.log_openout,
+            fixed_clock,
+        }
+    }
+
+    pub(crate) fn in_session(&self) -> bool {
+        self.attempt.is_some()
+    }
+
+    pub(crate) fn journal(&self) -> Option<&Journal> {
+        self.attempt.as_ref().map(|attempt| attempt.layer.journal())
+    }
+
+    pub(crate) fn captured_terminal(&self) -> Option<&[u8]> {
+        self.attempt
+            .as_ref()
+            .map(|attempt| attempt.terminal.as_slice())
+    }
+
+    pub(crate) fn take_attempt_layer(&mut self) -> Option<FileLayer> {
+        self.attempt.take().map(|attempt| attempt.layer)
+    }
+
+    pub(crate) fn install_source_overlay(&mut self, path: &Path, bytes: Vec<u8>) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.install_source(path, bytes);
+        }
+    }
+
+    pub(crate) fn force_source_date_effective(&self) -> bool {
+        matches!(self.force_source_date_raw.as_deref(), Some(b"1"))
+    }
+
+    pub(crate) fn use_utc_file_dates(&self) -> bool {
+        self.file_date_utc
+    }
+
+    pub(crate) fn log_openout_effective(&self) -> bool {
+        self.log_openout
+    }
+
+    /// Observation used by `\pdfelapsedtime`/`\pdfresettimer`.  A fixed
+    /// controlled clock returns its own instant (zero elapsed) instead of
+    /// leaking process uptime into a deterministic attempt.
+    pub(crate) fn elapsed_now(&self) -> (i64, i64) {
+        if self.fixed_clock {
+            (self.start_secs, self.start_micros)
+        } else {
+            Self::now_parts()
+        }
     }
 
     /// The current wall-clock time as (seconds since the epoch, microseconds).
@@ -221,16 +352,20 @@ impl Host {
 
     /// `FORCE_SOURCE_DATE` from the environment (`texmfmp.c`).
     pub fn force_source_date() -> bool {
-        matches!(std::env::var("FORCE_SOURCE_DATE").ok().as_deref(), Some("1"))
+        matches!(
+            std::env::var("FORCE_SOURCE_DATE").ok().as_deref(),
+            Some("1")
+        )
     }
 
     /// The warning belongs to each interpreter date-initialization site,
     /// not boolean queries or scratch hosts used to rebuild format handlers.
-    pub(crate) fn warn_force_source_date() {
-        let Some(value) = std::env::var_os("FORCE_SOURCE_DATE") else {
+    /// Session/native hosts use the value captured at construction.
+    pub(crate) fn warn_force_source_date_effective(&self) {
+        let Some(value) = self.force_source_date_raw.as_deref() else {
             return;
         };
-        let bytes = c_string_bytes(value.as_bytes());
+        let bytes = c_string_bytes(value);
         if bytes.is_empty() || bytes == b"0" || bytes == b"1" {
             return;
         }
@@ -259,17 +394,40 @@ impl Host {
 
     #[inline]
     pub fn write_term(&mut self, bytes: &[u8]) {
+        if self.attempt.is_some() {
+            let policy = self.attempt.as_ref().expect("checked").terminal_policy;
+            match policy {
+                TerminalPolicy::Forward => {
+                    let _ = self.term.write_all(bytes);
+                }
+                TerminalPolicy::Capture => self
+                    .attempt
+                    .as_mut()
+                    .expect("checked")
+                    .terminal
+                    .extend_from_slice(bytes),
+                TerminalPolicy::Closed => {}
+            }
+            return;
+        }
         let _ = self.term.write_all(bytes);
     }
 
     #[inline]
     pub fn write_log(&mut self, bytes: &[u8]) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.write_log(bytes);
+            return;
+        }
         if let Some(f) = self.log_file.as_mut() {
             let _ = f.write_all(bytes);
         }
     }
 
     pub fn open_log(&mut self, name: &str) -> std::io::Result<()> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.open_log(name);
+        }
         self.log_file = Some(BufWriter::new(File::create(name)?));
         Ok(())
     }
@@ -291,17 +449,38 @@ impl Host {
     }
 
     pub fn flush_log(&mut self) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.flush_log_buffer();
+            return;
+        }
         if let Some(f) = self.log_file.as_mut() {
             let _ = f.flush();
         }
     }
 
     pub fn flush_term(&mut self) {
+        if self.attempt.is_some() {
+            let policy = self.attempt.as_ref().expect("checked").terminal_policy;
+            if policy == TerminalPolicy::Forward {
+                let _ = self.term.flush();
+            }
+            return;
+        }
         let _ = self.term.flush();
     }
 
     /// `\openin` (§1275): read the whole file now and feed it line by line.
     pub fn open_in_file(&mut self, stream: u8, path: &Path) -> bool {
+        if self.attempt.is_some() {
+            let xord = self.xord;
+            let result = self
+                .attempt
+                .as_mut()
+                .expect("checked")
+                .layer
+                .open_input(stream, path, &xord);
+            return result;
+        }
         let Ok(data) = std::fs::read(path) else {
             return false;
         };
@@ -312,6 +491,15 @@ impl Host {
 
     /// One line for `\read`, without TeX's synthetic empty line at EOF.
     pub fn next_in_line(&mut self, stream: u8) -> Option<Vec<u8>> {
+        if self.attempt.is_some() {
+            let xord = self.xord;
+            return self
+                .attempt
+                .as_mut()
+                .expect("checked")
+                .layer
+                .next_input_line(stream, &xord);
+        }
         let entry = self.open_in.get_mut(&stream)?;
         if entry.next < entry.lines.len() {
             let line = entry.lines[entry.next].clone();
@@ -323,11 +511,18 @@ impl Host {
     }
 
     pub fn close_in(&mut self, stream: u8) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.close_input(stream);
+            return;
+        }
         self.open_in.remove(&stream);
     }
 
     /// `\openout` (§1370-1374): create a text output stream.
     pub fn open_out_file(&mut self, stream: u8, name: &str) -> std::io::Result<()> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.open_output(stream, name);
+        }
         // A checkpoint resume is a fail-closed transaction: it may create new
         // paths, but it must not truncate a pre-existing file it cannot
         // restore if an unrecorded continuation lookup later rejects the run.
@@ -348,16 +543,27 @@ impl Host {
     }
 
     pub fn write_out(&mut self, stream: u8, bytes: &[u8]) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.write_output(stream, bytes);
+            return;
+        }
         if let Some(f) = self.open_out.get_mut(&stream) {
             let _ = f.write_all(bytes);
         }
     }
 
     pub fn is_out_open(&self, stream: u8) -> bool {
+        if let Some(attempt) = self.attempt.as_ref() {
+            return attempt.layer.is_output_open(stream);
+        }
         self.open_out.contains_key(&stream)
     }
 
     pub fn close_out(&mut self, stream: u8) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.close_output(stream);
+            return;
+        }
         if let Some(mut f) = self.open_out.remove(&stream) {
             let _ = f.flush();
         }
@@ -374,6 +580,10 @@ impl Host {
     }
 
     pub fn flush_out(&mut self) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.flush_outputs();
+            return;
+        }
         for file in self.open_out.values_mut() {
             let _ = file.flush();
         }
@@ -381,11 +591,144 @@ impl Host {
 
     /// Format snapshots are host files too, so `dump.rs` goes through here.
     pub fn write_binary(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+        if self.attempt.is_some() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "session attempts cannot write a format file",
+            ));
+        }
         std::fs::write(name, bytes)
     }
 
     pub fn read_binary(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        if self.attempt.is_some() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "session format bytes are bound at session start",
+            ));
+        }
         std::fs::read(path)
+    }
+
+    /// Session/native lookup seam.  Native callers keep the static
+    /// [`Host::find_file`] behaviour (including the private checkpoint
+    /// guard); a session attempt consults its overlay, bound cwd and captured
+    /// resolver.
+    pub(crate) fn find_file_io(
+        &mut self,
+        name: &str,
+        format: lrs_kpse::Format,
+    ) -> Option<(PathBuf, String)> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.find_file(name, format);
+        }
+        Self::find_file(name, format)
+    }
+
+    pub(crate) fn find_file_bytes_io(
+        &mut self,
+        name: &[u8],
+        format: lrs_kpse::Format,
+    ) -> Option<(PathBuf, String)> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.find_file_bytes(name, format);
+        }
+        Self::find_file_bytes(name, format)
+    }
+
+    pub(crate) fn read_file_io(&mut self, path: &Path, mode: ReadMode) -> Option<Vec<u8>> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.read_file(path, mode);
+        }
+        let result = Self::read_file(path);
+        let _ = mode;
+        result
+    }
+
+    pub(crate) fn read_file_range_io(
+        &mut self,
+        path: &Path,
+        offset: usize,
+        length: usize,
+    ) -> Option<Vec<u8>> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.read_range(path, offset, length);
+        }
+        let data = Self::read_file(path)?;
+        let start = offset.min(data.len());
+        let end = start.saturating_add(length).min(data.len());
+        Some(data[start..end].to_vec())
+    }
+
+    pub(crate) fn file_metadata_io(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.file_metadata(path);
+        }
+        Self::file_metadata(path)
+    }
+
+    pub(crate) fn publish_pdf(&mut self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.publish_pdf(name, bytes);
+        }
+        std::fs::write(name, bytes)
+    }
+
+    /// PDF-import source stat through the attempt view.  The source compares
+    /// device/inode/mtime/size to decide whether a released document may be
+    /// reused; an overlay file gets a stable synthetic inode plus its current
+    /// logical length/mtime.
+    pub(crate) fn source_file_stat_io(
+        &mut self,
+        path: &Path,
+    ) -> Option<crate::pdf::import::SourceFileStat> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            let (len, mtime, ino) = attempt.layer.stat_identity(path)?;
+            return Some(crate::pdf::import::SourceFileStat::from_overlay(
+                len, mtime, ino,
+            ));
+        }
+        crate::pdf::import::source_file_stat(path)
+    }
+
+    pub(crate) fn note_source_open(
+        &mut self,
+        file_index: usize,
+        path: &Path,
+        prefetched_bytes: usize,
+        lines: usize,
+    ) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt
+                .layer
+                .note_source_open(file_index, path, prefetched_bytes, lines);
+        }
+    }
+
+    pub(crate) fn note_source_consumed(&mut self, file_index: usize, consumed_lines: usize) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt
+                .layer
+                .note_source_consumed(file_index, consumed_lines);
+        }
+    }
+
+    /// `\read` from the terminal.  A session has no shared process stdin; it
+    /// reports EOF exactly as a closed stdin does.  Native interaction keeps
+    /// reading the process stream.
+    pub(crate) fn read_stdin_line(&mut self) -> Vec<u8> {
+        if let Some(attempt) = self.attempt.as_ref() {
+            match attempt.stdin {
+                StdinPolicy::Closed => return Vec::new(),
+            }
+        }
+        use std::io::BufRead;
+        let mut line = String::new();
+        let _ = std::io::stdin().lock().read_line(&mut line);
+        while line.ends_with('\n') || line.ends_with('\r') {
+            line.pop();
+        }
+        line.into_bytes()
     }
 
     // §315-320: file lookup.  TeX searches the current directory first,
@@ -490,6 +833,29 @@ impl Host {
         };
         self.translate_display = Some(path.to_string_lossy().into_owned());
         let data = std::fs::read(&path).unwrap_or_default();
+        self.apply_translate_bytes(&data);
+    }
+
+    /// Session counterpart of [`Host::set_translate_file`]: resolution and
+    /// the read go through the attempt view.
+    pub(crate) fn set_translate_file_io(&mut self, name: &str) {
+        let query = if name.rsplit('/').next().unwrap_or(name).contains('.') {
+            name.to_string()
+        } else {
+            format!("{name}.tcx")
+        };
+        let Some((path, _)) = self.find_file_io(&query, lrs_kpse::Format::Web2c) else {
+            eprintln!("warning: Could not open char translation file `{query}'.");
+            return;
+        };
+        self.translate_display = Some(path.to_string_lossy().into_owned());
+        let data = self
+            .read_file_io(&path, ReadMode::Whole)
+            .unwrap_or_default();
+        self.apply_translate_bytes(&data);
+    }
+
+    fn apply_translate_bytes(&mut self, data: &[u8]) {
         for (lineno, raw) in data.split(|&b| b == b'\n').enumerate() {
             let text = String::from_utf8_lossy(raw);
             let text = text.split('%').next().unwrap_or("");
@@ -528,10 +894,19 @@ impl Host {
         split_lines(&data, true, &self.xord)
     }
 
-    /// Same read/translation seam as [`read_file_lines`], also returning the
-    /// exact raw bytes that were read.  Used only by the crate-private V8
-    /// main-aux input-baseline tracking; ordinary input never calls it.
-    pub(crate) fn read_file_lines_with_bytes(&self, path: &Path) -> (Vec<u8>, Vec<Vec<u8>>) {
+    /// Attempt/native source read seam.  It returns the exact rewritten bytes
+    /// and the buffered physical lines; the session journal distinguishes the
+    /// prefetched whole file from lines the scanner later consumes.
+    pub(crate) fn read_file_lines_io(&mut self, path: &Path) -> (Vec<u8>, Vec<Vec<u8>>) {
+        if self.attempt.is_some() {
+            let xord = self.xord;
+            return self
+                .attempt
+                .as_mut()
+                .expect("checked")
+                .layer
+                .read_source_lines(path, &xord);
+        }
         let data = std::fs::read(path).unwrap_or_default();
         let lines = split_lines(&data, true, &self.xord);
         (data, lines)
@@ -541,7 +916,7 @@ impl Host {
 /// `a_make_name_string`/`pack_file_name` display convention: a relative
 /// path found in the current directory is shown as `./name`.
 #[cfg(unix)]
-fn byte_name_variants(name: &[u8], format: lrs_kpse::Format) -> Vec<Vec<u8>> {
+pub(crate) fn byte_name_variants(name: &[u8], format: lrs_kpse::Format) -> Vec<Vec<u8>> {
     let suffixes = format.suffixes();
     if suffixes
         .iter()
@@ -563,7 +938,7 @@ fn byte_name_variants(name: &[u8], format: lrs_kpse::Format) -> Vec<Vec<u8>> {
     out
 }
 
-fn local_display(name: &str) -> String {
+pub(crate) fn local_display(name: &str) -> String {
     if name.starts_with('/') || name.starts_with("../") || name.starts_with("..\\") {
         return name.to_string();
     }
@@ -575,7 +950,11 @@ fn local_display(name: &str) -> String {
 /// dropped, trailing blanks are not part of a line (§31), and every byte is
 /// mapped through the translate table (`xord`).  The live checkpoint profile
 /// reuses this exact split when it derives or validates a saved raw prefix.
-pub(crate) fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 256]) -> Vec<Vec<u8>> {
+pub(crate) fn split_lines(
+    data: &[u8],
+    empty_file_is_blank: bool,
+    xord: &[u8; 256],
+) -> Vec<Vec<u8>> {
     let mut lines = Vec::new();
     let mut cur = Vec::new();
     for &b in data {
@@ -603,7 +982,7 @@ pub(crate) fn split_lines(data: &[u8], empty_file_is_blank: bool, xord: &[u8; 25
 }
 
 /// The C view of an environment value: bytes up to the first NUL.
-fn c_string_bytes(bytes: &[u8]) -> &[u8] {
+pub(crate) fn c_string_bytes(bytes: &[u8]) -> &[u8] {
     let end = bytes
         .iter()
         .position(|&byte| byte == 0)
@@ -623,7 +1002,7 @@ fn c_string_bytes(bytes: &[u8]) -> &[u8] {
 /// returned unsigned value is assigned to `time_t`; on the pinned 64-bit
 /// target that is a wrapping two's-complement conversion, so `-1` and
 /// `18446744073709551615` both denote the epoch one second before 1970.
-fn parse_source_date_epoch(bytes: &[u8]) -> Result<i64, ()> {
+pub(crate) fn parse_source_date_epoch(bytes: &[u8]) -> Result<i64, ()> {
     let bytes = c_string_bytes(bytes);
     if bytes.is_empty() {
         // `strtoull("")` performs no conversion and leaves `endptr` on the
@@ -721,9 +1100,7 @@ mod tests {
         let error = StartupError::InvalidSourceDateEpoch {
             value: b"1\0ignored".to_vec(),
         };
-        assert!(error
-            .diagnostic()
-            .ends_with(b"$SOURCE_DATE_EPOCH: 1.\n"));
+        assert!(error.diagnostic().ends_with(b"$SOURCE_DATE_EPOCH: 1.\n"));
     }
 
     #[test]
@@ -801,7 +1178,7 @@ mod tests {
 }
 
 // Match kpathsea's readability check without opening a device or FIFO.
-fn readable_input(path: &Path) -> bool {
+pub(crate) fn readable_input(path: &Path) -> bool {
     if path.is_dir() {
         return false;
     }

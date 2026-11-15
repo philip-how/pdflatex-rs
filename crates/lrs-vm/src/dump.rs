@@ -105,6 +105,9 @@ const PRINTABLE_FOOTER_LEN: usize = 8 + 32;
 // schema-32 format.
 const VERSION: u32 = 33;
 
+pub(crate) const FORMAT_MAGIC: &[u8; 8] = MAGIC;
+pub(crate) const FORMAT_VERSION: u32 = VERSION;
+
 /// The format extension used by this engine (`tex.web`'s `.fmt`).
 pub const FORMAT_EXTENSION: &str = ".lfmt";
 
@@ -233,19 +236,45 @@ impl Vm {
             .host
             .read_binary(&path)
             .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        self.load_format_data(&data, &path.display().to_string(), Some(&path), false)
+    }
+
+    /// Load a format from bytes already read by a session baseline.  The
+    /// ordinary path validates and decodes exactly like [`Vm::load_format`];
+    /// session mode additionally refuses a format whose restore would reopen
+    /// external image files outside the attempt file view.
+    pub(crate) fn load_format_bytes(&mut self, data: &[u8], display: &str) -> Result<(), String> {
+        self.load_format_data(data, display, None, true)
+    }
+
+    fn load_format_data(
+        &mut self,
+        data: &[u8],
+        path_display: &str,
+        path_for_identity: Option<&std::path::Path>,
+        session: bool,
+    ) -> Result<(), String> {
         if data.len() < 12 || &data[..8] != MAGIC {
-            return Err(format!("{} is not an lrs-vm format", path.display()));
+            return Err(format!("{path_display} is not an lrs-vm format"));
         }
         let version = u32::from_le_bytes([data[8], data[9], data[10], data[11]]);
         if version != VERSION {
             return Err(format!(
-                "{} has format version {version}, expected {VERSION}",
-                path.display()
+                "{path_display} has format version {version}, expected {VERSION}"
             ));
         }
         let mut cursor = std::io::Cursor::new(&data[12..]);
         let format: FormatState = bincode::deserialize_from(&mut cursor)
-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+            .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
+        // A format that reopens dumped runtime images during restore would
+        // read them through native static I/O before the attempt file view
+        // exists.  Refuse that profile explicitly instead of silently
+        // bypassing the session; the genuine ordinary format has no rows.
+        if session && !format.pdf_images.entries.is_empty() {
+            return Err(format!(
+                "bad format data in {path_display}: session format runtime image resources are unsupported"
+            ));
+        }
         // Provenance is optional for ordinary format loading. A valid OS
         // path need not be UTF-8 (e.g. an ASCII symlink to a byte-name file).
         // Only the private String-based checkpoint profile requires a
@@ -255,17 +284,19 @@ impl Vm {
         let format_identity = if self.tracks_loaded_any() {
             let format_ident = format.format_ident.clone();
             let format_interaction = format.interaction;
-            std::fs::canonicalize(&path).ok().and_then(|canonical| {
-                canonical
-                    .to_str()
-                    .map(|path| crate::checkpoint::LoadedFormatIdentity {
-                        path: path.to_string(),
-                        len: data.len() as u64,
-                        sha256: crate::checkpoint::sha256(&data),
-                        format_ident,
-                        interaction: format_interaction,
-                    })
-            })
+            path_for_identity
+                .and_then(|path| std::fs::canonicalize(path).ok())
+                .and_then(|canonical| {
+                    canonical
+                        .to_str()
+                        .map(|path| crate::checkpoint::LoadedFormatIdentity {
+                            path: path.to_string(),
+                            len: data.len() as u64,
+                            sha256: crate::checkpoint::sha256(data),
+                            format_ident,
+                            interaction: format_interaction,
+                        })
+                })
         } else {
             None
         };
@@ -273,8 +304,7 @@ impl Vm {
             let footer = &data[12 + cursor.position() as usize..];
             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
                 return Err(format!(
-                    "bad format data in {}: missing schema-33 printable table",
-                    path.display()
+                    "bad format data in {path_display}: missing schema-33 printable table"
                 ));
             }
             let mut table = [false; 256];
@@ -285,18 +315,16 @@ impl Vm {
         };
         let mut state = format
             .restore()
-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+            .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
         validate_font_param_tables(&state)
-            .map_err(|e| format!("bad format data in {}: {e}", path.display()))?;
+            .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
         let max_print_line = self.host.max_print_line.unwrap_or(79);
         scrub_loaded_state(&mut state, max_print_line);
-        let interaction = state.interaction;
-        let etex = state.etex;
         // A format dumps meanings, not Rust fn pointers; rebuild handlers
         // without touching the restored eqtb.  Do this before committing the
         // restored State so a failed load leaves the previous State and
         // receipt ledger untouched.
-        let scratch = Vm::new(interaction, etex).map_err(|error| error.to_string())?;
+        let handlers = crate::dispatch::fresh_handlers();
         self.state = state;
         // A schema-33 format always carries the frozen printable pool table;
         // its bytes are the format's, independent of runtime TCX or prior
@@ -387,7 +415,7 @@ impl Vm {
         self.pdf_form_active.clear();
         self.pdf_shipping_page = false;
         self.pdf_cur_page_height = 0;
-        self.handlers = scratch.handlers;
+        self.handlers = handlers;
         self.loaded_format = format_identity;
         self.loaded_format_loaded = true;
         Ok(())
