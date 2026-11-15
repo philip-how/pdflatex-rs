@@ -1,0 +1,160 @@
+{
+  "long": {
+    "samples": 1200,
+    "flush_node_list": {
+      "inclusive_samples": 76,
+      "leaves": {
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 20,
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 18,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 11,
+        "core::ptr::drop_glue::<lrs_vm::nodes::Node>": 8,
+        "core::ptr::drop_glue::<lrs_vm::nodes::NodeSlot>": 3,
+        "<lrs_vm::nodes::NodeArena>::free_node": 3,
+        "<core::option::Option<lrs_vm::ids::NodeId> as core::clone::Clone>::clone": 3,
+        "<alloc::vec::Vec<lrs_vm::ids::NodeId>>::push_mut": 2,
+        "<lrs_vm::ids::NodeId as core::clone::Clone>::clone": 2,
+        "<lrs_vm::ids::FontId as core::clone::Clone>::clone": 2,
+        "<alloc::raw_vec::RawVecInner>::non_null::<lrs_vm::ids::NodeId>": 1,
+        "<usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::get": 1,
+        "<lrs_vm::eqtb::GlueSpec as core::clone::Clone>::clone": 1,
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 1
+      }
+    },
+    "copy_node_list": {
+      "inclusive_samples": 84,
+      "leaves": {
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 27,
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 18,
+        "<lrs_vm::nodes::NodeArena>::alloc": 13,
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 6,
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 6,
+        "core::ptr::write::<core::option::Option<lrs_vm::nodes::NodeSlot>>": 4,
+        "<alloc::vec::Vec<lrs_vm::ids::NodeId>>::pop": 3,
+        "<lrs_vm::nodes::NodeArena>::set_link": 2,
+        "<usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::index_mut": 1,
+        "<core::option::Option<lrs_vm::ids::NodeId> as core::clone::Clone>::clone": 1,
+        "<lrs_vm::eqtb::GlueSpec as core::clone::Clone>::clone": 1,
+        "core::ptr::drop_glue::<core::option::Option<lrs_vm::nodes::NodeSlot>>": 1,
+        "<alloc::vec::Vec<core::option::Option<lrs_vm::nodes::NodeSlot>>>::as_mut_slice": 1
+      }
+    },
+    "<lrs_vm::nodes::Node as core::clone::Clone>::clone": {
+      "leaf_samples": 45,
+      "parents": {
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 23,
+        "<<lrs_vm::nodes::Node as core::clone::Clone>::clone as core::ops::function::FnOnce<(&lrs_vm::nodes::Node,)>>::call_once": 6,
+        "<core::option::Option<&lrs_vm::nodes::Node>>::map::<lrs_vm::nodes::Node, <lrs_vm::nodes::Node as core::clone::Clone>::clone>": 5,
+        "<lrs_vm::paragraph::LineBreaker>::try_hyphenate": 4,
+        "<lrs_vm::Vm>::vlist_out": 2,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 2,
+        "<lrs_vm::Vm>::line_break": 1,
+        "<lrs_vm::paragraph::LineBreaker>::try_break": 1,
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 1
+      }
+    },
+    "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": {
+      "leaf_samples": 19,
+      "parents": {
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 18,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 1
+      }
+    },
+    "flush_clone_union_samples": 25
+  },
+  "arxiv-2611.14493": {
+    "samples": 2873,
+    "flush_node_list": {
+      "inclusive_samples": 24,
+      "leaves": {
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 9,
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 6,
+        "<lrs_vm::nodes::NodeArena>::free_node": 3,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 2,
+        "<alloc::raw_vec::RawVecInner>::non_null::<lrs_vm::ids::NodeId>": 1,
+        "core::ptr::drop_glue::<lrs_vm::nodes::Node>": 1,
+        "core::ptr::drop_glue::<lrs_vm::nodes::NodeSlot>": 1,
+        "<core::option::Option<lrs_vm::ids::NodeId> as core::clone::Clone>::clone": 1
+      }
+    },
+    "copy_node_list": {
+      "inclusive_samples": 26,
+      "leaves": {
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 10,
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 4,
+        "core::ptr::write::<core::option::Option<lrs_vm::nodes::NodeSlot>>": 3,
+        "<lrs_vm::nodes::NodeArena>::alloc": 3,
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 2,
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 2,
+        "<usize as core::slice::index::SliceIndex<[core::option::Option<lrs_vm::nodes::NodeSlot>]>>::index_mut": 1,
+        "<alloc::vec::Vec<lrs_vm::ids::NodeId>>::pop": 1
+      }
+    },
+    "<lrs_vm::nodes::Node as core::clone::Clone>::clone": {
+      "leaf_samples": 18,
+      "parents": {
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 9,
+        "<lrs_vm::Vm>::line_break": 2,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 2,
+        "<<lrs_vm::nodes::Node as core::clone::Clone>::clone as core::ops::function::FnOnce<(&lrs_vm::nodes::Node,)>>::call_once": 2,
+        "<lrs_vm::paragraph::LineBreaker>::try_hyphenate": 1,
+        "<lrs_vm::paragraph::LineBreaker>::run": 1,
+        "<lrs_vm::paragraph::LineBreaker>::total_pw": 1
+      }
+    },
+    "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": {
+      "leaf_samples": 11,
+      "parents": {
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 10,
+        "<lrs_vm::Vm>::build_page": 1
+      }
+    },
+    "flush_clone_union_samples": 10
+  },
+  "arxiv-2401.02010": {
+    "samples": 1080,
+    "flush_node_list": {
+      "inclusive_samples": 19,
+      "leaves": {
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 6,
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 4,
+        "core::ptr::drop_glue::<lrs_vm::nodes::Node>": 3,
+        "<lrs_vm::nodes::NodeArena>::free_node": 2,
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 1,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 1,
+        "<lrs_vm::eqtb::GlueSpec as core::clone::Clone>::clone": 1,
+        "core::ptr::drop_glue::<lrs_vm::nodes::NodeSlot>": 1
+      }
+    },
+    "copy_node_list": {
+      "inclusive_samples": 29,
+      "leaves": {
+        "<lrs_vm::nodes::NodeArena>::alloc": 9,
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 8,
+        "<lrs_vm::nodes::Node as core::clone::Clone>::clone": 4,
+        "lib": 2,
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 2,
+        "<lrs_vm::nodes::NodeArena>::set_link": 1,
+        "core::ptr::drop_glue::<core::option::Option<lrs_vm::nodes::NodeSlot>>": 1,
+        "core::ptr::write::<core::option::Option<lrs_vm::nodes::NodeSlot>>": 1,
+        "<core::option::Option<lrs_vm::nodes::NodeSlot>>::as_ref": 1
+      }
+    },
+    "<lrs_vm::nodes::Node as core::clone::Clone>::clone": {
+      "leaf_samples": 11,
+      "parents": {
+        "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": 6,
+        "<lrs_vm::paragraph::LineBreaker>::run": 2,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 2,
+        "<lrs_vm::Vm>::pre_display_size": 1
+      }
+    },
+    "<lrs_vm::nodes::NodeSlot as core::clone::Clone>::clone": {
+      "leaf_samples": 9,
+      "parents": {
+        "<lrs_vm::nodes::NodeArena>::copy_node_list": 8,
+        "<lrs_vm::nodes::NodeArena>::flush_node_list": 1
+      }
+    },
+    "flush_clone_union_samples": 6
+  }
+}

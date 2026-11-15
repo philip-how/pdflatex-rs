@@ -1,0 +1,92 @@
+[
+  {
+    "case": "long",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 55,
+    "expected_pages": 55,
+    "files": {
+      "long.tex": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+    },
+    "counter": [
+      "NODECOUNT flush_calls=196922 flush_total=691300 flush_heap=51 copy_total=419760 copy_heap=34 ship_total=193345 ship_heap=17 hpack_total=187890 hpack_heap=0",
+      "NODECOUNT variant=Char flush=512972 copy=304237 ship=135226 hpack=135226",
+      "NODECOUNT variant=HList flush=6970 copy=4514 ship=2367 hpack=126",
+      "NODECOUNT variant=VList flush=499 copy=220 ship=165 hpack=0",
+      "NODECOUNT variant=Rule flush=73 copy=0 ship=0 hpack=74",
+      "NODECOUNT variant=Ligature flush=880 copy=544 ship=272 hpack=272",
+      "NODECOUNT variant=Disc flush=49683 copy=33122 ship=16561 hpack=16561",
+      "NODECOUNT variant=Whatsit flush=51 copy=34 ship=17 hpack=0",
+      "NODECOUNT variant=Glue flush=78491 copy=52141 ship=26263 hpack=23658",
+      "NODECOUNT variant=Kern flush=40066 copy=23882 ship=11941 hpack=11941",
+      "NODECOUNT variant=Penalty flush=1615 copy=1066 ship=533 hpack=32"
+    ]
+  },
+  {
+    "case": "arxiv-2611.14493",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 10,
+    "expected_pages": 10,
+    "files": {
+      "00README.json": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6",
+      "ACM-Reference-Format.bst": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39",
+      "acmart.cls": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9",
+      "main.bbl": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f",
+      "main.tex": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1",
+      "plot6_tool_count_vs_variance.png": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56",
+      "plot7_category_vs_variance.png": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70",
+      "plot_stability_heatmap.png": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d",
+      "references.bib": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd",
+      "main.aux": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7",
+      "main.out": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+    },
+    "counter": [
+      "NODECOUNT flush_calls=185154 flush_total=539619 flush_heap=5403 copy_total=459585 copy_heap=4881 ship_total=61108 ship_heap=436 hpack_total=93606 hpack_heap=275",
+      "NODECOUNT variant=Char flush=324019 copy=271591 ship=37004 hpack=64004",
+      "NODECOUNT variant=HList flush=27067 copy=23915 ship=2653 hpack=1000",
+      "NODECOUNT variant=VList flush=3062 copy=2561 ship=345 hpack=288",
+      "NODECOUNT variant=Rule flush=8258 copy=7609 ship=569 hpack=642",
+      "NODECOUNT variant=Ins flush=0 copy=0 ship=0 hpack=1",
+      "NODECOUNT variant=Mark flush=554 copy=474 ship=80 hpack=0",
+      "NODECOUNT variant=Ligature flush=1132 copy=908 ship=154 hpack=271",
+      "NODECOUNT variant=Disc flush=20076 copy=17604 ship=2472 hpack=4671",
+      "NODECOUNT variant=Whatsit flush=9470 copy=8625 ship=670 hpack=590",
+      "NODECOUNT variant=Math flush=642 copy=554 ship=82 hpack=116",
+      "NODECOUNT variant=Glue flush=105581 copy=91756 ship=12478 hpack=15074",
+      "NODECOUNT variant=Kern flush=23212 copy=19785 ship=2472 hpack=4257",
+      "NODECOUNT variant=MarginKern flush=3806 copy=3321 ship=485 hpack=796",
+      "NODECOUNT variant=Penalty flush=12641 copy=10882 ship=1644 hpack=1192",
+      "NODECOUNT variant=Unset flush=99 copy=0 ship=0 hpack=704"
+    ]
+  },
+  {
+    "case": "arxiv-2401.02010",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 27,
+    "expected_pages": 27,
+    "files": {
+      "main.tex": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375",
+      "main.aux": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+    },
+    "counter": [
+      "NODECOUNT flush_calls=191675 flush_total=588099 flush_heap=1650 copy_total=477355 copy_heap=1350 ship_total=88337 ship_heap=262 hpack_total=117517 hpack_heap=300",
+      "NODECOUNT variant=Char flush=353605 copy=288420 ship=53059 hpack=72339",
+      "NODECOUNT variant=HList flush=46213 copy=36101 ship=6630 hpack=10209",
+      "NODECOUNT variant=VList flush=4567 copy=3612 ship=608 hpack=1019",
+      "NODECOUNT variant=Rule flush=1662 copy=1504 ship=195 hpack=149",
+      "NODECOUNT variant=Ins flush=0 copy=0 ship=0 hpack=1",
+      "NODECOUNT variant=Mark flush=44 copy=40 ship=4 hpack=0",
+      "NODECOUNT variant=Ligature flush=1359 copy=1110 ship=206 hpack=216",
+      "NODECOUNT variant=Disc flush=8510 copy=7190 ship=1320 hpack=1320",
+      "NODECOUNT variant=Whatsit flush=2609 copy=2118 ship=412 hpack=546",
+      "NODECOUNT variant=Math flush=19419 copy=15599 ship=2967 hpack=3785",
+      "NODECOUNT variant=Noad flush=396 copy=0 ship=0 hpack=0",
+      "NODECOUNT variant=Glue flush=106823 copy=86845 ship=16503 hpack=17693",
+      "NODECOUNT variant=Kern flush=32180 copy=26281 ship=4777 hpack=8203",
+      "NODECOUNT variant=Penalty flush=10252 copy=8535 ship=1656 hpack=887",
+      "NODECOUNT variant=Unset flush=460 copy=0 ship=0 hpack=1150"
+    ]
+  }
+]

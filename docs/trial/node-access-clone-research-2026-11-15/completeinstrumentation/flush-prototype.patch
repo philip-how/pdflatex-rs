@@ -1,0 +1,114 @@
+diff --git a/crates/lrs-vm/src/nodes.rs b/crates/lrs-vm/src/nodes.rs
+index 9d657bf1..a4f51e67 100644
+--- a/crates/lrs-vm/src/nodes.rs
++++ b/crates/lrs-vm/src/nodes.rs
+@@ -1692,41 +1692,67 @@ impl NodeArena {
+     pub fn flush_node_list(&mut self, id: Option<NodeId>) {
+         let mut p = id;
+         while let Some(cur) = p {
+-            let Some(slot) = self
+-                .slots
+-                .get(cur.0 as usize)
+-                .and_then(|s| s.as_ref())
+-                .cloned()
+-            else {
++            let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
+                 break;
+             };
++            // Copy only the link fields before recursing.  The old code cloned
++            // the whole 112-byte NodeSlot (including any token-list handles)
++            // only to inspect the child links and then dropped the clone.
++            let next = slot.link;
++            let mut children = [None; 5];
++            let mut child_count = 0;
++            let mut span_head = None;
+             match &slot.node {
+-                Node::HList(b) | Node::VList(b) => self.flush_node_list(b.list),
++                Node::HList(b) | Node::VList(b) => {
++                    children[0] = b.list;
++                    child_count = 1;
++                }
+                 Node::Unset(u) => {
+-                    self.flush_node_list(u.list);
+-                    self.flush_span_list(u.span_head);
++                    children[0] = u.list;
++                    child_count = 1;
++                    span_head = u.span_head;
++                }
++                Node::Ins { list, .. } => {
++                    children[0] = *list;
++                    child_count = 1;
++                }
++                Node::Adjust(list) => {
++                    children[0] = *list;
++                    child_count = 1;
++                }
++                Node::Ligature { list, .. } => {
++                    children[0] = *list;
++                    child_count = 1;
+                 }
+-                Node::Ins { list, .. } => self.flush_node_list(*list),
+-                Node::Adjust(list) => self.flush_node_list(*list),
+-                Node::Ligature { list, .. } => self.flush_node_list(*list),
+                 Node::Disc {
+                     pre_break,
+                     post_break,
+                     ..
+                 } => {
+-                    self.flush_node_list(*pre_break);
+-                    self.flush_node_list(*post_break);
++                    children[0] = *pre_break;
++                    children[1] = *post_break;
++                    child_count = 2;
++                }
++                Node::Glue { leader, .. } => {
++                    children[0] = *leader;
++                    child_count = 1;
+                 }
+-                Node::Glue { leader, .. } => self.flush_node_list(*leader),
+                 Node::Noad(n) => {
+                     for field in [&n.nucleus, &n.supscr, &n.subscr, &n.accent] {
+                         match field {
+-                            MathField::SubBox(id) => self.flush_node_list(Some(*id)),
+-                            MathField::SubMlist(list) => self.flush_node_list(*list),
++                            MathField::SubBox(id) => {
++                                children[child_count] = Some(*id);
++                                child_count += 1;
++                            }
++                            MathField::SubMlist(list) => {
++                                children[child_count] = *list;
++                                child_count += 1;
++                            }
+                             _ => {}
+                         }
+                     }
+-                    self.flush_node_list(n.new_hlist);
++                    children[child_count] = n.new_hlist;
++                    child_count += 1;
+                 }
+                 Node::Choice {
+                     display,
+@@ -1734,14 +1760,18 @@ impl NodeArena {
+                     script,
+                     script_script,
+                 } => {
+-                    self.flush_node_list(*display);
+-                    self.flush_node_list(*text);
+-                    self.flush_node_list(*script);
+-                    self.flush_node_list(*script_script);
++                    children = [*display, *text, *script, *script_script, None];
++                    child_count = 4;
+                 }
+                 _ => {}
+             }
+-            p = slot.link;
++            for child in children[..child_count].iter().copied() {
++                self.flush_node_list(child);
++            }
++            if span_head.is_some() {
++                self.flush_span_list(span_head);
++            }
++            p = next;
+             self.free_node(cur);
+         }
+     }

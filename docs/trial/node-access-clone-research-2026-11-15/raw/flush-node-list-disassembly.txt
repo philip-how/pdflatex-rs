@@ -1,0 +1,342 @@
+
+/home/philip/.cache/latex-rs-perf-reviewed-current-2026-11-15/bin/lrs-vm-profile:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+00000000002f72c0 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list>:
+  2f72c0:	83 fe 01             	cmp    $0x1,%esi
+  2f72c3:	0f 85 87 03 00 00    	jne    2f7650 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x390>
+  2f72c9:	55                   	push   %rbp
+  2f72ca:	48 89 e5             	mov    %rsp,%rbp
+  2f72cd:	41 57                	push   %r15
+  2f72cf:	41 56                	push   %r14
+  2f72d1:	41 55                	push   %r13
+  2f72d3:	41 54                	push   %r12
+  2f72d5:	53                   	push   %rbx
+  2f72d6:	48 81 ec 98 00 00 00 	sub    $0x98,%rsp
+  2f72dd:	48 89 fb             	mov    %rdi,%rbx
+  2f72e0:	4c 8d a5 58 ff ff ff 	lea    -0xa8(%rbp),%r12
+  2f72e7:	eb 2c                	jmp    2f7315 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x55>
+  2f72e9:	48 8b 43 20          	mov    0x20(%rbx),%rax
+  2f72ed:	46 89 3c b0          	mov    %r15d,(%rax,%r14,4)
+  2f72f1:	49 ff c6             	inc    %r14
+  2f72f4:	4c 89 73 28          	mov    %r14,0x28(%rbx)
+  2f72f8:	0f 1f 84 00 00 00 00 	nopl   0x0(%rax,%rax,1)
+  2f72ff:	00 
+  2f7300:	4c 89 e7             	mov    %r12,%rdi
+  2f7303:	e8 b8 be df ff       	call   f31c0 <_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs48zGWR40Gey_6lrs_vm5nodes4NodeEBF_>
+  2f7308:	f6 45 d4 01          	testb  $0x1,-0x2c(%rbp)
+  2f730c:	8b 55 d0             	mov    -0x30(%rbp),%edx
+  2f730f:	0f 84 2a 03 00 00    	je     2f763f <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x37f>
+  2f7315:	89 d1                	mov    %edx,%ecx
+  2f7317:	48 39 4b 10          	cmp    %rcx,0x10(%rbx)
+  2f731b:	0f 86 1e 03 00 00    	jbe    2f763f <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x37f>
+  2f7321:	48 8b 73 08          	mov    0x8(%rbx),%rsi
+  2f7325:	48 6b c1 70          	imul   $0x70,%rcx,%rax
+  2f7329:	44 8b 3c 06          	mov    (%rsi,%rax,1),%r15d
+  2f732d:	48 89 45 c0          	mov    %rax,-0x40(%rbp)
+  2f7331:	48 01 c6             	add    %rax,%rsi
+  2f7334:	45 85 ff             	test   %r15d,%r15d
+  2f7337:	89 55 cc             	mov    %edx,-0x34(%rbp)
+  2f733a:	48 89 8d 48 ff ff ff 	mov    %rcx,-0xb8(%rbp)
+  2f7341:	74 1d                	je     2f7360 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0xa0>
+  2f7343:	41 83 ff 02          	cmp    $0x2,%r15d
+  2f7347:	0f 84 f2 02 00 00    	je     2f763f <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x37f>
+  2f734d:	44 8b 76 04          	mov    0x4(%rsi),%r14d
+  2f7351:	41 bf 01 00 00 00    	mov    $0x1,%r15d
+  2f7357:	eb 07                	jmp    2f7360 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0xa0>
+  2f7359:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+  2f7360:	48 83 c6 08          	add    $0x8,%rsi
+  2f7364:	4c 89 e7             	mov    %r12,%rdi
+  2f7367:	e8 84 07 08 00       	call   377af0 <_RNvXs1S_NtCs48zGWR40Gey_6lrs_vm5nodesNtB6_4NodeNtNtCskADBYZwJmSU_4core5clone5Clone5clone>
+  2f736c:	44 89 7d d4          	mov    %r15d,-0x2c(%rbp)
+  2f7370:	44 89 bd 50 ff ff ff 	mov    %r15d,-0xb0(%rbp)
+  2f7377:	44 89 75 d0          	mov    %r14d,-0x30(%rbp)
+  2f737b:	44 89 b5 54 ff ff ff 	mov    %r14d,-0xac(%rbp)
+  2f7382:	8b 85 58 ff ff ff    	mov    -0xa8(%rbp),%eax
+  2f7388:	83 e8 17             	sub    $0x17,%eax
+  2f738b:	b9 09 00 00 00       	mov    $0x9,%ecx
+  2f7390:	0f 42 c1             	cmovb  %ecx,%eax
+  2f7393:	ff c8                	dec    %eax
+  2f7395:	83 f8 11             	cmp    $0x11,%eax
+  2f7398:	0f 87 92 01 00 00    	ja     2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f739e:	48 8d 0d db df d3 ff 	lea    -0x2c2025(%rip),%rcx        # 35380 <anon.a5cc88ee901a75f2496f08b92070bb6c.248.llvm.16119483360807601471+0x2edc>
+  2f73a5:	48 63 04 81          	movslq (%rcx,%rax,4),%rax
+  2f73a9:	48 01 c8             	add    %rcx,%rax
+  2f73ac:	ff e0                	jmp    *%rax
+  2f73ae:	8b b5 5c ff ff ff    	mov    -0xa4(%rbp),%esi
+  2f73b4:	8b 95 60 ff ff ff    	mov    -0xa0(%rbp),%edx
+  2f73ba:	eb 0c                	jmp    2f73c8 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x108>
+  2f73bc:	8b b5 60 ff ff ff    	mov    -0xa0(%rbp),%esi
+  2f73c2:	8b 95 64 ff ff ff    	mov    -0x9c(%rbp),%edx
+  2f73c8:	48 89 df             	mov    %rbx,%rdi
+  2f73cb:	ff 15 27 83 0f 00    	call   *0xf8327(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f73d1:	e9 5a 01 00 00       	jmp    2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f73d6:	8b b5 5c ff ff ff    	mov    -0xa4(%rbp),%esi
+  2f73dc:	8b 95 60 ff ff ff    	mov    -0xa0(%rbp),%edx
+  2f73e2:	48 89 df             	mov    %rbx,%rdi
+  2f73e5:	4c 8b 35 0c 83 0f 00 	mov    0xf830c(%rip),%r14        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f73ec:	41 ff d6             	call   *%r14
+  2f73ef:	8b b5 64 ff ff ff    	mov    -0x9c(%rbp),%esi
+  2f73f5:	8b 95 68 ff ff ff    	mov    -0x98(%rbp),%edx
+  2f73fb:	e9 23 01 00 00       	jmp    2f7523 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x263>
+  2f7400:	8b b5 64 ff ff ff    	mov    -0x9c(%rbp),%esi
+  2f7406:	89 f0                	mov    %esi,%eax
+  2f7408:	83 e8 02             	sub    $0x2,%eax
+  2f740b:	b9 04 00 00 00       	mov    $0x4,%ecx
+  2f7410:	0f 42 c1             	cmovb  %ecx,%eax
+  2f7413:	83 f8 03             	cmp    $0x3,%eax
+  2f7416:	0f 84 76 01 00 00    	je     2f7592 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x2d2>
+  2f741c:	83 f8 04             	cmp    $0x4,%eax
+  2f741f:	0f 84 72 01 00 00    	je     2f7597 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x2d7>
+  2f7425:	e9 7c 01 00 00       	jmp    2f75a6 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x2e6>
+  2f742a:	8b b5 60 ff ff ff    	mov    -0xa0(%rbp),%esi
+  2f7430:	8b 95 64 ff ff ff    	mov    -0x9c(%rbp),%edx
+  2f7436:	48 89 df             	mov    %rbx,%rdi
+  2f7439:	ff 15 b9 82 0f 00    	call   *0xf82b9(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f743f:	83 bd 68 ff ff ff 01 	cmpl   $0x1,-0x98(%rbp)
+  2f7446:	0f 85 e4 00 00 00    	jne    2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f744c:	44 8b b5 6c ff ff ff 	mov    -0x94(%rbp),%r14d
+  2f7453:	eb 2e                	jmp    2f7483 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x1c3>
+  2f7455:	66 66 2e 0f 1f 84 00 	data16 cs nopw 0x0(%rax,%rax,1)
+  2f745c:	00 00 00 00 
+  2f7460:	48 8b 43 20          	mov    0x20(%rbx),%rax
+  2f7464:	46 89 34 a8          	mov    %r14d,(%rax,%r13,4)
+  2f7468:	49 ff c5             	inc    %r13
+  2f746b:	4c 89 6b 28          	mov    %r13,0x28(%rbx)
+  2f746f:	45 89 e6             	mov    %r12d,%r14d
+  2f7472:	41 f6 c7 01          	test   $0x1,%r15b
+  2f7476:	4c 8d a5 58 ff ff ff 	lea    -0xa8(%rbp),%r12
+  2f747d:	0f 84 ad 00 00 00    	je     2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f7483:	44 89 f0             	mov    %r14d,%eax
+  2f7486:	48 39 43 10          	cmp    %rax,0x10(%rbx)
+  2f748a:	0f 86 a0 00 00 00    	jbe    2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f7490:	4c 8b 6b 08          	mov    0x8(%rbx),%r13
+  2f7494:	48 6b c0 70          	imul   $0x70,%rax,%rax
+  2f7498:	45 8b 7c 05 00       	mov    0x0(%r13,%rax,1),%r15d
+  2f749d:	41 83 ff 02          	cmp    $0x2,%r15d
+  2f74a1:	0f 84 89 00 00 00    	je     2f7530 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x270>
+  2f74a7:	49 01 c5             	add    %rax,%r13
+  2f74aa:	45 8b 65 04          	mov    0x4(%r13),%r12d
+  2f74ae:	45 85 f6             	test   %r14d,%r14d
+  2f74b1:	74 bc                	je     2f746f <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x1af>
+  2f74b3:	49 8d 7d 08          	lea    0x8(%r13),%rdi
+  2f74b7:	e8 04 bd df ff       	call   f31c0 <_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs48zGWR40Gey_6lrs_vm5nodes4NodeEBF_>
+  2f74bc:	41 c7 45 00 02 00 00 	movl   $0x2,0x0(%r13)
+  2f74c3:	00 
+  2f74c4:	4c 8b 6b 28          	mov    0x28(%rbx),%r13
+  2f74c8:	4c 3b 6b 18          	cmp    0x18(%rbx),%r13
+  2f74cc:	75 92                	jne    2f7460 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x1a0>
+  2f74ce:	48 8d 7b 18          	lea    0x18(%rbx),%rdi
+  2f74d2:	ff 15 60 7f 0f 00    	call   *0xf7f60(%rip)        # 3ef438 <_DYNAMIC+0xce0>
+  2f74d8:	eb 86                	jmp    2f7460 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x1a0>
+  2f74da:	8b b5 5c ff ff ff    	mov    -0xa4(%rbp),%esi
+  2f74e0:	8b 95 60 ff ff ff    	mov    -0xa0(%rbp),%edx
+  2f74e6:	48 89 df             	mov    %rbx,%rdi
+  2f74e9:	4c 8b 35 08 82 0f 00 	mov    0xf8208(%rip),%r14        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f74f0:	41 ff d6             	call   *%r14
+  2f74f3:	8b b5 64 ff ff ff    	mov    -0x9c(%rbp),%esi
+  2f74f9:	8b 95 68 ff ff ff    	mov    -0x98(%rbp),%edx
+  2f74ff:	48 89 df             	mov    %rbx,%rdi
+  2f7502:	41 ff d6             	call   *%r14
+  2f7505:	8b b5 6c ff ff ff    	mov    -0x94(%rbp),%esi
+  2f750b:	8b 95 70 ff ff ff    	mov    -0x90(%rbp),%edx
+  2f7511:	48 89 df             	mov    %rbx,%rdi
+  2f7514:	41 ff d6             	call   *%r14
+  2f7517:	8b b5 74 ff ff ff    	mov    -0x8c(%rbp),%esi
+  2f751d:	8b 95 78 ff ff ff    	mov    -0x88(%rbp),%edx
+  2f7523:	48 89 df             	mov    %rbx,%rdi
+  2f7526:	41 ff d6             	call   *%r14
+  2f7529:	0f 1f 80 00 00 00 00 	nopl   0x0(%rax)
+  2f7530:	44 8b 7d cc          	mov    -0x34(%rbp),%r15d
+  2f7534:	45 85 ff             	test   %r15d,%r15d
+  2f7537:	0f 84 c3 fd ff ff    	je     2f7300 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x40>
+  2f753d:	48 8b 85 48 ff ff ff 	mov    -0xb8(%rbp),%rax
+  2f7544:	48 39 43 10          	cmp    %rax,0x10(%rbx)
+  2f7548:	0f 86 b2 fd ff ff    	jbe    2f7300 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x40>
+  2f754e:	4c 8b 73 08          	mov    0x8(%rbx),%r14
+  2f7552:	48 8b 45 c0          	mov    -0x40(%rbp),%rax
+  2f7556:	41 83 3c 06 02       	cmpl   $0x2,(%r14,%rax,1)
+  2f755b:	0f 84 9f fd ff ff    	je     2f7300 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x40>
+  2f7561:	4c 03 75 c0          	add    -0x40(%rbp),%r14
+  2f7565:	49 8d 7e 08          	lea    0x8(%r14),%rdi
+  2f7569:	e8 52 bc df ff       	call   f31c0 <_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs48zGWR40Gey_6lrs_vm5nodes4NodeEBF_>
+  2f756e:	41 c7 06 02 00 00 00 	movl   $0x2,(%r14)
+  2f7575:	4c 8b 73 28          	mov    0x28(%rbx),%r14
+  2f7579:	4c 3b 73 18          	cmp    0x18(%rbx),%r14
+  2f757d:	0f 85 66 fd ff ff    	jne    2f72e9 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x29>
+  2f7583:	48 8d 7b 18          	lea    0x18(%rbx),%rdi
+  2f7587:	ff 15 ab 7e 0f 00    	call   *0xf7eab(%rip)        # 3ef438 <_DYNAMIC+0xce0>
+  2f758d:	e9 57 fd ff ff       	jmp    2f72e9 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x29>
+  2f7592:	be 01 00 00 00       	mov    $0x1,%esi
+  2f7597:	8b 95 68 ff ff ff    	mov    -0x98(%rbp),%edx
+  2f759d:	48 89 df             	mov    %rbx,%rdi
+  2f75a0:	ff 15 52 81 0f 00    	call   *0xf8152(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f75a6:	8b b5 6c ff ff ff    	mov    -0x94(%rbp),%esi
+  2f75ac:	89 f0                	mov    %esi,%eax
+  2f75ae:	83 e8 02             	sub    $0x2,%eax
+  2f75b1:	b9 04 00 00 00       	mov    $0x4,%ecx
+  2f75b6:	0f 42 c1             	cmovb  %ecx,%eax
+  2f75b9:	83 f8 04             	cmp    $0x4,%eax
+  2f75bc:	74 0a                	je     2f75c8 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x308>
+  2f75be:	83 f8 03             	cmp    $0x3,%eax
+  2f75c1:	75 14                	jne    2f75d7 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x317>
+  2f75c3:	be 01 00 00 00       	mov    $0x1,%esi
+  2f75c8:	8b 95 70 ff ff ff    	mov    -0x90(%rbp),%edx
+  2f75ce:	48 89 df             	mov    %rbx,%rdi
+  2f75d1:	ff 15 21 81 0f 00    	call   *0xf8121(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f75d7:	8b b5 74 ff ff ff    	mov    -0x8c(%rbp),%esi
+  2f75dd:	89 f0                	mov    %esi,%eax
+  2f75df:	83 e8 02             	sub    $0x2,%eax
+  2f75e2:	b9 04 00 00 00       	mov    $0x4,%ecx
+  2f75e7:	0f 42 c1             	cmovb  %ecx,%eax
+  2f75ea:	83 f8 04             	cmp    $0x4,%eax
+  2f75ed:	74 0a                	je     2f75f9 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x339>
+  2f75ef:	83 f8 03             	cmp    $0x3,%eax
+  2f75f2:	75 14                	jne    2f7608 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x348>
+  2f75f4:	be 01 00 00 00       	mov    $0x1,%esi
+  2f75f9:	8b 95 78 ff ff ff    	mov    -0x88(%rbp),%edx
+  2f75ff:	48 89 df             	mov    %rbx,%rdi
+  2f7602:	ff 15 f0 80 0f 00    	call   *0xf80f0(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f7608:	8b b5 7c ff ff ff    	mov    -0x84(%rbp),%esi
+  2f760e:	89 f0                	mov    %esi,%eax
+  2f7610:	83 e8 02             	sub    $0x2,%eax
+  2f7613:	b9 04 00 00 00       	mov    $0x4,%ecx
+  2f7618:	0f 42 c1             	cmovb  %ecx,%eax
+  2f761b:	83 f8 04             	cmp    $0x4,%eax
+  2f761e:	74 0e                	je     2f762e <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0x36e>
+  2f7620:	83 f8 03             	cmp    $0x3,%eax
+  2f7623:	0f 85 85 fd ff ff    	jne    2f73ae <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0xee>
+  2f7629:	be 01 00 00 00       	mov    $0x1,%esi
+  2f762e:	8b 55 80             	mov    -0x80(%rbp),%edx
+  2f7631:	48 89 df             	mov    %rbx,%rdi
+  2f7634:	ff 15 be 80 0f 00    	call   *0xf80be(%rip)        # 3ef6f8 <_DYNAMIC+0xfa0>
+  2f763a:	e9 6f fd ff ff       	jmp    2f73ae <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena15flush_node_list+0xee>
+  2f763f:	48 81 c4 98 00 00 00 	add    $0x98,%rsp
+  2f7646:	5b                   	pop    %rbx
+  2f7647:	41 5c                	pop    %r12
+  2f7649:	41 5d                	pop    %r13
+  2f764b:	41 5e                	pop    %r14
+  2f764d:	41 5f                	pop    %r15
+  2f764f:	5d                   	pop    %rbp
+  2f7650:	c3                   	ret
+  2f7651:	cc                   	int3
+  2f7652:	cc                   	int3
+  2f7653:	cc                   	int3
+  2f7654:	cc                   	int3
+  2f7655:	cc                   	int3
+  2f7656:	cc                   	int3
+  2f7657:	cc                   	int3
+  2f7658:	cc                   	int3
+  2f7659:	cc                   	int3
+  2f765a:	cc                   	int3
+  2f765b:	cc                   	int3
+  2f765c:	cc                   	int3
+  2f765d:	cc                   	int3
+  2f765e:	cc                   	int3
+  2f765f:	cc                   	int3
+
+00000000002f7660 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node>:
+  2f7660:	85 f6                	test   %esi,%esi
+  2f7662:	74 62                	je     2f76c6 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node+0x66>
+  2f7664:	89 f0                	mov    %esi,%eax
+  2f7666:	48 39 47 10          	cmp    %rax,0x10(%rdi)
+  2f766a:	76 5a                	jbe    2f76c6 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node+0x66>
+  2f766c:	55                   	push   %rbp
+  2f766d:	48 89 e5             	mov    %rsp,%rbp
+  2f7670:	41 57                	push   %r15
+  2f7672:	41 56                	push   %r14
+  2f7674:	53                   	push   %rbx
+  2f7675:	50                   	push   %rax
+  2f7676:	4c 8b 77 08          	mov    0x8(%rdi),%r14
+  2f767a:	48 6b c0 70          	imul   $0x70,%rax,%rax
+  2f767e:	41 83 3c 06 02       	cmpl   $0x2,(%r14,%rax,1)
+  2f7683:	74 37                	je     2f76bc <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node+0x5c>
+  2f7685:	89 f3                	mov    %esi,%ebx
+  2f7687:	49 01 c6             	add    %rax,%r14
+  2f768a:	49 8d 46 08          	lea    0x8(%r14),%rax
+  2f768e:	49 89 ff             	mov    %rdi,%r15
+  2f7691:	48 89 c7             	mov    %rax,%rdi
+  2f7694:	e8 27 bb df ff       	call   f31c0 <_RINvNtCskADBYZwJmSU_4core3ptr9drop_glueNtNtCs48zGWR40Gey_6lrs_vm5nodes4NodeEBF_>
+  2f7699:	4c 89 f8             	mov    %r15,%rax
+  2f769c:	41 c7 06 02 00 00 00 	movl   $0x2,(%r14)
+  2f76a3:	4d 8b 77 28          	mov    0x28(%r15),%r14
+  2f76a7:	4d 3b 77 18          	cmp    0x18(%r15),%r14
+  2f76ab:	74 1a                	je     2f76c7 <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node+0x67>
+  2f76ad:	48 8b 48 20          	mov    0x20(%rax),%rcx
+  2f76b1:	42 89 1c b1          	mov    %ebx,(%rcx,%r14,4)
+  2f76b5:	49 ff c6             	inc    %r14
+  2f76b8:	4c 89 70 28          	mov    %r14,0x28(%rax)
+  2f76bc:	48 83 c4 08          	add    $0x8,%rsp
+  2f76c0:	5b                   	pop    %rbx
+  2f76c1:	41 5e                	pop    %r14
+  2f76c3:	41 5f                	pop    %r15
+  2f76c5:	5d                   	pop    %rbp
+  2f76c6:	c3                   	ret
+  2f76c7:	48 8d 78 18          	lea    0x18(%rax),%rdi
+  2f76cb:	ff 15 67 7d 0f 00    	call   *0xf7d67(%rip)        # 3ef438 <_DYNAMIC+0xce0>
+  2f76d1:	4c 89 f8             	mov    %r15,%rax
+  2f76d4:	eb d7                	jmp    2f76ad <_RNvMsb_NtCs48zGWR40Gey_6lrs_vm5nodesNtB5_9NodeArena9free_node+0x4d>
+  2f76d6:	cc                   	int3
+  2f76d7:	cc                   	int3
+  2f76d8:	cc                   	int3
+  2f76d9:	cc                   	int3
+  2f76da:	cc                   	int3
+  2f76db:	cc                   	int3
+  2f76dc:	cc                   	int3
+  2f76dd:	cc                   	int3
+  2f76de:	cc                   	int3
+  2f76df:	cc                   	int3
+
+00000000002f76e0 <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg>:
+  2f76e0:	55                   	push   %rbp
+  2f76e1:	48 89 e5             	mov    %rsp,%rbp
+  2f76e4:	41 57                	push   %r15
+  2f76e6:	41 56                	push   %r14
+  2f76e8:	53                   	push   %rbx
+  2f76e9:	48 83 ec 18          	sub    $0x18,%rsp
+  2f76ed:	89 f2                	mov    %esi,%edx
+  2f76ef:	0f b7 c2             	movzwl %dx,%eax
+  2f76f2:	3d 00 01 00 00       	cmp    $0x100,%eax
+  2f76f7:	73 2b                	jae    2f7724 <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x44>
+  2f76f9:	48 8b b7 d0 0b 00 00 	mov    0xbd0(%rdi),%rsi
+  2f7700:	48 39 c6             	cmp    %rax,%rsi
+  2f7703:	0f 86 d5 01 00 00    	jbe    2f78de <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x1fe>
+  2f7709:	48 8b 8f c8 0b 00 00 	mov    0xbc8(%rdi),%rcx
+  2f7710:	8b 1c c1             	mov    (%rcx,%rax,8),%ebx
+  2f7713:	44 8b 74 c1 04       	mov    0x4(%rcx,%rax,8),%r14d
+  2f7718:	c7 04 c1 00 00 00 00 	movl   $0x0,(%rcx,%rax,8)
+  2f771f:	e9 aa 01 00 00       	jmp    2f78ce <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x1ee>
+  2f7724:	48 8b 8f e0 0d 00 00 	mov    0xde0(%rdi),%rcx
+  2f772b:	48 85 c9             	test   %rcx,%rcx
+  2f772e:	0f 84 c8 00 00 00    	je     2f77fc <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x11c>
+  2f7734:	48 8b b7 e8 0d 00 00 	mov    0xde8(%rdi),%rsi
+  2f773b:	48 89 c8             	mov    %rcx,%rax
+  2f773e:	44 0f b7 88 8e 00 00 	movzwl 0x8e(%rax),%r9d
+  2f7745:	00 
+  2f7746:	4d 85 c9             	test   %r9,%r9
+  2f7749:	75 27                	jne    2f7772 <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x92>
+  2f774b:	0f 1f 44 00 00       	nopl   0x0(%rax,%rax,1)
+  2f7750:	4d 89 c8             	mov    %r9,%r8
+  2f7753:	48 83 ee 01          	sub    $0x1,%rsi
+  2f7757:	0f 82 9f 00 00 00    	jb     2f77fc <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x11c>
+  2f775d:	4a 8b 84 c0 a8 00 00 	mov    0xa8(%rax,%r8,8),%rax
+  2f7764:	00 
+  2f7765:	44 0f b7 88 8e 00 00 	movzwl 0x8e(%rax),%r9d
+  2f776c:	00 
+  2f776d:	4d 85 c9             	test   %r9,%r9
+  2f7770:	74 de                	je     2f7750 <_RNvMse_NtCs48zGWR40Gey_6lrs_vm4eqtbNtB5_4Eqtb12void_box_reg+0x70>
+  2f7772:	46 8d 04 8d 00 00 00 	lea    0x0(,%r9,4),%r8d
+  2f7779:	00 
+  2f777a:	4b 8d 1c 40          	lea    (%r8,%r8,2),%rbx
+  2f777e:	49 c7 c2 f4 ff ff ff 	mov    $0xfffffffffffffff4,%r10
+  2f7785:	49 c7 c3 f8 ff ff ff 	mov    $0xfffffffffffffff8,%r11
+  2f778c:	45 31 c0             	xor    %r8d,%r8d
+  2f778f:	90                   	nop
+  2f7790:	66 42 3b 94 40 90 00 	cmp    0x90(%rax,%r8,2),%dx
+  2f7797:	00 00 
+  2f7799:	41 0f 97 c6          	seta   %r14b
+  2f779d:	41                   	rex.B
+  2f779e:	80                   	.byte 0x80
+  2f779f:	de                   	.byte 0xde
