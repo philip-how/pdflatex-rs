@@ -75,8 +75,13 @@ state+readjournal proof stillrequired; randomeditdifferential supplementsnot
 replaces targetedrefusals. Fork needs output/handle/thread-safety, notfreeproof.
 PLANunchanged, exportedPDF/aux contract unchanged, no preview/speedexitclaim.
 Rootcurrent587/0/66/schema33/fac9153f; V12supplied590/0/68NOTrootcount.
-No newimplementation/reviewlaunched while usercode-workstop remains in effect.
-Nextdiscuss/adoptfirstmeasurementbrief underuserpriority; retain pricingguard.
+User2026-11-15T13:48Z explicitlyRESUMESautonomousprojectwork onthisroadmap while
+sleeping. No additionalArena discussionneeded orlaunched; keeponeoffcredituse.
+NextFIRSTmeasurement slice E1/snapshotcost onsmallvariedpassingdocsample,
+notdaemonimplementationyet. V12stillparked/unmerged/unreviewed. Preserveexact
+exportedPDF/auxcontract andseparate experimentaldiagnosticsfromacceptance.
+Retainpricingguard; paidDeepSeekallowedSundaynow, hardstopMonday00:55Z.
+Noactivereview/engineer beforethisnewlaunch.
 
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
@@ -490,7 +495,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T11:51:45Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T13:48:21Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
