@@ -1,0 +1,76 @@
+diff --git a/crates/lrs-vm/src/expand.rs b/crates/lrs-vm/src/expand.rs
+index 9ee038d5..3ec9df0e 100644
+--- a/crates/lrs-vm/src/expand.rs
++++ b/crates/lrs-vm/src/expand.rs
+@@ -106,18 +106,22 @@ impl Vm {
+ 
+     // §368: \csname.
+     fn do_cs_name(&mut self) {
++        let mut counter = crate::csnamecount::CsNameGuard::enter();
+         let mut chars: Vec<Token> = Vec::new();
+         let saved_in_csname = self.is_in_csname;
+         self.is_in_csname = true;
+         loop {
+             self.get_x_token();
++            counter.iterate();
+             if self.cur_cs != CsId::NONE {
+                 break;
+             }
+-            chars.push(self.cur_tok);
++            counter.push_token(&mut chars, self.cur_tok);
+         }
++        counter.collected(chars.len());
+         self.is_in_csname = saved_in_csname;
+         if self.cur_cmd != END_CS_NAME {
++            counter.missing_endcsname();
+             self.print_err("Missing ");
+             self.print_esc("endcsname");
+             self.print_str(" inserted");
+@@ -132,12 +136,15 @@ impl Vm {
+             1 => CsId((SINGLE_BASE + chars[0].byte().unwrap_or(0) as usize) as u32),
+             _ => {
+                 let mut name = Vec::with_capacity(chars.len());
++                counter.name_alloc(chars.len());
+                 for t in &chars {
+                     name.push(t.byte().unwrap_or(0));
+                 }
++                counter.lookup(self.eqtb.lookup(&name).is_some());
+                 self.id_lookup(&name)
+             }
+         };
++        counter.result(self.eqtb.cmd(cs) == UNDEFINED_CS);
+         if self.eqtb.cmd(cs) == UNDEFINED_CS {
+             self.eq_define(cs, Meaning::new(RELAX, Payload::Int(256)));
+         }
+@@ -200,6 +207,7 @@ impl Vm {
+ 
+     // §390-399: macro_call.
+     pub fn macro_call(&mut self) {
++        crate::csnamecount::note_macro_call();
+         // The reusable `temp_head` scratch buffer holds the current argument.
+         // A single handle is made from the selected slice: no intermediate
+         // `Vec` clone and no second copy for the brace strip.
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..3dfb3740 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -12,6 +12,7 @@ pub mod assign;
+ mod checkpoint;
+ pub mod cmd;
+ pub mod cond;
++pub mod csnamecount;
+ pub mod dispatch;
+ pub mod dump;
+ pub mod eqtb;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..7bd2b74f 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,7 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    lrs_vm::csnamecount::dump();
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and

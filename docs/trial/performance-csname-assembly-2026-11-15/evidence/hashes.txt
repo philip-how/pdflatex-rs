@@ -1,0 +1,41 @@
+# Pinned inputs (external, not part of this repository)
+52ba33e17f8c927c82cdb42622799feb1faf01d423ce914f8dc350376a415dcf  /home/philip/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate
+31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96  /home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate
+a8c6678c79a869bfe7ddfbee953b70afed420f01e8befec32b6e8ce267770573  /home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-counter-base
+c16c30220711cc0c811292973c1ba3d378c4f2772ce8958f4cc60a0f5a93013f  /home/philip/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-counter-candidate
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+
+# Production source and test fixture (working tree)
+0b600ca5f709b19230b3f9d9eef1292c4bb0e6604f50efc853f188de1d4ae7f2  crates/lrs-vm/src/expand.rs
+fe995ecc43ffa585ba6d27143f444b6b51b2d38dfe3788fae0df052e282947e7  crates/lrs-vm/src/token.rs
+2ec5c4f1dddd5432abb58843d2a93e2eba30ab04a02fb2e3a7665ca4e9b610ab  crates/lrs-vm/src/input.rs
+712738161f81a18550a9fce1a62ccbeb42e95a5eb6ea3d142a793619c2a5b6a9  crates/lrs-vm/tests/trace/03-expansion-csname-bytes.tex
+f87293a33e8b9063a39e7642db6948cb621e8a5e4526ec3704f382d732724920  crates/lrs-vm/tests/trace/03-expansion-csname-bytes.log
+
+# Counter module and patches
+76574ba40a929000fb08e39795bb32d8bc5581f25518df94cb5054be148bf80c  docs/trial/performance-csname-assembly-2026-11-15/evidence/instrumentation/csnamecount.rs
+65a65deefa93c2b53f9ae09384aefe388f68531b17b242cf51233d7d729f13f7  docs/trial/performance-csname-assembly-2026-11-15/evidence/instrumentation/base.patch
+a3b7190488d4ed80046af0156223585415d67eb7b03e06096fcff677c093e984  docs/trial/performance-csname-assembly-2026-11-15/evidence/instrumentation/candidate.patch
+
+# Timed raw arrays and counter raw stderr
+8777c00e112a6c0bdb9449be3fab8a53d3b4c45ccd79b2bea815e8676cfe26a2  docs/trial/performance-csname-assembly-2026-11-15/evidence/raw/raw-paired.json
+bcf418a370ce1022a66b94db2e1fb40d615c6c6adc2fcbacfde52130bcd0c514  docs/trial/performance-csname-assembly-2026-11-15/evidence/raw/raw-paired-repl.json
+5cccbaa06cab58f0e98268ca1af8eb2629d178af5184e7c7aa53f47e1ed0e946  docs/trial/performance-csname-assembly-2026-11-15/evidence/raw/samples-paired.csv
+4dcaf49d345ba3ac9ba1e5adf91683adc2febbf416304819bc4865371e372e4d  docs/trial/performance-csname-assembly-2026-11-15/evidence/raw/samples-paired-repl.csv
+9c45688c50898b282c5375b498321d460c0adf371b3c0b87073b50e2c2b5d521  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/summary.json
+746c7b7c3a60f379eb1c1227fd921b07d0a7ba76615f6cfcab2e9e274aef09e7  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/base/arxiv-2401.02010.stderr
+5851cc53cc88d8e1b5c3d810a7a16c4ceef6f16dcb14401ef7aafbeeed441141  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/base/arxiv-2611.14493.stderr
+4853255c0462525dabc26e6d5b80904ca596ce5ae6492a716cd10da48771da05  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/base/macro-csname.stderr
+c98f864c0039ce39f5e0ecbec21b5b56fa1912e3b62006984f389286655458f1  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/candidate/arxiv-2401.02010.stderr
+693108dfdfd8182f71f7fedc0987bc78324f592f15baa5bee66a37f2c00ce4c4  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/candidate/arxiv-2611.14493.stderr
+677fc2100ca8125450faae25e4e9031a6d06b7cd583c148ba887079a499c6716  docs/trial/performance-csname-assembly-2026-11-15/evidence/counters/candidate/macro-csname.stderr
+
+# Correctness outputs and representative PDFs
+fd1df9c25e56f17dad94946636d16a4e116e7b5af1017a2d6ca916e7da7a95c4  docs/trial/performance-csname-assembly-2026-11-15/evidence/verification/verification-csname-assembly.json
+f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139  docs/trial/performance-csname-assembly-2026-11-15/evidence/artifacts/2401.02010.pdf
+8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f  docs/trial/performance-csname-assembly-2026-11-15/evidence/artifacts/2611.14493.pdf
+a8e6df63264f070014eb38a13810278f31b98decbef891802cd773f35234ff19  docs/trial/performance-csname-assembly-2026-11-15/evidence/artifacts/gx-article.pdf
+cd288fdefde599330001d9030db2e4c2c283d48e8d60a8eff45adb86a362ceea  docs/trial/performance-csname-assembly-2026-11-15/evidence/artifacts/hello.pdf
+108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6  docs/trial/performance-csname-assembly-2026-11-15/evidence/artifacts/long.pdf
