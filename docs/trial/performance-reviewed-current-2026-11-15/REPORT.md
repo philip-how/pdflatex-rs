@@ -75,7 +75,11 @@ next win.
 
 The profile and counter binaries are separate byte artifacts, never used for
 a timed number.  The ordinary binary was copied out before any profile or
-counter rebuild and rehashed after verification.
+counter rebuild and rehashed after verification.  The inactive canonical
+target's last `release/lrs-vm` is the token-list counter diagnostic; the
+frozen ordinary binary is `…/bin/lrs-vm-reviewed-current` and is the only
+binary used for timed numbers.  The target is not a timed or production
+artifact.
 
 ## Predeclared matrix, guards and method
 
@@ -115,6 +119,17 @@ existed when it was made.
 * Statistics: raw arrays, medians/MAD, per-index paired ratios and their full
   list; ratio of medians is reported separately.  Equal samples are retained;
   no old median is spliced.
+
+**Helper audit.**  The manager-fixed csname helper
+(`docs/trial/performance-csname-assembly-2026-11-15/bench_csname_assembly.py`)
+was read before reuse.  It already aborts on invalid warmups/timed records,
+but it does not retain individual warmup records and its timed summary
+defensively filters invalid samples rather than preserving them in the
+campaign JSON.  The earlier warm-report helper likewise omitted warmup
+records.  This task's helper reuses the fixture/copy/`rusage`/statistics
+patterns only after that audit, and adds retained warmups, attempt-unique
+run directories and a fail-closed timed path.  `symbolize_batch.py` and the
+unchanged `lrsprof.c` sampler were likewise audited before reuse.
 
 ## Matched results
 

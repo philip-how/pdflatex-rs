@@ -58,10 +58,17 @@ CARGO_INCREMENTAL=0 CARGO_PROFILE_RELEASE_DEBUG=1 \
   CARGO_PROFILE_RELEASE_STRIP=false RUSTFLAGS='-C force-frame-pointers=yes' \
   cargo build -p lrs-vm --release --target-dir "$TARGET" --jobs 1
 cp -p "$TARGET/release/lrs-vm" "$CACHE/bin/lrs-vm-phase-diagnostic"
+D="$CACHE/diagnostic/startup"
+rm -rf "$D" && mkdir -p "$D"
+cp docs/trial/benchmark-2026-11-11/fixtures/startup.tex "$D/"
+: > "$CACHE/diagnostic/phase-startup.out"
+for i in $(seq 1 30); do
+  (cd "$D" && "$CACHE/bin/lrs-vm-phase-diagnostic" \
+    -interaction=batchmode -no-shell-escape -fmt="$FMT" \
+    -jobname=startup -progname=pdflatex startup.tex) \
+    >> "$CACHE/diagnostic/phase-startup.out" 2>&1
+done
 git checkout -- crates/lrs-vm/src/host.rs crates/lrs-vm/src/lib.rs crates/lrs-vm/src/dump.rs
-# Run 30 fresh startup processes in a fresh directory, collect stderr; see
-# raw/phase-startup.out and raw/phase-summary.json for the retained result.
-# The exact loop used is in the report/evidence; phase lines are PHASE ...
 
 # 6. get_next counters (temporary; fully restore afterward).
 git apply "$HERE/diagnosticpatch/getnext-counting.patch"
