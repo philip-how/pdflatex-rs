@@ -1,0 +1,22 @@
+\input prelude
+\toks0={AB}
+% Nested scan_toks: the expandable pdfTeX primitive scans its own token list
+% while the outer \edef is already inside scan_toks; \the exercises the
+% extension branch of the outer scan.
+\edef\outer{A\pdfescapestring{a b}\pdfstrcmp{xy}{xz}\the\toks0}
+\show\outer
+% Two nesting levels, then a hash-brace body and parameter order.
+\edef\chain{\pdfstrcmp{\pdfescapename{x y}}{x}}
+\show\chain
+\def\hash#1#2#{#2#1}
+\show\hash
+% Missing left brace: recovery keeps the tokens scanned so far.
+\def\nobrace}
+\show\nobrace
+% Delimited argument hits \par: innermost argument diagnostic, then recovery.
+\def\grab#1.{[#1]}
+\grab abc
+
+\message{AFTER-RUNAWAY}
+% EOF while scanning a definition: innermost DEFINING runaway view.
+\def\eofscan#1{abc

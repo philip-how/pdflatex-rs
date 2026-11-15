@@ -1,0 +1,48 @@
+macro-csname rep 1/7: baseline 503.352 ms vs candidate 506.756 ms
+macro-csname rep 2/7: baseline 503.323 ms vs candidate 505.924 ms
+macro-csname rep 3/7: baseline 503.295 ms vs candidate 506.756 ms
+macro-csname rep 4/7: baseline 503.016 ms vs candidate 505.924 ms
+macro-csname rep 5/7: baseline 503.295 ms vs candidate 506.756 ms
+macro-csname rep 6/7: baseline 503.204 ms vs candidate 505.924 ms
+macro-csname rep 7/7: baseline 503.114 ms vs candidate 506.756 ms
+DONE macro-csname: baseline 503.114±0.252 ms vs candidate 506.756±1.664 ms, ratio 1.007 (paired 1.004)
+macro-ifx rep 1/7: baseline 456.712 ms vs candidate 461.032 ms
+macro-ifx rep 2/7: baseline 456.113 ms vs candidate 460.475 ms
+macro-ifx rep 3/7: baseline 456.712 ms vs candidate 460.746 ms
+macro-ifx rep 4/7: baseline 456.695 ms vs candidate 460.889 ms
+macro-ifx rep 5/7: baseline 456.712 ms vs candidate 461.032 ms
+macro-ifx rep 6/7: baseline 456.860 ms vs candidate 461.711 ms
+macro-ifx rep 7/7: baseline 456.712 ms vs candidate 461.911 ms
+DONE macro-ifx: baseline 456.712±0.830 ms vs candidate 461.911±1.165 ms, ratio 1.011 (paired 1.010)
+long rep 1/7: baseline 175.647 ms vs candidate 175.707 ms
+long rep 2/7: baseline 175.929 ms vs candidate 175.920 ms
+long rep 3/7: baseline 176.211 ms vs candidate 175.707 ms
+long rep 4/7: baseline 176.358 ms vs candidate 175.920 ms
+long rep 5/7: baseline 176.211 ms vs candidate 176.134 ms
+long rep 6/7: baseline 175.929 ms vs candidate 175.920 ms
+long rep 7/7: baseline 176.211 ms vs candidate 176.134 ms
+DONE long: baseline 176.211±0.564 ms vs candidate 176.134±0.427 ms, ratio 1.000 (paired 1.000)
+gx rep 1/7: baseline 202.546 ms vs candidate 196.647 ms
+gx rep 2/7: baseline 202.680 ms vs candidate 196.651 ms
+gx rep 3/7: baseline 202.813 ms vs candidate 196.656 ms
+gx rep 4/7: baseline 202.854 ms vs candidate 197.282 ms
+gx rep 5/7: baseline 202.863 ms vs candidate 197.785 ms
+gx rep 6/7: baseline 202.838 ms vs candidate 197.280 ms
+gx rep 7/7: baseline 202.863 ms vs candidate 197.785 ms
+DONE gx: baseline 202.863±0.272 ms vs candidate 197.785±1.010 ms, ratio 0.975 (paired 0.971)
+arxiv-2611.14493 rep 1/7: baseline 988.585 ms vs candidate 937.867 ms
+arxiv-2611.14493 rep 2/7: baseline 1001.569 ms vs candidate 938.419 ms
+arxiv-2611.14493 rep 3/7: baseline 988.585 ms vs candidate 938.972 ms
+arxiv-2611.14493 rep 4/7: baseline 981.653 ms vs candidate 939.960 ms
+arxiv-2611.14493 rep 5/7: baseline 974.720 ms vs candidate 940.947 ms
+arxiv-2611.14493 rep 6/7: baseline 981.653 ms vs candidate 940.655 ms
+arxiv-2611.14493 rep 7/7: baseline 976.908 ms vs candidate 940.947 ms
+DONE arxiv-2611.14493: baseline 976.908±3.805 ms vs candidate 940.947±0.730 ms, ratio 0.963 (paired 0.964)
+arxiv-2401.02010 rep 1/7: baseline 370.541 ms vs candidate 370.949 ms
+arxiv-2401.02010 rep 2/7: baseline 371.369 ms vs candidate 366.036 ms
+arxiv-2401.02010 rep 3/7: baseline 370.602 ms vs candidate 361.124 ms
+arxiv-2401.02010 rep 4/7: baseline 370.662 ms vs candidate 360.721 ms
+arxiv-2401.02010 rep 5/7: baseline 370.723 ms vs candidate 360.419 ms
+arxiv-2401.02010 rep 6/7: baseline 370.662 ms vs candidate 360.771 ms
+arxiv-2401.02010 rep 7/7: baseline 370.723 ms vs candidate 361.124 ms
+DONE arxiv-2401.02010: baseline 370.723±0.353 ms vs candidate 361.124±1.158 ms, ratio 0.974 (paired 0.971)

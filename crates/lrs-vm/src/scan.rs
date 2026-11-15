@@ -1088,10 +1088,14 @@ impl Vm {
         self.back_list(toks);
     }
 
-    // §473: scan_toks.  The list is built in a local vector and returned
-    // by value: no `State` field is shared, so a nested scan (for example
-    // from an expansion performed while scanning an `\edef` body) can
-    // never clobber the outer list.
+    // §473: scan_toks.  The working list is `scan_toks_head` itself: that
+    // field is the diagnostic view `runaway` prints (§311) and the state
+    // whose non-empty value prevents a checkpoint mid-scan.  A nested scan
+    // takes the outer buffer out into `saved_scan_toks_head`, scans into a
+    // fresh `scan_toks_head`, and restores the outer buffer on every exit;
+    // the finished inner buffer is moved out only at that exit.  A separate
+    // local vector would keep a second copy of every token and grow the same
+    // capacities twice.
     pub fn scan_toks(&mut self, macro_def: bool, xpand: bool) -> Vec<Token> {
         if macro_def {
             self.scanner_status = DEFINING;
@@ -1099,9 +1103,7 @@ impl Vm {
             self.scanner_status = ABSORBING;
         }
         self.warning_index = self.cur_cs;
-        let mut list: Vec<Token> = Vec::new();
-        // §311: `runaway` prints the tokens scanned so far.  Keep a copy of
-        // the innermost scan's list; nested scans save and restore it.
+        // Nested scans save the outer diagnostic/working buffer here.
         let saved_scan_toks_head = std::mem::take(&mut self.scan_toks_head);
         let mut hash_brace: Option<Token> = None;
         let mut t: u8 = 0;
@@ -1113,7 +1115,6 @@ impl Vm {
                     return Vec::new();
                 }
                 if self.cur_tok.is_brace() {
-                    list.push(Token::end_match());
                     self.scan_toks_head.push(Token::end_match());
                     if self.cur_cmd == RIGHT_BRACE {
                         self.print_err("Missing { inserted");
@@ -1123,8 +1124,10 @@ impl Vm {
                             "which I'm going to interpret as `\\def\\a{}'.",
                         ]);
                         self.error();
-                        self.scan_toks_head = saved_scan_toks_head;
-                        return list;
+                        return std::mem::replace(
+                            &mut self.scan_toks_head,
+                            saved_scan_toks_head,
+                        );
                     }
                     break;
                 }
@@ -1133,8 +1136,6 @@ impl Vm {
                     self.get_token();
                     if self.cur_tok.is_left_brace() {
                         hash_brace = Some(self.cur_tok);
-                        list.push(self.cur_tok);
-                        list.push(Token::end_match());
                         self.scan_toks_head.push(self.cur_tok);
                         self.scan_toks_head.push(Token::end_match());
                         break;
@@ -1160,7 +1161,6 @@ impl Vm {
                         self.cur_tok = s;
                     }
                 }
-                list.push(self.cur_tok);
                 self.scan_toks_head.push(self.cur_tok);
             }
         } else {
@@ -1197,7 +1197,6 @@ impl Vm {
                         }
                     } else {
                         let toks = self.the_toks();
-                        list.extend(toks.as_slice().iter().copied());
                         self.scan_toks_head.extend(toks.as_slice().iter().copied());
                     }
                 }
@@ -1241,16 +1240,13 @@ impl Vm {
                     }
                 }
             }
-            list.push(self.cur_tok);
             self.scan_toks_head.push(self.cur_tok);
         }
         self.scanner_status = crate::NORMAL;
         if let Some(h) = hash_brace {
-            list.push(h);
             self.scan_toks_head.push(h);
         }
-        self.scan_toks_head = saved_scan_toks_head;
-        list
+        std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head)
     }
 
     // §510: get_r_token.

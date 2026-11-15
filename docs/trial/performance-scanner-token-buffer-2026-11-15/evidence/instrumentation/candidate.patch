@@ -1,0 +1,166 @@
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..264628b5 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -36,6 +36,7 @@ pub mod pdfregex;
+ pub mod pdfstate;
+ pub mod pdfutil;
+ pub mod print;
++pub mod scancount;
+ pub mod registry;
+ pub mod scan;
+ pub mod shellescape;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..61abe94e 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,7 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    lrs_vm::scancount::dump();
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/scan.rs b/crates/lrs-vm/src/scan.rs
+index a17dc155..514f11e5 100644
+--- a/crates/lrs-vm/src/scan.rs
++++ b/crates/lrs-vm/src/scan.rs
+@@ -1088,10 +1088,14 @@ impl Vm {
+         self.back_list(toks);
+     }
+ 
+-    // §473: scan_toks.  The list is built in a local vector and returned
+-    // by value: no `State` field is shared, so a nested scan (for example
+-    // from an expansion performed while scanning an `\edef` body) can
+-    // never clobber the outer list.
++    // §473: scan_toks.  The working list is `scan_toks_head` itself: that
++    // field is the diagnostic view `runaway` prints (§311) and the state
++    // whose non-empty value prevents a checkpoint mid-scan.  A nested scan
++    // takes the outer buffer out into `saved_scan_toks_head`, scans into a
++    // fresh `scan_toks_head`, and restores the outer buffer on every exit;
++    // the finished inner buffer is moved out only at that exit.  A separate
++    // local vector would keep a second copy of every token and grow the same
++    // capacities twice.
+     pub fn scan_toks(&mut self, macro_def: bool, xpand: bool) -> Vec<Token> {
+         if macro_def {
+             self.scanner_status = DEFINING;
+@@ -1099,22 +1103,21 @@ impl Vm {
+             self.scanner_status = ABSORBING;
+         }
+         self.warning_index = self.cur_cs;
+-        let mut list: Vec<Token> = Vec::new();
+-        // §311: `runaway` prints the tokens scanned so far.  Keep a copy of
+-        // the innermost scan's list; nested scans save and restore it.
++        // Nested scans save the outer diagnostic/working buffer here.
+         let saved_scan_toks_head = std::mem::take(&mut self.scan_toks_head);
++        let mut scan = crate::scancount::ScanGuard::enter(macro_def, xpand);
+         let mut hash_brace: Option<Token> = None;
+         let mut t: u8 = 0;
+         if macro_def {
+             loop {
+                 self.get_token();
+                 if self.done {
++                    scan.done();
+                     self.scan_toks_head = saved_scan_toks_head;
+                     return Vec::new();
+                 }
+                 if self.cur_tok.is_brace() {
+-                    list.push(Token::end_match());
+-                    self.scan_toks_head.push(Token::end_match());
++                    scan.push_head(&mut self.scan_toks_head, Token::end_match());
+                     if self.cur_cmd == RIGHT_BRACE {
+                         self.print_err("Missing { inserted");
+                         self.align_state += 1;
+@@ -1123,8 +1126,11 @@ impl Vm {
+                             "which I'm going to interpret as `\\def\\a{}'.",
+                         ]);
+                         self.error();
+-                        self.scan_toks_head = saved_scan_toks_head;
+-                        return list;
++                        scan.missing_rbrace();
++                        return std::mem::replace(
++                            &mut self.scan_toks_head,
++                            saved_scan_toks_head,
++                        );
+                     }
+                     break;
+                 }
+@@ -1133,10 +1139,10 @@ impl Vm {
+                     self.get_token();
+                     if self.cur_tok.is_left_brace() {
+                         hash_brace = Some(self.cur_tok);
+-                        list.push(self.cur_tok);
+-                        list.push(Token::end_match());
+-                        self.scan_toks_head.push(self.cur_tok);
+-                        self.scan_toks_head.push(Token::end_match());
++                        let tok = self.cur_tok;
++                        scan.push_head(&mut self.scan_toks_head, tok);
++                        scan.push_head(&mut self.scan_toks_head, Token::end_match());
++                        scan.hash_brace();
+                         break;
+                     }
+                     if t == 9 {
+@@ -1160,8 +1166,8 @@ impl Vm {
+                         self.cur_tok = s;
+                     }
+                 }
+-                list.push(self.cur_tok);
+-                self.scan_toks_head.push(self.cur_tok);
++                let tok = self.cur_tok;
++                scan.push_head(&mut self.scan_toks_head, tok);
+             }
+         } else {
+             self.scan_left_brace();
+@@ -1173,6 +1179,7 @@ impl Vm {
+                 loop {
+                     self.get_next();
+                     if self.done {
++                        scan.done();
+                         self.scan_toks_head = saved_scan_toks_head;
+                         return Vec::new();
+                     }
+@@ -1192,18 +1199,19 @@ impl Vm {
+                     if self.cur_cmd != THE {
+                         self.expand();
+                         if self.done {
++                            scan.done();
+                             self.scan_toks_head = saved_scan_toks_head;
+                             return Vec::new();
+                         }
+                     } else {
+                         let toks = self.the_toks();
+-                        list.extend(toks.as_slice().iter().copied());
+-                        self.scan_toks_head.extend(toks.as_slice().iter().copied());
++                        scan.extend_head(&mut self.scan_toks_head, toks.as_slice());
+                     }
+                 }
+             } else {
+                 self.get_token();
+                 if self.done {
++                    scan.done();
+                     self.scan_toks_head = saved_scan_toks_head;
+                     return Vec::new();
+                 }
+@@ -1241,16 +1249,15 @@ impl Vm {
+                     }
+                 }
+             }
+-            list.push(self.cur_tok);
+-            self.scan_toks_head.push(self.cur_tok);
++            let tok = self.cur_tok;
++            scan.push_head(&mut self.scan_toks_head, tok);
+         }
+         self.scanner_status = crate::NORMAL;
+         if let Some(h) = hash_brace {
+-            list.push(h);
+-            self.scan_toks_head.push(h);
++            scan.push_head(&mut self.scan_toks_head, h);
++            scan.hash_brace();
+         }
+-        self.scan_toks_head = saved_scan_toks_head;
+-        list
++        std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head)
+     }
+ 
+     // §510: get_r_token.

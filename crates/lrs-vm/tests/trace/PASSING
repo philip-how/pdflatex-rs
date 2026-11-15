@@ -83,6 +83,7 @@
 07-edef-basic
 07-edef-detokenize
 07-edef-expand
+07-edef-nested-scan-runaway
 07-edef-protected
 07-edef-showtokens
 07-edef-the
