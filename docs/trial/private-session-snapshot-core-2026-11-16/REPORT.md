@@ -148,10 +148,11 @@ PDF, and after first shipout retained one committed document page. The
 The report deliberately does not reuse the old inconsistent hyperref hash
 table; all values above were recomputed from this campaign's retained bytes.
 
-Lifecycle/refusal controls (10/10 recorded, each before a branch effect):
+Lifecycle/refusal controls (11/11 recorded, each before a branch effect):
 commit before run, run after finish, snapshot when not paused, active loaded
 checkpoint guard, native handle, different session identity, live clock,
-forwarded terminal, fatal commit, and failed-capture owner continuation. A
+forwarded terminal, fatal/ finished state, fatal commit, and failed-capture
+owner continuation. A
 refused capture followed by clearing the injected handle on the **same**
 paused attempt produced the exact clean artifacts and terminal bytes. A
 different session with the same cwd/format was refused. Synthetic
@@ -204,7 +205,7 @@ final libtest executables are frozen at
 
 | Artifact | Bytes | SHA-256 |
 |---|---:|---|
-| `lrs_vm-libtest-snapshot-core` | 97,382,368 | `934ebcad1e9e8fd7df4ac250411e37d2cbf4d03e611523492a35c1cb0276a40b` |
+| `lrs_vm-libtest-snapshot-core` | 97,416,776 | `61dad554c1c75894200fc9f4cec75e98775e624c7965ebe74253a1333fecb53c` |
 | `lrs_kpse-libtest-snapshot-core` | 8,557,216 | `56544a56f3e455365e574c191aaf2df9ff70868edf9da377887f1bd496ddbd32` |
 
 `lrs_vm-libtest-snapshot-core --list` is non-empty (341 named tests) and
@@ -214,7 +215,7 @@ research helper
 (SHA-256 `71fe049d…`) was not overwritten.
 
 Evidence files under `evidence/` hold machine-derived baseline/artifact/
-terminal lengths and SHA-256 values plus the 10 refusal records. Raw bytes
+terminal lengths and SHA-256 values plus the 11 refusal records. Raw bytes
 for every evidence row are retained at
 `/var/tmp/lrs-snapshot-evidence-2026-11-16` (5.5 MiB). `verify_evidence.py`
 recomputes every artifact, union and terminal digest from those bytes,
@@ -270,7 +271,7 @@ source/test/doc review plus the retained campaigns. Self-review repairs after
 the first pushed proof head: branch-to-branch shared-font assertions, an exact
 job-aux filename match, parsed output-PDF page/image/link checks, atomic
 evidence-row writes, and copied scanner-runtime assertions at the pause. Final
-source/test head is `64dac227`; the final docs/evidence head is the commit
+source/test head is `473c5a13`; the final docs/evidence head is the commit
 containing this report. The root still owns independent review and the final
 acceptance decision.
 

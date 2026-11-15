@@ -24,6 +24,7 @@ EXPECTED_REFUSALS = {
     "live-clock",
     "forward-terminal",
     "commit-fatal",
+    "fatal-or-done-state",
 }
 
 
