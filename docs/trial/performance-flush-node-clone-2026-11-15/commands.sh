@@ -1,6 +1,6 @@
 #!/bin/sh
 # Reproduction for docs/trial/performance-flush-node-clone-2026-11-15.
-# Run from the feature worktree at source/test commit 8efa96c0 or its
+# Future reproduction from a clean isolated checkout at source/test commit 8efa96c0 or its
 # docs-only descendant.  Binaries and run directories live in the HOME cache;
 # the canonical target is reused, never duplicated.
 set -eu
@@ -24,7 +24,8 @@ test "$(sha256sum "$BASE_BIN" | cut -d' ' -f1)" = \
 test "$(sha256sum "$FMT" | cut -d' ' -f1)" = \
   a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
 
-# 1. Ordinary candidate release from the committed source.
+# 1. Future candidate build from committed source. Historical timing used the
+# equivalent pre-commit tree; see REPRO.md for the reconstructed source hash.
 CARGO_INCREMENTAL=0 cargo build --release -p lrs-vm -j 1 --target-dir "$TARGET" \
   >"$CACHE/logs/build-candidate.log" 2>&1
 cp "$TARGET/release/lrs-vm" "$CACHE/bin/lrs-vm-candidate"
@@ -38,12 +39,12 @@ git archive 1e3827f5 crates/lrs-vm/src | tar -x -C "$T"
 rm -rf "$T"
 
 restore_counter_source() {
-  git -C "$REPO" checkout -- crates/lrs-vm/src
+  git -C "$REPO" restore --source=8efa96c0 --staged --worktree -- crates/lrs-vm/src
   rm -f "$REPO/crates/lrs-vm/src/flushcount.rs"
 }
 trap restore_counter_source EXIT
 for variant in base candidate; do
-  git checkout 1e3827f5 -- crates/lrs-vm/src
+  git restore --source=1e3827f5 --staged --worktree -- crates/lrs-vm/src
   git apply "$DOC/completeinstrumentation/$variant.patch"
   cp "$DOC/completeinstrumentation/flushcount.rs" \
      crates/lrs-vm/src/flushcount.rs
@@ -100,3 +101,5 @@ CARGO_INCREMENTAL=0 cargo test -j1 -p lrs-vm --lib --no-run \
 ( cd "$DOC" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | \
   xargs -0 sha256sum > MANIFEST.sha256 && sha256sum -c MANIFEST.sha256 >/dev/null )
 sha256sum "$DOC/MANIFEST.sha256"
+
+# JSON is authoritative; historical CSV exports normalized escaped CRLF text.

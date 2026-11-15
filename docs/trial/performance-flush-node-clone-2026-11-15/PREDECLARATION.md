@@ -154,3 +154,10 @@ no self-GO, no `get`/`link` accessor rewrite, no `copy_node_list` clone
 removal, no hpack/hlist_out/vlist_out, no format/schema/checkpoint,
 shipout-order, hpack or editor change.  Cycles/aliasing keep whatever the old
 behaviour was; they are not silently fixed.  No universal speed claim.
+
+## Post-review metric clarification (historical thresholds unchanged)
+
+The control-row gate is the paired median; all ratio-of-medians readings also
+pass in this experiment. Median RSS and campaign-peak RSS ratios both satisfy
+the original 1.10 bound. This clarifies accounting without altering samples,
+acceptance thresholds or the recorded operational storage deviation.

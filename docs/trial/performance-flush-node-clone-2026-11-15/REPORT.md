@@ -205,3 +205,27 @@ source/test commit `8efa96c0fa20cfaeec1bfe6fadb53c1b41ad13a3` plus the docs
 bundle.  No self-GO is claimed.  If review rejects, revert production/tests
 with this evidence; do not adjust thresholds or rescue with another
 optimization.
+
+## Independent-review clarifications
+
+Approved exact `fac9153f`, with no engine findings. Independent execution passed
+19 node units, 21 snapshot units, two explicitly enabled checkpoint controls,
+eight source-oracle traces, and fresh hello/gx strict comparisons. Full
+587/0/66 and the broader paper campaign remain verified supplied evidence.
+
+Control gates use paired row medians; ratios of medians also pass here. Reported
+RSS ratios are median RSS comparisons; the independently computed campaign-peak
+ratios also stay below 1.10. Individual samples and campaign-level variation
+remain retained. Neither finite digests nor endpoint interference guards prove
+all possible graph behavior or absence of every transient disturbance.
+
+The test comment describing a freed next link actually exercises a freed HList
+child: `parent.link` remains None. Its production equivalence was independently
+source-reviewed, but an explicit freed-next edge and an all-five-live Noad
+fixture were not independently covered by those two new tests. The reviewed
+source/tests remain byte-identical; this is a coverage qualification, not a
+claim of additional executed checks. Payload drop timing and historical
+pre-commit source identity are clarified in SOURCE-ORDER-PROOF.md and REPRO.md.
+The historical 1.26 GiB build trough violated the 1.3 GiB stop line; later
+cleanup does not retroactively satisfy it. No new timing or full suite was run
+for these documentation/reproduction corrections.

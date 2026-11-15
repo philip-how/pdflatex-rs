@@ -56,10 +56,10 @@ outputs, pre-first-shipout PDF/outlines/destinations. No editor/API/edit/HMODE/
 microtype/images/imports/post-shipout/performance claim. Older profiles remain.
 Reviewed csname optimization merged55508c3721a03b61897aa26978fa94e77207d60e,
 exactengine/tests343260f4/sourcec25ecb10. Prior scanner444fe5d3 andmacroarg749e8c5d
-alreadyreviewed. Actualfullnative585/0/66/24 afterreviewedscannerbuffer16fb1ff3,schema33same.
+alreadyreviewed. Actualfullnative587/0/66/24 afterreviewedflushcleanupd503b514,schema33same.
 Stagedsource/testidentity exactcandidate; no redundantsuite. V11 privateprofile
-scopeunchanged. Currentnormalrelease013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a
-at ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate.
+scopeunchanged. Currentnormalrelease04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a
+at ~/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -301,40 +301,37 @@ before+after ALLunchanged. No source/history/rawproof/binary/format deletions.
 Record /var/tmp/latex-rs-cache-maintenance-2026-11-15-second.json.
 Free1.4->2.6GiB; currentcanonicaltargetuntouched. Nextbuild muststop<1.3GiB,
 not repeatstoplineviolation. Current585/0/66/source6c293add/schema33 same.
-## Clone-free flush KEEP; final independent review active
+## Clone-free flush reviewed and merged
 
-DeepSeekf4a1350f COMPLETEKEEPpendingreview. Candidateorigin/t3/optimize-flush-node-list
-fac9153f9107de71100c168a91f8410304e2c307; code/tests8efa96c0fa20cfaeec1bfe6fadb53c1b41ad13a3,
-base1e3827f5. ONLYnodes.rsproduction/tests, twofocusedunits. Rootreadcode/proof/
-fullreport, remoteSHA/source8efa..HEADtail empty/manager+PLANunchanged verified;
-31manifestfresharchivechecked. CandidateNOTmerged. Source-order snapshots next+
-5children, Unsetseparatespan afterlist, exactfreeorder/NodeIdreuse. Noarena/schema/
-copy_node_list/get/link/unsafe/dependency change. Visits691300/539619/588099exact,
-actualflushslot+nodeclonesbaselinevisits/candidateZERO;variant/child/freecount+
-FNVdigestsparity. Primarylongpaired.9820,replica.9879<=.990, controls/real<=1.015,
-RSSmax1.0025. No retries/thirdcampaign. BroadPDFbytes/strict55+10+27/11aux/fonts/
-CMaps/status/twopassgx exactsupplied. Fullnative587/0/66 (+2), lib272pass+22ignored.
-Actual294testexe frozen+--listnamescheckedbyengineer, unlikeprior0testhelper.
-Candidatecache ~/.cache/latex-rs-perf-flush-node-clone-2026-11-15/:
-ordinary04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a;
-helpers/lrs_vm-libtest-flush SHA cfdb34ad08ae6f49859123769e8c810e56e46b4153803bea0643a37a7b80708e;
-debugCLI26cd677b7f513e68ab9d5c7babe8c52caa57f9d6064f091952b695ce8916bbb7.
-Timedworkingtreeuncommitted/treehashstable, productionfunctionmatchescommit;
-reviewmustcheckprovenance. Finalbuildcrossedstopline1.353GB=1.26GiB vs1.3GiB;
-engineerremovedONLYownnewintermediatesafterfreeze, final2.06GB, preservedoldproof.
-Operationdeviationagainexplicit, notcomplianceclaim. No independentrootunitexecutionyet.
-Bundle docs/trial/performance-flush-node-clone-2026-11-15/.
-
-ActiveONESolHIGHfinalreview:
-node:delegated-task:command%3Amcp%3A1ceacba1-253d-4b4f-8b30-47d4728c6567%3Adelegate-task%3Ae5fea478-3b4b-49d7-b872-a20c1bc8e673
-Codex/gpt-6.1-sol reasoningEfforthigh, isolated, exactfac9153f vs1e3827f5,
-budget25–40/cap50. No edits/children/builds/broadcampaign/rebenchmark. Hashverified
-ACTUALlibtestexe/new+affectedunits/freshoracles+freeorder/ownership/sourceaudit;
-verifyrawgates/sampleguards/supplied587suite/provenance. Nonblockwording:
-Stringdeepclone notrefcount;112Bstride notactualmemcpy; pairedvsROMlabels.
-Report /var/tmp/review-flush-fac9153f/REVIEW.md. Completionwakes; ENDturn/no polls.
-Nextreadfully/rootfixsmallfindings/mergeexactcodeONLYafterGO, preserveevidence.
-RootCURRENT585/0/66/source6c293add/schema33, noactiveDeepSeek; corpuslimitsunchanged.
+SolHIGH e5fea478 GO exactfac9153f9107de71100c168a91f8410304e2c307; standalone
+/var/tmp/review-flush-fac9153f/REVIEW.md readfully10:52Z. Noenginefindings.
+Merged d503b514 exactengine/tests/source8efa96c0; sourcebyteexactcandidateafter
+rootdocsfixes. Current587/0/66/24 (+2),schema33. No redundantbroadcampaign.
+Independent19nodeunits/21snapshotunits/2explicitignoredcheckpointcontrols/8fresh
+oracletraces/hello+gx strictPDFcontrols pass. Actual294testexe hashverified;
+full587suite/55long+10+27paper/11aux/fontsgates suppliedverified. All31manifest
+entriesreviewed; dirtytimedsourcehash62e9b67a reconstructedagainstcommittedcode,
+onlytestassertformattingdifference; productionfunctionbyteidentical.
+Primarylongpaired.981958,replica.987930 accepted<=.990; controls passbothpaired
+andROMreadings; medianRSS+campaignpeakratios<1.10. Differentcampaign baselines
+retained, no splicing/universalspeedclaim. ActualflushclonesZERO, visits/free
+order unchanged. Finitedigests supportnotproof.
+Rootdocsfixes payloadRcvsdeepString/dropcloneLOOPENDafteroriginalfree, tests
+freed-childnotnext qualification/all5livecoverage notclaimed; controlpaired/RSS
+metrics clarified; historicaluncommittedsource/exportnormalization explicit;
+commandsrestorecandidateINDEX+worktree explicitly (plaincheckout--wouldrestore
+stagedcounterbase); sh-n pass. No rawsample/production/test changes. Updated31
+manifest, sourceexactfac9153f. 1.26GiBtrough explicitlyoperationaldeviation.
+Currentnormalbinary ~/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate
+SHA04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a.
+Actualunitexe helpers/lrs_vm-libtest-flush SHA cfdb34ad08ae6f49859123769e8c810e56e46b4153803bea0643a37a7b80708e,
+debugCLI26cd677b retained. Baseline013df976 retained. NoactiveGPT/engineer.
+Nextnarrowresearch: remainingmacro-heavy ifx/input/conditionalcost discrimination,
+notretryrejectedget_nextfastpath orrepresentation/arena rewrite. Newcurrent
+source8efa changednodeflushonlyafterlastprofile, oldprofilefunctions mustmap
+usingoriginalprofilebinary; no claimoldsamplepercentisfreshcurrentmeasurement.
+CurrentmatchedpdfTeXratio stilloldera2b303c3, don'tsplice successivepairedgains.
+Free1.7GiB now; futurebuildstopbefore1.3GiB/no redundantunitbuilds.
 
 ## Retained artifacts and storage
 

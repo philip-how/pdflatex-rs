@@ -1,6 +1,6 @@
 # Reproduction
 
-All commands run from the feature worktree at source/test commit
+For a future reproduction, run commands from an isolated clean checkout at source/test commit
 `8efa96c0fa20cfaeec1bfe6fadb53c1b41ad13a3` (or its docs-only descendant) with
 `$HOME/.cargo/bin` and `$HOME/.TinyTeX/bin/x86_64-linux` on `PATH`.  The
 canonical target `/var/tmp/hyperref-canonical-role-2026-11-15/target` is
@@ -57,3 +57,18 @@ part of a committed source state.
 * Fail closed on timeout, nonzero exit, any TeX `!` log line, missing/wrong
   page PDF, a competing build/engine process, or load1 > 2.  No retry or
   discard.
+
+## Historical run and export clarification
+
+Actual timing ran before the candidate was committed. Both campaign source
+hashes are `62e9b67af4e350d75729018956d7f8538179a30a09689d1be43f7943642dced8`.
+Independent review reconstructed that hash from `8efa96c0`, reversing only
+formatting of one test assertion; the timed production function is identical.
+The committed source is the future reproduction base, not the historical HEAD.
+
+Raw JSON is authoritative. The original runner wrote escaped CRLF text in its
+CSV export; committed CSV files normalize those separators and contain 144/54
+records. Sample values and JSON were not changed. Future exports must decode
+those separators or use a CSV writer. The reproduction restoration commands
+now explicitly restore candidate source to both index and worktree; restoring
+from the index alone would leave the staged counter base installed.

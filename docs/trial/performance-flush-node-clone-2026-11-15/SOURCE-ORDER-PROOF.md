@@ -94,13 +94,16 @@ matching the old code.
    on which slots are live.  Those are unchanged; the candidate adds no
    cycle detection and no special case, so pre-existing cyclic/aliased
    behaviour is preserved rather than silently repaired.
-7. **Payload ownership.**  The old `.cloned()` incremented `TokenList` /
-   `String` / box payload reference counts, dropped the clone after the
-   recursive flush, and then freed the original slot.  The candidate leaves
-   the original slot live through the recursive flush and drops it once in
-   `free_node(cur)`.  The net effect on the payload is the same single drop
-   at the same point in the child-before-parent order; token-list contents
-   and pointer identity are untouched.  No payload is moved out early.
+7. **Payload ownership.** The old clone temporarily incremented immutable
+   `TokenList` Rc counts and deep-copied owned Strings; inline box records
+   contain scalar fields and ids rather than uniformly refcounted payloads.
+   `free_node(cur)` cleared the original arena slot before the temporary cloned
+   slot was dropped at loop-scope end. The candidate clears the original slot
+   at that same node-free position and eliminates the temporary clone entirely.
+   Final payload destruction can therefore occur at original-slot clearing
+   rather than the later clone drop; no flush-time refcount observation or
+   custom payload destructor makes this transient lifetime observable. Node
+   free order and persistent token identity remain unchanged.
 8. **Diagnostics / errors / API.**  The function still returns `()` and has
    the same body reachability: no diagnostics, assertions, fallible path,
    logging or public signature change.  `copy_node_list` and
