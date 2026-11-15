@@ -1,0 +1,29 @@
+\documentclass{article}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{lrsproof}
+\newsavebox{\headbox}
+\newsavebox{\tailbox}
+\sbox{\headbox}{\includegraphics[width=2cm]{gray8.png}}
+\sbox{\tailbox}{\includegraphics[width=2cm]{rgb.jpg}}
+\pdfximage width 3cm {imported.pdf}
+\typeout{LRS-PREFIX-ONCE}
+\begin{document}
+\section{First section}\label{sec:first}
+Page one uses a PNG \usebox{\headbox} and an imported PDF page \pdfrefximage\pdflastximage.
+It links \href{https://example.invalid/}{an external target} and refers to \ref{sec:first}.
+\typeout{\lrsproofmark}
+\typeout{LRS-FIRST-PAGE-ONCE}
+\newpage
+Guard sentence zero for the second page.
+Guard sentence one for the second page.
+Guard sentence two for the second page.
+Guard sentence three for the second page.
+Guard sentence four for the second page.
+Guard sentence five for the second page.
+% LRS-UNREAD-EDIT-START
+\section{Edited second section}\label{sec:second}\label{sec:edit-one}
+Second page uses the retained JPEG \usebox{\tailbox} and refers to \ref{sec:first} and \ref{sec:edit-one}.
+\subsection{Edit one bookmark}\label{sec:edit-one-bookmark}
+First edited suffix ends here.
+\end{document}

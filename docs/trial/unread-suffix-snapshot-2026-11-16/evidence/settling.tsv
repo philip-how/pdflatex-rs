@@ -1,0 +1,3 @@
+case	boundary	pass2_outline_titles	pass3_outline_titles	pass3_pdf_summary
+hyperref-image-import	end-preamble	First section | Second section | Stable subsection	First section | Edited second section | Edit one bookmark	pages=2;images=2;forms=1;annots=5;outlines=3;dests=6;fonts=0
+hyperref-image-import	after-first-shipout	First section | Second section | Stable subsection	First section | Edited second section | Edit one bookmark	pages=2;images=2;forms=1;annots=5;outlines=3;dests=6;fonts=0

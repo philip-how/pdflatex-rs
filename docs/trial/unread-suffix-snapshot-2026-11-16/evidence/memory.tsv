@@ -1,0 +1,169 @@
+case	boundary	phase	snapshots	ms	rss_kb	group	metric	value
+hyperref-image-import	end-preamble	retained-total	1	0	66544			
+hyperref-image-import	end-preamble	extra-snapshot	2	3.713	67000			
+hyperref-image-import	end-preamble	retained-total	2	0	67000			
+hyperref-image-import	end-preamble	extra-snapshot	3	3.509	67000			
+hyperref-image-import	end-preamble	retained-total	3	0	67000			
+hyperref-image-import	end-preamble	extra-snapshot	4	6.698	77892			
+hyperref-image-import	end-preamble	retained-total	4	0	77892			
+hyperref-image-import	end-preamble	extra-snapshot	5	7.918	92120			
+hyperref-image-import	end-preamble	retained-total	5	0	92120			
+hyperref-image-import	end-preamble	extra-snapshot	6	7.905	106148			
+hyperref-image-import	end-preamble	extra-snapshot	7	7.894	120272			
+hyperref-image-import	end-preamble	extra-snapshot	8	7.710	134392			
+hyperref-image-import	end-preamble	retained-total	8	0	134396			
+hyperref-image-import	end-preamble	marginal	rss/snapshot	0	9693.1			
+hyperref-image-import	end-preamble	typed	1	0	66544	eqtb	meanings_entries	38633
+hyperref-image-import	end-preamble	typed	1	0	66544	eqtb	save_stack_entries	0
+hyperref-image-import	end-preamble	typed	1	0	66544	nodes	live_nodes	63
+hyperref-image-import	end-preamble	typed	1	0	66544	nodes	node_slot_typed_bytes	7056
+hyperref-image-import	end-preamble	typed	1	0	66544	files	file_entries	41
+hyperref-image-import	end-preamble	typed	1	0	66544	files	buffered_lines	34028
+hyperref-image-import	end-preamble	typed	1	0	66544	files	buffered_line_bytes	939093
+hyperref-image-import	end-preamble	typed	1	0	66544	files	input_buffer_bytes	253
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	font_entries	43
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	char_info_entries	11008
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	width_entries	1650
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	kern_entries	365
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	ligkern_entries	2908
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	exten_entries	28
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	char_info_alias_groups	0
+hyperref-image-import	end-preamble	typed	1	0	66544	fonts	char_info_shared_fonts	0
+hyperref-image-import	end-preamble	typed	1	0	66544	font_param_tables	tables	43
+hyperref-image-import	end-preamble	typed	1	0	66544	font_param_tables	values	617405
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_objects	slots	18
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_objects	runtime_is_empty	0
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_images	entries	3
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_images	count	3
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_image_data	entries	3
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_image_data	bytes	15347
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_imports	open_documents	1
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_imports	source_objects	16
+hyperref-image-import	end-preamble	typed	1	0	66544	pdf_imports	copied_object_map	0
+hyperref-image-import	end-preamble	typed	1	0	66544	terminal	bytes	2865
+hyperref-image-import	after-first-shipout	retained-total	1	0	134412			
+hyperref-image-import	after-first-shipout	extra-snapshot	2	4.117	134412			
+hyperref-image-import	after-first-shipout	retained-total	2	0	134412			
+hyperref-image-import	after-first-shipout	extra-snapshot	3	4.010	134412			
+hyperref-image-import	after-first-shipout	retained-total	3	0	134412			
+hyperref-image-import	after-first-shipout	extra-snapshot	4	4.068	134412			
+hyperref-image-import	after-first-shipout	retained-total	4	0	134412			
+hyperref-image-import	after-first-shipout	extra-snapshot	5	4.047	134416			
+hyperref-image-import	after-first-shipout	retained-total	5	0	134416			
+hyperref-image-import	after-first-shipout	extra-snapshot	6	4.012	134416			
+hyperref-image-import	after-first-shipout	extra-snapshot	7	4.013	134416			
+hyperref-image-import	after-first-shipout	extra-snapshot	8	8.860	150212			
+hyperref-image-import	after-first-shipout	retained-total	8	0	150216			
+hyperref-image-import	after-first-shipout	marginal	rss/snapshot	0	2257.7			
+hyperref-image-import	after-first-shipout	typed	1	0	134412	eqtb	meanings_entries	38635
+hyperref-image-import	after-first-shipout	typed	1	0	134412	eqtb	save_stack_entries	26
+hyperref-image-import	after-first-shipout	typed	1	0	134412	nodes	live_nodes	432
+hyperref-image-import	after-first-shipout	typed	1	0	134412	nodes	node_slot_typed_bytes	48384
+hyperref-image-import	after-first-shipout	typed	1	0	134412	files	file_entries	41
+hyperref-image-import	after-first-shipout	typed	1	0	134412	files	buffered_lines	34028
+hyperref-image-import	after-first-shipout	typed	1	0	134412	files	buffered_line_bytes	939093
+hyperref-image-import	after-first-shipout	typed	1	0	134412	files	input_buffer_bytes	253
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	font_entries	43
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	char_info_entries	11008
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	width_entries	1650
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	kern_entries	365
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	ligkern_entries	2908
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	exten_entries	28
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	char_info_alias_groups	0
+hyperref-image-import	after-first-shipout	typed	1	0	134412	fonts	char_info_shared_fonts	0
+hyperref-image-import	after-first-shipout	typed	1	0	134412	font_param_tables	tables	43
+hyperref-image-import	after-first-shipout	typed	1	0	134412	font_param_tables	values	617405
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_objects	slots	36
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_objects	runtime_is_empty	0
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_images	entries	3
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_images	count	3
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_image_data	entries	2
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_image_data	bytes	15276
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_imports	open_documents	1
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_imports	source_objects	16
+hyperref-image-import	after-first-shipout	typed	1	0	134412	pdf_imports	copied_object_map	0
+hyperref-image-import	after-first-shipout	typed	1	0	134412	terminal	bytes	3155
+arxiv-2401.02010	end-preamble	retained-total	1	0	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	2	3.580	172404			
+arxiv-2401.02010	end-preamble	retained-total	2	0	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	3	3.275	172404			
+arxiv-2401.02010	end-preamble	retained-total	3	0	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	4	3.261	172404			
+arxiv-2401.02010	end-preamble	retained-total	4	0	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	5	3.284	172404			
+arxiv-2401.02010	end-preamble	retained-total	5	0	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	6	3.281	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	7	3.301	172404			
+arxiv-2401.02010	end-preamble	extra-snapshot	8	3.589	172404			
+arxiv-2401.02010	end-preamble	retained-total	8	0	172404			
+arxiv-2401.02010	end-preamble	marginal	rss/snapshot	0	0.0			
+arxiv-2401.02010	end-preamble	typed	1	0	172404	eqtb	meanings_entries	36488
+arxiv-2401.02010	end-preamble	typed	1	0	172404	eqtb	save_stack_entries	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	nodes	live_nodes	12
+arxiv-2401.02010	end-preamble	typed	1	0	172404	nodes	node_slot_typed_bytes	1344
+arxiv-2401.02010	end-preamble	typed	1	0	172404	files	file_entries	62
+arxiv-2401.02010	end-preamble	typed	1	0	172404	files	buffered_lines	27186
+arxiv-2401.02010	end-preamble	typed	1	0	172404	files	buffered_line_bytes	986664
+arxiv-2401.02010	end-preamble	typed	1	0	172404	files	input_buffer_bytes	3214
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	font_entries	102
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	char_info_entries	26112
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	width_entries	3959
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	kern_entries	739
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	ligkern_entries	4753
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	exten_entries	168
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	char_info_alias_groups	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	fonts	char_info_shared_fonts	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	font_param_tables	tables	102
+arxiv-2401.02010	end-preamble	typed	1	0	172404	font_param_tables	values	618172
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_objects	slots	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_objects	runtime_is_empty	1
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_images	entries	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_images	count	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_image_data	entries	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_image_data	bytes	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_imports	open_documents	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_imports	source_objects	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	pdf_imports	copied_object_map	0
+arxiv-2401.02010	end-preamble	typed	1	0	172404	terminal	bytes	5615
+arxiv-2401.02010	after-first-shipout	retained-total	1	0	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	2	4.235	153612			
+arxiv-2401.02010	after-first-shipout	retained-total	2	0	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	3	4.118	153612			
+arxiv-2401.02010	after-first-shipout	retained-total	3	0	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	4	4.072	153612			
+arxiv-2401.02010	after-first-shipout	retained-total	4	0	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	5	4.055	153612			
+arxiv-2401.02010	after-first-shipout	retained-total	5	0	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	6	4.030	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	7	3.979	153612			
+arxiv-2401.02010	after-first-shipout	extra-snapshot	8	5.495	160192			
+arxiv-2401.02010	after-first-shipout	retained-total	8	0	160192			
+arxiv-2401.02010	after-first-shipout	marginal	rss/snapshot	0	940.0			
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	eqtb	meanings_entries	36506
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	eqtb	save_stack_entries	24
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	nodes	live_nodes	8585
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	nodes	node_slot_typed_bytes	961520
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	files	file_entries	62
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	files	buffered_lines	27186
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	files	buffered_line_bytes	986664
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	files	input_buffer_bytes	3214
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	font_entries	116
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	char_info_entries	29696
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	width_entries	4343
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	kern_entries	1194
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	ligkern_entries	11667
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	exten_entries	168
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	char_info_alias_groups	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	fonts	char_info_shared_fonts	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	font_param_tables	tables	116
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	font_param_tables	values	618270
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_objects	slots	18
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_objects	runtime_is_empty	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_images	entries	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_images	count	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_image_data	entries	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_image_data	bytes	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_imports	open_documents	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_imports	source_objects	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	pdf_imports	copied_object_map	0
+arxiv-2401.02010	after-first-shipout	typed	1	0	153612	terminal	bytes	5687

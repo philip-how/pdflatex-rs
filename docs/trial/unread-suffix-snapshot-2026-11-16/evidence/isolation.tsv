@@ -1,0 +1,2 @@
+case	boundary	test	branch_mutation	snapshot_stable	post_mutation_branch_exact	alias_shared	retained_charinfo_unchanged
+hyperref-image-import	after-first-shipout	mutable-backend-and-charinfo-alias	image-bytes+import-entry+charinfo-store	true	true	true	true
