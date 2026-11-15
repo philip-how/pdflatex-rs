@@ -138,7 +138,7 @@ URI link annotations parse as real actions.  Captured pass-2 prefixes:
 log `b19c9b297f3c…` 8052 B; aux `c11b9095…` 138 B; out empty.  All complete
 final bytes are retained in `primary/`.
 
-Negatives (40 capsule/source-level mutations; `raw/negatives-mutations.txt`)
+Negatives (41 capsule/source-level mutations; `raw/negatives-mutations.txt`)
 all refused with intended reason, unchanged log and both prefixes, and no PDF:
 output prefix/position/stream identity, exact named write-register binding and real stream-id retargets,
 created-new/preexisting transitions, missing baseline, baseline

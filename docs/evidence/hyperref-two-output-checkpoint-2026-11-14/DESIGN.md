@@ -26,6 +26,12 @@ time capture/validation can refuse; there is no new atomic-filesystem claim.
 
 ## Ownership and serialization
 
+The two output roles have explicit typed register policies: `@mainaux` for the
+main auxiliary and `@outlinefile` for the secondary outline stream.  These are
+checkpoint output-identity constants, not source-text or package-name
+matching; every value/identity is revalidated against the actual restored
+eqtb.
+
 New envelope (distinct magic/version/profile/engine/frame identity; schema-33
 `FormatState` nested unchanged):
 
