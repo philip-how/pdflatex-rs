@@ -133,6 +133,46 @@ compilecontrols+failed/cancelledthenhealthyattempt gate. RootsinglefinalSolHIGH
 afterDeepSeekimplementation+independentpre-review; THREEArenareservesunused.
 Currentroot587/0/66/schema33/fac9153f; V12parked. Noactiveagents beforelaunch.
 
+## Active persistent-session foundation implementation
+
+node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3A375173c2-471c-4393-9b23-554aac81d7c2
+DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase181f621f,
+budget180–240min/cap300 inclpre-review. ONEcoherentintegratedprivateSession+
+freshCompileAttempt+FileLayer/journal+explicitcommit/discard. No V12import/V13/
+editreuse/snapshotClone/fork/COW/preview/accelerators/publicAPI. Genuineformatbytes
+readoncebutDECODEperattemptinitially; nopromisefull41–48msfixedcostdisappears,
+kpseOnceLockalreadyamortizesHostsetup. Reusablesessionresolver/envmustn'tusewrong
+globalcwd/TEXINPUTS, volatilelisting/negativecachesreset. SourceoverlaythroughALL
+actualreads/rawutilities/fonts/VF/image/import/pdfobj+final/zeropagePDF; noFS
+bypass. NativeCLI/checkpointpathssame; lrs-kpsecontexts changesallowed, nolegacy/
+unsafe/newdeps/schema. Fullowner/reset/clock/mtime/alias+hardlink/partialcommit
+contracts required. Matchnativeopenout/read-after-write/bufferbaselines; dynamic
+journalNOTclosedallowlist. No 'Cloneprovesindependence'/crashatomicity claims.
+Same6fixedcasesTHREEsequentialruns/session exactPDF/allaux/log vsfrozenordinary
+sameinput/schedules; failed/discarded/cancelledthenhealthy+hyperrefpass1/pass2+
+unsavedsource+targetedobs/alias/stateleak tests. NewnativeCLI strict55long+10+27
+real/fonts/CMap/11aux/status/twopassgx+affectedprivateprofiles. ONEfinalfullnative
+additionsexactvs587/0/66 afterrepairs. FreezeACTUALunitexeNONZERO--list+CLI/release.
+3runexploratoryactualsessiontimingsbreakdown, noforecastasspeedclaim.
+ONEindependentDeepSeekprereview explicitlyallowed whenstable, isolatedSAMEprovider/
+model/max/noedits/children/builds; ownerfixes. ONEfocusedDeepSeekrecheckallowed
+ONLYmaterialfindingsfixed, newdelegate/nothreadsend. RootONEfinalSolHIGHgate.
+NoArena/GPT/Fablecalls/PR/newworktree/main-trial-siblingpush/manager+PLANedit.
+Own docs/trial/persistent-session-foundation-2026-11-15/, code/testseparateddocs,
+manifestfresharchive/remotesame+clean/actualscopelimits+sourceidentity. Endturn/
+completionwakes,nopolls. Guardverified14:31:53ZSundayenabled/boundfutureMonday
+00:55Zhardstopinparent+children. Currentroot587/schema33/fac9153f/V12parked;
+THREEArenareservesUNUSED, no stalljustifyinguse. NoactiveGPTreview.
+
+Storage14:34Z rootuserauthorizedmaintenance: noactivecargo/rustc/enginewriters,
+removedONLY837rebuildabledeps*.rlib/*.rmeta from6INACTIVEOLDtargets /var/tmp/
+{live-checkpoint-target,edit-aware-prod-target,lrs-obs-target,v7-resume-format-target,
+latex-raw-obs-target,bound-checkpoint-target}; reclaimed1629528127B,280executables/
+formats SHA before/afterALLunchanged. No source/history/proof/binary/format loss;
+canonicaltargetuntouched. /var/tmp/latex-rs-cache-maintenance-2026-11-15-fourth.json.
+Free2.0->3.5GiB. Currentengineertasknetretained<=450MiB/HARDstopBEFORE<1.5GiB/
+headroompredictbeforefullbuild/reuseinactivecanonicalserialonly/no oldcleanup.
+
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
 CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
