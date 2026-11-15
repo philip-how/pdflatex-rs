@@ -1,0 +1,239 @@
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 181fece3..9e750362 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -27,6 +27,7 @@ pub mod input;
+ pub mod io;
+ pub mod list_primitives;
+ pub mod mathmode;
++pub mod nodecount;
+ pub mod nodes;
+ pub mod page;
+ pub mod paragraph;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..e2c37111 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,7 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    lrs_vm::nodecount::dump();
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/nodecount.rs b/crates/lrs-vm/src/nodecount.rs
+new file mode 100644
+index 00000000..1f7dd4b8
+--- /dev/null
++++ b/crates/lrs-vm/src/nodecount.rs
+@@ -0,0 +1,151 @@
++// Temporary diagnostic module for the 2026-11-15 node access/clone research.
++// Never part of production; compiled only into an untimed counter binary.
++
++use std::sync::{Mutex, OnceLock};
++
++use crate::nodes::{Node, PdfWhatsit, UnsetNode, Whatsit};
++
++const KINDS: [&str; 20] = [
++    "Char", "HList", "VList", "Rule", "Ins", "Mark", "Adjust", "Ligature", "Disc", "Whatsit",
++    "Math", "Noad", "Style", "Choice", "Glue", "Kern", "MarginKern", "Penalty", "Unset", "Span",
++];
++
++#[derive(Default)]
++struct Counts {
++    flush_calls: u64,
++    flush_total: u64,
++    flush_heap: u64,
++    flush_by: [u64; 20],
++    copy_total: u64,
++    copy_heap: u64,
++    copy_by: [u64; 20],
++    ship_total: u64,
++    ship_heap: u64,
++    ship_by: [u64; 20],
++    hpack_total: u64,
++    hpack_heap: u64,
++    hpack_by: [u64; 20],
++}
++
++static COUNTS: OnceLock<Mutex<Counts>> = OnceLock::new();
++
++fn counts() -> &'static Mutex<Counts> {
++    COUNTS.get_or_init(|| Mutex::new(Counts::default()))
++}
++
++fn kind(node: &Node) -> usize {
++    match node {
++        Node::Char { .. } => 0,
++        Node::HList(_) => 1,
++        Node::VList(_) => 2,
++        Node::Rule { .. } => 3,
++        Node::Ins { .. } => 4,
++        Node::Mark { .. } => 5,
++        Node::Adjust(_) => 6,
++        Node::Ligature { .. } => 7,
++        Node::Disc { .. } => 8,
++        Node::Whatsit(_) => 9,
++        Node::Math { .. } => 10,
++        Node::Noad(_) => 11,
++        Node::Style { .. } => 12,
++        Node::Choice { .. } => 13,
++        Node::Glue { .. } => 14,
++        Node::Kern { .. } => 15,
++        Node::MarginKern { .. } => 16,
++        Node::Penalty { .. } => 17,
++        Node::Unset(_) => 18,
++        Node::Span { .. } => 19,
++    }
++}
++
++/// True when cloning this node can allocate or adjust a heap payload rather
++/// than copying scalar fields only.
++fn has_heap_payload(node: &Node) -> bool {
++    match node {
++        Node::Mark { .. } => true,
++        Node::Unset(UnsetNode { u_part, v_part, .. }) => {
++            u_part.is_some() || v_part.is_some()
++        }
++        Node::Whatsit(w) => match w {
++            Whatsit::Open { .. } | Whatsit::Write { .. } | Whatsit::Special { .. } => true,
++            Whatsit::Close { .. } | Whatsit::Language { .. } => false,
++            Whatsit::Pdf(p) => match p {
++                PdfWhatsit::Literal { .. }
++                | PdfWhatsit::SetMatrix { .. }
++                | PdfWhatsit::Annot { .. }
++                | PdfWhatsit::StartLink { .. }
++                | PdfWhatsit::Other { .. } => true,
++                PdfWhatsit::ColorStack { tokens, .. } => tokens.is_some(),
++                PdfWhatsit::Save
++                | PdfWhatsit::Restore
++                | PdfWhatsit::SavePos
++                | PdfWhatsit::RefObj { .. }
++                | PdfWhatsit::RefXform { .. }
++                | PdfWhatsit::RefXimage { .. }
++                | PdfWhatsit::EndLink
++                | PdfWhatsit::Dest { .. } => false,
++            },
++        },
++        _ => false,
++    }
++}
++
++pub fn flush_enter() {
++    counts().lock().unwrap().flush_calls += 1;
++}
++
++pub fn flush(node: &Node) {
++    let mut c = counts().lock().unwrap();
++    c.flush_total += 1;
++    c.flush_by[kind(node)] += 1;
++    if has_heap_payload(node) {
++        c.flush_heap += 1;
++    }
++}
++
++pub fn copy(node: &Node) {
++    let mut c = counts().lock().unwrap();
++    c.copy_total += 1;
++    c.copy_by[kind(node)] += 1;
++    if has_heap_payload(node) {
++        c.copy_heap += 1;
++    }
++}
++
++pub fn ship(node: &Node) {
++    let mut c = counts().lock().unwrap();
++    c.ship_total += 1;
++    c.ship_by[kind(node)] += 1;
++    if has_heap_payload(node) {
++        c.ship_heap += 1;
++    }
++}
++
++pub fn hpack(node: &Node) {
++    let mut c = counts().lock().unwrap();
++    c.hpack_total += 1;
++    c.hpack_by[kind(node)] += 1;
++    if has_heap_payload(node) {
++        c.hpack_heap += 1;
++    }
++}
++
++pub fn dump() {
++    if std::env::var_os("LRS_NODECOUNT").is_none() {
++        return;
++    }
++    let c = counts().lock().unwrap();
++    eprintln!(
++        "NODECOUNT flush_calls={} flush_total={} flush_heap={} copy_total={} copy_heap={} ship_total={} ship_heap={} hpack_total={} hpack_heap={}",
++        c.flush_calls, c.flush_total, c.flush_heap, c.copy_total, c.copy_heap, c.ship_total,
++        c.ship_heap, c.hpack_total, c.hpack_heap
++    );
++    for (i, name) in KINDS.iter().enumerate() {
++        if c.flush_by[i] | c.copy_by[i] | c.ship_by[i] | c.hpack_by[i] != 0 {
++            eprintln!(
++                "NODECOUNT variant={name} flush={} copy={} ship={} hpack={}",
++                c.flush_by[i], c.copy_by[i], c.ship_by[i], c.hpack_by[i]
++            );
++        }
++    }
++}
+diff --git a/crates/lrs-vm/src/nodes.rs b/crates/lrs-vm/src/nodes.rs
+index 9d657bf1..b18e9cf7 100644
+--- a/crates/lrs-vm/src/nodes.rs
++++ b/crates/lrs-vm/src/nodes.rs
+@@ -1625,6 +1625,7 @@ impl NodeArena {
+             else {
+                 break;
+             };
++            crate::nodecount::copy(&slot.node);
+             let mut node = slot.node;
+             match &mut node {
+                 Node::HList(b) | Node::VList(b) => {
+@@ -1690,6 +1691,7 @@ impl NodeArena {
+ 
+     /// `flush_node_list` (§202): free a list and every sublist.
+     pub fn flush_node_list(&mut self, id: Option<NodeId>) {
++        crate::nodecount::flush_enter();
+         let mut p = id;
+         while let Some(cur) = p {
+             let Some(slot) = self
+@@ -1700,6 +1702,7 @@ impl NodeArena {
+             else {
+                 break;
+             };
++            crate::nodecount::flush(&slot.node);
+             match &slot.node {
+                 Node::HList(b) | Node::VList(b) => self.flush_node_list(b.list),
+                 Node::Unset(u) => {
+@@ -2675,6 +2678,9 @@ impl Vm {
+         while let Some(id) = p {
+             let next = self.nodes.link(id);
+             let node = self.nodes.get(id).cloned();
++            if let Some(node) = &node {
++                crate::nodecount::hpack(node);
++            }
+             // §649: ins/mark/adjust move to the adjustment list while one is
+             // active; otherwise they are simply ignored for dimensions.
+             if self.adjust_active
+diff --git a/crates/lrs-vm/src/pdf/shipout.rs b/crates/lrs-vm/src/pdf/shipout.rs
+index d797e951..0690c0f9 100644
+--- a/crates/lrs-vm/src/pdf/shipout.rs
++++ b/crates/lrs-vm/src/pdf/shipout.rs
+@@ -1411,6 +1411,7 @@ impl Vm {
+                     node: "dangling node",
+                     at: id,
+                 })?;
++            crate::nodecount::ship(&node);
+             match node {
+                 Node::Char { font, character } => {
+                     self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
+@@ -1592,6 +1593,7 @@ impl Vm {
+                     node: "dangling node",
+                     at: id,
+                 })?;
++            crate::nodecount::ship(&node);
+             match node {
+                 Node::Char { .. } => {
+                     return Err(ShipoutError::UnsupportedNode {

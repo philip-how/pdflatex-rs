@@ -1,0 +1,47 @@
+long: exit0 pages=55 files=1
+  NODECOUNT flush_calls=196922 flush_total=691300 flush_heap=51 copy_total=419760 copy_heap=34 ship_total=193345 ship_heap=17 hpack_total=187890 hpack_heap=0
+  NODECOUNT variant=Char flush=512972 copy=304237 ship=135226 hpack=135226
+  NODECOUNT variant=HList flush=6970 copy=4514 ship=2367 hpack=126
+  NODECOUNT variant=VList flush=499 copy=220 ship=165 hpack=0
+  NODECOUNT variant=Rule flush=73 copy=0 ship=0 hpack=74
+  NODECOUNT variant=Ligature flush=880 copy=544 ship=272 hpack=272
+  NODECOUNT variant=Disc flush=49683 copy=33122 ship=16561 hpack=16561
+  NODECOUNT variant=Whatsit flush=51 copy=34 ship=17 hpack=0
+  NODECOUNT variant=Glue flush=78491 copy=52141 ship=26263 hpack=23658
+  NODECOUNT variant=Kern flush=40066 copy=23882 ship=11941 hpack=11941
+  NODECOUNT variant=Penalty flush=1615 copy=1066 ship=533 hpack=32
+arxiv-2611.14493: exit0 pages=10 files=12
+  NODECOUNT flush_calls=185154 flush_total=539619 flush_heap=5403 copy_total=459585 copy_heap=4881 ship_total=61108 ship_heap=436 hpack_total=93606 hpack_heap=275
+  NODECOUNT variant=Char flush=324019 copy=271591 ship=37004 hpack=64004
+  NODECOUNT variant=HList flush=27067 copy=23915 ship=2653 hpack=1000
+  NODECOUNT variant=VList flush=3062 copy=2561 ship=345 hpack=288
+  NODECOUNT variant=Rule flush=8258 copy=7609 ship=569 hpack=642
+  NODECOUNT variant=Ins flush=0 copy=0 ship=0 hpack=1
+  NODECOUNT variant=Mark flush=554 copy=474 ship=80 hpack=0
+  NODECOUNT variant=Ligature flush=1132 copy=908 ship=154 hpack=271
+  NODECOUNT variant=Disc flush=20076 copy=17604 ship=2472 hpack=4671
+  NODECOUNT variant=Whatsit flush=9470 copy=8625 ship=670 hpack=590
+  NODECOUNT variant=Math flush=642 copy=554 ship=82 hpack=116
+  NODECOUNT variant=Glue flush=105581 copy=91756 ship=12478 hpack=15074
+  NODECOUNT variant=Kern flush=23212 copy=19785 ship=2472 hpack=4257
+  NODECOUNT variant=MarginKern flush=3806 copy=3321 ship=485 hpack=796
+  NODECOUNT variant=Penalty flush=12641 copy=10882 ship=1644 hpack=1192
+  NODECOUNT variant=Unset flush=99 copy=0 ship=0 hpack=704
+arxiv-2401.02010: exit0 pages=27 files=2
+  NODECOUNT flush_calls=191675 flush_total=588099 flush_heap=1650 copy_total=477355 copy_heap=1350 ship_total=88337 ship_heap=262 hpack_total=117517 hpack_heap=300
+  NODECOUNT variant=Char flush=353605 copy=288420 ship=53059 hpack=72339
+  NODECOUNT variant=HList flush=46213 copy=36101 ship=6630 hpack=10209
+  NODECOUNT variant=VList flush=4567 copy=3612 ship=608 hpack=1019
+  NODECOUNT variant=Rule flush=1662 copy=1504 ship=195 hpack=149
+  NODECOUNT variant=Ins flush=0 copy=0 ship=0 hpack=1
+  NODECOUNT variant=Mark flush=44 copy=40 ship=4 hpack=0
+  NODECOUNT variant=Ligature flush=1359 copy=1110 ship=206 hpack=216
+  NODECOUNT variant=Disc flush=8510 copy=7190 ship=1320 hpack=1320
+  NODECOUNT variant=Whatsit flush=2609 copy=2118 ship=412 hpack=546
+  NODECOUNT variant=Math flush=19419 copy=15599 ship=2967 hpack=3785
+  NODECOUNT variant=Noad flush=396 copy=0 ship=0 hpack=0
+  NODECOUNT variant=Glue flush=106823 copy=86845 ship=16503 hpack=17693
+  NODECOUNT variant=Kern flush=32180 copy=26281 ship=4777 hpack=8203
+  NODECOUNT variant=Penalty flush=10252 copy=8535 ship=1656 hpack=887
+  NODECOUNT variant=Unset flush=460 copy=0 ship=0 hpack=1150
+ALL_COUNTER_RUNS_PASS
