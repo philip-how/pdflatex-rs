@@ -330,28 +330,29 @@ Updated31-entrymanifest fresharchiveverified23ca798b; crates/scripts/bench/Cargo
 vendor/.cargo stillbyteexactfac9153f. No rawsamples or code changed fordocsfixes.
 CurrentmatchedpdfTeXratio stilloldera2b303c3, don'tsplice successivepairedgains.
 
-## Active macro-runtime cost research
+## Macro-runtime research STOP; return to incremental compilation
 
-node:delegated-task:command%3Amcp%3A1ceacba1-253d-4b4f-8b30-47d4728c6567%3Adelegate-task%3Aad4e6993-1648-498d-869d-9acc714cca52
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase23ca798b,
-researchONLY35–50min/cap65, nochildren/reviews/Fable/PR/main-trial-siblingpush.
-Attributeifxcontrol actualcommandloop/input/conditional/meaning costs, reused
-retainedprofiles+asmfirst, no assumptionIF_Xitself dominates. One exact narrow
-source seam measuredremovablework/lifetime/error/semanticproof+strictfuture
-enginegates orSTOP. No rejectedget_nextfastpathretry/representation/schema/
-unsafe/deps/startuprewrite/compressionpolicy. AtmostONEtemporaryfocusedcounter
-build ifessential, untimedifx+csname+14493/02010; no broadcampaign/suite. Old
-profileaddressmappingmustuseoriginalbinary, sourceidenticalfunctionnotnewPCs.
-Preservefullinstrumentation/module/repro, restoresource. Own docs/trial/
-macro-runtime-cost-research-2026-11-15/, manifestfresharchive/remotesame/clean,
-crates/scripts/bench/Cargo/vendor/.cargo+manager+PLANtails empty. No selfGO.
-Storage1.7GiB/netnew<=150MiB/HARDstopBEFORE<1.3GiB/buildheadroomprediction,
-preferNOCargo; canonicalinactive reuseonly, no oldcleanup/duplicatetargets.
-Currentordinary04fa1282/actual294testexe cfdb34ad/format a527retained. Current
-587/0/66/schema33/corpus106+acceptedlimitations same. Guardverified10:54:29ZSunday
-enabled/boundfutureMonday00:55Z hardstop. Completionwakes; ENDturn/no polls.
-NextconsumeactualGO-to-experimentorSTOP and select ONE usefulengineeringstep;
-noGPTreview fordocsresearch. NoactiveGPTreview, Fablefailedunusedfurther.
+DeepSeekad4e6993 COMPLETESTOP docs-onlyc6365d336499717c627770c1c460d2963ab4e0db,
+local-origin/t3/macro-runtime-cost-research (notGitHubfeaturepush). Rootverified
+remote/source+manager+PLANtail empty/5manifestfresharchive; merged/pushedroot
+ d83df36c. Noenginechange/reviewneeded. Report docs/trial/macro-runtime-cost-
+research-2026-11-15/REPORT.md. ifxsynthetic47tokens/iteration, only2get_next
+operandreads foractualIF_X; mostlyadvance/ifnum/skipelse/macroloop. Profileold
+55508c37 notfreshcurrentratio. ifxmacro_list onlyRchandleclones; remainingseams
+<1%orunmeasuredpstackallocs. STOP=no forcedmarginalexperiment. Researchfuture
+pstackthreshold textcontradicts<=.995vs<1%on02010; notadopted/reopened, don't
+executeasacceptanceplan. No newbuild/timing/suite. Current587/0/66same.
+
+PLANmilestone5 includesincrementalcheckpointreuse/accelerators; ordinarysmall
+winsnowdiminishing. NextboundedRESEARCH towardhyperrefsuffix-edit reuse: compose
+reviewed V7/V8 unreadrawprefixalgorithm with V11 twooutput+PDF/outline ownership,
+NOT addpublicAPI/widenV11inplace orshipouttransaction. Needcontract+smallproof
+beforeproductionnewprofile. V11unchangedsource only, V8oneauxedit profile;
+rawreceipts/inputbaselines/sourceassociation/outputrollback are keycrossseams.
+Retainedhelper executions onlyifverifiable withoutbuild; sameprocessspike not
+freshVMproof. No optimisticlatency/editor/generalpackage claim. NoactiveGPT.
+Guardverified11:26ZSundayenabled/boundfutureMonday00:55Z. Storage1.5GiB,
+preferNOBUILD/no headroomoverride oroldartifactcleanup. Sourceexactfac9153f.
 
 ## Retained artifacts and storage
 
@@ -382,7 +383,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T10:54:29Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T11:26:00Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
