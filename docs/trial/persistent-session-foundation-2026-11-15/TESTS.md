@@ -1,6 +1,6 @@
 # Tests and fixtures
 
-31 crate-private tests live in `crates/lrs-vm/src/session/tests.rs`.  They use
+33 crate-private tests live in `crates/lrs-vm/src/session/tests.rs`.  They use
 the genuine retained format when available (`LRS_SESSION_FORMAT`, else the
 retained cache path) and return early only if the TeX installation or format is
 absent.  No test selects cases after seeing outcomes.
