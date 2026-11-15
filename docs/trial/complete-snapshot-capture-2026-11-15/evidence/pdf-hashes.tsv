@@ -1,0 +1,7 @@
+case	boundary	pdf_bytes	pdf_sha256	log_bytes	aux_bytes	out_bytes	note
+plain-article	end-preamble	35705	3539f27c5fed12e6aaeb900cff4b5cb927825448b6094095d7af51ff1c333400	2372	214	0	committed branch clone
+plain-article	after-first-shipout	35705	3539f27c5fed12e6aaeb900cff4b5cb927825448b6094095d7af51ff1c333400	2372	214	0	committed branch clone
+hyperref-second-pass	end-preamble	50513	9f25682abde1bf4635e372b547017cf80eb119071b8c5fa4c7926fc845f7bc61	8918	827	517	committed branch clone; outlines=1; annots=3
+hyperref-second-pass	after-first-shipout	49975	9f25682abde1bf4635e372b547017cf80eb119071b8c5fa4c7926fc845f7bc61	8458	827	517	committed branch clone; outlines=1; annots=4
+arxiv-2401.02010	end-preamble	389815	f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139	18281	9160	0	committed branch clone; 27 pages; matches retained E1 PDF hash
+arxiv-2401.02010	after-first-shipout	389815	f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139	18281	9160	0	committed branch clone; 27 pages; matches retained E1 PDF hash

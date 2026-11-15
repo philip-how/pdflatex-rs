@@ -1,0 +1,1991 @@
+diff --git a/crates/lrs-vm/src/deepsnap.rs b/crates/lrs-vm/src/deepsnap.rs
+new file mode 100644
+index 00000000..12f9ce79
+--- /dev/null
++++ b/crates/lrs-vm/src/deepsnap.rs
+@@ -0,0 +1,653 @@
++//! TEMPORARY research probe: complete typed in-memory capture of a session VM.
++//!
++//! This module is compiled only in test builds and is part of the retained
++//! snapshot-cost evidence patch, not production code.  It does not serialize
++//! or reuse `FormatState`: capture destructures the actual `Vm`/`State` and
++//! every owner, so a new field is a compile error until it has an explicit
++//! ownership decision.
++//!
++//! Sharing rules:
++//! - `TokenList` is `Rc<[Token]>` and immutable; cloning the handle preserves
++//!   the source alias relation without exposing shared mutation.
++//! - `FontFace`, `ParsedVf` and packet byte slices are immutable `Rc` payloads.
++//! - `CharInfoStore` is `Rc<RefCell<Vec<CharInfo>>>` and *is* mutable.  Its
++//!   default `Clone` deep-copies the words; this module adds an identity map so
++//!   a source `char_base` alias stays one alias in the captured state.
++//! - The session resolver `Arc<Kpse>` is shared.  Kpse owns the immutable
++//!   config/database baseline plus `Mutex` memo caches; it has no TeX-visible
++//!   mutable state and no output.  The capture does not call `clear_caches`.
++//! - The session `Host` must have no native file/stream handle; it is cloned
++//!   through `Host::clone_session_host`, which refuses one instead of
++//!   dropping it.
++//!
++//! No omitted owner is silently replaced by a default.
++
++use std::cell::RefCell;
++use std::collections::HashMap;
++use std::time::Instant;
++
++use crate::ids::TokenList;
++use crate::Vm;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum Boundary {
++    EndPreamble,
++    AfterFirstShipout,
++}
++
++pub(crate) struct Captured {
++    pub(crate) boundary: Boundary,
++    pub(crate) capture_ms: f64,
++    pub(crate) rss_before_kb: u64,
++    pub(crate) rss_after_kb: u64,
++    pub(crate) hwm_after_kb: u64,
++    pub(crate) vm: Result<Vm, String>,
++}
++
++struct Probe {
++    boundary: Boundary,
++    fired: bool,
++    captured: Option<Captured>,
++}
++
++thread_local! {
++    static PROBE: RefCell<Option<Probe>> = const { RefCell::new(None) };
++}
++
++/// Arm one capture on the current thread.
++pub(crate) fn begin(boundary: Boundary) {
++    PROBE.with(|cell| {
++        *cell.borrow_mut() = Some(Probe {
++            boundary,
++            fired: false,
++            captured: None,
++        });
++    });
++}
++
++/// Disarm and return the capture, if the boundary was reached.
++pub(crate) fn take() -> Option<Captured> {
++    PROBE.with(|cell| cell.borrow_mut().take().and_then(|probe| probe.captured))
++}
++
++pub(crate) fn pending() -> bool {
++    PROBE.with(|cell| cell.borrow().is_some())
++}
++
++/// Called at the top of `main_control_loop`, after the token-fetch/reswitch
++/// step and before dispatch.  This is a stable interpreter boundary: no
++/// dispatcher, page-builder or shipout Rust frame is suspended.  A fetched
++/// token (`cur_tok`) and any input-stack continuation are part of the state.
++pub(crate) fn at_loop_top(vm: &Vm) {
++    let fire = PROBE.with(|cell| {
++        let mut borrow = cell.borrow_mut();
++        let Some(probe) = borrow.as_mut() else {
++            return false;
++        };
++        if probe.fired {
++            return false;
++        }
++        let reached = match probe.boundary {
++            Boundary::EndPreamble => end_preamble_reached(vm),
++            Boundary::AfterFirstShipout => vm.total_pages >= 1,
++        };
++        if reached {
++            probe.fired = true;
++        }
++        reached
++    });
++    if !fire {
++        return;
++    }
++    let start = Instant::now();
++    let (rss_before_kb, _) = rss_kb();
++    let vm = deep_clone_vm(vm);
++    let capture_ms = start.elapsed().as_secs_f64() * 1000.0;
++    let (rss_after_kb, hwm_after_kb) = rss_kb();
++    PROBE.with(|cell| {
++        if let Some(probe) = cell.borrow_mut().as_mut() {
++            probe.captured = Some(Captured {
++                boundary: probe.boundary,
++                capture_ms,
++                rss_before_kb,
++                rss_after_kb,
++                hwm_after_kb,
++                vm,
++            });
++        }
++    });
++}
++
++/// End-preamble definition (unchanged from the reviewed measurement):
++/// the current fetched token is a token from the top-level main source, the
++/// main `<job>.aux` has been read to EOF, and no page has been shipped yet.
++/// The aux EOF is identified from the retained `FileData` read cursor rather
++/// than by replaying the input; the main file is the first session source.
++fn end_preamble_reached(vm: &Vm) -> bool {
++    if vm.job_name.is_empty() {
++        return false;
++    }
++    let aux_name = format!("{}.aux", vm.job_name);
++    let aux_eof = vm.files.iter().any(|file| {
++        file.display.ends_with(&aux_name) && file.next >= file.lines.len()
++    });
++    if vm.total_pages != 0 || !aux_eof {
++        return false;
++    }
++    matches!(vm.cur_input().name, crate::InputName::File(0))
++}
++
++/// The complete deep copy.  The destructuring of `Vm` and `State` is
++/// deliberately exhaustive: adding a field makes this fail to compile rather
++/// than silently omitting a new owner.
++pub(crate) fn deep_clone_vm(vm: &Vm) -> Result<Vm, String> {
++    let Vm {
++        state,
++        handlers,
++        host,
++        loaded_format,
++        loaded_format_loaded,
++        loaded_checkpoint_tracking,
++        ini,
++        shell_escape,
++        expr_had_error,
++        primitive_payload,
++        reswitch,
++        cancel_boundary,
++        disc_stack,
++        eqno,
++        set_box_allowed,
++        scan_toks_head,
++        scan_toks_spare,
++        pdf_doc,
++        pdf_font_cache,
++        pdf_font_attrs,
++        font_codes,
++        font_expand,
++        pdf_vf,
++        pdf_color,
++        pdf_regex,
++        pdf_graphics,
++        pdf_marks,
++        pdf_meta,
++        pdf_last_annot,
++        pdf_last_link,
++        doing_leaders,
++        pdf_last_x_pos,
++        pdf_last_y_pos,
++        pdf_retval,
++        pdf_pending_objects,
++        pdf_last_ximage_pages,
++        pdf_last_ximage_colordepth,
++        pdf_warn_pagebox,
++        pdf_transparent_page_group,
++        pdf_transparent_page_group_written,
++        pdf_page_group_val,
++        pdf_image_config,
++        pdf_form_active,
++        pdf_shipping_page,
++        pdf_cur_page_height,
++        pdf_aborted,
++        raw_file_observations,
++        raw_file_observation_overflow,
++        raw_file_observation_phases,
++        loaded_input_reads,
++        loaded_input_read_overflow,
++        loaded_output_opens,
++        loaded_event_seq,
++    } = vm;
++    Ok(Vm {
++        state: deep_clone_state(state),
++        handlers: handlers.clone(),
++        host: host.clone_session_host()?,
++        loaded_format: loaded_format.clone(),
++        loaded_format_loaded: *loaded_format_loaded,
++        loaded_checkpoint_tracking: *loaded_checkpoint_tracking,
++        ini: *ini,
++        shell_escape: shell_escape.clone(),
++        expr_had_error: *expr_had_error,
++        primitive_payload: primitive_payload.clone(),
++        reswitch: *reswitch,
++        cancel_boundary: *cancel_boundary,
++        disc_stack: disc_stack.clone(),
++        eqno: eqno.clone(),
++        set_box_allowed: *set_box_allowed,
++        scan_toks_head: scan_toks_head.clone(),
++        scan_toks_spare: scan_toks_spare.clone(),
++        pdf_doc: pdf_doc.clone(),
++        pdf_font_cache: pdf_font_cache.clone(),
++        pdf_font_attrs: pdf_font_attrs.clone(),
++        font_codes: font_codes.clone(),
++        font_expand: font_expand.clone(),
++        pdf_vf: pdf_vf.clone(),
++        pdf_color: pdf_color.clone(),
++        pdf_regex: pdf_regex.clone(),
++        pdf_graphics: pdf_graphics.clone(),
++        pdf_marks: pdf_marks.clone(),
++        pdf_meta: pdf_meta.clone(),
++        pdf_last_annot: *pdf_last_annot,
++        pdf_last_link: *pdf_last_link,
++        doing_leaders: *doing_leaders,
++        pdf_last_x_pos: *pdf_last_x_pos,
++        pdf_last_y_pos: *pdf_last_y_pos,
++        pdf_retval: *pdf_retval,
++        pdf_pending_objects: pdf_pending_objects.clone(),
++        pdf_last_ximage_pages: *pdf_last_ximage_pages,
++        pdf_last_ximage_colordepth: *pdf_last_ximage_colordepth,
++        pdf_warn_pagebox: *pdf_warn_pagebox,
++        pdf_transparent_page_group: *pdf_transparent_page_group,
++        pdf_transparent_page_group_written: *pdf_transparent_page_group_written,
++        pdf_page_group_val: *pdf_page_group_val,
++        pdf_image_config: *pdf_image_config,
++        pdf_form_active: pdf_form_active.clone(),
++        pdf_shipping_page: *pdf_shipping_page,
++        pdf_cur_page_height: *pdf_cur_page_height,
++        pdf_aborted: *pdf_aborted,
++        raw_file_observations: raw_file_observations.clone(),
++        raw_file_observation_overflow: *raw_file_observation_overflow,
++        raw_file_observation_phases: raw_file_observation_phases.clone(),
++        loaded_input_reads: loaded_input_reads.clone(),
++        loaded_input_read_overflow: *loaded_input_read_overflow,
++        loaded_output_opens: loaded_output_opens.clone(),
++        loaded_event_seq: *loaded_event_seq,
++    })
++}
++
++fn deep_clone_state(state: &crate::State) -> crate::State {
++    let crate::State {
++        eqtb,
++        nodes,
++        nest,
++        cur_list,
++        box_specs,
++        box_contexts,
++        depth_threshold,
++        breadth_max,
++        display_prefix,
++        font_in_short_display,
++        fonts,
++        font_param_tables,
++        hyph,
++        param_stack,
++        cond,
++        shown_mode,
++        is_in_csname,
++        pdf,
++        pdf_objects,
++        pdf_images,
++        pdf_image_data,
++        pdf_imports,
++        input_stack,
++        buffer,
++        first,
++        in_open,
++        files,
++        pseudo_files,
++        read_open,
++        open_parens,
++        force_eof,
++        par_loc,
++        temp_head,
++        pstack,
++        cur_val,
++        cur_order,
++        radix,
++        align_state,
++        align_stack,
++        preamble,
++        cur_align,
++        cur_span,
++        cur_loop,
++        cur_head,
++        cur_tail,
++        scanner_status,
++        warning_index,
++        long_state,
++        name_in_progress,
++        cur_cmd,
++        cur_chr,
++        cur_cs,
++        cur_tok,
++        mode,
++        interaction,
++        history,
++        error_count,
++        help_line,
++        help_ptr,
++        use_err_help,
++        long_help_seen,
++        deletions_allowed,
++        done,
++        fatal,
++        selector,
++        old_setting,
++        term_offset,
++        file_offset,
++        tally,
++        max_print_line,
++        error_line,
++        half_error_line,
++        trick_buf,
++        trick_count,
++        first_count,
++        string_buf,
++        context_l,
++        log_name,
++        log_opened,
++        job_name,
++        format_ident,
++        first_input_line,
++        etex,
++        startup_done,
++        after_token,
++        dead_cycles,
++        total_pages,
++        output_active,
++        pack_begin_line,
++        adjust_active,
++        adjust_head,
++        adjust_tail,
++        page_head,
++        page_tail,
++        page_contents,
++        page_goal,
++        page_total,
++        page_depth,
++        page_stretch,
++        page_shrink,
++        page_max_depth,
++        best_page_break,
++        least_page_cost,
++        best_size,
++        page_ins,
++        hold_head,
++        hold_tail,
++        top_mark,
++        first_mark,
++        bot_mark,
++        mark_classes,
++        insert_stack,
++        last_penalty,
++        last_kern,
++        last_glue,
++        last_node_type,
++        last_badness,
++        insert_penalties,
++        mag_set,
++        split_first_mark,
++        split_bot_mark,
++    } = state;
++    crate::State {
++        eqtb: eqtb.clone(),
++        nodes: nodes.clone(),
++        nest: nest.clone(),
++        cur_list: cur_list.clone(),
++        box_specs: box_specs.clone(),
++        box_contexts: box_contexts.clone(),
++        depth_threshold: *depth_threshold,
++        breadth_max: *breadth_max,
++        display_prefix: display_prefix.clone(),
++        font_in_short_display: *font_in_short_display,
++        fonts: deep_clone_fonts(fonts),
++        font_param_tables: font_param_tables.clone(),
++        hyph: hyph.clone(),
++        param_stack: param_stack.clone(),
++        cond: cond.clone(),
++        shown_mode: *shown_mode,
++        is_in_csname: *is_in_csname,
++        pdf: pdf.clone(),
++        pdf_objects: pdf_objects.clone(),
++        pdf_images: pdf_images.clone(),
++        pdf_image_data: pdf_image_data.clone(),
++        pdf_imports: pdf_imports.clone(),
++        input_stack: input_stack.clone(),
++        buffer: buffer.clone(),
++        first: *first,
++        in_open: *in_open,
++        files: files.clone(),
++        pseudo_files: pseudo_files.clone(),
++        read_open: *read_open,
++        open_parens: *open_parens,
++        force_eof: *force_eof,
++        par_loc: *par_loc,
++        temp_head: temp_head.clone(),
++        pstack: pstack.clone(),
++        cur_val: cur_val.clone(),
++        cur_order: *cur_order,
++        radix: *radix,
++        align_state: *align_state,
++        align_stack: align_stack.clone(),
++        preamble: *preamble,
++        cur_align: *cur_align,
++        cur_span: *cur_span,
++        cur_loop: *cur_loop,
++        cur_head: *cur_head,
++        cur_tail: *cur_tail,
++        scanner_status: *scanner_status,
++        warning_index: *warning_index,
++        long_state: *long_state,
++        name_in_progress: *name_in_progress,
++        cur_cmd: *cur_cmd,
++        cur_chr: *cur_chr,
++        cur_cs: *cur_cs,
++        cur_tok: *cur_tok,
++        mode: *mode,
++        interaction: *interaction,
++        history: *history,
++        error_count: *error_count,
++        help_line: help_line.clone(),
++        help_ptr: *help_ptr,
++        use_err_help: *use_err_help,
++        long_help_seen: *long_help_seen,
++        deletions_allowed: *deletions_allowed,
++        done: *done,
++        fatal: *fatal,
++        selector: *selector,
++        old_setting: *old_setting,
++        term_offset: *term_offset,
++        file_offset: *file_offset,
++        tally: *tally,
++        max_print_line: *max_print_line,
++        error_line: *error_line,
++        half_error_line: *half_error_line,
++        trick_buf: trick_buf.clone(),
++        trick_count: *trick_count,
++        first_count: *first_count,
++        string_buf: string_buf.clone(),
++        context_l: *context_l,
++        log_name: log_name.clone(),
++        log_opened: *log_opened,
++        job_name: job_name.clone(),
++        format_ident: format_ident.clone(),
++        first_input_line: first_input_line.clone(),
++        etex: *etex,
++        startup_done: *startup_done,
++        after_token: *after_token,
++        dead_cycles: *dead_cycles,
++        total_pages: *total_pages,
++        output_active: *output_active,
++        pack_begin_line: *pack_begin_line,
++        adjust_active: *adjust_active,
++        adjust_head: *adjust_head,
++        adjust_tail: *adjust_tail,
++        page_head: *page_head,
++        page_tail: *page_tail,
++        page_contents: *page_contents,
++        page_goal: *page_goal,
++        page_total: *page_total,
++        page_depth: *page_depth,
++        page_stretch: *page_stretch,
++        page_shrink: *page_shrink,
++        page_max_depth: *page_max_depth,
++        best_page_break: *best_page_break,
++        least_page_cost: *least_page_cost,
++        best_size: *best_size,
++        page_ins: page_ins.clone(),
++        hold_head: *hold_head,
++        hold_tail: *hold_tail,
++        top_mark: top_mark.clone(),
++        first_mark: first_mark.clone(),
++        bot_mark: bot_mark.clone(),
++        mark_classes: mark_classes.clone(),
++        insert_stack: insert_stack.clone(),
++        last_penalty: *last_penalty,
++        last_kern: *last_kern,
++        last_glue: *last_glue,
++        last_node_type: *last_node_type,
++        last_badness: *last_badness,
++        insert_penalties: *insert_penalties,
++        mag_set: *mag_set,
++        split_first_mark: split_first_mark.clone(),
++        split_bot_mark: split_bot_mark.clone(),
++    }
++}
++
++/// Clone the font vector while preserving source `char_base` alias identity.
++/// A real TFM keeps an independent store; an automatically expanded font
++/// shares its base's store, and that relation must survive capture.
++fn deep_clone_fonts(fonts: &[crate::fonts::FontInfo]) -> Vec<crate::fonts::FontInfo> {
++    let mut aliases: HashMap<usize, crate::fonts::CharInfoStore> = HashMap::new();
++    fonts
++        .iter()
++        .map(|font| {
++            let mut copy = font.clone();
++            let identity = font.char_info.identity();
++            match aliases.get(&identity) {
++                Some(store) => copy.char_info = store.shared(),
++                None => {
++                    let store = copy.char_info.clone();
++                    aliases.insert(identity, store);
++                }
++            }
++            copy
++        })
++        .collect()
++}
++
++/// Per-owner clone samples for the research ranking.  This is a diagnostic,
++/// not part of the capture path: each group is cloned and dropped once.
++pub(crate) fn owner_clone_sample(vm: &Vm) -> Vec<(&'static str, f64)> {
++    fn ms<T>(f: impl FnOnce() -> T) -> f64 {
++        let start = Instant::now();
++        let value = f();
++        let elapsed = start.elapsed().as_secs_f64() * 1000.0;
++        drop(value);
++        elapsed
++    }
++    vec![
++        ("eqtb", ms(|| vm.state.eqtb.clone())),
++        ("nodes", ms(|| vm.state.nodes.clone())),
++        ("fonts", ms(|| deep_clone_fonts(&vm.state.fonts))),
++        ("font_param_tables", ms(|| vm.state.font_param_tables.clone())),
++        ("files", ms(|| vm.state.files.clone())),
++        ("hyph", ms(|| vm.state.hyph.clone())),
++        ("pdf_objects", ms(|| vm.state.pdf_objects.clone())),
++        ("pdf_images", ms(|| vm.state.pdf_images.clone())),
++        ("pdf_imports", ms(|| vm.state.pdf_imports.clone())),
++        ("pdf_doc", ms(|| vm.pdf_doc.clone())),
++        ("pdf_font_cache", ms(|| vm.pdf_font_cache.clone())),
++        (
++            "pdf_runtime_stores",
++            ms(|| {
++                (
++                    vm.pdf_font_attrs.clone(),
++                    vm.font_codes.clone(),
++                    vm.font_expand.clone(),
++                    vm.pdf_vf.clone(),
++                    vm.pdf_color.clone(),
++                    vm.pdf_regex.clone(),
++                    vm.pdf_graphics.clone(),
++                    vm.pdf_marks.clone(),
++                    vm.pdf_meta.clone(),
++                )
++            }),
++        ),
++        (
++            "input_state",
++            ms(|| {
++                (
++                    vm.state.input_stack.clone(),
++                    vm.state.buffer.clone(),
++                    vm.state.param_stack.clone(),
++                    vm.state.pstack.clone(),
++                    vm.state.cond.clone(),
++                    vm.state.align_stack.clone(),
++                    vm.state.box_specs.clone(),
++                    vm.state.box_contexts.clone(),
++                )
++            }),
++        ),
++        ("host_layer", ms(|| vm.host.clone_session_host().expect("session host"))),
++        (
++            "raw_ledgers",
++            ms(|| {
++                (
++                    vm.raw_file_observations.clone(),
++                    vm.raw_file_observation_phases.clone(),
++                    vm.loaded_input_reads.clone(),
++                    vm.loaded_output_opens.clone(),
++                )
++            }),
++        ),
++    ]
++}
++
++/// A focused digest of the mutable graph, used only to show that one branch's
++/// mutation did not alter the retained snapshot.  It is not a serialization
++/// and not a completeness proof; branch output equality is the semantic test.
++pub(crate) fn fingerprint(vm: &Vm) -> String {
++    let layer = vm.host.journal().map(|journal| journal.events().len());
++    let inputs: Vec<(usize, usize, usize, usize)> = vm
++        .input_stack
++        .iter()
++        .map(|level| {
++            (
++                level.start,
++                level.loc,
++                level.limit,
++                level.list.len(),
++            )
++        })
++        .collect();
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    use std::hash::{Hash, Hasher};
++    vm.job_name.hash(&mut hasher);
++    vm.total_pages.hash(&mut hasher);
++    vm.cur_cmd.hash(&mut hasher);
++    vm.cur_chr.hash(&mut hasher);
++    vm.cur_tok.hash(&mut hasher);
++    vm.mode.hash(&mut hasher);
++    vm.history.hash(&mut hasher);
++    vm.fatal.hash(&mut hasher);
++    vm.nodes.live_count().hash(&mut hasher);
++    vm.eqtb.meanings.len().hash(&mut hasher);
++    vm.eqtb.save_stack.len().hash(&mut hasher);
++    vm.state.files.len().hash(&mut hasher);
++    vm.state.fonts.len().hash(&mut hasher);
++    vm.state.pdf_objects.runtime_is_empty().hash(&mut hasher);
++    vm.pdf_doc.as_ref().map_or(0, |doc| doc.page_count()).hash(&mut hasher);
++    inputs.hash(&mut hasher);
++    layer.hash(&mut hasher);
++    format!("{:016x}", hasher.finish())
++}
++
++pub(crate) fn rss_kb() -> (u64, u64) {
++    let text = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let mut rss = 0;
++    let mut hwm = 0;
++    for line in text.lines() {
++        if let Some(rest) = line.strip_prefix("VmRSS:") {
++            rss = rest.trim().split_whitespace().next().unwrap_or("0").parse().unwrap_or(0);
++        } else if let Some(rest) = line.strip_prefix("VmHWM:") {
++            hwm = rest.trim().split_whitespace().next().unwrap_or("0").parse().unwrap_or(0);
++        }
++    }
++    (rss, hwm)
++}
++
++/// The pending control token list and input stack are the continuation.
++/// This helper exists only to keep the retained module explicit about it.
++#[allow(dead_code)]
++pub(crate) fn pending_tokens(vm: &Vm) -> (Option<TokenList>, usize) {
++    (vm.after_token.map(|token| TokenList::new(vec![token])), vm.input_stack.len())
++}
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index 6e372387..7c4a8799 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -48,6 +48,8 @@ impl Vm {
+                     return;
+                 }
+             }
++            #[cfg(test)]
++            crate::deepsnap::at_loop_top(self);
+             // tex.web §1030: `if tracing_commands>0 then show_cur_cmd_chr`.
+             if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+                 self.show_cur_cmd_chr();
+diff --git a/crates/lrs-vm/src/eqtb.rs b/crates/lrs-vm/src/eqtb.rs
+index 8c4f5677..2691a852 100644
+--- a/crates/lrs-vm/src/eqtb.rs
++++ b/crates/lrs-vm/src/eqtb.rs
+@@ -1079,6 +1079,7 @@ impl SaveEntry {
+ }
+ 
+ /// Interned control-sequence names, separate from their meanings.
++#[derive(Clone)]
+ pub struct CsTable {
+     names: Vec<Option<Vec<u8>>>,
+     hash: HashMap<Vec<u8>, CsId>,
+@@ -1194,6 +1195,7 @@ impl CsTable {
+ 
+ /// A register file: dense 0..255, sparse above, with a level per slot.
+ #[derive(serde::Serialize, serde::Deserialize)]
++#[derive(Clone)]
+ pub struct RegFile<T: Clone> {
+     default: T,
+     dense: Vec<T>,
+@@ -1299,6 +1301,7 @@ impl<T: Clone> RegFile<T> {
+     }
+ }
+ 
++#[derive(Clone)]
+ pub struct Eqtb {
+     pub cs: CsTable,
+     pub meanings: Vec<Meaning>,
+diff --git a/crates/lrs-vm/src/font_expand.rs b/crates/lrs-vm/src/font_expand.rs
+index 51e3237c..e216efce 100644
+--- a/crates/lrs-vm/src/font_expand.rs
++++ b/crates/lrs-vm/src/font_expand.rs
+@@ -50,6 +50,7 @@ pub struct FontExpandInfo {
+ 
+ /// Runtime-only per-font expansion state, keyed by [`FontId`].
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct FontExpandStore {
+     entries: Vec<Option<FontExpandInfo>>,
+ }
+diff --git a/crates/lrs-vm/src/fonts.rs b/crates/lrs-vm/src/fonts.rs
+index 8fff28ae..c9e387f1 100644
+--- a/crates/lrs-vm/src/fonts.rs
++++ b/crates/lrs-vm/src/fonts.rs
+@@ -66,6 +66,7 @@ impl Default for FontCodeTable {
+ /// assignments inside one process deliberately ignore grouping and `\global`
+ /// like the source arrays.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct FontCodeStore {
+     tables: Vec<FontCodeTable>,
+     bindings: Vec<Option<FontCodeId>>,
+diff --git a/crates/lrs-vm/src/host.rs b/crates/lrs-vm/src/host.rs
+index cf442b34..fd74ff0e 100644
+--- a/crates/lrs-vm/src/host.rs
++++ b/crates/lrs-vm/src/host.rs
+@@ -84,6 +84,7 @@ pub fn invocation_name() -> &'static str {
+     "pdftex"
+ }
+ 
++#[derive(Clone)]
+ pub struct ReadStream {
+     pub lines: Vec<Vec<u8>>,
+     pub next: usize,
+@@ -92,6 +93,7 @@ pub struct ReadStream {
+ /// Runtime state that exists only for a session attempt.  It owns the
+ /// attempt's file view, captured terminal bytes and stdin policy; the native
+ /// fields on [`Host`] stay untouched (and unused) in session mode.
++#[derive(Clone)]
+ pub(crate) struct AttemptHost {
+     pub(crate) layer: FileLayer,
+     pub(crate) terminal: Vec<u8>,
+@@ -262,6 +264,55 @@ impl Host {
+         }
+     }
+ 
++    /// Temporary deep-snapshot support for the research probe.
++    ///
++    /// This is a *session-host* clone: every attempt effect lives in
++    /// `attempt` (the `FileLayer`), and the native file fields must be empty.
++    /// It deliberately refuses rather than silently dropping an open native
++    /// handle or forwarding terminal bytes that belong to one branch.
++    pub(crate) fn clone_session_host(&self) -> Result<Host, String> {
++        let Some(attempt) = self.attempt.as_ref() else {
++            return Err("host is not a session attempt host".into());
++        };
++        if self.log_file.is_some()
++            || !self.open_out.is_empty()
++            || !self.open_out_paths.is_empty()
++            || !self.open_out_created_new.is_empty()
++            || !self.created_out_files.is_empty()
++            || !self.open_in.is_empty()
++        {
++            return Err("host owns a native file handle/stream".into());
++        }
++        if attempt.terminal_policy == TerminalPolicy::Forward {
++            return Err("forwarded terminal bytes are process-global and not snapshotable".into());
++        }
++        Ok(Host {
++            term: BufWriter::new(std::io::stdout()),
++            log_file: None,
++            open_out: HashMap::new(),
++            open_out_paths: HashMap::new(),
++            open_out_created_new: HashMap::new(),
++            created_out_files: Vec::new(),
++            open_in: HashMap::new(),
++            year: self.year,
++            month: self.month,
++            day: self.day,
++            time: self.time,
++            max_print_line: self.max_print_line,
++            start_secs: self.start_secs,
++            start_micros: self.start_micros,
++            source_date_epoch: self.source_date_epoch,
++            translate_display: self.translate_display.clone(),
++            xord: self.xord,
++            xprn: self.xprn,
++            attempt: Some(Box::new(attempt.as_ref().clone())),
++            force_source_date_raw: self.force_source_date_raw.clone(),
++            file_date_utc: self.file_date_utc,
++            log_openout: self.log_openout,
++            fixed_clock: self.fixed_clock,
++        })
++    }
++
+     pub(crate) fn in_session(&self) -> bool {
+         self.attempt.is_some()
+     }
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index dccf1862..1f895f85 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -10,6 +10,8 @@ pub mod align;
+ pub mod arith;
+ pub mod assign;
+ mod checkpoint;
++#[cfg(test)]
++mod deepsnap;
+ pub mod cmd;
+ pub mod cond;
+ pub mod dispatch;
+@@ -137,6 +139,7 @@ impl InputState {
+ }
+ 
+ #[derive(serde::Serialize, serde::Deserialize)]
++#[derive(Clone)]
+ pub struct FileData {
+     pub name: String,
+     pub display: String,
+diff --git a/crates/lrs-vm/src/nodes.rs b/crates/lrs-vm/src/nodes.rs
+index 7d7af3e3..c5455ad0 100644
+--- a/crates/lrs-vm/src/nodes.rs
++++ b/crates/lrs-vm/src/nodes.rs
+@@ -1377,6 +1377,7 @@ pub struct NodeSlot {
+ 
+ /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
+ /// node; links use `Option<NodeId>` instead.
++#[derive(Clone)]
+ pub struct NodeArena {
+     slots: Vec<Option<NodeSlot>>,
+     free: Vec<NodeId>,
+diff --git a/crates/lrs-vm/src/pdf/font.rs b/crates/lrs-vm/src/pdf/font.rs
+index 80c5addb..7b8d7368 100644
+--- a/crates/lrs-vm/src/pdf/font.rs
++++ b/crates/lrs-vm/src/pdf/font.rs
+@@ -550,6 +550,7 @@ pub struct FontFace {
+ 
+ /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct FontCache {
+     map: FontMap,
+     faces: HashMap<FontId, Rc<FontFace>>,
+@@ -605,6 +606,7 @@ pub enum DescriptorStyle {
+     },
+ }
+ 
++#[derive(Clone)]
+ pub struct DescriptorState {
+     pub face: Rc<FontFace>,
+     pub style: DescriptorStyle,
+diff --git a/crates/lrs-vm/src/pdf/font_attr.rs b/crates/lrs-vm/src/pdf/font_attr.rs
+index c9fb342f..ffd352f9 100644
+--- a/crates/lrs-vm/src/pdf/font_attr.rs
++++ b/crates/lrs-vm/src/pdf/font_attr.rs
+@@ -15,6 +15,7 @@ use crate::ids::FontId;
+ /// `pdf_font_attr`/`pdf_font_nobuiltin_tounicode`, keyed by internal font
+ /// number.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct FontAttrStore {
+     /// `pdf_font_attr[k]`: exact PDF dictionary bytes from `scan_pdf_ext_toks`.
+     /// `None` and `Some(empty)` are both the source's empty string and are
+diff --git a/crates/lrs-vm/src/pdf/image.rs b/crates/lrs-vm/src/pdf/image.rs
+index 0cd20435..2b5e3017 100644
+--- a/crates/lrs-vm/src/pdf/image.rs
++++ b/crates/lrs-vm/src/pdf/image.rs
+@@ -128,6 +128,7 @@ pub struct ImageTable {
+ 
+ /// Live source image table.  Load re-opens every file, matching
+ /// `undumpimagemeta`, and refreshes the source metadata before use.
++#[derive(Clone)]
+ pub struct ImageStore {
+     table: ImageTable,
+     /// Warnings produced while reopening PDF images at undump; the caller
+diff --git a/crates/lrs-vm/src/pdf/import.rs b/crates/lrs-vm/src/pdf/import.rs
+index f848a800..abc0d810 100644
+--- a/crates/lrs-vm/src/pdf/import.rs
++++ b/crates/lrs-vm/src/pdf/import.rs
+@@ -104,6 +104,7 @@ pub struct PageInfo {
+     pub user_unit: f64,
+ }
+ 
++#[derive(Clone)]
+ pub struct SourceDocument {
+     pub doc: Document,
+     /// `InObj` destination identity map shared while this record is active;
+@@ -528,6 +529,7 @@ pub(crate) fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
+ /// One open `PdfDocument` record (`pdftoepdf.cc:145-163`).  `occurrences`
+ /// and the released/stat fields are runtime-only; the parsed document and
+ /// `InObj` map are shared by every inclusion of the same resolved filename.
++#[derive(Clone)]
+ pub struct SourceEntry {
+     pub source: SourceDocument,
+     /// Source `occurences`: each `find_add_document` increments and each
+@@ -568,6 +570,7 @@ impl SourceEntry {
+ /// `releasedDocument` pointer.  Entries are keyed by the exact resolved
+ /// filename bytes used by `img_name`.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct SourceCache {
+     entries: HashMap<Vec<u8>, SourceEntry>,
+     released: Option<Vec<u8>>,
+diff --git a/crates/lrs-vm/src/pdf/link.rs b/crates/lrs-vm/src/pdf/link.rs
+index 06ee629a..05651845 100644
+--- a/crates/lrs-vm/src/pdf/link.rs
++++ b/crates/lrs-vm/src/pdf/link.rs
+@@ -139,12 +139,14 @@ pub(crate) enum MarkNodeRef {
+     Appended(usize),
+ }
+ 
++#[derive(Clone)]
+ pub(crate) struct PageAnnot {
+     pub object: crate::pdf::PdfObjId,
+     pub data: TokenList,
+     pub node: MarkNodeRef,
+ }
+ 
++#[derive(Clone)]
+ pub(crate) struct PageLink {
+     pub object: crate::pdf::PdfObjId,
+     pub attr: Option<TokenList>,
+@@ -152,6 +154,7 @@ pub(crate) struct PageLink {
+     pub node: MarkNodeRef,
+ }
+ 
++#[derive(Clone)]
+ pub(crate) struct PageDest {
+     pub object: crate::pdf::PdfObjId,
+     pub dest_type: PdfDestType,
+@@ -165,6 +168,7 @@ pub(crate) struct PageDest {
+ /// `\pdfendlink` updates.  The page generation marks references made in the
+ /// current page; a reference from a previous page is only replaced by
+ /// `append_link` on entry to the next hbox, exactly as the source expects.
++#[derive(Clone)]
+ pub(crate) struct LinkLevel {
+     pub nesting_level: i32,
+     pub link: PdfLinkData,
+@@ -174,6 +178,7 @@ pub(crate) struct LinkLevel {
+ }
+ 
+ #[derive(Default)]
++#[derive(Clone)]
+ pub(crate) struct PdfMarks {
+     pub annots: Vec<PageAnnot>,
+     pub links: Vec<PageLink>,
+diff --git a/crates/lrs-vm/src/pdf/meta.rs b/crates/lrs-vm/src/pdf/meta.rs
+index 14452335..15415315 100644
+--- a/crates/lrs-vm/src/pdf/meta.rs
++++ b/crates/lrs-vm/src/pdf/meta.rs
+@@ -37,6 +37,7 @@ pub struct OutlineEntry {
+ /// not part of `State`: source formats do not dump these pointers/lists, and a
+ /// loaded format starts a fresh document.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct PdfMetadata {
+     pub info_toks: Option<TokenList>,
+     pub catalog_toks: Option<TokenList>,
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index bbdd0717..1c8b9fc3 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -236,6 +236,7 @@ impl PdfDocument {
+ 
+ /// One committed page.  The parent is the source-created Pages object
+ /// (`pdftex.web:19408-19422`).
++#[derive(Clone)]
+ struct CommittedPage {
+     object: PdfObjId,
+     parent: PdfObjId,
+@@ -253,6 +254,7 @@ pub(crate) struct PageBuild {
+ /// Runtime font resource (`/F<canonical>`), shared by all VM fonts with the
+ /// same map identity and TFM name at any size (design §8.3).  Filled at
+ /// document finalization so late `\pdfglyphtounicode` updates are visible.
++#[derive(Clone)]
+ pub(crate) struct PdfFont {
+     pub canonical: u32,
+     pub object: PdfObjId,
+@@ -265,6 +267,7 @@ pub(crate) struct PdfFont {
+     pub used: BTreeSet<u8>,
+ }
+ 
++#[derive(Clone)]
+ pub struct PdfDocument {
+     output_name: String,
+     config: PdfConfig,
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 915f9c30..1a7f4c91 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -232,6 +232,7 @@ pub(crate) enum PdfObjectWriteRecord {
+     ObjectStream(PdfObjId),
+ }
+ 
++#[derive(Clone)]
+ struct ObjectEntry {
+     kind: PdfObjectKind,
+     raw: Option<RawObjectDef>,
+@@ -268,6 +269,7 @@ struct ObjStreamMembership {
+ }
+ 
+ /// One buffered `/ObjStm` object (`pdf_os_buf` plus `pdf_os_objnum`).
++#[derive(Clone)]
+ struct ObjStreamBuild {
+     object: PdfObjId,
+     members: Vec<PdfObjId>,
+@@ -276,6 +278,7 @@ struct ObjStreamBuild {
+ /// Output order of `pdf_write_obj`/`pdf_os_write_objstream` calls.  Bodies are
+ /// kept in the slots; this log only records when an object or a completed
+ /// object-stream container was written.
++#[derive(Clone)]
+ enum PdfWriteRecord {
+     Object(PdfObjId),
+     ObjectStream(PdfObjId),
+@@ -283,6 +286,7 @@ enum PdfWriteRecord {
+ 
+ /// A document-owned object table.  Bodies are conventional object payloads;
+ /// the `N 0 obj` wrapper and final `endobj` are added by `finish`.
++#[derive(Clone)]
+ pub struct ObjectStore {
+     slots: Vec<ObjectEntry>,
+     user_count: i32,
+diff --git a/crates/lrs-vm/src/pdf/vf.rs b/crates/lrs-vm/src/pdf/vf.rs
+index 18ade42c..d325fef3 100644
+--- a/crates/lrs-vm/src/pdf/vf.rs
++++ b/crates/lrs-vm/src/pdf/vf.rs
+@@ -510,6 +510,7 @@ impl<'a> PacketReader<'a> {
+ /// Runtime `pdf_font_type` / `vf_*` arrays.  Not serialized and cleared on
+ /// format load.
+ #[derive(Default)]
++#[derive(Clone)]
+ pub struct VfStore {
+     kinds: Vec<Option<VfKind>>,
+     fonts: Vec<Option<Rc<ParsedVf>>>,
+diff --git a/crates/lrs-vm/src/pdfregex.rs b/crates/lrs-vm/src/pdfregex.rs
+index db0e89ba..55ecb50c 100644
+--- a/crates/lrs-vm/src/pdfregex.rs
++++ b/crates/lrs-vm/src/pdfregex.rs
+@@ -154,6 +154,7 @@ fn regerror_message(code: libc::c_int) -> Vec<u8> {
+ 
+ /// C globals `sub_match_count`, `pmatch`, `match_string`,
+ /// `last_match_succeeded` (`utils.c:810-813`).
++#[derive(Clone)]
+ pub(crate) struct MatchState {
+     sub_match_count: usize,
+     pmatch: Vec<RegMatch>,
+diff --git a/crates/lrs-vm/src/registry.rs b/crates/lrs-vm/src/registry.rs
+index 18771c32..b412cb78 100644
+--- a/crates/lrs-vm/src/registry.rs
++++ b/crates/lrs-vm/src/registry.rs
+@@ -20,6 +20,7 @@ const HANDLER_SLOTS: usize = 128;
+ /// Command-code to handler mapping.  This lives in `Vm`, not `State`: a
+ /// format snapshot reloads `State` and calls `init_primitives` to rebuild the
+ /// table.
++#[derive(Clone)]
+ pub struct Handlers {
+     assign: [Option<AssignHandler>; HANDLER_SLOTS],
+     expand: [Option<ExpandHandler>; HANDLER_SLOTS],
+diff --git a/crates/lrs-vm/src/session/deepsnap_tests.rs b/crates/lrs-vm/src/session/deepsnap_tests.rs
+new file mode 100644
+index 00000000..625af968
+--- /dev/null
++++ b/crates/lrs-vm/src/session/deepsnap_tests.rs
+@@ -0,0 +1,807 @@
++//! TEMPORARY research probe tests.  Compiled only in test builds and gated by
++//! environment variables so the ordinary suite neither runs nor needs the
++//! retained format/corpus.
++
++use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicU64, Ordering};
++use std::time::{Duration, Instant};
++
++use super::*;
++use crate::deepsnap::{self, Boundary};
++
++static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
++
++fn test_dir(tag: &str) -> PathBuf {
++    let n = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
++    let dir = std::env::temp_dir().join(format!("lrs-{tag}-{}-{n}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).expect("test dir");
++    dir
++}
++
++const AUX_SUFFIXES: &[&str] = &[
++    ".aux", ".bbl", ".bcf", ".idx", ".ind", ".lof", ".lot", ".nav", ".out", ".snm", ".toc",
++];
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Case {
++    Plain,
++    Hyperref,
++    Paper02010,
++}
++
++impl Case {
++    fn name(self) -> &'static str {
++        match self {
++            Case::Plain => "plain-article",
++            Case::Hyperref => "hyperref-second-pass",
++            Case::Paper02010 => "arxiv-2401.02010",
++        }
++    }
++
++    fn from_env(value: &str) -> Option<Case> {
++        match value {
++            "plain" => Some(Case::Plain),
++            "hyperref" => Some(Case::Hyperref),
++            "02010" => Some(Case::Paper02010),
++            _ => None,
++        }
++    }
++}
++
++fn boundary_name(boundary: Boundary) -> &'static str {
++    match boundary {
++        Boundary::EndPreamble => "end-preamble",
++        Boundary::AfterFirstShipout => "after-first-shipout",
++    }
++}
++
++fn fixed_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn hex(bytes: &[u8]) -> String {
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn copy_tree(src: &Path, dest: &Path) {
++    for entry in std::fs::read_dir(src).expect("read tree") {
++        let entry = entry.expect("entry");
++        let ty = entry.file_type().expect("type");
++        let target = dest.join(entry.file_name());
++        if ty.is_dir() {
++            std::fs::create_dir_all(&target).expect("mkdir");
++            copy_tree(&entry.path(), &target);
++        } else if ty.is_file() {
++            std::fs::copy(entry.path(), target).expect("copy");
++        }
++    }
++}
++
++fn home() -> PathBuf {
++    PathBuf::from(std::env::var_os("HOME").expect("HOME"))
++}
++
++fn prepared_case_dir(case: Case) -> PathBuf {
++    let dir = test_dir(&format!("deepsnap-{}", case.name()));
++    match case {
++        Case::Plain => {
++            // An existing (empty) main aux makes the genuine begin-document
++            // `\@input{\jobname.aux}` happen, as in the reviewed E1 marker.
++            // The plain case deliberately has no cross-reference advancement;
++            // hyperref supplies the nontrivial aux/out case.
++            std::fs::write(dir.join("plain.aux"), "").expect("plain aux seed");
++            std::fs::write(
++                dir.join("plain.tex"),
++                "\\documentclass{article}\n\
++                 \\begin{document}\n\
++                 \\section{One}\n\
++                 Plain first page with a short paragraph and \\textbf{bold} text.\n\
++                 \\newpage\n\
++                 \\section{Two}\n\
++                 Second page survives the first-shipout boundary.\n\
++                 \\end{document}\n",
++            )
++            .expect("plain source");
++        }
++        Case::Hyperref => {
++            let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
++                .join("../../docs/trial/hyperref-suffix-edit-contract-2026-11-15/fixture");
++            std::fs::copy(fixtures.join("article-original.tex"), dir.join("original.tex"))
++                .expect("original");
++            std::fs::copy(fixtures.join("article-edited.tex"), dir.join("edited.tex"))
++                .expect("edited");
++        }
++        Case::Paper02010 => {
++            let corpus = home()
++                .join(".cache/latex-rs-build-tmp/corpus-current-108-readiness-2026-11-13/cases");
++            let seeds = home().join(".cache/latex-rs-incremental-foundation-2026-11-15/seed");
++            let prepared = corpus.join("arxiv-2401.02010/prepared");
++            let seed = seeds.join("arxiv-2401.02010");
++            assert!(prepared.is_dir(), "missing prepared 02010 tree");
++            assert!(seed.is_dir(), "missing retained 02010 seed");
++            copy_tree(&prepared, &dir);
++            for entry in std::fs::read_dir(&seed).expect("seed") {
++                let entry = entry.expect("seed entry");
++                if !entry.file_type().expect("type").is_file() {
++                    continue;
++                }
++                let name = entry.file_name();
++                let keep = Path::new(&name)
++                    .extension()
++                    .and_then(|ext| ext.to_str())
++                    .map(|ext| AUX_SUFFIXES.contains(&format!(".{ext}").as_str()))
++                    .unwrap_or(false);
++                if keep {
++                    std::fs::copy(entry.path(), dir.join(name)).expect("seed copy");
++                }
++            }
++        }
++    }
++    dir
++}
++
++/// Prepare the case and, for hyperref, produce genuine pass-1 aux/out.
++fn prepare(case: Case) -> (PathBuf, Session, String, String) {
++    let dir = prepared_case_dir(case);
++    let format = PathBuf::from(
++        "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
++    );
++    let session = Session::new(&format, &dir, fixed_profile()).expect("session");
++    match case {
++        Case::Plain => (dir, session, "plain.tex".into(), "plain".into()),
++        Case::Paper02010 => (dir, session, "main.tex".into(), "main".into()),
++        Case::Hyperref => {
++            let mut attempt = session
++                .start(CompileRequest {
++                    source: SourceInput::Disk {
++                        path: "original.tex".into(),
++                    },
++                    job_name: Some("article".into()),
++                })
++                .expect("pass1 start");
++            attempt.run();
++            assert!(!attempt.status().exit_failure, "hyperref pass 1 failed");
++            attempt.commit().expect("pass1 commit");
++            let aux = std::fs::read(dir.join("article.aux")).expect("pass1 aux");
++            let out = std::fs::read(dir.join("article.out")).expect("pass1 out");
++            assert!(!aux.is_empty() && !out.is_empty(), "pass1 aux/out must be nonempty");
++            (dir, session, "edited.tex".into(), "article".into())
++        }
++    }
++}
++
++fn start(session: &Session, source: &str, job: &str) -> CompileAttempt {
++    session
++        .start(CompileRequest {
++            source: SourceInput::Disk {
++                path: source.to_string(),
++            },
++            job_name: Some(job.to_string()),
++        })
++        .expect("start attempt")
++}
++
++fn artifacts(attempt: &mut CompileAttempt) -> Vec<(String, Vec<u8>)> {    attempt
++        .vm
++        .host
++        .attempt
++        .as_mut()
++        .expect("session attempt host")
++        .layer
++        .artifact_bytes()
++}
++
++fn snapshot_boundary_summary(vm: &Vm) -> String {
++    vm.host
++        .attempt
++        .as_ref()
++        .expect("session host")
++        .layer
++        .boundary_summary()
++}
++
++fn snapshot_terminal_bytes(vm: &Vm) -> usize {
++    vm.host
++        .attempt
++        .as_ref()
++        .expect("session host")
++        .terminal
++        .len()
++}
++
++fn attempt_terminal(attempt: &CompileAttempt) -> Vec<u8> {
++    attempt.terminal_bytes().unwrap_or_default().to_vec()
++}
++
++fn require_capture(attempt: &CompileAttempt, boundary: Boundary) -> deepsnap::Captured {    match deepsnap::take() {
++        Some(captured) => captured,
++        None => panic!(
++            "no capture at {}: job={:?} pages={} input={:?} files={:?}",
++            boundary_name(boundary),
++            attempt.vm.job_name,
++            attempt.vm.total_pages,
++            attempt
++                .vm
++                .input_stack
++                .iter()
++                .map(|level| format!("{:?}", level.name))
++                .collect::<Vec<_>>(),
++            attempt
++                .vm
++                .files
++                .iter()
++                .map(|file| format!("{} / {} {}/{}", file.name, file.display, file.next, file.lines.len()))
++                .collect::<Vec<_>>()
++        ),
++    }
++}
++
++fn artifact_digest(files: &[(String, Vec<u8>)]) -> String {
++    let mut bytes = Vec::new();
++    for (name, data) in files {
++        bytes.extend_from_slice(name.as_bytes());
++        bytes.push(0);
++        bytes.extend_from_slice(&crate::checkpoint::sha256(data));
++        bytes.push(b'\n');
++    }
++    hex(&crate::checkpoint::sha256(&bytes))
++}
++
++fn assert_same_artifacts(
++    baseline: &[(String, Vec<u8>)],
++    branch: &[(String, Vec<u8>)],
++    context: &str,
++) {
++    assert_eq!(
++        baseline.iter().map(|(n, _)| n).collect::<Vec<_>>(),
++        branch.iter().map(|(n, _)| n).collect::<Vec<_>>(),
++        "artifact name set changed: {context}"
++    );
++    for ((name, a), (_, b)) in baseline.iter().zip(branch) {
++        if a != b {
++            let at = a.iter().zip(b).position(|(x, y)| x != y);
++            panic!(
++                "{context}: {name} differs (baseline {} bytes, branch {} bytes, first diff {at:?})",
++                a.len(),
++                b.len()
++            );
++        }
++    }
++}
++
++fn assert_healthy(files: &[(String, Vec<u8>)], context: &str) {
++    let log = files
++        .iter()
++        .find(|(name, _)| name.ends_with(".log"))
++        .map(|(_, bytes)| bytes)
++        .expect("log artifact");
++    assert!(
++        !String::from_utf8_lossy(log)
++            .lines()
++            .any(|line| line.starts_with('!')),
++        "{context}: TeX error in log"
++    );
++    let pdf = files
++        .iter()
++        .find(|(name, _)| name.ends_with(".pdf"))
++        .map(|(_, bytes)| bytes)
++        .expect("pdf artifact");
++    assert!(!pdf.is_empty(), "{context}: empty PDF");
++    assert!(
++        files.iter().any(|(name, bytes)| name.ends_with(".aux") && !bytes.is_empty()),
++        "{context}: empty aux"
++    );
++}
++
++struct Resumed {
++    attempt: CompileAttempt,
++    instantiate_ms: f64,
++    continuation_ms: f64,
++}
++
++fn resume(snapshot: &Vm, source: &str) -> Resumed {
++    let start = Instant::now();
++    let vm = deepsnap::deep_clone_vm(snapshot).expect("instantiate snapshot");
++    let instantiate_ms = start.elapsed().as_secs_f64() * 1000.0;
++    let mut attempt = CompileAttempt {
++        vm,
++        source_arg: source.to_string(),
++        prepared: Instant::now(),
++        setup: Duration::ZERO,
++        run_time: None,
++        status: AttemptStatus::default(),
++    };
++    let continuation = Instant::now();
++    // The capture is taken after the loop's token-fetch/reswitch step, so
++    // `cur_tok`/`cur_cmd`/`cur_chr`/`cur_cs` already hold the next token.
++    // Resuming at the loop top must dispatch that pending token instead of
++    // fetching a second one.
++    attempt.vm.reswitch = true;
++    attempt.vm.main_control_resume();
++    if !attempt.vm.fatal {
++        attempt.vm.final_cleanup();
++    }
++    attempt.vm.close_files_and_terminate();
++    let continuation_ms = continuation.elapsed().as_secs_f64() * 1000.0;
++    attempt.run_time = Some(continuation.elapsed());
++    attempt.status = AttemptStatus {
++        exit_failure: attempt.vm.exit_failure(),
++        pages: attempt.vm.total_pages,
++    };
++    Resumed {
++        attempt,
++        instantiate_ms,
++        continuation_ms,
++    }
++}
++
++fn pdf_summary(bytes: &[u8]) -> String {
++    let Ok(doc) = lopdf::Document::load_mem(bytes) else {
++        return "unparseable".into();
++    };
++    let pages = doc.get_pages().len();
++    let mut outlines = 0usize;
++    let mut annots = 0usize;
++    let mut fonts = 0usize;
++    let catalog = doc.catalog().ok();
++    if let Some(catalog) = catalog {
++        if let Ok(lopdf::Object::Reference(id)) = catalog.get(b"Outlines") {
++            let mut next = Some(*id);
++            let mut guard = 0;
++            while let Some(id) = next {
++                guard += 1;
++                if guard > 512 {
++                    break;
++                }
++                let Ok(dict) = doc.get_dictionary(id) else {
++                    break;
++                };
++                outlines += 1;
++                next = match dict.get(b"Next") {
++                    Ok(lopdf::Object::Reference(next)) => Some(*next),
++                    _ => None,
++                };
++            }
++        }
++    }
++    for (_, page_id) in doc.get_pages() {
++        let Ok(page) = doc.get_dictionary(page_id) else {
++            continue;
++        };
++        if let Ok(lopdf::Object::Array(array)) = page.get(b"Annots") {
++            annots += array.len();
++        }
++        if let Ok(lopdf::Object::Reference(resources)) = page.get(b"Resources") {
++            if let Ok(resources) = doc.get_dictionary(*resources) {
++                if let Ok(lopdf::Object::Reference(font)) = resources.get(b"Font") {
++                    if let Ok(font) = doc.get_dictionary(*font) {
++                        fonts += font.len();
++                    }
++                }
++            }
++        }
++    }
++    format!(
++        "pages={pages};outlines={outlines};annots={annots};fonts={fonts}"
++    )
++}
++
++fn record(path: &Path, line: &str) {
++    use std::io::Write;
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(path)
++        .expect("evidence file");
++    file.write_all(line.as_bytes()).expect("write evidence");
++    file.write_all(b"\n").expect("newline");
++}
++
++fn timing_campaign() {
++    let out = PathBuf::from(
++        std::env::var_os("LRS_DEEPSNAP_OUT").expect("LRS_DEEPSNAP_OUT evidence dir"),
++    );
++    std::fs::create_dir_all(&out).expect("evidence dir");
++    let tsv = out.join("timing.tsv");
++    let commit_tsv = out.join("commit.tsv");
++    let meta = out.join("campaign-meta.txt");
++    record(
++        &commit_tsv,
++        "case\tboundary\tprior_unchanged\tpublished_exact\tcommitted_log\tcommitted_pdf\tdigest",
++    );
++    record(
++        &meta,
++        &format!(
++            "pid={} utc={} rust={} profile=release case=all boundaries=2 reps=5 warmups=2",
++            std::process::id(),
++            std::process::Command::new("date")
++                .arg("-u")
++                .arg("+%Y-%m-%dT%H:%M:%SZ")
++                .output()
++                .ok()
++                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
++                .unwrap_or_default(),
++            option_env!("CARGO_PKG_VERSION").unwrap_or("")
++        ),
++    );
++    record(
++        &tsv,
++        "case\tboundary\trep\tcapture_ms\tinstantiate_ms\tcontinuation_ms\trss_before_kb\trss_after_kb\thwm_after_kb\tartifacts\tdigest\texact_a\texact_b\tfingerprint_stable\tpdf_summary\tboundary_stats\tpages_at_boundary\tobject_slots\tterminal_at_boundary\tterminal_bytes\taux_bytes\tout_bytes",
++    );
++    for case in [Case::Plain, Case::Hyperref, Case::Paper02010] {
++        let (dir, session, source, job) = prepare(case);
++        for boundary in [Boundary::EndPreamble, Boundary::AfterFirstShipout] {
++            for rep in 0..7 {
++                let mut attempt = start(&session, &source, &job);
++                deepsnap::begin(boundary);
++                attempt.run();
++                let captured = require_capture(&attempt, boundary);
++                let snapshot = captured.vm.expect("complete typed capture");
++                let boundary_stats = snapshot_boundary_summary(&snapshot);
++                let pages_at_boundary = snapshot
++                    .pdf_doc
++                    .as_ref()
++                    .map_or(0, |doc| doc.page_count());
++                let object_slots = snapshot.state.pdf_objects.slot_count();
++                let terminal_at_boundary = snapshot_terminal_bytes(&snapshot);
++                let baseline = artifacts(&mut attempt);
++                let baseline_terminal = attempt_terminal(&attempt);
++                assert_healthy(&baseline, &format!("{} {}", case.name(), boundary_name(boundary)));
++                if rep < 2 {
++                    attempt.discard();
++                    continue;
++                }
++                let fp_before = deepsnap::fingerprint(&snapshot);
++                let mut branch_a = resume(&snapshot, &source);
++                let a = artifacts(&mut branch_a.attempt);
++                assert_same_artifacts(&baseline, &a, "branch A");
++                assert_healthy(&a, "branch A");
++                assert_eq!(
++                    baseline_terminal,
++                    attempt_terminal(&branch_a.attempt),
++                    "branch A terminal bytes"
++                );
++                let fp_after_a = deepsnap::fingerprint(&snapshot);
++                assert_eq!(fp_before, fp_after_a, "branch A changed retained snapshot");
++                let mut mutated = deepsnap::deep_clone_vm(&snapshot).expect("mutation clone");
++                mutated.assign_int_reg(0, 424_242, true);
++                mutated.state.job_name.push_str("-mutated");
++                drop(mutated);
++                let fp_after_mutation = deepsnap::fingerprint(&snapshot);
++                assert_eq!(
++                    fp_before, fp_after_mutation,
++                    "mutating one branch changed retained snapshot"
++                );
++                let mut branch_b = resume(&snapshot, &source);
++                let b = artifacts(&mut branch_b.attempt);
++                assert_same_artifacts(&baseline, &b, "branch B");
++                assert_healthy(&b, "branch B");
++                assert_eq!(
++                    baseline_terminal,
++                    attempt_terminal(&branch_b.attempt),
++                    "branch B terminal bytes"
++                );
++                let terminal_bytes = baseline_terminal.len();
++                let aux_bytes = baseline
++                    .iter()
++                    .find(|(name, _)| name.ends_with(".aux"))
++                    .map_or(0, |(_, bytes)| bytes.len());
++                let out_bytes = baseline
++                    .iter()
++                    .find(|(name, _)| name.ends_with(".out"))
++                    .map_or(0, |(_, bytes)| bytes.len());
++                let pdf = baseline
++                    .iter()
++                    .find(|(name, _)| name.ends_with(".pdf"))
++                    .map(|(_, bytes)| bytes.as_slice())
++                    .expect("pdf");
++                let summary = pdf_summary(pdf);
++                record(
++                    &tsv,
++                    &format!(
++                        "{}\t{}\t{}\t{:.3}\t{:.3}\t{:.3}\t{}\t{}\t{}\t{}\t{}\ttrue\ttrue\ttrue\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++                        case.name(),
++                        boundary_name(boundary),
++                        rep,
++                        captured.capture_ms,
++                        branch_a.instantiate_ms,
++                        branch_a.continuation_ms,
++                        captured.rss_before_kb,
++                        captured.rss_after_kb,
++                        captured.hwm_after_kb,
++                        baseline.len(),
++                        artifact_digest(&baseline),
++                        summary,
++                        boundary_stats,
++                        pages_at_boundary,
++                        object_slots,
++                        terminal_at_boundary,
++                        terminal_bytes,
++                        aux_bytes,
++                        out_bytes
++                    ),
++                );
++                branch_a.attempt.discard();
++                branch_b.attempt.discard();
++                attempt.discard();
++            }
++            // One additional branch is committed and compared byte-for-byte
++            // with the uncommitted baseline and the prior pass-1 artifacts.
++            let before = snapshot_outputs(&dir);
++            let mut attempt = start(&session, &source, &job);
++            deepsnap::begin(boundary);
++            attempt.run();
++            let captured = require_capture(&attempt, boundary);
++            let snapshot = captured.vm.expect("complete typed capture");
++            let baseline = artifacts(&mut attempt);
++            let prior = snapshot_outputs(&dir);
++            assert_eq!(before, prior, "uncommitted attempts changed prior artifacts");
++            let mut branch = resume(&snapshot, &source);
++            let branch_bytes = artifacts(&mut branch.attempt);
++            assert_same_artifacts(&baseline, &branch_bytes, "commit branch");
++            let layer = branch
++                .attempt
++                .vm
++                .host
++                .attempt
++                .as_ref()
++                .expect("host")
++                .layer
++                .clone();
++            let committed = layer.commit().expect("commit branch clone");
++            assert!(committed.log.is_some() && committed.pdf.is_some());
++            let mut published = Vec::new();
++            for entry in std::fs::read_dir(&dir).expect("published dir") {
++                let entry = entry.expect("entry");
++                if !entry.file_type().expect("type").is_file() {
++                    continue;
++                }
++                let name = entry.file_name().to_string_lossy().into_owned();
++                if baseline.iter().any(|(artifact, _)| artifact == &name) {
++                    published.push((
++                        name,
++                        std::fs::read(entry.path()).expect("published bytes"),
++                    ));
++                }
++            }
++            published.sort_by(|a, b| a.0.cmp(&b.0));
++            assert_same_artifacts(&baseline, &published, "published branch");
++            record(
++                &commit_tsv,
++                &format!(
++                    "{}\t{}\ttrue\ttrue\t{}\t{}\t{}",
++                    case.name(),
++                    boundary_name(boundary),
++                    committed.log.as_ref().map_or(0, |file| file.bytes),
++                    committed.pdf.as_ref().map_or(0, |file| file.bytes),
++                    artifact_digest(&baseline)
++                ),
++            );
++            branch.attempt.discard();
++            attempt.discard();
++        }
++    }
++}
++
++fn memory_probe() {
++    let out = PathBuf::from(
++        std::env::var_os("LRS_DEEPSNAP_OUT").expect("LRS_DEEPSNAP_OUT evidence dir"),
++    );
++    std::fs::create_dir_all(&out).expect("evidence dir");
++    let tsv = out.join("memory.tsv");
++    record(
++        &tsv,
++        "case\tboundary\trun\tphase\tsnapshots\tms\trss_kb\thwm_kb",
++    );
++    let case = Case::from_env(
++        &std::env::var("LRS_DEEPSNAP_MEMORY_CASE").expect("LRS_DEEPSNAP_MEMORY_CASE"),
++    )
++    .expect("known case");
++    let boundary = match std::env::var("LRS_DEEPSNAP_MEMORY_BOUNDARY")
++        .expect("LRS_DEEPSNAP_MEMORY_BOUNDARY")
++        .as_str()
++    {
++        "end-preamble" => Boundary::EndPreamble,
++        "after-first-shipout" => Boundary::AfterFirstShipout,
++        other => panic!("unknown boundary {other}"),
++    };
++    let run = std::env::var("LRS_DEEPSNAP_MEMORY_RUN").unwrap_or_else(|_| "0".into());
++    let (_dir, session, source, job) = prepare(case);
++    let mut attempt = start(&session, &source, &job);
++    deepsnap::begin(boundary);
++    attempt.run();
++    let captured = require_capture(&attempt, boundary);
++    let snapshot = captured.vm.expect("complete typed capture");
++    let (rss_snapshot, hwm_snapshot) = deepsnap::rss_kb();
++    record(
++        &tsv,
++        &format!(
++            "{}\t{}\t{}\tcapture-boundary\t1\t{:.3}\t{}\t{}",
++            case.name(),
++            boundary_name(boundary),
++            run,
++            captured.capture_ms,
++            captured.rss_before_kb,
++            captured.hwm_after_kb
++        ),
++    );
++    record(
++        &tsv,
++        &format!(
++            "{}\t{}\t{}\tcapture-boundary-after\t1\t0\t{}\t{}",
++            case.name(),
++            boundary_name(boundary),
++            run,
++            captured.rss_after_kb,
++            captured.hwm_after_kb
++        ),
++    );
++    record(
++        &tsv,
++        &format!(
++            "{}\t{}\t{}\tcapture-after-run\t1\t0\t{}\t{}",
++            case.name(),
++            boundary_name(boundary),
++            run,
++            rss_snapshot,
++            hwm_snapshot
++        ),
++    );
++    let mut _baseline = artifacts(&mut attempt);
++    drop(attempt);
++    let (rss_after_drop, hwm_after_drop) = deepsnap::rss_kb();
++    record(
++        &tsv,
++        &format!(
++            "{}\t{}\t{}\tafter-baseline-drop\t1\t0\t{}\t{}",
++            case.name(),
++            boundary_name(boundary),
++            run,
++            rss_after_drop,
++            hwm_after_drop
++        ),
++    );
++    let mut retained: Vec<Vm> = Vec::new();
++    for target in [1usize, 2, 3, 4, 5, 8] {
++        while retained.len() < target {
++            let start = Instant::now();
++            retained.push(deepsnap::deep_clone_vm(&snapshot).expect("retained clone"));
++            let ms = start.elapsed().as_secs_f64() * 1000.0;
++            let (rss, hwm) = deepsnap::rss_kb();
++            record(
++                &tsv,
++                &format!(
++                    "{}\t{}\t{}\textra-snapshot\t{}\t{:.3}\t{}\t{}",
++                    case.name(),
++                    boundary_name(boundary),
++                    run,
++                    retained.len(),
++                    ms,
++                    rss,
++                    hwm
++                ),
++            );
++        }
++        let (rss, hwm) = deepsnap::rss_kb();
++        record(
++            &tsv,
++            &format!(
++                "{}\t{}\t{}\tretained-total\t{}\t0\t{}\t{}",
++                case.name(),
++                boundary_name(boundary),
++                run,
++                retained.len(),
++                rss,
++                hwm
++            ),
++        );
++    }
++}
++
++fn owner_cost_campaign() {
++    let out = PathBuf::from(
++        std::env::var_os("LRS_DEEPSNAP_OUT").expect("LRS_DEEPSNAP_OUT evidence dir"),
++    );
++    std::fs::create_dir_all(&out).expect("evidence dir");
++    let tsv = out.join("owner-costs.tsv");
++    record(
++        &tsv,
++        "case\tboundary\tphase\trep\tgroup\tms",
++    );
++    for case in [Case::Hyperref, Case::Paper02010] {
++        let (_dir, session, source, job) = prepare(case);
++        let mut attempt = start(&session, &source, &job);
++        deepsnap::begin(Boundary::AfterFirstShipout);
++        attempt.run();
++        let captured = require_capture(&attempt, Boundary::AfterFirstShipout);
++        let snapshot = captured.vm.expect("complete typed capture");
++        for sample in 0u32..7 {
++            let phase = if sample < 2 { "warmup" } else { "measured" };
++            let rep = sample.saturating_sub(2).to_string();
++            for (group, ms) in deepsnap::owner_clone_sample(&snapshot) {
++                record(
++                    &tsv,
++                    &format!(
++                        "{}\t{}\t{}\t{}\t{}\t{:.3}",
++                        case.name(),
++                        boundary_name(Boundary::AfterFirstShipout),
++                        phase,
++                        rep,
++                        group,
++                        ms
++                    ),
++                );
++            }
++            let start = Instant::now();
++            let total = deepsnap::deep_clone_vm(&snapshot).expect("total clone");
++            let total_ms = start.elapsed().as_secs_f64() * 1000.0;
++            drop(total);
++            record(
++                &tsv,
++                &format!(
++                    "{}\t{}\t{}\t{}\tTOTAL\t{:.3}",
++                    case.name(),
++                    boundary_name(Boundary::AfterFirstShipout),
++                    phase,
++                    rep,
++                    total_ms
++                ),
++            );
++        }
++        attempt.discard();
++    }
++}
++
++fn snapshot_outputs(dir: &Path) -> Vec<(String, Vec<u8>)> {
++    let mut out = Vec::new();
++    for entry in std::fs::read_dir(dir).expect("read dir") {
++        let entry = entry.expect("entry");
++        if entry.file_type().expect("type").is_file() {
++            let name = entry.file_name().to_string_lossy().into_owned();
++            if name.ends_with(".tex") {
++                continue;
++            }
++            out.push((name, std::fs::read(entry.path()).expect("file")));
++        }
++    }
++    out.sort_by(|a, b| a.0.cmp(&b.0));
++    out
++}
++
++#[test]
++fn deepsnap_timing_and_exactness() {
++    if std::env::var_os("LRS_DEEPSNAP_TIMING").is_none() {
++        eprintln!("skipping gated complete-snapshot timing campaign");
++        return;
++    }
++    timing_campaign();
++}
++
++#[test]
++fn deepsnap_memory() {
++    if std::env::var_os("LRS_DEEPSNAP_MEMORY_CASE").is_none() {
++        eprintln!("skipping gated complete-snapshot memory probe");
++        return;
++    }
++    memory_probe();
++}
++
++#[test]
++fn deepsnap_owner_costs() {
++    if std::env::var_os("LRS_DEEPSNAP_OWNER_COSTS").is_none() {
++        eprintln!("skipping gated complete-snapshot owner-cost probe");
++        return;
++    }
++    owner_cost_campaign();
++}
+diff --git a/crates/lrs-vm/src/session/io.rs b/crates/lrs-vm/src/session/io.rs
+index 55208f56..7eee4340 100644
+--- a/crates/lrs-vm/src/session/io.rs
++++ b/crates/lrs-vm/src/session/io.rs
+@@ -158,6 +158,7 @@ pub(crate) enum JournalEvent {
+ }
+ 
+ #[derive(Default)]
++#[derive(Clone)]
+ pub(crate) struct Journal {
+     events: Vec<JournalEvent>,
+     overflowed: bool,
+@@ -233,6 +234,7 @@ pub(crate) enum EntryOrigin {
+     Output,
+ }
+ 
++#[derive(Clone)]
+ pub(crate) struct FileEntry {
+     pub(crate) target: Target,
+     pub(crate) base: BaseState,
+@@ -314,6 +316,7 @@ pub(crate) enum CommitError {
+ }
+ 
+ /// One attempt-local file view.
++#[derive(Clone)]
+ pub(crate) struct FileLayer {
+     pub(crate) cwd: PathBuf,
+     pub(crate) output_root: PathBuf,
+@@ -361,6 +364,76 @@ impl FileLayer {
+         &self.journal
+     }
+ 
++    /// Temporary research probe: describe the attempt-local output prefix at
++    /// the captured boundary without publishing anything.
++    pub(crate) fn boundary_summary(&self) -> String {
++        let log_bytes = self
++            .log
++            .as_ref()
++            .and_then(|id| self.overlay.get(id))
++            .map_or(0, |entry| entry.bytes.len())
++            + self.log_buffer.len();
++        let mut handles: Vec<String> = self
++            .handles
++            .iter()
++            .map(|(stream, handle)| {
++                format!(
++                    "{stream}:pos{}:buf{}",
++                    handle.position,
++                    handle.buffer.len()
++                )
++            })
++            .collect();
++        handles.sort();
++        let mut outputs: Vec<String> = self
++            .overlay
++            .iter()
++            .filter(|(_, entry)| entry.origin == EntryOrigin::Output)
++            .map(|(_, entry)| {
++                let name = entry
++                    .target
++                    .entry_path
++                    .file_name()
++                    .map(|name| name.to_string_lossy().into_owned())
++                    .unwrap_or_default();
++                format!("{name}:{}", entry.bytes.len())
++            })
++            .collect();
++        outputs.sort();
++        format!(
++            "log_prefix={log_bytes};handles=[{}];outputs=[{}];overlay={};journal={}",
++            handles.join(","),
++            outputs.join(","),
++            self.overlay.len(),
++            self.journal.events().len()
++        )
++    }
++
++    /// Temporary research probe: flush the attempt-local buffers and return
++    /// every dirty owned output (log, named outputs and PDF) as name/bytes.
++    /// This publishes nothing and is used to compare an uninterrupted
++    /// baseline with snapshot-derived continuations before either commits.
++    pub(crate) fn artifact_bytes(&mut self) -> Vec<(String, Vec<u8>)> {
++        self.flush_outputs();
++        self.flush_log_buffer();
++        let mut out: Vec<(String, Vec<u8>)> = self
++            .overlay
++            .iter()
++            .filter(|(_, entry)| entry.origin == EntryOrigin::Output && entry.dirty)
++            .map(|(_, entry)| {
++                let name = entry
++                    .target
++                    .entry_path
++                    .file_name()
++                    .map(|name| name.to_string_lossy().into_owned())
++                    .unwrap_or_else(|| entry.target.entry_path.display().to_string());
++                (name, entry.bytes.clone())
++            })
++            .collect();
++        out.sort_by(|a, b| a.0.cmp(&b.0));
++        out
++    }
++
+     fn absolute(&self, path: &Path) -> PathBuf {
+         if path.is_absolute() {
+             path.to_path_buf()
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index b80a84d0..d8c125bb 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -27,6 +27,8 @@
+ 
+ mod io;
+ #[cfg(test)]
++mod deepsnap_tests;
++#[cfg(test)]
+ mod tests;
+ 
+ #[allow(unused_imports)]

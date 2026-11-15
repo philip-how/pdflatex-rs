@@ -1,0 +1,7 @@
+case	boundary	prior_unchanged	published_exact	committed_log	committed_pdf	digest
+plain-article	end-preamble	true	true	2372	35705	5d720914052e44a541b9fb703cef015290256433f7b2617da315e1a8662b6450
+plain-article	after-first-shipout	true	true	2372	35705	5d720914052e44a541b9fb703cef015290256433f7b2617da315e1a8662b6450
+hyperref-second-pass	end-preamble	true	true	8918	50513	54d347235a0e51b16794c6f9f08d633197f2137fcba686901036489f0076c0d0
+hyperref-second-pass	after-first-shipout	true	true	8458	49975	b39f1846c80c48f90f774386ded9438ccb4e30cc6605e7942122e0e8d1bb3834
+arxiv-2401.02010	end-preamble	true	true	18281	389815	c59721b69c624b21c4fc991c747d87cbe80fa8cc774b98fce44f20b70068ab72
+arxiv-2401.02010	after-first-shipout	true	true	18281	389815	c59721b69c624b21c4fc991c747d87cbe80fa8cc774b98fce44f20b70068ab72
