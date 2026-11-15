@@ -17,6 +17,13 @@ Next: complete in-memory snapshot capture/restore cost and independent-branch un
 
 Storage fifth maintenance record `/var/tmp/latex-rs-cache-maintenance-2026-11-15-fifth.json`: only inactive `.rlib`/`.rmeta` removed, 1,204,460,254B reclaimed;195 retained executable/format hashes unchanged. Free~2.9GiB. Canonical serial target `/var/tmp/hyperref-canonical-role-2026-11-15/target`, CARGO_INCREMENTAL=0/jobs1/TMPDIR=/var/tmp. Preserve frozen helpers/proof; stop before1.5GiB. Guard verified20:05Z Sunday enabled/bound manager, next Monday2026-11-16T00:55Z. No active review now.
 
+## Active complete in-memory snapshot experiment
+
+Task `node:delegated-task:command%3Amcp%3Aaea98396-757e-4063-959e-dafb6fabdeef%3Adelegate-task%3A2c535c0b-2664-4ec3-bd51-9e7689332a0b`
+DeepSeek opencode-go/deepseek-v4.1-flash/max, isolated prepared base2d963c84, launch Sunday2026-11-15T20:07Z. Aim120–150min/cap180, absolute Monday00:55Z stop; guard verified20:05Z enabled/bound/future. No children/Arena/GPT/PR/main-trial push or manager/PLAN edits. Completion wakes; END TURN, no polling.
+
+Research only: temporary full typed State/Vm/sessionHost/FileLayer snapshot coverage, including serde-skipped context and PDF/fonts/streams/clocks/journal/runtime/thread-local owners. No partial DTO/default-reset green. Fixed sequence plain article, genuine hyperref secondpass, retained02010 warm-aux; end-preamble then safe after-first-shipout main-control boundary. One snapshot→two independent continuations, exact all artifacts/no prefix replay/no durable publication leaks, mutable-branch isolation. Release measurement n>=5 capture+instantiate+multiple-snapshot memory; <=10ms/~20MiB investigation thresholds. If partial, report first concrete owner gap; choose direct copy vs specific sharing/COW from facts, not forecast. No production fork/editor/snapshot API. Source instrumentation restored; complete patch/modules +small reproducible report/evidence committed docs-only. No fullsuite/corpus/reference/format build or unrelated campaign. Canonical target serial/no duplicate, preserve prior helpers, free~2.9GiB/hard stop before1.5GiB; only own redundant scratch may be pruned. Current reviewed628/0/66 unchanged. Next consume complete owner coverage, exact continuation and measured memory/time before selecting the architectural implementation. No further Arena reserve used.
+
 ## Latest user direction and GPT budget
 
 2026-11-14: user reports exhausting Codex allowance in about24h, only two more
