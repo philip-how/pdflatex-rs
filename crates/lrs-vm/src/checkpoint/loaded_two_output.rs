@@ -97,6 +97,10 @@ pub(crate) struct OwnedOutput {
     pub position: u64,
     /// Bound `\@mainaux` value, only for the main auxiliary.
     pub register_value: Option<i32>,
+    /// Named count registers whose value is this output's stream id at
+    /// capture, sorted.  This binds the actual interpreter table without a
+    /// package/register-name match.
+    pub register_owners: Vec<Vec<u8>>,
     pub input: Option<OutputInputBaseline>,
 }
 
@@ -400,6 +404,7 @@ fn capture_one_output(
             if read.display != file.display
                 || read.len != bytes.len() as u64
                 || read.sha256 != first_read.sha256
+                || read.modified != first_read.modified
                 || translated != file.lines
                 || read.seq >= open.seq
             {
@@ -472,6 +477,16 @@ fn capture_one_output(
         }
         OwnedOutputKind::Secondary => None,
     };
+    let register_owners = vm.state.eqtb.count_register_owners(id as i32);
+    if register_owners.is_empty() {
+        return Err(capture_refusal(
+            BoundaryViolation::Host,
+            format!(
+                "owned {} stream {id} has no named count-register owner in the live eqtb",
+                output_kind_name(kind)
+            ),
+        ));
+    }
     Ok(OwnedOutput {
         kind,
         id,
@@ -483,6 +498,7 @@ fn capture_one_output(
         prefix,
         position,
         register_value,
+        register_owners,
         input,
     })
 }
@@ -2414,6 +2430,17 @@ fn restore_two_output_state(
             "restored \\@mainaux register {register:?} does not match captured value {:?}",
             aux.register_value
         )));
+    }
+    for output in outputs {
+        let owners = restored.eqtb.count_register_owners(output.id as i32);
+        if owners != output.register_owners {
+            failures.push(BoundaryViolation::Host(format!(
+                "owned {} stream {} register owners {owners:?} do not match captured {:?}",
+                output_kind_name(output.kind),
+                output.id,
+                output.register_owners
+            )));
+        }
     }
     for output in outputs {
         if let Err(error) = validate_output_baseline(output, Path::new(&output.path), &restored) {

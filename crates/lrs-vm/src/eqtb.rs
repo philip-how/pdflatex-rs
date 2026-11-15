@@ -1693,6 +1693,26 @@ impl Eqtb {
         cs
     }
 
+    /// Names of named count registers whose current value is `value`.  The
+    /// private two-output checkpoint uses this to bind opened output stream
+    /// ids to the actual restored interpreter table without matching package
+    /// names or embedding a register name constant.
+    pub(crate) fn count_register_owners(&self, value: i32) -> Vec<Vec<u8>> {
+        let mut owners = Vec::new();
+        for (index, meaning) in self.meanings.iter().enumerate() {
+            if let Payload::IntReg(register) = meaning.payload {
+                if self.int_regs.get(register) == value {
+                    if let Some(name) = self.cs.name(CsId(index as u32)) {
+                        owners.push(name.to_vec());
+                    }
+                }
+            }
+        }
+        owners.sort();
+        owners.dedup();
+        owners
+    }
+
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
         self.cs.name(cs)
     }

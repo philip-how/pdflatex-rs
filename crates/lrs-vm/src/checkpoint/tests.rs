@@ -10251,6 +10251,17 @@ fn loaded_two_output_negatives_are_fail_closed() {
         "same stream id",
     );
     check(
+        "register-owners",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].register_owners.push(b"X".to_vec());
+        }),
+        "register owners",
+    );
+    check(
         "created-new-baseline",
         &capsule2,
         &captured2_log,
