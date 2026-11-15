@@ -5,6 +5,14 @@ Historical decisions, model lessons and task records are preserved in
 [the archived manager notes](manager-history/MANAGER-NOTES-THROUGH-2026-11-14T232216Z.md).
 Read that archive only when a specific historical question requires it.
 
+## Current session repair boundary — 2026-11-15 Sunday
+
+Final HIGH review of session candidate `4eefd91f` returned HOLD: source/PDF alias overwrite, absent-target symlink-chain retarget, byte-name suffix precedence, explicit-path overlay casefold, and environment-capture panic. Original report: `/var/tmp/review-session-4eefd91f/REVIEW.md`.
+
+Root repaired all five directly on **`t3/manager-session-r1-r5`**, not trial. Merge `ee650a97` brings the held feature into this branch; source/tests `21171105` + final `7d7b60f88b978cd1ae6bcbb697de578bd2c0306c`. Seven new regressions; final required native suite **628/0/66**, actual frozen libtest **334 tests**, SHA `58be5a95a29ad46ba34ab85a56436e30dc3cb2102d1b6c196b37c1d053d16662` at `/var/tmp/lrs-session-r1-r5-2026-11-15/helpers/lrs_vm-libtest-session-r1-r5`. Scope/source proof: `persistent-session-review-repairs-2026-11-15/REPORT.md`. Final independent affected-invariant recheck remains required. **Trial is still `d1dc4a94`, reviewed ordinary source `fac9153f` / `8efa96c0`, 587/0/66**; do not promote repair evidence into trial accounting before GO.
+
+Maintenance fifth record `/var/tmp/latex-rs-cache-maintenance-2026-11-15-fifth.json`: removed only inactive compiler `.rlib`/`.rmeta`, reclaimed 1,204,460,254 B; 195 retained executable/format hashes unchanged. Source/history/proofs untouched. Canonical serial target remains `/var/tmp/hyperref-canonical-role-2026-11-15/target`, no duplicate target; free ~2.9 GiB. Root is preparing one fresh focused Sol HIGH recheck; no DeepSeek or Arena launch. Three Arena strategic reserves remain unused. Monday hard stop 00:55Z remains future.
+
 ## Latest user direction and GPT budget
 
 2026-11-14: user reports exhausting Codex allowance in about24h, only two more

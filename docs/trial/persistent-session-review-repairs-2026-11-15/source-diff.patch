@@ -1,0 +1,763 @@
+diff --git a/crates/lrs-kpse/src/lib.rs b/crates/lrs-kpse/src/lib.rs
+index 56779ed3..a65ad074 100644
+--- a/crates/lrs-kpse/src/lib.rs
++++ b/crates/lrs-kpse/src/lib.rs
+@@ -211,7 +211,10 @@ impl Kpse {
+             if self.casefold {
+                 for variant in &variants {
+                     let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
+-                    if let Some(found) = self.casefold_path(&path) {
++                    if let Some(found) = self
++                        .casefold_path(&path)
++                        .or_else(|| search::overlay_casefold(overlay, overlay_paths, &path))
++                    {
+                         let display = if Path::new(variant).is_absolute() {
+                             found
+                         } else {
+diff --git a/crates/lrs-kpse/src/search.rs b/crates/lrs-kpse/src/search.rs
+index 5adc6c58..cd8da591 100644
+--- a/crates/lrs-kpse/src/search.rs
++++ b/crates/lrs-kpse/src/search.rs
+@@ -9,7 +9,7 @@ use std::ffi::OsString;
+ use std::path::{Path, PathBuf};
+ use std::sync::Arc;
+ 
+-use crate::{Format, Kpse, display_candidate};
++use crate::{display_candidate, Format, Kpse};
+ 
+ #[derive(Clone, Debug)]
+ pub(crate) struct DiskEntry {
+@@ -498,15 +498,25 @@ mod tests {
+     }
+ }
+ 
+-fn overlay_casefold(
++pub(crate) fn overlay_casefold(
+     overlay: Option<&dyn Fn(&Path) -> bool>,
+     overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+     candidate: &Path,
+ ) -> Option<PathBuf> {
++    let paths = overlay_paths?();
++    if paths.is_empty() {
++        return None;
++    }
+     let parent = candidate.parent()?;
++    let parent_identity = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+     let wanted = candidate.file_name()?.to_string_lossy().to_lowercase();
+-    for path in overlay_paths?() {
+-        if path.parent() != Some(parent) {
++    for path in paths {
++        let Some(overlay_parent) = path.parent() else {
++            continue;
++        };
++        if overlay_parent != parent
++            && std::fs::canonicalize(overlay_parent).ok().as_deref() != Some(&parent_identity)
++        {
+             continue;
+         }
+         if path
+@@ -514,7 +524,7 @@ fn overlay_casefold(
+             .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
+             && (path.is_file() || overlay.is_some_and(|probe| probe(&path)))
+         {
+-            return Some(path);
++            return Some(candidate.with_file_name(path.file_name()?));
+         }
+     }
+     None
+diff --git a/crates/lrs-vm/src/session/io.rs b/crates/lrs-vm/src/session/io.rs
+index 49ff6af5..55208f56 100644
+--- a/crates/lrs-vm/src/session/io.rs
++++ b/crates/lrs-vm/src/session/io.rs
+@@ -15,8 +15,8 @@ use std::collections::{BTreeMap, HashMap};
+ use std::ffi::OsString;
+ use std::io::Write;
+ use std::path::{Path, PathBuf};
+-use std::sync::Arc;
+ use std::sync::atomic::{AtomicU64, Ordering};
++use std::sync::Arc;
+ 
+ use lrs_kpse::{Format, Kpse, SearchOrigin};
+ 
+@@ -243,6 +243,9 @@ pub(crate) struct FileEntry {
+     pub(crate) mtime: i64,
+     /// Content revision for released-PDF identity.
+     pub(crate) generation: u64,
++    /// Bound once for outputs, not on every read/lookup. An absent final
++    /// target still needs an unchanged parent directory at publication.
++    publication_parent: Option<(u64, u64)>,
+ }
+ 
+ /// Native `Host::open_out` uses a `BufWriter` with an 8 KiB buffer.  Reads
+@@ -454,6 +457,7 @@ impl FileLayer {
+                 dirty: false,
+                 mtime,
+                 generation: 0,
++                publication_parent: None,
+             },
+         );
+     }
+@@ -541,6 +545,11 @@ impl FileLayer {
+         name: &[u8],
+         format: Format,
+     ) -> Option<(PathBuf, String)> {
++        // Native UTF-8 lookup applies the configured search path before the
++        // byte-only local suffix fallback. Keep that precedence in sessions.
++        if let Ok(text) = std::str::from_utf8(name) {
++            return self.find_file(text, format);
++        }
+         use std::os::unix::ffi::OsStrExt;
+         let exact = self.absolute(Path::new(std::ffi::OsStr::from_bytes(name)));
+         let exact_target = self.resolve(&exact);
+@@ -599,9 +608,6 @@ impl FileLayer {
+                 ));
+             }
+         }
+-        if let Ok(text) = std::str::from_utf8(name) {
+-            return self.find_file(text, format);
+-        }
+         self.journal.record(JournalEvent::Lookup {
+             format,
+             name: name.to_vec(),
+@@ -783,8 +789,35 @@ impl FileLayer {
+         }
+     }
+ 
++    fn aliases_source(&self, target: &Target) -> bool {
++        self.overlay.values().any(|entry| {
++            if entry.origin != EntryOrigin::Source {
++                return false;
++            }
++            let same = |source: &Target| {
++                source.id == target.id
++                    || target
++                        .inode
++                        .is_some_and(|inode| source.inode == Some(inode))
++            };
++            same(&entry.target) || same(&self.resolve(&entry.target.entry_path))
++        })
++    }
++
+     fn preflight_output(&self, target: &Target, stream: u8) -> std::io::Result<()> {
+-        let existing = std::fs::metadata(&target.path).ok();
++        // A source overlay is read-only even when the output uses its exact
++        // name, a symlink spelling, or another hardlink to the same inode.
++        if self.aliases_source(target) {
++            return Err(std::io::Error::new(
++                std::io::ErrorKind::Unsupported,
++                "output target aliases the read-only source overlay",
++            ));
++        }
++        let existing = match std::fs::metadata(&target.path) {
++            Ok(metadata) => Some(metadata),
++            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
++            Err(error) => return Err(error),
++        };
+         if let Some(meta) = &existing {
+             if meta.is_dir() {
+                 return Err(std::io::Error::new(
+@@ -890,6 +923,7 @@ impl FileLayer {
+                 dirty: true,
+                 mtime: self.attempt_secs,
+                 generation: 1,
++                publication_parent: directory_identity(parent_of(&id)),
+             },
+         );
+         self.handles.insert(
+@@ -934,6 +968,7 @@ impl FileLayer {
+                 dirty: true,
+                 mtime: self.attempt_secs,
+                 generation: 1,
++                publication_parent: directory_identity(parent_of(&id)),
+             },
+         );
+         self.log = Some(id);
+@@ -1099,6 +1134,7 @@ impl FileLayer {
+                 dirty: true,
+                 mtime: self.attempt_secs,
+                 generation: 1,
++                publication_parent: directory_identity(parent_of(&id)),
+             },
+         );
+         self.pdf = Some(id);
+@@ -1109,6 +1145,27 @@ impl FileLayer {
+         for (role, id) in roles {
+             let entry = self.overlay.get(id).expect("dirty entry");
+             let current = self.resolve(&entry.target.entry_path);
++            if self.aliases_source(&current) {
++                return Err(CommitError::Preflight {
++                    role: *role,
++                    path: entry.target.entry_path.clone(),
++                    reason: "publication target aliases the read-only source overlay".into(),
++                });
++            }
++            if current.id != entry.target.id {
++                return Err(CommitError::Preflight {
++                    role: *role,
++                    path: entry.target.entry_path.clone(),
++                    reason: "resolved target changed (symlink chain or parent retargeted) during the attempt".into(),
++                });
++            }
++            if directory_identity(parent_of(&current.path)) != entry.publication_parent {
++                return Err(CommitError::Preflight {
++                    role: *role,
++                    path: entry.target.entry_path.clone(),
++                    reason: "publication parent directory changed during the attempt".into(),
++                });
++            }
+             if current.symlink != entry.target.symlink {
+                 return Err(CommitError::Preflight {
+                     role: *role,
+@@ -1348,9 +1405,24 @@ impl FileLayer {
+ /// final component for a missing path.  The result is a stable attempt-local
+ /// identity; it is not promised to survive external directory renames.
+ fn canonical_or_parent(path: &Path) -> PathBuf {
+-    if let Ok(canonical) = std::fs::canonicalize(path) {
+-        return canonical;
++    let mut followed = path.to_path_buf();
++    // canonicalize follows complete chains only when the final target exists.
++    // Follow final dangling links too, so their absent target has an identity.
++    // Cycles remain bounded and are rejected by output metadata preflight.
++    for _ in 0..40 {
++        if let Ok(canonical) = std::fs::canonicalize(&followed) {
++            return canonical;
++        }
++        let Ok(link) = std::fs::read_link(&followed) else {
++            break;
++        };
++        followed = if link.is_absolute() {
++            link
++        } else {
++            parent_of(&followed).join(link)
++        };
+     }
++    let path = followed.as_path();
+     let parent = path
+         .parent()
+         .filter(|parent| !parent.as_os_str().is_empty());
+@@ -1379,6 +1451,14 @@ fn parent_of(path: &Path) -> &Path {
+         .unwrap_or_else(|| Path::new("."))
+ }
+ 
++fn directory_identity(path: &Path) -> Option<(u64, u64)> {
++    use std::os::unix::fs::MetadataExt;
++    std::fs::metadata(path)
++        .ok()
++        .filter(|meta| meta.is_dir())
++        .map(|meta| (meta.dev(), meta.ino()))
++}
++
+ fn require_searchable(path: &Path) -> std::io::Result<()> {
+     if !path.is_dir() {
+         return Err(std::io::Error::new(
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index bddf12cd..b80a84d0 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -42,10 +42,10 @@ use std::time::{Duration, Instant};
+ 
+ use lrs_kpse::Kpse;
+ 
+-use crate::Vm;
+ use crate::cmd::BATCH_MODE;
+ use crate::host::{Host, StartupError};
+ use crate::shellescape::ShellEscapePolicy;
++use crate::Vm;
+ 
+ /// Terminal bytes are not transactionally rollbackable.  Exact tests use
+ /// `Capture`; an interactive caller may forward them live.
+@@ -285,32 +285,31 @@ impl Session {
+                     .into(),
+             ));
+         }
+-        let mut vars: HashMap<String, String> = std::env::vars().collect();
+-        if let Some((_, value)) = overrides.iter().find(|(key, _)| key == "TZ") {
+-            let current = std::env::var("TZ").ok();
+-            if current.as_deref() != Some(value.as_str()) {
++        // Capture OS bytes first: `vars()` panics on unrepresentable values,
++        // including a SOURCE_DATE_EPOCH that needs typed startup validation.
++        let raw_env: HashMap<_, _> = std::env::vars_os().collect();
++        // Validate the effective (last-wins) override, not an earlier duplicate.
++        let overrides_map: HashMap<_, _> = overrides.into_iter().collect();
++        if let Some(value) = overrides_map.get("TZ") {
++            let current = raw_env
++                .get(std::ffi::OsStr::new("TZ"))
++                .and_then(|v| v.to_str());
++            if current != Some(value.as_str()) {
+                 return Err(SessionError::Unsupported(
+                     "TZ is process-global; a session cannot override it (use a fresh process)"
+                         .into(),
+                 ));
+             }
+         }
+-        let mut overrides_map = HashMap::new();
+-        for (key, value) in overrides {
+-            overrides_map.insert(key.clone(), value.clone());
+-            if value.is_empty() {
+-                vars.remove(&key);
+-            } else {
+-                vars.insert(key, value);
+-            }
+-        }
+         let raw_source_epoch: Option<Vec<u8>> = match overrides_map.get("SOURCE_DATE_EPOCH") {
+             Some(value) if value.is_empty() => None,
+             Some(value) => Some(value.as_bytes().to_vec()),
+-            None => std::env::var_os("SOURCE_DATE_EPOCH").map(|value| {
+-                use std::os::unix::ffi::OsStrExt;
+-                value.as_bytes().to_vec()
+-            }),
++            None => raw_env
++                .get(std::ffi::OsStr::new("SOURCE_DATE_EPOCH"))
++                .map(|value| {
++                    use std::os::unix::ffi::OsStrExt;
++                    value.as_bytes().to_vec()
++                }),
+         };
+         let source_date_epoch = match raw_source_epoch {
+             None => None,
+@@ -328,11 +327,33 @@ impl Session {
+         let force_source_date_raw = match overrides_map.get("FORCE_SOURCE_DATE") {
+             Some(value) if value.is_empty() => None,
+             Some(value) => Some(crate::host::c_string_bytes(value.as_bytes()).to_vec()),
+-            None => std::env::var_os("FORCE_SOURCE_DATE").map(|value| {
+-                use std::os::unix::ffi::OsStrExt;
+-                crate::host::c_string_bytes(value.as_bytes()).to_vec()
+-            }),
++            None => raw_env
++                .get(std::ffi::OsStr::new("FORCE_SOURCE_DATE"))
++                .map(|value| {
++                    use std::os::unix::ffi::OsStrExt;
++                    crate::host::c_string_bytes(value.as_bytes()).to_vec()
++                }),
+         };
++        let mut vars = HashMap::new();
++        for (key, value) in raw_env {
++            let key = key.into_string().map_err(|_| {
++                SessionError::Unsupported("environment variable name is not UTF-8".into())
++            })?;
++            // An explicit override (including removal) supersedes the OS
++            // value; it must not be rejected because that old value is bytes.
++            if overrides_map.contains_key(&key) {
++                continue;
++            }
++            let value = value.into_string().map_err(|_| {
++                SessionError::Unsupported(format!("environment variable {key} is not UTF-8"))
++            })?;
++            vars.insert(key, value);
++        }
++        for (key, value) in overrides_map {
++            if !value.is_empty() {
++                vars.insert(key, value);
++            }
++        }
+         let selfdir = Self::selfdir(&vars);
+         let env_pairs = vars.iter().map(|(key, value)| (key.clone(), value.clone()));
+         let resolver = Kpse::with_env_at(&profile.progname, &selfdir, env_pairs, &cwd)
+diff --git a/crates/lrs-vm/src/session/tests.rs b/crates/lrs-vm/src/session/tests.rs
+index ad72b1a5..a5fa86f5 100644
+--- a/crates/lrs-vm/src/session/tests.rs
++++ b/crates/lrs-vm/src/session/tests.rs
+@@ -713,12 +713,10 @@ fn symlink_commit_preserves_link_and_retarget_is_refused() {
+     let session = session(&format, &dir);
+     let result = run_attempt(&session, "main.tex", None);
+     assert!(!result.status.exit_failure);
+-    assert!(
+-        std::fs::symlink_metadata(dir.join("link.txt"))
+-            .expect("link")
+-            .file_type()
+-            .is_symlink()
+-    );
++    assert!(std::fs::symlink_metadata(dir.join("link.txt"))
++        .expect("link")
++        .file_type()
++        .is_symlink());
+     assert_eq!(
+         std::fs::read(dir.join("target.txt")).expect("target"),
+         b"linked\n"
+@@ -2014,3 +2012,386 @@ fn regular_file_parent_is_not_a_directory() {
+     assert!(!dir.join("out/probe.txt").exists());
+     cleanup(&dir);
+ }
++
++#[test]
++fn review_source_overlay_rejects_all_output_role_aliases() {
++    use std::os::unix::fs::symlink;
++    let Some(format) = require_format() else {
++        return;
++    };
++    let dir = test_dir("review-source-alias");
++    let original = b"durable source must stay unchanged\n";
++    std::fs::write(dir.join("main.tex"), original).unwrap();
++    symlink("main.tex", dir.join("main.pdf")).unwrap();
++    std::fs::hard_link(dir.join("main.tex"), dir.join("hard.tex")).unwrap();
++    let session = session(&format, &dir);
++    for name in ["main.tex", "main.pdf", "hard.tex"] {
++        for role in 0..3 {
++            let mut layer = FileLayer::new(
++                dir.clone(),
++                dir.clone(),
++                session.resolver().clone(),
++                946_684_800,
++            );
++            layer.install_source(Path::new("main.tex"), article("unsaved").into_bytes());
++            let result = match role {
++                0 => layer.open_output(1, name),
++                1 => layer.open_log(name),
++                _ => layer.publish_pdf(name, b"%PDF-not-source"),
++            };
++            assert_eq!(
++                result.unwrap_err().kind(),
++                std::io::ErrorKind::Unsupported,
++                "{name}, role {role}"
++            );
++            assert!(layer.commit().unwrap().published().is_empty());
++            assert_eq!(std::fs::read(dir.join("main.tex")).unwrap(), original);
++        }
++    }
++    cleanup(&dir);
++}
++
++#[test]
++fn review_memory_pdf_alias_failure_preserves_source_and_next_compile() {
++    use std::os::unix::fs::symlink;
++    let Some(format) = require_format() else {
++        return;
++    };
++    let dir = test_dir("review-memory-pdf");
++    let original = b"disk source remains untouched\n";
++    std::fs::write(dir.join("main.tex"), original).unwrap();
++    symlink("main.tex", dir.join("main.pdf")).unwrap();
++    let session = session(&format, &dir);
++    let request = || CompileRequest {
++        source: SourceInput::Memory {
++            logical_path: "main".into(),
++            bytes: article("Healthy after refused publication.").into_bytes(),
++        },
++        job_name: None,
++    };
++    let mut failed = session.start(request()).unwrap();
++    assert!(failed.run().exit_failure);
++    assert!(matches!(failed.commit(), Err(CommitError::FatalAttempt)));
++    assert_eq!(std::fs::read(dir.join("main.tex")).unwrap(), original);
++    assert!(!dir.join("main.log").exists() && !dir.join("main.aux").exists());
++    std::fs::remove_file(dir.join("main.pdf")).unwrap();
++    let mut healthy = session.start(request()).unwrap();
++    assert!(!healthy.run().exit_failure);
++    healthy.commit().unwrap();
++    let expected = snapshot_outputs(&dir);
++    assert_has_outputs(&expected, "main");
++    for (name, _) in &expected {
++        std::fs::remove_file(dir.join(name)).unwrap();
++    }
++    let fresh = super::Session::new(&format, &dir, profile()).unwrap();
++    let mut clean = fresh.start(request()).unwrap();
++    assert!(!clean.run().exit_failure);
++    clean.commit().unwrap();
++    assert_same_files(
++        &expected,
++        &snapshot_outputs(&dir),
++        "healthy after PDF/source refusal",
++    );
++    assert_eq!(std::fs::read(dir.join("main.tex")).unwrap(), original);
++    cleanup(&dir);
++}
++
++#[test]
++fn review_absent_target_parent_retarget_refuses_before_publication() {
++    use std::os::unix::fs::symlink;
++    let Some(format) = require_format() else {
++        return;
++    };
++    for link_depth in 0..=2 {
++        let final_link = link_depth != 0;
++        let dir = test_dir("review-parent-retarget");
++        std::fs::create_dir(dir.join("old")).unwrap();
++        std::fs::create_dir(dir.join("new")).unwrap();
++        symlink("old", dir.join("hop")).unwrap();
++        if link_depth == 1 {
++            symlink("hop/missing.txt", dir.join("link.txt")).unwrap();
++        } else if link_depth == 2 {
++            symlink("hop/missing.txt", dir.join("inner.txt")).unwrap();
++            symlink("inner.txt", dir.join("link.txt")).unwrap();
++        }
++        let name = if final_link {
++            "link.txt"
++        } else {
++            "hop/missing.txt"
++        };
++        let session = session(&format, &dir);
++        let layer = || {
++            FileLayer::new(
++                dir.clone(),
++                dir.clone(),
++                session.resolver().clone(),
++                946_684_800,
++            )
++        };
++        let mut attempt = layer();
++        attempt.open_log("job.log").unwrap();
++        attempt.write_log(b"staged log\n");
++        attempt.open_output(1, name).unwrap();
++        attempt.write_output(1, b"through\n");
++        attempt.close_output(1);
++        std::fs::remove_file(dir.join("hop")).unwrap();
++        symlink("new", dir.join("hop")).unwrap();
++        assert!(matches!(
++            attempt.commit(),
++            Err(CommitError::Preflight { .. })
++        ));
++        assert!(!dir.join("job.log").exists());
++        assert!(!dir.join("old/missing.txt").exists());
++        assert!(!dir.join("new/missing.txt").exists());
++        // A new attempt sees the new parent normally; the refusal is not a
++        // blanket rejection of dangling links or parent symlinks.
++        let mut healthy = layer();
++        healthy.open_output(1, name).unwrap();
++        healthy.write_output(1, b"through\n");
++        healthy.close_output(1);
++        healthy.commit().unwrap();
++        assert_eq!(
++            std::fs::read(dir.join("new/missing.txt")).unwrap(),
++            b"through\n"
++        );
++        assert!(!dir.join("old/missing.txt").exists());
++        cleanup(&dir);
++    }
++}
++
++#[test]
++fn review_utf8_byte_lookup_preserves_search_suffix_precedence() {
++    let Some(format) = require_format() else {
++        return;
++    };
++    let dir = test_dir("review-byte-lookup");
++    std::fs::create_dir(dir.join("extra")).unwrap();
++    std::fs::write(dir.join("choice.tex"), b"LOCAL\n").unwrap();
++    std::fs::write(dir.join("extra/choice.tex"), b"SEARCH\n").unwrap();
++    let session = Session::new_with_env_overrides(
++        &format,
++        &dir,
++        profile(),
++        vec![(
++            "TEXINPUTS".into(),
++            "extra:$TEXMFDOTDIR:$TEXMF/tex/{$progname,generic,latex,}//".into(),
++        )],
++    )
++    .unwrap();
++    let mut layer = FileLayer::new(
++        dir.clone(),
++        dir.clone(),
++        session.resolver().clone(),
++        946_684_800,
++    );
++    let (found, _) = layer
++        .find_file_bytes(b"choice", lrs_kpse::Format::Tex)
++        .unwrap();
++    assert_eq!(
++        layer.read_file(&found, ReadMode::Whole).unwrap(),
++        b"SEARCH\n"
++    );
++    // Exact local names still precede configured search, as in native Host.
++    std::fs::write(dir.join("choice"), b"EXACT\n").unwrap();
++    let (found, _) = layer
++        .find_file_bytes(b"choice", lrs_kpse::Format::Tex)
++        .unwrap();
++    assert_eq!(
++        layer.read_file(&found, ReadMode::Whole).unwrap(),
++        b"EXACT\n"
++    );
++    // Byte-only local suffix handling remains available without lossy decoding.
++    use std::os::unix::ffi::OsStrExt;
++    std::fs::write(
++        dir.join(std::ffi::OsStr::from_bytes(b"byte-\xff.tex")),
++        b"BYTES\n",
++    )
++    .unwrap();
++    let (found, _) = layer
++        .find_file_bytes(b"byte-\xff", lrs_kpse::Format::Tex)
++        .unwrap();
++    assert_eq!(
++        layer.read_file(&found, ReadMode::Whole).unwrap(),
++        b"BYTES\n"
++    );
++    cleanup(&dir);
++}
++
++#[test]
++fn review_explicit_casefold_finds_unpublished_overlay() {
++    let Some(format) = require_format() else {
++        return;
++    };
++    let dir = test_dir("review-explicit-casefold");
++    std::fs::create_dir(dir.join("extra")).unwrap();
++    let session = session(&format, &dir);
++    let mut layer = FileLayer::new(
++        dir.clone(),
++        dir.clone(),
++        session.resolver().clone(),
++        946_684_800,
++    );
++    layer.open_output(1, "extra/Gen.tex").unwrap();
++    layer.write_output(1, b"GENERATED\n");
++    layer.close_output(1);
++    let parent = format!(
++        "../{}/extra/gen.tex",
++        dir.file_name().unwrap().to_str().unwrap()
++    );
++    let absolute = dir.join("extra/gen.tex");
++    for name in [
++        "./extra/gen.tex",
++        parent.as_str(),
++        absolute.to_str().unwrap(),
++    ] {
++        let (found, display) = layer
++            .find_file_bytes(name.as_bytes(), lrs_kpse::Format::Tex)
++            .unwrap_or_else(|| panic!("missing {name}"));
++        assert_eq!(
++            layer.read_file(&found, ReadMode::Whole).unwrap(),
++            b"GENERATED\n"
++        );
++        assert!(display.ends_with("extra/Gen.tex"), "{display}");
++    }
++    assert!(
++        !dir.join("extra/Gen.tex").exists(),
++        "lookup must not publish"
++    );
++    cleanup(&dir);
++}
++
++#[test]
++fn review_non_utf8_environment_returns_typed_errors() {
++    use std::os::unix::ffi::OsStringExt;
++    let Some(format) = format_path() else {
++        return;
++    };
++    if let Ok(case) = std::env::var("LRS_SESSION_REVIEW_ENV_CHILD") {
++        let dir = test_dir("review-os-env-child");
++        let result = if case == "override" {
++            Session::new_with_env_overrides(
++                &format,
++                &dir,
++                profile(),
++                vec![("SOURCE_DATE_EPOCH".into(), "946684800".into())],
++            )
++        } else if case == "override_other" {
++            Session::new_with_env_overrides(
++                &format,
++                &dir,
++                profile(),
++                vec![("LRS_UNRELATED_BYTES".into(), String::new())],
++            )
++        } else if case == "duplicate_tz" {
++            Session::new_with_env_overrides(
++                &format,
++                &dir,
++                profile(),
++                vec![("TZ".into(), "UTC".into()), ("TZ".into(), "PST8PDT".into())],
++            )
++        } else {
++            Session::new(&format, &dir, profile())
++        };
++        match case.as_str() {
++            "epoch" => assert!(matches!(
++                result,
++                Err(SessionError::Startup(
++                    StartupError::InvalidSourceDateEpoch { .. }
++                ))
++            )),
++            "value" | "name" | "duplicate_tz" => {
++                assert!(matches!(result, Err(SessionError::Unsupported(_))))
++            }
++            "override" | "override_other" => assert!(
++                result.is_ok(),
++                "an explicit valid override supersedes the old raw value"
++            ),
++            _ => panic!("unknown environment child"),
++        }
++        cleanup(&dir);
++        return;
++    }
++    for case in [
++        "epoch",
++        "value",
++        "name",
++        "override",
++        "override_other",
++        "duplicate_tz",
++    ] {
++        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
++        command
++            .args([
++                "--exact",
++                "session::tests::review_non_utf8_environment_returns_typed_errors",
++                "--nocapture",
++            ])
++            .env("LRS_SESSION_REVIEW_ENV_CHILD", case)
++            .env("LRS_SESSION_FORMAT", &format);
++        if case == "epoch" || case == "override" {
++            command.env(
++                "SOURCE_DATE_EPOCH",
++                std::ffi::OsString::from_vec(vec![0xff]),
++            );
++        } else if case == "value" || case == "override_other" {
++            command.env(
++                "LRS_UNRELATED_BYTES",
++                std::ffi::OsString::from_vec(vec![0xff]),
++            );
++        } else if case == "duplicate_tz" {
++            command.env("TZ", "UTC");
++        } else {
++            command.env(
++                std::ffi::OsString::from_vec(b"LRS_NAME_\xff".to_vec()),
++                "value",
++            );
++        }
++        let out = command.output().unwrap();
++        assert!(
++            out.status.success(),
++            "{case}: {}{}",
++            String::from_utf8_lossy(&out.stdout),
++            String::from_utf8_lossy(&out.stderr)
++        );
++    }
++}
++
++#[test]
++fn review_replaced_parent_directory_refuses_before_publication() {
++    let Some(format) = require_format() else {
++        return;
++    };
++    let dir = test_dir("review-parent-replace");
++    std::fs::create_dir(dir.join("out")).unwrap();
++    let session = session(&format, &dir);
++    let layer = || {
++        FileLayer::new(
++            dir.clone(),
++            dir.clone(),
++            session.resolver().clone(),
++            946_684_800,
++        )
++    };
++    let mut attempt = layer();
++    attempt.open_log("job.log").unwrap();
++    attempt.write_log(b"must remain staged\n");
++    attempt.open_output(1, "out/data.txt").unwrap();
++    attempt.write_output(1, b"data\n");
++    attempt.close_output(1);
++    std::fs::rename(dir.join("out"), dir.join("moved")).unwrap();
++    std::fs::create_dir(dir.join("out")).unwrap();
++    assert!(matches!(
++        attempt.commit(),
++        Err(CommitError::Preflight { .. })
++    ));
++    assert!(!dir.join("job.log").exists());
++    assert!(!dir.join("out/data.txt").exists());
++    assert!(!dir.join("moved/data.txt").exists());
++    let mut healthy = layer();
++    healthy.open_output(1, "out/data.txt").unwrap();
++    healthy.write_output(1, b"data\n");
++    healthy.close_output(1);
++    healthy.commit().unwrap();
++    assert_eq!(std::fs::read(dir.join("out/data.txt")).unwrap(), b"data\n");
++    cleanup(&dir);
++}
