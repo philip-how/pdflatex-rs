@@ -125,6 +125,27 @@ limits, choose persistent-session/transactionalHost slice; noGPTreview fordocs.
 THREEadditionalArena reserves remainUNUSED; no reasonyetforstrongerreadvice.
 Currentroot587/0/66/schema33, V12parked, noactiveGPTreview/corpuswaivers.
 
+## Parallel read-only Host/I/O ownership design active
+
+Useraskedaboutserialagentsandendorsedreasonedparallelism. Runindependentuseful
+read-onlydesign alongsidecurrentmeasurement, notconcurrentbuilds/benchmarks.
+node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3Aade7dd02-1474-4497-99da-2f7d883f481d
+DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbasedd18284e;
+budget40–65/cap80, nochildren/Arena/review/PR/main-trialpush. STRICTNObuild/test/
+benchmark/profile/heavyprobe/diskwidehash; parallelmeasurement1fc0ownsserial
+canonicaltarget+timing. Source/ownershipmaponly forpersistentSession vsAttempt,
+allHost+directFSobservations, consumedlines/rawutilities/negativelookups,
+read-after-write/truncation/outputaliases/log/PDF/aux/out, transactionpublish/
+discard, reset/threadlocal/clock/font/import/PDFowners. ConcreteRustinterfaces+
+FIRSTrepeatedcleaninprocesscompile+virtualIOslice acceptanceplan; no newcapsule,
+no fork/Clone/COWchoice beforemeasurements. Codeunchanged; sourcebackedmap+
+validationplan under docs/trial/session-host-io-design-2026-11-15/ only, <=10MiB,
+smallmanifestarchive/remoteSHA+clean/source+manager+PLANtails empty. NoGPTreview.
+Guardverified13:57:30ZSundayenabled/boundfutureMonday00:55Zhardstop.
+Completionwakes; ENDturn/no polls. Nextintegratedesignwithmeasurementwhenboth
+ready; eithercompletioncanbeconsumedwithoutpollingother. TwoDeepSeek tasks,
+zeroGPTreview, THREEArena reservesUNUSED. Current587/schema33/V12parked.
+
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
 CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
@@ -537,7 +558,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T13:48:21Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T13:57:30Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
