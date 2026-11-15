@@ -26,11 +26,14 @@ time capture/validation can refuse; there is no new atomic-filesystem claim.
 
 ## Ownership and serialization
 
-The two output roles have explicit typed register policies: `@mainaux` for the
-main auxiliary and `@outlinefile` for the secondary outline stream.  These are
-checkpoint output-identity constants, not source-text or package-name
-matching; every value/identity is revalidated against the actual restored
-eqtb.
+The two output roles have explicit typed register policies: the canonical
+`@mainaux` chardef for the main auxiliary and the canonical `@outlinefile`
+chardef for the secondary outline stream.  These are checkpoint
+output-identity constants, not source-text or package-name matching, and not a
+capsule-supplied name.  Each value/identity is revalidated against the actual
+restored eqtb; only `CHAR_GIVEN`+`Payload::Char` (LaTeX `\newwrite`) is
+accepted, so a primitive integer or count register with the same numeric value
+cannot substitute.
 
 New envelope (distinct magic/version/profile/engine/frame identity; schema-33
 `FormatState` nested unchanged):
@@ -41,10 +44,14 @@ New envelope (distinct magic/version/profile/engine/frame identity; schema-33
 - `outputs: Vec<OwnedOutput>` in fixed order `[main aux, secondary out]`:
   - `kind`, actual stream id, exact `\openout` spelling, canonical path,
     created-new/preexisting flag, durable prefix bytes/length/SHA-256, flushed
-    position, (for the main aux) the bound `\@mainaux` value, and the sorted
-    names of every named count register whose restored eqtb value equals that
-    stream id (source-generic stream ownership, not a package/register-name
-    match);
+    position, and the canonical role-specific write-register identity
+    (`@mainaux` for the main aux, `@outlinefile` for the secondary stream) with
+    its exact captured value.  The value is a `CHAR_GIVEN`+`Payload::Char`
+    chardef produced by LaTeX `\newwrite`; primitive `Int` or count-register
+    `IntReg` meanings that merely share the numeric value are not owners.  The
+    role name is not a capsule-selected lookup key: resume requires the
+    canonical name for the output kind before recomputing that name in the
+    restored eqtb;
   - optional `OutputInputBaseline`: canonical path, exact original bytes,
     length/SHA-256, read-time modified stamp, the successful open event
     `(stream, seq)`, and one `(FileData index, read seq, translated-line
@@ -82,9 +89,10 @@ output.  In the new policy:
 
 Capture validates, for each output, exactly one matching open event, exact
 canonical/spelling identity, the expected two-stream set, no third open stream,
-consistent created-new/preexisting status, and a nonempty named-register owner
-set.  Any selected TCX translation profile is refused, because the exact
-input-baseline reconstruction is for identity xord only.  A pre-existing output requires
+consistent created-new/preexisting status, and the canonical role-specific
+typed `\newwrite` chardef value equal to the actual stream id.  Any selected
+TCX translation profile is refused, because the exact input-baseline
+reconstruction is for identity xord only.  A pre-existing output requires
 at least one actual read of that path, every bound `FileData` record must be
 matched one-to-one to a read of the same path/file index with identical bytes
 and translated-line digest, and every read must precede the open.  A

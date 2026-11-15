@@ -1,0 +1,16 @@
+
+running 1 test
+test checkpoint::tests::loaded_two_output_append_failures_retry_and_late_lookup_rollback ... TWO-OUTPUT-APPEND-FAILURE-OK: resume-two-output-loaded-fresh-logfail
+TWO-OUTPUT-APPEND-FAILURE-OK: resume-two-output-loaded-fresh-auxfail
+TWO-OUTPUT-APPEND-FAILURE-OK: resume-two-output-loaded-fresh-outfail
+TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: log retrying same VM
+TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: aux retrying same VM
+TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: out retrying same VM
+
+TWO-OUTPUT-SAME-VM-RETRY-OK
+TWO-OUTPUT-LATE-LOOKUP-ROLLBACK-OK
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 21.38s
+
+exit=0

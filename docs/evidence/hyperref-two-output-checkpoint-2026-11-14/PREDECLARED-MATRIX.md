@@ -5,6 +5,9 @@ candidate.  Earlier runs were implementation/discovery probes; their results
 are not acceptance evidence.  All rows use the retained genuine schema-33
 format `a527f09a...`, unchanged sources, a fixed `SOURCE_DATE_EPOCH`, and the
 normal process/test-thread stack (no `RUST_MIN_STACK`, no 64 MiB setting).
+The rows were re-run unchanged at exact source `3a3f4ab7` for the canonical
+output-role repair; the exact-source evidence is in
+`canonical-role-repair-2026-11-15/`.
 
 ## Rows
 

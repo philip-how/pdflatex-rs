@@ -1,3 +1,7 @@
+> Historical record: this review targeted an earlier commit and is preserved
+> unchanged. The exact-source 3a3f4ab7 verification is in
+> canonical-role-repair-2026-11-15/REPORT.md; see PRE-REVIEW.md for disposition.
+
 # HOLD — independent pre-review of the V11 two-output hyperref checkpoint
 
 **HOLD on exact source/test commit `3e2848bd6e7f1a1dce8a298dad9996c3f9b3f061`** (base `22a30e3a`) of `t3/hyperref-two-pass-checkpoint`. The positive feature is real and I reproduced it independently, but the declared fail-closed saved-data contract has one P1 silent-output-loss path and several P2 refusal/coverage gaps. This is not a rejection of the positive path and not a corpus, public-API, post-shipout, suffix-edit or pdfLaTeX-parity verdict.

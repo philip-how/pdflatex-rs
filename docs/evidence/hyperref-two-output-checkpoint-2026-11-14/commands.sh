@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Hyperref two-output checkpoint evidence commands (2026-11-15 UTC).
+# HISTORICAL: d80265c7 evidence commands (2026-11-15T02:47Z-02:54Z).
+# The exact-source 3a3f4ab7 verification is in
+# canonical-role-repair-2026-11-15/commands.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 

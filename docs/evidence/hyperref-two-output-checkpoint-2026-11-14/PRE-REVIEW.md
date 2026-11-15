@@ -10,18 +10,34 @@ primary PDF/aux/out hashes.
 
 ## Findings and repairs
 
-### P1 — secondary output stream id was unbound
+### P1 — secondary output stream id was unbound (two repair stages)
 
-First repair attempt used a value-partition owner set; the focused recheck
-showed it could be rewritten around a changed id.  Final repair (commit
-`372702dd`) binds each output to the **exact named write register**:
-`@mainaux` for the main aux and `@outlinefile` for the secondary `.out`.
-`OwnedOutput` carries the exact `register_name` and `register_value`; capture
-requires the live register value to equal the actual open stream id, and
-resume recomputes that named meaning from the restored State and requires the
-same value.  Rewritten owner data no longer exists.  Real pass-1 and pass-2
-id-retarget negatives (including a pass-2 id plus `baseline.open_stream`)
-refuse before continuation with unchanged log/aux/out and no PDF.
+The first repair attempt used a value-partition owner set; the focused recheck
+showed it could be rewritten around a changed id.  The next repair (`372702dd`)
+stored the exact `register_name`/`register_value`, but the recheck found that
+resume still looked up the **capsule-supplied** name without requiring the
+canonical role identity.  A caller could set the secondary `register_name` to
+`or`, `register_value` to `4`, `id` to `4` (and, on pass 2,
+`baseline.open_stream` to `4`), selecting an unrelated primitive numeric
+meaning while the actual `\@outlinefile` remained `3`; the old code accepted
+the resume and silently left `.out` at 0 B.
+
+Final repair `3a3f4ab7` closes that path:
+
+- `loaded_two_output.rs` requires the role-specific canonical name `@mainaux`
+  or `@outlinefile` before the restored-eqtb lookup; a mismatch is the intended
+  `restored write register` refusal;
+- `eqtb.rs::named_numeric_register_value` accepts only
+  `CHAR_GIVEN`+`Payload::Char`, matching LaTeX `\newwrite`, and rejects
+  incidental primitive `Int`/count `IntReg` meanings;
+- tests add a pass-1 name+value+id retarget and a pass-2 name+value+id plus
+  `baseline.open_stream` retarget.
+
+Runtime verification at exact `3a3f4ab7`: with old production restored plus
+the new tests, the pass-1 renamed case was accepted (exit 0, PDF/aux
+native-equal, `.out` 0 B versus native 251 B); with the repaired source both
+new cases refuse with unchanged log/aux/out and no PDF.  See
+`canonical-role-repair-2026-11-15/REPORT.md`.
 
 ### P2 — outline count sign/topology
 
@@ -56,18 +72,27 @@ retargets.  Written object-stream members must have an accepted role.
 
 ### Evidence / process
 
-- Final frozen source head: `372702dd` (source/test commits `3e2848bd`,
-  `ac5c9700`, `9c695656`, `02a9855a`, `bf229db1`, `98277e5e`, `75b958e0`,
-  `372702dd`).  Final evidence was regenerated from this head; docs are the
-  only later tail (`0186c041`).
-- Final helper hash and format hash are in `raw/provenance.txt`.
-- Console files now retain stderr/`--nocapture` detail.
-- `primary/` retains all compared log/PDF/aux/out bytes for native and both
-  fresh-restart variants.  Capsule bytes are deliberately not retained; the
-  limitation is stated in `raw/capsule-hashes.txt`, and capsule owner counts
-  are recorded in `primary/RESULTS.txt`.
+- Exact final source head for this verification:
+  `3a3f4ab713f0077d2d62e42ba1bc6f1808826b9b` (parent `d80265c7`; earlier
+  tested heads include `3e2848bd`, `ac5c9700`, `9c695656`, `02a9855a`,
+  `bf229db1`, `98277e5e`, `75b958e0`, `372702dd`).  Source/test commits
+  through `3a3f4ab7`; docs-only tails follow.  The canonical-role repair
+  verification is in the new `canonical-role-repair-2026-11-15/` subdirectory.
+- Exact-source helper and format hashes are in
+  `canonical-role-repair-2026-11-15/raw/provenance.txt`.  The historical
+  `raw/provenance.txt` describes the earlier `d80265c7` run
+  (`30b17d58…` helper) and is preserved for that run only.
+- Console files retain stderr/`--nocapture` detail.
+- Exact-source `primary/` retains all compared log/PDF/aux/out bytes for native
+  and both fresh-restart variants, plus the genuine pass-1/pass-2 capsules.
+  The two new mutated capsules are retained under `negatives/`.  Historical
+  `primary/` remains the earlier capsule-name-count-only record.
 - The stale nine-slot/one-outline discovery boundary was relabeled historical;
   the final capsule is 13 slots, two outlines, openaction 10, last_link 13.
+- The earlier `41`-mutation inventory is historical; the exact-source negative
+  process test produced 46 `TWO-OUTPUT-REFUSAL-OK` lines (4 first-pass + 42
+  labelled second-pass/legal-neighbour checks), including the two new
+  canonical-name retarget cases.
 
 ## Focused recheck
 
@@ -76,7 +101,9 @@ The authorized focused DeepSeek recheck ran against `80335e3e` (source
 independently closing count, attr, shell-level, SDE, position/alias/reverse/
 State-token/outside-page/container, retry/rollback, old controls and the full
 suite.  Report: `/var/tmp/recheck-v11-hyperref-2026-11-15/RECHECK.md`, copied
-as `independent-recheck.md`.  The final exact-register repair and resume-TCX
-closure are source commit `372702dd`, self-verified by the expanded frozen
-evidence; no second pre-review child was launched.  Final Sol HIGH approval
-remains with the root; this is not approval.
+as `independent-recheck.md`.  A later repair (`372702dd`) still allowed the
+capsule-supplied-name lookup; the manager repaired that remaining finding
+directly at `3a3f4ab7` and this verification sub-agent independently ran the
+behavioural RED, focused GREEN, controls, PDF parse and one full suite at that
+exact source.  It is self-verified evidence, not an independent approval and
+not a second pre-review child.  Final Sol HIGH approval remains with the root.

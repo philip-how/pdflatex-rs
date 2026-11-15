@@ -1,0 +1,68 @@
+Negative-process refusal inventory (actual run at 3a3f4ab7)
+Total TWO-OUTPUT-REFUSAL-OK lines: 46
+Recorded labelled second-pass checks + legal neighbour: 42
+First-pass cases (not written to mutations.txt by the test):
+  1. pass1-reverse-created-new -> 'not valid for a created-new'
+  2. pass1-secondary-id -> 'restored write register'
+  3. pass1-renamed-register-retarget -> 'restored write register' (new in 3a3f4ab7)
+  4. pass1-missing-to-present -> 'created-new'
+New first-pass retarget fields: outputs[1].register_name='or', register_value=4, id=4.
+New second-pass retarget fields: the same plus outputs[1].input.open_stream=4.
+Refusal-count by intended needle:
+      1 TWO-OUTPUT-REFUSAL-OK: SOURCE_DATE_EPOCH
+      1 TWO-OUTPUT-REFUSAL-OK: TCX character translation
+      1 TWO-OUTPUT-REFUSAL-OK: action/title
+      1 TWO-OUTPUT-REFUSAL-OK: cannot be revalidated
+      1 TWO-OUTPUT-REFUSAL-OK: capsule Raw object
+      2 TWO-OUTPUT-REFUSAL-OK: claimed by both
+      1 TWO-OUTPUT-REFUSAL-OK: count
+      1 TWO-OUTPUT-REFUSAL-OK: created-new
+      1 TWO-OUTPUT-REFUSAL-OK: created-new output
+      1 TWO-OUTPUT-REFUSAL-OK: created-new secondary
+      1 TWO-OUTPUT-REFUSAL-OK: digest
+      1 TWO-OUTPUT-REFUSAL-OK: does not match the exact output input
+      1 TWO-OUTPUT-REFUSAL-OK: does not name either owned output
+      1 TWO-OUTPUT-REFUSAL-OK: file history 1
+      1 TWO-OUTPUT-REFUSAL-OK: format
+      1 TWO-OUTPUT-REFUSAL-OK: image table
+      1 TWO-OUTPUT-REFUSAL-OK: input baseline
+      1 TWO-OUTPUT-REFUSAL-OK: invalid/duplicate
+      1 TWO-OUTPUT-REFUSAL-OK: main auxiliary
+      1 TWO-OUTPUT-REFUSAL-OK: named a present target other than the bound output input
+      1 TWO-OUTPUT-REFUSAL-OK: named destination
+      1 TWO-OUTPUT-REFUSAL-OK: no longer matches
+      1 TWO-OUTPUT-REFUSAL-OK: not valid for a created-new
+      1 TWO-OUTPUT-REFUSAL-OK: object-stream configuration
+      1 TWO-OUTPUT-REFUSAL-OK: openaction
+      1 TWO-OUTPUT-REFUSAL-OK: out of range
+      1 TWO-OUTPUT-REFUSAL-OK: outline
+      1 TWO-OUTPUT-REFUSAL-OK: output directory
+      2 TWO-OUTPUT-REFUSAL-OK: outside the restored eqtb
+      1 TWO-OUTPUT-REFUSAL-OK: outside the unshipped page list
+      1 TWO-OUTPUT-REFUSAL-OK: pdf_last_link
+      1 TWO-OUTPUT-REFUSAL-OK: position
+      1 TWO-OUTPUT-REFUSAL-OK: resolves to
+      6 TWO-OUTPUT-REFUSAL-OK: restored write register
+      1 TWO-OUTPUT-REFUSAL-OK: reuses the catalog
+      1 TWO-OUTPUT-REFUSAL-OK: same stream id
+      1 TWO-OUTPUT-REFUSAL-OK: secondary output
+      2 TWO-OUTPUT-REFUSAL-OK: source bytes changed
+
+New canonical-name refusal labels:
+  pass 1: pass1-renamed-register-retarget (test assertion; unchanged log/aux/out, no PDF)
+  pass 2: secondary-name-and-id-retarget (mutations.txt and manual helper re-run below)
+
+Manual pass-2 helper re-run on the retained mutated capsule:
+PASS2_RENAME_EXIT=40
+RESUME-TWO-OUTPUT-REJECT: UnsupportedBoundary([Host("owned secondary output stream 4 must bind canonical restored write register @outlinefile, not \"or\"")])
+Pre/post output hashes identical; no article.pdf created:
+a39426acf4d672d172e8a12147ab0e861f30aad8d487f010534a1e2b84dc6de4  /var/tmp/hyperref-canonical-role-2026-11-15/green-evidence/loaded-two-output-negatives/job/article.log
+c11b9095bba22a04ff04fa43fe49d7b17bbb033276a8422d267434ca545ad106  /var/tmp/hyperref-canonical-role-2026-11-15/green-evidence/loaded-two-output-negatives/job/article.aux
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /var/tmp/hyperref-canonical-role-2026-11-15/green-evidence/loaded-two-output-negatives/job/article.out
+
+RED (old production d80265c7 + new tests 3a3f4ab7):
+  old resume accepted the pass-1 renamed case: exit 0, RESUME-TWO-OUTPUT-OK, PDF 49368 B.
+  divergence: PDF 638262cdd44c... native-equal; aux 1f22ecfb... native-equal;
+  out e3b0c442... 0 B versus native 467ae792... 251 B; log 9365 B differs.
+  log preserves \@outlinefile=\write3 and contains the two \BOOKMARK lines.
+  the new negative test therefore failed with left Some(0) / right Some(40), RED_EXIT=101.

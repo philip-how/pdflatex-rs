@@ -1,3 +1,7 @@
+> Historical record: this review targeted an earlier commit and is preserved
+> unchanged. The exact-source 3a3f4ab7 verification is in
+> canonical-role-repair-2026-11-15/REPORT.md; see PRE-REVIEW.md for disposition.
+
 # RECHECK — V11 hyperref two-output checkpoint repairs
 
 **HOLD on the P1 repair.** Exact source/test head `bf229db1a8c57b9b6785ed1d7cd1ac4ab532e706`; final docs commit `80335e3eb937cf6d3296bf505d2bed59c670be1f`; base `22a30e3a`. The outline-count and catalog/attr repairs are closed, the positive path and the broadened negative/control set reproduce, but the secondary output stream is still bound to a **value partition**, not to the actual restored write register. A capsule retargeted `3 → 4` with `register_owners` rewritten to the names whose restored eqtb value is 4 is accepted with exit 0 and silently leaves `.out` at 0 B (native 251 B pass 1 / 367 B pass 2) on both passes. The actual `\@outlinefile` register remains 3. This is the prior P1 silent-output-loss class, not a new style of attack.
