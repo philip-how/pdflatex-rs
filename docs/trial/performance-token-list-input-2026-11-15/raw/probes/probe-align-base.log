@@ -1,0 +1,105 @@
+This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+entering extended mode
+ %&-line parsing enabled.
+**probe-align.tex
+(./probe-align.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+File: size10.clo 2025/01/22 v1.4n Standard LaTeX file (size option)
+)
+\c@part=\count276
+\c@section=\count277
+\c@subsection=\count278
+\c@subsubsection=\count279
+\c@paragraph=\count280
+\c@subparagraph=\count281
+\c@figure=\count282
+\c@table=\count283
+\abovecaptionskip=\skip49
+\belowcaptionskip=\skip50
+\bibindent=\dimen150
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+File: l3backend-pdftex.def 2026-09-09 L3 backend support: PDF output (pdfTeX)
+\l__color_backend_stack_int=\count284
+)
+No file probe-align.aux.
+\openout1 = `probe-align.aux'.
+
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 2.
+LaTeX Font Info:    ... okay on input line 2.
+! Misplaced \omit.
+<template> \omit 
+                 \bf 
+l.6   A
+        & B \cr
+I expect to see \omit only after tab marks or the \cr of
+an alignment. Proceed, and I'll ignore this case.
+
+! Misplaced \omit.
+<template> \omit 
+                 \bf 
+l.8   C
+        & D \cr}
+I expect to see \omit only after tab marks or the \cr of
+an alignment. Proceed, and I'll ignore this case.
+
+LaTeX Font Info:    External font `cmex10' loaded for size
+(Font)              <7> on input line 11.
+LaTeX Font Info:    External font `cmex10' loaded for size
+(Font)              <5> on input line 11.
+
+### horizontal mode entered at line 10 []
+spacefactor 1000
+### vertical mode entered at line 0
+### current page: []
+total height 27.26112 plus 1.0
+ goal height 550.0
+prevdepth 0.0
+
+! OK.
+l.12 \showlists
+               
+This isn't an error message; I'm just \showing something.
+Type `I\show...' to show more (e.g., \show\cs,
+\showthe\count10, \showbox255, \showlists).
+And type `I\tracingonline=1\show...' to show boxes and
+lists on your terminal as well as in the transcript file.
+
+
+Overfull \hbox (372.36115pt too wide) in paragraph at lines 10--13
+[]\OT1/cmr/m/n/10 [P][][]
+ []
+
+[1
+
+{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] (./probe-align.aux EVERYEOF-SEEN)
+ ***********
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+ ***********
+ ) 
+Here is how much of TeX's memory you used:
+ 1 string out of 1000
+ 1 string characters out of 100000
+ 1000 words of memory out of 10000
+ 1 multiletter control sequence out of 10007
+ 0 words of font info for 1 font, out of 1000 for 256
+ 0 hyphenation exceptions out of 1000
+ 1i,1n,1p,1000b,100s stack positions out of 5000i,500n,10000p,40000b,5000s
+
+Output written on probe-align.pdf (1 page, 30717 bytes).
