@@ -168,32 +168,42 @@ separatemodulesexplicitcopy/fullpaths/sourcecleanuptrap. Cleanbasepatchchecks/
 shsyntaxpassed, updated30manifestfresharchiveverified. Exactoraclelogs with
 trailingwhitespacepreserved. No newcode/perfcampaign/fullsuite. Current581/0/66.
 
-## Active DeepSeek csname byte-assembly allocation experiment
+## Csname candidate complete; independent Sol HIGH review RUNNING
 
-node:delegated-task:command%3Amcp%3A4d4ca131-47f3-4685-8cf1-d55336d9983c%3Adelegate-task%3A71221aa7-6343-43f8-aa25-c511827e3556
-Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedworktree
-base444fe5d3. Budget45–75min/cap100,nochildren/reviews/Fable/othermodels. ONE
-routineexpand.rs::do_cs_name: TokenVec thenbyteVecname now; investigatecollecting
-samebyte().unwrap_or(0) directlyintoone localVec<u8>, empty/singleNULL/SINGLE
-paths same/nesting/errors/is_in_csname/eq_define/back_input exact. No newVMscratch/
-inlinebuffer/calibration/dependency/hashcache/get_next/scan_keyword/otherchange.
-Needexactsitebeforeafterallocevidence notallglobal4.4M attribution. Baseline52ba33e
-vsnewpairedCPU3/freshprocess/warmcache/convergedaux/2warmups/n7eightrows, replica
-csname+realkeyrows, definekeepcriteria beforetiming/noloosening. Ifnowin/unresolved
-realregression revertproduction/reporthonest. Neworaclehighbyte/active/empty/
-single/long/nested/newexisting/missingend/protected traces; fulltrace/formatreload/
-ONEfullnativefinalcode, representativeexactPDF+oraclegateall55long/font/CMap/allaux
-union/status. No full108/reference/formatbuild/checkpointbench. Instrumentation
-completefiles/repro/unitscorrect; onecoherentfinalSolHIGHifkept, noselfGO.
-Storage1.3GiB: inactivecanonicaltargetonlyreuse/jobs1/incremental0/var/tmp, newnet
-~150–200MiBcap/stopbefore<1GiBwithWIP/concreteblocker. Preservefrozenbinaries/
-formats/evidence/no pre-existingcleanup. New docs/trial/performance-csname-
-assembly-2026-11-15/, ownsource/test+evidencecommits/archiveverified/remotesame.
-Manager/PLANunchanged. ActualUTC06:30:39Z Sundayallowed; guard75b3d8e5 verified
-enabled/boundmanager/futureMonday00:55beforelaunch; hardstop2026-11-16T00:55Z.
-Completionwakes,nopolls. Next consumewin/correctness/blocker+source and onefinal
-SolHIGHreview ifjustified. Fablefailednocalls, corpus106+accepted14505/08149/
-font6-onlyunchanged. No activeGPTreview.
+DeepSeek71221aa7 COMPLETE t3/optimize-csname-byte-allocation origin/local-origin
+343260f4c51f43e55131705298377b12d3edb0a1, sourcec25ecb10 vs444fe5d3, taildocs.
+Manager inspectedproductiondiff/contracts/reviewbrief/REPORT07:11Z, remote/source
+tail empty/34manifestentries/actual24suite581/0/66. Oneproductionroutine:
+do_cs_name collectsbyte().unwrap_or(0)directlyintoone localVec<u8>, eliminating
+TokenVec+secondnameVec. Sameempty/single/multi/CsId/nesting/is_in_csname/error/
+eq_define/back_input, no newfield/schema/format/hash/cache/unsafe/dependency.
+New byte/nested/errororacletrace/log/PASSING, fulltrace/formatreload81s passes;
+actualPDFbyteequal+strictoracle55/10/27/font/CMap/allaux/statussame. Unmerged.
+Counterevents synthetic3000059->1000033/request55MB->8MB, realsite410677->218884/
+155790->85859; semanticcountssame, recursivewhole-routineoverlap disclosed.
+Measuredcsname~12%faster, real~1%smallpointestimates; controlsnotdegradedclaimed.
+Handoffprimarypaired0.882/replica0.883 vsREPORTtop0.878/0.882 discrepancy explicitly
+senttoreviewer rawarithmeticcheck, do notcompoundoldpdfTeXmedians. Source/ordinary
+candidate31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96 at
+~/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate.
+
+ONE independent Sol HIGH reviewRUNNING exact343260f4 vs444fe5d3:
+node:delegated-task:command%3Amcp%3A183ee985-b797-4710-b53e-da7592ed8b0a%3Adelegate-task%3A82d85bfc-d35b-4243-9730-40296d3afee6
+Codex/gpt-6.1-sol reasoningEfforthigh, ownpreparedcheckout,15–25min/cap40,
+retainedhelpers/no compile/broad/perfcampaign. Sourceproof+focusednested/active/
+byte/error/conditionals/snapshot/checkpoint andevidence/rawarith/repro scope.
+Report expected /var/tmp/review-csname-343260f4/REVIEW.md. Currenttesthelper
+/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+91045648B SHA7362fcc0f1e2da402603ec92d7db38ae72982aa63797829405727e73334d25a2.
+No polls/extrareviewer; completionwakes. NextreadGO/HOLD; smallfindingmanagerfix,
+GOexactnoffmerge+stagedidentity/no redundantsuite. Rootreviewedscanner444fe5d3/
+581/schema33untilGOmerge. Then PRIORITIZE storageheadroom before ANYnewbuild;
+only1.1GiBfree! Userauthorizedobsoletecachecleanup, preserveallsource/history/
+frozenbinaries/formats/rawproof. Freshmatchedcurrentvsoracle measurement may
+followwithoutnewbuild usingfrozenrelease; no sourceoptimizationguesses.
+Fablefailedno calls, corpus106+accepted14505/08149/font6-onlysame. No activepaid
+engineer. ActualUTC07:11:21ZSundayallowed; reviewerhardstopMonday00:55, guard
+lastverified06:30:39Zenabled/boundmanager/nextMonday00:55. Keepallartifacts.
 
 ## Retained artifacts and storage
 
@@ -211,7 +221,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-1.3GiB free last checked. Preserve retained targets/artifacts. New builds normally
+1.1GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
