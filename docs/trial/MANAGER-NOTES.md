@@ -54,10 +54,10 @@ manager notes preserved. Clean merge, no redundant identical-source suite.
 Private unchanged-source article+hyperref first/genuine second-pass, two owned
 outputs, pre-first-shipout PDF/outlines/destinations. No editor/API/edit/HMODE/
 microtype/images/imports/post-shipout/performance claim. Older profiles remain.
-Last full579/0/66/24 was pre-graph-repair source3a3f4ab7; exact repaired source
-library247/0/41 +fourV11/fiveoldprofiles and independent recheck passed. No new
-full-suite count inferred. Schema33/genuine format unchanged. V10 predecessor
-52453ff6/source434e4a97 had577/0/62 and remains historical, not current count.
+Reviewed macro-argument optimization merged749e8c5d7a3a72357824d3431e627941134a8e43,
+exactengine/tests7c90afae/source2a9aa33e. Actualfullnative581/0/66/24 incltrace+
+formatreload, schema33unchanged. Stagedsourceidentity checked, no redundantsuite.
+V11 library247/0/41/focusedcontrols remain historicalpriorproof, notlatestfull.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -129,42 +129,53 @@ remains evidence, not endorsed Fable direction. ScratchVm startup10–20ms claim
 remains suspect (prior secondVm only0.253ms vs firstHost18.568ms); do not pursue
 without direct phase proof. No source/policy change justified bypartials.
 
-## Macro-argument optimization complete; focused Sol HIGH review RUNNING
+## Macro-argument optimization reviewed and merged
 
-DeepSeek724da212 COMPLETE ownbranch t3/optimize-macro-argument-ownership,
-origin exact7c90afae69c498c2c165b514448ae96e493c43ae; source/test2a9aa33ecdf1e3ccde1f7a035128ba8ff45be623
-base37e6e42b. Manager read whole diff+REPORT05:35Z, verified remote/source tail
-empty/49manifestentries/suite24sections581/0/66. Unmerged, not selfGO.
-Two productionfiles: privateTokenList::from_slice Rc::from(slice), macro_call
-same selectedargument slice into finalhandle/pstackTokenList/moveparam_stack;
-reuse temp_headcapacity. Samebracepredicate/tracing/scanner/error/identity/wire.
-One new differential oracletrace+PASSING/log, no existinggolden/preludechange.
+Sol HIGH495a501d GOexact7c90afae; report /var/tmp/review-macro-argument-7c90afae/
+REVIEW.md read05:46Z. No blocker. Independent21baseline-matchingprobes(19oracle,
+2unchangedbaselinediffs),7exactoraclefixtures,12alias/snapshotcontrols, rawtiming
+arithmetic verified. No independentcompile/broadcampaign. Production2files small
+ownershipchange/source2a9aa33e; actualfull581/0/66/24 suppliedverified.
+Pairedreal14493 0.960/0.966replica,02010 0.966/0.970,gx0.954/0.962,
+long0.960/0.989;controls~1%slowerpointestimates disclosed. No universalspeedclaim.
+Manager mergedexactcode749e8c5d andfixed2nonblocking evidenceissues ONLY:
+recovered EXACT missingperfcount module from completedDeepSeekactivityposition113
+(call_bcfcdcd58ab24414a1d8acb5), saved evidence/diagnostic/perfcount.rs SHA
+aab4d155537877d514e1f6532a97b710f87d2d9def711eaddadae1d7ac6227cb;
+commands nowcopyit+cachediff, report16bytefatRc vs24Vec saving8bytes, not8byteRc.
+Standalone rustc modulecheck/cleanbasegitapply+allreferencedcounterdefinitions
+pass; 51-entryupdatedmanifest verified fromfresharchive. No code/rebenchmark/
+fullsuite rerun. Rootsource/testsidenticalapproved7c90afae. Newreport/commands/
+RECOVERY.md under docs/trial/performance-macro-argument-copy-2026-11-15/.
+Currentnormalrelease baseline for NEXT task361ce818ee5ed85a0e49405ce912946ecc46ce5b11fc30d52cf07d0c2b45f0a2
+at ~/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818.
 
-Paired candidate/baseline primary+replicas:14493 0.960/0.966,02010 0.966/0.970,
-gx0.954/0.962,long0.960/0.989,hello0.983;startup1.002,csname1.006/1.010,
-ifxclean1.006. Slowercontrolpointestimates disclosed; no universalclaim. All
-samples kept inclifxclockstep/realdrift. Site2.375Mallocs117MB removed14493,
-853342allocs42MB02010; actualwallgain measured3–4%, notallocationpercent.
-Fullnativeonce581/0/66/24 incltrace+formatreload87.8s, actualPDFbyteequalbaseline/
-retained+oraclegate55/55long+font/CMap/fullauxunion/status. No full108/reference/
-formatbuild/checkpointbench. Evidence docs/trial/performance-macro-argument-copy-
-2026-11-15/. Frozenbaseline59453d72, candidate361ce818 under respectiveperf caches.
+## Active DeepSeek scanner token-buffer ownership experiment
 
-ONE independent Sol HIGH narrow complete-source review RUNNING:
-node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A495a501d-50a6-4e0b-9da4-e74c59ad8c02
-Codex/gpt-6.1-sol reasoningEfforthigh, exact7c90afae vs37e6e42b. Budget15–30min/
-cap45; source/tokenownership/identity/error/trace/snapshot proof +independent
-focusedcontrols and suppliedperformance arithmetic. Retainedhelpers/no redundant
-compile/fullsuite/corpus/reference/perfcampaign, disk1.78GiB. Newreport expected
-/var/tmp/review-macro-argument-7c90afae/REVIEW.md. Currenttesthelper ininactive
-/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644
-91043760B SHA382242f7bc630e41a07851e92c3aceb34cce79032751b2b35b4ee75c186f9b0f.
-No polls/waits/extraGPT; completionwakes. Next readverdict, manager smallfix if
-necessary; GO permits exact --no-ff integration withstagedcodeidentity/no repeated
-identical-source suite. RootreviewedV11 untilGO/merge; candidate581notrootcountyet.
-No activepaidengineer,Fablefailed/no calls. Corpuslimits/schema33 unchanged.
-ActualUTC05:34:58Z Sunday, hardstopMonday00:55inbrief, guardpreviousverified
-05:03:30Z enabled/boundmanager/futureMonday00:55. Preserve artifacts/lowdisk.
+node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A56dbc98c-d3b5-4aad-a006-6bd98e0ccbdf
+Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedworktree
+base749e8c5d. Budget55–85min/cap110, nochildren/reviews/Fable/othermodels.
+ONEsite: scan_toks currentlyduplicates localVec +scan_toks_head diagnosticshadow.
+Measure currentalloctraffic/nestedpaths then oneownerbuffer preservinginnermost
+runawaydiagnostics/nestedscan save+restore/ALLexit/error/hashbrace/edef/protected/
+the_toks behavior. No lazydiagnosticweakening/representation/schema/checkpoint/
+unsafe/dependency/get_next/hash/PNG/startup changes. Ifunsafecapacityor no
+replicablewallgain, revertproduction/reporthonest. PairBASELINE361ce818 vsnew
+onreal14493/02010+long/gx/macro/startup/hello,n7/2warmups/CPU3, replicaonlykeyrows,
+allraw/anomaliesretained. Separateuntimedcounter instrumentation COMPLETEmodule
+preserved; restoredfinalcode. Meaningfulrecursive/errororacles+fulltrace/format
+reload/onefinalnative581baseline, representativeexactPDF/font/CMap/allauxunion+
+55longpages. No full108/reference/formatbuild/checkpointbench.
+Lowdisk1.5GiB: reusedinactivecanonicaltest/perf-current-warmtargetsserially,
+netnew~300MiB cap/stopbefore<1GiB, preserveallfrozenhelpers/evidence, incremental0/
+jobs1/var/tmp. No pre-existingcleanup. Newdocs/trial/performance-scanner-token-
+buffer-2026-11-15/, ownfeaturepush/archiveverified/no managerorPLANedit. Demanding
+ownpre-review, no selfGO; onecoherentSolHIGHifworthkeeping. ActualUTC05:48:19Z
+Sundayallowed, guard75b3d8e5 verifiedenabled/boundmanager/futureMonday00:55before
+paidlaunch; hardstop2026-11-16T00:55Zinbrief. Completionwakes, no polls.
+Next consumemeasurement/correctness/sourceproof; reviewifwin or choosenextsite
+fromactualevidence. Fablefailedno calls, corpus106+accepted14505/08149/font6-only
+unchanged. No activeGPTreview.
 
 ## Retained artifacts and storage
 
@@ -182,7 +193,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-1.78GiB free last checked. Preserve retained targets/artifacts. New builds normally
+1.5GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -195,7 +206,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T05:03:30Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T05:48:19Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
