@@ -91,22 +91,20 @@ pub fn unescape_hex(input: &[u8]) -> Vec<u8> {
 // ---------------------------------------------------------------------
 
 const S: [u32; 64] = [
-    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
-    9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10,
-    15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9,
+    14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15,
+    21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
 ];
 
 const K: [u32; 64] = [
-    0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
-    0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
-    0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
-    0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
-    0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122,
-    0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa,
-    0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244,
-    0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
-    0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
-    0xeb86d391,
+    0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
+    0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
+    0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
+    0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
+    0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+    0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
+    0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+    0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
 ];
 
 pub fn md5(input: &[u8]) -> [u8; 16] {
@@ -219,7 +217,21 @@ pub fn file_mod_date(state: &PdfState, host: &Host, path: &PathBuf) -> String {
     let mtime = Host::file_metadata(path)
         .and_then(|(_, modified)| modified)
         .unwrap_or(state.start_epoch);
-    let use_utc = Host::force_source_date() && host.source_date_epoch().is_some();
+    let use_utc = host.use_utc_file_dates();
+    pdf_date(mtime, use_utc)
+}
+
+/// Session-aware `\pdffilemoddate`: the attempt view supplies metadata.
+pub(crate) fn file_mod_date_observed(
+    host: &mut Host,
+    path: &PathBuf,
+    fallback_epoch: i64,
+) -> String {
+    let mtime = host
+        .file_metadata_io(path)
+        .and_then(|(_, modified)| modified)
+        .unwrap_or(fallback_epoch);
+    let use_utc = host.use_utc_file_dates();
     pdf_date(mtime, use_utc)
 }
 
@@ -230,6 +242,16 @@ pub fn file_mod_date(state: &PdfState, host: &Host, path: &PathBuf) -> String {
 pub fn find_input(name: &str) -> Option<PathBuf> {
     let cleaned: String = name.chars().filter(|&c| c != '"').collect();
     Host::find_file(&cleaned, lrs_kpse::Format::Tex).map(|(p, _)| p)
+}
+
+fn clean_request(name: &str) -> String {
+    name.chars().filter(|&c| c != '"').collect()
+}
+
+pub(crate) fn find_input_io(host: &mut Host, name: &str) -> Option<PathBuf> {
+    let cleaned = clean_request(name);
+    host.find_file_io(&cleaned, lrs_kpse::Format::Tex)
+        .map(|(path, _)| path)
 }
 
 pub fn file_size(name: &str) -> Option<u64> {
@@ -248,6 +270,15 @@ pub(crate) fn file_size_observed(name: &str) -> (Option<PathBuf>, Option<u64>) {
     (path, size)
 }
 
+pub(crate) fn file_size_observed_io(host: &mut Host, name: &str) -> (Option<PathBuf>, Option<u64>) {
+    let path = find_input_io(host, name);
+    let size = path
+        .as_ref()
+        .and_then(|path| host.file_metadata_io(path))
+        .map(|(len, _)| len);
+    (path, size)
+}
+
 pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
     if length == 0 {
         return Some(Vec::new());
@@ -257,6 +288,23 @@ pub fn file_dump(name: &str, offset: usize, length: usize) -> Option<Vec<u8>> {
     let start = offset.min(data.len());
     let end = start.saturating_add(length).min(data.len());
     Some(escape_hex(&data[start..end]))
+}
+
+pub(crate) fn file_dump_io(
+    host: &mut Host,
+    name: &str,
+    offset: usize,
+    length: usize,
+) -> (Option<PathBuf>, Option<Vec<u8>>) {
+    if length == 0 {
+        return (None, Some(Vec::new()));
+    }
+    let path = find_input_io(host, name);
+    let dump = path.as_ref().and_then(|path| {
+        host.read_file_range_io(path, offset, length)
+            .map(|data| escape_hex(&data))
+    });
+    (path, dump)
 }
 
 /// Same as [`file_dump`] for a nonempty range, also returning the resolved
@@ -280,6 +328,15 @@ pub fn md5_file(name: &str) -> Option<Vec<u8>> {
     let path = find_input(name)?;
     let data = Host::read_file(&path)?;
     Some(md5_hex(&data))
+}
+
+pub(crate) fn md5_file_io(host: &mut Host, name: &str) -> (Option<PathBuf>, Option<Vec<u8>>) {
+    let path = find_input_io(host, name);
+    let digest = path.as_ref().and_then(|path| {
+        host.read_file_io(path, crate::session::ReadMode::Digest)
+            .map(|data| md5_hex(&data))
+    });
+    (path, digest)
 }
 
 /// Same as [`md5_file`], also returning the resolved path for checkpoint

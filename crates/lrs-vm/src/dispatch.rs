@@ -655,24 +655,37 @@ impl Vm {
     // §1280: initialize all primitives.  Each owner module registers what it
     // implements; nothing here is a stub.
     pub fn init_primitives(&mut self) {
-        let mut r = Registry::new(&mut self.state.eqtb, &mut self.handlers);
-        crate::input::register(&mut r);
-        crate::expand::register(&mut r);
-        crate::cond::register(&mut r);
-        crate::expr::register(&mut r);
-        crate::pdfext::register(&mut r);
-        crate::scan::register(&mut r);
-        crate::assign::register(&mut r);
-        crate::align::register(&mut r);
-        crate::io::register(&mut r);
-        crate::fonts::register(&mut r);
-        crate::hyph::register(&mut r);
-        crate::nodes::register(&mut r);
-        crate::page::register(&mut r);
-        crate::paragraph::register(&mut r);
-        crate::mathmode::register(&mut r);
-        crate::tracing::register(&mut r);
-        drop(r);
+        register_all(&mut self.state.eqtb, &mut self.handlers);
         self.par_loc = self.eqtb.id_lookup(b"par");
     }
+}
+
+/// Register every implemented primitive/handler against a scratch table.
+/// Format load uses this to rebuild handler fn pointers without constructing
+/// a second host or reading the live environment.
+pub(crate) fn fresh_handlers() -> crate::registry::Handlers {
+    let mut eqtb = crate::eqtb::Eqtb::new();
+    let mut handlers = crate::registry::Handlers::new();
+    register_all(&mut eqtb, &mut handlers);
+    handlers
+}
+
+fn register_all(eqtb: &mut crate::eqtb::Eqtb, handlers: &mut crate::registry::Handlers) {
+    let mut r = Registry::new(eqtb, handlers);
+    crate::input::register(&mut r);
+    crate::expand::register(&mut r);
+    crate::cond::register(&mut r);
+    crate::expr::register(&mut r);
+    crate::pdfext::register(&mut r);
+    crate::scan::register(&mut r);
+    crate::assign::register(&mut r);
+    crate::align::register(&mut r);
+    crate::io::register(&mut r);
+    crate::fonts::register(&mut r);
+    crate::hyph::register(&mut r);
+    crate::nodes::register(&mut r);
+    crate::page::register(&mut r);
+    crate::paragraph::register(&mut r);
+    crate::mathmode::register(&mut r);
+    crate::tracing::register(&mut r);
 }

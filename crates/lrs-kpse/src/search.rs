@@ -80,7 +80,7 @@ impl Kpse {
         format: Format,
         variants: &[String],
         casefold: bool,
-    ) -> Option<PathBuf> {
+    ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let elements = self.elements(format);
         for raw in elements.iter() {
             let Some(element) = parse_element(raw) else {
@@ -90,17 +90,16 @@ impl Kpse {
                 if let Some(found) =
                     self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
                 {
-                    return Some(found);
+                    return Some((found, crate::SearchOrigin::Database));
                 }
                 continue;
             }
             if element.db_only {
                 continue;
             }
-            if let Some(found) =
-                self.search_disk(&element.base, &element.tokens, variants, casefold)
-            {
-                return Some(found);
+            let base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
+            if let Some(found) = self.search_disk(&base, &element.tokens, variants, casefold) {
+                return Some((found, crate::SearchOrigin::Disk));
             }
         }
         None
@@ -109,7 +108,7 @@ impl Kpse {
     /// Bitmap glyph lookup: `name.dpipk` then `dpidpi/name.pk` in the PK
     /// search path.  kpsewhich applies this even when the requested name
     /// already contains the resolution.
-    pub(crate) fn find_glyph(&self, name: &str) -> Option<PathBuf> {
+    pub(crate) fn find_glyph(&self, name: &str) -> Option<(PathBuf, crate::SearchOrigin)> {
         let (font, dpi) = split_glyph(name);
         for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
             if let Some(found) = self.search(name, Format::Pk, &[candidate], false) {
@@ -179,15 +178,14 @@ impl Kpse {
 
     fn search_disk(
         &self,
-        base: &str,
+        base: &Path,
         tokens: &[Token],
         variants: &[String],
         casefold: bool,
     ) -> Option<PathBuf> {
         if tokens.is_empty() {
-            let dir = Path::new(base);
             for variant in variants {
-                let path = dir.join(variant);
+                let path = base.join(variant);
                 if path.is_file() {
                     return Some(path);
                 }
@@ -202,7 +200,10 @@ impl Kpse {
 
         let dirs = self.disk_dirs(base);
         for dir in dirs.iter() {
-            if !glob_match(relative_subdir(base, &dir.to_string_lossy()), tokens) {
+            if !glob_match(
+                relative_subdir(&base.to_string_lossy(), &dir.to_string_lossy()),
+                tokens,
+            ) {
                 continue;
             }
             for variant in variants {
@@ -220,15 +221,15 @@ impl Kpse {
         None
     }
 
-    fn disk_dirs(&self, base: &str) -> Arc<Vec<PathBuf>> {
-        if let Some(found) = self.disk_scan_cache.lock().unwrap().get(base) {
+    fn disk_dirs(&self, root: &Path) -> Arc<Vec<PathBuf>> {
+        let key = root.to_string_lossy().into_owned();
+        if let Some(found) = self.disk_scan_cache.lock().unwrap().get(&key) {
             return found.clone();
         }
         let mut out = Vec::new();
-        let root = PathBuf::from(base);
         if root.is_dir() {
             let mut queue = std::collections::VecDeque::new();
-            queue.push_back(root);
+            queue.push_back(root.to_path_buf());
             while let Some(dir) = queue.pop_front() {
                 out.push(dir.clone());
                 for entry in self.read_dir(&dir).iter() {
@@ -242,7 +243,7 @@ impl Kpse {
         self.disk_scan_cache
             .lock()
             .unwrap()
-            .insert(base.to_string(), out.clone());
+            .insert(key, out.clone());
         out
     }
 

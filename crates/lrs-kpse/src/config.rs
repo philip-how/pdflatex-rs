@@ -126,7 +126,15 @@ pub(crate) struct Config {
 }
 
 impl Config {
-    pub fn load(progname: &str, engine: &str, selfdir: &Path, env: EnvMap) -> Config {
+    /// Relative `TEXMFCNF` elements are resolved under `cwd` instead of the
+    /// process working directory.
+    pub fn load_in(
+        progname: &str,
+        engine: &str,
+        selfdir: &Path,
+        env: EnvMap,
+        cwd: Option<&Path>,
+    ) -> Config {
         let progname = progname.rsplit('/').next().unwrap_or(progname).to_string();
         let mut cfg = Config {
             progname,
@@ -146,7 +154,7 @@ impl Config {
             if element.is_empty() {
                 continue;
             }
-            let dir = Path::new(&element);
+            let dir = crate::self_absolute(cwd, Path::new(&element));
             let file = dir.join("texmf.cnf");
             if file.is_file() {
                 if let Ok(data) = std::fs::read(&file) {

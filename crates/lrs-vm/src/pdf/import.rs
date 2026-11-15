@@ -499,7 +499,22 @@ pub struct SourceFileStat {
     size: u64,
 }
 
-fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
+impl SourceFileStat {
+    /// Synthetic stat for a session-created overlay target.  A stable
+    /// attempt-local inode plus the current logical length/mtime makes a
+    /// released-document reuse decision observe later writes instead of
+    /// pretending the durable file already changed.
+    pub(crate) fn from_overlay(size: u64, mtime: i64, ino: u64) -> SourceFileStat {
+        SourceFileStat {
+            dev: 0,
+            ino,
+            mtime,
+            size,
+        }
+    }
+}
+
+pub(crate) fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
     use std::os::unix::fs::MetadataExt;
     let meta = std::fs::metadata(path).ok()?;
     Some(SourceFileStat {
@@ -576,6 +591,18 @@ impl SourceCache {
         path: Option<PathBuf>,
         bytes: &[u8],
     ) -> Result<&mut SourceEntry, ImportError> {
+        self.find_add_with_stat(name, path, bytes, None)
+    }
+
+    /// Session-aware `find_add`: `stat` is the current attempt view's stat of
+    /// the source PDF, or `None` for a path with no identity.
+    pub(crate) fn find_add_with_stat(
+        &mut self,
+        name: Vec<u8>,
+        path: Option<PathBuf>,
+        bytes: &[u8],
+        stat: Option<SourceFileStat>,
+    ) -> Result<&mut SourceEntry, ImportError> {
         let released_here = self.released.as_deref() == Some(name.as_slice());
         if released_here {
             // The source clears `releasedDocument` before stat'ing the file.
@@ -584,7 +611,8 @@ impl SourceCache {
                 .entries
                 .get(&name)
                 .and_then(|entry| {
-                    let current = entry.path.as_deref().and_then(source_file_stat)?;
+                    let current =
+                        stat.or_else(|| entry.path.as_deref().and_then(source_file_stat))?;
                     Some(entry.released_stat == Some(current))
                 })
                 .unwrap_or(false);
@@ -661,7 +689,19 @@ impl SourceCache {
     /// whole run; otherwise a non-negative occurrence count keeps the map for
     /// later inclusions, while the first write past zero frees it and keeps
     /// the parsed document as the reusable released record.
-    pub fn finish_write(&mut self, name: Vec<u8>, mut entry: SourceEntry, ini: bool) {
+    pub fn finish_write(&mut self, name: Vec<u8>, entry: SourceEntry, ini: bool) {
+        let stat = entry.path.as_deref().and_then(source_file_stat);
+        self.finish_write_with_stat(name, entry, ini, stat)
+    }
+
+    /// Session-aware `finish_write`: the attempt view supplies `stat`.
+    pub(crate) fn finish_write_with_stat(
+        &mut self,
+        name: Vec<u8>,
+        mut entry: SourceEntry,
+        ini: bool,
+        stat: Option<SourceFileStat>,
+    ) {
         if ini {
             entry.mark_open();
             self.entries.insert(name, entry);
@@ -673,7 +713,6 @@ impl SourceCache {
             if let Some(previous) = self.released.take() {
                 self.entries.remove(&previous);
             }
-            let stat = entry.path.as_deref().and_then(source_file_stat);
             if let Some(stat) = stat {
                 entry.source.reset_copied_objects();
                 entry.released = true;
@@ -1280,6 +1319,7 @@ fn replacement_info(
     source: &SourceDocument,
     font_id: ObjectId,
     faces: &mut crate::pdf::font::FontCache,
+    host: &mut crate::host::Host,
 ) -> Result<Option<ReplacementInfo>, ImportError> {
     let font_dict = match source.doc.get_object(font_id) {
         Ok(Object::Dictionary(dict)) => dict,
@@ -1338,7 +1378,7 @@ fn replacement_info(
     }
     let base_font = String::from_utf8_lossy(base_font).into_owned();
     let Some(face) = faces
-        .replacement_face(&base_font)
+        .replacement_face_io(host, &base_font)
         .map_err(|error| ImportError::Type(error.0))?
     else {
         return Ok(None);
@@ -1456,6 +1496,7 @@ pub fn write_page_resources(
     objects: &mut ObjectStore,
     resources: &Dictionary,
     faces: &mut crate::pdf::font::FontCache,
+    host: &mut crate::host::Host,
     copy_fonts: bool,
     warnings: &mut Vec<Vec<u8>>,
 ) -> Result<Vec<u8>, ImportError> {
@@ -1483,7 +1524,7 @@ pub fn write_page_resources(
                             let replacement = if copy_fonts {
                                 None
                             } else {
-                                replacement_info(source, *font_id, faces)?
+                                replacement_info(source, *font_id, faces, host)?
                             };
                             match replacement {
                                 Some(info) => {

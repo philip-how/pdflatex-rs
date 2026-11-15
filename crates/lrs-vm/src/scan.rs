@@ -6,7 +6,7 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::token::BACKED_UP;
 use crate::token::*;
-use crate::{Vm, ABSORBING, DEFINING};
+use crate::{ABSORBING, DEFINING, Vm};
 
 pub const INFINITY: i32 = 0x7FFF_FFFF;
 
@@ -839,7 +839,7 @@ impl Vm {
                 self.cur_val = ScannedValue::Int(self.pdf_last_y_pos)
             }
             crate::pdfext::ELAPSED_TIME_CODE => {
-                self.cur_val = ScannedValue::Int(self.pdf.elapsed(crate::host::Host::now_parts()))
+                self.cur_val = ScannedValue::Int(self.pdf.elapsed(self.host.elapsed_now()))
             }
             crate::pdfext::PDF_SHELL_ESCAPE_CODE => {
                 // pdftex.web `pdf_shell_escape_code` reads the process flags
@@ -1161,10 +1161,7 @@ impl Vm {
                             "which I'm going to interpret as `\\def\\a{}'.",
                         ]);
                         self.error();
-                        return std::mem::replace(
-                            &mut self.scan_toks_head,
-                            saved_scan_toks_head,
-                        );
+                        return std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head);
                     }
                     break;
                 }
@@ -1732,8 +1729,8 @@ pub fn register(_r: &mut crate::registry::Registry) {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cmd::BATCH_MODE;
     use crate::Vm;
+    use crate::cmd::BATCH_MODE;
 
     fn vm_with_input(tokens: Vec<Token>) -> Vm {
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
