@@ -1,0 +1,31 @@
+{
+  "pass": true,
+  "cases": {
+    "arxiv-2611.14493": {
+      "threshold_growth_events": 600000,
+      "base_growths": 747065,
+      "candidate_growths": 105024,
+      "growth_events_saved": 642041,
+      "base_capacity_added_bytes": 54381512,
+      "candidate_capacity_added_bytes": 4275704,
+      "capacity_added_bytes_saved": 50105808,
+      "digest": "5e9214dae3461b9b",
+      "out_tokens": 9367125,
+      "identity_mismatches": [],
+      "pass": true
+    },
+    "arxiv-2401.02010": {
+      "threshold_growth_events": 125000,
+      "base_growths": 163870,
+      "candidate_growths": 29418,
+      "growth_events_saved": 134452,
+      "base_capacity_added_bytes": 11162216,
+      "candidate_capacity_added_bytes": 1330616,
+      "capacity_added_bytes_saved": 9831600,
+      "digest": "dbb495965684f303",
+      "out_tokens": 1953061,
+      "identity_mismatches": [],
+      "pass": true
+    }
+  }
+}
