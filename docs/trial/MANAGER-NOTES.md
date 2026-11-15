@@ -54,10 +54,12 @@ manager notes preserved. Clean merge, no redundant identical-source suite.
 Private unchanged-source article+hyperref first/genuine second-pass, two owned
 outputs, pre-first-shipout PDF/outlines/destinations. No editor/API/edit/HMODE/
 microtype/images/imports/post-shipout/performance claim. Older profiles remain.
-Reviewed macro-argument optimization merged749e8c5d7a3a72357824d3431e627941134a8e43,
-exactengine/tests7c90afae/source2a9aa33e. Actualfullnative581/0/66/24 incltrace+
-formatreload, schema33unchanged. Stagedsourceidentity checked, no redundantsuite.
-V11 library247/0/41/focusedcontrols remain historicalpriorproof, notlatestfull.
+Reviewed scanner optimization merged444fe5d36844e1629a68ef52df7a381c2fd76c29,
+exact engine/tests7f71450f/source72b3d12b. Predecessormacroarg749e8c5d/source2a9aa33e
+alreadyreviewed. Actualfullnative581/0/66/24 incltrace+formatreload, schema33same.
+Stagedsource/testidentity exactcandidate; no redundantsuite. V11 privateprofile
+scopeunchanged. Currentnormalrelease52ba33e17f8c927c82cdb42622799feb1faf01d423ce914f8dc350376a415dcf
+at ~/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -150,40 +152,48 @@ RECOVERY.md under docs/trial/performance-macro-argument-copy-2026-11-15/.
 Currentnormalrelease baseline for NEXT task361ce818ee5ed85a0e49405ce912946ecc46ce5b11fc30d52cf07d0c2b45f0a2
 at ~/.cache/latex-rs-perf-macro-argument-2026-11-15/bin/lrs-vm-candidate-361ce818.
 
-## Scanner single-buffer candidate complete; Sol HIGH review RUNNING
+## Scanner optimization reviewed and merged
 
-DeepSeek56dbc98c COMPLETE origin/t3/scanner-token-buffer at7f71450f2e251d4556b515a848eb9cec9e84153f;
-source72b3d12b, docs c25a3cba+7f71450f. Onlyscan_toks productionhunk replaces
-localVec+shadow withowning scan_toks_head, same nestedmem::take save/restore,
-finishedbuffer mem::replace on correct exits. New nestedscan/runawayoracletrace.
-Manager readdiff/SOURCE-CONTRACT/SELF-REVIEW/REPORT06:20Z, verified remote,
-source tail empty,30manifestentries andactual24suite581/0/66. Allsixexits audited;
-no representation/schema/TokenList/checkpoint/unsafe/dependency change. Unmerged.
-Paired14493 0.960/0.964replica,02010 0.973/0.971,gx0.970/0.971,long1.000;
-hello0.995,controls~0.3–1.1%slowerdisclosed. No universalclaim. Countershadow
-7698416pushes747065growth/54MB removed14493,1560506/163870/11MB02010. ExactPDF/
-fonts/CMap/allauxunion/status+all55longpages, actualfull581/0/66/24 supplied.
-Evidence docs/trial/performance-scanner-token-buffer-2026-11-15/. Ordinaryrelease
-~/.cache/latex-rs-perf-scanner-buffer-2026-11-15/bin/lrs-vm-candidate SHA
-52ba33e17f8c927c82cdb42622799feb1faf01d423ce914f8dc350376a415dcf.
+Sol HIGHfb5bb9a4 GOexact7f71450f; report /var/tmp/review-scanner-7f71450f/
+REVIEW.md read06:29Z. Independent28baselineprobes/21oracle+7unchangedbaseline
+issues/tencontrols pass; all30manifest/rawtimingarithmetic verified. No compile/
+broad/perfrerun. Real14493paired0.960/0.964replica,02010 0.973/0.971,gx~0.970,
+longneutral; controls~0.3–1.1%slowerdisclosed. Tradeoff explicitlyaccepted; strict
+predeclared 'controlsnotdegradedbeyondnoise' NOTmetliterally; no universalclaim.
+Merged444fe5d3 exactsource72b3d12b. Manager evidence-only fixes: counterbytes
+areCAPACITYADDED, notsummedallocatorrequests; growtheventsincludeinitialallocation;
+removedinvalid7.7%/3.9%requestedbyteshares. total_tokensdefinition counts the
+extensiononce, notactualallwrites. Counterrepro bothpatchesbase749e8c5d,
+separatemodulesexplicitcopy/fullpaths/sourcecleanuptrap. Cleanbasepatchchecks/
+shsyntaxpassed, updated30manifestfresharchiveverified. Exactoraclelogs with
+trailingwhitespacepreserved. No newcode/perfcampaign/fullsuite. Current581/0/66.
 
-ONE independent Sol HIGH review RUNNING exact7f71450f vs749e8c5d:
-node:delegated-task:command%3Amcp%3A4d4ca131-47f3-4685-8cf1-d55336d9983c%3Adelegate-task%3Afb5bb9a4-c2f8-47fd-b298-2604c968d078
-Codex/gpt-6.1-sol reasoningEfforthigh, ownpreparedcheckout, budget15–30min/cap45,
-no redundantcompile/fullsuite/corpus/reference/perf, retainedhashverifiedhelpers.
-Scope completeownership/allreturns/nesting/error/runaway/protected/the/hashbrace/
-checkpoint semantics+freshfocusedprobes/snapshot and rawarithmetic/evidence.
-Report expected /var/tmp/review-scanner-7f71450f/REVIEW.md. Newtesthelper current
-/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644
-91046576B SHA256663797be8c622514e3dc8639d0f6d744cec8844b4efd38bd1702bf416b7b4.
-No polls/extraGPT, completionwakes. Nextreadverdict: smallfindingsmanagerfix,
-GO exactnoffmerge+stagedcodeidentity/no redundantsuite. Rootreviewedmacroarg
-749e8c5d/schema33/581untilGOmerge. Corpus106+accepted14505/08149/font6-onlysame.
-Fablefailedno calls. No activepaidengineer. ActualUTC06:20:32Z Sundayallowed,
-hardstopMonday2026-11-16T00:55Zinbrief; guardlastverified05:48:19Zenabled/bound/
-futureMonday00:55. Disk1.5GiB: engineerreleasedinactiveperf-current-warmcompiler
-cache afterwritercheck, allfrozenbinaries/formats/evidencepreserved; no further
-cleanup required now. Preserve artifacts, jobs1/incremental0/var/tmp.
+## Active DeepSeek csname byte-assembly allocation experiment
+
+node:delegated-task:command%3Amcp%3A4d4ca131-47f3-4685-8cf1-d55336d9983c%3Adelegate-task%3A71221aa7-6343-43f8-aa25-c511827e3556
+Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedworktree
+base444fe5d3. Budget45–75min/cap100,nochildren/reviews/Fable/othermodels. ONE
+routineexpand.rs::do_cs_name: TokenVec thenbyteVecname now; investigatecollecting
+samebyte().unwrap_or(0) directlyintoone localVec<u8>, empty/singleNULL/SINGLE
+paths same/nesting/errors/is_in_csname/eq_define/back_input exact. No newVMscratch/
+inlinebuffer/calibration/dependency/hashcache/get_next/scan_keyword/otherchange.
+Needexactsitebeforeafterallocevidence notallglobal4.4M attribution. Baseline52ba33e
+vsnewpairedCPU3/freshprocess/warmcache/convergedaux/2warmups/n7eightrows, replica
+csname+realkeyrows, definekeepcriteria beforetiming/noloosening. Ifnowin/unresolved
+realregression revertproduction/reporthonest. Neworaclehighbyte/active/empty/
+single/long/nested/newexisting/missingend/protected traces; fulltrace/formatreload/
+ONEfullnativefinalcode, representativeexactPDF+oraclegateall55long/font/CMap/allaux
+union/status. No full108/reference/formatbuild/checkpointbench. Instrumentation
+completefiles/repro/unitscorrect; onecoherentfinalSolHIGHifkept, noselfGO.
+Storage1.3GiB: inactivecanonicaltargetonlyreuse/jobs1/incremental0/var/tmp, newnet
+~150–200MiBcap/stopbefore<1GiBwithWIP/concreteblocker. Preservefrozenbinaries/
+formats/evidence/no pre-existingcleanup. New docs/trial/performance-csname-
+assembly-2026-11-15/, ownsource/test+evidencecommits/archiveverified/remotesame.
+Manager/PLANunchanged. ActualUTC06:30:39Z Sundayallowed; guard75b3d8e5 verified
+enabled/boundmanager/futureMonday00:55beforelaunch; hardstop2026-11-16T00:55Z.
+Completionwakes,nopolls. Next consumewin/correctness/blocker+source and onefinal
+SolHIGHreview ifjustified. Fablefailednocalls, corpus106+accepted14505/08149/
+font6-onlyunchanged. No activeGPTreview.
 
 ## Retained artifacts and storage
 
@@ -201,7 +211,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-1.5GiB free last checked. Preserve retained targets/artifacts. New builds normally
+1.3GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -214,7 +224,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T05:48:19Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T06:30:39Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
