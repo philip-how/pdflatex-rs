@@ -191,34 +191,60 @@ type1-rd-separator-target}. NOsource/history/evidence/binary/format deletion.
 /var/tmp/latex-rs-cache-maintenance-2026-11-15.json. CurrentcanonicaltargetNOT
 cleaned. Free912MiB->3.1GiB; no furthermaintenance needednow.
 
-## Active DeepSeek refreshed current-vs-pdfTeX measurement + profile
+## Refreshed matched performance complete and merged
 
-node:delegated-task:command%3Amcp%3A183ee985-b797-4710-b53e-da7592ed8b0a%3Adelegate-task%3Ad0b34241-2dfb-49e9-8a1d-b2cc1b65c72a
+DeepSeekd0b34241 COMPLETE docs-onlya2b303c3bfa9e84e60ccfdf8ba8e20fb8de96fc7,
+origin/t3/reviewed-current-performance-2026-11-15, sourceexact55508c37. Manager
+checkedremote/source+manager/PLANtail empty/122manifesthashes/REPORT+NEXTPLAN.
+Merged68d690d71e9c661e2149c60ff9bf5328839aea9e docs-only, no engine/testschange.
+CurrentmatchedCPU3/freshprocess/warmcache/convergedaux/n7 ratiosvsoracle:
+startup1.168/csname1.371/ifx1.445/hello1.154/long55p1.350/gx1.279/
+real14493(10p)1.094/02010(27p)1.301. 32warmups+112timedrecords retainedvalid,
+ALLPASSactualstrictPDF/all55long/fonts/CMap/11aux/status/retainedhashes/twopassgx.
+Do not multiplyper-changegains orspliceoldoraclemedians. ifxnotimprovedvsprior.
+Inlinecomparisonchart shown viahtml_preview+html_render07:53Z; no browser/server.
+
+StartupPHASEproof: firstHost17.35ms(kpse17.31),format24.82(decode15.76,
+restore3.70/scrub1.50/read3.49),scratchVm0.278ms. Old10–20msscratch estimate
+REJECTED, consistentpriorV7. Currentget_nextphysicalleaf17–29%macroheavy,
+93.5–99.998%tokenlistiterations/plainCharCs87–95%. Tokenlistconstructionstill
+large butinclusiveinlinepercentnotwallsavings. Longnode/layout separateblock.
+Evidence docs/trial/performance-reviewed-current-2026-11-15/REPORT.md,
+NEXT-EXPERIMENT.md,122manifest. No fullsuite/corpus/formatbuild/perfexitclaim.
+
+## Active DeepSeek common token-list get_next fast path
+
+node:delegated-task:command%3Amcp%3A183ee985-b797-4710-b53e-da7592ed8b0a%3Adelegate-task%3A7202c5b5-78a5-46f0-bea1-08010d77e22c
 Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedcheckout
-base55508c37, budget45–70min/cap95. ResearchONLY/nochildren/reviews/Fable/source
-optimization. Currentfrozen31ba09 vs pinnedpdfTeX eightfixturesmatchedsame-session
-CPU3/warmcache/freshprocess/convergedaux/frozenenv/no-shell-escape/2warmups/n7,
-alternatingallarraysinclduplicates/tails/WARMUPrecords retained, failclosedinvalid
-samples. No ratiosmultiplied/oldoraclemediansspliced. Optionaloriginal8a47496b
-matchedlong+oneactualcaseifexists/hashmatches, notthirdfullcampaign. Representative
-strictgatesall55long+real10/27/fonts/CMap/allauxunion/status/actualPDFhashes tied.
-No fullsuite/108/reference/formatbuild/checkpointlatency claim. Frozenordinary
-currentbin avoidsnormalbuild. Then serialCURRENTsymbolizedphysical+inlineprofile
-(notold7517profile) and boundedstartupPHASEproof:firstHost/Vm/loadread/bincode/
-restore/scrub/SECONDscratchVm. Earlier20msestimatedscratchcontradicted measured
-0.253ms; confirmcachedkpse beforestartupdirection. Rank2–3remaininghotpaths with
-realceilings/risks andchooseONEconcreteexperiment; noimplementationyet.
-Temporarydiagnosticpatch+completecountermodulesrepro retained/sourcefullyrestored,
-normalbinfrozen/no competingtiming. Canonicalinactive targetreuse only,jobs1/
-incremental0/var/tmp; netnew≤500MiB/stopbefore<1.5GiB. Preserveallrawartifacts.
-New docs/trial/performance-reviewed-current-2026-11-15/{REPORT,NEXT-EXPERIMENT,
-raw/profile/repro/verification/manifest}; ownbranchpush/remotesame/cleansourcetail/
-fresharchiveproof. Manager/PLANunchanged. No productionreviewneededforresearch.
-ActualUTC07:20:15Z Sundayallowed, guard75b3d8e5verifiedenabled/boundmanager/
-futureMonday00:55beforelaunch, hardstop2026-11-16T00:55Zinbrief. Completionwakes,
-nopolls. Nextconsumeactualcurrentcomparison/phaseproof+chosenexperiment and
-continueDeepSeekengineering; noGPT re-research/Fable. NoactiveGPTreview. Corpus
-106+accepted14505/08149/font6-onlysame; currentfull581suppliednotrerun.
+base68d690d7. Budget75–110min/cap135, ONEcoherentcentralinputexperiment. Noother
+optimization/representation/schema/unsafe/dependencies. GuardcommonplainChar/Cs
+(cmd<OUTER_CALL, backed_upNone,inrange) onceinputborrow/sliceread/locadvance;
+ALLothercases existinggeneralfallback, noobservableworkonrejectedeligibility,
+sharedprologue+alignmenttail exact, payloadreset/brace/noexpand/outer/params/
+inputend/error/restart/diagnostics semantics intact. No productionruntimehooks.
+Beforecoding sideeffectproof+accept/fallbackmatrix. PredeclareKEEP: ≥2%BOTHreal
+papers OR≥3%BOTHmacrocontrols, targetfamilyreplicates, NOrow>1.5%slower, ALL
+correctness. No posthocloosening; iffails revertproduction/negativeevidence.
+Baselinefrozen31ba09 vsnew,n7CPU3/warmcache/freshprocess/auxsame/2warmups/all8rows,
+allwarmups+raw/errorfailclosed/outliers/duplicatesretained; branchcountbinarynot
+usedtiming, completepatchmodule/repro/sourcefullyrestored. Extensivefreshoracles
+nested/active/highbyte/params/backup/noexpand/outer/align-vtemplate/EOF/error+
+traceformatreload/onefinalnative581baseline/meaningfulsnapshot+checkpointcontrols/
+actualPDFbyteequal+oracleall55long/10+27real/fonts/CMap/fullaux/status.
+No full108/reference/formatbuild/checkpointbench. Ownselfreview plus ONEbounded
+independentDeepSeekpre-review child EXPLICITLYallowed only afterstabletests+
+measuredwin, sameauthorizedprovider/model/max isolated,nochildren/no codefix.
+Fixitbeforehandoff; ONEfinalSolHIGHbyroot remainsgate. NoFable/othermodel/PR/
+main-trial-siblingpush. Newdocs/trial/performance-token-list-input-2026-11-15/.
+
+Storage2.6GiB: inactivecanonicaltargetreuseonly/incremental0/jobs1/var/tmp,
+newnet≤600MiB/stopbefore<1.5GiB, preservefrozenhelpers/formats/evidence/nooldcleanup.
+No concurrentsamplebuilds. Ownsource/test+evidencecommits/archiveverified/remotesame,
+manager/PLANuntouched. ActualUTC07:53:18ZSundayallowed, guard75b3d8e5 verified
+enabled/boundmanager/futureMonday00:55BEFOREpaidlaunch; hardstop2026-11-16T00:55Z
+inbrief/children. Completionwakes,nopolls. Nextconsumeactualwin/no-win+source+
+pre-review andsinglecoherentSolHIGHifkept. NoactiveGPTreview. Fablefailednocalls;
+currentroot581/schema33/corpus106+accepted14505/08149/font6-onlyunchanged.
 
 ## Retained artifacts and storage
 
@@ -236,7 +262,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-3.1GiB free last checked. Preserve retained targets/artifacts. New builds normally
+2.6GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -249,7 +275,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T07:20:15Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T07:53:18Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
