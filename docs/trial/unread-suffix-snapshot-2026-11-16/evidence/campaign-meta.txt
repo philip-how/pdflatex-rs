@@ -1,0 +1,3 @@
+pid=3189854 utc=2026-11-15T22:15:23Z scope=exactness+negatives profile=release rust=0.1.0
+pid=3189866 utc=2026-11-15T22:15:33Z scope=timing n=5 after two warmups profile=release rust=0.1.0
+pid=3189875 utc=2026-11-15T22:15:55Z scope=memory/typed owners profile=release rust=0.1.0

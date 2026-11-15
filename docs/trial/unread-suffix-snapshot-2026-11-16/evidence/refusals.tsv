@@ -1,0 +1,11 @@
+case	boundary	negative	refused	reason	outputs_untouched
+hyperref-image-import	after-first-shipout	prefix-edit	true	edited source changes the raw prefix through byte 611 (consumed/current-buffer region)	true
+hyperref-image-import	after-first-shipout	current-buffer-line-edit	true	edited source changes the raw prefix through byte 611 (consumed/current-buffer region)	true
+hyperref-image-import	after-first-shipout	image-mutated	true	declared observation gray8.png bytes changed	true
+hyperref-image-import	after-first-shipout	import-mutated	true	declared observation imported.pdf bytes changed	true
+hyperref-image-import	after-first-shipout	package-mutated	true	declared observation lrsproof.sty bytes changed	true
+hyperref-image-import	after-first-shipout	image-removed	true	declared observation gray8.png unreadable: No such file or directory (os error 2)	true
+hyperref-image-import	after-first-shipout	import-removed	true	declared observation imported.pdf unreadable: No such file or directory (os error 2)	true
+hyperref-image-import	after-first-shipout	main-whole-raw-utility	true	main source has 1 whole-file raw utility observation(s); suffix edit would invalidate them	true
+hyperref-image-import	after-first-shipout	malformed-cursor	true	main FileData cursor 30 exceeds 29 lines	true
+hyperref-image-import	after-first-shipout	malformed-buffer-cursor	true	input level 1 has loc 20 beyond limit 18	true

@@ -1,0 +1,125 @@
+evidence directory: /home/philip/.t3/worktrees/latex-rs/t3-567e9231-f96b22aea62dfe1d/docs/trial/unread-suffix-snapshot-2026-11-16/evidence
+PASS baseline: gray8.png 71 B 7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a
+PASS baseline: imported.pdf 14616 B 0f5cd1db658c93af8cf7a3ab839dbe8dc77da7de85f347fccbf0dd4168d352a1
+PASS baseline: lrsproof.sty 357 B f3246b2799681ff1084a66d8fae82a83af3adbb2259a51a8ba6b1ed9d27b3525
+PASS baseline: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS baseline: main.log 11076 B 6d75ef54249127a9245f87a953966d9c674cd61c3360d5f5a745e9ba59dddea3
+PASS baseline: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS baseline: main.pdf 42881 B eccda9520aa361ba01728544625ec1f8b5e96e548d2e2bae2761efb9035336c7
+PASS baseline: main.tex 1128 B 636808d1d7c59e39793312af349f4deae136f8692ee73daa60f9fdf5daf6bdbf
+PASS baseline: rgb.jpg 660 B 93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2
+PASS baseline: gray8.png 71 B 7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a
+PASS baseline: imported.pdf 14616 B 0f5cd1db658c93af8cf7a3ab839dbe8dc77da7de85f347fccbf0dd4168d352a1
+PASS baseline: lrsproof.sty 357 B f3246b2799681ff1084a66d8fae82a83af3adbb2259a51a8ba6b1ed9d27b3525
+PASS baseline: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS baseline: main.log 11076 B 6d75ef54249127a9245f87a953966d9c674cd61c3360d5f5a745e9ba59dddea3
+PASS baseline: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS baseline: main.pdf 42881 B eccda9520aa361ba01728544625ec1f8b5e96e548d2e2bae2761efb9035336c7
+PASS baseline: main.tex 1128 B 636808d1d7c59e39793312af349f4deae136f8692ee73daa60f9fdf5daf6bdbf
+PASS baseline: rgb.jpg 660 B 93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2
+PASS baseline: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS baseline: main.tex 101568 B 8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+PASS baseline: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS baseline: main.tex 101568 B 8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+PASS observation: gray8.png 71 B 7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a
+PASS observation: imported.pdf 14616 B 0f5cd1db658c93af8cf7a3ab839dbe8dc77da7de85f347fccbf0dd4168d352a1
+PASS observation: lrsproof.sty 357 B f3246b2799681ff1084a66d8fae82a83af3adbb2259a51a8ba6b1ed9d27b3525
+PASS observation: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS observation: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS observation: rgb.jpg 660 B 93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2
+PASS observation: gray8.png 71 B 7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a
+PASS observation: imported.pdf 14616 B 0f5cd1db658c93af8cf7a3ab839dbe8dc77da7de85f347fccbf0dd4168d352a1
+PASS observation: lrsproof.sty 357 B f3246b2799681ff1084a66d8fae82a83af3adbb2259a51a8ba6b1ed9d27b3525
+PASS observation: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS observation: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS observation: rgb.jpg 660 B 93fd44127d18c0b61c0507d4772a662cad049d16ccb1cda8b2326cb315e04ba2
+PASS observation: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS observation: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS artifact: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS artifact: main.log 10593 B 14ce4207ba6d9dd1ce56adac0854b8679d3312146cc550e1d3a2a8467c07b15a
+PASS artifact: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS artifact: main.pdf 33494 B f5e4d89ffb113649e698ce1961586f8e6edc95a142ded3c9798b8c0286a2030e
+PASS artifact: main.aux 785 B b9e2991d209598d577ff3d6682b0ecbd90a4045e505f64265347fa787d364e59
+PASS artifact: main.log 11052 B a610c43680fa11680a4217512d77da56c80e9f49d870d213c733cce6f5db930f
+PASS artifact: main.out 413 B b9811db5dbf4216d5a5da10ed5a33aeba0b171f5716995e6b765ef8b8fd12119
+PASS artifact: main.pdf 43645 B e2de4437937ca2967289239b7b7833fd86727fd0a20a8a036291d90b19bbe39b
+PASS artifact: main.aux 785 B b9e2991d209598d577ff3d6682b0ecbd90a4045e505f64265347fa787d364e59
+PASS artifact: main.log 11052 B a610c43680fa11680a4217512d77da56c80e9f49d870d213c733cce6f5db930f
+PASS artifact: main.out 413 B b9811db5dbf4216d5a5da10ed5a33aeba0b171f5716995e6b765ef8b8fd12119
+PASS artifact: main.pdf 43645 B e2de4437937ca2967289239b7b7833fd86727fd0a20a8a036291d90b19bbe39b
+PASS artifact: main.aux 779 B 14be9b6a2d728d243a47428edbc749738e0baca2c25e7cf3b3c6fb9bd4e18b9e
+PASS artifact: main.log 11052 B ca6b352ebcddab0358d8f8dc1abcc0fe10b4620549d80c465a90c8e329d9f1d9
+PASS artifact: main.out 403 B 6b06396bde0f4dd0267f8b1337dc2e4ef212e4b8b69742c49d6114bdaeacfa45
+PASS artifact: main.pdf 44162 B 82010b222b27e166d63cced3b9a686f8069e8c0862a673074be7841927113a96
+PASS artifact: main.aux 696 B fb2ab98f5824a6b14947f57f389a0ec6c2a9b4e50b3755e7e4748da44b85b5cc
+PASS artifact: main.log 10593 B 14ce4207ba6d9dd1ce56adac0854b8679d3312146cc550e1d3a2a8467c07b15a
+PASS artifact: main.out 372 B 3b8d7b401f37fe06545ea77111fa7c6c6d1b778a17adca44facd89f7bcae9747
+PASS artifact: main.pdf 33494 B f5e4d89ffb113649e698ce1961586f8e6edc95a142ded3c9798b8c0286a2030e
+PASS artifact: main.aux 785 B b9e2991d209598d577ff3d6682b0ecbd90a4045e505f64265347fa787d364e59
+PASS artifact: main.log 11052 B a610c43680fa11680a4217512d77da56c80e9f49d870d213c733cce6f5db930f
+PASS artifact: main.out 413 B b9811db5dbf4216d5a5da10ed5a33aeba0b171f5716995e6b765ef8b8fd12119
+PASS artifact: main.pdf 43645 B e2de4437937ca2967289239b7b7833fd86727fd0a20a8a036291d90b19bbe39b
+PASS artifact: main.aux 785 B b9e2991d209598d577ff3d6682b0ecbd90a4045e505f64265347fa787d364e59
+PASS artifact: main.log 11052 B a610c43680fa11680a4217512d77da56c80e9f49d870d213c733cce6f5db930f
+PASS artifact: main.out 413 B b9811db5dbf4216d5a5da10ed5a33aeba0b171f5716995e6b765ef8b8fd12119
+PASS artifact: main.pdf 43645 B e2de4437937ca2967289239b7b7833fd86727fd0a20a8a036291d90b19bbe39b
+PASS artifact: main.aux 779 B 14be9b6a2d728d243a47428edbc749738e0baca2c25e7cf3b3c6fb9bd4e18b9e
+PASS artifact: main.log 11052 B ca6b352ebcddab0358d8f8dc1abcc0fe10b4620549d80c465a90c8e329d9f1d9
+PASS artifact: main.out 403 B 6b06396bde0f4dd0267f8b1337dc2e4ef212e4b8b69742c49d6114bdaeacfa45
+PASS artifact: main.pdf 44162 B 82010b222b27e166d63cced3b9a686f8069e8c0862a673074be7841927113a96
+PASS artifact: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS artifact: main.log 18281 B 70553b471c417caf97fd76e4448f4d67fd8b5abc128d17e891bdb90cba6d546c
+PASS artifact: main.pdf 389815 B f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139
+PASS artifact: main.aux 9224 B bc9e5a394598e45e2e3de369ac2454e4ea60a9688ee5f90c004935903dfdc548
+PASS artifact: main.log 18390 B e2cd53fa3c974501aeed9ddb21da5140ad2c6f8a8ed72933bd6e61a71d91e05b
+PASS artifact: main.pdf 389852 B 1b0424395c2249552922030ae4b572d2e6528c17db756a401d8227588a8ac431
+PASS artifact: main.aux 9224 B bc9e5a394598e45e2e3de369ac2454e4ea60a9688ee5f90c004935903dfdc548
+PASS artifact: main.log 18390 B e2cd53fa3c974501aeed9ddb21da5140ad2c6f8a8ed72933bd6e61a71d91e05b
+PASS artifact: main.pdf 389852 B 1b0424395c2249552922030ae4b572d2e6528c17db756a401d8227588a8ac431
+PASS artifact: main.aux 9224 B 6d26ed95e09c99ec63564c7e7f3f916b6a24cbada196d4209dfde438aaeec98b
+PASS artifact: main.log 18390 B 24769cfab79a9d9f6910afc5241f7e2514214e59e96d49a069ad75861991b47e
+PASS artifact: main.pdf 389844 B b606187687b507f60e2fe9aebed6809673c212ddc3faf9eddbc25b3e335be51f
+PASS artifact: main.aux 9160 B d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+PASS artifact: main.log 18281 B 70553b471c417caf97fd76e4448f4d67fd8b5abc128d17e891bdb90cba6d546c
+PASS artifact: main.pdf 389815 B f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139
+PASS artifact: main.aux 9224 B bc9e5a394598e45e2e3de369ac2454e4ea60a9688ee5f90c004935903dfdc548
+PASS artifact: main.log 18390 B e2cd53fa3c974501aeed9ddb21da5140ad2c6f8a8ed72933bd6e61a71d91e05b
+PASS artifact: main.pdf 389852 B 1b0424395c2249552922030ae4b572d2e6528c17db756a401d8227588a8ac431
+PASS artifact: main.aux 9224 B bc9e5a394598e45e2e3de369ac2454e4ea60a9688ee5f90c004935903dfdc548
+PASS artifact: main.log 18390 B e2cd53fa3c974501aeed9ddb21da5140ad2c6f8a8ed72933bd6e61a71d91e05b
+PASS artifact: main.pdf 389852 B 1b0424395c2249552922030ae4b572d2e6528c17db756a401d8227588a8ac431
+PASS artifact: main.aux 9224 B 6d26ed95e09c99ec63564c7e7f3f916b6a24cbada196d4209dfde438aaeec98b
+PASS artifact: main.log 18390 B 24769cfab79a9d9f6910afc5241f7e2514214e59e96d49a069ad75861991b47e
+PASS artifact: main.pdf 389844 B b606187687b507f60e2fe9aebed6809673c212ddc3faf9eddbc25b3e335be51f
+PASS hyperref-image-import/end-preamble original_digest = 27d849db3c946e4ce235762eca57b6c95f1fc09f6921a9b2d584235abc2c3274
+PASS hyperref-image-import/end-preamble clean_digest = 6bad5db441e1e7140b7e943e60b830ccce313971432658cf77c6d260915011bf
+PASS hyperref-image-import/end-preamble resumed_digest = 6bad5db441e1e7140b7e943e60b830ccce313971432658cf77c6d260915011bf
+PASS hyperref-image-import/end-preamble second_digest = 7164efbd0c2c7a7b7070c61942abedb3a24233eefa0e67dbd795ea38afa1ae96
+PASS hyperref-image-import/after-first-shipout original_digest = 27d849db3c946e4ce235762eca57b6c95f1fc09f6921a9b2d584235abc2c3274
+PASS hyperref-image-import/after-first-shipout clean_digest = 6bad5db441e1e7140b7e943e60b830ccce313971432658cf77c6d260915011bf
+PASS hyperref-image-import/after-first-shipout resumed_digest = 6bad5db441e1e7140b7e943e60b830ccce313971432658cf77c6d260915011bf
+PASS hyperref-image-import/after-first-shipout second_digest = 7164efbd0c2c7a7b7070c61942abedb3a24233eefa0e67dbd795ea38afa1ae96
+PASS arxiv-2401.02010/end-preamble original_digest = c59721b69c624b21c4fc991c747d87cbe80fa8cc774b98fce44f20b70068ab72
+PASS arxiv-2401.02010/end-preamble clean_digest = bfe538081829b9d3cb9568add6ae78db3152cec96e77da273ebb8545cd86a052
+PASS arxiv-2401.02010/end-preamble resumed_digest = bfe538081829b9d3cb9568add6ae78db3152cec96e77da273ebb8545cd86a052
+PASS arxiv-2401.02010/end-preamble second_digest = 7ff6914171af061ba9bea59159206d111fc4dc6b02aa3fea516cc94ad542b21c
+PASS arxiv-2401.02010/after-first-shipout original_digest = c59721b69c624b21c4fc991c747d87cbe80fa8cc774b98fce44f20b70068ab72
+PASS arxiv-2401.02010/after-first-shipout clean_digest = bfe538081829b9d3cb9568add6ae78db3152cec96e77da273ebb8545cd86a052
+PASS arxiv-2401.02010/after-first-shipout resumed_digest = bfe538081829b9d3cb9568add6ae78db3152cec96e77da273ebb8545cd86a052
+PASS arxiv-2401.02010/after-first-shipout second_digest = 7ff6914171af061ba9bea59159206d111fc4dc6b02aa3fea516cc94ad542b21c
+SUMMARY timing arxiv-2401.02010/after-first-shipout n=5 capture_ms=5.360 edit_ms=20.614 instantiate_ms=4.293 continuation_ms=215.353 clean_setup_ms=41.046 clean_run_ms=339.899 clean_total_ms=381.075 resumed_total_median_sum=245.620 resumed_over_clean=0.6445
+SUMMARY timing arxiv-2401.02010/end-preamble n=5 capture_ms=4.238 edit_ms=18.451 instantiate_ms=3.504 continuation_ms=233.680 clean_setup_ms=41.029 clean_run_ms=339.072 clean_total_ms=380.794 resumed_total_median_sum=259.873 resumed_over_clean=0.6825
+SUMMARY timing hyperref-image-import/after-first-shipout n=5 capture_ms=5.079 edit_ms=8.593 instantiate_ms=4.187 continuation_ms=6.946 clean_setup_ms=41.631 clean_run_ms=146.202 clean_total_ms=187.779 resumed_total_median_sum=24.805 resumed_over_clean=0.1321
+SUMMARY timing hyperref-image-import/end-preamble n=5 capture_ms=4.425 edit_ms=8.625 instantiate_ms=3.606 continuation_ms=13.045 clean_setup_ms=41.563 clean_run_ms=144.307 clean_total_ms=186.085 resumed_total_median_sum=29.701 resumed_over_clean=0.1596
+SUMMARY typed-owners arxiv-2401.02010/after-first-shipout eqtb:meanings_entries=36506; eqtb:save_stack_entries=24; files:buffered_line_bytes=986664; files:buffered_lines=27186; files:file_entries=62; files:input_buffer_bytes=3214; font_param_tables:tables=116; font_param_tables:values=618270; fonts:char_info_alias_groups=0; fonts:char_info_entries=29696; fonts:char_info_shared_fonts=0; fonts:exten_entries=168; fonts:font_entries=116; fonts:kern_entries=1194; fonts:ligkern_entries=11667; fonts:width_entries=4343; nodes:live_nodes=8585; nodes:node_slot_typed_bytes=961520; pdf_image_data:bytes=0; pdf_image_data:entries=0; pdf_images:count=0; pdf_images:entries=0; pdf_imports:copied_object_map=0; pdf_imports:open_documents=0; pdf_imports:source_objects=0; pdf_objects:runtime_is_empty=0; pdf_objects:slots=18; terminal:bytes=5687
+SUMMARY typed-owners arxiv-2401.02010/end-preamble eqtb:meanings_entries=36488; eqtb:save_stack_entries=0; files:buffered_line_bytes=986664; files:buffered_lines=27186; files:file_entries=62; files:input_buffer_bytes=3214; font_param_tables:tables=102; font_param_tables:values=618172; fonts:char_info_alias_groups=0; fonts:char_info_entries=26112; fonts:char_info_shared_fonts=0; fonts:exten_entries=168; fonts:font_entries=102; fonts:kern_entries=739; fonts:ligkern_entries=4753; fonts:width_entries=3959; nodes:live_nodes=12; nodes:node_slot_typed_bytes=1344; pdf_image_data:bytes=0; pdf_image_data:entries=0; pdf_images:count=0; pdf_images:entries=0; pdf_imports:copied_object_map=0; pdf_imports:open_documents=0; pdf_imports:source_objects=0; pdf_objects:runtime_is_empty=1; pdf_objects:slots=0; terminal:bytes=5615
+SUMMARY typed-owners hyperref-image-import/after-first-shipout eqtb:meanings_entries=38635; eqtb:save_stack_entries=26; files:buffered_line_bytes=939093; files:buffered_lines=34028; files:file_entries=41; files:input_buffer_bytes=253; font_param_tables:tables=43; font_param_tables:values=617405; fonts:char_info_alias_groups=0; fonts:char_info_entries=11008; fonts:char_info_shared_fonts=0; fonts:exten_entries=28; fonts:font_entries=43; fonts:kern_entries=365; fonts:ligkern_entries=2908; fonts:width_entries=1650; nodes:live_nodes=432; nodes:node_slot_typed_bytes=48384; pdf_image_data:bytes=15276; pdf_image_data:entries=2; pdf_images:count=3; pdf_images:entries=3; pdf_imports:copied_object_map=0; pdf_imports:open_documents=1; pdf_imports:source_objects=16; pdf_objects:runtime_is_empty=0; pdf_objects:slots=36; terminal:bytes=3155
+SUMMARY typed-owners hyperref-image-import/end-preamble eqtb:meanings_entries=38633; eqtb:save_stack_entries=0; files:buffered_line_bytes=939093; files:buffered_lines=34028; files:file_entries=41; files:input_buffer_bytes=253; font_param_tables:tables=43; font_param_tables:values=617405; fonts:char_info_alias_groups=0; fonts:char_info_entries=11008; fonts:char_info_shared_fonts=0; fonts:exten_entries=28; fonts:font_entries=43; fonts:kern_entries=365; fonts:ligkern_entries=2908; fonts:width_entries=1650; nodes:live_nodes=63; nodes:node_slot_typed_bytes=7056; pdf_image_data:bytes=15347; pdf_image_data:entries=3; pdf_images:count=3; pdf_images:entries=3; pdf_imports:copied_object_map=0; pdf_imports:open_documents=1; pdf_imports:source_objects=16; pdf_objects:runtime_is_empty=0; pdf_objects:slots=18; terminal:bytes=2865
+PASS targeted refusals: 10 rows, all refused
+PASS isolation rows: 1
+SUMMARY settling hyperref-image-import/end-preamble pass3_pdf=34021 B 7fc6af205764e8920b92e77f09e5168a20f141aa7bd2f1540034efb205e341bd
+SUMMARY settling hyperref-image-import/after-first-shipout pass3_pdf=34021 B 7fc6af205764e8920b92e77f09e5168a20f141aa7bd2f1540034efb205e341bd
+PASS settling rows: 2
+PASS actual test executable: lrs_vm-2e9ad020dd81c7a8 8581712 B 71fe049d31ce79a578c0fa394eebef3d744e2812647b5adb4b5db363e4c5fe1c
+
+RESULT PASS: all retained evidence values recomputed
