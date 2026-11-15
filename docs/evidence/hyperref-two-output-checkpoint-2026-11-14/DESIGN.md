@@ -35,7 +35,10 @@ New envelope (distinct magic/version/profile/engine/frame identity; schema-33
 - `outputs: Vec<OwnedOutput>` in fixed order `[main aux, secondary out]`:
   - `kind`, actual stream id, exact `\openout` spelling, canonical path,
     created-new/preexisting flag, durable prefix bytes/length/SHA-256, flushed
-    position, and (for the main aux) the bound `\@mainaux` value;
+    position, (for the main aux) the bound `\@mainaux` value, and the sorted
+    names of every named count register whose restored eqtb value equals that
+    stream id (source-generic stream ownership, not a package/register-name
+    match);
   - optional `OutputInputBaseline`: canonical path, exact original bytes,
     length/SHA-256, read-time modified stamp, the successful open event
     `(stream, seq)`, and one `(FileData index, read seq, translated-line
@@ -73,7 +76,9 @@ output.  In the new policy:
 
 Capture validates, for each output, exactly one matching open event, exact
 canonical/spelling identity, the expected two-stream set, no third open stream,
-and consistent created-new/preexisting status.  A pre-existing output requires
+consistent created-new/preexisting status, and a nonempty named-register owner
+set.  Any selected TCX translation profile is refused, because the exact
+input-baseline reconstruction is for identity xord only.  A pre-existing output requires
 at least one actual read of that path, every bound `FileData` record must be
 matched one-to-one to a read of the same path/file index with identical bytes
 and translated-line digest, and every read must precede the open.  A
@@ -126,15 +131,16 @@ Measured 2026-11-14:
   created-new; `.out` size/hash probes originally `Missing`; PDF document shell
   present, object slots `Other, Page, Other, Other`, active stream
   `(3,[1])`, catalog 21 tokens, `openaction=1`, `last_link=4`, zero outlines.
-- genuine second pass: 32 files, both outputs pre-existing
+- genuine second pass (final fixture): 32 files, both outputs pre-existing
   (`created_new=false`), one tracked `article.aux` input read and two actual
   `article.out` FileData reads; `.out` probes were `Present` before open.
-  PDF owners beyond V10: nine slots
-  `Other, Dest(section.1), Other, Outline, Other, Other, Page, Other, Other`;
-  named destinations `section.1 -> 2`; one outline entry
-  `object 4, action 1, title 5, count 0, all links None`; `first=last=4`,
-  `parent=None`; active stream `(3,[1,5,6])`; `openaction=6`, `last_link=9`;
-  `info/names/trailer` absent, no completed stream/write log.
+  PDF owners beyond V10: 13 slots; two outline entries
+  (`First section` with a closed `-1` count and child `First subsection` with
+  count `0`); two named destinations; `openaction=10`, `last_link=13`;
+  action/title objects are members of the active object stream; `info/names/
+  trailer` source lists absent, no completed stream or write log.  The
+  earlier one-section discovery fixture had nine slots, one outline and
+  `openaction=6`; it is historical, not the final acceptance shape.
 
 These are the owners the new family represents.  The discovery source probe is
 removed before the feature commit; the retained real fixtures are the

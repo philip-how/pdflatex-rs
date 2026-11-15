@@ -1,0 +1,7 @@
+
+running 1 test
+test checkpoint::tests::loaded_two_output_outline_attr_is_owned_end_to_end ... TWO-OUTPUT-ATTR-END-TO-END-OK
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 5.69s
+

@@ -29,11 +29,13 @@ test -n "$BIN"
 echo "BIN=$BIN"
 
 "$BIN" --exact checkpoint::tests::loaded_two_output_hyperref_first_and_second_pass_resume \
-  --nocapture --test-threads=1 --ignored | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/primary-console.txt"
+  --nocapture --test-threads=1 --ignored 2>&1 | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/primary-console.txt"
 "$BIN" --exact checkpoint::tests::loaded_two_output_negatives_are_fail_closed \
-  --nocapture --test-threads=1 --ignored | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/negatives-console.txt"
+  --nocapture --test-threads=1 --ignored 2>&1 | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/negatives-console.txt"
 "$BIN" --exact checkpoint::tests::loaded_two_output_append_failures_retry_and_late_lookup_rollback \
-  --nocapture --test-threads=1 --ignored | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/retry-console.txt"
+  --nocapture --test-threads=1 --ignored 2>&1 | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/retry-console.txt"
+"$BIN" --exact checkpoint::tests::loaded_two_output_outline_attr_is_owned_end_to_end \
+  --nocapture --test-threads=1 --ignored 2>&1 | tee "$LRS_CHECKPOINT_EVIDENCE_ROOT/attr-console.txt"
 
 for t in \
   loaded_format_article_independent_process_resume \

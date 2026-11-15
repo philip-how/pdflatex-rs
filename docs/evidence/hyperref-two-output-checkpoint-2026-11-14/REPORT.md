@@ -9,14 +9,14 @@ outputs (`article.aux`, `article.out`) at the reviewed stable positive
 outer-vertical, empty-current-list, pre-first-shipout boundary.
 
 - First actual UTC `2026-11-14T23:28:43Z` (Saturday, allowed); final evidence
-  run `2026-11-15T01:09Z`-`01:14Z` Sunday.  Hard stop Monday
+  run `2026-11-15T02:03Z`-`02:10Z` Sunday.  Hard stop Monday
   `2026-11-16T00:55Z`.
 - Base/trial `22a30e3a` on `t3/hyperref-two-pass-checkpoint`.
 - Retained genuine schema-33 format, unchanged:
   `/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`,
   11326570 B, SHA-256 `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`.
 - Final test binary `/var/tmp/hyperref-feature-target/debug/deps/lrs_vm-a7deaa6d1f4f3644`,
-  SHA-256 `1051b482754945d5c323fa37a4cc4f34276c2fb96053e27dee6af10cd59fba46`.
+  SHA-256 `7f4716a58b31b1cd97be8807409f991c556e9a3e0b32ec689473fb857300a2e8`.
   Normal stack: `RUST_MIN_STACK` unset; no 64 MiB setting.
 - One own target with `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=1`,
   `TMPDIR=/var/tmp`.  No retained target/format/evidence was overwritten or
@@ -90,15 +90,15 @@ First pass (real fixture, unchanged source, marker after the first paragraph):
   `openaction=1`, `last_link=4`, image config frozen, zero outlines/named
   destinations.
 
-Genuine second pass after pass-1 aux/out:
+Genuine second pass after pass-1 aux/out (final fixture):
 
 - 32 files, both outputs pre-existing, one `article.aux` input read and two
-  actual `article.out` FileData reads;
-- PDF slots `Other, Dest(section.1), Other, Outline, Other, Other, Page,
-  Other, Other`; named destinations `section.1` and `subsection.1.1` from the
-  pass-1 outline input; outline entries for `First section` →
-  `First subsection`; active stream `(3,[1,5,6])`; `openaction=6`,
-  `last_link=9`; no info/names/trailer, completed stream or write log.
+  actual `article.out` FileData reads; captured PDF has 13 object slots and
+  two named destinations;
+- two outline entries (`First section` with closed count `-1` and nested
+  `First subsection` with count `0`), action/title objects in the active
+  object stream, `openaction=10`, `last_link=13`; no source info/names/
+  trailer lists, completed object stream or write log.
 
 ## Final recorded acceptance
 
@@ -138,17 +138,18 @@ URI link annotations parse as real actions.  Captured pass-2 prefixes:
 log `b19c9b297f3c…` 8052 B; aux `c11b9095…` 138 B; out empty.  All complete
 final bytes are retained in `primary/`.
 
-Negatives (26 framed/source-level cases; `raw/negatives-mutations.txt`) all
-refused with intended reason, unchanged log and both prefixes, and no PDF:
-output prefix/position/stream identity, created-new/preexisting transitions,
-missing baseline, baseline bytes/order/stream/path, raw phase/role and
-external-observation changes, file history/source/format/environment, PDF
-token/Cs ownership, named-destination name/range, Outline kind/action/runtime,
-outline links/root topology, last-link/openaction, image table and stale
-digest.  A different real source at the same path refuses.  Live StartLink
-geometry corruption refuses at capture.  Ordinary tracking-disabled capture
-refuses; V10 still refuses the second-pass shape; V11/V10 frame separation is
-asserted.
+Negatives (40 capsule/source-level mutations; `raw/negatives-mutations.txt`)
+all refused with intended reason, unchanged log and both prefixes, and no PDF:
+output prefix/position/stream identity, register-owner binding and real stream-id retargets,
+created-new/preexisting transitions, missing baseline, baseline
+bytes/order/stream/path, raw phase/role and external-observation changes, file
+history/source/format/environment, PDF token/Cs ownership, named-destination
+name/range, Outline kind/action/runtime, PDF cross-role collisions, outline
+links/root topology, last-link/openaction, image table and stale digest.  A
+different real source at the same path refuses.  Live StartLink geometry
+corruption refuses at capture.  Ordinary tracking-disabled capture and a
+selected TCX translation profile refuse; V10 still refuses the second-pass
+shape; V11/V10 frame separation is asserted.
 
 Append/retry/rollback: injected failure at log, aux and secondary-output
 acquisition each leaves prefixes/PDF/keep.txt unchanged and exits before
@@ -159,7 +160,7 @@ prefixes, removes `attempt.txt`, preserves `keep.txt`, and creates no PDF.
 Controls: V6 article, V7 suffix edit, V8 second pass, V9 open paragraph and
 V10 PDF shell positives each passed once under the retained format
 (`raw/control-*.txt`).  Final `cargo test -j1 -p lrs-vm -p lrs-kpse`:
-**579 passed / 0 failed / 65 ignored across 24 sections**.  The three new
+**579 passed / 0 failed / 66 ignored across 24 sections**.  The four new
 ignored independent-process tests and two new non-ignored unit tests account
 for the deltas; all older counts/schedules remain.
 

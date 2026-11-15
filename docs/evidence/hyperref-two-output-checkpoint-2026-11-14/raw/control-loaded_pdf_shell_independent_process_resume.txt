@@ -19,5 +19,5 @@ evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/d
 
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 284 filtered out; finished in 4.36s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 4.98s
 
