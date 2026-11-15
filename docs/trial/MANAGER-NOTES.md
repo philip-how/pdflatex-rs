@@ -212,39 +212,24 @@ large butinclusiveinlinepercentnotwallsavings. Longnode/layout separateblock.
 Evidence docs/trial/performance-reviewed-current-2026-11-15/REPORT.md,
 NEXT-EXPERIMENT.md,122manifest. No fullsuite/corpus/formatbuild/perfexitclaim.
 
-## Active DeepSeek common token-list get_next fast path
+## Token-list get_next experiment rejected and reverted
 
-node:delegated-task:command%3Amcp%3A183ee985-b797-4710-b53e-da7592ed8b0a%3Adelegate-task%3A7202c5b5-78a5-46f0-bea1-08010d77e22c
-Opencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownpreparedcheckout
-base68d690d7. Budget75–110min/cap135, ONEcoherentcentralinputexperiment. Noother
-optimization/representation/schema/unsafe/dependencies. GuardcommonplainChar/Cs
-(cmd<OUTER_CALL, backed_upNone,inrange) onceinputborrow/sliceread/locadvance;
-ALLothercases existinggeneralfallback, noobservableworkonrejectedeligibility,
-sharedprologue+alignmenttail exact, payloadreset/brace/noexpand/outer/params/
-inputend/error/restart/diagnostics semantics intact. No productionruntimehooks.
-Beforecoding sideeffectproof+accept/fallbackmatrix. PredeclareKEEP: ≥2%BOTHreal
-papers OR≥3%BOTHmacrocontrols, targetfamilyreplicates, NOrow>1.5%slower, ALL
-correctness. No posthocloosening; iffails revertproduction/negativeevidence.
-Baselinefrozen31ba09 vsnew,n7CPU3/warmcache/freshprocess/auxsame/2warmups/all8rows,
-allwarmups+raw/errorfailclosed/outliers/duplicatesretained; branchcountbinarynot
-usedtiming, completepatchmodule/repro/sourcefullyrestored. Extensivefreshoracles
-nested/active/highbyte/params/backup/noexpand/outer/align-vtemplate/EOF/error+
-traceformatreload/onefinalnative581baseline/meaningfulsnapshot+checkpointcontrols/
-actualPDFbyteequal+oracleall55long/10+27real/fonts/CMap/fullaux/status.
-No full108/reference/formatbuild/checkpointbench. Ownselfreview plus ONEbounded
-independentDeepSeekpre-review child EXPLICITLYallowed only afterstabletests+
-measuredwin, sameauthorizedprovider/model/max isolated,nochildren/no codefix.
-Fixitbeforehandoff; ONEfinalSolHIGHbyroot remainsgate. NoFable/othermodel/PR/
-main-trial-siblingpush. Newdocs/trial/performance-token-list-input-2026-11-15/.
-
-Storage2.6GiB: inactivecanonicaltargetreuseonly/incremental0/jobs1/var/tmp,
-newnet≤600MiB/stopbefore<1.5GiB, preservefrozenhelpers/formats/evidence/nooldcleanup.
-No concurrentsamplebuilds. Ownsource/test+evidencecommits/archiveverified/remotesame,
-manager/PLANuntouched. ActualUTC07:53:18ZSundayallowed, guard75b3d8e5 verified
-enabled/boundmanager/futureMonday00:55BEFOREpaidlaunch; hardstop2026-11-16T00:55Z
-inbrief/children. Completionwakes,nopolls. Nextconsumeactualwin/no-win+source+
-pre-review andsinglecoherentSolHIGHifkept. NoactiveGPTreview. Fablefailednocalls;
-currentroot581/schema33/corpus106+accepted14505/08149/font6-onlyunchanged.
+DeepSeek7202c5b5 COMPLETE; evidence-only122439d0c4bf813c408ac822bf863c3449d0731d
+merged9af4731f. Source/tests unchanged versus68d690d7; no Sol review required.
+Predeclared family keep rule failed: real14493 paired0.9910,02010 0.9976;
+csname0.9613,ifx0.9984. No replication or threshold adjustment. Fast branch
+fires frequently, so missed eligibility is not the explanation; no root cause
+for differing control movement is proved. All144 campaign records valid,
+PDF/full11aux/status/oracle gates exact. Candidate574/0/66 was lrs-vm-only
+with six new tests; final reverted full native581/0/66. Do not compare unlike
+suite scopes. Report+40-entry manifest verified; candidate patch retained under
+ docs/trial/performance-token-list-input-2026-11-15/completeinstrumentation/.
+Current production remains reviewed343260f4/sourcec25ecb10, schema33 unchanged.
+No active review or engineer; next bounded research targets token construction
+ownership/call-site costs before selecting a representation change. Existing
+PNG IDAT copy fast path already exists (image.rs png_copy_allowed/shipout.rs);
+do not propose adding it without inspecting actual ineligibility causes.
+Storage now1.7GiB; latest build grew~0.7GiB, preserve all frozen proof/helpers.
 
 ## Retained artifacts and storage
 
@@ -275,7 +260,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T07:53:18Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T08:30:09Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
