@@ -129,37 +129,42 @@ remains evidence, not endorsed Fable direction. ScratchVm startup10–20ms claim
 remains suspect (prior secondVm only0.253ms vs firstHost18.568ms); do not pursue
 without direct phase proof. No source/policy change justified bypartials.
 
-## Active normal DeepSeek macro-argument ownership optimization
+## Macro-argument optimization complete; focused Sol HIGH review RUNNING
 
-node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A724da212-1835-4b81-a40b-00a7f589cd2e
-Provideropencode/modelopencode-go/deepseek-v4.1-flash variantmax, ownprepared
-worktree root37e6e42b (engine7517ed63). User says proceed withoutFable; this is
-ordinary authorized engineering, not a replacementresearchopinion. Budget
-55–85min/cap110, nochildren/reviews/othermodels. Narrowonewin: macro_call
-currently clones temp_head toVecs, trims withanothercopy, thenRc lists. Explore
-one finalTokenList directlyfromselectedslice, pstack owningTokenLists andmove
-toparam_stack while REUSING temp_headcapacity. Avoidnaive mem::take causing
-perargumentgrowth. No TokenListrepresentation/schema/ordinarytracking/checkpoint/
-get_next/hash/PNG/startup changes. Allstrip/delimiter/tracing/runaway/long/outer/
-identity/snapshot semantics exact. If no realwin revertproduction/reporthonest.
+DeepSeek724da212 COMPLETE ownbranch t3/optimize-macro-argument-ownership,
+origin exact7c90afae69c498c2c165b514448ae96e493c43ae; source/test2a9aa33ecdf1e3ccde1f7a035128ba8ff45be623
+base37e6e42b. Manager read whole diff+REPORT05:35Z, verified remote/source tail
+empty/49manifestentries/suite24sections581/0/66. Unmerged, not selfGO.
+Two productionfiles: privateTokenList::from_slice Rc::from(slice), macro_call
+same selectedargument slice into finalhandle/pstackTokenList/moveparam_stack;
+reuse temp_headcapacity. Samebracepredicate/tracing/scanner/error/identity/wire.
+One new differential oracletrace+PASSING/log, no existinggolden/preludechange.
 
-Counterbeforeafter separateuntimedbinary; pairedrelease frozen59453d72 vsnew,
-CPU3/warmcache/freshprocess/convergedaux/2warmups/n7eightcontrols, equalpaired
-samples retained/anomalies disclosed. Correctness traces/formatreload/actualPDF/
-fonts/CMap/fullauxunion+all55longpages, relevantcheckpointstate, ONEfullnative
-suiteonfinalcode. No repeatedcorpus/reference/formatbuild. Own demanding pre-
-review; no selfGO, onecoherentSolHIGH final gate only ifworthkeeping.
-Storage1.9GiB: reuse inactive canonicaltest/perf-current-warmtargetsserially,
-keepfrozenhelpers/formats/evidence; incremental0/jobs1/var/tmp, netnew~600MiBcap
-andstopbefore<1GiB. No pre-existingcleanup. Candidateuninstrelease frozenownpath;
-no build/profile whiletiming. New docs/trial/performance-macro-argument-copy-
-2026-11-15/, source/test then evidencecommits/ownbranchpush/archiveverified.
-Manager/PLAN untouched. Corpus106+twoacceptedlimits/font6-only unchanged.
+Paired candidate/baseline primary+replicas:14493 0.960/0.966,02010 0.966/0.970,
+gx0.954/0.962,long0.960/0.989,hello0.983;startup1.002,csname1.006/1.010,
+ifxclean1.006. Slowercontrolpointestimates disclosed; no universalclaim. All
+samples kept inclifxclockstep/realdrift. Site2.375Mallocs117MB removed14493,
+853342allocs42MB02010; actualwallgain measured3–4%, notallocationpercent.
+Fullnativeonce581/0/66/24 incltrace+formatreload87.8s, actualPDFbyteequalbaseline/
+retained+oraclegate55/55long+font/CMap/fullauxunion/status. No full108/reference/
+formatbuild/checkpointbench. Evidence docs/trial/performance-macro-argument-copy-
+2026-11-15/. Frozenbaseline59453d72, candidate361ce818 under respectiveperf caches.
 
-ActualUTC05:03:30Z Sunday allowed; pause75b3d8e5 reverifiedenabled/boundmanager/
-futureMonday2026-11-16T00:55Z BEFOREpaidlaunch; hardstopinbrief. Completion
-wakes, no polls. Next consume measuredwin/correctness/sourcereport and oneSolHIGH
-review ifjustified; don'trepeatFable/research/fullcampaigns or inventwin.
+ONE independent Sol HIGH narrow complete-source review RUNNING:
+node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A495a501d-50a6-4e0b-9da4-e74c59ad8c02
+Codex/gpt-6.1-sol reasoningEfforthigh, exact7c90afae vs37e6e42b. Budget15–30min/
+cap45; source/tokenownership/identity/error/trace/snapshot proof +independent
+focusedcontrols and suppliedperformance arithmetic. Retainedhelpers/no redundant
+compile/fullsuite/corpus/reference/perfcampaign, disk1.78GiB. Newreport expected
+/var/tmp/review-macro-argument-7c90afae/REVIEW.md. Currenttesthelper ininactive
+/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644
+91043760B SHA382242f7bc630e41a07851e92c3aceb34cce79032751b2b35b4ee75c186f9b0f.
+No polls/waits/extraGPT; completionwakes. Next readverdict, manager smallfix if
+necessary; GO permits exact --no-ff integration withstagedcodeidentity/no repeated
+identical-source suite. RootreviewedV11 untilGO/merge; candidate581notrootcountyet.
+No activepaidengineer,Fablefailed/no calls. Corpuslimits/schema33 unchanged.
+ActualUTC05:34:58Z Sunday, hardstopMonday00:55inbrief, guardpreviousverified
+05:03:30Z enabled/boundmanager/futureMonday00:55. Preserve artifacts/lowdisk.
 
 ## Retained artifacts and storage
 
@@ -177,7 +182,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-1.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
+1.78GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
