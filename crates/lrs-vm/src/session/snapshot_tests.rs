@@ -570,6 +570,64 @@ fn exact_row(
                 .collect::<Vec<_>>(),
             "{boundary:?}: file cursors"
         );
+        assert_eq!(
+            captured.align_state, live.align_state,
+            "{boundary:?}: align state"
+        );
+        assert_eq!(
+            captured.scanner_status, live.scanner_status,
+            "{boundary:?}: scanner status"
+        );
+        assert_eq!(
+            captured.long_state, live.long_state,
+            "{boundary:?}: long state"
+        );
+        assert_eq!(
+            captured.warning_index, live.warning_index,
+            "{boundary:?}: warning index"
+        );
+        assert_eq!(
+            captured.name_in_progress, live.name_in_progress,
+            "{boundary:?}: name-in-progress"
+        );
+        assert_eq!(
+            captured.cur_order, live.cur_order,
+            "{boundary:?}: cur order"
+        );
+        assert_eq!(captured.radix, live.radix, "{boundary:?}: radix");
+        assert_eq!(
+            captured.param_stack.len(),
+            live.param_stack.len(),
+            "{boundary:?}: parameter stack"
+        );
+        assert_eq!(
+            captured.pstack.len(),
+            live.pstack.len(),
+            "{boundary:?}: pstack"
+        );
+        assert_eq!(
+            captured.disc_stack, live.disc_stack,
+            "{boundary:?}: disc stack"
+        );
+        assert_eq!(captured.eqno, live.eqno, "{boundary:?}: eqno stack");
+        assert_eq!(
+            captured.scan_toks_head, live.scan_toks_head,
+            "{boundary:?}: scan_toks head"
+        );
+        assert_eq!(
+            captured.align_stack.len(),
+            live.align_stack.len(),
+            "{boundary:?}: alignment stack"
+        );
+        assert_eq!(
+            captured.box_specs, live.box_specs,
+            "{boundary:?}: box specs"
+        );
+        assert_eq!(
+            format!("{:?}", captured.cur_val),
+            format!("{:?}", live.cur_val),
+            "{boundary:?}: scanner value"
+        );
     }
 
     // Prefix branch: flushing the branch's buffers must not alter meaning; the
