@@ -1,0 +1,3 @@
+frozen_status=0
+current_status=0
+log_equal=yes
