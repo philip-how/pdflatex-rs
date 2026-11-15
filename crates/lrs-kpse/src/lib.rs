@@ -167,19 +167,43 @@ impl Kpse {
         name: impl AsRef<[u8]>,
         format: Format,
     ) -> Option<(PathBuf, SearchOrigin)> {
+        self.find_core(name, format, None)
+    }
+
+    /// Session-aware lookup: `overlay` may claim a candidate path that does
+    /// not exist on disk (an attempt-created file).  Database/`ls-R` search is
+    /// not synthesized from the overlay; disk search and explicit relative
+    /// paths are.  The returned path keeps the caller-facing spelling so
+    /// diagnostics match a clean process using the same bound cwd.
+    pub fn find_with_overlay(
+        &self,
+        name: impl AsRef<[u8]>,
+        format: Format,
+        overlay: &dyn Fn(&Path) -> bool,
+    ) -> Option<(PathBuf, SearchOrigin)> {
+        self.find_core(name, format, Some(overlay))
+    }
+
+    fn find_core(
+        &self,
+        name: impl AsRef<[u8]>,
+        format: Format,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+    ) -> Option<(PathBuf, SearchOrigin)> {
         let name = String::from_utf8_lossy(name.as_ref());
         if name.is_empty() {
             return None;
         }
         if format == Format::Pk {
-            return self.find_glyph(&name);
+            return self.find_glyph(name.as_ref(), overlay);
         }
         let variants = format.variants(&name, self.try_std_extension_first);
         if is_explicit(&name) {
             for variant in &variants {
                 let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
-                if path.is_file() {
-                    return Some((path, SearchOrigin::Direct));
+                let claimed = overlay.is_some_and(|overlay| overlay(&path));
+                if path.is_file() || claimed {
+                    return Some((Path::new(variant).to_path_buf(), SearchOrigin::Direct));
                 }
             }
             if self.casefold {
@@ -192,11 +216,11 @@ impl Kpse {
             }
             return None;
         }
-        if let Some(found) = self.search(&name, format, &variants, false) {
+        if let Some(found) = self.search(&name, format, &variants, false, overlay) {
             return Some(found);
         }
         if self.casefold {
-            if let Some(found) = self.search(&name, format, &variants, true) {
+            if let Some(found) = self.search(&name, format, &variants, true, overlay) {
                 return Some(found);
             }
         }
@@ -240,4 +264,17 @@ pub fn default_selfdir() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
+}
+
+/// Keep a relative search element's spelling in the returned path while the
+/// filesystem was probed under the bound cwd.
+fn display_candidate(display_base: &str, resolved_base: &Path, found: &Path) -> PathBuf {
+    let relative = found.strip_prefix(resolved_base).unwrap_or(found);
+    if Path::new(display_base).is_absolute() {
+        found.to_path_buf()
+    } else if display_base == "." {
+        Path::new(".").join(relative)
+    } else {
+        Path::new(display_base).join(relative)
+    }
 }

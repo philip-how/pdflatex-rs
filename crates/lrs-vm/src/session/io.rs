@@ -188,6 +188,10 @@ impl Journal {
         self.events.clear();
         self.overflowed = false;
     }
+
+    pub(crate) fn take_events(&mut self) -> Vec<JournalEvent> {
+        std::mem::take(&mut self.events)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -203,6 +207,8 @@ pub(crate) struct Target {
     pub(crate) entry_path: PathBuf,
     /// Raw symlink value observed at the directory entry, if any.
     pub(crate) symlink: Option<PathBuf>,
+    /// Device/inode identity of an existing regular target.
+    pub(crate) inode: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -235,13 +241,21 @@ pub(crate) struct FileEntry {
     pub(crate) dirty: bool,
     /// Logical mtime used for files this attempt created.
     pub(crate) mtime: i64,
+    /// Content revision for released-PDF identity.
+    pub(crate) generation: u64,
 }
+
+/// Native `Host::open_out` uses a `BufWriter` with an 8 KiB buffer.  Reads
+/// and stats see only flushed bytes until close/the buffer fills.
+const OUTPUT_BUFFER_CAPACITY: usize = 8 * 1024;
 
 #[derive(Clone, Debug)]
 pub(crate) struct OutputHandle {
     pub(crate) stream: u8,
     pub(crate) target: PathBuf,
+    /// Logical file offset of the next buffered byte.
     pub(crate) position: usize,
+    pub(crate) buffer: Vec<u8>,
 }
 
 #[derive(Clone, Debug)]
@@ -255,6 +269,7 @@ pub(crate) struct Committed {
     pub(crate) log: Option<PublishedFile>,
     pub(crate) outputs: Vec<PublishedFile>,
     pub(crate) pdf: Option<PublishedFile>,
+    pub(crate) journal: Vec<JournalEvent>,
 }
 
 impl Committed {
@@ -273,6 +288,8 @@ impl Committed {
 
 #[derive(Clone, Debug)]
 pub(crate) enum CommitError {
+    /// Fatal interpreter/backend attempt; discarded by policy.
+    FatalAttempt,
     /// Nothing was published.  A preflight condition was known before the
     /// first durable side effect.
     Preflight {
@@ -303,10 +320,13 @@ pub(crate) struct FileLayer {
     /// Logical mtime for files created/truncated by this attempt.
     attempt_secs: i64,
     log: Option<PathBuf>,
+    log_buffer: Vec<u8>,
     pdf: Option<PathBuf>,
     source_lines: HashMap<usize, (PathBuf, usize)>,
     input_streams: HashMap<u8, (Vec<Vec<u8>>, usize, PathBuf)>,
     handles: HashMap<u8, OutputHandle>,
+    #[cfg(test)]
+    fail_after_publish: Option<usize>,
 }
 
 impl FileLayer {
@@ -324,10 +344,13 @@ impl FileLayer {
             journal: Journal::default(),
             attempt_secs,
             log: None,
+            log_buffer: Vec::new(),
             pdf: None,
             source_lines: HashMap::new(),
             input_streams: HashMap::new(),
             handles: HashMap::new(),
+            #[cfg(test)]
+            fail_after_publish: None,
         }
     }
 
@@ -341,6 +364,20 @@ impl FileLayer {
         } else {
             self.cwd.join(path)
         }
+    }
+
+    fn entry_for_target(&self, target: &Target) -> Option<&FileEntry> {
+        self.overlay.get(&target.id).or_else(|| {
+            target.inode.and_then(|inode| {
+                self.overlay
+                    .values()
+                    .find(|entry| entry.target.inode == Some(inode))
+            })
+        })
+    }
+
+    fn has_overlay_path(&self, path: &Path) -> bool {
+        self.entry_for_target(&self.resolve(path)).is_some()
     }
 
     /// Canonical identity for an arbitrary spelling.  Missing finals use the
@@ -365,11 +402,16 @@ impl FileLayer {
             entry_path.clone()
         };
         let id = canonical_or_parent(&followed);
+        let inode = std::fs::metadata(&id).ok().and_then(|meta| {
+            use std::os::unix::fs::MetadataExt;
+            meta.is_file().then(|| (meta.dev(), meta.ino()))
+        });
         Target {
             path: id.clone(),
             id,
             entry_path,
             symlink,
+            inode,
         }
     }
 
@@ -396,11 +438,8 @@ impl FileLayer {
     pub(crate) fn install_source(&mut self, logical_path: &Path, bytes: Vec<u8>) {
         let target = self.resolve(logical_path);
         let base = self.base_state(&target);
-        let mtime = if base.kind == TargetKind::Absent {
-            self.attempt_secs
-        } else {
-            base.mtime
-        };
+        // Unsaved source bytes describe a file staged at attempt start.
+        let mtime = self.attempt_secs;
         self.journal.record(JournalEvent::SourceOverlay {
             target: target.id.clone(),
             bytes: bytes.len(),
@@ -414,6 +453,7 @@ impl FileLayer {
                 bytes,
                 dirty: false,
                 mtime,
+                generation: 0,
             },
         );
     }
@@ -424,7 +464,7 @@ impl FileLayer {
         let local = self.absolute(Path::new(name));
         let display = crate::host::local_display(name);
         let local_target = self.resolve(&local);
-        if self.overlay.contains_key(&local_target.id) {
+        if self.entry_for_target(&local_target).is_some() {
             self.journal.record(JournalEvent::Lookup {
                 format,
                 name: name.as_bytes().to_vec(),
@@ -446,10 +486,14 @@ impl FileLayer {
             });
             return Some((PathBuf::from(name), display));
         }
-        match self.resolver.find_with_origin(name.as_bytes(), format) {
+        let resolver = self.resolver.clone();
+        let found = resolver
+            .find_with_overlay(name.as_bytes(), format, &|path| self.has_overlay_path(path));
+        match found {
             Some((found, origin)) => {
-                let target = self.resolve(&found);
-                let via = if self.overlay.contains_key(&target.id) {
+                let resolved = self.absolute(&found);
+                let target = self.resolve(&resolved);
+                let via = if self.entry_for_target(&target).is_some() {
                     LookupVia::Overlay
                 } else {
                     match origin {
@@ -458,7 +502,7 @@ impl FileLayer {
                         SearchOrigin::Disk => LookupVia::Disk,
                     }
                 };
-                if via != LookupVia::Overlay && !crate::host::readable_input(&found) {
+                if via != LookupVia::Overlay && !crate::host::readable_input(&resolved) {
                     self.journal.record(JournalEvent::Lookup {
                         format,
                         name: name.as_bytes().to_vec(),
@@ -497,7 +541,7 @@ impl FileLayer {
         let exact = self.absolute(Path::new(std::ffi::OsStr::from_bytes(name)));
         let exact_target = self.resolve(&exact);
         let exact_name = Path::new(std::ffi::OsStr::from_bytes(name)).to_path_buf();
-        if self.overlay.contains_key(&exact_target.id) {
+        if self.entry_for_target(&exact_target).is_some() {
             self.journal.record(JournalEvent::Lookup {
                 format,
                 name: name.to_vec(),
@@ -531,8 +575,8 @@ impl FileLayer {
             let variant_path = Path::new(std::ffi::OsStr::from_bytes(&variant)).to_path_buf();
             let path = self.absolute(&variant_path);
             let target = self.resolve(&path);
-            if self.overlay.contains_key(&target.id) || crate::host::readable_input(&path) {
-                let via = if self.overlay.contains_key(&target.id) {
+            if self.entry_for_target(&target).is_some() || crate::host::readable_input(&path) {
+                let via = if self.entry_for_target(&target).is_some() {
                     LookupVia::Overlay
                 } else {
                     LookupVia::Local
@@ -570,7 +614,7 @@ impl FileLayer {
         xord: &[u8; 256],
     ) -> (Vec<u8>, Vec<Vec<u8>>) {
         let target = self.resolve(path);
-        let data = match self.overlay.get(&target.id) {
+        let data = match self.entry_for_target(&target) {
             Some(entry) => entry.bytes.clone(),
             None => std::fs::read(&target.path).unwrap_or_default(),
         };
@@ -585,7 +629,7 @@ impl FileLayer {
 
     pub(crate) fn read_file(&mut self, path: &Path, mode: ReadMode) -> Option<Vec<u8>> {
         let target = self.resolve(path);
-        let result = match self.overlay.get(&target.id) {
+        let result = match self.entry_for_target(&target) {
             Some(entry) => Some(entry.bytes.clone()),
             None => std::fs::read(&target.path).ok(),
         };
@@ -605,7 +649,7 @@ impl FileLayer {
         length: usize,
     ) -> Option<Vec<u8>> {
         let target = self.resolve(path);
-        let data = match self.overlay.get(&target.id) {
+        let data = match self.entry_for_target(&target) {
             Some(entry) => entry.bytes.clone(),
             None => std::fs::read(&target.path).ok()?,
         };
@@ -626,7 +670,7 @@ impl FileLayer {
 
     pub(crate) fn file_metadata(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
         let target = self.resolve(path);
-        let result = match self.overlay.get(&target.id) {
+        let result = match self.entry_for_target(&target) {
             Some(entry) => Some((entry.bytes.len() as u64, Some(entry.mtime))),
             None => crate::host::Host::file_metadata(&target.path),
         };
@@ -638,17 +682,20 @@ impl FileLayer {
         result
     }
 
-    /// Stat identity for PDF import reuse.  Overlay entries use their current
-    /// logical bytes; other paths use the current filesystem object.  A stable
-    /// attempt-local inode plus the current length/mtime makes later writes
-    /// visible to a released-document reuse decision.
+    /// Stat identity for PDF import reuse.  Overlay entries include a content
+    /// digest, so a same-length rewrite is a new released-document identity.
     pub(crate) fn stat_identity(&mut self, path: &Path) -> Option<(u64, i64, u64)> {
         let target = self.resolve(path);
-        let (len, mtime) = match self.overlay.get(&target.id) {
-            Some(entry) => (entry.bytes.len() as u64, entry.mtime),
+        let (len, mtime, generation, bytes_digest) = match self.entry_for_target(&target) {
+            Some(entry) => (
+                entry.bytes.len() as u64,
+                entry.mtime,
+                entry.generation,
+                crate::checkpoint::sha256(&entry.bytes),
+            ),
             None => {
                 let (len, modified) = crate::host::Host::file_metadata(&target.path)?;
-                (len, modified.unwrap_or(self.attempt_secs))
+                (len, modified.unwrap_or(self.attempt_secs), 0, [0u8; 32])
             }
         };
         self.journal.record(JournalEvent::Stat {
@@ -656,7 +703,10 @@ impl FileLayer {
             len: Some(len),
             modified: Some(mtime),
         });
-        let digest = crate::checkpoint::sha256(&crate::observation_path_bytes(&target.id));
+        let mut identity = crate::observation_path_bytes(&target.id);
+        identity.extend_from_slice(&generation.to_le_bytes());
+        identity.extend_from_slice(&bytes_digest);
+        let digest = crate::checkpoint::sha256(&identity);
         let ino = u64::from_le_bytes(digest[..8].try_into().expect("eight bytes"));
         Some((len, mtime, ino))
     }
@@ -730,10 +780,8 @@ impl FileLayer {
     }
 
     fn preflight_output(&self, target: &Target, stream: u8) -> std::io::Result<()> {
-        // Preserve native `File::create` errors for a directory while
-        // refusing device/FIFO/socket targets as an explicit session profile.
-        let meta = std::fs::metadata(&target.path);
-        if let Ok(meta) = &meta {
+        let existing = std::fs::metadata(&target.path).ok();
+        if let Some(meta) = &existing {
             if meta.is_dir() {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::IsADirectory,
@@ -756,27 +804,19 @@ impl FileLayer {
                 ));
             }
         }
-        let parent = target
-            .entry_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        match std::fs::metadata(parent) {
-            Ok(meta) if meta.is_dir() => {
-                if !writable_path(parent) {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::PermissionDenied,
-                        "output parent is not writable",
-                    ));
+        let entry_parent = parent_of(&target.entry_path);
+        let target_parent = parent_of(&target.path);
+        require_searchable(entry_parent)?;
+        if existing.is_none() {
+            if target.symlink.is_some() {
+                require_searchable(target_parent)?;
+                require_writable(target_parent)?;
+            } else {
+                if target_parent != entry_parent {
+                    require_searchable(target_parent)?;
                 }
+                require_writable(entry_parent)?;
             }
-            Ok(_) => {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::NotADirectory,
-                    "output parent is not a directory",
-                ));
-            }
-            Err(error) => return Err(error),
         }
         let _ = stream;
         Ok(())
@@ -785,6 +825,48 @@ impl FileLayer {
     pub(crate) fn open_output(&mut self, stream: u8, name: &str) -> std::io::Result<()> {
         let target = self.resolve(Path::new(name));
         self.preflight_output(&target, stream)?;
+        if let Some(inode) = target.inode {
+            let conflict = self.handles.values().any(|handle| {
+                handle.target != target.id
+                    && self
+                        .overlay
+                        .get(&handle.target)
+                        .is_some_and(|entry| entry.target.inode == Some(inode))
+            });
+            if conflict {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "two concurrent output handles through hardlinked names are unsupported",
+                ));
+            }
+            if let Some(old_id) = self
+                .overlay
+                .iter()
+                .find(|(id, entry)| {
+                    **id != target.id
+                        && entry.origin == EntryOrigin::Output
+                        && entry.target.inode == Some(inode)
+                })
+                .map(|(id, _)| id.clone())
+            {
+                if Some(&old_id) == self.log.as_ref() || Some(&old_id) == self.pdf.as_ref() {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::Unsupported,
+                        "hardlink alias of an owned log/PDF target is unsupported",
+                    ));
+                }
+                self.overlay.remove(&old_id);
+            } else if self.overlay.iter().any(|(id, entry)| {
+                **id != target.id
+                    && entry.origin == EntryOrigin::Source
+                    && entry.target.inode == Some(inode)
+            }) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "output through a hardlink alias of the overlaid source is unsupported",
+                ));
+            }
+        }
         let base = self.base_state(&target);
         let created = base.kind == TargetKind::Absent;
         self.journal.record(JournalEvent::OutputOpen {
@@ -803,6 +885,7 @@ impl FileLayer {
                 bytes: Vec::new(),
                 dirty: true,
                 mtime: self.attempt_secs,
+                generation: 1,
             },
         );
         self.handles.insert(
@@ -811,6 +894,7 @@ impl FileLayer {
                 stream,
                 target: id,
                 position: 0,
+                buffer: Vec::new(),
             },
         );
         Ok(())
@@ -833,46 +917,112 @@ impl FileLayer {
                 bytes: Vec::new(),
                 dirty: true,
                 mtime: self.attempt_secs,
+                generation: 1,
             },
         );
         self.log = Some(id);
+        self.log_buffer.clear();
         Ok(())
     }
 
     pub(crate) fn write_log(&mut self, bytes: &[u8]) {
-        if let Some(id) = &self.log {
-            if let Some(entry) = self.overlay.get_mut(id) {
-                entry.bytes.extend_from_slice(bytes);
-                entry.dirty = true;
+        if self.log.is_none() {
+            return;
+        }
+        let mut offset = 0usize;
+        while offset < bytes.len() {
+            if self.log_buffer.len() == OUTPUT_BUFFER_CAPACITY {
+                self.flush_log_buffer();
             }
+            let take = (OUTPUT_BUFFER_CAPACITY - self.log_buffer.len()).min(bytes.len() - offset);
+            self.log_buffer
+                .extend_from_slice(&bytes[offset..offset + take]);
+            offset += take;
+        }
+    }
+
+    pub(crate) fn flush_log_buffer(&mut self) {
+        if self.log_buffer.is_empty() {
+            return;
+        }
+        let Some(id) = &self.log else {
+            self.log_buffer.clear();
+            return;
+        };
+        let buffered = std::mem::take(&mut self.log_buffer);
+        if let Some(entry) = self.overlay.get_mut(id) {
+            entry.bytes.extend_from_slice(&buffered);
+            entry.dirty = true;
+            entry.generation = entry.generation.wrapping_add(1);
         }
     }
 
     pub(crate) fn write_output(&mut self, stream: u8, bytes: &[u8]) {
-        let Some(handle) = self.handles.get_mut(&stream) else {
+        let Some(handle) = self.handles.get(&stream) else {
             return;
         };
         let id = handle.target.clone();
-        let position = handle.position;
+        let file_position = handle.position + handle.buffer.len();
+        let mut offset = 0usize;
+        while offset < bytes.len() {
+            let (remaining, buffer_empty) = {
+                let handle = self.handles.get(&stream).expect("checked");
+                (
+                    OUTPUT_BUFFER_CAPACITY.saturating_sub(handle.buffer.len()),
+                    handle.buffer.is_empty(),
+                )
+            };
+            if remaining == 0 {
+                self.flush_handle_buffer(stream);
+                continue;
+            }
+            let take = remaining.min(bytes.len() - offset);
+            if buffer_empty && take >= OUTPUT_BUFFER_CAPACITY {
+                let position = self.handles.get(&stream).expect("checked").position;
+                let Some(entry) = self.overlay.get_mut(&id) else {
+                    return;
+                };
+                write_at(entry, position, &bytes[offset..offset + take]);
+                self.handles.get_mut(&stream).expect("checked").position += take;
+            } else {
+                self.handles
+                    .get_mut(&stream)
+                    .expect("checked")
+                    .buffer
+                    .extend_from_slice(&bytes[offset..offset + take]);
+            }
+            offset += take;
+        }
+        let total = self.overlay.get(&id).map_or(0, |entry| entry.bytes.len());
+        self.journal.record(JournalEvent::OutputWrite {
+            stream,
+            position: file_position,
+            len: bytes.len(),
+            total,
+        });
+    }
+
+    fn flush_handle_buffer(&mut self, stream: u8) {
+        let (id, position, buffered) = {
+            let Some(handle) = self.handles.get_mut(&stream) else {
+                return;
+            };
+            if handle.buffer.is_empty() {
+                return;
+            }
+            (
+                handle.target.clone(),
+                handle.position,
+                std::mem::take(&mut handle.buffer),
+            )
+        };
         let Some(entry) = self.overlay.get_mut(&id) else {
             return;
         };
-        if entry.bytes.len() < position {
-            entry.bytes.resize(position, 0);
+        write_at(entry, position, &buffered);
+        if let Some(handle) = self.handles.get_mut(&stream) {
+            handle.position = position + buffered.len();
         }
-        let end = position.saturating_add(bytes.len());
-        if entry.bytes.len() < end {
-            entry.bytes.resize(end, 0);
-        }
-        entry.bytes[position..end].copy_from_slice(bytes);
-        entry.dirty = true;
-        handle.position = end;
-        self.journal.record(JournalEvent::OutputWrite {
-            stream,
-            position,
-            len: bytes.len(),
-            total: entry.bytes.len(),
-        });
     }
 
     pub(crate) fn is_output_open(&self, stream: u8) -> bool {
@@ -880,18 +1030,24 @@ impl FileLayer {
     }
 
     pub(crate) fn close_output(&mut self, stream: u8) {
+        self.flush_handle_buffer(stream);
         if self.handles.remove(&stream).is_some() {
             self.journal.record(JournalEvent::OutputClose { stream });
         }
     }
 
-    pub(crate) fn flush_outputs(&mut self) {}
+    pub(crate) fn flush_outputs(&mut self) {
+        let streams: Vec<u8> = self.handles.keys().copied().collect();
+        for stream in streams {
+            self.flush_handle_buffer(stream);
+        }
+    }
 
     pub(crate) fn publish_pdf(&mut self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
         let target = self.resolve(Path::new(name));
         self.preflight_output(&target, u16::MAX as u8)?;
         let id = target.id.clone();
-        let base = match self.overlay.get(&id) {
+        let base = match self.entry_for_target(&target) {
             Some(entry) => entry.base,
             None => self.base_state(&target),
         };
@@ -908,14 +1064,13 @@ impl FileLayer {
                 bytes: bytes.to_vec(),
                 dirty: true,
                 mtime: self.attempt_secs,
+                generation: 1,
             },
         );
         self.pdf = Some(id);
         Ok(())
     }
 
-    /// Verify every dirty target against the state observed at open.  This
-    /// runs before the first publication side effect.
     fn preflight_commit(&self, roles: &[(PublishRole, PathBuf)]) -> Result<(), CommitError> {
         for (role, id) in roles {
             let entry = self.overlay.get(id).expect("dirty entry");
@@ -926,6 +1081,13 @@ impl FileLayer {
                     path: entry.target.entry_path.clone(),
                     reason: "directory entry changed (symlink retargeted) during the attempt"
                         .into(),
+                });
+            }
+            if current.inode != entry.target.inode {
+                return Err(CommitError::Preflight {
+                    role: *role,
+                    path: entry.target.entry_path.clone(),
+                    reason: "target identity changed during the attempt".into(),
                 });
             }
             let kind = self.base_state(&entry.target).kind;
@@ -942,34 +1104,54 @@ impl FileLayer {
                     reason: "target type changed during the attempt".into(),
                 });
             }
-            let parent = entry
-                .target
-                .entry_path
-                .parent()
-                .filter(|parent| !parent.as_os_str().is_empty())
-                .unwrap_or_else(|| Path::new("."));
-            if !parent.is_dir() {
+            let parent = parent_of(&entry.target.entry_path);
+            if !parent.is_dir() || require_searchable(parent).is_err() {
                 return Err(CommitError::Preflight {
                     role: *role,
                     path: entry.target.entry_path.clone(),
-                    reason: "output parent disappeared during the attempt".into(),
+                    reason: "output parent disappeared or is not searchable".into(),
                 });
             }
-            if !writable_path(parent) {
-                return Err(CommitError::Preflight {
-                    role: *role,
-                    path: entry.target.entry_path.clone(),
-                    reason: "output parent is not writable".into(),
-                });
-            }
-            if matches!(entry.base.kind, TargetKind::Regular { .. })
-                && !writable_path(&entry.target.path)
-            {
-                return Err(CommitError::Preflight {
-                    role: *role,
-                    path: entry.target.entry_path.clone(),
-                    reason: "output target is not writable".into(),
-                });
+            match entry.base.kind {
+                TargetKind::Absent if entry.target.symlink.is_some() => {
+                    let target_parent = parent_of(&entry.target.path);
+                    if !target_parent.is_dir()
+                        || require_searchable(target_parent).is_err()
+                        || !writable_path(target_parent)
+                    {
+                        return Err(CommitError::Preflight {
+                            role: *role,
+                            path: entry.target.entry_path.clone(),
+                            reason: "dangling-symlink target parent is not writable".into(),
+                        });
+                    }
+                }
+                TargetKind::Absent => {
+                    if !writable_path(parent) {
+                        return Err(CommitError::Preflight {
+                            role: *role,
+                            path: entry.target.entry_path.clone(),
+                            reason: "output parent is not writable".into(),
+                        });
+                    }
+                }
+                _ => {
+                    if !writable_path(&entry.target.path) {
+                        return Err(CommitError::Preflight {
+                            role: *role,
+                            path: entry.target.entry_path.clone(),
+                            reason: "output target is not writable".into(),
+                        });
+                    }
+                    let target_parent = parent_of(&entry.target.path);
+                    if !target_parent.is_dir() || require_searchable(target_parent).is_err() {
+                        return Err(CommitError::Preflight {
+                            role: *role,
+                            path: entry.target.entry_path.clone(),
+                            reason: "output target parent disappeared or is not searchable".into(),
+                        });
+                    }
+                }
             }
         }
         Ok(())
@@ -982,20 +1164,25 @@ impl FileLayer {
     fn write_new(target: &Target, bytes: &[u8], serial: u64) -> std::io::Result<()> {
         static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
         let n = NEXT_TEMP.fetch_add(1, Ordering::Relaxed) ^ serial;
-        let parent = target
-            .entry_path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        let file_name = target
-            .entry_path
-            .file_name()
-            .map(OsString::from)
-            .unwrap_or_else(|| OsString::from("output"));
-        let mut temp_name = OsString::from(".");
-        temp_name.push(&file_name);
-        temp_name.push(format!(".lrs-session-{}-{}.tmp", std::process::id(), n));
-        let temp = parent.join(temp_name);
+        let parent = parent_of(&target.entry_path);
+        use std::os::unix::ffi::OsStrExt;
+        let digest = crate::checkpoint::sha256(
+            target
+                .entry_path
+                .file_name()
+                .map(|name| name.as_bytes())
+                .unwrap_or(b"output"),
+        );
+        let short = &digest[..8];
+        let temp_name = format!(
+            ".lrs-{}-{}-{n}.tmp",
+            std::process::id(),
+            crate::pdfutil::escape_hex(short)
+                .iter()
+                .map(|&byte| byte as char)
+                .collect::<String>()
+        );
+        let temp = parent.join(OsString::from(temp_name));
         let result = (|| {
             let mut file = std::fs::OpenOptions::new()
                 .write(true)
@@ -1018,6 +1205,8 @@ impl FileLayer {
     /// absent at open uses a same-directory temp + rename.  A mid-commit
     /// failure is reported with the files already published.
     pub(crate) fn commit(mut self) -> Result<Committed, CommitError> {
+        self.flush_outputs();
+        self.flush_log_buffer();
         let mut roles: Vec<(PublishRole, PathBuf)> = Vec::new();
         if let Some(log) = &self.log {
             roles.push((PublishRole::Log, log.clone()));
@@ -1057,7 +1246,9 @@ impl FileLayer {
             let path = entry.target.entry_path.clone();
             let bytes = &entry.bytes;
             let result = match entry.base.kind {
-                TargetKind::Absent => Self::write_new(&entry.target, bytes, index as u64),
+                TargetKind::Absent if entry.target.symlink.is_none() => {
+                    Self::write_new(&entry.target, bytes, index as u64)
+                }
                 _ => Self::write_direct(&entry.target, bytes),
             };
             match result {
@@ -1072,6 +1263,24 @@ impl FileLayer {
                         len: bytes.len(),
                     });
                     published.push(file.clone());
+                    #[cfg(test)]
+                    if self.fail_after_publish == Some(published.len()) {
+                        let (next_role, next_id) = roles[index + 1].clone();
+                        let next_path = self
+                            .overlay
+                            .get(&next_id)
+                            .expect("next dirty entry")
+                            .target
+                            .entry_path
+                            .clone();
+                        return Err(CommitError::Partial {
+                            published,
+                            role: next_role,
+                            path: next_path,
+                            reason: "injected late publication failure".into(),
+                            target_may_be_partial: false,
+                        });
+                    }
                     match role {
                         PublishRole::Log => committed.log = Some(file),
                         PublishRole::Output => committed.outputs.push(file),
@@ -1095,6 +1304,7 @@ impl FileLayer {
                 }
             }
         }
+        committed.journal = self.journal.take_events();
         Ok(committed)
     }
 }
@@ -1126,4 +1336,60 @@ fn writable_path(path: &Path) -> bool {
     };
     // SAFETY: name is NUL-terminated and access does not retain its pointer.
     unsafe { libc::access(name.as_ptr(), libc::W_OK) == 0 }
+}
+
+fn parent_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
+fn require_searchable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(name) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "path contains NUL",
+        ));
+    };
+    // SAFETY: name is NUL-terminated and access does not retain its pointer.
+    if unsafe { libc::access(name.as_ptr(), libc::X_OK) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "output parent is not searchable",
+        ))
+    }
+}
+
+fn require_writable(path: &Path) -> std::io::Result<()> {
+    if writable_path(path) {
+        Ok(())
+    } else {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "output parent is not writable",
+        ))
+    }
+}
+
+fn write_at(entry: &mut FileEntry, position: usize, bytes: &[u8]) {
+    if entry.bytes.len() < position {
+        entry.bytes.resize(position, 0);
+    }
+    let end = position.saturating_add(bytes.len());
+    if entry.bytes.len() < end {
+        entry.bytes.resize(end, 0);
+    }
+    entry.bytes[position..end].copy_from_slice(bytes);
+    entry.dirty = true;
+    entry.generation = entry.generation.wrapping_add(1);
+}
+
+#[cfg(test)]
+impl FileLayer {
+    pub(crate) fn fail_after_publications(&mut self, count: usize) {
+        self.fail_after_publish = Some(count);
+    }
 }

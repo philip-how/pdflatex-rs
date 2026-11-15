@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{Format, Kpse};
+use crate::{Format, Kpse, display_candidate};
 
 #[derive(Clone, Debug)]
 pub(crate) struct DiskEntry {
@@ -80,13 +80,15 @@ impl Kpse {
         format: Format,
         variants: &[String],
         casefold: bool,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
     ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let elements = self.elements(format);
         for raw in elements.iter() {
             let Some(element) = parse_element(raw) else {
                 continue;
             };
-            if let Some((db_index, base_rel)) = self.database_for(&element.base) {
+            let base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
+            if let Some((db_index, base_rel)) = self.database_for(&base.to_string_lossy()) {
                 if let Some(found) =
                     self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
                 {
@@ -97,8 +99,14 @@ impl Kpse {
             if element.db_only {
                 continue;
             }
-            let base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
-            if let Some(found) = self.search_disk(&base, &element.tokens, variants, casefold) {
+            if let Some(found) = self.search_disk(
+                &element.base,
+                &base,
+                &element.tokens,
+                variants,
+                casefold,
+                overlay,
+            ) {
                 return Some((found, crate::SearchOrigin::Disk));
             }
         }
@@ -108,10 +116,14 @@ impl Kpse {
     /// Bitmap glyph lookup: `name.dpipk` then `dpidpi/name.pk` in the PK
     /// search path.  kpsewhich applies this even when the requested name
     /// already contains the resolution.
-    pub(crate) fn find_glyph(&self, name: &str) -> Option<(PathBuf, crate::SearchOrigin)> {
+    pub(crate) fn find_glyph(
+        &self,
+        name: &str,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+    ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let (font, dpi) = split_glyph(name);
         for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
-            if let Some(found) = self.search(name, Format::Pk, &[candidate], false) {
+            if let Some(found) = self.search(name, Format::Pk, &[candidate], false, overlay) {
                 return Some(found);
             }
         }
@@ -178,16 +190,19 @@ impl Kpse {
 
     fn search_disk(
         &self,
-        base: &Path,
+        display_base: &str,
+        resolved_base: &Path,
         tokens: &[Token],
         variants: &[String],
         casefold: bool,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
     ) -> Option<PathBuf> {
+        let present = |path: &Path| path.is_file() || overlay.is_some_and(|probe| probe(path));
         if tokens.is_empty() {
             for variant in variants {
-                let path = base.join(variant);
-                if path.is_file() {
-                    return Some(path);
+                let path = resolved_base.join(variant);
+                if present(&path) {
+                    return Some(display_candidate(display_base, resolved_base, &path));
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {
@@ -198,18 +213,18 @@ impl Kpse {
             return None;
         }
 
-        let dirs = self.disk_dirs(base);
+        let dirs = self.disk_dirs(resolved_base);
         for dir in dirs.iter() {
             if !glob_match(
-                relative_subdir(&base.to_string_lossy(), &dir.to_string_lossy()),
+                relative_subdir(&resolved_base.to_string_lossy(), &dir.to_string_lossy()),
                 tokens,
             ) {
                 continue;
             }
             for variant in variants {
                 let path = dir.join(variant);
-                if path.is_file() {
-                    return Some(path);
+                if present(&path) {
+                    return Some(display_candidate(display_base, resolved_base, &path));
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {

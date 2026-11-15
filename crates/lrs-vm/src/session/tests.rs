@@ -20,9 +20,14 @@ fn format_path() -> Option<PathBuf> {
 
 fn require_format() -> Option<PathBuf> {
     if lrs_kpse::default_selfdir().is_none() {
+        eprintln!("skipping session test: no TeX installation/selfdir");
         return None;
     }
-    format_path()
+    let path = format_path();
+    if path.is_none() {
+        eprintln!("skipping session test: no genuine format (set LRS_SESSION_FORMAT)");
+    }
+    path
 }
 
 fn test_dir(tag: &str) -> PathBuf {
@@ -92,6 +97,21 @@ fn snapshot_dir(dir: &Path) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+fn assert_has_outputs(files: &[(String, Vec<u8>)], job: &str) {
+    for name in [
+        format!("{job}.log"),
+        format!("{job}.pdf"),
+        format!("{job}.aux"),
+    ] {
+        assert!(
+            files
+                .iter()
+                .any(|(found, bytes)| found == &name && !bytes.is_empty()),
+            "missing or empty published {name}: {files:?}"
+        );
+    }
+}
+
 fn assert_same_files(first: &[(String, Vec<u8>)], second: &[(String, Vec<u8>)], context: &str) {
     let names: Vec<&String> = first.iter().map(|(n, _)| n).collect();
     let second_names: Vec<&String> = second.iter().map(|(n, _)| n).collect();
@@ -128,6 +148,17 @@ fn two_clean_attempts_are_independent_and_exact() {
     let first = run_attempt(&session, "main.tex", None);
     assert!(!first.status.exit_failure, "clean attempt failed");
     let first_files = snapshot_dir(&dir);
+    assert_has_outputs(&first_files, "main");
+    assert!(
+        first.files.journal.iter().any(|event| matches!(
+            event,
+            JournalEvent::Publish {
+                role: PublishRole::Pdf,
+                ..
+            }
+        )),
+        "committed journal must retain the PDF publication event"
+    );
     let second = run_attempt(&session, "main.tex", None);
     assert!(!second.status.exit_failure, "second clean attempt failed");
     let second_files = snapshot_dir(&dir);
@@ -162,6 +193,7 @@ fn discard_leaves_prior_artifacts_and_following_attempt_exact() {
     let first = run_attempt(&session, "main.tex", None);
     assert!(!first.status.exit_failure);
     let before = snapshot_dir(&dir);
+    assert_has_outputs(&before, "main");
 
     let mut attempt = session
         .start(CompileRequest {
@@ -195,15 +227,16 @@ fn memory_source_matches_staged_bytes_and_never_writes_disk() {
     std::fs::write(overlaid.join("main.tex"), &disk_bytes).expect("disk source");
 
     let staged_session = session(&format, &staged);
-    let staged_result = run_attempt(&staged_session, "main.tex", None);
+    let staged_result = run_attempt(&staged_session, "main", None);
     assert!(!staged_result.status.exit_failure);
     let staged_files = snapshot_outputs(&staged);
+    let staged_disk = std::fs::read(staged.join("main.tex")).expect("staged source");
 
     let overlaid_session = session(&format, &overlaid);
     let mut attempt = overlaid_session
         .start(CompileRequest {
             source: SourceInput::Memory {
-                logical_path: "main.tex".into(),
+                logical_path: "main".into(),
                 bytes: bytes.clone(),
             },
             job_name: None,
@@ -213,6 +246,7 @@ fn memory_source_matches_staged_bytes_and_never_writes_disk() {
     let result = attempt.commit().expect("commit overlay");
     assert!(!result.status.exit_failure);
     let overlay_files = snapshot_outputs(&overlaid);
+    assert_has_outputs(&overlay_files, "main");
     assert_same_files(
         &staged_files,
         &overlay_files,
@@ -223,6 +257,7 @@ fn memory_source_matches_staged_bytes_and_never_writes_disk() {
         disk_bytes,
         "the unsaved-source overlay must never write the disk source"
     );
+    assert_eq!(staged_disk, bytes, "staged bytes are unchanged");
     cleanup(&staged);
     cleanup(&overlaid);
 }
@@ -734,7 +769,8 @@ fn hardlink_targets_keep_native_content_semantics() {
     write_source(
         &dir,
         "main.tex",
-        "\\immediate\\openout1=alias.txt\n\\immediate\\write1{hard}\n\\immediate\\closeout1",
+        "\\immediate\\openout1=alias.txt\n\\immediate\\write1{hard}\n\\immediate\\closeout1\n\
+         \\typeout{HARD-DUMP:\\pdffiledump offset 0 length 99 {target.txt}}",
     );
     let session = session(&format, &dir);
     let result = run_attempt(&session, "main.tex", None);
@@ -747,6 +783,11 @@ fn hardlink_targets_keep_native_content_semantics() {
         std::fs::read(dir.join("alias.txt")).expect("alias"),
         b"hard\n"
     );
+    let log = std::fs::read_to_string(dir.join("main.log")).expect("log");
+    assert!(
+        log.contains("HARD-DUMP:686172640A"),
+        "hardlink read view must see the written inode: {log}"
+    );
     use std::os::unix::fs::MetadataExt;
     assert_eq!(
         std::fs::metadata(dir.join("target.txt"))
@@ -755,6 +796,20 @@ fn hardlink_targets_keep_native_content_semantics() {
         2,
         "direct publication must preserve the hardlink"
     );
+    // Two concurrent handles through separate hardlink names are ambiguous.
+    let mut layer = FileLayer::new(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        946_684_800,
+    );
+    layer
+        .open_output(1, "target.txt")
+        .expect("first hardlink handle");
+    match layer.open_output(2, "alias.txt") {
+        Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::Unsupported),
+        Ok(()) => panic!("two hardlink output handles must be refused"),
+    }
     cleanup(&dir);
 }
 
@@ -772,21 +827,45 @@ fn file_layer_models_two_handles_and_truncation() {
         946_684_800,
     );
     layer.open_output(1, "shared.txt").expect("open one");
-    layer.write_output(1, b"abcdef");
+    layer.write_output(1, b"abcdef\n");
     layer.open_output(2, "shared.txt").expect("open two");
-    layer.write_output(2, b"XY");
-    layer.write_output(1, b"Z");
-    let view = layer
-        .read_file(Path::new("shared.txt"), ReadMode::Whole)
-        .expect("logical read");
-    assert_eq!(view, b"XY\0\0\0\0Z");
+    layer.write_output(2, b"XY\n");
+    layer.write_output(1, b"Z\n");
+    assert_eq!(
+        layer
+            .read_file(Path::new("shared.txt"), ReadMode::Whole)
+            .expect("logical read"),
+        b""
+    );
     layer.close_output(1);
+    assert_eq!(
+        layer
+            .read_file(Path::new("shared.txt"), ReadMode::Whole)
+            .expect("logical read after close one"),
+        b"abcdef\nZ\n"
+    );
     layer.close_output(2);
+    layer.open_output(3, "same.bin").expect("open same one");
+    layer.write_output(3, b"AAAA");
+    layer.close_output(3);
+    let first_stat = layer
+        .stat_identity(Path::new("same.bin"))
+        .expect("stat one");
+    layer.open_output(4, "same.bin").expect("open same two");
+    layer.write_output(4, b"BBBB");
+    layer.close_output(4);
+    let second_stat = layer
+        .stat_identity(Path::new("same.bin"))
+        .expect("stat two");
+    assert_ne!(
+        first_stat.2, second_stat.2,
+        "same-length content rewrite must change the released-document identity"
+    );
     let committed = layer.commit().expect("commit");
-    assert_eq!(committed.outputs.len(), 1);
+    assert_eq!(committed.outputs.len(), 2);
     assert_eq!(
         std::fs::read(dir.join("shared.txt")).expect("durable"),
-        b"XY\0\0\0\0Z"
+        b"XY\ndef\nZ\n"
     );
     cleanup(&dir);
 }
@@ -874,7 +953,6 @@ struct CampaignCase {
     source: &'static str,
     job: &'static str,
     assets: &'static [&'static str],
-    pass: Option<&'static str>,
     warm: &'static [&'static str],
 }
 
@@ -885,7 +963,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "hello.tex",
         job: "hello",
         assets: &[],
-        pass: None,
         warm: &[],
     },
     CampaignCase {
@@ -894,7 +971,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "gx-article.tex",
         job: "gx-article",
         assets: &["gx-assets"],
-        pass: None,
         warm: &[],
     },
     CampaignCase {
@@ -903,7 +979,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "main.tex",
         job: "main",
         assets: &[],
-        pass: Some("pass-3"),
         warm: &[],
     },
     CampaignCase {
@@ -912,7 +987,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "main.tex",
         job: "main",
         assets: &[],
-        pass: Some("pass-3"),
         warm: &[],
     },
     CampaignCase {
@@ -921,7 +995,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "Main.tex",
         job: "Main",
         assets: &[],
-        pass: Some("pass-4"),
         warm: &[],
     },
     CampaignCase {
@@ -930,7 +1003,6 @@ const CAMPAIGN_CASES: &[CampaignCase] = &[
         source: "main.tex",
         job: "main",
         assets: &[],
-        pass: Some("pass-3"),
         warm: &["main.listing", "main.ptc"],
     },
 ];
@@ -977,9 +1049,6 @@ fn prepare_case_dir(case: &CampaignCase, dest: &Path, fix: &Path, corpus: &Path,
     } else {
         copy_tree(&corpus.join(case.id).join("prepared"), dest);
     }
-    if let Some(pass) = case.pass {
-        let _ = pass;
-    }
     let seed = seeds.join(case.id);
     for entry in std::fs::read_dir(&seed).expect("seed dir") {
         let entry = entry.expect("seed");
@@ -1012,7 +1081,8 @@ fn artifact_union(dir: &Path, job: &str) -> Vec<(String, Vec<u8>)> {
             .and_then(|ext| ext.to_str())
             .map(|ext| AUX_SUFFIXES.contains(&format!(".{ext}").as_str()))
             .unwrap_or(false);
-        if is_aux || name == format!("{job}.log") || name == format!("{job}.pdf") {
+        let is_extra = name == "main.listing" || name == "main.ptc";
+        if is_aux || is_extra || name == format!("{job}.log") || name == format!("{job}.pdf") {
             out.push((name, std::fs::read(entry.path()).expect("artifact")));
         }
     }
@@ -1067,6 +1137,7 @@ fn frozen_run(
 #[test]
 fn fixed_six_case_three_attempt_campaign() {
     if std::env::var_os("LRS_SESSION_CAMPAIGN").is_none() {
+        eprintln!("skipping gated six-case campaign (set LRS_SESSION_CAMPAIGN=1)");
         return;
     }
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
@@ -1169,7 +1240,6 @@ fn fixed_six_case_three_attempt_campaign() {
             vec![
                 ("SOURCE_DATE_EPOCH".into(), "946684800".into()),
                 ("FORCE_SOURCE_DATE".into(), "1".into()),
-                ("TZ".into(), "UTC".into()),
                 ("LC_ALL".into(), "C".into()),
                 ("LANG".into(), "C".into()),
             ],
@@ -1284,12 +1354,18 @@ fn unwritable_output_parent_is_refused_at_openout() {
     );
     std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o555)).expect("chmod");
     let session = session(&format, &dir);
-    let result = run_attempt(&session, "main.tex", None);
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Disk {
+                path: "main.tex".into(),
+            },
+            job_name: None,
+        })
+        .expect("start");
+    let status = attempt.run();
+    attempt.discard();
     std::fs::set_permissions(&ro, std::fs::Permissions::from_mode(0o755)).expect("chmod back");
-    assert!(
-        result.status.exit_failure,
-        "openout must fail like File::create"
-    );
+    assert!(status.exit_failure, "openout must fail like File::create");
     assert!(
         !ro.join("probe.txt").exists(),
         "no durable file may be created after a refused open"
@@ -1310,20 +1386,49 @@ fn late_publication_failure_is_a_typed_partial() {
         session.resolver().clone(),
         946_684_800,
     );
-    let long = format!("{}.txt", "x".repeat(300));
-    layer.open_output(1, &long).expect("open preflight");
+    layer.open_log("job.log").expect("log preflight");
+    layer.write_log(b"log bytes\n");
+    layer.open_output(1, "out.txt").expect("output preflight");
     layer.write_output(1, b"data");
+    layer.fail_after_publications(1);
     match layer.commit() {
         Err(CommitError::Partial {
             published,
             target_may_be_partial,
             ..
         }) => {
-            assert!(published.is_empty(), "nothing could be published");
-            assert!(!target_may_be_partial, "absent target uses temp+rename");
+            assert_eq!(published.len(), 1, "the log was published before failure");
+            assert!(!target_may_be_partial, "remaining target is absent");
         }
         other => panic!("expected typed partial publication failure, got {other:?}"),
     }
+    assert!(dir.join("job.log").is_file());
+    assert!(!dir.join("out.txt").exists());
+    cleanup(&dir);
+}
+
+#[test]
+fn native_valid_long_output_name_is_published() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("long-name");
+    let session = session(&format, &dir);
+    let mut layer = FileLayer::new(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        946_684_800,
+    );
+    let long = format!("{}.txt", "x".repeat(200));
+    layer.open_output(1, &long).expect("open long name");
+    layer.write_output(1, b"long-name-data");
+    let committed = layer.commit().expect("publish long name");
+    assert_eq!(committed.outputs.len(), 1);
+    assert_eq!(
+        std::fs::read(dir.join(&long)).expect("long output"),
+        b"long-name-data"
+    );
     cleanup(&dir);
 }
 
@@ -1486,4 +1591,337 @@ fn attempt_elapsed_time_starts_fresh_and_does_not_expose_uptime() {
         "live elapsed ticks should reflect this attempt, not session/process uptime: {value}"
     );
     cleanup(&live_dir);
+}
+
+#[test]
+fn hyperref_changed_source_second_pass_matches_clean_baseline() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/trial/hyperref-suffix-edit-contract-2026-11-15/fixture");
+    let original = fixtures.join("article-original.tex");
+    let edited = fixtures.join("article-edited.tex");
+    if !original.is_file() || !edited.is_file() {
+        return;
+    }
+    let first_dir = test_dir("hyperref-first");
+    let clean_dir = test_dir("hyperref-clean");
+    for dir in [&first_dir, &clean_dir] {
+        std::fs::copy(&original, dir.join("original.tex")).expect("original");
+        std::fs::copy(&edited, dir.join("edited.tex")).expect("edited");
+    }
+    let original_bytes = std::fs::read(first_dir.join("original.tex")).expect("original bytes");
+    let first_session = session(&format, &first_dir);
+    let pass1 = run_attempt(&first_session, "original.tex", Some("article"));
+    assert!(!pass1.status.exit_failure, "hyperref pass 1 failed");
+    let pass1_aux = std::fs::read(first_dir.join("article.aux")).expect("pass1 aux");
+    let pass1_out = std::fs::read(first_dir.join("article.out")).expect("pass1 out");
+    std::fs::copy(first_dir.join("article.aux"), clean_dir.join("article.aux"))
+        .expect("baseline aux");
+    std::fs::copy(first_dir.join("article.out"), clean_dir.join("article.out"))
+        .expect("baseline out");
+    assert_eq!(
+        std::fs::read(clean_dir.join("article.aux")).expect("copied aux"),
+        pass1_aux,
+        "clean pass-2 starts from the exact pass-1 aux"
+    );
+    assert_eq!(
+        std::fs::read(clean_dir.join("article.out")).expect("copied out"),
+        pass1_out,
+        "clean pass-2 starts from the exact pass-1 out"
+    );
+    let pass2 = run_attempt(&first_session, "edited.tex", Some("article"));
+    assert!(!pass2.status.exit_failure, "session hyperref pass 2 failed");
+    let clean_session = session(&format, &clean_dir);
+    let clean_pass2 = run_attempt(&clean_session, "edited.tex", Some("article"));
+    assert!(
+        !clean_pass2.status.exit_failure,
+        "clean hyperref pass 2 failed"
+    );
+    assert_same_files(
+        &snapshot_outputs(&clean_dir),
+        &snapshot_outputs(&first_dir),
+        "changed-source pass 2 vs equivalent clean pass 2",
+    );
+    assert_eq!(
+        std::fs::read(first_dir.join("original.tex")).expect("original after"),
+        original_bytes,
+        "the session must not rewrite its source files"
+    );
+    cleanup(&first_dir);
+    cleanup(&clean_dir);
+}
+
+#[test]
+fn missing_file_and_changed_memory_source_are_reobserved_next_attempt() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("reobserve");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\IfFileExists{late.tex}{\\typeout{LATE:YES}}{\\typeout{LATE:NO}}",
+    );
+    let session = session(&format, &dir);
+    let first = run_attempt(&session, "main.tex", None);
+    assert!(!first.status.exit_failure);
+    let first_log = std::fs::read_to_string(dir.join("main.log")).expect("first log");
+    assert!(first_log.contains("LATE:NO"), "missing file: {first_log}");
+    std::fs::write(dir.join("late.tex"), "\\typeout{LATE-INPUT}\n").expect("late file");
+    let second = run_attempt(&session, "main.tex", None);
+    assert!(!second.status.exit_failure);
+    let second_log = std::fs::read_to_string(dir.join("main.log")).expect("second log");
+    assert!(
+        second_log.contains("LATE:YES"),
+        "a file appearing between attempts must be observed: {second_log}"
+    );
+
+    let body = article("first memory body");
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Memory {
+                logical_path: "memory.tex".into(),
+                bytes: body.into_bytes(),
+            },
+            job_name: Some("memory".into()),
+        })
+        .expect("first memory");
+    attempt.run();
+    let first = attempt.commit().expect("first memory commit");
+    assert!(!first.status.exit_failure);
+    let first_pdf = std::fs::read(dir.join("memory.pdf")).expect("first memory pdf");
+    let changed = article("second memory body with different text");
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Memory {
+                logical_path: "memory.tex".into(),
+                bytes: changed.into_bytes(),
+            },
+            job_name: Some("memory".into()),
+        })
+        .expect("second memory");
+    attempt.run();
+    let second = attempt.commit().expect("second memory commit");
+    assert!(!second.status.exit_failure);
+    let second_pdf = std::fs::read(dir.join("memory.pdf")).expect("second memory pdf");
+    assert_ne!(first_pdf, second_pdf);
+    assert!(
+        !dir.join("memory.tex").exists(),
+        "memory source must not create the disk source"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn fatal_attempt_cannot_be_committed() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("fatal");
+    write_source(&dir, "main.tex", "\\pdfdraftmode=1 page");
+    let session = session(&format, &dir);
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Disk {
+                path: "main.tex".into(),
+            },
+            job_name: None,
+        })
+        .expect("start");
+    let status = attempt.run();
+    assert!(
+        status.exit_failure,
+        "pdfdraftmode is a fatal PDF backend error"
+    );
+    assert!(matches!(attempt.commit(), Err(CommitError::FatalAttempt)));
+    assert!(
+        !dir.join("main.pdf").exists() && !dir.join("main.aux").exists(),
+        "a fatal attempt must not publish"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn device_output_is_explicitly_refused() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("device-output");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\immediate\\openout1=/dev/null\n\\immediate\\write1{no}\n\\immediate\\closeout1",
+    );
+    let session = session(&format, &dir);
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Disk {
+                path: "main.tex".into(),
+            },
+            job_name: None,
+        })
+        .expect("start");
+    let status = attempt.run();
+    attempt.discard();
+    assert!(status.exit_failure, "device output must be refused");
+    assert!(!dir.join("main.pdf").exists());
+    cleanup(&dir);
+}
+
+#[test]
+fn relative_texinputs_finds_overlay_and_keeps_relative_display() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("relative-texinputs");
+    std::fs::create_dir(dir.join("extra")).expect("extra");
+    std::fs::write(dir.join("extra/disk.tex"), "\\typeout{DISK-EXTRA}\n").expect("disk extra");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\immediate\\openout1=extra/gen.tex\n\
+         \\immediate\\write1{GENERATED-EXTRA}\n\
+         \\immediate\\closeout1\n\
+         \\input{gen.tex}\n\
+         \\input{disk.tex}",
+    );
+    let texinputs = "extra:$TEXMFDOTDIR:$TEXMF/tex/{$progname,generic,latex,}//";
+    let session = Session::new_with_env_overrides(
+        &format,
+        &dir,
+        profile(),
+        vec![("TEXINPUTS".into(), texinputs.into())],
+    )
+    .expect("session");
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Disk {
+                path: "main.tex".into(),
+            },
+            job_name: None,
+        })
+        .expect("start");
+    attempt.run();
+    let journal = attempt.journal().events().to_vec();
+    let result = attempt.commit().expect("commit");
+    assert!(!result.status.exit_failure);
+    let log = std::fs::read_to_string(dir.join("main.log")).expect("log");
+    assert!(
+        log.contains("(./extra/gen.tex"),
+        "relative display for overlay: {log}"
+    );
+    assert!(
+        log.contains("(./extra/disk.tex"),
+        "relative display for disk search: {log}"
+    );
+    assert!(
+        journal.iter().any(|event| matches!(
+            event,
+            JournalEvent::Lookup {
+                format: lrs_kpse::Format::Tex,
+                name,
+                outcome: LookupOutcome::Present {
+                    via: LookupVia::Overlay,
+                    ..
+                },
+            } if name == b"gen.tex"
+        )),
+        "overlay-created search-path file must resolve through the overlay"
+    );
+    assert_eq!(
+        std::fs::read(dir.join("extra/gen.tex")).expect("generated"),
+        b"GENERATED-EXTRA\n"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn existing_writable_outputs_work_in_a_read_only_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("readonly-dir");
+    write_source(&dir, "main.tex", "read-only directory compile");
+    for name in ["main.log", "main.aux", "main.pdf"] {
+        std::fs::write(dir.join(name), b"").expect("preexisting output");
+        std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o644))
+            .expect("file mode");
+    }
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).expect("dir mode");
+    let session = session(&format, &dir);
+    let result = run_attempt(&session, "main.tex", None);
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).expect("dir mode");
+    assert!(
+        !result.status.exit_failure,
+        "native-valid existing writable outputs were refused"
+    );
+    assert!(std::fs::metadata(dir.join("main.pdf")).expect("pdf").len() > 0);
+    assert!(std::fs::metadata(dir.join("main.log")).expect("log").len() > 0);
+    cleanup(&dir);
+}
+
+#[test]
+fn dangling_symlink_is_written_through_and_preserved() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("dangling-symlink");
+    std::os::unix::fs::symlink("missing-target.txt", dir.join("link.txt")).expect("symlink");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\immediate\\openout1=link.txt\n\\immediate\\write1{through}\n\\immediate\\closeout1",
+    );
+    let session = session(&format, &dir);
+    let result = run_attempt(&session, "main.tex", None);
+    assert!(!result.status.exit_failure);
+    assert!(
+        std::fs::symlink_metadata(dir.join("link.txt"))
+            .expect("link")
+            .file_type()
+            .is_symlink(),
+        "commit must not replace the dangling link with a regular file"
+    );
+    assert_eq!(
+        std::fs::read(dir.join("missing-target.txt")).expect("target"),
+        b"through\n"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn open_output_matches_native_bufwriter_visibility() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("output-buffer");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\immediate\\openout1=probe.txt\n\
+         \\immediate\\write1{abc}\n\
+         \\typeout{OPEN-SIZE:\\pdffilesize{probe.txt}}\n\
+         \\immediate\\openin2=probe.txt\n\
+         \\read2 to \\x\n\
+         \\immediate\\closein2\n\
+         \\typeout{OPEN-READ:[\\x]}\n\
+         \\immediate\\closeout1\n\
+         \\typeout{CLOSED-SIZE:\\pdffilesize{probe.txt}}\n\
+         \\immediate\\openin2=probe.txt\n\
+         \\read2 to \\x\n\
+         \\immediate\\closein2\n\
+         \\typeout{CLOSED-READ:[\\x]}",
+    );
+    let session = session(&format, &dir);
+    let result = run_attempt(&session, "main.tex", None);
+    assert!(!result.status.exit_failure);
+    let log = std::fs::read_to_string(dir.join("main.log")).expect("log");
+    assert!(log.contains("OPEN-SIZE:0"), "open size: {log}");
+    assert!(log.contains("OPEN-READ:[\n\n]"), "open read: {log}");
+    assert!(log.contains("CLOSED-SIZE:4"), "closed size: {log}");
+    assert!(log.contains("CLOSED-READ:[abc ]"), "closed read: {log}");
+    cleanup(&dir);
 }

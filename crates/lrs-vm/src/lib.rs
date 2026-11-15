@@ -1964,9 +1964,9 @@ impl Vm {
             // initialization; with no accepted pages it remains empty and
             // `No pages of output.` is printed.
             let name = doc.output_name().to_string();
-            if let Err(error) = self.host.publish_pdf(&name, b"") {
-                self.report_pdf_publish_error(&name, &error);
-            }
+            // Native zero-page output ignores the empty-file write error;
+            // ordinary CLI behavior stays byte/status compatible.
+            let _ = self.host.publish_pdf(&name, b"");
             return None;
         }
         let creation_date = crate::pdfutil::creation_date(&self.pdf, &self.host);

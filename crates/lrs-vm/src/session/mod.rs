@@ -14,10 +14,14 @@
 //!   identity and the resolver configuration are reused;
 //! - a format carrying runtime image rows is refused because restoring it
 //!   would reopen external files outside the attempt view;
-//! - `TZ`/`localtime` is process-global.  A session records the process `TZ`
-//!   and does not pretend to isolate a later external environment change;
+//! - `TZ`/`localtime` is process-global.  A session records the process `TZ`,
+//!   rejects a `TZ` override instead of silently ignoring it, and does not
+//!   pretend to isolate a later external environment change;
 //! - terminal input is closed (`StdinPolicy`), matching nonstop/batch
-//!   compilation; interactive stdin is not faked;
+//!   compilation; interactive stdin is not faked.  As in the ordinary loader,
+//!   the restored format's interaction/e-TeX launch state is authoritative
+//!   after `load_format`; a non-batch format is outside the supported
+//!   clean-compile profile and can still prompt (closed stdin sees EOF);
 //! - device/FIFO/socket output targets are refused explicitly;
 //! - publication is per-attempt and not crash-atomic across files.
 
@@ -149,8 +153,9 @@ impl std::fmt::Display for SessionError {
 
 impl std::error::Error for SessionError {}
 
-/// Validated immutable format bytes.  The full decode/restore happens per
-/// attempt; only the file read and SHA-256 identity are paid once.
+/// Framing-validated immutable format bytes.  The full bincode/printable
+/// decode, restore and validation happen per attempt before side effects;
+/// only the canonical file read and SHA-256 identity are paid once.
 pub(crate) struct FormatBaseline {
     pub(crate) path: PathBuf,
     pub(crate) display: String,
@@ -160,6 +165,7 @@ pub(crate) struct FormatBaseline {
 
 impl FormatBaseline {
     pub(crate) fn load(path: &Path) -> Result<FormatBaseline, SessionError> {
+        let path = &std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
         let bytes = std::fs::read(path).map_err(|error| {
             SessionError::Format(format!("cannot read {}: {error}", path.display()))
         })?;
@@ -241,7 +247,7 @@ pub(crate) struct Session {
     profile: SessionProfile,
     resolver: Arc<Kpse>,
     format: FormatBaseline,
-    startup: Instant,
+    startup: Duration,
 }
 
 impl Session {
@@ -280,6 +286,15 @@ impl Session {
             ));
         }
         let mut vars: HashMap<String, String> = std::env::vars().collect();
+        if let Some((_, value)) = overrides.iter().find(|(key, _)| key == "TZ") {
+            let current = std::env::var("TZ").ok();
+            if current.as_deref() != Some(value.as_str()) {
+                return Err(SessionError::Unsupported(
+                    "TZ is process-global; a session cannot override it (use a fresh process)"
+                        .into(),
+                ));
+            }
+        }
         let mut overrides_map = HashMap::new();
         for (key, value) in overrides {
             overrides_map.insert(key.clone(), value.clone());
@@ -351,7 +366,7 @@ impl Session {
             profile,
             resolver: Arc::new(resolver),
             format,
-            startup,
+            startup: startup.elapsed(),
         })
     }
 
@@ -384,7 +399,7 @@ impl Session {
     /// configuration/`ls-R` setup and the format file read.  Format decode is
     /// deliberately excluded; it happens per attempt.
     pub(crate) fn startup_elapsed(&self) -> Duration {
-        self.startup.elapsed()
+        self.startup
     }
 
     pub(crate) fn start(&self, request: CompileRequest) -> Result<CompileAttempt, SessionError> {
@@ -429,7 +444,13 @@ impl Session {
             bytes,
         } = &request.source
         {
-            host.install_source_overlay(Path::new(logical_path), bytes.clone());
+            let requested = Path::new(logical_path);
+            let actual = if requested.extension().is_none() {
+                requested.with_extension("tex")
+            } else {
+                requested.to_path_buf()
+            };
+            host.install_source_overlay(&actual, bytes.clone());
         }
         let mut vm = Vm::new_with_host(
             host,
@@ -440,17 +461,18 @@ impl Session {
         .map_err(SessionError::Startup)?;
         vm.set_shell_escape_policy(self.profile.shell_escape);
         vm.ini = false;
+        vm.load_format_bytes(&self.format.bytes, &self.format.display)
+            .map_err(SessionError::Format)?;
+        // The ordinary loader restores the format's interaction/e-TeX launch
+        // state; the session preserves that exact behavior.  The profile
+        // supplies the pre-load constructor policy and the closed stdin.
         if let Some(job_name) = &request.job_name {
             vm.job_name = job_name.clone();
         }
-        let setup_start = Instant::now();
-        vm.load_format_bytes(&self.format.bytes, &self.format.display)
-            .map_err(SessionError::Format)?;
         // Format restore replaces `State::pdf`; the elapsed timer is
-        // runtime-only and must start at this attempt, never at the clock
-        // baked into the dumped state.
+        // runtime-only and must start at this attempt.
         vm.pdf.reset_timer((secs, micros));
-        let setup = setup_start.elapsed();
+        let setup = prepared.elapsed();
         Ok(CompileAttempt {
             vm,
             source_arg,
@@ -510,6 +532,9 @@ impl CompileAttempt {
     /// Publish this attempt's log, named outputs and PDF.  Prior durable
     /// artifacts are unchanged if this is never called.
     pub(crate) fn commit(self) -> Result<CommittedAttempt, CommitError> {
+        if self.vm.fatal || self.vm.pdf_aborted {
+            return Err(CommitError::FatalAttempt);
+        }
         let CompileAttempt {
             mut vm,
             setup,

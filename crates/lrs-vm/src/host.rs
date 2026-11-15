@@ -450,7 +450,7 @@ impl Host {
 
     pub fn flush_log(&mut self) {
         if let Some(attempt) = self.attempt.as_mut() {
-            let _ = attempt;
+            attempt.layer.flush_log_buffer();
             return;
         }
         if let Some(f) = self.log_file.as_mut() {
