@@ -1945,6 +1945,9 @@ fn loaded_checkpoint_process_helper() {
         Vm::new(BATCH_MODE, false)
     }
     .expect("test startup environment");
+    if let Ok(tcx) = std::env::var("LRS_CHECKPOINT_TCX") {
+        vm.host.set_translate_file(&tcx);
+    }
     let fresh_format_role = matches!(
         role.as_str(),
         "resume-edit-loaded-fresh"
@@ -7930,6 +7933,20 @@ fn loaded_pdf_helper(
         .expect("spawn loaded-format PDF-shell checkpoint helper")
 }
 
+fn loaded_pdf_helper_env(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+    name: &str,
+    value: &str,
+) -> Output {
+    let mut command = loaded_pdf_command(role, dir, source, format, capsule);
+    command.env(name, value);
+    command.output().expect("spawn loaded-format PDF-shell checkpoint helper")
+}
+
 fn rewrite_loaded_pdf_capsule(
     path: &Path,
     dest: &Path,
@@ -9578,13 +9595,33 @@ fn pdf_object_text(doc: &lopdf::Document, object: &lopdf::Object) -> Vec<u8> {
     }
 }
 
+fn assert_pdf_openaction(doc: &lopdf::Document, catalog: &lopdf::Dictionary) {
+    let action = pdf_object_dict(
+        doc,
+        catalog.get(b"OpenAction").expect("catalog has /OpenAction"),
+    );
+    assert!(
+        action.get(b"S").is_ok(),
+        "catalog OpenAction has no /S action type"
+    );
+    assert!(
+        action.get(b"D").is_ok() || action.get(b"URI").is_ok(),
+        "catalog OpenAction has neither /D nor /URI"
+    );
+}
+
 fn assert_hyperref_first_pass_pdf(bytes: &[u8]) -> String {
     let doc = lopdf::Document::load_mem(bytes).expect("parse first-pass PDF");
     assert_eq!(doc.get_pages().len(), 1, "first pass page count");
     let catalog = doc.catalog().expect("catalog");
+    assert_pdf_openaction(&doc, catalog);
     assert!(
         catalog.get(b"Outlines").is_err(),
         "first pass unexpectedly carries an outline"
+    );
+    assert!(
+        catalog.get(b"Names").is_ok(),
+        "first pass has no named-destination name tree"
     );
     let names = pdf_dest_names(&doc);
     assert!(
@@ -9629,6 +9666,11 @@ fn assert_hyperref_second_pass_pdf(bytes: &[u8]) -> String {
     let doc = lopdf::Document::load_mem(bytes).expect("parse second-pass PDF");
     assert_eq!(doc.get_pages().len(), 1, "second pass page count");
     let catalog = doc.catalog().expect("catalog");
+    assert_pdf_openaction(&doc, catalog);
+    assert!(
+        catalog.get(b"Names").is_ok(),
+        "second pass has no named-destination name tree"
+    );
     let outlines = pdf_object_dict(
         &doc,
         catalog.get(b"Outlines").expect("second pass catalog outline"),
@@ -9987,6 +10029,31 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
     );
     assert!(!ordinary_capsule.exists());
     eprintln!("TWO-OUTPUT-ORDINARY-REFUSAL-OK");
+
+    // A TCX translation profile is outside the exact input-baseline contract.
+    let tcx = crate::host::Host::find_file("natural.tcx", lrs_kpse::Format::Web2c)
+        .expect("installed natural.tcx")
+        .0;
+    let tcx_dir = make_job_dir(&root, "tcx-refusal");
+    fs::copy(&source, tcx_dir.join("article.tex")).unwrap();
+    let tcx_capsule = tcx_dir.join("tcx.cap");
+    let tcx_result = loaded_pdf_helper_env(
+        "capture-two-output-loaded",
+        &tcx_dir,
+        &tcx_dir.join("article.tex"),
+        &format,
+        Some(&tcx_capsule),
+        "LRS_CHECKPOINT_TCX",
+        tcx.to_str().expect("utf-8 tcx path"),
+    );
+    assert_eq!(tcx_result.status.code(), Some(20), "{}", stderr(&tcx_result));
+    assert!(
+        stderr(&tcx_result).contains("TCX character translation"),
+        "{}",
+        stderr(&tcx_result)
+    );
+    assert!(!tcx_capsule.exists());
+    eprintln!("TWO-OUTPUT-TCX-REFUSAL-OK");
 
     // The older V10 PDF-shell profile still refuses the genuine second-pass
     // shape with its unchanged reasons.
@@ -10625,7 +10692,16 @@ fn loaded_two_output_append_failures_retry_and_late_lookup_rollback() {
         Some(&capsule),
     );
     require_success(&retry, "same-VM retry after append failure");
-    assert!(stderr(&retry).contains("TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED"));
+    for which in ["log", "aux", "out"] {
+        assert!(
+            stderr(&retry).contains(&format!(
+                "TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: {which} retrying same VM"
+            )),
+            "retry did not exercise {which}: {}",
+            stderr(&retry)
+        );
+    }
+    eprintln!("{}", stderr(&retry));
     assert_eq!(read(&job.join("article.log")), native_log);
     assert_eq!(read(&job.join("article.pdf")), native_pdf);
     assert_eq!(read(&job.join("article.aux")), native_aux);

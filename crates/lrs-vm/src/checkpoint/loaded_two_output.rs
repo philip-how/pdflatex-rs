@@ -225,13 +225,6 @@ fn output_kind_name(kind: OwnedOutputKind) -> &'static str {
     }
 }
 
-fn output_role(kind: OwnedOutputKind) -> fn(Vec<u8>) -> crate::RawFileRole {
-    match kind {
-        OwnedOutputKind::MainAux => |expected| crate::RawFileRole::OwnedAux { expected },
-        OwnedOutputKind::Secondary => |expected| crate::RawFileRole::OwnedOut { expected },
-    }
-}
-
 fn role_matches(role: &crate::RawFileRole, kind: OwnedOutputKind, expected: &[u8]) -> bool {
     match (kind, role) {
         (OwnedOutputKind::MainAux, crate::RawFileRole::OwnedAux { expected: target }) => {
@@ -301,7 +294,6 @@ fn capture_one_output(
         .get(&id)
         .copied()
         .unwrap_or(false);
-    let path_bytes = crate::observation_path_bytes(&path);
     let display = display_path(&path);
     let mut file_indices = Vec::new();
     let mut read_indices = Vec::new();
@@ -480,7 +472,6 @@ fn capture_one_output(
         }
         OwnedOutputKind::Secondary => None,
     };
-    let _ = path_bytes;
     Ok(OwnedOutput {
         kind,
         id,
@@ -1832,7 +1823,6 @@ fn check_serialized_pdf_state(state: &FormatState) -> Vec<BoundaryViolation> {
 }
 
 fn check_outline_graph(
-    state: &State,
     objects: &ObjectStore,
     entries: &[OutlineEntrySnapshot],
 ) -> Vec<BoundaryViolation> {
@@ -1981,7 +1971,6 @@ fn check_outline_graph(
             }
         }
     }
-    let _ = state;
     failures
 }
 
@@ -2201,7 +2190,7 @@ fn check_runtime_targets(
             shell.last_link, expected_last
         )));
     }
-    failures.extend(check_outline_graph(state, objects, &shell.outlines));
+    failures.extend(check_outline_graph(objects, &shell.outlines));
     failures.extend(check_meta_outline_links(
         &shell.outlines,
         shell.first_outline,
@@ -2562,6 +2551,14 @@ pub(crate) fn capture_loaded_two_output(
 ) -> Result<(LoadedTwoOutputCapsule, LoadedBoundaryReport), CheckpointError> {
     if !vm.tracks_second_output() {
         return Err(CheckpointError::TrackingDisabled);
+    }
+    if vm.host.translate_display.is_some()
+        || vm.host.xord != super::loaded_edit::identity_xord()
+    {
+        return Err(capture_refusal(
+            BoundaryViolation::Environment,
+            "TCX character translation is outside the two-output profile's exact input baseline",
+        ));
     }
     let format = validate_loaded_format_identity_any(vm)?;
     let mut failures = check_loaded_state(&vm.state, &format);
