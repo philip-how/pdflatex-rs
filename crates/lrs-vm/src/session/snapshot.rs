@@ -169,6 +169,11 @@ impl CompileAttempt {
                 "active loaded-checkpoint tracking guards are not snapshotable".into(),
             ));
         }
+        if self.vm.done || self.vm.fatal || self.vm.pdf_aborted {
+            return Err(SnapshotError::Unsupported(
+                "attempt is not a live paused state".into(),
+            ));
+        }
         let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         Ok(SessionSnapshot {

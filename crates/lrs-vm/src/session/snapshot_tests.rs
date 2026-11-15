@@ -1033,6 +1033,13 @@ fn snapshot_lifecycle_and_typed_refusals() {
     ));
     note_refusal("native-handle");
     attempt.vm_mut().host.open_in.clear();
+    attempt.vm_mut().done = true;
+    assert!(matches!(
+        attempt.snapshot(),
+        Err(SnapshotError::Unsupported(reason)) if reason.contains("live paused")
+    ));
+    note_refusal("fatal-or-done-state");
+    attempt.vm_mut().done = false;
     let snapshot = attempt.snapshot().expect("capture after refusal cleanup");
     assert_eq!(snapshot.boundary(), SnapshotBoundary::EndPreamble);
     attempt.try_continue().expect("same owner after refusals");
