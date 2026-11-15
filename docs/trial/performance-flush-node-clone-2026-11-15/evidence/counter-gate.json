@@ -1,0 +1,59 @@
+{
+  "pass": true,
+  "cases": {
+    "long": {
+      "expected_visits": 691300,
+      "base_visits": 691300,
+      "candidate_visits": 691300,
+      "base_slot_clones": 691300,
+      "base_node_clones": 691300,
+      "candidate_slot_clones": 0,
+      "candidate_node_clones": 0,
+      "child_digest": "6b9d57bb5a2cbb5c",
+      "child_count": 186206,
+      "free_digest": "5559820317bf9d3f",
+      "free_count": 691300,
+      "span_frees": 0,
+      "variant_count": 10,
+      "produced_file_count": 4,
+      "problems": [],
+      "pass": true
+    },
+    "arxiv-2611.14493": {
+      "expected_visits": 539619,
+      "base_visits": 539619,
+      "candidate_visits": 539619,
+      "base_slot_clones": 539619,
+      "base_node_clones": 539619,
+      "candidate_slot_clones": 0,
+      "candidate_node_clones": 0,
+      "child_digest": "f382cd00a791e19a",
+      "child_count": 177192,
+      "free_digest": "fbc142b5d6a7b264",
+      "free_count": 539619,
+      "span_frees": 0,
+      "variant_count": 14,
+      "produced_file_count": 13,
+      "problems": [],
+      "pass": true
+    },
+    "arxiv-2401.02010": {
+      "expected_visits": 588099,
+      "base_visits": 588099,
+      "candidate_visits": 588099,
+      "base_slot_clones": 588099,
+      "base_node_clones": 588099,
+      "candidate_slot_clones": 0,
+      "candidate_node_clones": 0,
+      "child_digest": "dc2a1959d0b5ed42",
+      "child_count": 177694,
+      "free_digest": "2afbf5e8fbea4667",
+      "free_count": 588099,
+      "span_frees": 0,
+      "variant_count": 14,
+      "produced_file_count": 4,
+      "problems": [],
+      "pass": true
+    }
+  }
+}

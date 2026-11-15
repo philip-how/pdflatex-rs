@@ -1,0 +1,24 @@
+long rep 1/7: baseline 204.054 ms vs candidate 201.591 ms
+long rep 2/7: baseline 204.424 ms vs candidate 201.982 ms
+long rep 3/7: baseline 204.351 ms vs candidate 202.373 ms
+long rep 4/7: baseline 204.572 ms vs candidate 202.492 ms
+long rep 5/7: baseline 204.794 ms vs candidate 202.611 ms
+long rep 6/7: baseline 204.572 ms vs candidate 202.492 ms
+long rep 7/7: baseline 204.794 ms vs candidate 202.373 ms
+DONE long: ratio_of_medians 0.9882 paired 0.9879 RSS 1.0007
+arxiv-2611.14493 rep 1/7: baseline 902.207 ms vs candidate 898.943 ms
+arxiv-2611.14493 rep 2/7: baseline 902.402 ms vs candidate 904.358 ms
+arxiv-2611.14493 rep 3/7: baseline 902.207 ms vs candidate 901.097 ms
+arxiv-2611.14493 rep 4/7: baseline 902.402 ms vs candidate 904.565 ms
+arxiv-2611.14493 rep 5/7: baseline 902.207 ms vs candidate 908.033 ms
+arxiv-2611.14493 rep 6/7: baseline 902.402 ms vs candidate 904.565 ms
+arxiv-2611.14493 rep 7/7: baseline 902.598 ms vs candidate 908.033 ms
+DONE arxiv-2611.14493: ratio_of_medians 1.0060 paired 0.9991 RSS 1.0006
+arxiv-2401.02010 rep 1/7: baseline 351.262 ms vs candidate 347.515 ms
+arxiv-2401.02010 rep 2/7: baseline 352.059 ms vs candidate 346.855 ms
+arxiv-2401.02010 rep 3/7: baseline 352.857 ms vs candidate 347.515 ms
+arxiv-2401.02010 rep 4/7: baseline 352.059 ms vs candidate 347.616 ms
+arxiv-2401.02010 rep 5/7: baseline 351.262 ms vs candidate 347.515 ms
+arxiv-2401.02010 rep 6/7: baseline 350.710 ms vs candidate 347.363 ms
+arxiv-2401.02010 rep 7/7: baseline 351.262 ms vs candidate 347.515 ms
+DONE arxiv-2401.02010: ratio_of_medians 0.9893 paired 0.9893 RSS 0.9995

@@ -1,0 +1,9 @@
+013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a  /home/philip/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate
+04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a  /home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate
+f203613ed44f1e8c87d5b195c7774d42279d66590832b5eb3cc5c410ca9b7bef  /home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-base
+2ed6e10f2726a3c61f1248112aa60a21d621eb02ad246755063dc4fd313afbb8  /home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-candidate
+26cd677b7f513e68ab9d5c7babe8c52caa57f9d6064f091952b695ce8916bbb7  /home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/helpers/lrs-vm-debug
+cfdb34ad08ae6f49859123769e8c810e56e46b4153803bea0643a37a7b80708e  /home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/helpers/lrs_vm-libtest-flush
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt

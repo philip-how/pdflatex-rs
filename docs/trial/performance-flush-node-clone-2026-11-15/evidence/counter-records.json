@@ -1,0 +1,424 @@
+[
+  {
+    "engine": "base",
+    "case": "long",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 55,
+    "expected_pages": 55,
+    "input_files": {
+      "long.tex": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+    },
+    "produced": {
+      "long.aux": {
+        "bytes": 1612,
+        "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+      },
+      "long.log": {
+        "bytes": 2600,
+        "sha256": "553aadadee26cdfeff11d4da6a53343db230915d4dadb0b87cd757e53b6a398c"
+      },
+      "long.pdf": {
+        "bytes": 154022,
+        "sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6"
+      },
+      "long.tex": {
+        "bytes": 158486,
+        "sha256": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=196922 visits=691300 slot_clones=691300 node_clones=691300 heap_visits=51 span_heads=0 span_frees=0 next_slots=691300 child_slots=186206 child_ids=51418 child_digest=6b9d57bb5a2cbb5c child_digest2=5faa0cd6b8a269c5 free_count=691300 free_digest=5559820317bf9d3f free_digest2=6d43ee68f61e04aa depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[4, 5, 6, 6, 4, 8, 7, 2, 3, 7, 8, 8, 8, 12, 12, 25] free_tail=[3900, 13921, 3893, 4427, 14070, 4404, 733, 17592, 13305, 733, 733, 733, 17592, 14070, 4404, 17592]",
+      "FLUSHCOUNT variant=Char visits=512972 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=6970 child_slots=6970 heap=0",
+      "FLUSHCOUNT variant=VList visits=499 child_slots=499 heap=0",
+      "FLUSHCOUNT variant=Rule visits=73 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Ligature visits=880 child_slots=880 heap=0",
+      "FLUSHCOUNT variant=Disc visits=49683 child_slots=99366 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=51 child_slots=0 heap=51",
+      "FLUSHCOUNT variant=Glue visits=78491 child_slots=78491 heap=0",
+      "FLUSHCOUNT variant=Kern visits=40066 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=1615 child_slots=0 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-base",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=long",
+      "-progname=pdflatex",
+      "long.tex"
+    ]
+  },
+  {
+    "engine": "candidate",
+    "case": "long",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 55,
+    "expected_pages": 55,
+    "input_files": {
+      "long.tex": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+    },
+    "produced": {
+      "long.aux": {
+        "bytes": 1612,
+        "sha256": "e04d9f5438030b626c94b0fa0e0c215b5c5b12bec9f11ba83af25e86a2ebb645"
+      },
+      "long.log": {
+        "bytes": 2600,
+        "sha256": "553aadadee26cdfeff11d4da6a53343db230915d4dadb0b87cd757e53b6a398c"
+      },
+      "long.pdf": {
+        "bytes": 154022,
+        "sha256": "108994398ceca2ad574db8992b801b6a1daccc22e5eeb2ca0e12307f0f3484e6"
+      },
+      "long.tex": {
+        "bytes": 158486,
+        "sha256": "2d3d28b0621f669b4c1a4e25b630b92138c4e9f77237bfdf6fa6d93838dd48e1"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=196922 visits=691300 slot_clones=0 node_clones=0 heap_visits=51 span_heads=0 span_frees=0 next_slots=691300 child_slots=186206 child_ids=51418 child_digest=6b9d57bb5a2cbb5c child_digest2=5faa0cd6b8a269c5 free_count=691300 free_digest=5559820317bf9d3f free_digest2=6d43ee68f61e04aa depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[4, 5, 6, 6, 4, 8, 7, 2, 3, 7, 8, 8, 8, 12, 12, 25] free_tail=[3900, 13921, 3893, 4427, 14070, 4404, 733, 17592, 13305, 733, 733, 733, 17592, 14070, 4404, 17592]",
+      "FLUSHCOUNT variant=Char visits=512972 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=6970 child_slots=6970 heap=0",
+      "FLUSHCOUNT variant=VList visits=499 child_slots=499 heap=0",
+      "FLUSHCOUNT variant=Rule visits=73 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Ligature visits=880 child_slots=880 heap=0",
+      "FLUSHCOUNT variant=Disc visits=49683 child_slots=99366 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=51 child_slots=0 heap=51",
+      "FLUSHCOUNT variant=Glue visits=78491 child_slots=78491 heap=0",
+      "FLUSHCOUNT variant=Kern visits=40066 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=1615 child_slots=0 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-candidate",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=long",
+      "-progname=pdflatex",
+      "long.tex"
+    ]
+  },
+  {
+    "engine": "base",
+    "case": "arxiv-2611.14493",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 10,
+    "expected_pages": 10,
+    "input_files": {
+      "00README.json": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6",
+      "ACM-Reference-Format.bst": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39",
+      "acmart.cls": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9",
+      "main.bbl": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f",
+      "main.tex": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1",
+      "plot6_tool_count_vs_variance.png": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56",
+      "plot7_category_vs_variance.png": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70",
+      "plot_stability_heatmap.png": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d",
+      "references.bib": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd",
+      "main.aux": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7",
+      "main.out": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+    },
+    "produced": {
+      "00README.json": {
+        "bytes": 472,
+        "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+      },
+      "ACM-Reference-Format.bst": {
+        "bytes": 93560,
+        "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+      },
+      "acmart.cls": {
+        "bytes": 122400,
+        "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+      },
+      "main.aux": {
+        "bytes": 14617,
+        "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+      },
+      "main.bbl": {
+        "bytes": 6381,
+        "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+      },
+      "main.log": {
+        "bytes": 31216,
+        "sha256": "333cbd6b7984f836c2968fa81ae1230963614f698700444114528e77afdee74c"
+      },
+      "main.out": {
+        "bytes": 9267,
+        "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+      },
+      "main.pdf": {
+        "bytes": 585407,
+        "sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f"
+      },
+      "main.tex": {
+        "bytes": 53803,
+        "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+      },
+      "plot6_tool_count_vs_variance.png": {
+        "bytes": 80171,
+        "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+      },
+      "plot7_category_vs_variance.png": {
+        "bytes": 78065,
+        "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+      },
+      "plot_stability_heatmap.png": {
+        "bytes": 83214,
+        "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+      },
+      "references.bib": {
+        "bytes": 2986,
+        "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=185154 visits=539619 slot_clones=539619 node_clones=539619 heap_visits=5403 span_heads=0 span_frees=0 next_slots=539619 child_slots=177192 child_ids=46199 child_digest=f382cd00a791e19a child_digest2=153fcf260da15fc0 free_count=539619 free_digest=fbc142b5d6a7b264 free_digest2=598414ed32af59bb depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[2, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6] free_tail=[6692, 20110, 20110, 20110, 6679, 20112, 20111, 20111, 20112, 6679, 6679, 6679, 20111, 6689, 20110, 20111]",
+      "FLUSHCOUNT variant=Char visits=324019 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=27067 child_slots=27067 heap=0",
+      "FLUSHCOUNT variant=VList visits=3062 child_slots=3062 heap=0",
+      "FLUSHCOUNT variant=Rule visits=8258 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Mark visits=554 child_slots=0 heap=554",
+      "FLUSHCOUNT variant=Ligature visits=1132 child_slots=1132 heap=0",
+      "FLUSHCOUNT variant=Disc visits=20076 child_slots=40152 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=9470 child_slots=0 heap=4849",
+      "FLUSHCOUNT variant=Math visits=642 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Glue visits=105581 child_slots=105581 heap=0",
+      "FLUSHCOUNT variant=Kern visits=23212 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=MarginKern visits=3806 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=12641 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Unset visits=99 child_slots=198 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-base",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=main",
+      "-progname=pdflatex",
+      "main.tex"
+    ]
+  },
+  {
+    "engine": "candidate",
+    "case": "arxiv-2611.14493",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 10,
+    "expected_pages": 10,
+    "input_files": {
+      "00README.json": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6",
+      "ACM-Reference-Format.bst": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39",
+      "acmart.cls": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9",
+      "main.bbl": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f",
+      "main.tex": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1",
+      "plot6_tool_count_vs_variance.png": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56",
+      "plot7_category_vs_variance.png": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70",
+      "plot_stability_heatmap.png": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d",
+      "references.bib": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd",
+      "main.aux": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7",
+      "main.out": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+    },
+    "produced": {
+      "00README.json": {
+        "bytes": 472,
+        "sha256": "abed7392b7dbf81e2f290f4ecb2957197ed51dcc70a843ce6e363b057ed47af6"
+      },
+      "ACM-Reference-Format.bst": {
+        "bytes": 93560,
+        "sha256": "ee0d9fd846b95ca8b9b7721e8d9aaa066c64c9e7a61284c6315cfbb844794a39"
+      },
+      "acmart.cls": {
+        "bytes": 122400,
+        "sha256": "6895475b24fe526c12831f5cc1d16f37218ce5d65161f811dde4bce8dc4551b9"
+      },
+      "main.aux": {
+        "bytes": 14617,
+        "sha256": "4afb1d1193f171334f4c5c77af568267e82d1e42396aebb6f2c555cf267748f7"
+      },
+      "main.bbl": {
+        "bytes": 6381,
+        "sha256": "1ae83830451234361e30c6066c87581deae9da23ce3be5a0a36c48644ec85c2f"
+      },
+      "main.log": {
+        "bytes": 31216,
+        "sha256": "333cbd6b7984f836c2968fa81ae1230963614f698700444114528e77afdee74c"
+      },
+      "main.out": {
+        "bytes": 9267,
+        "sha256": "ea13e5462cc3ab9b6060eb6a8a10738d2623e4f40108a78d4020ebd994567eb8"
+      },
+      "main.pdf": {
+        "bytes": 585407,
+        "sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f"
+      },
+      "main.tex": {
+        "bytes": 53803,
+        "sha256": "420d00778d8595f9b287f65e72d6ccb866aa57bfa1c9d9958e06f14e4625c7c1"
+      },
+      "plot6_tool_count_vs_variance.png": {
+        "bytes": 80171,
+        "sha256": "c616736fa3c5786924f49e17b544eb9b3f9c0cc3fb7b78290add57de3674ff56"
+      },
+      "plot7_category_vs_variance.png": {
+        "bytes": 78065,
+        "sha256": "622b64bbd6b470e976acd0a8b3294a20902820e1e85f048db17f49c13e9a2e70"
+      },
+      "plot_stability_heatmap.png": {
+        "bytes": 83214,
+        "sha256": "b91dbe85cbcfae16ed58a697eb3661f0b4c0b6c8897ca4e3132891eab590c09d"
+      },
+      "references.bib": {
+        "bytes": 2986,
+        "sha256": "3a5488dbc8366e11ad52def98bd9d1ac8d58b47126fb698dcb0102c14016ecfd"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=185154 visits=539619 slot_clones=0 node_clones=0 heap_visits=5403 span_heads=0 span_frees=0 next_slots=539619 child_slots=177192 child_ids=46199 child_digest=f382cd00a791e19a child_digest2=153fcf260da15fc0 free_count=539619 free_digest=fbc142b5d6a7b264 free_digest2=598414ed32af59bb depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[2, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6] free_tail=[6692, 20110, 20110, 20110, 6679, 20112, 20111, 20111, 20112, 6679, 6679, 6679, 20111, 6689, 20110, 20111]",
+      "FLUSHCOUNT variant=Char visits=324019 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=27067 child_slots=27067 heap=0",
+      "FLUSHCOUNT variant=VList visits=3062 child_slots=3062 heap=0",
+      "FLUSHCOUNT variant=Rule visits=8258 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Mark visits=554 child_slots=0 heap=554",
+      "FLUSHCOUNT variant=Ligature visits=1132 child_slots=1132 heap=0",
+      "FLUSHCOUNT variant=Disc visits=20076 child_slots=40152 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=9470 child_slots=0 heap=4849",
+      "FLUSHCOUNT variant=Math visits=642 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Glue visits=105581 child_slots=105581 heap=0",
+      "FLUSHCOUNT variant=Kern visits=23212 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=MarginKern visits=3806 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=12641 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Unset visits=99 child_slots=198 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-candidate",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=main",
+      "-progname=pdflatex",
+      "main.tex"
+    ]
+  },
+  {
+    "engine": "base",
+    "case": "arxiv-2401.02010",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 27,
+    "expected_pages": 27,
+    "input_files": {
+      "main.tex": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375",
+      "main.aux": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+    },
+    "produced": {
+      "main.aux": {
+        "bytes": 9160,
+        "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+      },
+      "main.log": {
+        "bytes": 18251,
+        "sha256": "8d295c540cd91983cbbb85146162d06f8e85e3ff6e1f2617d2cd0c2e4da17633"
+      },
+      "main.pdf": {
+        "bytes": 389815,
+        "sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"
+      },
+      "main.tex": {
+        "bytes": 101568,
+        "sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=191675 visits=588099 slot_clones=588099 node_clones=588099 heap_visits=1650 span_heads=0 span_frees=0 next_slots=588099 child_slots=177694 child_ids=55604 child_digest=dc2a1959d0b5ed42 child_digest2=3307c348ed223271 free_count=588099 free_digest=2afbf5e8fbea4667 free_digest2=daa505111ffaf13f depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[2, 3, 4, 5, 11, 12, 5, 4, 10, 17, 19, 18, 16, 4, 4, 16] free_tail=[4499, 4707, 7073, 8801, 4684, 4700, 7058, 3540, 8204, 7058, 7058, 7058, 3540, 4684, 4700, 3540]",
+      "FLUSHCOUNT variant=Char visits=353605 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=46213 child_slots=46213 heap=0",
+      "FLUSHCOUNT variant=VList visits=4567 child_slots=4567 heap=0",
+      "FLUSHCOUNT variant=Rule visits=1662 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Mark visits=44 child_slots=0 heap=44",
+      "FLUSHCOUNT variant=Ligature visits=1359 child_slots=1359 heap=0",
+      "FLUSHCOUNT variant=Disc visits=8510 child_slots=17020 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=2609 child_slots=0 heap=1606",
+      "FLUSHCOUNT variant=Math visits=19419 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Noad visits=396 child_slots=792 heap=0",
+      "FLUSHCOUNT variant=Glue visits=106823 child_slots=106823 heap=0",
+      "FLUSHCOUNT variant=Kern visits=32180 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=10252 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Unset visits=460 child_slots=920 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-base",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=main",
+      "-progname=pdflatex",
+      "main.tex"
+    ]
+  },
+  {
+    "engine": "candidate",
+    "case": "arxiv-2401.02010",
+    "exit": 0,
+    "tex_errors": [],
+    "pdf_pages": 27,
+    "expected_pages": 27,
+    "input_files": {
+      "main.tex": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375",
+      "main.aux": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+    },
+    "produced": {
+      "main.aux": {
+        "bytes": 9160,
+        "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"
+      },
+      "main.log": {
+        "bytes": 18251,
+        "sha256": "8d295c540cd91983cbbb85146162d06f8e85e3ff6e1f2617d2cd0c2e4da17633"
+      },
+      "main.pdf": {
+        "bytes": 389815,
+        "sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"
+      },
+      "main.tex": {
+        "bytes": 101568,
+        "sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375"
+      }
+    },
+    "counter": [
+      "FLUSHCOUNT calls=191675 visits=588099 slot_clones=0 node_clones=0 heap_visits=1650 span_heads=0 span_frees=0 next_slots=588099 child_slots=177694 child_ids=55604 child_digest=dc2a1959d0b5ed42 child_digest2=3307c348ed223271 free_count=588099 free_digest=2afbf5e8fbea4667 free_digest2=daa505111ffaf13f depth=0 span_depth=0",
+      "FLUSHCOUNT free_head=[2, 3, 4, 5, 11, 12, 5, 4, 10, 17, 19, 18, 16, 4, 4, 16] free_tail=[4499, 4707, 7073, 8801, 4684, 4700, 7058, 3540, 8204, 7058, 7058, 7058, 3540, 4684, 4700, 3540]",
+      "FLUSHCOUNT variant=Char visits=353605 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=HList visits=46213 child_slots=46213 heap=0",
+      "FLUSHCOUNT variant=VList visits=4567 child_slots=4567 heap=0",
+      "FLUSHCOUNT variant=Rule visits=1662 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Mark visits=44 child_slots=0 heap=44",
+      "FLUSHCOUNT variant=Ligature visits=1359 child_slots=1359 heap=0",
+      "FLUSHCOUNT variant=Disc visits=8510 child_slots=17020 heap=0",
+      "FLUSHCOUNT variant=Whatsit visits=2609 child_slots=0 heap=1606",
+      "FLUSHCOUNT variant=Math visits=19419 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Noad visits=396 child_slots=792 heap=0",
+      "FLUSHCOUNT variant=Glue visits=106823 child_slots=106823 heap=0",
+      "FLUSHCOUNT variant=Kern visits=32180 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Penalty visits=10252 child_slots=0 heap=0",
+      "FLUSHCOUNT variant=Unset visits=460 child_slots=920 heap=0"
+    ],
+    "cmd": [
+      "/home/philip/.cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-counter-candidate",
+      "-interaction=batchmode",
+      "-no-shell-escape",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "-jobname=main",
+      "-progname=pdflatex",
+      "main.tex"
+    ]
+  }
+]
