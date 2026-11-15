@@ -28,6 +28,31 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
 - V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
+## Latest user direction: one-off Arena strategic advisor (2026-11-15T13:34Z)
+
+User clarified Arena authorization is STRATEGIC RESEARCH/DIRECTION, not V12code
+review. Near-real-time incremental editing is priority1; ordinary compiles
+fasterthanpdfTeX alsoimportant. May challenge ANYarchitecture, evenextreme
+changes; deliver rankednextsteps toguideprojectfornextwhile, withtradeoffs,
+settlingexperiments andwhatstop/defer. UserasksNOTtooverprompt intelligentadvisor.
+Oneoff only, $50totalArenaaccount isNOTsessionallowance; economical selective
+reads/noautomaticretry/followup/childagents/codechanges. No enforceablemonetarycap
+exposed; do notpretendacap. Usergave no percallnumber. Routerexistsviaopencode
+modelarena/coding-router-preview (low/medium/high); usehigh, NOTmax/inherited
+GPToptions. OldfailedCursorFableban remains; THISexplicitoneoffArena advisory is
+newauthorization, notquota retry/replacement. Afterearlier'stop', useranswered
+scopequestions andexplicitlyasksadvisorylaunch; code/reviewworkremainsstopped.
+
+V12DeepSeek23739a5e COMPLETE: sourcebf1831eb9f37b148c7b49f098113365fae458de9,
+docshead d4b3313d023cf2d62798607b79dfe92226c63a0f onorigin/t3/v12-hyperref-suffix-edit.
+Unmerged/unreviewed. Supplied590/0/68, actual299testexe; canonicalLF-only,
+rawprefix+originalsourceassociation/innerV11wrapper, genuineeditedfreshresume
+proofsupplied. DeepSeekprereviewfoundrawhybridblockerfixedbutfinalsourceNOT
+independentlyprereviewed. Do not claimGO orlaunchcode-reviewuntiluserresumesit.
+Report /home/philip/.t3/worktrees/latex-rs/t3-53073bd6-591ff2e043295c00/docs/trial/hyperref-suffix-edit-v12-2026-11-15/REPORT.md.
+Currentrootstill587/0/66/schema33/reviewedfac9153f. Arena advisor mayinspect V12
+as pendingprototype, notapprovedsupport. No otheractivepaidimplementation known.
+
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
 CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
