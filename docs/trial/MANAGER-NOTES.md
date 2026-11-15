@@ -133,36 +133,49 @@ compilecontrols+failed/cancelledthenhealthyattempt gate. RootsinglefinalSolHIGH
 afterDeepSeekimplementation+independentpre-review; THREEArenareservesunused.
 Currentroot587/0/66/schema33/fac9153f; V12parked. Noactiveagents beforelaunch.
 
-## Active persistent-session foundation implementation
+## Persistent-session foundation complete; final independent review active
 
-node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3A375173c2-471c-4393-9b23-554aac81d7c2
-DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase181f621f,
-budget180–240min/cap300 inclpre-review. ONEcoherentintegratedprivateSession+
-freshCompileAttempt+FileLayer/journal+explicitcommit/discard. No V12import/V13/
-editreuse/snapshotClone/fork/COW/preview/accelerators/publicAPI. Genuineformatbytes
-readoncebutDECODEperattemptinitially; nopromisefull41–48msfixedcostdisappears,
-kpseOnceLockalreadyamortizesHostsetup. Reusablesessionresolver/envmustn'tusewrong
-globalcwd/TEXINPUTS, volatilelisting/negativecachesreset. SourceoverlaythroughALL
-actualreads/rawutilities/fonts/VF/image/import/pdfobj+final/zeropagePDF; noFS
-bypass. NativeCLI/checkpointpathssame; lrs-kpsecontexts changesallowed, nolegacy/
-unsafe/newdeps/schema. Fullowner/reset/clock/mtime/alias+hardlink/partialcommit
-contracts required. Matchnativeopenout/read-after-write/bufferbaselines; dynamic
-journalNOTclosedallowlist. No 'Cloneprovesindependence'/crashatomicity claims.
-Same6fixedcasesTHREEsequentialruns/session exactPDF/allaux/log vsfrozenordinary
-sameinput/schedules; failed/discarded/cancelledthenhealthy+hyperrefpass1/pass2+
-unsavedsource+targetedobs/alias/stateleak tests. NewnativeCLI strict55long+10+27
-real/fonts/CMap/11aux/status/twopassgx+affectedprivateprofiles. ONEfinalfullnative
-additionsexactvs587/0/66 afterrepairs. FreezeACTUALunitexeNONZERO--list+CLI/release.
-3runexploratoryactualsessiontimingsbreakdown, noforecastasspeedclaim.
-ONEindependentDeepSeekprereview explicitlyallowed whenstable, isolatedSAMEprovider/
-model/max/noedits/children/builds; ownerfixes. ONEfocusedDeepSeekrecheckallowed
-ONLYmaterialfindingsfixed, newdelegate/nothreadsend. RootONEfinalSolHIGHgate.
-NoArena/GPT/Fablecalls/PR/newworktree/main-trial-siblingpush/manager+PLANedit.
-Own docs/trial/persistent-session-foundation-2026-11-15/, code/testseparateddocs,
-manifestfresharchive/remotesame+clean/actualscopelimits+sourceidentity. Endturn/
-completionwakes,nopolls. Guardverified14:31:53ZSundayenabled/boundfutureMonday
-00:55Zhardstopinparent+children. Currentroot587/schema33/fac9153f/V12parked;
-THREEArenareservesUNUSED, no stalljustifyinguse. NoactiveGPTreview.
+DeepSeek375173c2 COMPLETE. Candidateorigin/t3/persistent-session-foundation at
+4eefd91f9cbfef610fa5445cdb4329739f8a8cc8; source/tests7595e90000f3bc3742493d7c590fd562674e62c1
+vs181f621f. Rootreadfullreport/routeaudit/APIheads; remoteSHA/source7595..HEADtail
+empty/manager+PLANunchanged/12manifestfresharchive verified. NOTmerged.
+22source/testfiles, +5.4k linesincl2k tests. Crate-privateSession/freshAttempt/
+FileLayer+journal+commit/discard, I/Othroughfonts/VF/import/PDF/rawmetadata/
+resolveroverlay, formatbytesreusebutdecodePERattempt. No newdeps/unsafe/schema/
+legacy/CLIflag orsnapshot/editreuse/publicproduct. Explicitprofilelimitsclock/
+livemtime/TZ/stdin/devices/formats carryingimages/capturedconfigDBbaseline.
+Sixcasesx3sequentialPDF/log/11aux/listing+ptcexact vsfrozen; hyperrefpass1->edited
+pass2sourceoverlay samebaseline exact. OrdinaryCLIrepresentativegates exactfrozen.
+Supplied621/0/66 (+34=33sessionincloptinnoopcampaign+1kpsecwd), rootSTILL587.
+Fourexplicitignoredcheckpointcontrolsgreen. Gatedcampaignokwithoutenv notactual
+campaignexecution. Sessionsreals4.1–11.5%SLOWERexploratory, no speedclaim. Newowner
+journal boundedoverflowexplicit/notfuturereuseproof. Netstorage2.1GiBfree.
+DSprereview3d2d7ae6 heldP1/P2, rechecke01f50a8 leftcasefold/P2edges; final7595
+repairs selftests/fullsuite butNOTindependentlyrechecked. No secondDSrecheck.
+
+Hashverifiedhelper /var/tmp/lrs-session-foundation-2026-11-16/helpers/lrs_vm-libtest-session
+SHA0d96f4753e95049ac369970098b69fe0264c04b272be0156912aef13dbbb7b67 (327listed),
+release lrs-vm-release SHA868f000934b2bbcd9e35471348470b36b66def4fe25b31ce73d306870d69b291.
+Frozenordinary04fa1282 unchanged; REPORTbaselinehashhasextrada typo, correctSHA
+04fa128243ebb060f78aa195b4249bcfada310bba3763da682ebd88fdb73671a.
+Bundle docs/trial/persistent-session-foundation-2026-11-15/.
+
+ActiveONEwholefeatureSolHIGHreview:
+node:delegated-task:command%3Amcp%3Aaea98396-757e-4063-959e-dafb6fabdeef%3Adelegate-task%3A2819b302-a1c1-4546-a93f-250680543375
+Codex/gpt-6.1-sol reasoningEfforthigh, isolated exact4eefd91f/source7595 vs181f.
+Budget55–80/cap95, no edits/children/compile/fullsuite/108/benchmark. Independent
+hashverifiedhelpers/focusedunits+freshsemantics, allactualIO/resolution/alias/
+commit/discard/globals/reset + ordinarycompat. Finalcasefold/DB/hardlink/logPDF/
+danglingpartial/regularparents coverage mandatory. Rootsourcequestionsforreview:
+run()twice/commitbefore run lifecycle privatecontract, nonUTF8envstd::env::vars
+panic vsdeclaredprofile, formatinteraction/closedstdin claims. Doclimitsnot
+misrepresented asgeneralsupport. Verifyrawtiming/outputs/suppliedsuite, no rerun
+campaign. Report /var/tmp/review-session-4eefd91f/REVIEW.md. Completionwakes;
+ENDturn/no polls. Nextreadfully, rootfixSMALLfindingsdirect, substantivework
+onlyifneeded, mergeexactsourceONLYafterGO. NoactiveDeepSeek. Currentroot587/
+0/66/schema33/sourcefac9153f, V12parked. THREEArenareservesUNUSED; routinefinal
+review notreasonforstrategiccall. Sunday19:23Zallowed, scheduledMon00:55guard
+remains future; paidDeepSeekchildren alreadycompleted, no pricedpauseviolation.
 
 Storage14:34Z rootuserauthorizedmaintenance: noactivecargo/rustc/enginewriters,
 removedONLY837rebuildabledeps*.rlib/*.rmeta from6INACTIVEOLDtargets /var/tmp/
