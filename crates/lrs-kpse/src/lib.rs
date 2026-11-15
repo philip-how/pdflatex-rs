@@ -167,7 +167,7 @@ impl Kpse {
         name: impl AsRef<[u8]>,
         format: Format,
     ) -> Option<(PathBuf, SearchOrigin)> {
-        self.find_core(name, format, None)
+        self.find_core(name, format, None, None)
     }
 
     /// Session-aware lookup: `overlay` may claim a candidate path that does
@@ -180,8 +180,9 @@ impl Kpse {
         name: impl AsRef<[u8]>,
         format: Format,
         overlay: &dyn Fn(&Path) -> bool,
+        overlay_paths: &dyn Fn() -> Vec<PathBuf>,
     ) -> Option<(PathBuf, SearchOrigin)> {
-        self.find_core(name, format, Some(overlay))
+        self.find_core(name, format, Some(overlay), Some(overlay_paths))
     }
 
     fn find_core(
@@ -189,13 +190,14 @@ impl Kpse {
         name: impl AsRef<[u8]>,
         format: Format,
         overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<(PathBuf, SearchOrigin)> {
         let name = String::from_utf8_lossy(name.as_ref());
         if name.is_empty() {
             return None;
         }
         if format == Format::Pk {
-            return self.find_glyph(name.as_ref(), overlay);
+            return self.find_glyph(name.as_ref(), overlay, overlay_paths);
         }
         let variants = format.variants(&name, self.try_std_extension_first);
         if is_explicit(&name) {
@@ -210,17 +212,23 @@ impl Kpse {
                 for variant in &variants {
                     let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
                     if let Some(found) = self.casefold_path(&path) {
-                        return Some((found, SearchOrigin::Direct));
+                        let display = if Path::new(variant).is_absolute() {
+                            found
+                        } else {
+                            Path::new(variant).with_file_name(found.file_name().unwrap_or_default())
+                        };
+                        return Some((display, SearchOrigin::Direct));
                     }
                 }
             }
             return None;
         }
-        if let Some(found) = self.search(&name, format, &variants, false, overlay) {
+        if let Some(found) = self.search(&name, format, &variants, false, overlay, overlay_paths) {
             return Some(found);
         }
         if self.casefold {
-            if let Some(found) = self.search(&name, format, &variants, true, overlay) {
+            if let Some(found) = self.search(&name, format, &variants, true, overlay, overlay_paths)
+            {
                 return Some(found);
             }
         }

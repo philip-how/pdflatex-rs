@@ -24,10 +24,7 @@ fn relative_database_root_is_matched_under_bound_cwd() {
     let found = kpse.find_with_origin("foo.tex", Format::Tex);
     assert_eq!(
         found,
-        Some((
-            PathBuf::from(&texmf).join("foo.tex"),
-            SearchOrigin::Database
-        ))
+        Some((PathBuf::from("./texmf/foo.tex"), SearchOrigin::Database))
     );
     let _ = std::fs::remove_dir_all(&base);
 }

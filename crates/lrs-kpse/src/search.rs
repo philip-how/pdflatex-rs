@@ -81,6 +81,7 @@ impl Kpse {
         variants: &[String],
         casefold: bool,
         overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let elements = self.elements(format);
         for raw in elements.iter() {
@@ -92,7 +93,8 @@ impl Kpse {
                 if let Some(found) =
                     self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
                 {
-                    return Some((found, crate::SearchOrigin::Database));
+                    let display = display_candidate(&element.base, &base, &found);
+                    return Some((display, crate::SearchOrigin::Database));
                 }
                 continue;
             }
@@ -106,6 +108,7 @@ impl Kpse {
                 variants,
                 casefold,
                 overlay,
+                overlay_paths,
             ) {
                 return Some((found, crate::SearchOrigin::Disk));
             }
@@ -120,10 +123,18 @@ impl Kpse {
         &self,
         name: &str,
         overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let (font, dpi) = split_glyph(name);
         for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
-            if let Some(found) = self.search(name, Format::Pk, &[candidate], false, overlay) {
+            if let Some(found) = self.search(
+                name,
+                Format::Pk,
+                &[candidate],
+                false,
+                overlay,
+                overlay_paths,
+            ) {
                 return Some(found);
             }
         }
@@ -196,6 +207,7 @@ impl Kpse {
         variants: &[String],
         casefold: bool,
         overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<PathBuf> {
         let present = |path: &Path| path.is_file() || overlay.is_some_and(|probe| probe(path));
         if tokens.is_empty() {
@@ -206,7 +218,10 @@ impl Kpse {
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {
-                        return Some(found);
+                        return Some(display_candidate(display_base, resolved_base, &found));
+                    }
+                    if let Some(found) = overlay_casefold(overlay, overlay_paths, &path) {
+                        return Some(display_candidate(display_base, resolved_base, &found));
                     }
                 }
             }
@@ -228,7 +243,10 @@ impl Kpse {
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {
-                        return Some(found);
+                        return Some(display_candidate(display_base, resolved_base, &found));
+                    }
+                    if let Some(found) = overlay_casefold(overlay, overlay_paths, &path) {
+                        return Some(display_candidate(display_base, resolved_base, &found));
                     }
                 }
             }
@@ -478,4 +496,26 @@ mod tests {
         assert_eq!(relative_subdir("tex", "tex"), "");
         assert_eq!(relative_subdir("", "tex"), "tex");
     }
+}
+
+fn overlay_casefold(
+    overlay: Option<&dyn Fn(&Path) -> bool>,
+    overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+    candidate: &Path,
+) -> Option<PathBuf> {
+    let parent = candidate.parent()?;
+    let wanted = candidate.file_name()?.to_string_lossy().to_lowercase();
+    for path in overlay_paths?() {
+        if path.parent() != Some(parent) {
+            continue;
+        }
+        if path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
+            && (path.is_file() || overlay.is_some_and(|probe| probe(&path)))
+        {
+            return Some(path);
+        }
+    }
+    None
 }

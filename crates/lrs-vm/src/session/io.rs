@@ -487,8 +487,12 @@ impl FileLayer {
             return Some((PathBuf::from(name), display));
         }
         let resolver = self.resolver.clone();
-        let found = resolver
-            .find_with_overlay(name.as_bytes(), format, &|path| self.has_overlay_path(path));
+        let found = resolver.find_with_overlay(
+            name.as_bytes(),
+            format,
+            &|path| self.has_overlay_path(path),
+            &|| self.overlay.keys().cloned().collect(),
+        );
         match found {
             Some((found, origin)) => {
                 let resolved = self.absolute(&found);
@@ -903,6 +907,18 @@ impl FileLayer {
     pub(crate) fn open_log(&mut self, name: &str) -> std::io::Result<()> {
         let target = self.resolve(Path::new(name));
         self.preflight_output(&target, u16::MAX as u8)?;
+        if let Some(inode) = target.inode {
+            if self
+                .overlay
+                .iter()
+                .any(|(id, entry)| *id != target.id && entry.target.inode == Some(inode))
+            {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "log target is hardlinked to another owned target",
+                ));
+            }
+        }
         let base = self.base_state(&target);
         self.journal.record(JournalEvent::LogOpen {
             target: target.id.clone(),
@@ -1047,6 +1063,24 @@ impl FileLayer {
         let target = self.resolve(Path::new(name));
         self.preflight_output(&target, u16::MAX as u8)?;
         let id = target.id.clone();
+        if Some(&id) == self.log.as_ref() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "PDF target aliases the log target",
+            ));
+        }
+        if let Some(inode) = target.inode {
+            if self
+                .overlay
+                .iter()
+                .any(|(other, entry)| **other != id && entry.target.inode == Some(inode))
+            {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "PDF target is hardlinked to another owned target",
+                ));
+            }
+        }
         let base = match self.entry_for_target(&target) {
             Some(entry) => entry.base,
             None => self.base_state(&target),
@@ -1299,7 +1333,8 @@ impl FileLayer {
                         role: *role,
                         path,
                         reason,
-                        target_may_be_partial: entry.base.kind != TargetKind::Absent,
+                        target_may_be_partial: !(entry.base.kind == TargetKind::Absent
+                            && entry.target.symlink.is_none()),
                     });
                 }
             }
@@ -1345,6 +1380,12 @@ fn parent_of(path: &Path) -> &Path {
 }
 
 fn require_searchable(path: &Path) -> std::io::Result<()> {
+    if !path.is_dir() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotADirectory,
+            "output parent is not a directory",
+        ));
+    }
     use std::os::unix::ffi::OsStrExt;
     let Ok(name) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
         return Err(std::io::Error::new(
@@ -1364,6 +1405,12 @@ fn require_searchable(path: &Path) -> std::io::Result<()> {
 }
 
 fn require_writable(path: &Path) -> std::io::Result<()> {
+    if !path.is_dir() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::NotADirectory,
+            "output parent is not a directory",
+        ));
+    }
     if writable_path(path) {
         Ok(())
     } else {

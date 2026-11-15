@@ -810,6 +810,30 @@ fn hardlink_targets_keep_native_content_semantics() {
         Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::Unsupported),
         Ok(()) => panic!("two hardlink output handles must be refused"),
     }
+    let mut layer = FileLayer::new(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        946_684_800,
+    );
+    layer.open_output(3, "alias.txt").expect("sequential alias");
+    layer.write_output(3, b"seq-one\n");
+    layer.close_output(3);
+    layer
+        .open_output(4, "target.txt")
+        .expect("sequential target");
+    layer.write_output(4, b"seq-two\n");
+    layer.close_output(4);
+    let committed = layer.commit().expect("sequential commit");
+    assert_eq!(committed.outputs.len(), 1);
+    assert_eq!(
+        std::fs::read(dir.join("target.txt")).expect("target"),
+        b"seq-two\n"
+    );
+    assert_eq!(
+        std::fs::read(dir.join("alias.txt")).expect("alias"),
+        b"seq-two\n"
+    );
     cleanup(&dir);
 }
 
@@ -1420,7 +1444,7 @@ fn native_valid_long_output_name_is_published() {
         session.resolver().clone(),
         946_684_800,
     );
-    let long = format!("{}.txt", "x".repeat(200));
+    let long = format!("{}.txt", "x".repeat(250));
     layer.open_output(1, &long).expect("open long name");
     layer.write_output(1, b"long-name-data");
     let committed = layer.commit().expect("publish long name");
@@ -1777,12 +1801,12 @@ fn relative_texinputs_finds_overlay_and_keeps_relative_display() {
     };
     let dir = test_dir("relative-texinputs");
     std::fs::create_dir(dir.join("extra")).expect("extra");
-    std::fs::write(dir.join("extra/disk.tex"), "\\typeout{DISK-EXTRA}\n").expect("disk extra");
+    std::fs::write(dir.join("extra/Disk.TEX"), "\\typeout{DISK-EXTRA}\n").expect("disk extra");
     write_source(
         &dir,
         "main.tex",
-        "\\immediate\\openout1=extra/gen.tex\n\
-         \\immediate\\write1{GENERATED-EXTRA}\n\
+        "\\immediate\\openout1=extra/Gen.tex\n\
+         \\immediate\\write1{GENERATED-CASE}\n\
          \\immediate\\closeout1\n\
          \\input{gen.tex}\n\
          \\input{disk.tex}",
@@ -1809,12 +1833,12 @@ fn relative_texinputs_finds_overlay_and_keeps_relative_display() {
     assert!(!result.status.exit_failure);
     let log = std::fs::read_to_string(dir.join("main.log")).expect("log");
     assert!(
-        log.contains("(./extra/gen.tex"),
-        "relative display for overlay: {log}"
+        log.contains("(./extra/Gen.tex"),
+        "relative display for casefold overlay: {log}"
     );
     assert!(
-        log.contains("(./extra/disk.tex"),
-        "relative display for disk search: {log}"
+        log.contains("(./extra/Disk.TEX"),
+        "relative display for casefold disk search: {log}"
     );
     assert!(
         journal.iter().any(|event| matches!(
@@ -1831,8 +1855,8 @@ fn relative_texinputs_finds_overlay_and_keeps_relative_display() {
         "overlay-created search-path file must resolve through the overlay"
     );
     assert_eq!(
-        std::fs::read(dir.join("extra/gen.tex")).expect("generated"),
-        b"GENERATED-EXTRA\n"
+        std::fs::read(dir.join("extra/Gen.tex")).expect("generated"),
+        b"GENERATED-CASE\n"
     );
     cleanup(&dir);
 }
@@ -1923,5 +1947,70 @@ fn open_output_matches_native_bufwriter_visibility() {
     assert!(log.contains("OPEN-READ:[\n\n]"), "open read: {log}");
     assert!(log.contains("CLOSED-SIZE:4"), "closed size: {log}");
     assert!(log.contains("CLOSED-READ:[abc ]"), "closed read: {log}");
+    cleanup(&dir);
+}
+
+#[test]
+fn log_and_pdf_hardlink_aliases_are_refused() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("log-pdf-hardlink");
+    std::fs::write(dir.join("log.txt"), b"log\n").expect("log");
+    std::fs::hard_link(dir.join("log.txt"), dir.join("pdf.txt")).expect("pdf hardlink");
+    let session = session(&format, &dir);
+    let mut layer = FileLayer::new(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        946_684_800,
+    );
+    layer.open_log("log.txt").expect("log open");
+    match layer.publish_pdf("pdf.txt", b"%PDF") {
+        Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::Unsupported),
+        Ok(()) => panic!("PDF hardlinked to the log target must be refused"),
+    }
+    let mut layer = FileLayer::new(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        946_684_800,
+    );
+    layer.open_output(1, "log.txt").expect("output open");
+    match layer.open_log("pdf.txt") {
+        Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::Unsupported),
+        Ok(()) => panic!("log hardlinked to an output target must be refused"),
+    }
+    cleanup(&dir);
+}
+
+#[test]
+fn regular_file_parent_is_not_a_directory() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(format) = require_format() else {
+        return;
+    };
+    let dir = test_dir("file-parent");
+    std::fs::write(dir.join("out"), b"").expect("parent file");
+    std::fs::set_permissions(dir.join("out"), std::fs::Permissions::from_mode(0o755))
+        .expect("mode");
+    write_source(
+        &dir,
+        "main.tex",
+        "\\immediate\\openout1=out/probe.txt\n\\immediate\\write1{no}\n\\immediate\\closeout1",
+    );
+    let session = session(&format, &dir);
+    let mut attempt = session
+        .start(CompileRequest {
+            source: SourceInput::Disk {
+                path: "main.tex".into(),
+            },
+            job_name: None,
+        })
+        .expect("start");
+    let status = attempt.run();
+    attempt.discard();
+    assert!(status.exit_failure, "ENOTDIR must fail at openout");
+    assert!(!dir.join("out/probe.txt").exists());
     cleanup(&dir);
 }
