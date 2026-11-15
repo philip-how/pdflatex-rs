@@ -108,23 +108,30 @@ with expected parent/global visited/all-entry reachability. Two units cover
 named-table empty/partial/numeric, rootless+disconnected cycles, multi-root legal
 forest and loop termination. Four re-framed existing V11 negatives cover empty/
 partial dest table, exact rootless cycle, valid root+disconnected self-cycle.
-UNCOMPILED/UNVERIFIED pending routine task below; no new full-suite claim.
+DeepSeek verificationb4be12f7 COMPLETE PASS exact0e4502b4. Docs-only branch
+origin/t3/verify-v11-graph-repair4795a8091d719e92ae9e071e290a9b899878c6a2,
+checkout t3-6c4e9272-c4fe51bdca057a1a. Read REPORT fully04:02Z; manager
+verified remote/head/source tail/fresh archive91/91/helper hash. Normal library
+247/0/41 incl2newunits; fourV11 tests,50refusals including4new; fiveoldprofiles
+pass. Exact oldreview mutations on freshcaps RED oldhelper, GREENnew exit40
+no output effects. Eight artifact triples native/full/prepared exact; real
+navigation parsed. No full campaign repeated, prior579/0/66 remains supplied.
+New helper /var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502b4,
+91159640B SHA c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901.
+New evidence docs/evidence/hyperref-two-output-graph-repair-2026-11-15.
 
-Active DeepSeek routine verification (no children/source fixes/reviews):
-node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3Ab4be12f7-74e1-40ae-8727-0e49850186a3
-Provider opencode/model opencode-go/deepseek-v4.1-flash variantmax (catalog
-rechecked after erroneous providerInstanceId opencode-go was rejected; no child
-created by that failed call, no provider/model switch). Own prepared checkout,
-exact0e4502b4 source, docs-only verification branch. Reuse inactive target
-/var/tmp/hyperref-canonical-role-2026-11-15/target with incremental0/jobs1;
-frozen helpers separate and preserved. Disk4.9GiB; no broad cleanup.
-Budget25–45min/cap65, four V11/newunits/five older controls once; reviewer exact
-mutations before-effects refusals and actual all8 log/PDF/aux/out triples/parsed
-navigation; no redundant full suite/corpus/reference/format/perf run. New path
-docs/evidence/hyperref-two-output-graph-repair-2026-11-15; preserve old evidence.
-Completion wakes; no polls. Next boundary consume verified repair, request ONE
-focused Sol HIGH affected-invariant recheck (not repeat entire feature review).
-Root remains reviewedV10 577/0/62/schema33/corpus limits until actual GO/merge.
+ONE focused Sol HIGH affected-invariant recheck RUNNING (not repeat full review):
+node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3Af5f87d2d-745e-4bd5-a1ac-cd2ee00051c6
+Targetcodex/gpt-6.1-sol reasoningEfforthigh, new prepared checkout exact4795a809
+vshelded05c697. Budget15–30min/cap45, retained helper/no redundant build/full
+suite/corpus/reference/perf. OriginalF1/F2 +partialdest/disconnectedcycle/numeric
+policy/termination/legalneighbors/preeffectrefusal scope. Report expected under
+/var/tmp/review-v11-graph-4795a809. No polls/waits/duplicate: completion wakes.
+Next boundary read actual verdict. GO permits --no-ff exact feature integration
+with staged code identity, no repeated identical-source suite; HOLD smallfixes
+manager directly. Root remains reviewedV10 577/0/62/schema33/corpus limitations
+until actual GO+merge. Disk3.7GiB, preserve artifacts. Fable UNUSED; performance
+prep after V11 completes. Hardstop Monday00:55 in reviewer brief.
 
 Prior verification07318d2f complete: ed05c697 archive parent54+child82 manifests
 verified; old source/newtest RED canonical-role failure, source3a3f4ab7 GREEN
@@ -154,7 +161,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-4.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
+3.7GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
