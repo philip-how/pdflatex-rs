@@ -255,8 +255,8 @@ fn record(path: &Path, line: &str) {
         .append(true)
         .open(path)
         .expect("evidence file");
-    file.write_all(line.as_bytes()).expect("evidence write");
-    file.write_all(b"\n").expect("evidence newline");
+    file.write_all(format!("{line}\n").as_bytes())
+        .expect("evidence write");
 }
 
 fn union_digest(files: &[(String, Vec<u8>)]) -> [u8; 32] {
