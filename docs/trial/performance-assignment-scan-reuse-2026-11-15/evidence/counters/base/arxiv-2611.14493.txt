@@ -1,0 +1,2 @@
+case=arxiv-2611.14493 variant=base exit=0 pages=10/10 log_errors=0
+SCANASSIGN scans=329551 macro_def=240255 xpand=150405 nested=16098 max_depth=5 pushes=7698416 extends=84974 ext_tokens=1668709 growths=747065 capacity_bytes=54381512 def_growths=552857 def_capacity_bytes=45894016 abs_growths=194208 abs_capacity_bytes=8487496 out_scans=329551 out_tokens=9367125 digest=5e9214dae3461b9b path_normal=329551 path_missing_rbrace=0 path_done=0 hash_brace=2915

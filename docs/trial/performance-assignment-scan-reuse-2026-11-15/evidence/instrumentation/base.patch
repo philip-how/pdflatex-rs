@@ -1,0 +1,143 @@
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..264628b5 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -36,6 +36,7 @@ pub mod pdfregex;
+ pub mod pdfstate;
+ pub mod pdfutil;
+ pub mod print;
++pub mod scancount;
+ pub mod registry;
+ pub mod scan;
+ pub mod shellescape;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..61abe94e 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,7 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    lrs_vm::scancount::dump();
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/scan.rs b/crates/lrs-vm/src/scan.rs
+index 58b9b329..537af54e 100644
+--- a/crates/lrs-vm/src/scan.rs
++++ b/crates/lrs-vm/src/scan.rs
+@@ -1103,6 +1103,7 @@ impl Vm {
+             self.scanner_status = ABSORBING;
+         }
+         self.warning_index = self.cur_cs;
++        let mut scan = crate::scancount::ScanGuard::enter(macro_def, xpand);
+         // Nested scans save the outer diagnostic/working buffer here.
+         let saved_scan_toks_head = std::mem::take(&mut self.scan_toks_head);
+         let mut hash_brace: Option<Token> = None;
+@@ -1111,11 +1112,13 @@ impl Vm {
+             loop {
+                 self.get_token();
+                 if self.done {
++                    scan.done();
+                     self.scan_toks_head = saved_scan_toks_head;
++                    scan.finish(&[]);
+                     return Vec::new();
+                 }
+                 if self.cur_tok.is_brace() {
+-                    self.scan_toks_head.push(Token::end_match());
++                    scan.push(&mut self.scan_toks_head, Token::end_match());
+                     if self.cur_cmd == RIGHT_BRACE {
+                         self.print_err("Missing { inserted");
+                         self.align_state += 1;
+@@ -1124,10 +1127,13 @@ impl Vm {
+                             "which I'm going to interpret as `\\def\\a{}'.",
+                         ]);
+                         self.error();
+-                        return std::mem::replace(
++                        scan.missing_rbrace();
++                        let list = std::mem::replace(
+                             &mut self.scan_toks_head,
+                             saved_scan_toks_head,
+                         );
++                        scan.finish(&list);
++                        return list;
+                     }
+                     break;
+                 }
+@@ -1136,8 +1142,10 @@ impl Vm {
+                     self.get_token();
+                     if self.cur_tok.is_left_brace() {
+                         hash_brace = Some(self.cur_tok);
+-                        self.scan_toks_head.push(self.cur_tok);
+-                        self.scan_toks_head.push(Token::end_match());
++                        let tok = self.cur_tok;
++                        scan.push(&mut self.scan_toks_head, tok);
++                        scan.push(&mut self.scan_toks_head, Token::end_match());
++                        scan.hash_brace();
+                         break;
+                     }
+                     if t == 9 {
+@@ -1161,7 +1169,8 @@ impl Vm {
+                         self.cur_tok = s;
+                     }
+                 }
+-                self.scan_toks_head.push(self.cur_tok);
++                let tok = self.cur_tok;
++                scan.push(&mut self.scan_toks_head, tok);
+             }
+         } else {
+             self.scan_left_brace();
+@@ -1173,7 +1182,9 @@ impl Vm {
+                 loop {
+                     self.get_next();
+                     if self.done {
++                        scan.done();
+                         self.scan_toks_head = saved_scan_toks_head;
++                        scan.finish(&[]);
+                         return Vec::new();
+                     }
+                     // etex.ch §27.478: protected macros are not expanded
+@@ -1192,18 +1203,22 @@ impl Vm {
+                     if self.cur_cmd != THE {
+                         self.expand();
+                         if self.done {
++                            scan.done();
+                             self.scan_toks_head = saved_scan_toks_head;
++                            scan.finish(&[]);
+                             return Vec::new();
+                         }
+                     } else {
+                         let toks = self.the_toks();
+-                        self.scan_toks_head.extend(toks.as_slice().iter().copied());
++                        scan.extend(&mut self.scan_toks_head, toks.as_slice());
+                     }
+                 }
+             } else {
+                 self.get_token();
+                 if self.done {
++                    scan.done();
+                     self.scan_toks_head = saved_scan_toks_head;
++                    scan.finish(&[]);
+                     return Vec::new();
+                 }
+             }
+@@ -1240,13 +1255,16 @@ impl Vm {
+                     }
+                 }
+             }
+-            self.scan_toks_head.push(self.cur_tok);
++            let tok = self.cur_tok;
++            scan.push(&mut self.scan_toks_head, tok);
+         }
+         self.scanner_status = crate::NORMAL;
+         if let Some(h) = hash_brace {
+-            self.scan_toks_head.push(h);
++            scan.push(&mut self.scan_toks_head, h);
+         }
+-        std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head)
++        let list = std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head);
++        scan.finish(&list);
++        list
+     }
+ 
+     // §510: get_r_token.

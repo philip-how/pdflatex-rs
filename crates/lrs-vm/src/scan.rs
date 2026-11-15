@@ -1097,14 +1097,51 @@ impl Vm {
     // local vector would keep a second copy of every token and grow the same
     // capacities twice.
     pub fn scan_toks(&mut self, macro_def: bool, xpand: bool) -> Vec<Token> {
+        self.scan_toks_with(macro_def, xpand, Vec::new())
+    }
+
+    /// Owning assignment scans reuse one runtime scratch allocation.  The
+    /// caller receives the persistent `TokenList`; the source vector goes back
+    /// to `scan_toks_spare` (bounded, cleared) instead of being freed.
+    pub(crate) fn scan_toks_owned(&mut self, macro_def: bool, xpand: bool) -> TokenList {
+        let work = std::mem::take(&mut self.scan_toks_spare);
+        let list = self.scan_toks_with(macro_def, xpand, work);
+        let tokens = TokenList::from_slice(&list);
+        self.recycle_scan_toks_spare(list);
+        tokens
+    }
+
+    /// Largest scan buffer kept between assignment scans.  The measured
+    /// maximum definition body on the pinned real documents is 20,915 tokens
+    /// (83.7 KiB at four bytes per token); one 32,768-slot buffer is at most
+    /// 131,072 B and covers that maximum.  Larger scans drop their buffer.
+    const SCAN_TOKS_SPARE_MAX_CAPACITY: usize = 32 * 1024;
+
+    fn recycle_scan_toks_spare(&mut self, mut list: Vec<Token>) {
+        if list.capacity() == 0 || list.capacity() > Self::SCAN_TOKS_SPARE_MAX_CAPACITY {
+            return;
+        }
+        list.clear();
+        self.scan_toks_spare = list;
+    }
+
+    fn scan_toks_with(
+        &mut self,
+        macro_def: bool,
+        xpand: bool,
+        mut working: Vec<Token>,
+    ) -> Vec<Token> {
+        working.clear();
         if macro_def {
             self.scanner_status = DEFINING;
         } else {
             self.scanner_status = ABSORBING;
         }
         self.warning_index = self.cur_cs;
-        // Nested scans save the outer diagnostic/working buffer here.
-        let saved_scan_toks_head = std::mem::take(&mut self.scan_toks_head);
+        // Nested scans save the outer diagnostic/working buffer here.  The
+        // caller-supplied scratch is already cleared, so the field starts
+        // empty exactly like the old fresh `Vec::new()`.
+        let saved_scan_toks_head = std::mem::replace(&mut self.scan_toks_head, working);
         let mut hash_brace: Option<Token> = None;
         let mut t: u8 = 0;
         if macro_def {
@@ -1764,5 +1801,99 @@ mod tests {
         assert_eq!(second.len(), 1);
         assert_eq!(second[0], Token::other(b'c'));
         assert_eq!(first[1], Token::other(b'b'));
+    }
+
+    /// The owning assignment entry returns the same tokens as the public
+    /// wrapper and leaves its cleared source vector as reusable capacity; the
+    /// second scan reuses that allocation.
+    #[test]
+    fn owned_scan_reuses_spare_and_preserves_tokens() {
+        let mut vm = vm_with_input(vec![
+            Token::left_brace(),
+            Token::other(b'a'),
+            Token::other(b'b'),
+            Token::right_brace(),
+        ]);
+        let first = vm.scan_toks_owned(false, false);
+        assert_eq!(first.as_slice(), &[Token::other(b'a'), Token::other(b'b')]);
+        assert!(vm.scan_toks_head.is_empty());
+        assert_eq!(vm.scan_toks_spare.len(), 0);
+        let spare_ptr = vm.scan_toks_spare.as_ptr();
+
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::other(b'c'),
+                Token::right_brace(),
+            ]),
+            0,
+        );
+        let second = vm.scan_toks_owned(false, false);
+        assert_eq!(second.as_slice(), &[Token::other(b'c')]);
+        assert!(vm.scan_toks_head.is_empty());
+        assert_eq!(vm.scan_toks_spare.as_ptr(), spare_ptr);
+    }
+
+    /// An owning scan can itself run an owning scan through expansion.  The
+    /// inner call sees an empty spare and cannot share or clobber the outer
+    /// working buffer; the outer result is complete.
+    #[test]
+    fn owned_scan_nested_owned_scan_keeps_outer_list() {
+        fn nested_owned(vm: &mut Vm) {
+            let inner = vm.scan_toks_owned(false, false);
+            assert_eq!(inner.as_slice(), &[Token::other(b'i')]);
+        }
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.primitive("nestedowned", crate::cmd::TOP_BOT_MARK, 0);
+        let cs = vm.id_lookup(b"nestedowned");
+        {
+            let mut r = crate::registry::Registry::new(&mut vm.state.eqtb, &mut vm.handlers);
+            r.expand_handler(crate::cmd::TOP_BOT_MARK, nested_owned);
+        }
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::left_brace(),
+                Token::other(b'a'),
+                Token::cs(cs),
+                Token::left_brace(),
+                Token::other(b'i'),
+                Token::right_brace(),
+                Token::other(b'b'),
+                Token::right_brace(),
+            ]),
+            0,
+        );
+        let outer = vm.scan_toks_owned(false, true);
+        assert_eq!(outer.as_slice(), &[Token::other(b'a'), Token::other(b'b')]);
+        assert!(vm.scan_toks_head.is_empty());
+    }
+
+    /// Early `done` still returns the empty list and restores the outer
+    /// buffer; no stale finished buffer is left in the diagnostic field.
+    #[test]
+    fn owned_scan_done_returns_empty_and_restores_head() {
+        let mut vm = vm_with_input(vec![Token::other(b'a')]);
+        vm.done = true;
+        let list = vm.scan_toks_owned(true, false);
+        assert!(list.is_empty());
+        assert!(vm.scan_toks_head.is_empty());
+        assert!(vm.scan_toks_spare.is_empty());
+    }
+
+    /// Retention is bounded: the exact cap is kept, one slot above it is
+    /// dropped.  Neither case changes token or scanner state.
+    #[test]
+    fn owned_scan_spare_retention_is_bounded() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let cap = Vm::SCAN_TOKS_SPARE_MAX_CAPACITY;
+        let mut at_cap = Vec::with_capacity(cap);
+        at_cap.push(Token::other(b'x'));
+        vm.recycle_scan_toks_spare(at_cap);
+        assert_eq!(vm.scan_toks_spare.capacity(), cap);
+        assert!(vm.scan_toks_spare.is_empty());
+
+        let over = Vec::with_capacity(cap + 1);
+        vm.recycle_scan_toks_spare(over);
+        assert_eq!(vm.scan_toks_spare.capacity(), cap);
     }
 }

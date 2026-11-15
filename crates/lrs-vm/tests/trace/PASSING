@@ -81,6 +81,7 @@
 06-registers-skip-showthe
 06-registers-sparse
 06-registers-true-units
+07-assignment-scan-buffer
 07-edef-basic
 07-edef-detokenize
 07-edef-expand

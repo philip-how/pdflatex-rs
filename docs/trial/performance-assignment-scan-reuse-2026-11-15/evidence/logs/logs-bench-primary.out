@@ -1,0 +1,64 @@
+startup rep 1/7: baseline 49.436 ms vs candidate 49.082 ms
+startup rep 2/7: baseline 49.358 ms vs candidate 49.005 ms
+startup rep 3/7: baseline 49.436 ms vs candidate 49.082 ms
+startup rep 4/7: baseline 49.358 ms vs candidate 49.055 ms
+startup rep 5/7: baseline 49.436 ms vs candidate 49.082 ms
+startup rep 6/7: baseline 49.525 ms vs candidate 49.162 ms
+startup rep 7/7: baseline 49.614 ms vs candidate 49.242 ms
+DONE startup: ratio_of_medians 0.9925 paired 0.9928 RSS 1.0017
+macro-csname rep 1/7: baseline 486.762 ms vs candidate 446.747 ms
+macro-csname rep 2/7: baseline 466.210 ms vs candidate 446.413 ms
+macro-csname rep 3/7: baseline 448.660 ms vs candidate 446.747 ms
+macro-csname rep 4/7: baseline 449.589 ms vs candidate 448.382 ms
+macro-csname rep 5/7: baseline 449.422 ms vs candidate 447.923 ms
+macro-csname rep 6/7: baseline 449.543 ms vs candidate 447.627 ms
+macro-csname rep 7/7: baseline 449.422 ms vs candidate 447.335 ms
+DONE macro-csname: ratio_of_medians 0.9954 paired 0.9989 RSS 0.9995
+macro-ifx rep 1/7: baseline 458.524 ms vs candidate 455.234 ms
+macro-ifx rep 2/7: baseline 459.153 ms vs candidate 458.429 ms
+macro-ifx rep 3/7: baseline 459.645 ms vs candidate 455.234 ms
+macro-ifx rep 4/7: baseline 459.533 ms vs candidate 455.768 ms
+macro-ifx rep 5/7: baseline 459.645 ms vs candidate 455.422 ms
+macro-ifx rep 6/7: baseline 459.713 ms vs candidate 455.328 ms
+macro-ifx rep 7/7: baseline 459.781 ms vs candidate 455.234 ms
+DONE macro-ifx: ratio_of_medians 0.9901 paired 0.9897 RSS 1.0001
+hello rep 1/7: baseline 69.220 ms vs candidate 68.958 ms
+hello rep 2/7: baseline 69.081 ms vs candidate 68.707 ms
+hello rep 3/7: baseline 68.942 ms vs candidate 68.455 ms
+hello rep 4/7: baseline 68.845 ms vs candidate 68.707 ms
+hello rep 5/7: baseline 68.942 ms vs candidate 68.958 ms
+hello rep 6/7: baseline 69.053 ms vs candidate 68.707 ms
+hello rep 7/7: baseline 69.165 ms vs candidate 68.767 ms
+DONE hello: ratio_of_medians 0.9943 paired 0.9929 RSS 0.9981
+long rep 1/7: baseline 174.650 ms vs candidate 172.452 ms
+long rep 2/7: baseline 173.892 ms vs candidate 172.456 ms
+long rep 3/7: baseline 173.133 ms vs candidate 172.452 ms
+long rep 4/7: baseline 173.533 ms vs candidate 172.456 ms
+long rep 5/7: baseline 173.437 ms vs candidate 172.452 ms
+long rep 6/7: baseline 173.685 ms vs candidate 172.456 ms
+long rep 7/7: baseline 173.933 ms vs candidate 172.460 ms
+DONE long: ratio_of_medians 0.9915 paired 0.9925 RSS 1.0009
+gx rep 1/7: baseline 195.300 ms vs candidate 191.011 ms
+gx rep 2/7: baseline 196.736 ms vs candidate 191.836 ms
+gx rep 3/7: baseline 195.300 ms vs candidate 191.742 ms
+gx rep 4/7: baseline 195.161 ms vs candidate 191.396 ms
+gx rep 5/7: baseline 195.300 ms vs candidate 191.317 ms
+gx rep 6/7: baseline 195.161 ms vs candidate 191.373 ms
+gx rep 7/7: baseline 195.022 ms vs candidate 191.429 ms
+DONE gx: ratio_of_medians 0.9816 paired 0.9821 RSS 1.0006
+arxiv-2611.14493 rep 1/7: baseline 930.471 ms vs candidate 901.923 ms
+arxiv-2611.14493 rep 2/7: baseline 930.233 ms vs candidate 907.042 ms
+arxiv-2611.14493 rep 3/7: baseline 930.097 ms vs candidate 901.923 ms
+arxiv-2611.14493 rep 4/7: baseline 930.046 ms vs candidate 901.803 ms
+arxiv-2611.14493 rep 5/7: baseline 930.097 ms vs candidate 901.683 ms
+arxiv-2611.14493 rep 6/7: baseline 930.046 ms vs candidate 901.803 ms
+arxiv-2611.14493 rep 7/7: baseline 929.994 ms vs candidate 901.923 ms
+DONE arxiv-2611.14493: ratio_of_medians 0.9698 paired 0.9711 RSS 0.9991
+arxiv-2401.02010 rep 1/7: baseline 355.192 ms vs candidate 348.876 ms
+arxiv-2401.02010 rep 2/7: baseline 355.236 ms vs candidate 349.578 ms
+arxiv-2401.02010 rep 3/7: baseline 355.281 ms vs candidate 350.280 ms
+arxiv-2401.02010 rep 4/7: baseline 355.236 ms vs candidate 349.748 ms
+arxiv-2401.02010 rep 5/7: baseline 355.281 ms vs candidate 349.215 ms
+arxiv-2401.02010 rep 6/7: baseline 355.711 ms vs candidate 349.748 ms
+arxiv-2401.02010 rep 7/7: baseline 355.281 ms vs candidate 350.280 ms
+DONE arxiv-2401.02010: ratio_of_medians 0.9859 paired 0.9837 RSS 0.9997

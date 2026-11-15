@@ -129,8 +129,7 @@ impl Vm {
         let expand = self.cur_chr >= 2;
         self.get_r_token();
         let cs = self.cur_cs;
-        let list = self.scan_toks(true, expand);
-        let body = TokenList::new(list);
+        let body = self.scan_toks_owned(true, expand);
         let ty = CALL + (a % 4) as u16;
         let payload = if protected {
             Payload::ProtectedMacro(body)
@@ -729,19 +728,23 @@ impl Vm {
         if !done {
             self.back_input();
             self.cur_cs = q_cs;
-            let mut list = self.scan_toks(false, false);
             let is_output =
                 matches!(&target, ToksTarget::Param(code) if *code == OUTPUT_ROUTINE_LOC);
-            if is_output && !list.is_empty() {
+            copied = Some(if is_output {
                 // §1221: `\output` is stored with enclosing braces, because
                 // `fire_up` starts it with `scan_left_brace`.
-                let mut wrapped = Vec::with_capacity(list.len() + 2);
-                wrapped.push(Token::left_brace());
-                wrapped.append(&mut list);
-                wrapped.push(Token::right_brace());
-                list = wrapped;
-            }
-            copied = Some(TokenList::new(list));
+                let mut list = self.scan_toks(false, false);
+                if !list.is_empty() {
+                    let mut wrapped = Vec::with_capacity(list.len() + 2);
+                    wrapped.push(Token::left_brace());
+                    wrapped.append(&mut list);
+                    wrapped.push(Token::right_brace());
+                    list = wrapped;
+                }
+                TokenList::new(list)
+            } else {
+                self.scan_toks_owned(false, false)
+            });
         }
         let id = copied.unwrap_or_default();
         match target {

@@ -1,0 +1,2 @@
+case=arxiv-2401.02010 variant=candidate exit=0 pages=27/27 log_errors=0
+SCANASSIGN scans=81736 macro_def=61796 xpand=40869 nested=8586 max_depth=6 pushes=1560506 extends=27984 ext_tokens=392555 growths=29418 capacity_bytes=1330616 def_growths=11 def_capacity_bytes=16384 abs_growths=29407 abs_capacity_bytes=1314232 out_scans=81736 out_tokens=1953061 digest=dbb495965684f303 path_normal=81736 path_missing_rbrace=0 path_done=0 hash_brace=693
