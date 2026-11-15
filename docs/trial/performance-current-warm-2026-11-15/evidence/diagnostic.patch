@@ -1,0 +1,460 @@
+diff --git a/crates/lrs-vm/src/expand.rs b/crates/lrs-vm/src/expand.rs
+index 077d891d..8161e8de 100644
+--- a/crates/lrs-vm/src/expand.rs
++++ b/crates/lrs-vm/src/expand.rs
+@@ -184,6 +184,8 @@ impl Vm {
+ 
+     // §390-399: macro_call.
+     pub fn macro_call(&mut self) {
++        crate::perfcount::MACRO_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let save_status = self.scanner_status;
+         let save_warning = self.warning_index;
+         self.warning_index = self.cur_cs;
+@@ -199,6 +201,8 @@ impl Vm {
+             self.trace_macro_expansion(body.clone());
+         }
+         let len = body.len();
++        crate::perfcount::MACRO_BODY_TOKENS.fetch_add(
++            len as u64, std::sync::atomic::Ordering::Relaxed);
+         let at = |i: usize| -> Token { body.get(i).copied().unwrap_or(Token::end_match()) };
+         if len == 0 || !at(r).is_end_match() {
+             self.scanner_status = MATCHING;
+@@ -232,6 +236,7 @@ impl Vm {
+                             }
+                             // found
+                             if s.is_some() {
++                                let __pc = crate::perfcount::snapshot();
+                                 let mut param = self.temp_head.clone();
+                                 if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+                                     if param.len() >= 2 {
+@@ -240,6 +245,16 @@ impl Vm {
+                                         param.clear();
+                                     }
+                                 }
++                                crate::perfcount::record(
++                                    __pc,
++                                    &crate::perfcount::TEMP_HEAD_CLONES,
++                                    &crate::perfcount::TEMP_HEAD_CLONE_ALLOCS,
++                                    &crate::perfcount::TEMP_HEAD_CLONE_BYTES);
++                                crate::perfcount::PARAM_TOKENS.fetch_add(
++                                    param.len() as u64,
++                                    std::sync::atomic::Ordering::Relaxed);
++                                crate::perfcount::PSTACK_PUSHES.fetch_add(
++                                    1, std::sync::atomic::Ordering::Relaxed);
+                                 pstack.push(param);
+                                 n += 1;
+                                 if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+@@ -405,6 +420,7 @@ impl Vm {
+                     }
+                     // `found` reached with a delimiter for a non-empty `s`.
+                     if s.is_some() {
++                        let __pc = crate::perfcount::snapshot();
+                         let mut param = self.temp_head.clone();
+                         if m == 1 && param.last().map(|t| t.is_brace()).unwrap_or(false) {
+                             if param.len() >= 2 {
+@@ -413,6 +429,16 @@ impl Vm {
+                                 param.clear();
+                             }
+                         }
++                        crate::perfcount::record(
++                            __pc,
++                            &crate::perfcount::TEMP_HEAD_CLONES,
++                            &crate::perfcount::TEMP_HEAD_CLONE_ALLOCS,
++                            &crate::perfcount::TEMP_HEAD_CLONE_BYTES);
++                        crate::perfcount::PARAM_TOKENS.fetch_add(
++                            param.len() as u64,
++                            std::sync::atomic::Ordering::Relaxed);
++                        crate::perfcount::PSTACK_PUSHES.fetch_add(
++                            1, std::sync::atomic::Ordering::Relaxed);
+                         pstack.push(param);
+                         n += 1;
+                         if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+@@ -445,6 +471,8 @@ impl Vm {
+                 self.param_stack.push(list);
+             }
+         }
++        crate::perfcount::MACRO_ARGS.fetch_add(
++            n as u64, std::sync::atomic::Ordering::Relaxed);
+         self.scanner_status = save_status;
+         self.warning_index = save_warning;
+     }
+diff --git a/crates/lrs-vm/src/ids.rs b/crates/lrs-vm/src/ids.rs
+index 34a63dfd..af9e79ff 100644
+--- a/crates/lrs-vm/src/ids.rs
++++ b/crates/lrs-vm/src/ids.rs
+@@ -169,7 +169,14 @@ impl Default for TokenList {
+ 
+ impl TokenList {
+     pub fn new(tokens: Vec<Token>) -> TokenList {
+-        TokenList(Rc::from(tokens))
++        let __pc = crate::perfcount::snapshot();
++        let list = TokenList(Rc::from(tokens));
++        crate::perfcount::record(
++            __pc,
++            &crate::perfcount::TOKEN_LIST_NEW_CALLS,
++            &crate::perfcount::TOKEN_LIST_NEW_ALLOCS,
++            &crate::perfcount::TOKEN_LIST_NEW_BYTES);
++        list
+     }
+ 
+     #[inline]
+diff --git a/crates/lrs-vm/src/input.rs b/crates/lrs-vm/src/input.rs
+index a894428e..af024909 100644
+--- a/crates/lrs-vm/src/input.rs
++++ b/crates/lrs-vm/src/input.rs
+@@ -257,6 +257,8 @@ impl Vm {
+ 
+     // §332-365: get_next.
+     pub fn get_next(&mut self) {
++        crate::perfcount::GET_NEXT_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         // A substituted primitive meaning only describes the token that was
+         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
+         self.primitive_payload = None;
+@@ -642,6 +644,7 @@ impl Vm {
+ 
+     // §325: back_input.
+     pub fn back_input(&mut self) {
++        let __pc = crate::perfcount::snapshot();
+         while self.cur_input().state == LexState::TokenList
+             && self.cur_input().loc >= self.cur_input().token_list_len()
+             && self.cur_input().index != V_TEMPLATE
+@@ -668,6 +671,11 @@ impl Vm {
+         level.backed_up_token = Some(tok);
+         level.index = BACKED_UP;
+         level.loc = 0;
++        crate::perfcount::record(
++            __pc,
++            &crate::perfcount::BACK_INPUT_CALLS,
++            &crate::perfcount::BACK_INPUT_ALLOCS,
++            &crate::perfcount::BACK_INPUT_BYTES);
+     }
+ 
+     pub fn new_token_list(&mut self, tokens: Vec<Token>) -> TokenList {
+diff --git a/crates/lrs-vm/src/lib.rs b/crates/lrs-vm/src/lib.rs
+index 3196a599..6e10bf50 100644
+--- a/crates/lrs-vm/src/lib.rs
++++ b/crates/lrs-vm/src/lib.rs
+@@ -34,6 +34,7 @@ pub mod pdf;
+ pub mod pdfext;
+ pub mod pdfregex;
+ pub mod pdfstate;
++pub mod perfcount;
+ pub mod pdfutil;
+ pub mod print;
+ pub mod registry;
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..06f685b3 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -5,7 +5,12 @@ use lrs_vm::Vm;
+ use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
+ use lrs_vm::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
+ 
++#[global_allocator]
++static PERFCOUNT_ALLOC: lrs_vm::perfcount::CountingAlloc =
++    lrs_vm::perfcount::CountingAlloc;
++
+ fn main() -> ExitCode {
++    let _perf_dump = lrs_vm::perfcount::DumpOnDrop;
+     let mut interaction = ERROR_STOP_MODE;
+     let mut etex = false;
+     let mut ini = false;
+diff --git a/crates/lrs-vm/src/nodes.rs b/crates/lrs-vm/src/nodes.rs
+index 9d657bf1..abe17d03 100644
+--- a/crates/lrs-vm/src/nodes.rs
++++ b/crates/lrs-vm/src/nodes.rs
+@@ -1451,6 +1451,8 @@ impl NodeArena {
+ 
+     /// `get_node` (§125).
+     pub fn alloc(&mut self, node: Node) -> NodeId {
++        crate::perfcount::NODE_ALLOCS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         if let Some(id) = self.free.pop() {
+             self.slots[id.0 as usize] = Some(NodeSlot { link: None, node });
+             id
+@@ -1613,10 +1615,14 @@ impl NodeArena {
+     /// `copy_node_list` (§204): a deep copy of a list and all its sublists.
+     /// Token lists are shared handles, as in TeX's reference counts.
+     pub fn copy_node_list(&mut self, id: Option<NodeId>) -> Option<NodeId> {
++        crate::perfcount::COPY_NODE_LIST_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let mut head: Option<NodeId> = None;
+         let mut tail: Option<NodeId> = None;
+         let mut p = id;
+         while let Some(cur) = p {
++            crate::perfcount::COPY_NODE_VISITS.fetch_add(
++                1, std::sync::atomic::Ordering::Relaxed);
+             let Some(slot) = self
+                 .slots
+                 .get(cur.0 as usize)
+@@ -1690,8 +1696,12 @@ impl NodeArena {
+ 
+     /// `flush_node_list` (§202): free a list and every sublist.
+     pub fn flush_node_list(&mut self, id: Option<NodeId>) {
++        crate::perfcount::FLUSH_NODE_LIST_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let mut p = id;
+         while let Some(cur) = p {
++            crate::perfcount::FLUSH_NODE_VISITS.fetch_add(
++                1, std::sync::atomic::Ordering::Relaxed);
+             let Some(slot) = self
+                 .slots
+                 .get(cur.0 as usize)
+diff --git a/crates/lrs-vm/src/paragraph.rs b/crates/lrs-vm/src/paragraph.rs
+index f5892cd1..59f26534 100644
+--- a/crates/lrs-vm/src/paragraph.rs
++++ b/crates/lrs-vm/src/paragraph.rs
+@@ -1096,6 +1096,8 @@ impl Vm {
+     /// Returns TeX's `just_box` (the final line), still owned by the
+     /// enclosure.
+     pub fn line_break(&mut self, final_widow_penalty: i32) -> Option<NodeId> {
++        crate::perfcount::LINE_BREAK_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let list = self.take_current_list();
+         let prev_graf = self.cur_list.prev_graf;
+         let mode_line = self.cur_list.mode_line;
+diff --git a/crates/lrs-vm/src/pdf/shipout.rs b/crates/lrs-vm/src/pdf/shipout.rs
+index d797e951..b22ca7f2 100644
+--- a/crates/lrs-vm/src/pdf/shipout.rs
++++ b/crates/lrs-vm/src/pdf/shipout.rs
+@@ -296,6 +296,8 @@ impl Vm {
+     /// Shared consuming hook.  The caller has already removed the root from
+     /// its owning list/register; it is consumed and flushed exactly once.
+     pub(crate) fn ship_out_box(&mut self, root: NodeId, source: ShipoutSource) {
++        crate::perfcount::SHIP_OUT_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let mut boxed = ShipoutBox::new(root);
+         let result = self.ship_out_inner(&boxed, source);
+         self.nodes.flush_node_list(boxed.take());
+@@ -661,6 +663,8 @@ impl Vm {
+         font: FontId,
+         code: u8,
+     ) -> Result<(u32, i32, PdfObjId, i32), ShipoutError> {
++        crate::perfcount::PDF_FONT_FOR_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let mut resource_font = font;
+         while let Some(base) = self.font_expand.auto_expand_base(resource_font) {
+             resource_font = base;
+@@ -686,8 +690,15 @@ impl Vm {
+             name: e.0.clone(),
+         })?;
+         let (canonical, object) = match existing {
+-            Some(resource) => resource,
++            Some(resource) => {
++                crate::perfcount::PDF_FONT_RESOURCE_HITS.fetch_add(
++                    1, std::sync::atomic::Ordering::Relaxed);
++                resource
++            }
+             None => {
++                crate::perfcount::PDF_FONT_RESOURCE_MISSES.fetch_add(
++                    1, std::sync::atomic::Ordering::Relaxed);
++                let __pc = crate::perfcount::snapshot();
+                 let info = self.font(resource_font).clone();
+                 let x_height = self.font_param(resource_font, 5).unwrap_or(0);
+                 let canonical = self
+@@ -703,6 +714,11 @@ impl Vm {
+                     info,
+                     x_height,
+                 );
++                crate::perfcount::record(
++                    __pc,
++                    &crate::perfcount::PDF_FONT_CLONE_CALLS,
++                    &crate::perfcount::PDF_FONT_CLONE_ALLOCS,
++                    &crate::perfcount::PDF_FONT_CLONE_BYTES);
+                 (canonical, object)
+             }
+         };
+@@ -874,6 +890,8 @@ impl Vm {
+         depth: i32,
+         at: NodeId,
+     ) -> Result<(), ShipoutError> {
++        crate::perfcount::VF_OUTPUT_CHAR_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         match self.ensure_vf_kind(font)? {
+             VfKind::Virtual => {
+                 self.vf_do_packet(font, character, content, cursor, resources, depth, at)
+@@ -896,6 +914,8 @@ impl Vm {
+         resources: &mut PdfResources,
+         at: NodeId,
+     ) -> Result<(), ShipoutError> {
++        crate::perfcount::PDF_EMIT_CHAR_CALLS.fetch_add(
++            1, std::sync::atomic::Ordering::Relaxed);
+         let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
+         resources.add_font(resource, object);
+         content
+diff --git a/crates/lrs-vm/src/perfcount.rs b/crates/lrs-vm/src/perfcount.rs
+new file mode 100644
+index 00000000..78f201bd
+--- /dev/null
++++ b/crates/lrs-vm/src/perfcount.rs
+@@ -0,0 +1,149 @@
++//! Temporary diagnostic counters for the 2026-11-15 warm-compile research
++//! bundle.  This module is not part of the shipped engine and is removed
++//! before the evidence commit; the generated patch is retained instead.
++//!
++//! The global allocator counts calls and requested bytes.  Site counters use
++//! an allocator snapshot around a precise expression/operation, so their
++//! allocation counts are exact for that bracket (they include nested work
++//! performed between the snapshots).  Diagnostic only: never use this binary
++//! for timed numbers.
++
++use std::alloc::{GlobalAlloc, Layout, System};
++use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
++
++pub static ALLOC_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static ALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static DEALLOC_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static DEALLOC_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static REALLOC_CALLS: AtomicU64 = AtomicU64::new(0);
++
++pub static MACRO_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static MACRO_BODY_TOKENS: AtomicU64 = AtomicU64::new(0);
++pub static MACRO_ARGS: AtomicU64 = AtomicU64::new(0);
++pub static PARAM_TOKENS: AtomicU64 = AtomicU64::new(0);
++pub static PSTACK_PUSHES: AtomicU64 = AtomicU64::new(0);
++pub static TEMP_HEAD_CLONES: AtomicU64 = AtomicU64::new(0);
++pub static TEMP_HEAD_CLONE_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static TEMP_HEAD_CLONE_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static BACK_INPUT_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static BACK_INPUT_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static BACK_INPUT_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static GET_NEXT_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_FOR_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_RESOURCE_HITS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_RESOURCE_MISSES: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_CLONE_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_CLONE_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_FONT_CLONE_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static COPY_NODE_LIST_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static COPY_NODE_VISITS: AtomicU64 = AtomicU64::new(0);
++pub static FLUSH_NODE_LIST_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static FLUSH_NODE_VISITS: AtomicU64 = AtomicU64::new(0);
++pub static NODE_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static LINE_BREAK_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static SHIP_OUT_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static PDF_EMIT_CHAR_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static VF_OUTPUT_CHAR_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static TOKEN_LIST_NEW_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static TOKEN_LIST_NEW_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static TOKEN_LIST_NEW_BYTES: AtomicU64 = AtomicU64::new(0);
++pub static BACK_LIST_CALLS: AtomicU64 = AtomicU64::new(0);
++pub static BACK_LIST_ALLOCS: AtomicU64 = AtomicU64::new(0);
++pub static BACK_LIST_BYTES: AtomicU64 = AtomicU64::new(0);
++
++pub struct CountingAlloc;
++
++unsafe impl GlobalAlloc for CountingAlloc {
++    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++        ALLOC_CALLS.fetch_add(1, Relaxed);
++        ALLOC_BYTES.fetch_add(layout.size() as u64, Relaxed);
++        unsafe { System.alloc(layout) }
++    }
++
++    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
++        ALLOC_CALLS.fetch_add(1, Relaxed);
++        ALLOC_BYTES.fetch_add(layout.size() as u64, Relaxed);
++        unsafe { System.alloc_zeroed(layout) }
++    }
++
++    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++        DEALLOC_CALLS.fetch_add(1, Relaxed);
++        DEALLOC_BYTES.fetch_add(layout.size() as u64, Relaxed);
++        unsafe { System.dealloc(ptr, layout) }
++    }
++
++    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++        REALLOC_CALLS.fetch_add(1, Relaxed);
++        ALLOC_CALLS.fetch_add(1, Relaxed);
++        ALLOC_BYTES.fetch_add(new_size as u64, Relaxed);
++        unsafe { System.realloc(ptr, layout, new_size) }
++    }
++}
++
++#[inline]
++pub fn snapshot() -> (u64, u64) {
++    (ALLOC_CALLS.load(Relaxed), ALLOC_BYTES.load(Relaxed))
++}
++
++#[inline]
++pub fn record(
++    start: (u64, u64),
++    calls: &AtomicU64,
++    alloc_calls: &AtomicU64,
++    alloc_bytes: &AtomicU64,
++) {
++    let now = snapshot();
++    calls.fetch_add(1, Relaxed);
++    alloc_calls.fetch_add(now.0.saturating_sub(start.0), Relaxed);
++    alloc_bytes.fetch_add(now.1.saturating_sub(start.1), Relaxed);
++}
++
++pub struct DumpOnDrop;
++
++impl Drop for DumpOnDrop {
++    fn drop(&mut self) {
++        let rows: &[(&str, &AtomicU64)] = &[
++            ("ALLOC_CALLS", &ALLOC_CALLS),
++            ("ALLOC_BYTES", &ALLOC_BYTES),
++            ("DEALLOC_CALLS", &DEALLOC_CALLS),
++            ("DEALLOC_BYTES", &DEALLOC_BYTES),
++            ("REALLOC_CALLS", &REALLOC_CALLS),
++            ("MACRO_CALLS", &MACRO_CALLS),
++            ("MACRO_BODY_TOKENS", &MACRO_BODY_TOKENS),
++            ("MACRO_ARGS", &MACRO_ARGS),
++            ("PARAM_TOKENS", &PARAM_TOKENS),
++            ("PSTACK_PUSHES", &PSTACK_PUSHES),
++            ("TEMP_HEAD_CLONES", &TEMP_HEAD_CLONES),
++            ("TEMP_HEAD_CLONE_ALLOCS", &TEMP_HEAD_CLONE_ALLOCS),
++            ("TEMP_HEAD_CLONE_BYTES", &TEMP_HEAD_CLONE_BYTES),
++            ("BACK_INPUT_CALLS", &BACK_INPUT_CALLS),
++            ("BACK_INPUT_ALLOCS", &BACK_INPUT_ALLOCS),
++            ("BACK_INPUT_BYTES", &BACK_INPUT_BYTES),
++            ("GET_NEXT_CALLS", &GET_NEXT_CALLS),
++            ("PDF_FONT_FOR_CALLS", &PDF_FONT_FOR_CALLS),
++            ("PDF_FONT_RESOURCE_HITS", &PDF_FONT_RESOURCE_HITS),
++            ("PDF_FONT_RESOURCE_MISSES", &PDF_FONT_RESOURCE_MISSES),
++            ("PDF_FONT_CLONE_CALLS", &PDF_FONT_CLONE_CALLS),
++            ("PDF_FONT_CLONE_ALLOCS", &PDF_FONT_CLONE_ALLOCS),
++            ("PDF_FONT_CLONE_BYTES", &PDF_FONT_CLONE_BYTES),
++            ("COPY_NODE_LIST_CALLS", &COPY_NODE_LIST_CALLS),
++            ("COPY_NODE_VISITS", &COPY_NODE_VISITS),
++            ("FLUSH_NODE_LIST_CALLS", &FLUSH_NODE_LIST_CALLS),
++            ("FLUSH_NODE_VISITS", &FLUSH_NODE_VISITS),
++            ("NODE_ALLOCS", &NODE_ALLOCS),
++            ("LINE_BREAK_CALLS", &LINE_BREAK_CALLS),
++            ("SHIP_OUT_CALLS", &SHIP_OUT_CALLS),
++            ("PDF_EMIT_CHAR_CALLS", &PDF_EMIT_CHAR_CALLS),
++            ("VF_OUTPUT_CHAR_CALLS", &VF_OUTPUT_CHAR_CALLS),
++            ("TOKEN_LIST_NEW_CALLS", &TOKEN_LIST_NEW_CALLS),
++            ("TOKEN_LIST_NEW_ALLOCS", &TOKEN_LIST_NEW_ALLOCS),
++            ("TOKEN_LIST_NEW_BYTES", &TOKEN_LIST_NEW_BYTES),
++            ("BACK_LIST_CALLS", &BACK_LIST_CALLS),
++            ("BACK_LIST_ALLOCS", &BACK_LIST_ALLOCS),
++            ("BACK_LIST_BYTES", &BACK_LIST_BYTES),
++        ];
++        for (name, value) in rows {
++            eprintln!("PERFCOUNTER {name}={}", value.load(Relaxed));
++        }
++    }
++}
+diff --git a/crates/lrs-vm/src/scan.rs b/crates/lrs-vm/src/scan.rs
+index a17dc155..ee8d9678 100644
+--- a/crates/lrs-vm/src/scan.rs
++++ b/crates/lrs-vm/src/scan.rs
+@@ -255,8 +255,14 @@ impl Vm {
+     }
+ 
+     pub fn back_list(&mut self, tokens: Vec<Token>) {
++        let __pc = crate::perfcount::snapshot();
+         let list = TokenList::new(tokens);
+         self.begin_token_list(list, BACKED_UP);
++        crate::perfcount::record(
++            __pc,
++            &crate::perfcount::BACK_LIST_CALLS,
++            &crate::perfcount::BACK_LIST_ALLOCS,
++            &crate::perfcount::BACK_LIST_BYTES);
+     }
+ 
+     // §403: scan_int.
