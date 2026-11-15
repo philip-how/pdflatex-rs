@@ -1,0 +1,88 @@
+base long FLUSHCOUNT calls=196922 visits=691300 slot_clones=691300 node_clones=691300 heap_visits=51 span_heads=0 span_frees=0 next_slots=691300 child_slots=186206 child_ids=51418 child_digest=6b9d57bb5a2cbb5c child_digest2=5faa0cd6b8a269c5 free_count=691300 free_digest=5559820317bf9d3f free_digest2=6d43ee68f61e04aa depth=0 span_depth=0
+base long FLUSHCOUNT free_head=[4, 5, 6, 6, 4, 8, 7, 2, 3, 7, 8, 8, 8, 12, 12, 25] free_tail=[3900, 13921, 3893, 4427, 14070, 4404, 733, 17592, 13305, 733, 733, 733, 17592, 14070, 4404, 17592]
+base long FLUSHCOUNT variant=Char visits=512972 child_slots=0 heap=0
+base long FLUSHCOUNT variant=HList visits=6970 child_slots=6970 heap=0
+base long FLUSHCOUNT variant=VList visits=499 child_slots=499 heap=0
+base long FLUSHCOUNT variant=Rule visits=73 child_slots=0 heap=0
+base long FLUSHCOUNT variant=Ligature visits=880 child_slots=880 heap=0
+base long FLUSHCOUNT variant=Disc visits=49683 child_slots=99366 heap=0
+base long FLUSHCOUNT variant=Whatsit visits=51 child_slots=0 heap=51
+base long FLUSHCOUNT variant=Glue visits=78491 child_slots=78491 heap=0
+base long FLUSHCOUNT variant=Kern visits=40066 child_slots=0 heap=0
+base long FLUSHCOUNT variant=Penalty visits=1615 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT calls=185154 visits=539619 slot_clones=539619 node_clones=539619 heap_visits=5403 span_heads=0 span_frees=0 next_slots=539619 child_slots=177192 child_ids=46199 child_digest=f382cd00a791e19a child_digest2=153fcf260da15fc0 free_count=539619 free_digest=fbc142b5d6a7b264 free_digest2=598414ed32af59bb depth=0 span_depth=0
+base arxiv-2611.14493 FLUSHCOUNT free_head=[2, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6] free_tail=[6692, 20110, 20110, 20110, 6679, 20112, 20111, 20111, 20112, 6679, 6679, 6679, 20111, 6689, 20110, 20111]
+base arxiv-2611.14493 FLUSHCOUNT variant=Char visits=324019 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=HList visits=27067 child_slots=27067 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=VList visits=3062 child_slots=3062 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Rule visits=8258 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Mark visits=554 child_slots=0 heap=554
+base arxiv-2611.14493 FLUSHCOUNT variant=Ligature visits=1132 child_slots=1132 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Disc visits=20076 child_slots=40152 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Whatsit visits=9470 child_slots=0 heap=4849
+base arxiv-2611.14493 FLUSHCOUNT variant=Math visits=642 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Glue visits=105581 child_slots=105581 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Kern visits=23212 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=MarginKern visits=3806 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Penalty visits=12641 child_slots=0 heap=0
+base arxiv-2611.14493 FLUSHCOUNT variant=Unset visits=99 child_slots=198 heap=0
+base arxiv-2401.02010 FLUSHCOUNT calls=191675 visits=588099 slot_clones=588099 node_clones=588099 heap_visits=1650 span_heads=0 span_frees=0 next_slots=588099 child_slots=177694 child_ids=55604 child_digest=dc2a1959d0b5ed42 child_digest2=3307c348ed223271 free_count=588099 free_digest=2afbf5e8fbea4667 free_digest2=daa505111ffaf13f depth=0 span_depth=0
+base arxiv-2401.02010 FLUSHCOUNT free_head=[2, 3, 4, 5, 11, 12, 5, 4, 10, 17, 19, 18, 16, 4, 4, 16] free_tail=[4499, 4707, 7073, 8801, 4684, 4700, 7058, 3540, 8204, 7058, 7058, 7058, 3540, 4684, 4700, 3540]
+base arxiv-2401.02010 FLUSHCOUNT variant=Char visits=353605 child_slots=0 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=HList visits=46213 child_slots=46213 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=VList visits=4567 child_slots=4567 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Rule visits=1662 child_slots=0 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Mark visits=44 child_slots=0 heap=44
+base arxiv-2401.02010 FLUSHCOUNT variant=Ligature visits=1359 child_slots=1359 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Disc visits=8510 child_slots=17020 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Whatsit visits=2609 child_slots=0 heap=1606
+base arxiv-2401.02010 FLUSHCOUNT variant=Math visits=19419 child_slots=0 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Noad visits=396 child_slots=792 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Glue visits=106823 child_slots=106823 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Kern visits=32180 child_slots=0 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Penalty visits=10252 child_slots=0 heap=0
+base arxiv-2401.02010 FLUSHCOUNT variant=Unset visits=460 child_slots=920 heap=0
+candidate long FLUSHCOUNT calls=196922 visits=691300 slot_clones=0 node_clones=0 heap_visits=51 span_heads=0 span_frees=0 next_slots=691300 child_slots=186206 child_ids=51418 child_digest=6b9d57bb5a2cbb5c child_digest2=5faa0cd6b8a269c5 free_count=691300 free_digest=5559820317bf9d3f free_digest2=6d43ee68f61e04aa depth=0 span_depth=0
+candidate long FLUSHCOUNT free_head=[4, 5, 6, 6, 4, 8, 7, 2, 3, 7, 8, 8, 8, 12, 12, 25] free_tail=[3900, 13921, 3893, 4427, 14070, 4404, 733, 17592, 13305, 733, 733, 733, 17592, 14070, 4404, 17592]
+candidate long FLUSHCOUNT variant=Char visits=512972 child_slots=0 heap=0
+candidate long FLUSHCOUNT variant=HList visits=6970 child_slots=6970 heap=0
+candidate long FLUSHCOUNT variant=VList visits=499 child_slots=499 heap=0
+candidate long FLUSHCOUNT variant=Rule visits=73 child_slots=0 heap=0
+candidate long FLUSHCOUNT variant=Ligature visits=880 child_slots=880 heap=0
+candidate long FLUSHCOUNT variant=Disc visits=49683 child_slots=99366 heap=0
+candidate long FLUSHCOUNT variant=Whatsit visits=51 child_slots=0 heap=51
+candidate long FLUSHCOUNT variant=Glue visits=78491 child_slots=78491 heap=0
+candidate long FLUSHCOUNT variant=Kern visits=40066 child_slots=0 heap=0
+candidate long FLUSHCOUNT variant=Penalty visits=1615 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT calls=185154 visits=539619 slot_clones=0 node_clones=0 heap_visits=5403 span_heads=0 span_frees=0 next_slots=539619 child_slots=177192 child_ids=46199 child_digest=f382cd00a791e19a child_digest2=153fcf260da15fc0 free_count=539619 free_digest=fbc142b5d6a7b264 free_digest2=598414ed32af59bb depth=0 span_depth=0
+candidate arxiv-2611.14493 FLUSHCOUNT free_head=[2, 3, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6] free_tail=[6692, 20110, 20110, 20110, 6679, 20112, 20111, 20111, 20112, 6679, 6679, 6679, 20111, 6689, 20110, 20111]
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Char visits=324019 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=HList visits=27067 child_slots=27067 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=VList visits=3062 child_slots=3062 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Rule visits=8258 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Mark visits=554 child_slots=0 heap=554
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Ligature visits=1132 child_slots=1132 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Disc visits=20076 child_slots=40152 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Whatsit visits=9470 child_slots=0 heap=4849
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Math visits=642 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Glue visits=105581 child_slots=105581 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Kern visits=23212 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=MarginKern visits=3806 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Penalty visits=12641 child_slots=0 heap=0
+candidate arxiv-2611.14493 FLUSHCOUNT variant=Unset visits=99 child_slots=198 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT calls=191675 visits=588099 slot_clones=0 node_clones=0 heap_visits=1650 span_heads=0 span_frees=0 next_slots=588099 child_slots=177694 child_ids=55604 child_digest=dc2a1959d0b5ed42 child_digest2=3307c348ed223271 free_count=588099 free_digest=2afbf5e8fbea4667 free_digest2=daa505111ffaf13f depth=0 span_depth=0
+candidate arxiv-2401.02010 FLUSHCOUNT free_head=[2, 3, 4, 5, 11, 12, 5, 4, 10, 17, 19, 18, 16, 4, 4, 16] free_tail=[4499, 4707, 7073, 8801, 4684, 4700, 7058, 3540, 8204, 7058, 7058, 7058, 3540, 4684, 4700, 3540]
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Char visits=353605 child_slots=0 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=HList visits=46213 child_slots=46213 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=VList visits=4567 child_slots=4567 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Rule visits=1662 child_slots=0 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Mark visits=44 child_slots=0 heap=44
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Ligature visits=1359 child_slots=1359 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Disc visits=8510 child_slots=17020 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Whatsit visits=2609 child_slots=0 heap=1606
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Math visits=19419 child_slots=0 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Noad visits=396 child_slots=792 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Glue visits=106823 child_slots=106823 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Kern visits=32180 child_slots=0 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Penalty visits=10252 child_slots=0 heap=0
+candidate arxiv-2401.02010 FLUSHCOUNT variant=Unset visits=460 child_slots=920 heap=0

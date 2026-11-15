@@ -1692,41 +1692,70 @@ impl NodeArena {
     pub fn flush_node_list(&mut self, id: Option<NodeId>) {
         let mut p = id;
         while let Some(cur) = p {
-            let Some(slot) = self
-                .slots
-                .get(cur.0 as usize)
-                .and_then(|s| s.as_ref())
-                .cloned()
-            else {
+            let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
                 break;
             };
+            // Snapshot the link and child ids before recursing.  The old code
+            // cloned the whole 112-byte `NodeSlot` only to inspect these
+            // fields and then dropped the clone; the children stay live in
+            // the arena and are freed child-first below.
+            let next = slot.link;
+            let mut children = [None; 5];
+            let mut child_count = 0;
+            let mut unset = false;
+            let mut span_head = None;
             match &slot.node {
-                Node::HList(b) | Node::VList(b) => self.flush_node_list(b.list),
-                Node::Unset(u) => {
-                    self.flush_node_list(u.list);
-                    self.flush_span_list(u.span_head);
+                Node::HList(b) | Node::VList(b) => {
+                    children[0] = b.list;
+                    child_count = 1;
                 }
-                Node::Ins { list, .. } => self.flush_node_list(*list),
-                Node::Adjust(list) => self.flush_node_list(*list),
-                Node::Ligature { list, .. } => self.flush_node_list(*list),
+                Node::Unset(u) => {
+                    children[0] = u.list;
+                    child_count = 1;
+                    unset = true;
+                    span_head = u.span_head;
+                }
+                Node::Ins { list, .. } => {
+                    children[0] = *list;
+                    child_count = 1;
+                }
+                Node::Adjust(list) => {
+                    children[0] = *list;
+                    child_count = 1;
+                }
+                Node::Ligature { list, .. } => {
+                    children[0] = *list;
+                    child_count = 1;
+                }
                 Node::Disc {
                     pre_break,
                     post_break,
                     ..
                 } => {
-                    self.flush_node_list(*pre_break);
-                    self.flush_node_list(*post_break);
+                    children[0] = *pre_break;
+                    children[1] = *post_break;
+                    child_count = 2;
                 }
-                Node::Glue { leader, .. } => self.flush_node_list(*leader),
+                Node::Glue { leader, .. } => {
+                    children[0] = *leader;
+                    child_count = 1;
+                }
                 Node::Noad(n) => {
                     for field in [&n.nucleus, &n.supscr, &n.subscr, &n.accent] {
                         match field {
-                            MathField::SubBox(id) => self.flush_node_list(Some(*id)),
-                            MathField::SubMlist(list) => self.flush_node_list(*list),
+                            MathField::SubBox(id) => {
+                                children[child_count] = Some(*id);
+                                child_count += 1;
+                            }
+                            MathField::SubMlist(list) => {
+                                children[child_count] = *list;
+                                child_count += 1;
+                            }
                             _ => {}
                         }
                     }
-                    self.flush_node_list(n.new_hlist);
+                    children[child_count] = n.new_hlist;
+                    child_count += 1;
                 }
                 Node::Choice {
                     display,
@@ -1734,14 +1763,18 @@ impl NodeArena {
                     script,
                     script_script,
                 } => {
-                    self.flush_node_list(*display);
-                    self.flush_node_list(*text);
-                    self.flush_node_list(*script);
-                    self.flush_node_list(*script_script);
+                    children = [*display, *text, *script, *script_script, None];
+                    child_count = 4;
                 }
                 _ => {}
             }
-            p = slot.link;
+            for child in children[..child_count].iter().copied() {
+                self.flush_node_list(child);
+            }
+            if unset {
+                self.flush_span_list(span_head);
+            }
+            p = next;
             self.free_node(cur);
         }
     }
@@ -4771,6 +4804,183 @@ mod tests {
         arena.flush_node_list(Some(copy));
         assert!(!arena.is_valid(boxed));
         assert!(!arena.is_valid(copy));
+    }
+
+    #[test]
+    fn flush_visits_every_owned_child_in_source_order_and_reuses_slots() {
+        fn penalty(arena: &mut NodeArena, value: i32) -> NodeId {
+            arena.alloc(Node::Penalty { penalty: value })
+        }
+        let mut arena = NodeArena::new();
+
+        let h_child = penalty(&mut arena, 1);
+        let hlist = arena.alloc(Node::HList(BoxNode {
+            list: Some(h_child),
+            ..BoxNode::empty(0)
+        }));
+        let v_child = penalty(&mut arena, 2);
+        let vlist = arena.alloc(Node::VList(BoxNode {
+            list: Some(v_child),
+            ..BoxNode::empty(0)
+        }));
+        let u_span1 = arena.alloc(Node::Span { width: 1, span: 1 });
+        let u_span2 = arena.alloc(Node::Span { width: 2, span: 2 });
+        arena.set_link(u_span1, Some(u_span2));
+        let u_child = penalty(&mut arena, 3);
+        let unset = arena.alloc(Node::Unset(UnsetNode {
+            width: 0,
+            height: 0,
+            depth: 0,
+            shift: 0,
+            list: Some(u_child),
+            glue_stretch: 0,
+            glue_shrink: 0,
+            glue_order: 0,
+            glue_sign: 0,
+            span_count: 2,
+            align_extra: 0,
+            u_part: None,
+            v_part: None,
+            span_head: Some(u_span1),
+        }));
+        let i_child = penalty(&mut arena, 4);
+        let ins = arena.alloc(Node::Ins {
+            subtype: 0,
+            float_cost: 0,
+            height: 0,
+            depth: 0,
+            split_top: GlueSpec::default(),
+            list: Some(i_child),
+        });
+        let a_child = penalty(&mut arena, 5);
+        let adjust = arena.alloc(Node::Adjust(Some(a_child)));
+        let l_child = penalty(&mut arena, 6);
+        let ligature = arena.alloc(Node::Ligature {
+            font: FontId(7),
+            character: 65,
+            list: Some(l_child),
+            subtype: 0,
+        });
+        let pre = penalty(&mut arena, 7);
+        let post = penalty(&mut arena, 8);
+        let disc = arena.alloc(Node::Disc {
+            replace_count: 0,
+            pre_break: Some(pre),
+            post_break: Some(post),
+        });
+        let leader = penalty(&mut arena, 9);
+        let glue = arena.alloc(Node::Glue {
+            spec: GlueSpec::default(),
+            subtype: C_LEADERS,
+            leader: Some(leader),
+        });
+        let n1 = penalty(&mut arena, 10);
+        let n2 = penalty(&mut arena, 11);
+        let n3 = penalty(&mut arena, 12);
+        let n4 = penalty(&mut arena, 13);
+        let noad = arena.alloc(Node::Noad(NoadNode {
+            nucleus: MathField::SubBox(n1),
+            supscr: MathField::SubMlist(Some(n2)),
+            subscr: MathField::SubMlist(None),
+            accent: MathField::SubBox(n3),
+            new_hlist: Some(n4),
+            ..NoadNode::new(ORD_NOAD)
+        }));
+        let c1 = penalty(&mut arena, 14);
+        let c2 = penalty(&mut arena, 15);
+        let c3 = penalty(&mut arena, 16);
+        let c4 = penalty(&mut arena, 17);
+        let choice = arena.alloc(Node::Choice {
+            display: Some(c1),
+            text: Some(c2),
+            script: Some(c3),
+            script_script: Some(c4),
+        });
+
+        // Build the list in source order: each node links to the next.
+        for (from, to) in [
+            (hlist, vlist),
+            (vlist, unset),
+            (unset, ins),
+            (ins, adjust),
+            (adjust, ligature),
+            (ligature, disc),
+            (disc, glue),
+            (glue, noad),
+            (noad, choice),
+        ] {
+            arena.set_link(from, Some(to));
+        }
+
+        // Children before parents; Unset list then span chain; Disc pre then
+        // post; Noad fields then new_hlist; Choice in order; then list order.
+        let expected = vec![
+            h_child, hlist, v_child, vlist, u_child, u_span1, u_span2, unset, i_child, ins,
+            a_child, adjust, l_child, ligature, pre, post, disc, leader, glue, n1, n2, n3, n4,
+            noad, c1, c2, c3, c4, choice,
+        ];
+        arena.flush_node_list(Some(hlist));
+        assert_eq!(arena.free, expected, "flush free-list order changed");
+        assert_eq!(arena.live_count(), 0, "flush leaked nodes");
+        for id in &expected {
+            assert!(!arena.is_valid(*id), "freed id {id:?} is still live");
+        }
+
+        // NodeId reuse takes the same last-pushed id the old free sequence
+        // produced, not a renumbered or reordered slot.
+        let reused = arena.alloc(Node::Penalty { penalty: 99 });
+        assert_eq!(reused, choice, "NodeId reuse order changed");
+        arena.free_node(reused);
+        assert_eq!(arena.live_count(), 0);
+    }
+
+    #[test]
+    fn flush_preserves_none_invalid_alias_and_already_freed_behaviour() {
+        fn penalty(arena: &mut NodeArena, value: i32) -> NodeId {
+            arena.alloc(Node::Penalty { penalty: value })
+        }
+        let mut arena = NodeArena::new();
+
+        arena.flush_node_list(None);
+        arena.flush_node_list(Some(NodeId(0)));
+        arena.flush_node_list(Some(NodeId(99_999)));
+        assert!(
+            arena.free.is_empty(),
+            "invalid/None flush mutated the arena"
+        );
+
+        // Aliased children: the second visit is already freed and stays a
+        // no-op, exactly as the old break-on-missing-slot behaviour.
+        let shared = penalty(&mut arena, 1);
+        let disc = arena.alloc(Node::Disc {
+            replace_count: 0,
+            pre_break: Some(shared),
+            post_break: Some(shared),
+        });
+        arena.flush_node_list(Some(disc));
+        assert_eq!(arena.free, vec![shared, disc]);
+        assert_eq!(arena.live_count(), 0);
+
+        // A next link that is already freed stops the loop after the parent.
+        let tail = penalty(&mut arena, 2);
+        let parent = arena.alloc(Node::HList(BoxNode {
+            list: Some(tail),
+            ..BoxNode::empty(0)
+        }));
+        arena.free_node(tail);
+        arena.flush_node_list(Some(parent));
+        assert_eq!(arena.free, vec![tail, parent]);
+
+        // A plain next-link chain is freed head to tail.
+        let a = penalty(&mut arena, 3);
+        let b = penalty(&mut arena, 4);
+        let c = penalty(&mut arena, 5);
+        arena.set_link(a, Some(b));
+        arena.set_link(b, Some(c));
+        let mark = arena.free.len();
+        arena.flush_node_list(Some(a));
+        assert_eq!(&arena.free[mark..], &[a, b, c]);
+        assert_eq!(arena.live_count(), 0);
     }
 
     #[test]
