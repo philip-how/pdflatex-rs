@@ -448,8 +448,9 @@ pub(crate) mod serde_arrays {
                 items.len()
             )));
         }
-        let mut it = items.into_iter();
-        Ok(std::array::from_fn(|_| it.next().expect("length checked")))
+        items
+            .try_into()
+            .map_err(|items: Vec<T>| D::Error::custom(format!("expected {N} entries, found {}", items.len())))
     }
 
     pub mod matrix {
@@ -487,10 +488,17 @@ pub(crate) mod serde_arrays {
                     items.len()
                 )));
             }
-            let mut it = items.into_iter();
-            Ok(std::array::from_fn(|_| {
-                std::array::from_fn(|_| it.next().expect("length checked"))
-            }))
+            let mut rows: Vec<[T; N]> = Vec::with_capacity(M);
+            let mut items = items.into_iter();
+            for _ in 0..M {
+                let row: Vec<T> = (0..N).map(|_| items.next().expect("length checked")).collect();
+                rows.push(row.try_into().map_err(|row: Vec<T>| {
+                    D::Error::custom(format!("expected {N} entries, found {}", row.len()))
+                })?);
+            }
+            rows.try_into().map_err(|rows: Vec<[T; N]>| {
+                D::Error::custom(format!("expected {M} rows, found {}", rows.len()))
+            })
         }
     }
 }
@@ -1683,6 +1691,18 @@ impl Eqtb {
             self.meanings.push(Meaning::undefined());
         }
         cs
+    }
+
+    /// The numeric character definition produced by LaTeX's newwrite.
+    /// Primitive integer payloads and unrelated count registers are not write
+    /// register identities, even when their numeric values happen to agree.
+    pub(crate) fn named_numeric_register_value(&self, name: &[u8]) -> Option<i32> {
+        let cs = self.cs.lookup(name)?;
+        let meaning = self.meaning(cs);
+        match (meaning.cmd, &meaning.payload) {
+            (cmd::CHAR_GIVEN, Payload::Char(value)) => Some(*value),
+            _ => None,
+        }
     }
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {

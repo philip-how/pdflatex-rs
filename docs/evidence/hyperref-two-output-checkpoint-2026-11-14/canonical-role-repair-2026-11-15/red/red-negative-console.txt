@@ -1,0 +1,47 @@
+
+running 1 test
+test checkpoint::tests::loaded_two_output_negatives_are_fail_closed ... TWO-OUTPUT-REFUSAL-OK: not valid for a created-new
+TWO-OUTPUT-REFUSAL-OK: restored write register
+
+thread 'checkpoint::tests::loaded_two_output_negatives_are_fail_closed' (2114341) panicked at crates/lrs-vm/src/checkpoint/tests.rs:9535:5:
+assertion `left == right` failed: expected refusal `restored write register`, got stdout=
+running 1 test
+test checkpoint::tests::loaded_checkpoint_process_helper ... 
+LaTeX Warning: Reference `sec:first' on page 1 undefined on input line 14.
+
+[1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}
+\BOOKMARK [1][-]{section.1}{\376\377\000F\000i\000r\000s\000t\000\040\000s\000e\000c\000t\000i\000o\000n}{}% 1
+\BOOKMARK [2][-]{subsection.1.1}{\376\377\000F\000i\000r\000s\000t\000\040\000s\000u\000b\000s\000e\000c\000t\000i\000o\000n}{section.1}% 2
+] (./article.aux)
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+
+Package rerunfilecheck Warning: File `article.out' has changed.
+(rerunfilecheck)                Rerun to get outlines right
+(rerunfilecheck)                or use package `bookmark'.
+
+ )
+Output written on article.pdf (1 page, 49368 bytes).
+Transcript written on article.log.RESUME-TWO-OUTPUT-OK: job=article boundary=mode=1 nest=0 input_levels=2 files=29 page_contents=2 page_head=true total_pages=0 cur_list_empty=true clang=0 cond_depth=0 save_depth=0 group_level=1 log=/var/tmp/hyperref-canonical-role-2026-11-15/red/evidence/loaded-two-output-negatives/job/article.log pdf=/var/tmp/hyperref-canonical-role-2026-11-15/red/evidence/loaded-two-output-negatives/job/article.pdf aux=/var/tmp/hyperref-canonical-role-2026-11-15/red/evidence/loaded-two-output-negatives/job/article.aux
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 0.81s
+
+ stderr=
+  left: Some(0)
+ right: Some(40)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    checkpoint::tests::loaded_two_output_negatives_are_fail_closed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 285 filtered out; finished in 10.75s
+
+RED_EXIT=101

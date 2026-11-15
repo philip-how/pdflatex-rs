@@ -542,6 +542,22 @@ pub(super) fn validate_capture_receipts(
                     observation.request
                 ));
             }
+            (
+                RawFileObservationPhase::SecondOutputInputBaseline
+                | RawFileObservationPhase::SecondOutputOwnedOutput,
+                _,
+            )
+            | (
+                _,
+                crate::RawFileRole::OwnedOut { .. },
+            ) => {
+                failures.push(format!(
+                    "{} observation for {:?} names a second owned output, which this \
+                     profile does not accept",
+                    observation.utility.as_str(),
+                    observation.request
+                ));
+            }
             (phase, role) => {
                 failures.push(format!(
                     "{} observation for {:?} has role {role:?} inconsistent with event-time \
@@ -624,6 +640,22 @@ pub(super) fn validate_resume_receipts(
                 failures.push(format!(
                     "post-\\openout {} observation for {:?} cannot be revalidated from the \
                      durable output prefix",
+                    observation.utility.as_str(),
+                    observation.request
+                ));
+            }
+            (
+                RawFileObservationPhase::SecondOutputInputBaseline
+                | RawFileObservationPhase::SecondOutputOwnedOutput,
+                _,
+            )
+            | (
+                _,
+                crate::RawFileRole::OwnedOut { .. },
+            ) => {
+                failures.push(format!(
+                    "{} observation for {:?} names a second owned output, which this \
+                     profile does not accept",
                     observation.utility.as_str(),
                     observation.request
                 ));

@@ -402,6 +402,11 @@ pub(crate) enum RawFileTarget {
 pub(crate) enum RawFileRole {
     External,
     OwnedAux { expected: Vec<u8> },
+    /// A second file output owned by the two-output private profile.  It is
+    /// produced only when the VM is created with that explicit policy; every
+    /// older profile refuses the role rather than inheriting a path-only
+    /// exemption.
+    OwnedOut { expected: Vec<u8> },
 }
 
 #[cfg(unix)]
@@ -434,18 +439,25 @@ pub(crate) fn classify_raw_file_observation(
     job_name: &str,
     request: &str,
     path: Option<&std::path::Path>,
+    track_second_output: bool,
 ) -> (RawFileTarget, RawFileRole) {
     let aux_name = format!("{job_name}.aux");
+    let out_name = format!("{job_name}.out");
     let cwd = std::env::current_dir().ok();
     if let Some(path) = path {
         let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let owned_aux = cwd
-            .as_ref()
-            .and_then(|cwd| std::fs::canonicalize(cwd.join(&aux_name)).ok())
-            .is_some_and(|aux| aux == canonical);
+        let owned = |name: &str| {
+            cwd.as_ref()
+                .and_then(|cwd| std::fs::canonicalize(cwd.join(name)).ok())
+                .is_some_and(|target| target == canonical)
+        };
         let bytes = observation_path_bytes(&canonical);
-        let role = if owned_aux {
+        let role = if owned(&aux_name) {
             RawFileRole::OwnedAux {
+                expected: bytes.clone(),
+            }
+        } else if track_second_output && owned(&out_name) {
+            RawFileRole::OwnedOut {
                 expected: bytes.clone(),
             }
         } else {
@@ -455,15 +467,24 @@ pub(crate) fn classify_raw_file_observation(
     }
 
     let role = cwd
-        .and_then(|cwd| missing_owned_aux_identity(&cwd, &aux_name, request))
-        .map(|expected| RawFileRole::OwnedAux { expected })
+        .and_then(|cwd| {
+            missing_owned_output_identity(&cwd, &aux_name, request).map(|expected| {
+                RawFileRole::OwnedAux { expected }
+            })
+            .or_else(|| {
+                track_second_output.then(|| {
+                    missing_owned_output_identity(&cwd, &out_name, request)
+                        .map(|expected| RawFileRole::OwnedOut { expected })
+                })?
+            })
+        })
         .unwrap_or(RawFileRole::External);
     (RawFileTarget::Missing, role)
 }
 
-fn missing_owned_aux_identity(
+fn missing_owned_output_identity(
     cwd: &std::path::Path,
-    aux_name: &str,
+    output_name: &str,
     request: &str,
 ) -> Option<Vec<u8>> {
     // Match `find_input`'s quote handling, then use only the request's
@@ -471,7 +492,7 @@ fn missing_owned_aux_identity(
     // or kpathsea resolution is allowed to create the identity later.
     let cleaned: String = request.chars().filter(|&c| c != '"').collect();
     let path = std::path::Path::new(&cleaned);
-    if path.file_name().and_then(|name| name.to_str()) != Some(aux_name) {
+    if path.file_name().and_then(|name| name.to_str()) != Some(output_name) {
         return None;
     }
     let parent = path
@@ -480,7 +501,7 @@ fn missing_owned_aux_identity(
         .unwrap_or_else(|| std::path::Path::new("."));
     let parent = std::fs::canonicalize(parent).ok()?;
     let cwd = std::fs::canonicalize(cwd).ok()?;
-    (parent == cwd).then(|| observation_path_bytes(&parent.join(aux_name)))
+    (parent == cwd).then(|| observation_path_bytes(&parent.join(output_name)))
 }
 
 /// Receipt of a pdfTeX file utility that exposed raw bytes or metadata
@@ -546,6 +567,10 @@ pub(crate) enum RawFileObservationPhase {
     AuxInputBaseline,
     /// This run had already opened/truncated the auxiliary output.
     AuxOwnedOutput,
+    /// The second owned output was still the pre-existing input at this event.
+    SecondOutputInputBaseline,
+    /// This run had already opened/truncated the second output.
+    SecondOutputOwnedOutput,
 }
 
 /// Maximum exact raw bytes the V8 profile retains for one main-aux input
@@ -598,6 +623,11 @@ pub(crate) enum LoadedCheckpointTracking {
     /// utility receipts required by a V6 capture are recorded from the first
     /// successful format load onward.
     Enabled,
+    /// Crate-private two-output profile.  In addition to the loaded-format
+    /// tracking above, it recognizes the job's second conventional output as
+    /// an owned path and records its input reads.  Older profiles refuse the
+    /// extra role instead of inheriting the exemption.
+    TwoOutput,
 }
 
 /// The interpreter: serializable `State` plus the host services that must
@@ -965,6 +995,21 @@ impl Vm {
         )
     }
 
+    /// Crate-private initialization for the two-output profile.  The extra
+    /// second-output classification/read tracking exists only for this
+    /// policy; ordinary and older loaded-checkpoint VMs are unchanged.
+    #[allow(dead_code)] // Reached only by the crate-private checkpoint tests.
+    pub(crate) fn new_loaded_two_output_checkpoint_tracking(
+        interaction: u8,
+        etex: bool,
+    ) -> Result<Vm, crate::host::StartupError> {
+        Self::new_with_loaded_checkpoint_tracking(
+            interaction,
+            etex,
+            LoadedCheckpointTracking::TwoOutput,
+        )
+    }
+
     fn new_with_loaded_checkpoint_tracking(
         interaction: u8,
         etex: bool,
@@ -1084,8 +1129,20 @@ impl Vm {
         &self,
         observation: &RawFileObservation,
     ) -> RawFileObservationPhase {
-        let RawFileRole::OwnedAux { expected } = &observation.role else {
-            return RawFileObservationPhase::NotAux;
+        let expected = match &observation.role {
+            RawFileRole::OwnedAux { expected } => expected,
+            RawFileRole::OwnedOut { expected } => {
+                return if self
+                    .loaded_output_opens
+                    .iter()
+                    .any(|open| &open.canonical == expected)
+                {
+                    RawFileObservationPhase::SecondOutputOwnedOutput
+                } else {
+                    RawFileObservationPhase::SecondOutputInputBaseline
+                };
+            }
+            RawFileRole::External => return RawFileObservationPhase::NotAux,
         };
         if self
             .loaded_output_opens
@@ -1107,14 +1164,16 @@ impl Vm {
         path: &std::path::Path,
         display: &str,
     ) -> Option<std::path::PathBuf> {
-        if !self.tracks_loaded_checkpoints() || self.job_name.is_empty() {
+        if !self.tracks_loaded_any() || self.job_name.is_empty() {
             return None;
         }
         let aux_name = format!("{}.aux", self.job_name);
-        if std::path::Path::new(display)
+        let out_name = format!("{}.out", self.job_name);
+        let file_name = std::path::Path::new(display)
             .file_name()
-            .and_then(|name| name.to_str())
-            != Some(aux_name.as_str())
+            .and_then(|name| name.to_str())?;
+        if file_name != aux_name
+            && !(self.tracks_second_output() && file_name == out_name)
         {
             return None;
         }
@@ -1161,7 +1220,7 @@ impl Vm {
     /// sequence, so V8 can prove the captured auxiliary input read precedes
     /// the output open rather than inferring it from the current path.
     pub(crate) fn note_loaded_output_open(&mut self, stream: u8, name: &str) {
-        if !self.tracks_loaded_checkpoints() {
+        if !self.tracks_loaded_any() {
             return;
         }
         if self.loaded_output_opens.len() >= MAX_LOADED_INPUT_EVENTS {
@@ -1183,9 +1242,25 @@ impl Vm {
         });
     }
 
-    /// Whether the crate-private loaded-checkpoint profile is active.
+    /// Whether the original crate-private loaded-checkpoint profile is active.
     pub(crate) fn tracks_loaded_checkpoints(&self) -> bool {
         self.loaded_checkpoint_tracking == LoadedCheckpointTracking::Enabled
+    }
+
+    /// Whether any crate-private loaded-checkpoint policy selected runtime
+    /// instrumentation.  Old profile entry checks intentionally use the
+    /// stricter method above; the explicit two-output family uses this one.
+    pub(crate) fn tracks_loaded_any(&self) -> bool {
+        matches!(
+            self.loaded_checkpoint_tracking,
+            LoadedCheckpointTracking::Enabled | LoadedCheckpointTracking::TwoOutput
+        )
+    }
+
+    /// Whether the explicit two-output policy selected the second owned
+    /// output.  Old profiles never enable this.
+    pub(crate) fn tracks_second_output(&self) -> bool {
+        self.loaded_checkpoint_tracking == LoadedCheckpointTracking::TwoOutput
     }
 
     // ---------------------------------------------------------------

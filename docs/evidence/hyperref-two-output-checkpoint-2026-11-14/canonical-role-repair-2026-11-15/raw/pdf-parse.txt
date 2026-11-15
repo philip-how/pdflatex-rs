@@ -1,0 +1,46 @@
+===== PASS 1 =====
+-- pass1-native --
+pdf_sha256=638262cdd44c7726c1af81b6f8f11d39864fc1c654f564949f277b9d5e0e7c97 bytes=49368 pages=1
+outline_entries=0
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'subsection.1.1']
+links=[('URI', 'https://example.invalid/')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to ??, and\nhttps://example.invalid/; it must resolve the section anchor and link.\nSecond paragraph references Section ?? again and closes'
+-- pass1-full-load-resume --
+pdf_sha256=638262cdd44c7726c1af81b6f8f11d39864fc1c654f564949f277b9d5e0e7c97 bytes=49368 pages=1
+outline_entries=0
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'subsection.1.1']
+links=[('URI', 'https://example.invalid/')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to ??, and\nhttps://example.invalid/; it must resolve the section anchor and link.\nSecond paragraph references Section ?? again and closes'
+-- pass1-prepared-resume --
+pdf_sha256=638262cdd44c7726c1af81b6f8f11d39864fc1c654f564949f277b9d5e0e7c97 bytes=49368 pages=1
+outline_entries=0
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'subsection.1.1']
+links=[('URI', 'https://example.invalid/')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to ??, and\nhttps://example.invalid/; it must resolve the section anchor and link.\nSecond paragraph references Section ?? again and closes'
+all_variants_byte_equal=true sha256=638262cdd44c7726c1af81b6f8f11d39864fc1c654f564949f277b9d5e0e7c97
+===== PASS 2 =====
+-- pass2-native --
+pdf_sha256=21ce89fdb17fd4983145441457745624335b0f1b77cb70e9c0b27ab6fa03d810 bytes=49299 pages=1
+outline_entries=2
+  h=1 title='First section' dest=1 nameddest='section.1' page=0 to=Point(133.768, 667.198) collapse=True
+  h=2 title='First subsection' dest=1 nameddest='subsection.1.1' page=0 to=Point(133.768, 647.37) collapse=None
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'section.2', 'subsection.1.1']
+links=[('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)'), ('URI', 'https://example.invalid/'), ('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n2\nSecond section\nSecond paragraph references Section 1'
+-- pass2-full-load-resume --
+pdf_sha256=21ce89fdb17fd4983145441457745624335b0f1b77cb70e9c0b27ab6fa03d810 bytes=49299 pages=1
+outline_entries=2
+  h=1 title='First section' dest=1 nameddest='section.1' page=0 to=Point(133.768, 667.198) collapse=True
+  h=2 title='First subsection' dest=1 nameddest='subsection.1.1' page=0 to=Point(133.768, 647.37) collapse=None
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'section.2', 'subsection.1.1']
+links=[('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)'), ('URI', 'https://example.invalid/'), ('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n2\nSecond section\nSecond paragraph references Section 1'
+-- pass2-prepared-resume --
+pdf_sha256=21ce89fdb17fd4983145441457745624335b0f1b77cb70e9c0b27ab6fa03d810 bytes=49299 pages=1
+outline_entries=2
+  h=1 title='First section' dest=1 nameddest='section.1' page=0 to=Point(133.768, 667.198) collapse=True
+  h=2 title='First subsection' dest=1 nameddest='subsection.1.1' page=0 to=Point(133.768, 647.37) collapse=None
+named_destinations=['Doc-Start', 'page.1', 'section.1', 'section.2', 'subsection.1.1']
+links=[('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)'), ('URI', 'https://example.invalid/'), ('GoTo/named', 'subsection.1.1', 0, 'Point(133.768, 647.37)')]
+text_snippet='1\nFirst section\n1.1\nFirst subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n2\nSecond section\nSecond paragraph references Section 1'
+all_variants_byte_equal=true sha256=21ce89fdb17fd4983145441457745624335b0f1b77cb70e9c0b27ab6fa03d810

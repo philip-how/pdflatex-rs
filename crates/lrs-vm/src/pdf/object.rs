@@ -381,6 +381,41 @@ impl ObjectStore {
             .map(|slot| slot.kind)
     }
 
+    pub(crate) fn slot_count(&self) -> usize {
+        self.slots.len()
+    }
+
+    pub(crate) fn persistent_identifier(&self, id: PdfObjId) -> Option<&PdfObjIdentifier> {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .and_then(|slot| slot.ident.as_ref())
+    }
+
+    pub(crate) fn persistent_flags(&self, id: PdfObjId) -> Option<(bool, bool)> {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .map(|slot| (slot.defined, slot.annot))
+    }
+
+    pub(crate) fn persistent_definitions(&self, id: PdfObjId) -> Option<(bool, bool, bool)> {
+        id.0.checked_sub(1)
+            .and_then(|index| self.slots.get(index as usize))
+            .map(|slot| (slot.raw.is_some(), slot.form.is_some(), slot.ximage.is_some()))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_persistent_kind_for_test(&mut self, id: PdfObjId, kind: PdfObjectKind) {
+        if let Some(index) = id.0.checked_sub(1).map(|index| index as usize) {
+            if let Some(slot) = self.slots.get_mut(index) {
+                slot.kind = kind;
+            }
+        }
+    }
+
+    pub(crate) fn raw_object_counters(&self) -> (i32, i32, i32, i32) {
+        (self.user_count, self.last_obj, self.xform_count, self.last_xform)
+    }
+
     /// Runtime body of an object number after a successful table application.
     pub(crate) fn object_body(&self, id: PdfObjId) -> Option<&[u8]> {
         id.0.checked_sub(1)
@@ -404,6 +439,26 @@ impl ObjectStore {
         &self,
         table: &PdfObjectRuntimeTable,
     ) -> Result<(), String> {
+        self.validate_runtime_table_policy(table, false)
+    }
+
+    /// Two-output private profile variant.  It accepts the measured reserved
+    /// `Dest`/`Outline` persistent kinds and a named-destination table; the
+    /// stricter V10 method above is unchanged.  Object graph/metadata
+    /// associations are validated by the checkpoint module after this
+    /// persistent/runtime consistency check.
+    pub(crate) fn validate_two_output_runtime_table(
+        &self,
+        table: &PdfObjectRuntimeTable,
+    ) -> Result<(), String> {
+        self.validate_runtime_table_policy(table, true)
+    }
+
+    fn validate_runtime_table_policy(
+        &self,
+        table: &PdfObjectRuntimeTable,
+        allow_outline: bool,
+    ) -> Result<(), String> {
         if table.slots.len() != self.slots.len() {
             return Err(format!(
                 "object runtime has {} slots for persistent table {}",
@@ -411,7 +466,7 @@ impl ObjectStore {
                 self.slots.len()
             ));
         }
-        if !table.dest_names.is_empty() {
+        if !table.dest_names.is_empty() && !allow_outline {
             return Err(format!(
                 "named-destination table has {} live entries",
                 table.dest_names.len()
@@ -532,6 +587,35 @@ impl ObjectStore {
                     }
                     continue;
                 }
+                PdfObjectKind::Dest | PdfObjectKind::Outline if allow_outline => {
+                    if slot.kind == PdfObjectKind::Dest {
+                        if !matches!(
+                            &slot.ident,
+                            Some(PdfObjIdentifier::Name(_)) | Some(PdfObjIdentifier::Num(_))
+                        ) {
+                            return Err(format!(
+                                "reserved Dest object {id:?} has no persistent identifier"
+                            ));
+                        }
+                    } else if slot.ident.is_some() {
+                        return Err(format!(
+                            "Outline object {id:?} has a persistent identifier"
+                        ));
+                    }
+                    if runtime.body.is_some()
+                        || runtime.used
+                        || runtime.scheduled
+                        || runtime.rejected
+                        || runtime.os.is_some()
+                    {
+                        return Err(format!(
+                            "{:?} object {id:?} has live runtime state outside the \
+                             accepted outline subset",
+                            slot.kind
+                        ));
+                    }
+                    continue;
+                }
                 other => {
                     return Err(format!(
                         "object {id:?} kind {:?} is outside the accepted subset",
@@ -637,9 +721,13 @@ impl ObjectStore {
                                  {member:?}"
                             )
                         })?;
-                    if self.slots[member_index].kind == PdfObjectKind::Page {
+                    if matches!(
+                        self.slots[member_index].kind,
+                        PdfObjectKind::Page | PdfObjectKind::Dest | PdfObjectKind::Outline
+                    ) {
                         return Err(format!(
-                            "object-stream member {member:?} is a reserved Page object"
+                            "object-stream member {member:?} is a reserved {:?} object",
+                            self.slots[member_index].kind
                         ));
                     }
                     let runtime = &table.slots[member_index];
@@ -673,6 +761,55 @@ impl ObjectStore {
                 }
             }
         }
+        if allow_outline {
+            let mut names = std::collections::BTreeSet::new();
+            let mut targets = std::collections::BTreeSet::new();
+            for (name, target) in &table.dest_names {
+                if name.is_empty() || !names.insert(name.clone()) {
+                    return Err(
+                        "named-destination table contains an empty or duplicate name".to_string(),
+                    );
+                }
+                let index = target
+                    .0
+                    .checked_sub(1)
+                    .map(|value| value as usize)
+                    .filter(|value| *value < self.slots.len())
+                    .ok_or_else(|| {
+                        format!("named destination {target:?} is out of range")
+                    })?;
+                let slot = &self.slots[index];
+                if slot.kind != PdfObjectKind::Dest
+                    || slot.ident != Some(PdfObjIdentifier::Name(name.clone()))
+                    || slot.defined
+                    || slot.annot
+                {
+                    return Err(format!(
+                        "named destination {target:?} does not match a reserved Dest object                          with the same name"
+                    ));
+                }
+                if !targets.insert(*target) {
+                    return Err(format!(
+                        "named destination {target:?} is claimed by more than one name"
+                    ));
+                }
+            }
+            // The persistent identifier lookup alone cannot rebuild a lost
+            // name-tree entry: get_or_create_named_dest appends only on create.
+            // Require both directions of the live V11 association. Numeric
+            // destinations deliberately have no named-destination entry.
+            for (index, slot) in self.slots.iter().enumerate() {
+                if slot.kind == PdfObjectKind::Dest
+                    && matches!(&slot.ident, Some(PdfObjIdentifier::Name(_)))
+                    && !targets.contains(&PdfObjId(index as u32 + 1))
+                {
+                    return Err(format!(
+                        "named destination {:?} is missing from the runtime name table",
+                        PdfObjId(index as u32 + 1)
+                    ));
+                }
+            }
+        }
         Ok(())
     }
 
@@ -684,6 +821,21 @@ impl ObjectStore {
         table: &PdfObjectRuntimeTable,
     ) -> Result<(), String> {
         self.validate_runtime_table(table)?;
+        self.apply_validated_runtime_table(table);
+        Ok(())
+    }
+
+    /// Two-output profile variant of [`Self::apply_runtime_table`].
+    pub(crate) fn apply_two_output_runtime_table(
+        &mut self,
+        table: &PdfObjectRuntimeTable,
+    ) -> Result<(), String> {
+        self.validate_two_output_runtime_table(table)?;
+        self.apply_validated_runtime_table(table);
+        Ok(())
+    }
+
+    fn apply_validated_runtime_table(&mut self, table: &PdfObjectRuntimeTable) {
         self.object_stream_level = table.object_stream_level;
         self.object_streams_enabled = table.object_streams_enabled;
         self.stream_compress_level = table.stream_compress_level;
@@ -717,7 +869,6 @@ impl ObjectStore {
                     debug_prefix,
                 });
         }
-        Ok(())
     }
 
     pub fn new() -> ObjectStore {
@@ -2243,6 +2394,27 @@ mod tests {
         let b = restored.raw_def(second.number() as i32).unwrap();
         assert!(a.data.ptr_eq(&b.data));
         assert!(a.data.ptr_eq(b.attr.as_ref().unwrap()));
+    }
+
+    #[test]
+    fn two_output_runtime_requires_every_named_destination() {
+        let mut store = ObjectStore::new();
+        store.get_or_create_named_dest(b"first".to_vec());
+        store.get_or_create_named_dest(b"second".to_vec());
+        store.get_or_create_num_dest(7);
+        let complete = store.capture_runtime_table();
+        assert!(store.validate_two_output_runtime_table(&complete).is_ok());
+        for remaining in [0, 1] {
+            let mut missing = complete.clone();
+            missing.dest_names.truncate(remaining);
+            assert!(store.validate_two_output_runtime_table(&missing)
+                .unwrap_err().contains("missing from the runtime name table"));
+        }
+        // Numeric destinations do not belong in the name tree.
+        let mut numeric = ObjectStore::new();
+        numeric.get_or_create_num_dest(7);
+        assert!(numeric.validate_two_output_runtime_table(
+            &numeric.capture_runtime_table()).is_ok());
     }
 
     #[test]

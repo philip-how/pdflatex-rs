@@ -1,0 +1,19 @@
+Preserved parent/child evidence manifests verified at 0e4502b4:
+
+$ (cd docs/evidence/hyperref-two-output-checkpoint-2026-11-14 && sha256sum -c MANIFEST.sha256)
+  rc=0; 54/54 entries OK (parent)
+$ (cd docs/evidence/hyperref-two-output-checkpoint-2026-11-14/canonical-role-repair-2026-11-15 && sha256sum -c MANIFEST.sha256)
+  rc=0; 82/82 entries OK (child)
+
+Reviewer-supplied originals verified unchanged, read-only:
+$ (cd /var/tmp/review-v11-ed05c697 && sha256sum -c SHA256SUMS)
+  rc=0; 198/198 entries OK
+No file was written under /var/tmp/review-v11-ed05c697 or the supplied job/capsules.
+The two mutator scripts were read only and run with output paths redirected to
+this evidence run.
+
+Reviewer artifacts hashed for provenance (read-only):
+eec587a389bd0fac1334c5c991e04b5082836ae28d11f19aff25389d6ccecd1d  /var/tmp/review-v11-ed05c697/missing-destinations.cap
+6a674016eb813f570f92d1205599bce0c6987b09a74321251b859081f95de0ac  /var/tmp/review-v11-ed05c697/cyclic-outline.cap
+284562323abf51cfdcff003a5e01e88d1f8cb9c3ecf3ab72bc293459515fe4b3  /var/tmp/review-v11-ed05c697/mutate-dest.py
+446bcdaaec137cc40edfbf27da704f92b15981a236b38f847f6bf5ebcc44ecb5  /var/tmp/review-v11-ed05c697/mutate.py

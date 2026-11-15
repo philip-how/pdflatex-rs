@@ -706,6 +706,18 @@ pub(super) fn raw_file_role_failure(observation: &crate::RawFileObservation) -> 
         }
         (crate::RawFileTarget::Missing, crate::RawFileRole::External)
         | (crate::RawFileTarget::Present(_), crate::RawFileRole::External) => None,
+        (crate::RawFileTarget::Missing, crate::RawFileRole::OwnedOut { expected })
+        | (crate::RawFileTarget::Present(_), crate::RawFileRole::OwnedOut { expected }) => {
+            if Path::new(&crate::observation_path(expected)).is_absolute() {
+                None
+            } else {
+                Some(format!(
+                    "{} observation for {:?} has a non-absolute second-output identity",
+                    observation.utility.as_str(),
+                    observation.request
+                ))
+            }
+        }
     }
 }
 
@@ -797,6 +809,14 @@ pub(crate) fn check_raw_file_observations(vm: &Vm) -> Vec<BoundaryViolation> {
                     failures.push(BoundaryViolation::RawFile(detail));
                 }
             }
+            crate::RawFileRole::OwnedOut { .. } => failures.push(BoundaryViolation::RawFile(
+                format!(
+                    "{} observation for {:?} names a second owned output, which this older \
+                     profile does not accept",
+                    observation.utility.as_str(),
+                    observation.request
+                ),
+            )),
         }
     }
     failures
@@ -832,6 +852,13 @@ fn check_owned_aux_receipts_agree(
                     Path::new(&crate::observation_path(&aux_path)).display()
                 )));
             }
+        } else if matches!(&observation.role, crate::RawFileRole::OwnedOut { .. }) {
+            failures.push(BoundaryViolation::RawFile(format!(
+                "{} observation for {:?} names a second owned output, which this older \
+                 profile does not accept",
+                observation.utility.as_str(),
+                observation.request
+            )));
         }
     }
     failures
@@ -890,6 +917,12 @@ pub(super) fn validate_raw_file_receipts(
                     failures.push(detail);
                 }
             }
+            crate::RawFileRole::OwnedOut { .. } => failures.push(format!(
+                "{} observation for {:?} names a second owned output, which this older \
+                 profile does not accept",
+                observation.utility.as_str(),
+                observation.request
+            )),
         }
     }
     if failures.is_empty() {
@@ -1481,7 +1514,27 @@ pub(super) fn capture_loaded_runtime_with_aux(
 pub(super) fn validate_loaded_format_identity(
     vm: &Vm,
 ) -> Result<LoadedFormatIdentity, CheckpointError> {
-    if !vm.tracks_loaded_checkpoints() {
+    validate_loaded_format_identity_inner(vm, false)
+}
+
+/// Two-output family variant: the extra policy is itself an explicit
+/// crate-private opt-in, so it can bind the same format provenance.
+pub(super) fn validate_loaded_format_identity_any(
+    vm: &Vm,
+) -> Result<LoadedFormatIdentity, CheckpointError> {
+    validate_loaded_format_identity_inner(vm, true)
+}
+
+fn validate_loaded_format_identity_inner(
+    vm: &Vm,
+    any_policy: bool,
+) -> Result<LoadedFormatIdentity, CheckpointError> {
+    let tracking = if any_policy {
+        vm.tracks_loaded_any()
+    } else {
+        vm.tracks_loaded_checkpoints()
+    };
+    if !tracking {
         return Err(CheckpointError::TrackingDisabled);
     }
     let format = match vm.loaded_format.clone() {
@@ -1650,6 +1703,26 @@ pub(super) fn check_fresh_loaded_vm(
     if !vm.tracks_loaded_checkpoints() {
         return Err(CheckpointError::TrackingDisabled);
     }
+    check_fresh_loaded_vm_inner(vm, format, interaction)
+}
+
+/// Fresh full-load check for the explicit two-output policy.
+pub(super) fn check_fresh_two_output_vm(
+    vm: &Vm,
+    format: &LoadedFormatIdentity,
+    interaction: u8,
+) -> Result<(), CheckpointError> {
+    if !vm.tracks_second_output() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    check_fresh_loaded_vm_inner(vm, format, interaction)
+}
+
+fn check_fresh_loaded_vm_inner(
+    vm: &Vm,
+    format: &LoadedFormatIdentity,
+    interaction: u8,
+) -> Result<(), CheckpointError> {
     let mut failures = Vec::new();
     if vm.loaded_format.as_ref() != Some(format) {
         return Err(CheckpointError::FormatMismatch {
@@ -1684,6 +1757,20 @@ pub(super) fn check_fresh_prepared_resume_vm(vm: &Vm) -> Result<(), CheckpointEr
     if !vm.tracks_loaded_checkpoints() {
         return Err(CheckpointError::TrackingDisabled);
     }
+    check_fresh_prepared_resume_vm_inner(vm)
+}
+
+/// Fresh prepared-format check for the explicit two-output policy.
+pub(super) fn check_fresh_prepared_two_output_resume_vm(
+    vm: &Vm,
+) -> Result<(), CheckpointError> {
+    if !vm.tracks_second_output() {
+        return Err(CheckpointError::TrackingDisabled);
+    }
+    check_fresh_prepared_resume_vm_inner(vm)
+}
+
+fn check_fresh_prepared_resume_vm_inner(vm: &Vm) -> Result<(), CheckpointError> {
     if vm.loaded_format_loaded || vm.loaded_format.is_some() {
         return Err(CheckpointError::FormatMismatch {
             detail: "fresh-format resume requires a VM that has not loaded a format".to_string(),
@@ -1975,6 +2062,10 @@ pub(super) fn restore_loaded_state(
 thread_local! {
     static FAIL_NEXT_LOADED_AUX_APPEND: std::cell::Cell<bool> =
         const { std::cell::Cell::new(false) };
+    static FAIL_NEXT_LOADED_LOG_APPEND: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+    static FAIL_NEXT_LOADED_SECOND_APPEND: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -1983,8 +2074,50 @@ pub(crate) fn arm_loaded_aux_append_failure() {
 }
 
 #[cfg(test)]
+pub(crate) fn arm_loaded_log_append_failure() {
+    FAIL_NEXT_LOADED_LOG_APPEND.with(|flag| flag.set(true));
+}
+
+#[cfg(test)]
+pub(crate) fn arm_loaded_second_append_failure() {
+    FAIL_NEXT_LOADED_SECOND_APPEND.with(|flag| flag.set(true));
+}
+
+#[cfg(test)]
 fn take_loaded_aux_append_failure() -> bool {
     FAIL_NEXT_LOADED_AUX_APPEND.with(|flag| flag.replace(false))
+}
+
+#[cfg(test)]
+fn take_loaded_log_append_failure() -> bool {
+    FAIL_NEXT_LOADED_LOG_APPEND.with(|flag| flag.replace(false))
+}
+
+#[cfg(test)]
+fn take_loaded_second_append_failure() -> bool {
+    FAIL_NEXT_LOADED_SECOND_APPEND.with(|flag| flag.replace(false))
+}
+
+pub(super) fn open_loaded_log_append(path: &Path) -> std::io::Result<std::fs::File> {
+    #[cfg(test)]
+    if take_loaded_log_append_failure() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "injected loaded log append-acquisition failure",
+        ));
+    }
+    std::fs::OpenOptions::new().append(true).open(path)
+}
+
+pub(super) fn open_loaded_second_append(path: &Path) -> std::io::Result<std::fs::File> {
+    #[cfg(test)]
+    if take_loaded_second_append_failure() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "injected loaded second-output append-acquisition failure",
+        ));
+    }
+    std::fs::OpenOptions::new().append(true).open(path)
 }
 
 pub(super) fn open_loaded_aux_append(path: &Path) -> std::io::Result<std::fs::File> {

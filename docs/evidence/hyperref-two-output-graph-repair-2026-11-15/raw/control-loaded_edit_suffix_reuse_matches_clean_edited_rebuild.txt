@@ -1,0 +1,31 @@
+
+running 1 test
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... loaded-edit V7 capsule: prefix=325 B next_line=11 lines=18 source=678 B
+loaded-format LaTeX suffix-edit fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+original_source_backup_absent_during_resume=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+capsule=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-edit-green/capture/loaded-edit.cap bytes=8108504 sha256=51c3ddd1c0402dce795a69532935354fe17bc771c55bcefe7eb57b8cc2f8af32
+prefix_bytes=325 next_line=11 line_count=18 prefix_sha256=b74f41140c79d648592b4e372d28deba02c429748ecb6f309f12904963782c5e
+original_source bytes=678 sha256=c67ce9cc118726f638847d21de56207bed14b706b0f896abe743637d10c8d9d0
+edited_source bytes=735 sha256=4857ff6169dc8aaa3f2194444d07b3e6b52e8b7be76e0403018e1741db982560
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=11 input_index=1 start=92 loc=93 limit=93 token_len=0 backed_up=false input_line=11 input_first=94 buffer_sha256=b8a33e46f0cc84171d0b941331c6314e1017f535f5d2de8bb26b69549e7cdf6f page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2004 sha256=b21c00ded75ae4d0a28cadce4518216c96f6a4f66f5755afaa0ba73c508845cb
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335
+original_log bytes=3150 sha256=e538b37d7410685dac1b6748b9ea49f641907858e45a58a24d3458652ab7936b
+original_pdf bytes=28698 sha256=c050036cb7ee7a4e4903aa5c6fbad79e5bbdd0134372891c7cf2167da705e233
+original_aux bytes=100 sha256=64882d7f769dcdf27d55ad8d68323ee68a70ab4eb49c9b5ae96c293aac6430d0
+edited_log bytes=3118 sha256=8ba4fc84ff0ad7a403bdd362a7af91db9ebe6db0d91a16e32e7c7a528e723d73
+edited_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+edited_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+resumed_log bytes=3118 sha256=8ba4fc84ff0ad7a403bdd362a7af91db9ebe6db0d91a16e32e7c7a528e723d73
+resumed_pdf bytes=29417 sha256=b7c556799dd77a0e5aaae49a4c36d5d87492d78f4e385b5984f8fb671bc9d26b
+resumed_aux bytes=101 sha256=b66b9c17df800cbdf423e51c418f7711ef926a29a3933f9aac3d7277e40c01f9
+warning_lines original=12--15 edited=13--16
+evidence_root=/var/tmp/hyperref-graph-repair-2026-11-15/green-evidence/loaded-edit-green
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 287 filtered out; finished in 5.13s
+

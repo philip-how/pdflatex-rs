@@ -1,0 +1,98 @@
+
+running 1 test
+test checkpoint::tests::loaded_two_output_negatives_are_fail_closed ... TWO-OUTPUT-REFUSAL-OK: not valid for a created-new
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: created-new
+TWO-OUTPUT-REFUSAL-OK: secondary output
+TWO-OUTPUT-REFUSAL-OK: main auxiliary
+TWO-OUTPUT-REFUSAL-OK: same stream id
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: created-new secondary
+TWO-OUTPUT-REFUSAL-OK: created-new output
+TWO-OUTPUT-REFUSAL-OK: does not match the exact output input
+TWO-OUTPUT-REFUSAL-OK: invalid/duplicate
+TWO-OUTPUT-REFUSAL-OK: input baseline
+TWO-OUTPUT-REFUSAL-OK: named a present target other than the bound output input
+TWO-OUTPUT-REFUSAL-OK: cannot be revalidated
+TWO-OUTPUT-REFUSAL-OK: does not name either owned output
+TWO-OUTPUT-REFUSAL-OK: file history 1
+TWO-OUTPUT-REFUSAL-OK: source bytes changed
+TWO-OUTPUT-REFUSAL-OK: format
+TWO-OUTPUT-REFUSAL-OK: output directory
+TWO-OUTPUT-REFUSAL-OK: outside the restored eqtb
+TWO-OUTPUT-REFUSAL-OK: named destination
+TWO-OUTPUT-REFUSAL-OK: out of range
+TWO-OUTPUT-REFUSAL-OK: capsule Raw object
+TWO-OUTPUT-REFUSAL-OK: action/title
+TWO-OUTPUT-REFUSAL-OK: claimed by both
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: restored write register
+TWO-OUTPUT-REFUSAL-OK: position
+TWO-OUTPUT-REFUSAL-OK: resolves to
+TWO-OUTPUT-REFUSAL-OK: count
+TWO-OUTPUT-REFUSAL-OK: reuses the catalog
+TWO-OUTPUT-REFUSAL-OK: object-stream configuration
+TWO-OUTPUT-REFUSAL-OK: outside the restored eqtb
+TWO-OUTPUT-REFUSAL-OK: outside the unshipped page list
+TWO-OUTPUT-REFUSAL-OK: TCX character translation
+TWO-OUTPUT-REFUSAL-OK: SOURCE_DATE_EPOCH
+TWO-OUTPUT-REFUSAL-OK: claimed by both
+TWO-OUTPUT-REFUSAL-OK: outline
+TWO-OUTPUT-REFUSAL-OK: pdf_last_link
+TWO-OUTPUT-REFUSAL-OK: openaction
+TWO-OUTPUT-REFUSAL-OK: image table
+TWO-OUTPUT-REFUSAL-OK: digest
+TWO-OUTPUT-REFUSAL-OK: no longer matches
+TWO-OUTPUT-REFUSAL-OK: source bytes changed
+TWO-OUTPUT-RESUME-TCX-REFUSAL-OK
+TWO-OUTPUT NEGATIVES OK
+out-prefix: secondary output
+aux-prefix: main auxiliary
+same-stream: same stream id
+register-name: restored write register
+created-new-baseline: created-new secondary
+missing-baseline: created-new output
+baseline-bytes: does not match the exact output input
+baseline-order: invalid/duplicate
+baseline-stream: input baseline
+baseline-path: named a present target other than the bound output input
+raw-phase: cannot be revalidated
+raw-role: does not name either owned output
+file-history: file history 1
+source: source bytes changed
+format: format
+output-dir: output directory
+pdf-token: outside the restored eqtb
+pdf-dest-name: named destination
+pdf-dest-range: out of range
+pdf-outline-kind: capsule Raw object
+pdf-outline-action: action/title
+pdf-role-collision: claimed by both
+secondary-id-retarget: restored write register
+secondary-id-with-baseline: restored write register
+secondary-name-and-id-retarget: restored write register
+output-position: position
+output-alias: resolves to
+outline-count-sign: count
+outline-attr-catalog: reuses the catalog
+shell-object-level: object-stream configuration
+state-token-root: outside the restored eqtb
+outside-page-node: outside the unshipped page list
+host-xord: TCX character translation
+source-date-epoch: SOURCE_DATE_EPOCH
+container-pending-writer: claimed by both
+pdf-outline-link: outline
+pdf-last-link: pdf_last_link
+pdf-openaction: openaction
+pdf-image-table: image table
+pdf-stale-digest: digest
+raw-external: no longer matches
+legal-neighbor-source: source bytes changed
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 106.64s
+
+exit=0

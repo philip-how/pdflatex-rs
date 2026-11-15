@@ -1,0 +1,19 @@
+
+running 1 test
+test checkpoint::tests::loaded_format_article_independent_process_resume ... loaded-format LaTeX unchanged-source fresh-process checkpoint
+independent_processes=true
+same_vm_reuse=false
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-article-green/src/article.tex bytes=354 sha256=d4801a5160d89d99fa5767a2c7974e05e8d23ba686f6d9575525e32db8092298
+boundary=mode=1 input_levels=2 files=4 active_file=0 file_next=9 input_index=1 start=163 loc=164 limit=164 token_len=0 backed_up=false input_line=9 input_first=165 buffer_sha256=607adea9cdaeaf825b7e38c4dec2bd98917bdcbe08b658eaa98bf69e0f23cfaa page_contents=2 page_head=true page_total=1441792 total_pages=0 clang=0 cond_depth=0 save_depth=0 group_level=1 interaction=3
+captured_log bytes=2127 sha256=51dfbc5303b45ef9904e030f99cdcd86c21330d9ef53613dbca7ebb5492adc17
+captured_aux_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 hex=5c72656c6178200a
+final_log bytes=2912 sha256=25fc6f75df407cc35db96c9847ca4f7ef2c74d35b1a4fc755099ce2f2560f719
+final_pdf bytes=28647 sha256=c664854001e6d23a3bc4b1c3d6b99db117ca39ccdb414b3ab8c3162c663afce3
+final_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184
+evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-article-green
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 2.75s
+

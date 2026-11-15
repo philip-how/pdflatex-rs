@@ -1,0 +1,14 @@
+1     First section
+1.1   First subsection
+First paragraph carries bold text, a bookmark target, a reference to 1.1, and
+https://example.invalid/; it must resolve the section anchor and link.
+
+
+2     Second section
+Second paragraph references Section 1.1 again and closes.
+
+
+
+
+                                      1
+

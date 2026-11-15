@@ -135,6 +135,11 @@ pub(crate) enum CheckpointError {
     AuxMismatch {
         detail: String,
     },
+    /// One of the two captured output streams/paths/prefixes does not match
+    /// the durable state at resume.
+    OutputMismatch {
+        detail: String,
+    },
     /// The VM was created in ordinary tracking-disabled mode, so it has no
     /// loaded-format provenance or raw-file utility receipt history.  Capture
     /// and resume must refuse rather than certify incomplete history or hash
@@ -211,6 +216,9 @@ impl std::fmt::Display for CheckpointError {
             }
             CheckpointError::AuxMismatch { detail } => {
                 write!(f, "checkpoint auxiliary mismatch: {detail}")
+            }
+            CheckpointError::OutputMismatch { detail } => {
+                write!(f, "checkpoint owned output mismatch: {detail}")
             }
             CheckpointError::TrackingDisabled => write!(
                 f,
@@ -1516,11 +1524,11 @@ struct LookupRule {
 
 struct LookupGuard {
     rules: Vec<LookupRule>,
-    /// The one captured auxiliary file is a legitimate dynamic LaTeX input at
-    /// `\enddocument`.  It is not an immutable font dependency: the bytes may
-    /// have been appended by this attempt before the read.  Only a lookup
-    /// resolving to exactly this canonical path is allowed.
-    aux_input: Option<(Vec<u8>, String)>,
+    /// Captured owned output files are legitimate dynamic LaTeX inputs at
+    /// `\enddocument`.  They are not immutable font dependencies: their bytes
+    /// may have been appended by this attempt before the read.  Only a lookup
+    /// resolving to exactly one of these canonical paths is allowed.
+    owned_inputs: Vec<(Vec<u8>, String)>,
     violation: Option<String>,
     owned_outputs: std::collections::HashSet<PathBuf>,
 }
@@ -1556,7 +1564,7 @@ fn install_lookup_guard(dependencies: &[Dependency]) {
     LOOKUP_GUARD.with(|guard| {
         *guard.borrow_mut() = Some(LookupGuard {
             rules,
-            aux_input: None,
+            owned_inputs: Vec::new(),
             violation: None,
             owned_outputs: std::collections::HashSet::new(),
         })
@@ -1564,12 +1572,19 @@ fn install_lookup_guard(dependencies: &[Dependency]) {
 }
 
 /// Install the loaded-format continuation contract: the recorded font/file
-/// dependencies plus exactly one dynamic auxiliary input path.
+/// dependencies plus the captured dynamic owned output paths.
 fn install_loaded_lookup_guard(dependencies: &[Dependency], aux_input: (Vec<u8>, String)) {
+    install_loaded_lookup_guard_multi(dependencies, vec![aux_input]);
+}
+
+fn install_loaded_lookup_guard_multi(
+    dependencies: &[Dependency],
+    owned_inputs: Vec<(Vec<u8>, String)>,
+) {
     install_lookup_guard(dependencies);
     LOOKUP_GUARD.with(|guard| {
         if let Some(guard) = guard.borrow_mut().as_mut() {
-            guard.aux_input = Some(aux_input);
+            guard.owned_inputs = owned_inputs;
         }
     });
 }
@@ -1602,23 +1617,43 @@ pub(crate) fn checkpoint_host_lookup(
         let Some(guard) = guard.as_mut() else {
             return true;
         };
-        if let Some((aux_name, aux_path)) = &guard.aux_input {
-            let by_name = format == lrs_kpse::Format::Tex && name == aux_name.as_slice();
-            let by_path = format == lrs_kpse::Format::Tex
-                && resolved.is_some_and(|path| {
+        if format == lrs_kpse::Format::Tex {
+            if let Some((_, owned_path)) = guard
+                .owned_inputs
+                .iter()
+                .find(|(owned_name, _)| name == owned_name.as_slice())
+            {
+                if resolved.is_some_and(|path| {
                     canonical(path)
-                        .map(|canonical| display_path(&canonical) == *aux_path)
+                        .map(|canonical| display_path(&canonical) == *owned_path)
                         .unwrap_or(false)
-                });
-            if by_path {
-                return true;
-            }
-            if by_name {
+                }) {
+                    return true;
+                }
+                let expected = guard
+                    .owned_inputs
+                    .iter()
+                    .map(|(_, path)| path.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 guard.violation = Some(format!(
-                    "captured auxiliary `{}` resolved outside its bound path (expected {aux_path})",
+                    "captured owned input `{}` resolved outside its bound paths ({expected})",
                     String::from_utf8_lossy(name)
                 ));
                 return false;
+            }
+            if resolved.is_some_and(|path| {
+                canonical(path)
+                    .map(|canonical| {
+                        let display = display_path(&canonical);
+                        guard
+                            .owned_inputs
+                            .iter()
+                            .any(|(_, owned_path)| owned_path == &display)
+                    })
+                    .unwrap_or(false)
+            }) {
+                return true;
             }
         }
         let Some(rule) = guard
@@ -1995,6 +2030,10 @@ pub(crate) mod test_hook {
             capsule: PathBuf,
             corrupt_geometry: bool,
         },
+        CaptureLoadedTwoOutput {
+            capsule: PathBuf,
+            corrupt_geometry: bool,
+        },
         /// Test-only validation probe: run the loaded capture validator at the
         /// marker but consume/write nothing, then continue in the same VM.
         ProbeLoaded,
@@ -2070,6 +2109,22 @@ pub(crate) mod test_hook {
 
     pub(crate) fn arm_probe_loaded(trigger: CsId, source: PathBuf) {
         arm(trigger, source, Mode::ProbeLoaded);
+    }
+
+    pub(crate) fn arm_capture_loaded_two_output(
+        trigger: CsId,
+        source: PathBuf,
+        capsule: PathBuf,
+        corrupt_geometry: bool,
+    ) {
+        arm(
+            trigger,
+            source,
+            Mode::CaptureLoadedTwoOutput {
+                capsule,
+                corrupt_geometry,
+            },
+        );
     }
 
     pub(crate) fn arm_reject_continue(trigger: CsId, source: PathBuf) {
@@ -2152,6 +2207,36 @@ pub(crate) mod test_hook {
                     )
                 }
             }
+            Mode::CaptureLoadedTwoOutput {
+                capsule: path,
+                corrupt_geometry,
+            } => {
+                if *corrupt_geometry {
+                    let ids: Vec<_> = vm.state.nodes.live_nodes().map(|(id, _)| id).collect();
+                    let mut corrupted = false;
+                    for id in ids {
+                        if let Some(crate::nodes::Node::Whatsit(
+                            crate::nodes::Whatsit::Pdf(
+                                crate::nodes::PdfWhatsit::StartLink { geometry, .. },
+                            ),
+                        )) = vm.state.nodes.get_mut(id)
+                        {
+                            geometry.words[0] = geometry.words[0].wrapping_add(1);
+                            corrupted = true;
+                            break;
+                        }
+                    }
+                    if !corrupted {
+                        return;
+                    }
+                }
+                loaded_two_output::capture_loaded_two_output(vm, &armed.source).and_then(
+                    |(capsule, boundary)| {
+                        loaded_two_output::write_loaded_two_output_capsule(path, &capsule)
+                            .map(|bytes| (bytes, boundary.to_string()))
+                    },
+                )
+            }
             Mode::ProbeLoaded => {
                 loaded::validate_loaded_capture(vm).map(|(_, boundary)| (0, boundary.to_string()))
             }
@@ -2177,6 +2262,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoadedAux { .. }
                         | Mode::CaptureLoadedPara { .. }
                         | Mode::CaptureLoadedPdf { .. }
+                        | Mode::CaptureLoadedTwoOutput { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -2201,6 +2287,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoadedAux { .. }
                         | Mode::CaptureLoadedPara { .. }
                         | Mode::CaptureLoadedPdf { .. }
+                        | Mode::CaptureLoadedTwoOutput { .. }
                 ) {
                     std::process::exit(20);
                 }
@@ -2215,6 +2302,7 @@ mod loaded_aux;
 mod loaded_edit;
 mod loaded_para;
 mod loaded_pdf;
+mod loaded_two_output;
 
 #[cfg(test)]
 mod tests;

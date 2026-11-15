@@ -7,6 +7,7 @@ use super::loaded;
 use super::loaded_aux;
 use super::loaded_edit;
 use super::loaded_para;
+use super::loaded_two_output;
 use super::*;
 use crate::{nodes::Node, ids::TokenList, token::Token};
 use crate::pdfstate::PdfState;
@@ -1891,7 +1892,19 @@ fn loaded_checkpoint_process_helper() {
     // Ordinary-baseline and ordinary-negative roles must not pay checkpoint
     // instrumentation.  Capture/resume/probe are the explicit tracked opt-in
     // and select it here, before the format load.
-    let tracked = matches!(
+    let two_output = matches!(
+        role.as_str(),
+        "capture-two-output-loaded"
+            | "capture-two-output-loaded-geometry"
+            | "resume-two-output-loaded"
+            | "resume-two-output-loaded-fresh"
+            | "resume-two-output-loaded-fresh-retry"
+            | "resume-two-output-loaded-fresh-auxfail"
+            | "resume-two-output-loaded-fresh-outfail"
+            | "resume-two-output-loaded-fresh-logfail"
+    );
+    let tracked = two_output
+        || matches!(
         role.as_str(),
         "capture"
             | "probe"
@@ -1918,13 +1931,23 @@ fn loaded_checkpoint_process_helper() {
             | "resume-pdf-loaded-fresh"
             | "resume-pdf-loaded-fresh-retry"
             | "resume-pdf-loaded-fresh-auxfail"
+            | "resume-two-output-loaded-fresh"
+            | "resume-two-output-loaded-fresh-retry"
+            | "resume-two-output-loaded-fresh-auxfail"
+            | "resume-two-output-loaded-fresh-outfail"
+            | "resume-two-output-loaded-fresh-logfail"
     );
-    let mut vm = if tracked {
+    let mut vm = if two_output {
+        Vm::new_loaded_two_output_checkpoint_tracking(BATCH_MODE, false)
+    } else if tracked {
         Vm::new_loaded_checkpoint_tracking(BATCH_MODE, false)
     } else {
         Vm::new(BATCH_MODE, false)
     }
     .expect("test startup environment");
+    if let Ok(tcx) = std::env::var("LRS_CHECKPOINT_TCX") {
+        vm.host.set_translate_file(&tcx);
+    }
     let fresh_format_role = matches!(
         role.as_str(),
         "resume-edit-loaded-fresh"
@@ -1941,6 +1964,11 @@ fn loaded_checkpoint_process_helper() {
             | "resume-pdf-loaded-fresh"
             | "resume-pdf-loaded-fresh-retry"
             | "resume-pdf-loaded-fresh-auxfail"
+            | "resume-two-output-loaded-fresh"
+            | "resume-two-output-loaded-fresh-retry"
+            | "resume-two-output-loaded-fresh-auxfail"
+            | "resume-two-output-loaded-fresh-outfail"
+            | "resume-two-output-loaded-fresh-logfail"
     );
     if !fresh_format_role {
         vm.load_format(format.to_str().expect("utf-8 format path"))
@@ -2777,6 +2805,148 @@ fn loaded_checkpoint_process_helper() {
                 }
                 Err(error) => {
                     eprintln!("RESUME-LOADED-AUX-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            }
+        }
+        "capture-two-output-loaded" | "capture-two-output-loaded-geometry"
+        | "capture-two-output-loaded-ordinary" => {
+            let capsule = capsule.expect("capture capsule path");
+            let trigger =
+                crate::ids::CsId((crate::eqtb::ACTIVE_BASE + b'|' as usize) as u32);
+            vm.state.cur_cs = crate::ids::CsId::NONE;
+            test_hook::arm_capture_loaded_two_output(
+                trigger,
+                source.clone(),
+                capsule,
+                role == "capture-two-output-loaded-geometry",
+            );
+            vm.run(source.to_str().expect("utf-8 source path"));
+            eprintln!("two-output capture helper returned without reaching the marker");
+            std::process::exit(31);
+        }
+        "resume-two-output-loaded" | "resume-two-output-loaded-fresh"
+        | "resume-two-output-loaded-fresh-retry"
+        | "resume-two-output-loaded-fresh-auxfail"
+        | "resume-two-output-loaded-fresh-outfail"
+        | "resume-two-output-loaded-fresh-logfail" => {
+            let capsule_path = capsule.expect("resume capsule path");
+            let bytes = fs::read(&capsule_path).expect("read two-output capsule");
+            let decode = |bytes: &[u8]| match loaded_two_output::decode_loaded_two_output(bytes) {
+                Ok(capsule) => capsule,
+                Err(error) => {
+                    eprintln!("TWO-OUTPUT-DECODE-REJECT: {error:?}");
+                    std::process::exit(40);
+                }
+            };
+            if role.ends_with("-auxfail") {
+                loaded::arm_loaded_aux_append_failure();
+            } else if role.ends_with("-outfail") {
+                loaded::arm_loaded_second_append_failure();
+            } else if role.ends_with("-logfail") {
+                loaded::arm_loaded_log_append_failure();
+            }
+            let result = if role == "resume-two-output-loaded-fresh-retry" {
+                let before_aux = read(&std::env::current_dir().unwrap().join("article.aux"));
+                let before_out = read(&std::env::current_dir().unwrap().join("article.out"));
+                for which in ["log", "aux", "out"] {
+                    match which {
+                        "log" => loaded::arm_loaded_log_append_failure(),
+                        "aux" => loaded::arm_loaded_aux_append_failure(),
+                        "out" => loaded::arm_loaded_second_append_failure(),
+                        _ => unreachable!(),
+                    }
+                    let first = loaded_two_output::resume_loaded_two_output_from_fresh_format(
+                        &mut vm,
+                        decode(&bytes),
+                        &source,
+                    );
+                    assert!(
+                        matches!(first, Err(CheckpointError::Io { .. })),
+                        "retry {which} acquisition did not fail with Io: {first:?}"
+                    );
+                    assert!(vm.state.files.is_empty());
+                    assert_eq!(vm.state.input_stack.len(), 1);
+                    assert!(!vm.state.startup_done && !vm.state.done && !vm.state.fatal);
+                    assert!(!vm.state.log_opened);
+                    assert!(!vm.loaded_format_loaded, "failed acquisition published format flag");
+                    assert!(vm.loaded_format.is_none(), "failed acquisition published identity");
+                    assert!(vm.host.log_file.is_none());
+                    assert!(vm.host.open_out.is_empty());
+                    assert!(vm.host.open_in.is_empty());
+                    assert!(vm.host.created_out_files.is_empty());
+                    LOOKUP_GUARD.with(|guard| assert!(guard.borrow().is_none()));
+                    assert_eq!(
+                        read(&std::env::current_dir().unwrap().join("article.aux")),
+                        before_aux
+                    );
+                    assert_eq!(
+                        read(&std::env::current_dir().unwrap().join("article.out")),
+                        before_out
+                    );
+                    assert!(!std::env::current_dir().unwrap().join("article.pdf").exists());
+                    eprintln!("TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: {which} retrying same VM");
+                }
+                loaded_two_output::resume_loaded_two_output_from_fresh_format(
+                    &mut vm,
+                    decode(&bytes),
+                    &source,
+                )
+            } else if role == "resume-two-output-loaded" {
+                loaded_two_output::resume_loaded_two_output_and_finish(
+                    &mut vm,
+                    decode(&bytes),
+                    &source,
+                )
+            } else {
+                loaded_two_output::resume_loaded_two_output_from_fresh_format(
+                    &mut vm,
+                    decode(&bytes),
+                    &source,
+                )
+            };
+            match result {
+                Ok(outcome) => {
+                    if role.ends_with("-auxfail")
+                        || role.ends_with("-outfail")
+                        || role.ends_with("-logfail")
+                    {
+                        eprintln!("injected two-output acquisition failure unexpectedly succeeded");
+                        std::process::exit(44);
+                    }
+                    if vm.exit_failure() {
+                        eprintln!(
+                            "two-output resumed run failed: fatal={} history={} errors={}",
+                            vm.fatal, vm.history, vm.error_count
+                        );
+                        std::process::exit(41);
+                    }
+                    println!(
+                        "RESUME-TWO-OUTPUT-OK: job={} boundary={} log={} pdf={} aux={}",
+                        outcome.job_name,
+                        outcome.boundary,
+                        outcome.log_path.display(),
+                        outcome.pdf_path.display(),
+                        outcome.aux_path.display()
+                    );
+                }
+                Err(error) => {
+                    if role.ends_with("-auxfail")
+                        || role.ends_with("-outfail")
+                        || role.ends_with("-logfail")
+                    {
+                        match error {
+                            CheckpointError::Io { .. } => {
+                                eprintln!("TWO-OUTPUT-APPEND-FAILURE-OK: {error:?}");
+                                std::process::exit(47)
+                            }
+                            other => {
+                                eprintln!("two-output failure wrong refusal: {other:?}");
+                                std::process::exit(45);
+                            }
+                        }
+                    }
+                    eprintln!("RESUME-TWO-OUTPUT-REJECT: {error:?}");
                     std::process::exit(40);
                 }
             }
@@ -7763,6 +7933,20 @@ fn loaded_pdf_helper(
         .expect("spawn loaded-format PDF-shell checkpoint helper")
 }
 
+fn loaded_pdf_helper_env(
+    role: &str,
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: Option<&Path>,
+    name: &str,
+    value: &str,
+) -> Output {
+    let mut command = loaded_pdf_command(role, dir, source, format, capsule);
+    command.env(name, value);
+    command.output().expect("spawn loaded-format PDF-shell checkpoint helper")
+}
+
 fn rewrite_loaded_pdf_capsule(
     path: &Path,
     dest: &Path,
@@ -9268,4 +9452,1730 @@ fn loaded_para_negatives_are_fail_closed() {
     assert!(loaded_para::decode_loaded_para(&read(&capsule)).is_ok());
     eprintln!("PARA-REFUSAL-OK: unchanged V8 refuses the horizontal boundary");
     let _ = root;
+}
+
+// ---------------------------------------------------------------------------
+// V11: two owned outputs, hyperref first and genuine second pass.
+// ---------------------------------------------------------------------------
+
+pub(crate) const LATEX_HYPERREF_TWO_PASS: &str = r#"\documentclass{article}
+\usepackage{hyperref}
+\begin{document}
+\section{First section}
+\subsection{First subsection}
+First paragraph carries \textbf{bold text}, a bookmark target\label{sec:first}, a reference to \ref{sec:first}, and \url{https://example.invalid/}; it must resolve the section anchor and link.
+\makeatletter
+\@ifundefined{r@sec:first}{}{\section{Second section}\label{sec:second}}
+\makeatother
+
+\typeout{HYPERREF-PREFIX-ONCE}
+\catcode`\|=13 \let|=\relax
+|
+Second paragraph references Section~\ref{sec:first} again and closes.
+\end{document}
+"#;
+
+fn rewrite_two_output_capsule(
+    path: &Path,
+    dest: &Path,
+    mutate: impl FnOnce(&mut loaded_two_output::LoadedTwoOutputCapsule),
+) {
+    let bytes = fs::read(path).expect("read two-output capsule");
+    let mut capsule =
+        loaded_two_output::decode_loaded_two_output(&bytes).expect("decode two-output capsule");
+    mutate(&mut capsule);
+    let encoded =
+        loaded_two_output::encode_loaded_two_output(&capsule).expect("encode two-output capsule");
+    fs::write(dest, encoded).expect("write two-output capsule");
+}
+
+fn edit_two_output_state(
+    capsule: &mut loaded_two_output::LoadedTwoOutputCapsule,
+    f: impl FnOnce(&mut State),
+) {
+    let replacement = crate::snapshot::FormatState::capture(State::new(3, true));
+    let saved = std::mem::replace(&mut capsule.state, replacement);
+    let mut state = saved.restore().expect("restore genuine test State");
+    f(&mut state);
+    capsule.state = crate::snapshot::FormatState::capture(state);
+}
+
+fn remove_two_output_files(dir: &Path) {
+    for name in ["article.log", "article.pdf", "article.aux", "article.out"] {
+        let _ = fs::remove_file(dir.join(name));
+    }
+}
+
+fn save_two_output_files(dir: &Path, dest: &Path) {
+    fs::create_dir_all(dest).expect("create evidence dir");
+    for name in ["article.log", "article.pdf", "article.aux", "article.out"] {
+        if dir.join(name).exists() {
+            fs::copy(dir.join(name), dest.join(name)).expect("copy evidence output");
+        }
+    }
+}
+
+fn assert_two_output_failure(
+    dir: &Path,
+    source: &Path,
+    format: &Path,
+    capsule: &Path,
+    needle: &str,
+    captured_log: &[u8],
+    captured_aux: &[u8],
+    captured_out: &[u8],
+) {
+    let rejected = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        dir,
+        source,
+        format,
+        Some(capsule),
+    );
+    assert_eq!(
+        rejected.status.code(),
+        Some(40),
+        "expected refusal `{needle}`, got stdout={} stderr={}",
+        String::from_utf8_lossy(&rejected.stdout),
+        stderr(&rejected)
+    );
+    assert!(
+        stderr(&rejected).contains(needle),
+        "expected refusal `{needle}`, got: {}",
+        stderr(&rejected)
+    );
+    assert!(!dir.join("article.pdf").exists(), "refusal happened after PDF creation");
+    assert_eq!(read(&dir.join("article.log")), captured_log, "log changed");
+    assert_eq!(read(&dir.join("article.aux")), captured_aux, "aux changed");
+    assert_eq!(read(&dir.join("article.out")), captured_out, "out changed");
+    eprintln!("TWO-OUTPUT-REFUSAL-OK: {needle}");
+}
+
+fn pdf_dest_names(doc: &lopdf::Document) -> Vec<(Vec<u8>, lopdf::Object)> {
+    let catalog = doc.catalog().expect("catalog");
+    let Ok(names) = catalog.get(b"Names") else {
+        return Vec::new();
+    };
+    let names = pdf_object_dict(doc, names);
+    let Ok(dests) = names.get(b"Dests") else {
+        return Vec::new();
+    };
+    let dests = pdf_object_dict(doc, dests);
+    let Ok(entries) = dests.get(b"Names") else {
+        return Vec::new();
+    };
+    let entries = pdf_object_array(doc, entries);
+    entries
+        .chunks(2)
+        .filter_map(|pair| {
+            let name = pair.first()?.as_str().ok()?.to_vec();
+            Some((name, pair.get(1)?.clone()))
+        })
+        .collect()
+}
+
+fn pdf_object_text(doc: &lopdf::Document, object: &lopdf::Object) -> Vec<u8> {
+    let bytes = match object {
+        lopdf::Object::Reference(id) => doc
+            .get_object(*id)
+            .expect("text object")
+            .as_str()
+            .expect("text string")
+            .to_vec(),
+        other => other.as_str().expect("text string").to_vec(),
+    };
+    if bytes.starts_with(&[0xfe, 0xff]) {
+        let units: Vec<u16> = bytes[2..]
+            .chunks_exact(2)
+            .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+            .collect();
+        String::from_utf16_lossy(&units).into_bytes()
+    } else {
+        bytes
+    }
+}
+
+fn assert_pdf_openaction(doc: &lopdf::Document, catalog: &lopdf::Dictionary) {
+    let action = pdf_object_dict(
+        doc,
+        catalog.get(b"OpenAction").expect("catalog has /OpenAction"),
+    );
+    assert!(
+        action.get(b"S").is_ok(),
+        "catalog OpenAction has no /S action type"
+    );
+    assert!(
+        action.get(b"D").is_ok() || action.get(b"URI").is_ok(),
+        "catalog OpenAction has neither /D nor /URI"
+    );
+}
+
+fn assert_hyperref_first_pass_pdf(bytes: &[u8]) -> String {
+    let doc = lopdf::Document::load_mem(bytes).expect("parse first-pass PDF");
+    assert_eq!(doc.get_pages().len(), 1, "first pass page count");
+    let catalog = doc.catalog().expect("catalog");
+    assert_pdf_openaction(&doc, catalog);
+    assert!(
+        catalog.get(b"Outlines").is_err(),
+        "first pass unexpectedly carries an outline"
+    );
+    assert!(
+        catalog.get(b"Names").is_ok(),
+        "first pass has no named-destination name tree"
+    );
+    let names = pdf_dest_names(&doc);
+    assert!(
+        names.iter().any(|(name, _)| name == b"section.1"),
+        "first pass has no section.1 destination"
+    );
+    assert!(
+        names.iter().any(|(name, _)| name == b"subsection.1.1"),
+        "first pass has no subsection.1.1 destination"
+    );
+    let mut uri = false;
+    for page in doc.get_pages().values() {
+        let page_dict = doc.get_dictionary(*page).expect("page");
+        let Ok(annots) = page_dict.get(b"Annots") else {
+            continue;
+        };
+        for annot in pdf_object_array(&doc, annots) {
+            let annot = pdf_object_dict(&doc, annot);
+            if annot
+                .get(b"Subtype")
+                .and_then(|value| value.as_name())
+                .unwrap_or_default()
+                == b"Link"
+            {
+                let action = pdf_object_dict(&doc, annot.get(b"A").expect("link action"));
+                if action
+                    .get(b"S")
+                    .and_then(|value| value.as_name())
+                    .unwrap_or_default()
+                    == b"URI"
+                {
+                    uri = true;
+                }
+            }
+        }
+    }
+    assert!(uri, "first pass has no URI link annotation");
+    format!("pages=1 dests={} uri_link=true outline=none", names.len())
+}
+
+fn assert_hyperref_second_pass_pdf(bytes: &[u8]) -> String {
+    let doc = lopdf::Document::load_mem(bytes).expect("parse second-pass PDF");
+    assert_eq!(doc.get_pages().len(), 1, "second pass page count");
+    let catalog = doc.catalog().expect("catalog");
+    assert_pdf_openaction(&doc, catalog);
+    assert!(
+        catalog.get(b"Names").is_ok(),
+        "second pass has no named-destination name tree"
+    );
+    let outlines = pdf_object_dict(
+        &doc,
+        catalog.get(b"Outlines").expect("second pass catalog outline"),
+    );
+    assert_eq!(
+        outlines
+            .get(b"Type")
+            .and_then(|value| value.as_name())
+            .unwrap_or_default(),
+        b"Outlines",
+        "outline root type"
+    );
+    let first = outlines.get(b"First").expect("outline first");
+    let first_dict = pdf_object_dict(&doc, first);
+    let title = first_dict.get(b"Title").expect("outline title");
+    let title_bytes = pdf_object_text(&doc, title);
+    assert!(
+        title_bytes
+            .windows("First section".len())
+            .any(|window| window == b"First section"),
+        "outline title does not contain First section"
+    );
+    assert!(
+        first_dict.get(b"First").is_ok(),
+        "first outline entry has no nested subsection"
+    );
+    let child = pdf_object_dict(&doc, first_dict.get(b"First").expect("child"));
+    let child_title = pdf_object_text(&doc, child.get(b"Title").expect("child title"));
+    assert!(
+        child_title
+            .windows("First subsection".len())
+            .any(|window| window == b"First subsection"),
+        "child outline title does not contain First subsection"
+    );
+    let first_id = match first {
+        lopdf::Object::Reference(id) => Some(*id),
+        _ => None,
+    };
+    assert_eq!(
+        child.get(b"Parent").ok().and_then(|value| match value {
+            lopdf::Object::Reference(id) => Some(*id),
+            _ => None,
+        }),
+        first_id,
+        "child outline parent is not the root section"
+    );
+    let names = pdf_dest_names(&doc);
+    for expected in [b"section.1".as_slice(), b"subsection.1.1".as_slice()] {
+        assert!(
+            names.iter().any(|(name, _)| name == expected),
+            "second pass lacks destination {}",
+            String::from_utf8_lossy(expected)
+        );
+    }
+    let mut named_links = 0usize;
+    let mut uri = false;
+    for page in doc.get_pages().values() {
+        let page_dict = doc.get_dictionary(*page).expect("page");
+        let Ok(annots) = page_dict.get(b"Annots") else {
+            continue;
+        };
+        for annot in pdf_object_array(&doc, annots) {
+            let annot = pdf_object_dict(&doc, annot);
+            if annot
+                .get(b"Subtype")
+                .and_then(|value| value.as_name())
+                .unwrap_or_default()
+                != b"Link"
+            {
+                continue;
+            }
+            let action = pdf_object_dict(&doc, annot.get(b"A").expect("link action"));
+            let subtype = action
+                .get(b"S")
+                .and_then(|value| value.as_name())
+                .unwrap_or_default();
+            if subtype == b"URI" {
+                uri = true;
+            } else if subtype == b"GoTo" && action.get(b"D").is_ok() {
+                named_links += 1;
+            }
+        }
+    }
+    assert!(uri, "second pass has no URI link");
+    assert!(named_links >= 1, "second pass has no resolving GoTo link");
+    format!(
+        "pages=1 outlines=2 dests={} named_links={named_links} uri_link=true",
+        names.len()
+    )
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_two_output_hyperref_first_and_second_pass_resume() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-two-output-hyperref");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_HYPERREF_TWO_PASS).expect("write fixture");
+    let source_bytes = read(&source);
+    let job = make_job_dir(&root, "job");
+    fs::copy(&source, job.join("article.tex")).expect("copy source into job");
+    let job_source = job.join("article.tex");
+    let evidence = root.join("evidence");
+    fs::create_dir_all(&evidence).expect("evidence dir");
+
+    // Native first pass from the same absolute job/source path used by all
+    // restart variants, so complete log bytes are comparable.
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native hyperref first pass",
+    );
+    let pass1_native = evidence.join("pass1-native");
+    save_two_output_files(&job, &pass1_native);
+    let pass1_log = read(&pass1_native.join("article.log"));
+    let pass1_pdf = read(&pass1_native.join("article.pdf"));
+    let pass1_aux = read(&pass1_native.join("article.aux"));
+    let pass1_out = read(&pass1_native.join("article.out"));
+    assert!(!pass1_aux.is_empty() && !pass1_out.is_empty());
+    let pass1_semantics = assert_hyperref_first_pass_pdf(&pass1_pdf);
+    assert_eq!(count_bytes(&pass1_log, b"HYPERREF-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&pass1_log, b"This is lrs-vm"), 1);
+
+    // Capture pass 1 in its own OS process at the marker, then exit with no
+    // PDF or finalised outputs.
+    remove_two_output_files(&job);
+    let capsule1 = job.join("two-output-1.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule1),
+        ),
+        "two-output first-pass capture",
+    );
+    assert!(capsule1.exists(), "capture wrote no capsule");
+    assert!(!job.join("article.pdf").exists(), "capture wrote a PDF");
+    let captured1_log = read(&job.join("article.log"));
+    let captured1_aux = read(&job.join("article.aux"));
+    let captured1_out = read(&job.join("article.out"));
+    let prefix1 = evidence.join("pass1-captured-prefixes");
+    save_two_output_files(&job, &prefix1);
+    assert!(pass1_log.starts_with(&captured1_log), "captured log is not a prefix");
+    assert!(pass1_aux.starts_with(&captured1_aux), "captured aux is not a prefix");
+    assert!(pass1_out.starts_with(&captured1_out), "captured out is not a prefix");
+    let capsule_bytes = read(&capsule1);
+    let capsule = loaded_two_output::decode_loaded_two_output(&capsule_bytes)
+        .expect("decode V11 capsule");
+    assert_eq!(capsule.magic, loaded_two_output::LOADED_TWO_OUTPUT_CAPSULE_MAGIC);
+    assert_eq!(capsule.version, loaded_two_output::LOADED_TWO_OUTPUT_CAPSULE_VERSION);
+    assert_eq!(capsule.profile, loaded_two_output::LOADED_TWO_OUTPUT_PROFILE_NAME);
+    assert_eq!(capsule.outputs.len(), 2);
+    assert_eq!(capsule.outputs[0].kind, loaded_two_output::OwnedOutputKind::MainAux);
+    assert_eq!(capsule.outputs[0].id, 1);
+    assert_eq!(capsule.outputs[1].kind, loaded_two_output::OwnedOutputKind::Secondary);
+    assert_eq!(capsule.outputs[1].id, 3);
+    assert!(capsule.outputs[0].created_new && capsule.outputs[1].created_new);
+    assert_eq!(capsule.outputs[0].register_name, "@mainaux");
+    assert_eq!(capsule.outputs[1].register_name, "@outlinefile");
+    assert_eq!(capsule.outputs[0].register_value, 1);
+    assert_eq!(capsule.outputs[1].register_value, 3);
+    assert!(capsule.outputs[0].input.is_none() && capsule.outputs[1].input.is_none());
+    assert_eq!(capsule.pdf.outlines.len(), 0, "first pass unexpectedly has outlines");
+    assert!(capsule.pdf.objects.dest_names.is_empty(), "first pass has named destinations");
+    let pass1_capsule = format!(
+        "slots={} outlines={} openaction={:?} last_link={} dests={}",
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.outlines.len(),
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.objects.dest_names.len()
+    );
+    fs::write(evidence.join("pass1.cap"), &capsule_bytes).unwrap();
+
+    // Fresh full-load VM/Host restart in the same directory.
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule1),
+    );
+    require_success(&resumed, "full-load first-pass resume");
+    assert_eq!(read(&job.join("article.log")), pass1_log, "full-load log differs");
+    assert_eq!(read(&job.join("article.pdf")), pass1_pdf, "full-load PDF differs");
+    assert_eq!(read(&job.join("article.aux")), pass1_aux, "full-load aux differs");
+    assert_eq!(read(&job.join("article.out")), pass1_out, "full-load out differs");
+    let pass1_full = evidence.join("pass1-full-load-resume");
+    save_two_output_files(&job, &pass1_full);
+    assert_eq!(assert_hyperref_first_pass_pdf(&read(&job.join("article.pdf"))), pass1_semantics);
+    assert_eq!(count_bytes(&read(&job.join("article.log")), b"HYPERREF-PREFIX-ONCE"), 1);
+
+    // Restore the capture prefixes and repeat from a bound fresh-format VM.
+    for (name, bytes) in [
+        ("article.log", &captured1_log),
+        ("article.aux", &captured1_aux),
+        ("article.out", &captured1_out),
+    ] {
+        fs::write(job.join(name), bytes).unwrap();
+    }
+    let _ = fs::remove_file(job.join("article.pdf"));
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule1),
+    );
+    require_success(&resumed, "prepared-format first-pass resume");
+    assert_eq!(read(&job.join("article.log")), pass1_log, "prepared log differs");
+    assert_eq!(read(&job.join("article.pdf")), pass1_pdf, "prepared PDF differs");
+    assert_eq!(read(&job.join("article.aux")), pass1_aux, "prepared aux differs");
+    assert_eq!(read(&job.join("article.out")), pass1_out, "prepared out differs");
+    save_two_output_files(&job, &evidence.join("pass1-prepared-resume"));
+    eprintln!("two-output first pass: full-load and prepared fresh restarts byte-equal");
+
+    // Genuine second pass: clean native pass 2 from pass-1 outputs in the same
+    // absolute directory, then capture/resume from the identical baselines.
+    remove_two_output_files(&job);
+    fs::copy(&pass1_native.join("article.aux"), job.join("article.aux")).unwrap();
+    fs::copy(&pass1_native.join("article.out"), job.join("article.out")).unwrap();
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native hyperref second pass",
+    );
+    let pass2_native = evidence.join("pass2-native");
+    save_two_output_files(&job, &pass2_native);
+    let pass2_log = read(&pass2_native.join("article.log"));
+    let pass2_pdf = read(&pass2_native.join("article.pdf"));
+    let pass2_aux = read(&pass2_native.join("article.aux"));
+    let pass2_out = read(&pass2_native.join("article.out"));
+    assert_ne!(pass2_aux, pass1_aux, "second-pass aux did not advance");
+    assert_ne!(pass2_out, pass1_out, "second-pass out did not advance");
+    let pass2_semantics = assert_hyperref_second_pass_pdf(&pass2_pdf);
+    assert_eq!(count_bytes(&pass2_log, b"HYPERREF-PREFIX-ONCE"), 1);
+    assert_eq!(count_bytes(&pass2_log, b"This is lrs-vm"), 1);
+
+    remove_two_output_files(&job);
+    fs::copy(&pass1_native.join("article.aux"), job.join("article.aux")).unwrap();
+    fs::copy(&pass1_native.join("article.out"), job.join("article.out")).unwrap();
+    let capsule2 = job.join("two-output-2.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule2),
+        ),
+        "two-output second-pass capture",
+    );
+    assert!(!job.join("article.pdf").exists(), "second-pass capture wrote a PDF");
+    let captured2_log = read(&job.join("article.log"));
+    let captured2_aux = read(&job.join("article.aux"));
+    let captured2_out = read(&job.join("article.out"));
+    save_two_output_files(&job, &evidence.join("pass2-captured-prefixes"));
+    assert!(pass2_log.starts_with(&captured2_log), "second-pass captured log not a prefix");
+    assert!(pass2_aux.starts_with(&captured2_aux), "second-pass captured aux not a prefix");
+    assert!(pass2_out.starts_with(&captured2_out), "second-pass captured out not a prefix");
+    let capsule_bytes = read(&capsule2);
+    let capsule = loaded_two_output::decode_loaded_two_output(&capsule_bytes)
+        .expect("decode second-pass V11 capsule");
+    assert_eq!(capsule.outputs.len(), 2);
+    assert!(capsule.outputs[0].input.is_some() && capsule.outputs[1].input.is_some());
+    assert_eq!(capsule.outputs[0].register_name, "@mainaux");
+    assert_eq!(capsule.outputs[1].register_name, "@outlinefile");
+    assert_eq!(capsule.outputs[0].register_value, 1);
+    assert_eq!(capsule.outputs[1].register_value, 3);
+    assert_eq!(capsule.outputs[0].input.as_ref().unwrap().reads.len(), 1);
+    assert_eq!(capsule.outputs[1].input.as_ref().unwrap().reads.len(), 2);
+    assert_eq!(capsule.outputs[0].input.as_ref().unwrap().bytes, pass1_aux);
+    assert_eq!(capsule.outputs[1].input.as_ref().unwrap().bytes, pass1_out);
+    assert_eq!(capsule.pdf.objects.dest_names.len(), 2);
+    assert_eq!(capsule.pdf.outlines.len(), 2);
+    assert!(capsule.pdf.first_outline.is_some() && capsule.pdf.last_outline.is_some());
+    let pass2_capsule = format!(
+        "slots={} outlines={} openaction={:?} last_link={} dests={}",
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.outlines.len(),
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.objects.dest_names.len()
+    );
+    fs::write(evidence.join("pass2.cap"), &capsule_bytes).unwrap();
+
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule2),
+    );
+    require_success(&resumed, "full-load second-pass resume");
+    assert_eq!(read(&job.join("article.log")), pass2_log, "second-pass full log differs");
+    assert_eq!(read(&job.join("article.pdf")), pass2_pdf, "second-pass full PDF differs");
+    assert_eq!(read(&job.join("article.aux")), pass2_aux, "second-pass full aux differs");
+    assert_eq!(read(&job.join("article.out")), pass2_out, "second-pass full out differs");
+    save_two_output_files(&job, &evidence.join("pass2-full-load-resume"));
+    assert_eq!(assert_hyperref_second_pass_pdf(&read(&job.join("article.pdf"))), pass2_semantics);
+
+    for (name, bytes) in [
+        ("article.log", &captured2_log),
+        ("article.aux", &captured2_aux),
+        ("article.out", &captured2_out),
+    ] {
+        fs::write(job.join(name), bytes).unwrap();
+    }
+    let _ = fs::remove_file(job.join("article.pdf"));
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule2),
+    );
+    require_success(&resumed, "prepared-format second-pass resume");
+    assert_eq!(read(&job.join("article.log")), pass2_log, "second-pass prepared log differs");
+    assert_eq!(read(&job.join("article.pdf")), pass2_pdf, "second-pass prepared PDF differs");
+    assert_eq!(read(&job.join("article.aux")), pass2_aux, "second-pass prepared aux differs");
+    assert_eq!(read(&job.join("article.out")), pass2_out, "second-pass prepared out differs");
+    save_two_output_files(&job, &evidence.join("pass2-prepared-resume"));
+
+    // Family/version separation: the V11 frame is not accepted by V10.
+    assert!(
+        loaded_pdf::decode_loaded_pdf(&read(&evidence.join("pass2.cap"))).is_err(),
+        "V10 decoder accepted a V11 two-output capsule"
+    );
+    let mut foreign = Vec::new();
+    foreign.extend_from_slice(b"LRSCKFRA");
+    foreign.extend_from_slice(&0u64.to_le_bytes());
+    foreign.extend_from_slice(&[0u8; 32]);
+    assert!(
+        loaded_two_output::decode_loaded_two_output(&foreign).is_err(),
+        "V11 decoder accepted a V10 frame"
+    );
+
+    // Omitted live geometry is refused at capture, before a capsule exists.
+    let geometry_dir = make_job_dir(&root, "geometry-refusal");
+    fs::copy(&source, geometry_dir.join("article.tex")).unwrap();
+    let geometry_capsule = geometry_dir.join("geometry.cap");
+    let geometry = loaded_pdf_helper(
+        "capture-two-output-loaded-geometry",
+        &geometry_dir,
+        &geometry_dir.join("article.tex"),
+        &format,
+        Some(&geometry_capsule),
+    );
+    assert_eq!(geometry.status.code(), Some(20), "{}", stderr(&geometry));
+    assert!(
+        stderr(&geometry).contains("scan-time dimensions"),
+        "{}",
+        stderr(&geometry)
+    );
+    assert!(!geometry_capsule.exists());
+    assert!(!geometry_dir.join("article.pdf").exists());
+    eprintln!("TWO-OUTPUT-GEOMETRY-REFUSAL-OK");
+
+    // The ordinary tracking-disabled path refuses capture; it is not silently
+    // widened by the new profile's existence.
+    let ordinary_dir = make_job_dir(&root, "ordinary-refusal");
+    fs::copy(&source, ordinary_dir.join("article.tex")).unwrap();
+    let ordinary_capsule = ordinary_dir.join("ordinary.cap");
+    let ordinary = loaded_pdf_helper(
+        "capture-two-output-loaded-ordinary",
+        &ordinary_dir,
+        &ordinary_dir.join("article.tex"),
+        &format,
+        Some(&ordinary_capsule),
+    );
+    assert_eq!(ordinary.status.code(), Some(20), "{}", stderr(&ordinary));
+    assert!(
+        stderr(&ordinary).contains("tracking is not enabled"),
+        "{}",
+        stderr(&ordinary)
+    );
+    assert!(!ordinary_capsule.exists());
+    eprintln!("TWO-OUTPUT-ORDINARY-REFUSAL-OK");
+
+    // A TCX translation profile is outside the exact input-baseline contract.
+    let tcx = crate::host::Host::find_file("natural.tcx", lrs_kpse::Format::Web2c)
+        .expect("installed natural.tcx")
+        .0;
+    let tcx_dir = make_job_dir(&root, "tcx-refusal");
+    fs::copy(&source, tcx_dir.join("article.tex")).unwrap();
+    let tcx_capsule = tcx_dir.join("tcx.cap");
+    let tcx_result = loaded_pdf_helper_env(
+        "capture-two-output-loaded",
+        &tcx_dir,
+        &tcx_dir.join("article.tex"),
+        &format,
+        Some(&tcx_capsule),
+        "LRS_CHECKPOINT_TCX",
+        tcx.to_str().expect("utf-8 tcx path"),
+    );
+    assert_eq!(tcx_result.status.code(), Some(20), "{}", stderr(&tcx_result));
+    assert!(
+        stderr(&tcx_result).contains("TCX character translation"),
+        "{}",
+        stderr(&tcx_result)
+    );
+    assert!(!tcx_capsule.exists());
+    eprintln!("TWO-OUTPUT-TCX-REFUSAL-OK");
+
+    // The older V10 PDF-shell profile still refuses the genuine second-pass
+    // shape with its unchanged reasons.
+    let v10_dir = make_job_dir(&root, "v10-refusal");
+    fs::copy(&source, v10_dir.join("article.tex")).unwrap();
+    fs::copy(&pass1_native.join("article.aux"), v10_dir.join("article.aux")).unwrap();
+    fs::copy(&pass1_native.join("article.out"), v10_dir.join("article.out")).unwrap();
+    let v10_capsule = v10_dir.join("v10.cap");
+    let v10 = loaded_pdf_helper(
+        "capture-pdf-loaded",
+        &v10_dir,
+        &v10_dir.join("article.tex"),
+        &format,
+        Some(&v10_capsule),
+    );
+    assert_eq!(v10.status.code(), Some(20), "{}", stderr(&v10));
+    assert!(
+        stderr(&v10).contains("pre-capture pdffilesize observation"),
+        "{}",
+        stderr(&v10)
+    );
+    assert!(!v10_capsule.exists());
+    assert!(!v10_dir.join("article.pdf").exists());
+    eprintln!("TWO-OUTPUT-OLD-V10-REFUSAL-OK");
+
+    assert_eq!(read(&source), source_bytes, "source changed during the proof");
+    let summary = format!(
+        "two-output hyperref independent-process proof\n\
+         format={} bytes={} sha256={}\n\
+         source={} bytes={} sha256={}\n\
+         pass1_log_sha={} pass1_pdf_sha={} pass1_aux_sha={} pass1_out_sha={}\n\
+         pass1_captured_log_sha={} pass1_captured_aux_sha={} pass1_captured_out_sha={}\n\
+         pass1_semantics={pass1_semantics}\n\
+         pass1_capsule={pass1_capsule}\n\
+         pass2_log_sha={} pass2_pdf_sha={} pass2_aux_sha={} pass2_out_sha={}\n\
+         pass2_captured_log_sha={} pass2_captured_aux_sha={} pass2_captured_out_sha={}\n\
+         pass2_semantics={pass2_semantics}\n\
+         pass2_capsule={pass2_capsule}\n",
+        format.display(),
+        read(&format).len(),
+        hex(&sha256(&read(&format))),
+        source.display(),
+        source_bytes.len(),
+        hex(&sha256(&source_bytes)),
+        hex(&sha256(&pass1_log)),
+        hex(&sha256(&pass1_pdf)),
+        hex(&sha256(&pass1_aux)),
+        hex(&sha256(&pass1_out)),
+        hex(&sha256(&captured1_log)),
+        hex(&sha256(&captured1_aux)),
+        hex(&sha256(&captured1_out)),
+        hex(&sha256(&pass2_log)),
+        hex(&sha256(&pass2_pdf)),
+        hex(&sha256(&pass2_aux)),
+        hex(&sha256(&pass2_out)),
+        hex(&sha256(&captured2_log)),
+        hex(&sha256(&captured2_aux)),
+        hex(&sha256(&captured2_out)),
+    );
+    fs::write(evidence.join("RESULTS.txt"), &summary).unwrap();
+    println!("{summary}");
+    eprintln!("EVIDENCE ROOT {}", evidence.display());
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_two_output_negatives_are_fail_closed() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-two-output-negatives");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_HYPERREF_TWO_PASS).expect("write fixture");
+    let job = make_job_dir(&root, "job");
+    fs::copy(&source, job.join("article.tex")).expect("copy source");
+    let job_source = job.join("article.tex");
+
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native first pass for negatives",
+    );
+    let pass1_aux = read(&job.join("article.aux"));
+    let pass1_out = read(&job.join("article.out"));
+    remove_two_output_files(&job);
+    fs::write(job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(job.join("article.out"), &pass1_out).unwrap();
+    let _ = fs::remove_file(job.join("article.aux"));
+    let _ = fs::remove_file(job.join("article.out"));
+    let capsule1 = job.join("pass1.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule1),
+        ),
+        "first-pass capture for negatives",
+    );
+    let captured1_log = read(&job.join("article.log"));
+    let captured1_aux = read(&job.join("article.aux"));
+    let captured1_out = read(&job.join("article.out"));
+    let pass1_reverse = root.join("pass1-reverse-created-new.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_reverse, |capsule| {
+        capsule.outputs[0].created_new = false;
+    });
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &pass1_reverse,
+        "not valid for a created-new",
+        &captured1_log,
+        &captured1_aux,
+        &captured1_out,
+    );
+    let pass1_id = root.join("pass1-secondary-id.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_id, |capsule| {
+        capsule.outputs[1].id = 4;
+    });
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &pass1_id,
+        "restored write register",
+        &captured1_log,
+        &captured1_aux,
+        &captured1_out,
+    );
+    let pass1_renamed = root.join("pass1-renamed-register-retarget.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_renamed, |capsule| {
+        capsule.outputs[1].register_name = "or".to_string();
+        capsule.outputs[1].register_value = 4;
+        capsule.outputs[1].id = 4;
+    });
+    assert_two_output_failure(&job, &job_source, &format, &pass1_renamed,
+        "restored write register", &captured1_log, &captured1_aux, &captured1_out);
+    let pass1_mutated = root.join("pass1-missing-to-present.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_mutated, |capsule| {
+        for observation in &mut capsule.raw_files {
+            if matches!(observation.role, crate::RawFileRole::OwnedOut { .. }) {
+                observation.target = crate::RawFileTarget::Present(Vec::new());
+                break;
+            }
+        }
+    });
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &pass1_mutated,
+        "created-new",
+        &captured1_log,
+        &captured1_aux,
+        &captured1_out,
+    );
+    remove_two_output_files(&job);
+    fs::write(job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(job.join("article.out"), &pass1_out).unwrap();
+    let capsule2 = job.join("pass2.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule2),
+        ),
+        "second-pass capture for negatives",
+    );
+    let captured2_log = read(&job.join("article.log"));
+    let captured2_aux = read(&job.join("article.aux"));
+    let captured2_out = read(&job.join("article.out"));
+    fs::write(root.join("mutations.txt"), "").unwrap();
+    let mut log = String::new();
+
+    let mut check = |name: &str,
+                     base: &Path,
+                     log_bytes: &[u8],
+                     aux_bytes: &[u8],
+                     out_bytes: &[u8],
+                     mutate: Box<dyn FnOnce(&mut loaded_two_output::LoadedTwoOutputCapsule)>,
+                     needle: &str| {
+        let mutated = root.join(format!("{name}.cap"));
+        rewrite_two_output_capsule(base, &mutated, mutate);
+        assert_two_output_failure(
+            &job,
+            &job_source,
+            &format,
+            &mutated,
+            needle,
+            log_bytes,
+            aux_bytes,
+            out_bytes,
+        );
+        log.push_str(&format!("{name}: {needle}\n"));
+    };
+
+    check(
+        "out-prefix",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].prefix.push(b'X');
+        }),
+        "secondary output",
+    );
+    check(
+        "aux-prefix",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[0].prefix.push(b'X');
+        }),
+        "main auxiliary",
+    );
+    check(
+        "same-stream",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].id = capsule.outputs[0].id;
+        }),
+        "same stream id",
+    );
+    check(
+        "register-name",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].register_name = "@mainaux".to_string();
+        }),
+        "restored write register",
+    );
+    check(
+        "created-new-baseline",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].created_new = true;
+        }),
+        "created-new secondary",
+    );
+    check(
+        "missing-baseline",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].input = None;
+        }),
+        "created-new output",
+    );
+    check(
+        "baseline-bytes",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].input.as_mut().unwrap().bytes[0] ^= 0x40;
+        }),
+        "does not match the exact output input",
+    );
+    check(
+        "baseline-order",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let baseline = capsule.outputs[1].input.as_mut().unwrap();
+            baseline.reads[0].read_seq = baseline.open_seq;
+        }),
+        "invalid/duplicate",
+    );
+    check(
+        "baseline-stream",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].input.as_mut().unwrap().open_stream = 9;
+        }),
+        "input baseline",
+    );
+    check(
+        "baseline-path",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].input.as_mut().unwrap().path =
+                capsule.outputs[0].path.clone();
+        }),
+        "named a present target other than the bound output input",
+    );
+    check(
+        "raw-phase",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            for (observation, phase) in capsule
+                .raw_files
+                .iter()
+                .zip(capsule.raw_phases.iter_mut())
+            {
+                if matches!(observation.role, crate::RawFileRole::OwnedOut { .. })
+                    && observation.utility == crate::RawFileUtility::FileSize
+                {
+                    *phase = crate::RawFileObservationPhase::SecondOutputOwnedOutput;
+                }
+            }
+        }),
+        "cannot be revalidated",
+    );
+    check(
+        "raw-role",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let aux = crate::observation_path_bytes(Path::new(&capsule.outputs[0].path));
+            for observation in &mut capsule.raw_files {
+                if matches!(observation.role, crate::RawFileRole::OwnedOut { .. }) {
+                    observation.role = crate::RawFileRole::OwnedOut { expected: aux.clone() };
+                }
+            }
+        }),
+        "does not name either owned output",
+    );
+    check(
+        "file-history",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.file_history[1].sha256[0] ^= 0x40;
+        }),
+        "file history 1",
+    );
+    check(
+        "source",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.source.sha256[0] ^= 0x40;
+        }),
+        "source bytes changed",
+    );
+    check(
+        "format",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.format.sha256[0] ^= 0x40;
+        }),
+        "format",
+    );
+    check(
+        "output-dir",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.output_dir.push('x');
+        }),
+        "output directory",
+    );
+    check(
+        "pdf-token",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let mut capture = crate::ids::TokenCapture::new();
+            let reference = capture.intern(&crate::ids::TokenList::new(vec![
+                crate::token::Token::cs(crate::ids::CsId(10_000_000)),
+            ]));
+            capsule.pdf_tokens = capture.into_table();
+            capsule.pdf.catalog = Some(reference);
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "outside the restored eqtb",
+    );
+    check(
+        "pdf-dest-name",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.objects.dest_names[0].0.push(b'X');
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "named destination",
+    );
+    check(
+        "pdf-dest-range",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.objects.dest_names[0].1 = crate::pdf::PdfObjId(9999);
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "out of range",
+    );
+    for (name, remaining) in [("pdf-dest-table-empty", 0), ("pdf-dest-table-incomplete", 1)] {
+        check(
+            name, &capsule2, &captured2_log, &captured2_aux, &captured2_out,
+            Box::new(move |capsule| {
+                assert_eq!(capsule.pdf.objects.dest_names.len(), 2);
+                capsule.pdf.objects.dest_names.truncate(remaining);
+                loaded_two_output::refresh_two_output_pdf_digest(capsule);
+            }), "missing from the runtime name table",
+        );
+    }
+    check(
+        "pdf-outline-ancestry-cycle", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            assert_eq!(capsule.pdf.outlines.len(), 2);
+            let a = capsule.pdf.outlines[0].object;
+            let b = capsule.pdf.outlines[1].object;
+            for (entry, other) in capsule.pdf.outlines.iter_mut().zip([b, a]) {
+                entry.parent = Some(other);
+                entry.prev = None;
+                entry.next = None;
+                entry.first = Some(other);
+                entry.last = Some(other);
+                entry.count = -1;
+            }
+            capsule.pdf.first_outline = None;
+            capsule.pdf.last_outline = None;
+            capsule.pdf.parent_outline = None;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }), "nonempty outline has no root chain ends",
+    );
+    check(
+        "pdf-outline-disconnected-cycle", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            let root = &mut capsule.pdf.outlines[0];
+            root.first = None;
+            root.last = None;
+            root.count = 0;
+            let child = &mut capsule.pdf.outlines[1];
+            child.parent = Some(child.object);
+            child.first = Some(child.object);
+            child.last = Some(child.object);
+            child.count = -1;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }), "outline forest does not reach every entry",
+    );
+    check(
+        "pdf-outline-kind",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let object = capsule.pdf.outlines[0].object;
+            edit_two_output_state(capsule, |state| {
+                state.pdf_objects.set_persistent_kind_for_test(
+                    object,
+                    crate::pdf::PdfObjectKind::Raw,
+                );
+            });
+        }),
+        "capsule Raw object",
+    );
+    check(
+        "pdf-outline-action",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let index = capsule.pdf.outlines[0].action.0 as usize - 1;
+            let slot = &mut capsule.pdf.objects.slots[index];
+            slot.used = false;
+            slot.body = None;
+            slot.os = None;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "action/title",
+    );
+    check(
+        "pdf-role-collision",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            if let Some(openaction) = capsule.pdf.openaction {
+                capsule.pdf.outlines[0].action = openaction;
+            }
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "claimed by both",
+    );
+    check(
+        "secondary-id-retarget",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].id = 4;
+        }),
+        "restored write register",
+    );
+    check(
+        "secondary-id-with-baseline",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].id = 4;
+            if let Some(baseline) = capsule.outputs[1].input.as_mut() {
+                baseline.open_stream = 4;
+            }
+        }),
+        "restored write register",
+    );
+    check(
+        "secondary-name-and-id-retarget", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].register_name = "or".to_string();
+            capsule.outputs[1].register_value = 4;
+            capsule.outputs[1].id = 4;
+            capsule.outputs[1].input.as_mut().unwrap().open_stream = 4;
+        }), "restored write register",
+    );
+    check(
+        "output-position",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].position += 1;
+        }),
+        "position",
+    );
+    check(
+        "output-alias",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].name = capsule.outputs[0].name.clone();
+        }),
+        "resolves to",
+    );
+    check(
+        "outline-count-sign",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.outlines[0].count = 1;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "count",
+    );
+    check(
+        "outline-attr-catalog",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.outlines[0].attr = capsule.pdf.catalog;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "reuses the catalog",
+    );
+    check(
+        "shell-object-level",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.objects.object_stream_level = 3;
+            capsule.pdf.objects.object_streams_enabled = true;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "object-stream configuration",
+    );
+    check(
+        "state-token-root",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            edit_two_output_state(capsule, |state| {
+                let ids: Vec<_> = state.nodes.live_nodes().map(|(id, _)| id).collect();
+                for id in ids {
+                    if let Some(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                        crate::nodes::PdfWhatsit::StartLink { action, .. },
+                    ))) = state.nodes.get_mut(id)
+                    {
+                        action.kind = crate::pdf::link::PdfActionKind::User {
+                            tokens: crate::ids::TokenList::new(vec![crate::token::Token::cs(
+                                crate::ids::CsId(10_000_000),
+                            )]),
+                        };
+                        break;
+                    }
+                }
+            });
+        }),
+        "outside the restored eqtb",
+    );
+    check(
+        "outside-page-node",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            edit_two_output_state(capsule, |state| {
+                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                    crate::nodes::PdfWhatsit::Literal {
+                        late: false,
+                        mode: crate::nodes::LiteralMode::SetOrigin,
+                        tokens: crate::ids::TokenList::new(vec![crate::token::Token::letter(b'x')]),
+                    },
+                )));
+            });
+        }),
+        "outside the unshipped page list",
+    );
+    check(
+        "host-xord",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.host.xord[65] ^= 1;
+        }),
+        "TCX character translation",
+    );
+    check(
+        "source-date-epoch",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.host.source_date_epoch = Some(1);
+        }),
+        "SOURCE_DATE_EPOCH",
+    );
+    check(
+        "container-pending-writer",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let writer = crate::pdf::PdfObjId(capsule.pdf.last_link as u32);
+            let members = capsule
+                .pdf
+                .objects
+                .active_stream
+                .as_ref()
+                .expect("active stream")
+                .1
+                .clone();
+            capsule.pdf.objects.active_stream = Some((writer, members.clone()));
+            for (index, member) in members.iter().enumerate() {
+                let slot = &mut capsule.pdf.objects.slots[member.0 as usize - 1];
+                slot.os = Some((writer, index as u32, false));
+            }
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "claimed by both",
+    );
+    check(
+        "pdf-outline-link",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.outlines[0].next = Some(capsule.pdf.outlines[1].object);
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "outline",
+    );
+    check(
+        "pdf-last-link",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.last_link += 1;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "pdf_last_link",
+    );
+    check(
+        "pdf-openaction",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.openaction = Some(crate::pdf::PdfObjId(9999));
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "openaction",
+    );
+    check(
+        "pdf-image-table",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.state.pdf_images.last = 1;
+        }),
+        "image table",
+    );
+    check(
+        "pdf-stale-digest",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.digest[0] ^= 0x40;
+        }),
+        "digest",
+    );
+    check(
+        "raw-external",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            for (observation, phase) in capsule
+                .raw_files
+                .iter_mut()
+                .zip(capsule.raw_phases.iter())
+            {
+                if *phase == crate::RawFileObservationPhase::NotAux
+                    && matches!(observation.role, crate::RawFileRole::External)
+                {
+                    observation.result_sha256[0] ^= 0x40;
+                    break;
+                }
+            }
+        }),
+        "no longer matches",
+    );
+
+    // Legal source-level neighbor: a different valid hyperref article at the
+    // same path is refused by the bound source identity, not matched by text.
+    let original_source = read(&job_source);
+    let neighbor = original_source
+        .clone()
+        .into_iter()
+        .collect::<Vec<u8>>();
+    let neighbor_text = String::from_utf8(neighbor).unwrap().replacen(
+        "First paragraph carries \\textbf{bold text}",
+        "First paragraph carries changed but valid text",
+        1,
+    );
+    fs::write(&job_source, neighbor_text.as_bytes()).unwrap();
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &capsule2,
+        "source bytes changed",
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+    );
+    fs::write(&job_source, &original_source).unwrap();
+    log.push_str("legal-neighbor-source: source bytes changed\n");
+
+    let tcx = crate::host::Host::find_file("natural.tcx", lrs_kpse::Format::Web2c)
+        .expect("installed natural.tcx")
+        .0;
+    let tcx_result = loaded_pdf_helper_env(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule2),
+        "LRS_CHECKPOINT_TCX",
+        tcx.to_str().expect("utf-8 tcx path"),
+    );
+    assert_eq!(tcx_result.status.code(), Some(40), "{}", stderr(&tcx_result));
+    assert!(
+        stderr(&tcx_result).contains("TCX character translation differs"),
+        "{}",
+        stderr(&tcx_result)
+    );
+    assert!(!job.join("article.pdf").exists());
+    assert_eq!(read(&job.join("article.log")), captured2_log);
+    assert_eq!(read(&job.join("article.aux")), captured2_aux);
+    assert_eq!(read(&job.join("article.out")), captured2_out);
+    eprintln!("TWO-OUTPUT-RESUME-TCX-REFUSAL-OK");
+
+    fs::write(root.join("mutations.txt"), &log).unwrap();
+    eprintln!("TWO-OUTPUT NEGATIVES OK\n{log}");
+}
+
+fn two_output_late_lookup_source() -> String {
+    let marker = "|\n";
+    let index = LATEX_HYPERREF_TWO_PASS.find(marker).expect("marker") + marker.len();
+    format!(
+        "{}{}",
+        &LATEX_HYPERREF_TWO_PASS[..index],
+        "\\newwrite\\lateattempt\n\\immediate\\openout\\lateattempt=attempt.txt\\relax\n\\immediate\\write\\lateattempt{ATTEMPT}\n\\input{lookup-late.tex}\n\\end{document}\n"
+    )
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_two_output_append_failures_retry_and_late_lookup_rollback() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-two-output-retry");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+    fs::write(&source, LATEX_HYPERREF_TWO_PASS).expect("write fixture");
+    let job = make_job_dir(&root, "job");
+    fs::copy(&source, job.join("article.tex")).expect("copy source");
+    let job_source = job.join("article.tex");
+
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native pass1 for retry",
+    );
+    let pass1_aux = read(&job.join("article.aux"));
+    let pass1_out = read(&job.join("article.out"));
+    remove_two_output_files(&job);
+    fs::write(job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(job.join("article.out"), &pass1_out).unwrap();
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native pass2 for retry",
+    );
+    let native_log = read(&job.join("article.log"));
+    let native_pdf = read(&job.join("article.pdf"));
+    let native_aux = read(&job.join("article.aux"));
+    let native_out = read(&job.join("article.out"));
+
+    remove_two_output_files(&job);
+    fs::write(job.join("article.aux"), &pass1_aux).unwrap();
+    fs::write(job.join("article.out"), &pass1_out).unwrap();
+    let capsule = job.join("retry.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule),
+        ),
+        "capture for append failures",
+    );
+    let captured_log = read(&job.join("article.log"));
+    let captured_aux = read(&job.join("article.aux"));
+    let captured_out = read(&job.join("article.out"));
+    fs::write(job.join("keep.txt"), b"UNRELATED-KEEP\n").unwrap();
+
+    for (role, needle) in [
+        ("resume-two-output-loaded-fresh-logfail", "TWO-OUTPUT-APPEND-FAILURE-OK"),
+        ("resume-two-output-loaded-fresh-auxfail", "TWO-OUTPUT-APPEND-FAILURE-OK"),
+        ("resume-two-output-loaded-fresh-outfail", "TWO-OUTPUT-APPEND-FAILURE-OK"),
+    ] {
+        fs::write(job.join("article.log"), &captured_log).unwrap();
+        fs::write(job.join("article.aux"), &captured_aux).unwrap();
+        fs::write(job.join("article.out"), &captured_out).unwrap();
+        let _ = fs::remove_file(job.join("article.pdf"));
+        let failed = loaded_pdf_helper(role, &job, &job_source, &format, Some(&capsule));
+        assert_eq!(failed.status.code(), Some(47), "{role}: {}", stderr(&failed));
+        assert!(stderr(&failed).contains(needle), "{role}: {}", stderr(&failed));
+        assert!(!job.join("article.pdf").exists());
+        assert_eq!(read(&job.join("article.log")), captured_log);
+        assert_eq!(read(&job.join("article.aux")), captured_aux);
+        assert_eq!(read(&job.join("article.out")), captured_out);
+        assert_eq!(read(&job.join("keep.txt")), b"UNRELATED-KEEP\n");
+        eprintln!("TWO-OUTPUT-APPEND-FAILURE-OK: {role}");
+    }
+
+    fs::write(job.join("article.log"), &captured_log).unwrap();
+    fs::write(job.join("article.aux"), &captured_aux).unwrap();
+    fs::write(job.join("article.out"), &captured_out).unwrap();
+    let _ = fs::remove_file(job.join("article.pdf"));
+    let retry = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh-retry",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule),
+    );
+    require_success(&retry, "same-VM retry after append failure");
+    for which in ["log", "aux", "out"] {
+        assert!(
+            stderr(&retry).contains(&format!(
+                "TWO-OUTPUT-FRESH-APPEND-FAILURE-UNCHANGED: {which} retrying same VM"
+            )),
+            "retry did not exercise {which}: {}",
+            stderr(&retry)
+        );
+    }
+    eprintln!("{}", stderr(&retry));
+    assert_eq!(read(&job.join("article.log")), native_log);
+    assert_eq!(read(&job.join("article.pdf")), native_pdf);
+    assert_eq!(read(&job.join("article.aux")), native_aux);
+    assert_eq!(read(&job.join("article.out")), native_out);
+    assert_eq!(read(&job.join("keep.txt")), b"UNRELATED-KEEP\n");
+    eprintln!("TWO-OUTPUT-SAME-VM-RETRY-OK");
+
+    // Late unrecorded lookup: the suffix opens an attempt-created output and
+    // then requests an input the capsule never recorded.  Rollback must
+    // restore both new output prefixes and the log, remove only that attempt
+    // output, and leave the unrelated keep.txt untouched.
+    let late_source = two_output_late_lookup_source();
+    let late_root = test_root("loaded-two-output-late-lookup");
+    let late_path = late_root.join("src").join("article.tex");
+    fs::create_dir_all(late_path.parent().unwrap()).unwrap();
+    fs::write(&late_path, &late_source).unwrap();
+    let late_job = make_job_dir(&late_root, "job");
+    fs::copy(&late_path, late_job.join("article.tex")).unwrap();
+    fs::write(late_job.join("lookup-late.tex"), b"LATE-INPUT\n").unwrap();
+    let late_job_source = late_job.join("article.tex");
+    require_success(
+        &loaded_pdf_helper("run", &late_job, &late_job_source, &format, None),
+        "native pass1 for late lookup",
+    );
+    let late_pass1_aux = read(&late_job.join("article.aux"));
+    let late_pass1_out = read(&late_job.join("article.out"));
+    remove_two_output_files(&late_job);
+    let _ = fs::remove_file(late_job.join("attempt.txt"));
+    fs::write(late_job.join("article.aux"), &late_pass1_aux).unwrap();
+    fs::write(late_job.join("article.out"), &late_pass1_out).unwrap();
+    let late_capsule = late_job.join("late.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &late_job,
+            &late_job_source,
+            &format,
+            Some(&late_capsule),
+        ),
+        "capture late-lookup case",
+    );
+    let late_log_prefix = read(&late_job.join("article.log"));
+    let late_aux_prefix = read(&late_job.join("article.aux"));
+    let late_out_prefix = read(&late_job.join("article.out"));
+    fs::write(late_job.join("keep.txt"), b"UNRELATED-KEEP\n").unwrap();
+    let rejected = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        &late_job,
+        &late_job_source,
+        &format,
+        Some(&late_capsule),
+    );
+    assert_eq!(rejected.status.code(), Some(40), "{}", stderr(&rejected));
+    assert!(
+        stderr(&rejected).contains("unrecorded continuation lookup"),
+        "{}",
+        stderr(&rejected)
+    );
+    assert!(!late_job.join("article.pdf").exists());
+    assert!(!late_job.join("attempt.txt").exists(), "attempt output was not removed");
+    assert_eq!(read(&late_job.join("keep.txt")), b"UNRELATED-KEEP\n");
+    assert_eq!(read(&late_job.join("article.log")), late_log_prefix);
+    assert_eq!(read(&late_job.join("article.aux")), late_aux_prefix);
+    assert_eq!(read(&late_job.join("article.out")), late_out_prefix);
+    eprintln!("TWO-OUTPUT-LATE-LOOKUP-ROLLBACK-OK");
+}
+
+fn hyperref_outline_attr_source() -> String {
+    LATEX_HYPERREF_TWO_PASS.replacen(
+        "\\subsection{First subsection}\n",
+        "\\subsection{First subsection}\n\\pdfoutline attr {/C [1 0 0]} goto name{section.1} count 0 {Manual attr}\n",
+        1,
+    )
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_two_output_outline_attr_is_owned_end_to_end() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-two-output-attr");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    fs::write(&source, hyperref_outline_attr_source()).unwrap();
+    let job = make_job_dir(&root, "job");
+    fs::copy(&source, job.join("article.tex")).unwrap();
+    let job_source = job.join("article.tex");
+
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native attr first pass",
+    );
+    let native_log = read(&job.join("article.log"));
+    let native_pdf = read(&job.join("article.pdf"));
+    let native_aux = read(&job.join("article.aux"));
+    let native_out = read(&job.join("article.out"));
+    let doc = lopdf::Document::load_mem(&native_pdf).expect("parse attr PDF");
+    let outlines = pdf_object_dict(
+        &doc,
+        doc.catalog().unwrap().get(b"Outlines").expect("attr outline root"),
+    );
+    let first = pdf_object_dict(&doc, outlines.get(b"First").expect("attr outline first"));
+    assert!(
+        first.get(b"A").is_ok(),
+        "manual outline entry has no action"
+    );
+    assert!(
+        first.get(b"Attr").is_ok() || first.get(b"C").is_ok(),
+        "manual outline entry has no attr dictionary"
+    );
+
+    remove_two_output_files(&job);
+    fs::copy(&source, job.join("article.tex")).unwrap();
+    let capsule = job.join("attr.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule),
+        ),
+        "attr capture",
+    );
+    let captured = loaded_two_output::decode_loaded_two_output(&read(&capsule))
+        .expect("decode attr capsule");
+    assert!(
+        captured.pdf.outlines.iter().any(|entry| entry.attr.is_some()),
+        "captured outline attr is missing"
+    );
+    assert!(!job.join("article.pdf").exists());
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule),
+    );
+    require_success(&resumed, "attr prepared resume");
+    assert_eq!(read(&job.join("article.log")), native_log, "attr log differs");
+    assert_eq!(read(&job.join("article.pdf")), native_pdf, "attr PDF differs");
+    assert_eq!(read(&job.join("article.aux")), native_aux, "attr aux differs");
+    assert_eq!(read(&job.join("article.out")), native_out, "attr out differs");
+    eprintln!("TWO-OUTPUT-ATTR-END-TO-END-OK");
 }

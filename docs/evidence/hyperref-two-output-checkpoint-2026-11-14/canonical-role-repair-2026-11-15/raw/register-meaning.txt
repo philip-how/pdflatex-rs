@@ -1,0 +1,4 @@
+/var/tmp/hyperref-canonical-role-2026-11-15/register-meaning/article.log:MEANING-MAINAUX: \char"1
+/var/tmp/hyperref-canonical-role-2026-11-15/register-meaning/article.log:MEANING-OUTLINEFILE: \char"3
+/var/tmp/hyperref-canonical-role-2026-11-15/register-meaning/stdout.txt:MEANING-MAINAUX: \char"1
+/var/tmp/hyperref-canonical-role-2026-11-15/register-meaning/stdout.txt:MEANING-OUTLINEFILE: \char"3

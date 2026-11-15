@@ -1,0 +1,44 @@
+{
+  "start": 28978,
+  "docend": 29027,
+  "objstart": 29027,
+  "objend": 29568,
+  "cat": 0,
+  "oa": 10,
+  "outstart": 29606,
+  "outend": 29670,
+  "entries": [
+    [
+      4,
+      1,
+      5,
+      -1,
+      null,
+      null,
+      null,
+      8,
+      8,
+      null
+    ],
+    [
+      8,
+      6,
+      9,
+      0,
+      4,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  "meta": [
+    4,
+    4,
+    null
+  ],
+  "digeststart": 29681,
+  "tokstart": 29713,
+  "tokend": 29813
+}

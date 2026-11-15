@@ -1,0 +1,7 @@
+/var/tmp/hyperref-graph-repair-2026-11-15/raw/positive-bytes.json
+pass1 equality {'log': True, 'pdf': True, 'aux': True, 'out': True}
+pass1 pages 1 toc [] names ['Doc-Start', 'page.1', 'section.1', 'subsection.1.1'] links [(2, None, 'https://example.invalid/')]
+pass2 equality {'log': True, 'pdf': True, 'aux': True, 'out': True}
+pass2 pages 1 toc [[1, 'First section', 1], [2, 'First subsection', 1]] names ['Doc-Start', 'page.1', 'section.1', 'section.2', 'subsection.1.1'] links [(4, 'subsection.1.1', None), (2, None, 'https://example.invalid/'), (4, 'subsection.1.1', None)]
+pass1 text: '1     First section\n1.1   First subsection\nFirst paragraph carries bold text, a bookmark target, a reference to ??, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n   Second paragraph references Section ?? again and closes.\n\n\n\n\n                                     1\n\x0c'
+pass2 text: '1     First section\n1.1   First subsection\nFirst paragraph carries bold text, a bookmark target, a reference to 1.1, and\nhttps://example.invalid/; it must resolve the section anchor and link.\n\n\n2     Second section\nSecond paragraph references Section 1.1 again and closes.\n\n\n\n\n                       '
