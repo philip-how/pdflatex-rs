@@ -229,27 +229,28 @@ Existing PNG IDAT copy fast path already exists (image.rs png_copy_allowed/
 shipout.rs); do not propose adding it without actual ineligibility evidence.
 Storage now1.7GiB; latest build grew~0.7GiB, preserve all frozen proof/helpers.
 
-## Active bounded token-list ownership research
+## Token-list ownership research complete; next scanner-buffer experiment
 
-node:delegated-task:command%3Amcp%3Aca84d22b-4777-40f9-ad6c-ca3497d61d01%3Adelegate-task%3Ae996764f-0018-4d16-b107-2c4c9dc72e84
-DeepSeek/opencode-go/deepseek-v4.1-flash variantmax, prepared isolated checkout
-from7ede41cb. Budget35–55min/cap70; research ONLY, no retained production/test
-changes, no children/Fable/reviews/PR/main-trial-sibling push. Discriminate
-owned-Vec new vs borrowed from_slice costs/callsites/length/capacity/lifetime;
-existing Rc<[Token]> has16bytehandle/from_slice1allocation. Naive Rc<Vec> adds
-from_slice allocation; hybrid handle growth and snapshot ptridentity matter.
-At most2 standalone safe-Rust alternatives using real histograms; microbench
-is not engine speed. Prefer narrow callsite; return ONE viable exact seam,
-measured allocation/copy ceiling and predeclared engine experiment, or STOP.
-Existing retained counters first; at most ONE targeted diagnostic Cargo build
-if essential, reused inactive canonical target, no broad suite/timing. Preserve
-complete instrumentation/module/repro and restore source. No dependency/unsafe/
-schema/API change. Netdisk<=250MiB, stop<1.3GiB from1.7GiB; preserve oldartifacts.
-Docs-only own feature+manifest/fresharchive/remotesame/cleantree; manager+PLAN
-untouched. Guard verifiedenabled/bound08:30:09ZSunday, hardstopMonday
-2026-11-16T00:55:00Z included. Completion wakes; do not poll. Nextconsume
-actual research and select measured engineering, no automatic source review.
-Currentroot581/0/66/schema33/corpus106+accepted14505/08149/font6 unchanged.
+DeepSeeke996764f COMPLETE docs-only3d128e1a, merged979814f0. Remote/source/
+manager+PLAN tail checked; 19-entry manifest verified from fresh git archive.
+Report under docs/trial/token-list-ownership-research-2026-11-15/. Exactconstructor
+histograms reproduce priorcounts. Global Rc<Vec> and hybrid rejected: extra
+borrowed-path allocations/read/drop costs; hybrid actually16B (not24B), no
+handle-growth claim. Keep current Rc<[Token]> and existing directfrom_slice.
+Chosen narrow seam: reuse assignment scan_toks workingVec then from_slice at
+assign_def and non-output toks owning branch, preserve current diagnosticbuffer
+and all nested/error exits. Estimatedgrowth-event reductions683–690k/140–141k
+and copy45.81MB/8.81MB are DERIVED from length/capacity growth model, not actual
+allocator events; next diagnostic must measure actualsitegrowth beforetiming.
+No measured engine speedup yet. Strict KEEP primary+replica: real14493<=0.985,
+02010<=0.995, no control>1.015, RSS<=1.10 baseline, actualgrowthsaved>=600k/125k,
+allstrictPDF/11aux/status/snapshottrace gates exact. Failure meansrevert, no
+threshold adjustment or alternative rescue. No newrepresentation/schema/unsafe/
+dependency. Spare runtime buffer must not change checkpoint/format semantics or
+retain unbounded large allocation. Current581/0/66/source343260f4/schema33 same.
+Noactiveengineer yet; nextstartbounded DeepSeekimplementation with reuse-only
+canonicaltarget, disk1.6GiB, preserve allfrozenartifacts, no broadcampaign ifmiss.
+Guardverifiedenabled/bound2026-11-15T08:55ZSunday, hardstopMonday00:55Z.
 
 ## Retained artifacts and storage
 
@@ -280,7 +281,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T08:30:09Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T08:55:00Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
