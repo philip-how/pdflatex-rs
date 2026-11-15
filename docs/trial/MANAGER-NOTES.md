@@ -28,21 +28,14 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
 - V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
-## One-off Fable 5.2 research authorization — UNUSED
+## One-off Fable 5.2 research authorization — USED, RUNNING
 
-2026-11-15T01:53Z: user explicitly authorized ONE Fable5.2 research subagent
-when useful. Reserve it until DeepSeek has fresh matched warm-compile profiles,
-allocation counts and a concise evidence/source bundle. Current hyperref task
-continues unchanged; do not interrupt it or benchmark amid competing builds.
-Then use that single pass to challenge assumptions and rank optimisation
-experiments by expected benefit, correctness risk and concrete validation.
-DeepSeek does preparation and subsequent implementation; this is a research
-second opinion, not a replacement for the final independent review gate.
-User clarified Fable5.2 is available through CURSOR. At launch discover its
-exact Cursor model ID/options with capabilities; if unavailable report it, no
-automatic model/provider substitution. Record task/result
-and mark this authorization used immediately when launched; no recurring Fable
-reviews or extra calls inferred. No fixed-time automation requested.
+User authorized ONE research opinion through CURSOR (2026-11-15T01:53Z).
+Launched2026-11-15~04:50Z AFTER fresh DeepSeek matched profiles/counters were
+ready; capabilities exactCursor/claude-fable-5-2 options effortmax,300kcontext,
+fastModefalse. This spends authorization; no further Fable calls/rechecks/
+replacements inferred. No providerfallback. Task and nextboundary below.
+DeepSeek owns ensuing experiments/implementation; finalSolHIGH sourcegate stays.
 
 ## Current reviewed trial
 
@@ -105,34 +98,46 @@ New helper /var/tmp/hyperref-graph-repair-2026-11-15/helpers/lrs_vm-graph-0e4502
 91159640B SHA c390e64576930e363b761e89deab938f678f857968dca7a0f42f443f6c97d901.
 No outstanding review/featurefix. Do not repeat these campaigns.
 
-## Active DeepSeek current warm-compile measurement / Fable preparation
+## Current warm-compile research complete; one-off Fable running
 
-node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3A2380b195-4d4f-4c41-a2a1-59edb523c3dc
-Provideropencode/modelopencode-go/deepseek-v4.1-flash variantmax, own prepared
-worktree exact7517ed63, research-only. Budget50–80min/cap100. Same8fixtures
-(startup/csname/ifx/hello/long55/gx/twoactualpapers14493+02010), ordinary
-untracked release vs pinnedpdfTeX, matched freshprocess/warmcache/convergedaux,
-2warmups/n7fixed/n5–7real, alternating CPU3/nointerference, retain equalpaired
-samples/anomalies/allraw. Then independent untimed sampled stacks +allocation
-sites/counts (long/fontpaper/macro +mathiffeasible), temporary diagnostic patch
-restored; no production optimization/support change. Build+timing+profiling
-serial; oneown target, incremental0, no retainedbinaryoverwrite/format rebuild.
-Storage2.9GiB: newfootprint~1GiB cap/reportbefore<1GiB; compact task-owned timed
-dirs/retain representativeartifacts+allhashes, never delete pre-existing evidence.
-Correctness representative completePDF/font/CMap/allaux union plusall55pages,
-realPDFs tiedretained. No fullsuite/108/referencespeedcampaign/V11latency claim.
-New docs/trial/performance-current-warm-2026-11-15/ with compact FABLE-BRIEF.md,
-source/raw/profile/hash/commands/manifests/ownfeaturepush. No source/script/bench/
-Cargo/vendor/manager/PLAN changes. No children/reviews/Fablecall by engineer.
+DeepSeek2380b195 COMPLETE, docs-only0b83ca64c6ea0d9d890e203fb417f26288d616ed
+origin/t3/warm-compile-research-bundle; source exact7517ed63. Manager checked
+remote/source+manager/PLANtail empty/62manifestentries. Merged docs as c640da1d,
+no engine/tests/scripts/bench/Cargo/vendor change. Bundle now under
+ docs/trial/performance-current-warm-2026-11-15/{REPORT.md,FABLE-BRIEF.md,
+ PREDECLARATION.md,evidence/}. No fullsuite/corpus/formatbuild/perfexit claim.
+Current matched freshprocess/warmcache/convergedaux/CPU3/n7/0discards:
+startup49.410vs42.355ms;csname500.207vs325.088;ifx454.480vs322.150;
+hello70.941vs59.771;long55p178.317vs128.231;gx212.112vs151.843;
+14493(10p)1019.912vs852.298;02010(27p)382.773vs272.213.
+Ratios1.167/1.539/1.411/1.187/1.391/1.397/1.197/1.406.
+Allrepresentative strictPDF/font/CMap/fullauxunion/all55longpages exact, actual
+realPDF hashes tiedretained. Fontclone/back_input wins remain. temp_head.clone+
+TokenList::new49%alloccalls/32%bytes real14493,43%/27%02010; not wall percentages.
+Real14493late2/7CPUtail kept, same-sessionreplica not reproduced. No binshidden.
+Longlayout/nodeblock remains,macrocontrol mostlyinterpreter. Normaltrackingoff.
 
-ActualUTC04:08:44Z Sunday allowed; guard75b3d8e5 enabled/boundmanagerc5ec5f34/
-nextMonday2026-11-16T00:55Z reverified BEFOREpaidlaunch; hardstopinbrief.
-Completion wakes: no polls/waits. Next boundary consume fresh measured evidence,
-then use ONE authorized CursorFable5.2 research opinion when bundle ready.
-Authorization UNUSED; discover exactCursorFablemodel/options at launch, mark
-used then. No silentproviderfallback. Fable ranks experiments, not sourceapproval;
-DeepSeek owns ensuing coherent optimization; onefinalSolHIGH. No parallelbuilds/
-benchmarks during timed runs. User questions do not pause ongoing authorized work.
+One-off Cursor Fable5.2 research RUNNING (authorization USED):
+node:delegated-task:command%3Amcp%3A47c9bba0-a3ef-4265-8779-90bd1c331bae%3Adelegate-task%3A47da9098-71c8-4cd9-943d-a721dca55dc4
+ExactCursor/claude-fable-5-2 effortmax/context300k/fastModefalse, owncheckout
+basec640da1d (code7517ed63). Budget30–55min/cap75, source/evidence researchonly,
+NOchildren/builds/benchmark/sourcefixes/cleanup/PR/mainpush. Storage2.1GiB so
+read-only source/rawanalysis, own docs-only recommendation+supportingmanifest
+expected docs/trial/fable-performance-direction-2026-11-15/REPORT.md.
+Asked challenge ranking, identify misleadingmetrics, choose ONE next concrete
+DeepSeek experiment withbenefitbounds/risks/test+stopcriteria/mediumtermdirection.
+Important manager objection explicitly in brief: current DeepSeek brief claims
+scratchVm::new formatload10–20mssavings frominclusiveprofile, but earlier
+phase-timed V7restartdiagnosis measured FIRST Host18.568ms, SECOND scratchVm
+only0.253ms. Likely cachedkpse: reconcileactualsource beforechasingstartup.
+Also audit allocationbracket overlap and whyallocshares aren'twallsavings.
+No publiceditor/same-process assumption, no format-vs-editlatency confusion.
+
+Completion wakes; NO polls/waits/extra Fable. Next consume report and choose
+DeepSeek coherent experiment, no GPT re-research. Root reviewedV11/schema33,
+corpus106+twoacceptedlimits and font6-only unchanged. No active GPT review or
+engineering. No pairedtiming whileotherbuilds active. HardstopMonday00:55 in
+brief; pricingguardlastverified04:08:44Z enabled/boundmanager/future00:55.
 
 ## Retained artifacts and storage
 
@@ -150,7 +155,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-2.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
+2.1GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
