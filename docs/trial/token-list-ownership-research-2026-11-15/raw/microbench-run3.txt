@@ -1,0 +1,15 @@
+token_bytes=4 current_handle=16 global_rcvec_handle=8 hybrid_handle=16
+workload=def_owned lists=240255 tokens=7928440
+  A    construct=33071891 read=2472958 clone=2041245 drop=7160659 ns
+  B    construct=28930932 read=3502798 clone=2086847 drop=12196091 ns
+  H    construct=30871282 read=3881021 clone=2532323 drop=12521504 ns
+  Ascr construct=12879721 read=2582404 ns
+workload=toks_owned lists=41281 tokens=737195
+  A    construct=3403801 read=307877 clone=118106 drop=496996 ns
+  B    construct=3176073 read=298215 clone=122475 drop=943695 ns
+  H    construct=3121575 read=349381 clone=189279 drop=1091468 ns
+  Ascr construct=1094867 read=180562 ns
+workload=args_from_slice lists=1660689 tokens=16673609 max_len=2088
+  A    construct=50979053 read=7168647 clone=12559151 drop=36820109 ns
+  B    construct=79050288 read=10494502 clone=13610429 drop=69573376 ns
+  H    construct=37152190 read=7190495 clone=12422468 drop=32943616 ns

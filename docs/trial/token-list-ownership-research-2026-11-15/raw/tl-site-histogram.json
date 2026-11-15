@@ -1,0 +1,24 @@
+{
+  "binary": "/home/philip/.cache/latex-rs-token-list-ownership-2026-11-15/bin/lrs-vm-tl-site-counter",
+  "sha256": "66bec21da1d0fa59bf269065bfd8c74270d879f0d71806e8401271ff081e0b1e",
+  "runs": {
+    "arxiv-2611.14493": {
+      "case": "arxiv-2611.14493",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 10,
+      "site_lines": 57,
+      "pdf_sha256": "8efeabda046c5789a9939259eab56eb2694acf8e5c86cef379caaaf2c4205d7f",
+      "valid": true
+    },
+    "arxiv-2401.02010": {
+      "case": "arxiv-2401.02010",
+      "exit": 0,
+      "log_errors": [],
+      "pages": 27,
+      "site_lines": 36,
+      "pdf_sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139",
+      "valid": true
+    }
+  }
+}
