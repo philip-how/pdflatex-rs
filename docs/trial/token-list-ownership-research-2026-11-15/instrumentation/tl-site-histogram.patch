@@ -1,0 +1,150 @@
+diff --git a/crates/lrs-vm/src/ids.rs b/crates/lrs-vm/src/ids.rs
+index 76ae70fa..6a71dbb5 100644
+--- a/crates/lrs-vm/src/ids.rs
++++ b/crates/lrs-vm/src/ids.rs
+@@ -167,15 +167,111 @@ impl Default for TokenList {
+     }
+ }
+ 
++// TEMPORARY diagnostic call-site/length/capacity histogram, evidence-only.
++#[derive(Default)]
++struct TlSiteStat {
++    calls: u64,
++    tokens: u64,
++    cap_slack: u64,
++    max_len: usize,
++    hist: [u64; 12],
++}
++
++thread_local! {
++    static TL_SITES: std::cell::RefCell<
++        std::collections::BTreeMap<(u8, &'static str, u32, u32), TlSiteStat>,
++    > = std::cell::RefCell::new(std::collections::BTreeMap::new());
++}
++
++fn tl_bucket(len: usize) -> usize {
++    match len {
++        0 => 0,
++        1 => 1,
++        2 => 2,
++        3..=4 => 3,
++        5..=8 => 4,
++        9..=16 => 5,
++        17..=32 => 6,
++        33..=64 => 7,
++        65..=128 => 8,
++        129..=512 => 9,
++        513..=2048 => 10,
++        _ => 11,
++    }
++}
++
++fn tl_record(kind: u8, loc: &'static std::panic::Location<'static>, len: usize, cap: usize) {
++    TL_SITES.with(|m| {
++        let mut m = m.borrow_mut();
++        let e = m
++            .entry((kind, loc.file(), loc.line(), loc.column()))
++            .or_default();
++        e.calls += 1;
++        e.tokens += len as u64;
++        e.cap_slack += (cap.saturating_sub(len) * std::mem::size_of::<Token>()) as u64;
++        if len > e.max_len {
++            e.max_len = len;
++        }
++        e.hist[tl_bucket(len)] += 1;
++    });
++}
++
++/// TEMPORARY probe for handle-size consequences only; never constructed.
++pub enum TlHybridProbe {
++    Slice(Rc<[Token]>),
++    Vec(Rc<Vec<Token>>),
++}
++
++pub fn dump_tl_sizes() {
++    use crate::eqtb::{Meaning, Payload};
++    eprintln!(
++        "TLSIZE token={} tokenlist={} rc_vec={} hybrid={} payload={} meaning={} input={}",
++        std::mem::size_of::<Token>(),
++        std::mem::size_of::<TokenList>(),
++        std::mem::size_of::<Rc<Vec<Token>>>(),
++        std::mem::size_of::<TlHybridProbe>(),
++        std::mem::size_of::<Payload>(),
++        std::mem::size_of::<Meaning>(),
++        std::mem::size_of::<crate::InputState>(),
++    );
++}
++
++pub(crate) fn record_external(
++    kind: u8,
++    loc: &'static std::panic::Location<'static>,
++    len: usize,
++    cap: usize,
++) {
++    tl_record(kind, loc, len, cap);
++}
++
++pub fn dump_tl_site_counts() {
++    TL_SITES.with(|m| {
++        let m = m.borrow();
++        for ((kind, file, line, col), s) in m.iter() {
++            eprintln!(
++                "TLSITE kind={} loc={}:{}:{} calls={} tokens={} slack_bytes={} max_len={} hist={:?}",
++                kind, file, line, col, s.calls, s.tokens, s.cap_slack, s.max_len, s.hist
++            );
++        }
++    });
++}
++
+ impl TokenList {
++    #[track_caller]
+     pub fn new(tokens: Vec<Token>) -> TokenList {
++        let len = tokens.len();
++        let cap = tokens.capacity();
++        tl_record(0, std::panic::Location::caller(), len, cap);
+         TokenList(Rc::from(tokens))
+     }
+ 
+     /// Build a shareable list by copying `tokens` once into the `Rc` slice.
+     /// Callers that already own the tokens in reusable scratch storage use
+     /// this instead of cloning into an intermediate `Vec` first.
++    #[track_caller]
+     pub(crate) fn from_slice(tokens: &[Token]) -> TokenList {
++        tl_record(1, std::panic::Location::caller(), tokens.len(), tokens.len());
+         TokenList(Rc::from(tokens))
+     }
+ 
+diff --git a/crates/lrs-vm/src/main.rs b/crates/lrs-vm/src/main.rs
+index a94d080f..c92fba16 100644
+--- a/crates/lrs-vm/src/main.rs
++++ b/crates/lrs-vm/src/main.rs
+@@ -144,6 +144,10 @@ fn main() -> ExitCode {
+         }
+     }
+     vm.run(first_line.as_deref().unwrap_or(&file));
++    if std::env::var_os("LRS_TL_SITE_COUNTERS").is_some() {
++        lrs_vm::ids::dump_tl_sizes();
++        lrs_vm::ids::dump_tl_site_counts();
++    }
+     // Pinned pdfTeX propagates `history >= error_message_issued` to the
+     // process status.  A recovered TeX error therefore exits 1 even though
+     // the completed PDF (including later pages) is kept; warnings stay 0 and
+diff --git a/crates/lrs-vm/src/scan.rs b/crates/lrs-vm/src/scan.rs
+index 58b9b329..b605a6ed 100644
+--- a/crates/lrs-vm/src/scan.rs
++++ b/crates/lrs-vm/src/scan.rs
+@@ -254,7 +254,14 @@ impl Vm {
+         true
+     }
+ 
++    #[track_caller]
+     pub fn back_list(&mut self, tokens: Vec<Token>) {
++        crate::ids::record_external(
++            2,
++            std::panic::Location::caller(),
++            tokens.len(),
++            tokens.capacity(),
++        );
+         let list = TokenList::new(tokens);
+         self.begin_token_list(list, BACKED_UP);
+     }
