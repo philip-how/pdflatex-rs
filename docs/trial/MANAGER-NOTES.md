@@ -56,10 +56,10 @@ outputs, pre-first-shipout PDF/outlines/destinations. No editor/API/edit/HMODE/
 microtype/images/imports/post-shipout/performance claim. Older profiles remain.
 Reviewed csname optimization merged55508c3721a03b61897aa26978fa94e77207d60e,
 exactengine/tests343260f4/sourcec25ecb10. Prior scanner444fe5d3 andmacroarg749e8c5d
-alreadyreviewed. Actualfullnative581/0/66/24 incltrace+formatreload,schema33same.
+alreadyreviewed. Actualfullnative585/0/66/24 afterreviewedscannerbuffer16fb1ff3,schema33same.
 Stagedsource/testidentity exactcandidate; no redundantsuite. V11 privateprofile
-scopeunchanged. Currentnormalrelease31ba09034fc852847f71e9425ecc8d005cb6f926c3d7609771cbf773605f3c96
-at ~/.cache/latex-rs-perf-csname-assembly-2026-11-15/bin/lrs-vm-candidate.
+scopeunchanged. Currentnormalrelease013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a
+at ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate.
 
 Corpus:106 verified full passes + accepted14505 compatibility limitation +
 accepted08149 verification limitation, all108 compile/all292-pass aux exact.
@@ -248,39 +248,35 @@ allstrictPDF/11aux/status/snapshottrace gates exact. Failure meansrevert, no
 threshold adjustment or alternative rescue. No newrepresentation/schema/unsafe/
 dependency. Spare runtime buffer must not change checkpoint/format semantics or
 retain unbounded large allocation. Current581/0/66/source343260f4/schema33 same.
-## Scanner buffer reuse COMPLETE; independent review active
+## Scanner buffer reuse reviewed and merged
 
-DeepSeekd7a1b25e KEEPpendingreview. Candidateorigin/t3/scanner-buffer-reuse at
-6c293add53f95131ae92f692440953289ddc505f, production/test7ecb5bf6, base84dd3a7f.
-Rootremoteverified/source+testtail7ec..HEADempty/manager+PLANunchanged and45manifest
-hashes verifiedfromfreshgitarchive. Candidate NOTmerged. Code3files/runtimeonly
-spare+4units/newtrace; no representation/schema/checkpointwire/dependencychange.
-Actualgrowthsaved642041/134452; capacityaddedbytes NOTallocatorcopybytes.
-Primarypairedreal14493 .9711/02010 .9837; replica .9647/.9871, controlROWmedians
-<=1.0001/RSS<=1.0017; individualoutlierpairsretained/disclosed. AllstrictPDF55long/
-10+27real/fonts/CMap/full11aux/status/twopassgx exact. Final585/0/66/24 (+4units),
-trace+formatreload pass supplied. Never splice against oldoracle medians.
-Candidate ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate
+SolHIGHbf43aaf8 GOexact6c293add53f95131ae92f692440953289ddc505f; report
+/var/tmp/review-assignment-scan-6c293add/REVIEW.md readfully09:43Z. No production
+findings. Rootmerged16fb1ff3 exactcandidateengine/tests beforedocsfixes; candidate
+source7ecb5bf6. Current585/0/66/24 (+4units),schema33. No redundantfullsuite.
+Primarypaired14493 .9711/02010 .9837; replica .9647/.9871, controlsROWmedians
+<=1.0001/RSS<=1.0017. Actualgrowthsaved642041/134452; capacityadded NOTallocator
+copybytes. ActualstrictPDF/55long/10+27real/fonts/CMap/11aux/status/twopassgx exact.
+Independentfreshoracle fixtures/alias/capboundary/loadedcontrols passed; rawgate
+arithmetic/suppliedsuiteaccounting verified. NOindependentunitexecution: retained
+lrs_vm-libtest-helper listsZEROtests, misidentifieddespitecorrecthash. Do not
+claimits0testexit provesfocusedunits/checkpoints. Fullsuiteexecution remains
+suppliedretainedlog. No suitableunitexeleft; no redundant rebuildrequested.
+Rootdocsfixes: helperrole explicit; alloutputincludingempty staysoldpath;
+nested/siblingbuffer distinctliveallocations invariant; 83.7KBnotKiB (source
+commenttypo left to preserve exactcode); FNVsupportsnotprovesidentity;883MiB
+trough explicitlyviolated1.1GiBstopline. Oldraw/sourceproofhistorypreserved;
+updated45-entrymanifest. No code/binary/timing/suite changes fordocsfixes.
+Bundle docs/trial/performance-assignment-scan-reuse-2026-11-15/.
+Currentnormalrelease ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate
 SHA013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a.
-Helpers in samecache/helpers: lrs_vm-libtest-helper SHA6e46e49a0604a5bd47fe8d9a4010eb4e141ff10cb126d66bf14c08a7ab74e376;
-lrs-vm-debug-helper SHA0d2cfa10c9227364ded544d0293290f64ebc490c9a763855e72bdd248130beb4.
-Rootbothhashesverified. EngineerremovedONLYnewtaskdebugintermediates afterfreezing
-helpers; minimumdisk883MiB violatedstopline disclosed, final1.9GiBfree.
-
-Active ONE SolHIGH focused finalreview:
-node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3Abf43aaf8-ead2-4bd2-a217-ad41b7736b42
-Codex/gpt-6.1-sol reasoningEfforthigh, isolated, exact6c293add vs84dd3a7f.
-Budget30–45min/cap55; no edits/children/compile/broadcampaign. Retainedverified
-helpers, independentfocusedunits/oracles/alias/snapshot/checkpointcontrols;
-all6exits/nestedreentrancy/outputwrapping/inertboundedspare/format semantics.
-Verifyrawtimingarithmetic/thresholds/supplied585suite, don'trebenchmark.
-Nonblockingproofwording alreadyflagged: SOURCE-CONTRACT claims emptyoutput uses
-newpath incorrectly (actualwholeoutputbranchunchanged),20915tokens83.7KBnotKiB;
-FNV equality is not collision-proof. Report /var/tmp/review-assignment-scan-6c293add/REVIEW.md.
-Completionwakes; ENDturn/no polls. Nextreadreport fully, fixsmallfindingsroot,
-mergeexactcodeONLYafterGO; preserve manager+PLAN, fixevidencewording ifneeded.
-Rootproductionstill581/0/66/source343260f4/schema33. Guardverified08:55Sunday,
-hardstopMonday00:55Z forpaidDeepSeek; noactiveDeepSeek. Corpuslimitsunchanged.
+Priorbaseline31ba09 retained. DebugCLIhelper0d2cfa10 retained; zerotesthelper
+6e46e49a historicalonly. Currentfreespace1.9GiB. NoactiveGPT/DeepSeekreview.
+Nextdirection: boundedlong-layout nodeaccess/clone research only, disambiguate
+inlineprofile attribution beforecode, keep no productionchange. Sourcecurrently
+exact6c293add; currentmatchedpdfTeXcomparison still priora2b303c3, don'tsplice
+newpairedbenchmarks into oldoraclemedians. Corpus106+acceptedlimitationssame.
+Guardverifiedenabled/bound09:43:57ZSunday, hardstopMonday00:55Z.
 
 ## Retained artifacts and storage
 
@@ -311,7 +307,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T08:55:00Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T09:43:57Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.

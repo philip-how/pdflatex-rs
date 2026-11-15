@@ -24,8 +24,8 @@ Every claim below is backed by the committed evidence or the source commit
    early `done`, success and nested owned scans; the differential trace covers
    missing-brace and both runaway paths.
 3. **Nested/reentrant scans.**  `scan_toks_owned` takes the spare with
-   `mem::take` before the body installs its buffer, so a nested scanner sees
-   an empty spare.  The outer buffer moves to the nested frame's
+   `mem::take` before the body installs its buffer, so no nested scanner can access the live outer allocation.
+   Returned nested buffers may serve later sibling scans.  The outer buffer moves to the nested frame's
    `saved_scan_toks_head`; a nested owned result may occupy the spare while
    the outer frame still owns a distinct allocation.  The outer caller's
    recycle replaces it.  The focused nested unit test and the trace nested
@@ -44,7 +44,7 @@ Every claim below is backed by the committed evidence or the source commit
 6. **Spare lifetime and semantics.**  `scan_toks_spare` is a `Vm` field, not a
    `State`/`FormatState` field; it is never read for tokens, is cleared on
    recycle and before use, and is capped at 32,768 slots (131,072 B).  The
-   measured maximum definition body is 20,915 tokens (83.7 KiB), so the cap
+   measured maximum definition body is 20,915 tokens (83.7 decimal kB; 81.7 KiB), so the cap
    covers the observed maximum; larger scans drop their buffer.  Peak RSS in
    the campaign is 0.9981-1.0017 x baseline, far inside 1.10.
 7. **Checkpoint/format boundary.**  The only checkpoint and loaded-format

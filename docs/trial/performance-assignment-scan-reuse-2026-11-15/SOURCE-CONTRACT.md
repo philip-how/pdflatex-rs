@@ -63,8 +63,9 @@ sharing rule or token is changed.
 
 The spare is taken with `mem::take` **before** the body installs its work
 buffer, so a nested scanner (including a nested assignment scan reached
-through expansion) always sees an empty spare and cannot alias the outer
-work buffer.  While the outer body runs, the outer buffer is in
+through expansion) cannot alias the outer work buffer. Immediately after a
+take the spare is empty; a returned nested buffer may serve a later sibling
+scan while the distinct outer allocation remains live.  While the outer body runs, the outer buffer is in
 `scan_toks_head`; a nested scan moves it to that nested frame's
 `saved_scan_toks_head` and scans into its own buffer.  At a nested exit the
 nested buffer is restored/returned first; if that nested call is an owned
@@ -80,7 +81,7 @@ buffer in the spare.  No two live scans share one allocation.
 * Never read for token content.  Cleared on recycle; the next owned scan
   clears it again before use.
 * Retention bound 32,768 tokens = 131,072 B, covering the measured maximum
-  20,915-token definition body (83.7 KiB); larger buffers are dropped rather
+  20,915-token definition body (83.7 decimal kB; 81.7 KiB); larger buffers are dropped rather
   than pinned.  One spare per VM.
 * Checkpoint: capture/continuation sees the unchanged `scan_toks_head`
   non-empty refusal window.  The spare may hold inert capacity across a
@@ -98,7 +99,7 @@ buffer in the spare.  No two live scans share one allocation.
 `assign_toks` keeps `is_output` detection and the brace-wrapping path
 unchanged: when the target is the output routine and the scanned list is
 non-empty, it allocates the same `Vec` with the same leading/trailing braces
-and uses `TokenList::new`.  Only the non-output (and empty-output) owning
+and uses `TokenList::new`.  Only the non-output owning
 result switches to `from_slice` + spare recycle.
 
 ## Non-goals

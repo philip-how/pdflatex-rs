@@ -48,7 +48,7 @@ not allocator-copy bytes.
 | Counter binary (base) | `…/bin/lrs-vm-counter-base`, SHA-256 `fdc0c4a4219dfccebf31dacf33d4f4c5821d1a77d3022df003b586b18360342c` |
 | Counter binary (candidate) | `…/bin/lrs-vm-counter-candidate`, SHA-256 `b58b152fca608a13607955b1bb76f448e4b837161f731846076272638f58487c` |
 | Debug test helper | `…/helpers/lrs-vm-debug-helper`, SHA-256 `0d2cfa10c9227364ded544d0293290f64ebc490c9a763855e72bdd248130beb4` |
-| Lib-test helper | `…/helpers/lrs_vm-libtest-helper`, SHA-256 `6e46e49a0604a5bd47fe8d9a4010eb4e141ff10cb126d66bf14c08a7ab74e376` |
+| Historical zero-test helper (not a unit-test executable) | `…/helpers/lrs_vm-libtest-helper`, SHA-256 `6e46e49a0604a5bd47fe8d9a4010eb4e141ff10cb126d66bf14c08a7ab74e376` |
 | Format (unchanged, no rebuild) | `…/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`, 11,326,570 B, SHA-256 `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`, schema 33 |
 | pdfTeX oracle | `~/.TinyTeX/bin/x86_64-linux/pdftex`, SHA-256 `1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b`, 3.141592653-2.6-1.40.29 |
 | pdfTeX format | `~/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt`, SHA-256 `4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946` |
@@ -56,8 +56,9 @@ not allocator-copy bytes.
 | Build | `CARGO_INCREMENTAL=0`, jobs 1, `TMPDIR=/var/tmp`, `SOURCE_DATE_EPOCH=946684800`, reused `/var/tmp/hyperref-canonical-role-2026-11-15/target` release; CPU 3 |
 
 The candidate release was frozen before the instrumented builds overwrote the
-reused target, and the debug/lib-test helpers were frozen separately after the
-final test build.  Restoring the ordinary source and rebuilding the release
+reused target, and two helpers were frozen separately after the final test build.
+The file named `lrs_vm-libtest-helper` contains zero tests; its hash is
+accurate, but it cannot reproduce the supplied unit-test execution.  Restoring the ordinary source and rebuilding the release
 reproduced SHA-256 `013df9…` byte-identically.
 
 The benchmark raw records name source SHA `2b644087`, the commit at which the
@@ -84,8 +85,8 @@ owning sites switch to a private `scan_toks_owned`:
 `TokenList::new` path, including the empty-output case; only the non-output
 branch uses `scan_toks_owned`.  The spare is never in `State`/`FormatState`,
 never read as tokens, never checkpointed and never serialized.  Nested scans
-see an empty spare because the outer scan took it before installing its own
-buffer; a nested owned scan may deposit its buffer into the spare, and the
+cannot access a live outer buffer; a returned nested buffer may serve a
+later sibling scan; a nested owned scan may deposit its buffer into the spare, and the
 outer caller's later recycle replaces it.  No unsafe, public API, dependency,
 schema or format change.
 
@@ -121,8 +122,9 @@ The growth reduction is an actual measured capacity-change count, not the
 research model estimate (683-690k / 140-141k).  Capacity bytes are capacity
 added, not allocator requests or bytes copied inside the allocator; `Vec`
 extend may reserve exactly, so these bytes are not converted to allocator-copy
-percentages.  The digest/count equality proves the emitted scan token
-sequences are unchanged.
+percentages.  The noncryptographic FNV digest/count equality supports unchanged scan
+sequences; the source audit and differential oracle checks provide separate
+evidence. Digest equality alone is not collision-proof.
 
 ## Timed method and results
 
@@ -237,7 +239,8 @@ Canonical target `/var/tmp/hyperref-canonical-role-2026-11-15/target` was reused
 after a no-writer check; no duplicate target was created.  Frozen baseline,
 format, prior binaries and evidence were preserved.  Free space was about
 1.4 GiB at launch and fell to 883 MiB after the final required debug test
-build; **no old artifact was removed**.  Only the debug test intermediates
+build. This crossed the predeclared 1.1 GiB stop line, an operational
+deviation; **no old artifact was removed**.  Only the debug test intermediates
 newly created by this task (1.01 GB under `target/debug/deps` plus the new
 debug `lrs-vm` binary) were then deleted, after freezing the debug and
 lib-test helpers in the cache; free space returned to about 1.8 GiB.  Net new
@@ -254,3 +257,19 @@ Committed here: this report, [PREDECLARATION.md](PREDECLARATION.md),
 patches), `evidence/counters/`, full primary/replica raw benchmark records,
 verification JSON/log and representative PDFs, and a self-excluding
 `MANIFEST.sha256` verified from a fresh `git archive`.
+
+## Independent review and evidence corrections
+
+Sol HIGH approved exact `6c293add` with no material source findings. Fresh
+oracle scanner, identity, capacity-boundary and loaded-format controls passed;
+raw arithmetic and supplied 585/0/66 accounting were verified. No independent
+unit or checkpoint-unit execution is claimed: the retained executable named
+`lrs_vm-libtest-helper` lists zero tests. The full-suite log remains supplied
+evidence. No rebuild or broad rerun was performed for these documentation fixes.
+
+All output-routine assignments, including empty output, keep the old scan path.
+Distinct live allocations are the nesting invariant; a returned nested buffer
+can service a sibling scan. The source comment's 83.7 KiB label is a unit typo:
+20,915 four-byte tokens occupy 83.7 decimal kB (81.7 KiB). The actual spare cap
+is 131,072 bytes (128 KiB), unchanged. Production source is kept byte-identical
+to the reviewed candidate; its comment typo does not affect the bound.
