@@ -158,6 +158,7 @@ pub(crate) enum JournalEvent {
 }
 
 #[derive(Default)]
+#[derive(Clone)]
 pub(crate) struct Journal {
     events: Vec<JournalEvent>,
     overflowed: bool,
@@ -233,6 +234,7 @@ pub(crate) enum EntryOrigin {
     Output,
 }
 
+#[derive(Clone)]
 pub(crate) struct FileEntry {
     pub(crate) target: Target,
     pub(crate) base: BaseState,
@@ -293,6 +295,9 @@ impl Committed {
 pub(crate) enum CommitError {
     /// Fatal interpreter/backend attempt; discarded by policy.
     FatalAttempt,
+    /// The attempt never reached a successful completion boundary (it is
+    /// still prepared, running or paused).  Nothing was published.
+    NotFinished,
     /// Nothing was published.  A preflight condition was known before the
     /// first durable side effect.
     Preflight {
@@ -314,6 +319,7 @@ pub(crate) enum CommitError {
 }
 
 /// One attempt-local file view.
+#[derive(Clone)]
 pub(crate) struct FileLayer {
     pub(crate) cwd: PathBuf,
     pub(crate) output_root: PathBuf,
@@ -359,6 +365,31 @@ impl FileLayer {
 
     pub(crate) fn journal(&self) -> &Journal {
         &self.journal
+    }
+
+    /// Test-only view of the attempt-local output union without publishing.
+    /// It flushes this layer only; callers use a snapshot-derived branch so a
+    /// paused original is never disturbed.
+    #[cfg(test)]
+    pub(crate) fn artifact_bytes(&mut self) -> Vec<(String, Vec<u8>)> {
+        self.flush_outputs();
+        self.flush_log_buffer();
+        let mut out: Vec<(String, Vec<u8>)> = self
+            .overlay
+            .iter()
+            .filter(|(_, entry)| entry.origin == EntryOrigin::Output && entry.dirty)
+            .map(|(_, entry)| {
+                let name = entry
+                    .target
+                    .entry_path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| entry.target.entry_path.display().to_string());
+                (name, entry.bytes.clone())
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+        out
     }
 
     fn absolute(&self, path: &Path) -> PathBuf {

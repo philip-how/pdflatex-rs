@@ -15,6 +15,7 @@ use crate::ids::FontId;
 /// `pdf_font_attr`/`pdf_font_nobuiltin_tounicode`, keyed by internal font
 /// number.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct FontAttrStore {
     /// `pdf_font_attr[k]`: exact PDF dictionary bytes from `scan_pdf_ext_toks`.
     /// `None` and `Some(empty)` are both the source's empty string and are

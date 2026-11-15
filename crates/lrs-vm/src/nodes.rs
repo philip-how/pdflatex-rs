@@ -1377,6 +1377,7 @@ pub struct NodeSlot {
 
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
 /// node; links use `Option<NodeId>` instead.
+#[derive(Clone)]
 pub struct NodeArena {
     slots: Vec<Option<NodeSlot>>,
     free: Vec<NodeId>,

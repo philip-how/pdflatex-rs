@@ -154,6 +154,7 @@ fn regerror_message(code: libc::c_int) -> Vec<u8> {
 
 /// C globals `sub_match_count`, `pmatch`, `match_string`,
 /// `last_match_succeeded` (`utils.c:810-813`).
+#[derive(Clone)]
 pub(crate) struct MatchState {
     sub_match_count: usize,
     pmatch: Vec<RegMatch>,

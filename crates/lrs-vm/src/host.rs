@@ -84,6 +84,7 @@ pub fn invocation_name() -> &'static str {
     "pdftex"
 }
 
+#[derive(Clone)]
 pub struct ReadStream {
     pub lines: Vec<Vec<u8>>,
     pub next: usize,
@@ -92,6 +93,7 @@ pub struct ReadStream {
 /// Runtime state that exists only for a session attempt.  It owns the
 /// attempt's file view, captured terminal bytes and stdin policy; the native
 /// fields on [`Host`] stay untouched (and unused) in session mode.
+#[derive(Clone)]
 pub(crate) struct AttemptHost {
     pub(crate) layer: FileLayer,
     pub(crate) terminal: Vec<u8>,
@@ -260,6 +262,62 @@ impl Host {
             log_openout: env.log_openout,
             fixed_clock,
         }
+    }
+
+    /// Crate-private deep-snapshot support for a session attempt host.
+    ///
+    /// Every attempt effect lives in `attempt` (the `FileLayer` plus captured
+    /// terminal policy); the native file fields must be empty.  It deliberately
+    /// refuses rather than silently dropping an open native handle, forwarding
+    /// process-global terminal bytes, or accepting a live-clock/checkpoint
+    /// policy that the snapshot core does not carry.
+    pub(crate) fn clone_session_host(&self) -> Result<Host, String> {
+        let Some(attempt) = self.attempt.as_ref() else {
+            return Err("host is not a session attempt host".into());
+        };
+        if self.log_file.is_some()
+            || !self.open_out.is_empty()
+            || !self.open_out_paths.is_empty()
+            || !self.open_out_created_new.is_empty()
+            || !self.created_out_files.is_empty()
+            || !self.open_in.is_empty()
+        {
+            return Err("host owns a native file handle/stream".into());
+        }
+        if attempt.terminal_policy == TerminalPolicy::Forward {
+            return Err("forwarded terminal bytes are process-global and not snapshotable".into());
+        }
+        if !matches!(attempt.stdin, StdinPolicy::Closed) {
+            return Err("snapshot core supports the closed-stdin session profile only".into());
+        }
+        if !self.fixed_clock {
+            return Err("snapshot core supports the fixed-clock profile only".into());
+        }
+        Ok(Host {
+            term: BufWriter::new(std::io::stdout()),
+            log_file: None,
+            open_out: HashMap::new(),
+            open_out_paths: HashMap::new(),
+            open_out_created_new: HashMap::new(),
+            created_out_files: Vec::new(),
+            open_in: HashMap::new(),
+            year: self.year,
+            month: self.month,
+            day: self.day,
+            time: self.time,
+            max_print_line: self.max_print_line,
+            start_secs: self.start_secs,
+            start_micros: self.start_micros,
+            source_date_epoch: self.source_date_epoch,
+            translate_display: self.translate_display.clone(),
+            xord: self.xord,
+            xprn: self.xprn,
+            attempt: Some(Box::new(attempt.as_ref().clone())),
+            force_source_date_raw: self.force_source_date_raw.clone(),
+            file_date_utc: self.file_date_utc,
+            log_openout: self.log_openout,
+            fixed_clock: self.fixed_clock,
+        })
     }
 
     pub(crate) fn in_session(&self) -> bool {

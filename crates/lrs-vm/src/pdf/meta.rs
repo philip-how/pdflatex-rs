@@ -37,6 +37,7 @@ pub struct OutlineEntry {
 /// not part of `State`: source formats do not dump these pointers/lists, and a
 /// loaded format starts a fresh document.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct PdfMetadata {
     pub info_toks: Option<TokenList>,
     pub catalog_toks: Option<TokenList>,

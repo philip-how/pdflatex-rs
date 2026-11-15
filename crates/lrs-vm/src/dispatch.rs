@@ -33,6 +33,55 @@ impl Vm {
         self.main_control_loop();
     }
 
+    /// Run the main control loop until `reached` accepts the state at a
+    /// top-of-loop boundary after fetch/reswitch and before dispatch.  Returns
+    /// true when paused with the fetched token still pending; false when the
+    /// job ended.  The ordinary driver never calls this path.
+    pub(crate) fn main_control_until(&mut self, mut reached: impl FnMut(&Vm) -> bool) -> bool {
+        // Insert `\everyjob` exactly once, matching `main_control`; the
+        // captured input stack retains any unconsumed everyjob tokens, so a
+        // snapshot continuation must never insert them again.
+        let every_job = self.eqtb.toks_par(EVERY_JOB_LOC);
+        if !every_job.is_empty() {
+            self.begin_token_list(every_job, EVERY_JOB_TEXT);
+        }
+        loop {
+            if self.reswitch {
+                self.reswitch = false;
+            } else {
+                self.get_x_token();
+                if self.done {
+                    return false;
+                }
+            }
+            if reached(self) {
+                return true;
+            }
+            if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+                self.show_cur_cmd_chr();
+            }
+            if self.dispatch() {
+                return false;
+            }
+            if self.done {
+                return false;
+            }
+        }
+    }
+
+    /// Continue from the exact pause boundary: dispatch the token already
+    /// fetched by `main_control_until` once, then fall back to the ordinary
+    /// loop.  No fetch or `\everyjob` replay happens for the pending token.
+    pub(crate) fn main_control_continue(&mut self) {
+        if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+            self.show_cur_cmd_chr();
+        }
+        if self.dispatch() || self.done {
+            return;
+        }
+        self.main_control_loop();
+    }
+
     fn main_control_loop(&mut self) {
         loop {
             // Test-only hook: selects a generic validated boundary for the

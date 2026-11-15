@@ -20,6 +20,7 @@ const HANDLER_SLOTS: usize = 128;
 /// Command-code to handler mapping.  This lives in `Vm`, not `State`: a
 /// format snapshot reloads `State` and calls `init_primitives` to rebuild the
 /// table.
+#[derive(Clone)]
 pub struct Handlers {
     assign: [Option<AssignHandler>; HANDLER_SLOTS],
     expand: [Option<ExpandHandler>; HANDLER_SLOTS],

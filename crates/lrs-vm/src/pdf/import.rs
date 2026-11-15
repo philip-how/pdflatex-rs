@@ -104,6 +104,7 @@ pub struct PageInfo {
     pub user_unit: f64,
 }
 
+#[derive(Clone)]
 pub struct SourceDocument {
     pub doc: Document,
     /// `InObj` destination identity map shared while this record is active;
@@ -528,6 +529,7 @@ pub(crate) fn source_file_stat(path: &Path) -> Option<SourceFileStat> {
 /// One open `PdfDocument` record (`pdftoepdf.cc:145-163`).  `occurrences`
 /// and the released/stat fields are runtime-only; the parsed document and
 /// `InObj` map are shared by every inclusion of the same resolved filename.
+#[derive(Clone)]
 pub struct SourceEntry {
     pub source: SourceDocument,
     /// Source `occurences`: each `find_add_document` increments and each
@@ -568,12 +570,26 @@ impl SourceEntry {
 /// `releasedDocument` pointer.  Entries are keyed by the exact resolved
 /// filename bytes used by `img_name`.
 #[derive(Default)]
+#[derive(Clone)]
 pub struct SourceCache {
     entries: HashMap<Vec<u8>, SourceEntry>,
     released: Option<Vec<u8>>,
 }
 
 impl SourceCache {
+    /// Test-only count of cached/open imported documents.
+    #[cfg(test)]
+    pub(crate) fn open_count(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Test-only destructive mutation used to prove branch isolation.
+    #[cfg(test)]
+    pub(crate) fn clear_for_test(&mut self) {
+        self.entries.clear();
+        self.released = None;
+    }
+
     /// True only before any included PDF was opened.  The initial checkpoint
     /// profile excludes imports entirely; their lopdf documents and object
     /// identity maps are not serializable.
