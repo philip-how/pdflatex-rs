@@ -9844,6 +9844,14 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
     assert!(capsule.outputs[0].input.is_none() && capsule.outputs[1].input.is_none());
     assert_eq!(capsule.pdf.outlines.len(), 0, "first pass unexpectedly has outlines");
     assert!(capsule.pdf.objects.dest_names.is_empty(), "first pass has named destinations");
+    let pass1_capsule = format!(
+        "slots={} outlines={} openaction={:?} last_link={} dests={}",
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.outlines.len(),
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.objects.dest_names.len()
+    );
     fs::write(evidence.join("pass1.cap"), &capsule_bytes).unwrap();
 
     // Fresh full-load VM/Host restart in the same directory.
@@ -9951,6 +9959,14 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
     assert_eq!(capsule.pdf.objects.dest_names.len(), 2);
     assert_eq!(capsule.pdf.outlines.len(), 2);
     assert!(capsule.pdf.first_outline.is_some() && capsule.pdf.last_outline.is_some());
+    let pass2_capsule = format!(
+        "slots={} outlines={} openaction={:?} last_link={} dests={}",
+        capsule.pdf.objects.slots.len(),
+        capsule.pdf.outlines.len(),
+        capsule.pdf.openaction,
+        capsule.pdf.last_link,
+        capsule.pdf.objects.dest_names.len()
+    );
     fs::write(evidence.join("pass2.cap"), &capsule_bytes).unwrap();
 
     let resumed = loaded_pdf_helper(
@@ -10103,9 +10119,11 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
          pass1_log_sha={} pass1_pdf_sha={} pass1_aux_sha={} pass1_out_sha={}\n\
          pass1_captured_log_sha={} pass1_captured_aux_sha={} pass1_captured_out_sha={}\n\
          pass1_semantics={pass1_semantics}\n\
+         pass1_capsule={pass1_capsule}\n\
          pass2_log_sha={} pass2_pdf_sha={} pass2_aux_sha={} pass2_out_sha={}\n\
          pass2_captured_log_sha={} pass2_captured_aux_sha={} pass2_captured_out_sha={}\n\
-         pass2_semantics={pass2_semantics}\n",
+         pass2_semantics={pass2_semantics}\n\
+         pass2_capsule={pass2_capsule}\n",
         format.display(),
         read(&format).len(),
         hex(&sha256(&read(&format))),
