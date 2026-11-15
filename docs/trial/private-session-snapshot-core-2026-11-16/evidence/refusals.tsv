@@ -1,0 +1,10 @@
+commit-before-run	refused
+run-after-finish	refused
+snapshot-not-paused	refused
+snapshot-not-paused	refused
+active-checkpoint-guard	refused
+native-handle	refused
+different-session	refused
+live-clock	refused
+forward-terminal	refused
+commit-fatal	refused
