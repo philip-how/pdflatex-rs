@@ -248,8 +248,24 @@ allstrictPDF/11aux/status/snapshottrace gates exact. Failure meansrevert, no
 threshold adjustment or alternative rescue. No newrepresentation/schema/unsafe/
 dependency. Spare runtime buffer must not change checkpoint/format semantics or
 retain unbounded large allocation. Current581/0/66/source343260f4/schema33 same.
-Noactiveengineer yet; nextstartbounded DeepSeekimplementation with reuse-only
-canonicaltarget, disk1.6GiB, preserve allfrozenartifacts, no broadcampaign ifmiss.
+Active DeepSeek implementation:
+node:delegated-task:command%3Amcp%3Aca84d22b-4777-40f9-ad6c-ca3497d61d01%3Adelegate-task%3Ad7a1b25e-0396-4666-87c7-1cdf80d42abf
+Prepared featurebase84dd3a7f, opencode-go/deepseek-v4.1-flash variantmax;
+budget70–105min/cap120, nochildren/Fable/reviews/PR/main-trial-siblingpush.
+ONEassignment scanner-buffer reuse change, no TokenList representation change.
+Own sourceproof then actualsitecountergate, focusedcorrectness, primaryn7all8
+rows then targetreplicaONLYifqualifies; exactthresholds above. No broadfullsuite
+untilkept; negative stoprevertsproduction/tests, no redundant unchangedsuite.
+Nested/reentrant/error/outputwrapping/diagnostic/checkpointsemanticpreservation,
+boundedruntime spare mandatory. ExactPDF/11aux/status/fonts/CMaps/all55long and
+10+27real strictgates; fullnative onceifkept, additionsaccounted. Frozenbaseline
+31ba09/retainedformat same; canonicaltargetdiagnostic66bec21d NOTordinary.
+Storage1.6GiB, reuseinactivecanonicaltargetONLY, net<=350MiB/stop<1.1GiB,
+preserveallfrozenartifacts/no oldcleanup. Fullcounterpatch/modules/repro retained.
+Ownsource/test+docsseparate, docs/trial/performance-assignment-scan-reuse-2026-11-15/,
+manifestfresharchive/remotesame/cleantree/manager+PLANuntouched.
+Completionwakes; ENDturn/no polls. Nextconsumeactual verdict, review keptsource
+in ONE SolHIGHonlyifqualified; no automatic review forrevertedexperiment.
 Guardverifiedenabled/bound2026-11-15T08:55ZSunday, hardstopMonday00:55Z.
 
 ## Retained artifacts and storage
