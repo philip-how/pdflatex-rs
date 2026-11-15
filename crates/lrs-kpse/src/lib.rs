@@ -32,12 +32,27 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// Where a successful lookup was found.  The distinction is evidence for the
+/// session journal; ordinary callers use [`Kpse::find`] and do not care.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SearchOrigin {
+    /// An explicitly named path (absolute, `./` or `../`).
+    Direct,
+    /// A loaded `ls-R` database.
+    Database,
+    /// A directory walk.
+    Disk,
+}
+
 /// A kpathsea-compatible resolver instance.
 pub struct Kpse {
     pub(crate) cfg: config::Config,
     pub(crate) dbs: Vec<db::Db>,
     pub(crate) try_std_extension_first: bool,
     pub(crate) casefold: bool,
+    /// Bound directory for relative search elements and explicit relative
+    /// names.  `None` keeps the historical process-cwd behaviour.
+    pub(crate) cwd: Option<PathBuf>,
     pub(crate) elements_cache: Mutex<HashMap<Format, Arc<Vec<String>>>>,
     pub(crate) disk_scan_cache: Mutex<HashMap<String, Arc<Vec<PathBuf>>>>,
     pub(crate) listings: Mutex<HashMap<PathBuf, Arc<Vec<DiskEntry>>>>,
@@ -60,9 +75,36 @@ impl Kpse {
         selfdir: impl AsRef<Path>,
         env: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Kpse, Error> {
+        Self::build(progname, selfdir.as_ref(), env, None)
+    }
+
+    /// Build a resolver whose relative search elements and explicit relative
+    /// names are interpreted under `cwd` instead of the process working
+    /// directory.  The configuration and `ls-R` database are captured once;
+    /// [`Kpse::clear_caches`] drops only the volatile scan/listing state.
+    pub fn with_env_at(
+        progname: &str,
+        selfdir: impl AsRef<Path>,
+        env: impl IntoIterator<Item = (String, String)>,
+        cwd: impl AsRef<Path>,
+    ) -> Result<Kpse, Error> {
+        Self::build(
+            progname,
+            selfdir.as_ref(),
+            env,
+            Some(cwd.as_ref().to_path_buf()),
+        )
+    }
+
+    fn build(
+        progname: &str,
+        selfdir: &Path,
+        env: impl IntoIterator<Item = (String, String)>,
+        cwd: Option<PathBuf>,
+    ) -> Result<Kpse, Error> {
         let env: HashMap<String, String> = env.into_iter().collect();
         let engine = progname.rsplit('/').next().unwrap_or(progname).to_string();
-        let cfg = config::Config::load(progname, &engine, selfdir.as_ref(), env);
+        let cfg = config::Config::load_in(progname, &engine, selfdir, env, cwd.as_deref());
 
         let try_std_extension_first = cfg
             .var_value("try_std_extension_first")
@@ -84,7 +126,7 @@ impl Kpse {
                 if dir.is_empty() || !seen.insert(dir.to_string()) {
                     continue;
                 }
-                if let Some(db) = db::Db::load(Path::new(dir)) {
+                if let Some(db) = db::Db::load(&self_absolute(cwd.as_deref(), Path::new(dir))) {
                     dbs.push(db);
                 }
             }
@@ -95,45 +137,101 @@ impl Kpse {
             dbs,
             try_std_extension_first,
             casefold,
+            cwd,
             elements_cache: Mutex::new(HashMap::new()),
             disk_scan_cache: Mutex::new(HashMap::new()),
             listings: Mutex::new(HashMap::new()),
         })
     }
 
+    /// Drop the volatile search caches.  The configuration and `ls-R`
+    /// databases stay; a new attempt must not answer from a directory scan or
+    /// negative listing observed by an earlier attempt.
+    pub fn clear_caches(&self) {
+        self.elements_cache.lock().unwrap().clear();
+        self.disk_scan_cache.lock().unwrap().clear();
+        self.listings.lock().unwrap().clear();
+    }
+
     /// Find `name` as `format`, applying the format's suffix rules.  An
     /// absolute or explicitly relative name bypasses the search path but,
     /// like kpathsea, still gets the format's suffixes tried.
     pub fn find(&self, name: impl AsRef<[u8]>, format: Format) -> Option<PathBuf> {
+        self.find_with_origin(name, format).map(|(path, _)| path)
+    }
+
+    /// Same lookup as [`Kpse::find`], also reporting which search layer
+    /// produced the answer.  The session journal records this distinction.
+    pub fn find_with_origin(
+        &self,
+        name: impl AsRef<[u8]>,
+        format: Format,
+    ) -> Option<(PathBuf, SearchOrigin)> {
+        self.find_core(name, format, None, None)
+    }
+
+    /// Session-aware lookup: `overlay` may claim a candidate path that does
+    /// not exist on disk (an attempt-created file).  Database/`ls-R` search is
+    /// not synthesized from the overlay; disk search and explicit relative
+    /// paths are.  The returned path keeps the caller-facing spelling so
+    /// diagnostics match a clean process using the same bound cwd.
+    pub fn find_with_overlay(
+        &self,
+        name: impl AsRef<[u8]>,
+        format: Format,
+        overlay: &dyn Fn(&Path) -> bool,
+        overlay_paths: &dyn Fn() -> Vec<PathBuf>,
+    ) -> Option<(PathBuf, SearchOrigin)> {
+        self.find_core(name, format, Some(overlay), Some(overlay_paths))
+    }
+
+    fn find_core(
+        &self,
+        name: impl AsRef<[u8]>,
+        format: Format,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+    ) -> Option<(PathBuf, SearchOrigin)> {
         let name = String::from_utf8_lossy(name.as_ref());
         if name.is_empty() {
             return None;
         }
         if format == Format::Pk {
-            return self.find_glyph(&name);
+            return self.find_glyph(name.as_ref(), overlay, overlay_paths);
         }
         let variants = format.variants(&name, self.try_std_extension_first);
         if is_explicit(&name) {
             for variant in &variants {
-                let path = Path::new(variant);
-                if path.is_file() {
-                    return Some(path.to_path_buf());
+                let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
+                let claimed = overlay.is_some_and(|overlay| overlay(&path));
+                if path.is_file() || claimed {
+                    return Some((Path::new(variant).to_path_buf(), SearchOrigin::Direct));
                 }
             }
             if self.casefold {
                 for variant in &variants {
-                    if let Some(found) = self.casefold_path(Path::new(variant)) {
-                        return Some(found);
+                    let path = self_absolute(self.cwd.as_deref(), Path::new(variant));
+                    if let Some(found) = self
+                        .casefold_path(&path)
+                        .or_else(|| search::overlay_casefold(overlay, overlay_paths, &path))
+                    {
+                        let display = if Path::new(variant).is_absolute() {
+                            found
+                        } else {
+                            Path::new(variant).with_file_name(found.file_name().unwrap_or_default())
+                        };
+                        return Some((display, SearchOrigin::Direct));
                     }
                 }
             }
             return None;
         }
-        if let Some(found) = self.search(&name, format, &variants, false) {
+        if let Some(found) = self.search(&name, format, &variants, false, overlay, overlay_paths) {
             return Some(found);
         }
         if self.casefold {
-            if let Some(found) = self.search(&name, format, &variants, true) {
+            if let Some(found) = self.search(&name, format, &variants, true, overlay, overlay_paths)
+            {
                 return Some(found);
             }
         }
@@ -156,6 +254,15 @@ fn is_explicit(name: &str) -> bool {
     name.starts_with('/') || name.starts_with("./") || name.starts_with("../")
 }
 
+/// Resolve a relative path against an optional bound directory.  `None`
+/// preserves the historical process-cwd interpretation.
+pub(crate) fn self_absolute(cwd: Option<&Path>, path: &Path) -> PathBuf {
+    match cwd {
+        Some(cwd) if path.is_relative() => cwd.join(path),
+        _ => path.to_path_buf(),
+    }
+}
+
 /// The default TinyTeX binary directory for this machine, falling back to
 /// the running executable's directory.
 pub fn default_selfdir() -> Option<PathBuf> {
@@ -168,4 +275,17 @@ pub fn default_selfdir() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
+}
+
+/// Keep a relative search element's spelling in the returned path while the
+/// filesystem was probed under the bound cwd.
+fn display_candidate(display_base: &str, resolved_base: &Path, found: &Path) -> PathBuf {
+    let relative = found.strip_prefix(resolved_base).unwrap_or(found);
+    if Path::new(display_base).is_absolute() {
+        found.to_path_buf()
+    } else if display_base == "." {
+        Path::new(".").join(relative)
+    } else {
+        Path::new(display_base).join(relative)
+    }
 }

@@ -9,7 +9,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::{Format, Kpse};
+use crate::{display_candidate, Format, Kpse};
 
 #[derive(Clone, Debug)]
 pub(crate) struct DiskEntry {
@@ -80,27 +80,37 @@ impl Kpse {
         format: Format,
         variants: &[String],
         casefold: bool,
-    ) -> Option<PathBuf> {
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+    ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let elements = self.elements(format);
         for raw in elements.iter() {
             let Some(element) = parse_element(raw) else {
                 continue;
             };
-            if let Some((db_index, base_rel)) = self.database_for(&element.base) {
+            let base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
+            if let Some((db_index, base_rel)) = self.database_for(&base.to_string_lossy()) {
                 if let Some(found) =
                     self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
                 {
-                    return Some(found);
+                    let display = display_candidate(&element.base, &base, &found);
+                    return Some((display, crate::SearchOrigin::Database));
                 }
                 continue;
             }
             if element.db_only {
                 continue;
             }
-            if let Some(found) =
-                self.search_disk(&element.base, &element.tokens, variants, casefold)
-            {
-                return Some(found);
+            if let Some(found) = self.search_disk(
+                &element.base,
+                &base,
+                &element.tokens,
+                variants,
+                casefold,
+                overlay,
+                overlay_paths,
+            ) {
+                return Some((found, crate::SearchOrigin::Disk));
             }
         }
         None
@@ -109,10 +119,22 @@ impl Kpse {
     /// Bitmap glyph lookup: `name.dpipk` then `dpidpi/name.pk` in the PK
     /// search path.  kpsewhich applies this even when the requested name
     /// already contains the resolution.
-    pub(crate) fn find_glyph(&self, name: &str) -> Option<PathBuf> {
+    pub(crate) fn find_glyph(
+        &self,
+        name: &str,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+    ) -> Option<(PathBuf, crate::SearchOrigin)> {
         let (font, dpi) = split_glyph(name);
         for candidate in [format!("{font}.{dpi}pk"), format!("dpi{dpi}/{font}.pk")] {
-            if let Some(found) = self.search(name, Format::Pk, &[candidate], false) {
+            if let Some(found) = self.search(
+                name,
+                Format::Pk,
+                &[candidate],
+                false,
+                overlay,
+                overlay_paths,
+            ) {
                 return Some(found);
             }
         }
@@ -179,40 +201,52 @@ impl Kpse {
 
     fn search_disk(
         &self,
-        base: &str,
+        display_base: &str,
+        resolved_base: &Path,
         tokens: &[Token],
         variants: &[String],
         casefold: bool,
+        overlay: Option<&dyn Fn(&Path) -> bool>,
+        overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<PathBuf> {
+        let present = |path: &Path| path.is_file() || overlay.is_some_and(|probe| probe(path));
         if tokens.is_empty() {
-            let dir = Path::new(base);
             for variant in variants {
-                let path = dir.join(variant);
-                if path.is_file() {
-                    return Some(path);
+                let path = resolved_base.join(variant);
+                if present(&path) {
+                    return Some(display_candidate(display_base, resolved_base, &path));
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {
-                        return Some(found);
+                        return Some(display_candidate(display_base, resolved_base, &found));
+                    }
+                    if let Some(found) = overlay_casefold(overlay, overlay_paths, &path) {
+                        return Some(display_candidate(display_base, resolved_base, &found));
                     }
                 }
             }
             return None;
         }
 
-        let dirs = self.disk_dirs(base);
+        let dirs = self.disk_dirs(resolved_base);
         for dir in dirs.iter() {
-            if !glob_match(relative_subdir(base, &dir.to_string_lossy()), tokens) {
+            if !glob_match(
+                relative_subdir(&resolved_base.to_string_lossy(), &dir.to_string_lossy()),
+                tokens,
+            ) {
                 continue;
             }
             for variant in variants {
                 let path = dir.join(variant);
-                if path.is_file() {
-                    return Some(path);
+                if present(&path) {
+                    return Some(display_candidate(display_base, resolved_base, &path));
                 }
                 if casefold {
                     if let Some(found) = self.casefold_path(&path) {
-                        return Some(found);
+                        return Some(display_candidate(display_base, resolved_base, &found));
+                    }
+                    if let Some(found) = overlay_casefold(overlay, overlay_paths, &path) {
+                        return Some(display_candidate(display_base, resolved_base, &found));
                     }
                 }
             }
@@ -220,15 +254,15 @@ impl Kpse {
         None
     }
 
-    fn disk_dirs(&self, base: &str) -> Arc<Vec<PathBuf>> {
-        if let Some(found) = self.disk_scan_cache.lock().unwrap().get(base) {
+    fn disk_dirs(&self, root: &Path) -> Arc<Vec<PathBuf>> {
+        let key = root.to_string_lossy().into_owned();
+        if let Some(found) = self.disk_scan_cache.lock().unwrap().get(&key) {
             return found.clone();
         }
         let mut out = Vec::new();
-        let root = PathBuf::from(base);
         if root.is_dir() {
             let mut queue = std::collections::VecDeque::new();
-            queue.push_back(root);
+            queue.push_back(root.to_path_buf());
             while let Some(dir) = queue.pop_front() {
                 out.push(dir.clone());
                 for entry in self.read_dir(&dir).iter() {
@@ -242,7 +276,7 @@ impl Kpse {
         self.disk_scan_cache
             .lock()
             .unwrap()
-            .insert(base.to_string(), out.clone());
+            .insert(key, out.clone());
         out
     }
 
@@ -462,4 +496,36 @@ mod tests {
         assert_eq!(relative_subdir("tex", "tex"), "");
         assert_eq!(relative_subdir("", "tex"), "tex");
     }
+}
+
+pub(crate) fn overlay_casefold(
+    overlay: Option<&dyn Fn(&Path) -> bool>,
+    overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
+    candidate: &Path,
+) -> Option<PathBuf> {
+    let paths = overlay_paths?();
+    if paths.is_empty() {
+        return None;
+    }
+    let parent = candidate.parent()?;
+    let parent_identity = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
+    let wanted = candidate.file_name()?.to_string_lossy().to_lowercase();
+    for path in paths {
+        let Some(overlay_parent) = path.parent() else {
+            continue;
+        };
+        if overlay_parent != parent
+            && std::fs::canonicalize(overlay_parent).ok().as_deref() != Some(&parent_identity)
+        {
+            continue;
+        }
+        if path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
+            && (path.is_file() || overlay.is_some_and(|probe| probe(&path)))
+        {
+            return Some(candidate.with_file_name(path.file_name()?));
+        }
+    }
+    None
 }

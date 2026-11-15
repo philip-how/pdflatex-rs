@@ -1,0 +1,20 @@
+{
+  "source_head": "7d7b60f88b978cd1ae6bcbb697de578bd2c0306c",
+  "files": [
+    {
+      "path": "/var/tmp/lrs-session-r1-r5-2026-11-15/helpers/lrs_vm-libtest-session-r1-r5",
+      "bytes": 94344016,
+      "sha256": "58be5a95a29ad46ba34ab85a56436e30dc3cb2102d1b6c196b37c1d053d16662"
+    },
+    {
+      "path": "/var/tmp/lrs-session-r1-r5-2026-11-15/helpers/lrs-vm-release",
+      "bytes": 4278192,
+      "sha256": "ba99a5d5c7581066ca336389a387e3edd6430087b647f8abcaa4af4f42866d8a"
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+      "bytes": 11326570,
+      "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+    }
+  ]
+}

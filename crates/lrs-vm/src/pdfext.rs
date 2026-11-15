@@ -3,6 +3,7 @@
 //! String conversions are implemented in `pdfutil`; this module registers
 //! them, the random-number and timer commands, and `\pdfprimitive`.
 
+use crate::RawFileObservation;
 use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
@@ -10,7 +11,6 @@ use crate::ids::*;
 use crate::nodes::{MarginSide, Node};
 use crate::registry::Registry;
 use crate::token::*;
-use crate::RawFileObservation;
 
 // `last_item` codes (`pdftex.web` §51).
 pub const PDFTEX_VERSION_CODE: i32 = 6;
@@ -200,9 +200,7 @@ impl Vm {
             MarginSide::Left => {
                 let mut p = list;
                 while let Some(id) = p {
-                    if self.nodes.cp_skipable(Some(id))
-                        || self.is_skip_glue(id, LEFT_SKIP_CODE)
-                    {
+                    if self.nodes.cp_skipable(Some(id)) || self.is_skip_glue(id, LEFT_SKIP_CODE) {
                         p = self.nodes.link(id);
                     } else {
                         break;
@@ -214,9 +212,7 @@ impl Vm {
                 let q = list;
                 let mut p = self.nodes.prev_rightmost(q, None);
                 while let Some(id) = p {
-                    if self.nodes.cp_skipable(Some(id))
-                        || self.is_skip_glue(id, RIGHT_SKIP_CODE)
-                    {
+                    if self.nodes.cp_skipable(Some(id)) || self.is_skip_glue(id, RIGHT_SKIP_CODE) {
                         p = self.nodes.prev_rightmost(q, Some(id));
                     } else {
                         break;
@@ -395,9 +391,13 @@ impl Vm {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
-                let path = pdfutil::find_input(&name);
+                let path = pdfutil::find_input_io(&mut self.host, &name);
+                let fallback_epoch = self.pdf.start_epoch;
                 let result = match &path {
-                    Some(path) => pdfutil::file_mod_date(&self.pdf, &self.host, path).into_bytes(),
+                    Some(path) => {
+                        pdfutil::file_mod_date_observed(&mut self.host, path, fallback_epoch)
+                            .into_bytes()
+                    }
                     None => Vec::new(),
                 };
                 if self.tracks_loaded_any() {
@@ -423,7 +423,7 @@ impl Vm {
                 let list = TokenList::new(self.scan_toks(false, true));
                 let s = self.tokens_to_string(&list);
                 let name = String::from_utf8_lossy(&s).into_owned();
-                let (path, size) = pdfutil::file_size_observed(&name);
+                let (path, size) = pdfutil::file_size_observed_io(&mut self.host, &name);
                 let result = size.map(|n| n.to_string().into_bytes()).unwrap_or_default();
                 if self.tracks_loaded_any() {
                     let (target, role) = crate::classify_raw_file_observation(
@@ -450,7 +450,7 @@ impl Vm {
                 let s = self.tokens_to_string(&list);
                 if file {
                     let name = String::from_utf8_lossy(&s).into_owned();
-                    let (path, digest) = pdfutil::md5_file_observed(&name);
+                    let (path, digest) = pdfutil::md5_file_io(&mut self.host, &name);
                     let result = digest.unwrap_or_default();
                     if self.tracks_loaded_any() {
                         let (target, role) = crate::classify_raw_file_observation(
@@ -513,7 +513,7 @@ impl Vm {
                     // reading a file, so there is no raw observation to bind.
                     Vec::new()
                 } else {
-                    let (path, dump) = pdfutil::file_dump_observed(&name, offset, length);
+                    let (path, dump) = pdfutil::file_dump_io(&mut self.host, &name, offset, length);
                     let result = dump.unwrap_or_default();
                     if self.tracks_loaded_any() {
                         let (target, role) = crate::classify_raw_file_observation(
@@ -958,8 +958,7 @@ impl Vm {
         let config = self
             .pdf_image_config
             .expect("frozen by check_pdfversion_image");
-        let Some((path, _display)) =
-            crate::host::Host::find_file_bytes(&name, lrs_kpse::Format::Tex)
+        let Some((path, _display)) = self.host.find_file_bytes_io(&name, lrs_kpse::Format::Tex)
         else {
             self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
             return;
@@ -967,7 +966,10 @@ impl Vm {
         // pdfTeX stores the resolved file name in `image_array`, and undump
         // reopens exactly those bytes.
         let name = crate::pdf::image::display_name(&path);
-        let Some(bytes) = crate::host::Host::read_file(&path) else {
+        let Some(bytes) = self
+            .host
+            .read_file_io(&path, crate::session::ReadMode::Whole)
+        else {
             self.image_failed(&name, crate::pdf::image::ImageError::NotFound);
             return;
         };
@@ -990,10 +992,11 @@ impl Vm {
             // stat is unchanged.  The read itself is one occurrence; the
             // subsequent Form write decrements it.
             let errorlevel = self.eqtb.int_par(PDF_INCLUSION_ERRORLEVEL_CODE);
+            let stat = self.host.source_file_stat_io(&path);
             let page_result = self
                 .state
                 .pdf_imports
-                .find_add(name.clone(), Some(path.clone()), &bytes)
+                .find_add_with_stat(name.clone(), Some(path.clone()), &bytes, stat)
                 .and_then(|entry| {
                     entry.source.page_info(
                         named.as_deref(),
@@ -1917,7 +1920,9 @@ impl Vm {
         let tokens = TokenList::new(self.scan_toks(false, true));
         let argument = self.tokens_to_string(&tokens);
         let suppress = self.eqtb.int_par(PDF_SUPPRESS_WARNING_DUP_MAP_CODE) > 0;
-        let events = self.pdf_font_cache.map_operation(file, &argument, suppress);
+        let events =
+            self.pdf_font_cache
+                .map_operation_io(&mut self.host, file, &argument, suppress);
         for event in events {
             self.print_map_event(event);
         }
@@ -2094,7 +2099,8 @@ impl Vm {
                 true
             }
             RESET_TIMER_CODE => {
-                self.pdf.reset_timer(crate::host::Host::now_parts());
+                let now = self.host.elapsed_now();
+                self.pdf.reset_timer(now);
                 true
             }
             SET_RANDOM_SEED_CODE => {
@@ -2255,10 +2261,13 @@ mod tests {
                 tokens: TokenList::new(Vec::new()),
             },
         );
-        alloc(vm, Node::Kern {
-            width: 0,
-            subtype: NORMAL,
-        });
+        alloc(
+            vm,
+            Node::Kern {
+                width: 0,
+                subtype: NORMAL,
+            },
+        );
         alloc(
             vm,
             Node::Glue {
@@ -2277,10 +2286,13 @@ mod tests {
                 post_break: None,
             },
         );
-        alloc(vm, Node::Math {
-            subtype: 0,
-            width: 0,
-        });
+        alloc(
+            vm,
+            Node::Math {
+                subtype: 0,
+                width: 0,
+            },
+        );
         let left_skip = alloc(
             vm,
             Node::Glue {
@@ -2328,12 +2340,7 @@ mod tests {
                 leader: None,
             },
         );
-        let _tail_penalty = alloc(
-            vm,
-            Node::Penalty {
-                penalty: 100,
-            },
-        );
+        let _tail_penalty = alloc(vm, Node::Penalty { penalty: 100 });
         for pair in chain.windows(2) {
             vm.nodes.set_link(pair[0], Some(pair[1]));
         }
@@ -2367,14 +2374,8 @@ mod tests {
         vm.eqtb.assign_box_reg(0, Some(box_id), true);
         let before_links = (vm.nodes.link(left_margin), vm.nodes.link(right_margin));
 
-        assert_eq!(
-            query_margin(&mut vm, LEFT_MARGIN_KERN_CODE, 0),
-            b"-1.0pt"
-        );
-        assert_eq!(
-            query_margin(&mut vm, RIGHT_MARGIN_KERN_CODE, 0),
-            b"0.5pt"
-        );
+        assert_eq!(query_margin(&mut vm, LEFT_MARGIN_KERN_CODE, 0), b"-1.0pt");
+        assert_eq!(query_margin(&mut vm, RIGHT_MARGIN_KERN_CODE, 0), b"0.5pt");
         // Both queries are read-only and do not consume or change the box.
         assert_eq!(vm.eqtb.box_regs.get(0), Some(box_id));
         assert_eq!(

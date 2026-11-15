@@ -1,0 +1,12 @@
+./REPORT.md: OK
+./ROUTE-AUDIT.md: OK
+./TESTS.md: OK
+./commands.sh: OK
+./evidence/checkpoint-controls.log: OK
+./evidence/frozen.tsv: OK
+./evidence/full-suite.log: OK
+./evidence/ordinary-gates.tsv: OK
+./evidence/startup.tsv: OK
+./evidence/summary.tsv: OK
+./evidence/zero-page-edge.txt: OK
+./ordinary-gates.py: OK
