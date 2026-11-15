@@ -785,6 +785,7 @@ fn validate_capture_receipts(
                             ));
                         } else if observation.target != crate::RawFileTarget::Missing
                             || observation.result_len != 0
+                            || observation.result_sha256 != sha256(&[])
                         {
                             failures.push(format!(
                                 "{} observation for {:?} must have been Missing before the \
@@ -902,6 +903,7 @@ fn validate_resume_receipts(
                         if !output.created_new
                             || observation.target != crate::RawFileTarget::Missing
                             || observation.result_len != 0
+                            || observation.result_sha256 != sha256(&[])
                         {
                             failures.push(format!(
                                 "{} observation for {:?} is not valid for a created-new output",
@@ -1332,6 +1334,12 @@ fn check_token_table(
     }
     for entry in outlines {
         if let Some(reference) = entry.attr {
+            if catalog == Some(reference) {
+                failures.push(BoundaryViolation::Pdf(format!(
+                    "outline entry {:?} attr reuses the catalog token list",
+                    entry.object
+                )));
+            }
             referenced.insert(reference.index());
         }
     }
@@ -1838,6 +1846,47 @@ fn check_serialized_pdf_state(state: &FormatState) -> Vec<BoundaryViolation> {
     failures
 }
 
+fn check_outline_counts(entries: &[OutlineEntrySnapshot]) -> Vec<BoundaryViolation> {
+    let mut failures = Vec::new();
+    let map: BTreeMap<PdfObjId, &OutlineEntrySnapshot> =
+        entries.iter().map(|entry| (entry.object, entry)).collect();
+    for entry in entries {
+        let mut children = 0usize;
+        let mut current = entry.first;
+        let mut steps = 0usize;
+        while let Some(id) = current {
+            steps += 1;
+            if steps > entries.len() + 1 {
+                failures.push(BoundaryViolation::Pdf(format!(
+                    "outline entry {:?} child chain cycles",
+                    entry.object
+                )));
+                break;
+            }
+            let Some(child) = map.get(&id) else { break };
+            if child.parent != Some(entry.object) {
+                break;
+            }
+            children += 1;
+            current = child.next;
+        }
+        if children == 0 {
+            if entry.count != 0 {
+                failures.push(BoundaryViolation::Pdf(format!(
+                    "leaf outline entry {:?} has count {} instead of zero",
+                    entry.object, entry.count
+                )));
+            }
+        } else if entry.count >= 0 || entry.count.unsigned_abs() as usize != children {
+            failures.push(BoundaryViolation::Pdf(format!(
+                "parent outline entry {:?} count {} does not match its {} closed children",
+                entry.object, entry.count, children
+            )));
+        }
+    }
+    failures
+}
+
 fn check_outline_graph(
     objects: &ObjectStore,
     entries: &[OutlineEntrySnapshot],
@@ -2138,6 +2187,22 @@ fn check_distinct_pdf_roles(
             claim(*object, "pending PDF writer".to_string(), &mut failures);
         }
     }
+    if let Some((_, members)) = &shell.objects.active_stream {
+        for member in members {
+            let Some(slot) = member
+                .0
+                .checked_sub(1)
+                .and_then(|index| shell.objects.slots.get(index as usize))
+            else {
+                continue;
+            };
+            if slot.used && !owners.contains_key(member) {
+                failures.push(BoundaryViolation::Pdf(format!(
+                    "written object-stream member {member:?} has no accepted object role"
+                )));
+            }
+        }
+    }
     failures
 }
 
@@ -2206,6 +2271,7 @@ fn check_runtime_targets(
             shell.last_link, expected_last
         )));
     }
+    failures.extend(check_outline_counts(&shell.outlines));
     failures.extend(check_outline_graph(objects, &shell.outlines));
     failures.extend(check_meta_outline_links(
         &shell.outlines,
@@ -2253,6 +2319,19 @@ fn capture_pdf_shell(
         failures.push(BoundaryViolation::Pdf(format!(
             "PDF object runtime: {detail}"
         )));
+    }
+    if let Some(doc) = &doc {
+        if objects.object_stream_level != doc.objcompress_level
+            || objects.stream_compress_level != doc.compress_level
+        {
+            failures.push(BoundaryViolation::Pdf(format!(
+                "object-stream configuration level={} compression={} does not match the                  frozen document level={} compression={}",
+                objects.object_stream_level,
+                objects.stream_compress_level,
+                doc.objcompress_level,
+                doc.compress_level
+            )));
+        }
     }
     let meta = &vm.pdf_meta;
     if meta.info_toks.is_some()
@@ -2405,6 +2484,23 @@ fn restore_two_output_state(
         failures.push(BoundaryViolation::Pdf(format!(
             "restored PDF object runtime: {detail}"
         )));
+    }
+    if let Some(doc) = Some(&shell.doc) {
+        let compress = restored.eqtb.int_par(crate::eqtb::PDF_COMPRESS_LEVEL_CODE);
+        let objcompress = restored
+            .eqtb
+            .int_par(crate::eqtb::PDF_OBJCOMPRESSLEVEL_CODE)
+            .clamp(0, 3);
+        if shell.objects.object_stream_level != doc.objcompress_level
+            || shell.objects.stream_compress_level != doc.compress_level
+            || shell.objects.object_stream_level != objcompress
+            || shell.objects.stream_compress_level != compress
+        {
+            failures.push(BoundaryViolation::Pdf(
+                "restored PDF object-stream configuration does not match the frozen document                  or eqtb parameters"
+                    .to_string(),
+            ));
+        }
     }
     failures.extend(check_token_table(tokens, shell.catalog, &shell.outlines, &restored.eqtb));
     failures.extend(check_runtime_targets(

@@ -9833,6 +9833,14 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
     assert_eq!(capsule.outputs[1].kind, loaded_two_output::OwnedOutputKind::Secondary);
     assert_eq!(capsule.outputs[1].id, 3);
     assert!(capsule.outputs[0].created_new && capsule.outputs[1].created_new);
+    assert!(capsule.outputs[0]
+        .register_owners
+        .iter()
+        .any(|name| name == b"@mainaux"));
+    assert!(capsule.outputs[1]
+        .register_owners
+        .iter()
+        .any(|name| name == b"@outlinefile"));
     assert!(capsule.outputs[0].input.is_none() && capsule.outputs[1].input.is_none());
     assert_eq!(capsule.pdf.outlines.len(), 0, "first pass unexpectedly has outlines");
     assert!(capsule.pdf.objects.dest_names.is_empty(), "first pass has named destinations");
@@ -9928,6 +9936,14 @@ fn loaded_two_output_hyperref_first_and_second_pass_resume() {
         .expect("decode second-pass V11 capsule");
     assert_eq!(capsule.outputs.len(), 2);
     assert!(capsule.outputs[0].input.is_some() && capsule.outputs[1].input.is_some());
+    assert!(capsule.outputs[0]
+        .register_owners
+        .iter()
+        .any(|name| name == b"@mainaux"));
+    assert!(capsule.outputs[1]
+        .register_owners
+        .iter()
+        .any(|name| name == b"@outlinefile"));
     assert_eq!(capsule.outputs[0].input.as_ref().unwrap().reads.len(), 1);
     assert_eq!(capsule.outputs[1].input.as_ref().unwrap().reads.len(), 2);
     assert_eq!(capsule.outputs[0].input.as_ref().unwrap().bytes, pass1_aux);
@@ -10156,6 +10172,34 @@ fn loaded_two_output_negatives_are_fail_closed() {
     let captured1_log = read(&job.join("article.log"));
     let captured1_aux = read(&job.join("article.aux"));
     let captured1_out = read(&job.join("article.out"));
+    let pass1_reverse = root.join("pass1-reverse-created-new.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_reverse, |capsule| {
+        capsule.outputs[0].created_new = false;
+    });
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &pass1_reverse,
+        "not valid for a created-new",
+        &captured1_log,
+        &captured1_aux,
+        &captured1_out,
+    );
+    let pass1_id = root.join("pass1-secondary-id.cap");
+    rewrite_two_output_capsule(&capsule1, &pass1_id, |capsule| {
+        capsule.outputs[1].id = 4;
+    });
+    assert_two_output_failure(
+        &job,
+        &job_source,
+        &format,
+        &pass1_id,
+        "register owners",
+        &captured1_log,
+        &captured1_aux,
+        &captured1_out,
+    );
     let pass1_mutated = root.join("pass1-missing-to-present.cap");
     rewrite_two_output_capsule(&capsule1, &pass1_mutated, |capsule| {
         for observation in &mut capsule.raw_files {
@@ -10499,6 +10543,171 @@ fn loaded_two_output_negatives_are_fail_closed() {
         "claimed by both",
     );
     check(
+        "secondary-id-retarget",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].id = 4;
+        }),
+        "register owners",
+    );
+    check(
+        "secondary-id-with-baseline",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].id = 4;
+            if let Some(baseline) = capsule.outputs[1].input.as_mut() {
+                baseline.open_stream = 4;
+            }
+        }),
+        "register owners",
+    );
+    check(
+        "output-position",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].position += 1;
+        }),
+        "position",
+    );
+    check(
+        "output-alias",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.outputs[1].name = capsule.outputs[0].name.clone();
+        }),
+        "resolves to",
+    );
+    check(
+        "outline-count-sign",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.outlines[0].count = 1;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "count",
+    );
+    check(
+        "outline-attr-catalog",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.outlines[0].attr = capsule.pdf.catalog;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "reuses the catalog",
+    );
+    check(
+        "shell-object-level",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.pdf.objects.object_stream_level = 3;
+            capsule.pdf.objects.object_streams_enabled = true;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "object-stream configuration",
+    );
+    check(
+        "state-token-root",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            edit_two_output_state(capsule, |state| {
+                let ids: Vec<_> = state.nodes.live_nodes().map(|(id, _)| id).collect();
+                for id in ids {
+                    if let Some(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                        crate::nodes::PdfWhatsit::StartLink { action, .. },
+                    ))) = state.nodes.get_mut(id)
+                    {
+                        action.kind = crate::pdf::link::PdfActionKind::User {
+                            tokens: crate::ids::TokenList::new(vec![crate::token::Token::cs(
+                                crate::ids::CsId(10_000_000),
+                            )]),
+                        };
+                        break;
+                    }
+                }
+            });
+        }),
+        "outside the restored eqtb",
+    );
+    check(
+        "outside-page-node",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            edit_two_output_state(capsule, |state| {
+                state.nodes.alloc(Node::Whatsit(crate::nodes::Whatsit::Pdf(
+                    crate::nodes::PdfWhatsit::Literal {
+                        late: false,
+                        mode: crate::nodes::LiteralMode::SetOrigin,
+                        tokens: crate::ids::TokenList::new(vec![crate::token::Token::letter(b'x')]),
+                    },
+                )));
+            });
+        }),
+        "outside the unshipped page list",
+    );
+    check(
+        "source-date-epoch",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            capsule.host.source_date_epoch = Some(1);
+        }),
+        "SOURCE_DATE_EPOCH",
+    );
+    check(
+        "container-pending-writer",
+        &capsule2,
+        &captured2_log,
+        &captured2_aux,
+        &captured2_out,
+        Box::new(|capsule| {
+            let writer = crate::pdf::PdfObjId(capsule.pdf.last_link as u32);
+            let members = capsule
+                .pdf
+                .objects
+                .active_stream
+                .as_ref()
+                .expect("active stream")
+                .1
+                .clone();
+            capsule.pdf.objects.active_stream = Some((writer, members.clone()));
+            for (index, member) in members.iter().enumerate() {
+                let slot = &mut capsule.pdf.objects.slots[member.0 as usize - 1];
+                slot.os = Some((writer, index as u32, false));
+            }
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }),
+        "claimed by both",
+    );
+    check(
         "pdf-outline-link",
         &capsule2,
         &captured2_log,
@@ -10778,4 +10987,85 @@ fn loaded_two_output_append_failures_retry_and_late_lookup_rollback() {
     assert_eq!(read(&late_job.join("article.aux")), late_aux_prefix);
     assert_eq!(read(&late_job.join("article.out")), late_out_prefix);
     eprintln!("TWO-OUTPUT-LATE-LOOKUP-ROLLBACK-OK");
+}
+
+fn hyperref_outline_attr_source() -> String {
+    LATEX_HYPERREF_TWO_PASS.replacen(
+        "\\subsection{First subsection}\n",
+        "\\subsection{First subsection}\n\\pdfoutline attr {/C [1 0 0]} goto name{section.1} count 0 {Manual attr}\n",
+        1,
+    )
+}
+
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
+fn loaded_two_output_outline_attr_is_owned_end_to_end() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-two-output-attr");
+    let source = root.join("src").join("article.tex");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    fs::write(&source, hyperref_outline_attr_source()).unwrap();
+    let job = make_job_dir(&root, "job");
+    fs::copy(&source, job.join("article.tex")).unwrap();
+    let job_source = job.join("article.tex");
+
+    require_success(
+        &loaded_pdf_helper("run", &job, &job_source, &format, None),
+        "native attr first pass",
+    );
+    let native_log = read(&job.join("article.log"));
+    let native_pdf = read(&job.join("article.pdf"));
+    let native_aux = read(&job.join("article.aux"));
+    let native_out = read(&job.join("article.out"));
+    let doc = lopdf::Document::load_mem(&native_pdf).expect("parse attr PDF");
+    let outlines = pdf_object_dict(
+        &doc,
+        doc.catalog().unwrap().get(b"Outlines").expect("attr outline root"),
+    );
+    let first = pdf_object_dict(&doc, outlines.get(b"First").expect("attr outline first"));
+    assert!(
+        first.get(b"A").is_ok(),
+        "manual outline entry has no action"
+    );
+    assert!(
+        first.get(b"Attr").is_ok() || first.get(b"C").is_ok(),
+        "manual outline entry has no attr dictionary"
+    );
+
+    remove_two_output_files(&job);
+    fs::copy(&source, job.join("article.tex")).unwrap();
+    let capsule = job.join("attr.cap");
+    require_success(
+        &loaded_pdf_helper(
+            "capture-two-output-loaded",
+            &job,
+            &job_source,
+            &format,
+            Some(&capsule),
+        ),
+        "attr capture",
+    );
+    let captured = loaded_two_output::decode_loaded_two_output(&read(&capsule))
+        .expect("decode attr capsule");
+    assert!(
+        captured.pdf.outlines.iter().any(|entry| entry.attr.is_some()),
+        "captured outline attr is missing"
+    );
+    assert!(!job.join("article.pdf").exists());
+    let resumed = loaded_pdf_helper(
+        "resume-two-output-loaded-fresh",
+        &job,
+        &job_source,
+        &format,
+        Some(&capsule),
+    );
+    require_success(&resumed, "attr prepared resume");
+    assert_eq!(read(&job.join("article.log")), native_log, "attr log differs");
+    assert_eq!(read(&job.join("article.pdf")), native_pdf, "attr PDF differs");
+    assert_eq!(read(&job.join("article.aux")), native_aux, "attr aux differs");
+    assert_eq!(read(&job.join("article.out")), native_out, "attr out differs");
+    eprintln!("TWO-OUTPUT-ATTR-END-TO-END-OK");
 }

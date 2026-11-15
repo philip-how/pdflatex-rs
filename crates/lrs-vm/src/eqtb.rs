@@ -1700,11 +1700,14 @@ impl Eqtb {
     pub(crate) fn count_register_owners(&self, value: i32) -> Vec<Vec<u8>> {
         let mut owners = Vec::new();
         for (index, meaning) in self.meanings.iter().enumerate() {
-            if let Payload::IntReg(register) = meaning.payload {
-                if self.int_regs.get(register) == value {
-                    if let Some(name) = self.cs.name(CsId(index as u32)) {
-                        owners.push(name.to_vec());
-                    }
+            let matches = match meaning.payload {
+                Payload::Int(current) | Payload::Char(current) => current == value,
+                Payload::IntReg(register) => self.int_regs.get(register) == value,
+                _ => false,
+            };
+            if matches {
+                if let Some(name) = self.cs.name(CsId(index as u32)) {
+                    owners.push(name.to_vec());
                 }
             }
         }
