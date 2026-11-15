@@ -28,6 +28,21 @@ DeepSeek is approximately unlimited: push DeepSeek hard.
 - V10 focused review is complete/merged. Do not repeat its verified campaigns.
 - Questions from the user steer the task; they do not pause authorized work.
 
+## One-off Fable 5.2 research authorization — UNUSED
+
+2026-11-15T01:53Z: user explicitly authorized ONE Fable5.2 research subagent
+when useful. Reserve it until DeepSeek has fresh matched warm-compile profiles,
+allocation counts and a concise evidence/source bundle. Current hyperref task
+continues unchanged; do not interrupt it or benchmark amid competing builds.
+Then use that single pass to challenge assumptions and rank optimisation
+experiments by expected benefit, correctness risk and concrete validation.
+DeepSeek does preparation and subsequent implementation; this is a research
+second opinion, not a replacement for the final independent review gate.
+At launch discover the exact available Fable5.2 model/provider with capabilities;
+if unavailable report it, no automatic model substitution. Record task/result
+and mark this authorization used immediately when launched; no recurring Fable
+reviews or extra calls inferred. No fixed-time automation requested.
+
 ## Current reviewed trial
 
 Checkout /home/philip/.t3/worktrees/latex-rs/t3-6c15f86e, tex-engine-trial.
