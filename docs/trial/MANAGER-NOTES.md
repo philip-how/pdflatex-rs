@@ -87,41 +87,56 @@ post-shipout, microtype/import/images/public API/performance remain separate.
 Preserve older profiles/schema33/ordinary path. Keep feature isolated/unmerged
 until final independent Sol HIGH approval. Active task recorded below.
 
-## V11 verified candidate; coherent final Sol HIGH review running
+## V11 final review HOLD; manager graph fixes under DeepSeek verification
 
-2026-11-15T03:31Z: DeepSeek routine verification07318d2f COMPLETE. Exact
-source3a3f4ab713f0077d2d62e42ba1bc6f1808826b9b; docs/evidencee03147b6;
-manager corrected stale parent documentation manifest hashes only ased05c697
-on origin/t3/hyperref-two-pass-canonical-role-verification (remote verified).
-Own evidence checkout t3-fe12e182-de43e96979f76c0f. All source/test tail empty.
-Old d802 production + new tests reproducibly RED: register retarget silently
-empties .out. Exact3a3f4ab7 GREEN: four V11 tests,46 refusals including6 register
-cases, five oldV6–V10 controls, one native suite579/0/66/24. Actual all8 final
-log/PDF/aux/out triples native/full/prepared byte-equal across both passes;
-real nested outline/destinations/GoTo/URI/resolved text parsed. Manager checked
-fresh archive parent54+child82 manifests, helper hash, totals and all8 triples.
-Parent historical raw artifacts unchanged; docs now correctly label provenance.
+Final coherent Sol HIGH7f9e6df6 completed HOLD exacted05c697/source3a3f4ab7.
+Read /var/tmp/review-v11-ed05c697/REVIEW.md fully2026-11-15T03:38Z. Two P2s:
+F1 runtime dest_names only checked supplied entries; dropping all/some while
+persistent named Dest slots survive loses destinations/navigation on success.
+F2 reciprocal outline ancestry cycle with no roots passes and drops bookmarks;
+a valid root alone also cannot rule out disconnected cyclic components.
+Reviewer four V11 tests, two older controls,21snapshot units/tracking control
+pass, normal stack, retained helper hash verified/no independent compile.
+All other scoped invariants inspected, no additional material finding.
 
-ONE final independent Sol HIGH review RUNNING for ENTIRE V11 delta vs22a30e3a:
-node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3A7f9e6df6-8ad7-46b1-9822-a5d861226b24
-Targetedcodex/gpt-6.1-sol reasoningEfforthigh; new isolated checkout. Budget
-55–80min/cap100, retained helper execution preferred with disk5.6GiB. No repeated
-full suite/corpus/reference/format/perf campaigns; independent focused controls
-plus complete source review. All canonical-register, raw receipts/IO ordering,
-PDF token/object/outline owners and ordinary serde stack change in review scope.
-No polls/waits/duplicate reviewer: completion wakes, end turn. Next boundary:
-read actual report; small findings manager fixes directly; GO permits exact
---no-ff integration after staged code identity, without redundant identical-source
-suite. Root remains reviewedV10 577/0/62/schema33 until actual GO and merge.
-Fable one-off UNUSED; fresh uncontended performance preparation follows review.
+Manager SMALL fixes pushed as0e4502b476801a74d8e2c4ba3cfedde33f173f83 atop
+ed05c697 on origin/t3/hyperref-two-pass-canonical-role-verification, clean.
+Source checkout t3-fe12e182-de43e96979f76c0f. Three files only: V11 object
+validator requires EVERY persistent named Dest in runtime table (numeric exempt);
+nonempty outlines require root ends and complete iterative forest traversal
+with expected parent/global visited/all-entry reachability. Two units cover
+named-table empty/partial/numeric, rootless+disconnected cycles, multi-root legal
+forest and loop termination. Four re-framed existing V11 negatives cover empty/
+partial dest table, exact rootless cycle, valid root+disconnected self-cycle.
+UNCOMPILED/UNVERIFIED pending routine task below; no new full-suite claim.
 
-Frozen final helper /var/tmp/hyperref-canonical-role-2026-11-15/helpers/
-lrs_vm-final-3a3f4ab7,90915840B,
-SHA ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a.
-Evidence docs/evidence/hyperref-two-output-checkpoint-2026-11-14 and child
-canonical-role-repair-2026-11-15. No production approval implied by verification.
-Pause75b3d8e5 reverified03:31Z enabled/bound managerc5ec5f34/futureMonday00:55;
-hardstop included in final brief. Preserve evidence and all retained helpers.
+Active DeepSeek routine verification (no children/source fixes/reviews):
+node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3Ab4be12f7-74e1-40ae-8727-0e49850186a3
+Provider opencode/model opencode-go/deepseek-v4.1-flash variantmax (catalog
+rechecked after erroneous providerInstanceId opencode-go was rejected; no child
+created by that failed call, no provider/model switch). Own prepared checkout,
+exact0e4502b4 source, docs-only verification branch. Reuse inactive target
+/var/tmp/hyperref-canonical-role-2026-11-15/target with incremental0/jobs1;
+frozen helpers separate and preserved. Disk4.9GiB; no broad cleanup.
+Budget25–45min/cap65, four V11/newunits/five older controls once; reviewer exact
+mutations before-effects refusals and actual all8 log/PDF/aux/out triples/parsed
+navigation; no redundant full suite/corpus/reference/format/perf run. New path
+docs/evidence/hyperref-two-output-graph-repair-2026-11-15; preserve old evidence.
+Completion wakes; no polls. Next boundary consume verified repair, request ONE
+focused Sol HIGH affected-invariant recheck (not repeat entire feature review).
+Root remains reviewedV10 577/0/62/schema33/corpus limits until actual GO/merge.
+
+Prior verification07318d2f complete: ed05c697 archive parent54+child82 manifests
+verified; old source/newtest RED canonical-role failure, source3a3f4ab7 GREEN
+579/0/66/24,46refusals/fiveoldprofiles, all8 native/full/prepared artifact triples
+exact, genuine PDF outlines/destinations/GoTo/URI/ref parsed. These are prior
+supplied results, not current repair proof. Manager only corrected stale parent
+document hashes ased05c697; historical raw unchanged. Frozen helper remains
+/var/tmp/hyperref-canonical-role-2026-11-15/helpers/lrs_vm-final-3a3f4ab7,
+90915840B SHA ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a.
+Fable one-off UNUSED; fresh uncontended performance prep follows V11 review.
+Pause75b3d8e5 reverified03:40Z enabled/boundmanagerc5ec5f34/futureMonday00:55;
+hardstop in brief. Preserve all retained source/helpers/formats/evidence.
 
 ## Retained artifacts and storage
 
@@ -139,7 +154,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-5.6GiB free last checked. Preserve retained targets/artifacts. New builds normally
+4.9GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -152,7 +167,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T03:31:24Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T03:40Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
