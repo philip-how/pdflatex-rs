@@ -2034,6 +2034,10 @@ pub(crate) mod test_hook {
             capsule: PathBuf,
             corrupt_geometry: bool,
         },
+        CaptureLoadedTwoOutputEdit {
+            capsule: PathBuf,
+            reject_continue: bool,
+        },
         /// Test-only validation probe: run the loaded capture validator at the
         /// marker but consume/write nothing, then continue in the same VM.
         ProbeLoaded,
@@ -2123,6 +2127,22 @@ pub(crate) mod test_hook {
             Mode::CaptureLoadedTwoOutput {
                 capsule,
                 corrupt_geometry,
+            },
+        );
+    }
+
+    pub(crate) fn arm_capture_loaded_two_output_edit(
+        trigger: CsId,
+        source: PathBuf,
+        capsule: PathBuf,
+        reject_continue: bool,
+    ) {
+        arm(
+            trigger,
+            source,
+            Mode::CaptureLoadedTwoOutputEdit {
+                capsule,
+                reject_continue,
             },
         );
     }
@@ -2237,6 +2257,15 @@ pub(crate) mod test_hook {
                     },
                 )
             }
+            Mode::CaptureLoadedTwoOutputEdit { capsule: path, .. } => {
+                loaded_two_output_edit::capture_loaded_two_output_edit(vm, &armed.source)
+                    .and_then(|(capsule, boundary)| {
+                        loaded_two_output_edit::write_loaded_two_output_edit_capsule(
+                            path, &capsule,
+                        )
+                        .map(|bytes| (bytes, boundary.to_string()))
+                    })
+            }
             Mode::ProbeLoaded => {
                 loaded::validate_loaded_capture(vm).map(|(_, boundary)| (0, boundary.to_string()))
             }
@@ -2254,7 +2283,7 @@ pub(crate) mod test_hook {
                 });
                 eprintln!("checkpoint-test: captured {bytes} bytes at {boundary}");
                 if matches!(
-                    armed.mode,
+                    &armed.mode,
                     Mode::Capture { .. }
                         | Mode::CaptureEdit { .. }
                         | Mode::CaptureLoaded { .. }
@@ -2263,6 +2292,7 @@ pub(crate) mod test_hook {
                         | Mode::CaptureLoadedPara { .. }
                         | Mode::CaptureLoadedPdf { .. }
                         | Mode::CaptureLoadedTwoOutput { .. }
+                        | Mode::CaptureLoadedTwoOutputEdit { .. }
                 ) {
                     // The capture session ends exactly at the boundary;
                     // no finalisation may append to the committed log
@@ -2278,17 +2308,27 @@ pub(crate) mod test_hook {
                     outcome.rejection = Some(text.clone());
                 });
                 eprintln!("checkpoint-test: boundary rejected: {error}");
-                if matches!(
-                    armed.mode,
-                    Mode::Capture { .. }
-                        | Mode::CaptureEdit { .. }
-                        | Mode::CaptureLoaded { .. }
-                        | Mode::CaptureLoadedEdit { .. }
-                        | Mode::CaptureLoadedAux { .. }
-                        | Mode::CaptureLoadedPara { .. }
-                        | Mode::CaptureLoadedPdf { .. }
-                        | Mode::CaptureLoadedTwoOutput { .. }
-                ) {
+                let reject_continue = matches!(
+                    &armed.mode,
+                    Mode::CaptureLoadedTwoOutputEdit {
+                        reject_continue: true,
+                        ..
+                    }
+                );
+                if !reject_continue
+                    && matches!(
+                        &armed.mode,
+                        Mode::Capture { .. }
+                            | Mode::CaptureEdit { .. }
+                            | Mode::CaptureLoaded { .. }
+                            | Mode::CaptureLoadedEdit { .. }
+                            | Mode::CaptureLoadedAux { .. }
+                            | Mode::CaptureLoadedPara { .. }
+                            | Mode::CaptureLoadedPdf { .. }
+                            | Mode::CaptureLoadedTwoOutput { .. }
+                            | Mode::CaptureLoadedTwoOutputEdit { .. }
+                    )
+                {
                     std::process::exit(20);
                 }
             }
@@ -2303,6 +2343,7 @@ mod loaded_edit;
 mod loaded_para;
 mod loaded_pdf;
 mod loaded_two_output;
+mod loaded_two_output_edit;
 
 #[cfg(test)]
 mod tests;
