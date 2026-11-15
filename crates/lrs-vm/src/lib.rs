@@ -684,6 +684,10 @@ pub struct Vm {
     /// Tokens collected by the innermost `scan_toks` for `runaway`
     /// diagnostics (not saved; `tex.web` §311/§473).
     pub(crate) scan_toks_head: Vec<Token>,
+    /// Inert scratch capacity returned by owning assignment scans.  Runtime
+    /// only: never captured in `State`/`FormatState`, never read as tokens,
+    /// cleared before reuse, and bounded by `SCAN_TOKS_SPARE_MAX_CAPACITY`.
+    pub(crate) scan_toks_spare: Vec<Token>,
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
@@ -1035,6 +1039,7 @@ impl Vm {
             eqno: Vec::new(),
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
+            scan_toks_spare: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_font_attrs: crate::pdf::font_attr::FontAttrStore::default(),

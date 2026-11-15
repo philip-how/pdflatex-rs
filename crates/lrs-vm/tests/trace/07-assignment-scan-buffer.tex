@@ -1,0 +1,32 @@
+\input prelude
+% Assignment-scan ownership: owning \def and non-output \toks scans reuse
+% scratch capacity; every token and diagnostic below must match pdfTeX.
+\toks0={AB}
+\toks1={}
+\def\empty{}
+\def\plain#1#2{#2#1}
+\def\hash#1#2#{#2#1}
+\protected\def\prot#1{[#1]}
+\edef\expanded{\unexpanded{\plain}\expanded{\plain{1}{2}}\the\toks0}
+\show\empty \show\plain \show\hash \show\prot \show\expanded
+% Nested scanning while the outer \edef already owns a scan buffer.
+\edef\nested{\pdfescapestring{a b}\pdfstrcmp{xy}{xz}\the\toks0}
+\show\nested
+% The output routine keeps its enclosing braces; the other toks scan does not.
+\output={\message{[OUT]}\shipout\box255}
+\showthe\output
+\toks2={\message{[TOKS]}}
+\showthe\toks2
+% Missing left brace recovery keeps the END_MATCH tokens.
+\def\nobrace}
+\show\nobrace
+% Empty and non-empty definitions after the recovery path.
+\def\aftererror{ok}
+\show\aftererror
+% Delimited argument hits \par, then recovery continues.
+\def\grab#1.{[#1]}
+\grab abc
+
+\message{AFTER-RUNAWAY}
+% EOF while scanning a definition: innermost DEFINING runaway view.
+\def\eofscan#1{abc
