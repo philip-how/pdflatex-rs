@@ -157,6 +157,10 @@ body execution each (p90 89.9 ms), and 14493 page 10 takes 87.9 ms in shipout.
 A near-real-time target must plan for these pages, not only the median.  On
 the other hand, 02010 and 14140 have tight per-page body distributions
 (p90 7.3/10.1 ms), so page-level reuse is much more plausible there.
+First-page time from format end is 14.7 (hello), 134.7 (gx), 100.5 (02010),
+296.5 (14140), 422.6 (14493) and 560.0 ms (14514); it exceeds the document
+preamble by 0.5–49.9 ms because it includes first-page execution, so it is
+not used as the preamble measurement.
 
 ### Output neutrality and observer overhead
 

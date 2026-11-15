@@ -83,7 +83,7 @@ The marker is taken after one token has been fetched and before it is
 dispatched.  `\ignorespaces`-style lookahead may fetch that token as part of
 the tail of `\begin{document}`; this is why the marker can be a line or two
 after the call.  It is not first-page time: first shipout follows the marker
-by 0.5-34 ms depending on the first page.  For these cases no class hook starts
+by 0.5-49.9 ms depending on the first page.  For these cases no class hook starts
 a body paragraph before returning to the main file; if one did, the marker
 would move later.  Documents without the standard `\@input{\jobname.aux}` read
 or without a seeded aux are outside this measurement slice.
