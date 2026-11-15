@@ -248,25 +248,39 @@ allstrictPDF/11aux/status/snapshottrace gates exact. Failure meansrevert, no
 threshold adjustment or alternative rescue. No newrepresentation/schema/unsafe/
 dependency. Spare runtime buffer must not change checkpoint/format semantics or
 retain unbounded large allocation. Current581/0/66/source343260f4/schema33 same.
-Active DeepSeek implementation:
-node:delegated-task:command%3Amcp%3Aca84d22b-4777-40f9-ad6c-ca3497d61d01%3Adelegate-task%3Ad7a1b25e-0396-4666-87c7-1cdf80d42abf
-Prepared featurebase84dd3a7f, opencode-go/deepseek-v4.1-flash variantmax;
-budget70–105min/cap120, nochildren/Fable/reviews/PR/main-trial-siblingpush.
-ONEassignment scanner-buffer reuse change, no TokenList representation change.
-Own sourceproof then actualsitecountergate, focusedcorrectness, primaryn7all8
-rows then targetreplicaONLYifqualifies; exactthresholds above. No broadfullsuite
-untilkept; negative stoprevertsproduction/tests, no redundant unchangedsuite.
-Nested/reentrant/error/outputwrapping/diagnostic/checkpointsemanticpreservation,
-boundedruntime spare mandatory. ExactPDF/11aux/status/fonts/CMaps/all55long and
-10+27real strictgates; fullnative onceifkept, additionsaccounted. Frozenbaseline
-31ba09/retainedformat same; canonicaltargetdiagnostic66bec21d NOTordinary.
-Storage1.6GiB, reuseinactivecanonicaltargetONLY, net<=350MiB/stop<1.1GiB,
-preserveallfrozenartifacts/no oldcleanup. Fullcounterpatch/modules/repro retained.
-Ownsource/test+docsseparate, docs/trial/performance-assignment-scan-reuse-2026-11-15/,
-manifestfresharchive/remotesame/cleantree/manager+PLANuntouched.
-Completionwakes; ENDturn/no polls. Nextconsumeactual verdict, review keptsource
-in ONE SolHIGHonlyifqualified; no automatic review forrevertedexperiment.
-Guardverifiedenabled/bound2026-11-15T08:55ZSunday, hardstopMonday00:55Z.
+## Scanner buffer reuse COMPLETE; independent review active
+
+DeepSeekd7a1b25e KEEPpendingreview. Candidateorigin/t3/scanner-buffer-reuse at
+6c293add53f95131ae92f692440953289ddc505f, production/test7ecb5bf6, base84dd3a7f.
+Rootremoteverified/source+testtail7ec..HEADempty/manager+PLANunchanged and45manifest
+hashes verifiedfromfreshgitarchive. Candidate NOTmerged. Code3files/runtimeonly
+spare+4units/newtrace; no representation/schema/checkpointwire/dependencychange.
+Actualgrowthsaved642041/134452; capacityaddedbytes NOTallocatorcopybytes.
+Primarypairedreal14493 .9711/02010 .9837; replica .9647/.9871, controlROWmedians
+<=1.0001/RSS<=1.0017; individualoutlierpairsretained/disclosed. AllstrictPDF55long/
+10+27real/fonts/CMap/full11aux/status/twopassgx exact. Final585/0/66/24 (+4units),
+trace+formatreload pass supplied. Never splice against oldoracle medians.
+Candidate ~/.cache/latex-rs-perf-assignment-scan-2026-11-15/bin/lrs-vm-candidate
+SHA013df976913737fd3a722fd2d20b27e151d59e8ce1b3d367f5be7ae7c1525d9a.
+Helpers in samecache/helpers: lrs_vm-libtest-helper SHA6e46e49a0604a5bd47fe8d9a4010eb4e141ff10cb126d66bf14c08a7ab74e376;
+lrs-vm-debug-helper SHA0d2cfa10c9227364ded544d0293290f64ebc490c9a763855e72bdd248130beb4.
+Rootbothhashesverified. EngineerremovedONLYnewtaskdebugintermediates afterfreezing
+helpers; minimumdisk883MiB violatedstopline disclosed, final1.9GiBfree.
+
+Active ONE SolHIGH focused finalreview:
+node:delegated-task:command%3Amcp%3A9c179a41-8830-4d29-9378-7c230210b48f%3Adelegate-task%3Abf43aaf8-ead2-4bd2-a217-ad41b7736b42
+Codex/gpt-6.1-sol reasoningEfforthigh, isolated, exact6c293add vs84dd3a7f.
+Budget30–45min/cap55; no edits/children/compile/broadcampaign. Retainedverified
+helpers, independentfocusedunits/oracles/alias/snapshot/checkpointcontrols;
+all6exits/nestedreentrancy/outputwrapping/inertboundedspare/format semantics.
+Verifyrawtimingarithmetic/thresholds/supplied585suite, don'trebenchmark.
+Nonblockingproofwording alreadyflagged: SOURCE-CONTRACT claims emptyoutput uses
+newpath incorrectly (actualwholeoutputbranchunchanged),20915tokens83.7KBnotKiB;
+FNV equality is not collision-proof. Report /var/tmp/review-assignment-scan-6c293add/REVIEW.md.
+Completionwakes; ENDturn/no polls. Nextreadreport fully, fixsmallfindingsroot,
+mergeexactcodeONLYafterGO; preserve manager+PLAN, fixevidencewording ifneeded.
+Rootproductionstill581/0/66/source343260f4/schema33. Guardverified08:55Sunday,
+hardstopMonday00:55Z forpaidDeepSeek; noactiveDeepSeek. Corpuslimitsunchanged.
 
 ## Retained artifacts and storage
 
