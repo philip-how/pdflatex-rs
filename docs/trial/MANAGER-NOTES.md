@@ -87,39 +87,41 @@ post-shipout, microtype/import/images/public API/performance remain separate.
 Preserve older profiles/schema33/ordinary path. Keep feature isolated/unmerged
 until final independent Sol HIGH approval. Active task recorded below.
 
-## V11 complete candidate; final binding repair verification active
+## V11 verified candidate; coherent final Sol HIGH review running
 
-Lead b64e7942 COMPLETE: origin/t3/hyperref-two-pass-checkpoint d80265c7,
-source372702dd. Real first+second-pass hyperref native/full/prepared outputs
-all actual log/PDF/aux/out pairs equal; manager checked fresh archive54 entries,
-source tail, helperhash30b17d58, suite579/0/66/24. Aux/out462/251 advance632/367;
-MuPDF confirms2-entry outline and resolved links/destinations. Unmerged.
-Independent DeepSeek pre-review and its one recheck were HOLD; final lead repair
-was self-verified, not independently approved. Reports/PRE-REVIEW under
-engineer t3-deec0d84-e8bbd2db6018a55f/docs/evidence/
-hyperref-two-output-checkpoint-2026-11-14. No GPT final review spent yet.
+2026-11-15T03:31Z: DeepSeek routine verification07318d2f COMPLETE. Exact
+source3a3f4ab713f0077d2d62e42ba1bc6f1808826b9b; docs/evidencee03147b6;
+manager corrected stale parent documentation manifest hashes only ased05c697
+on origin/t3/hyperref-two-pass-canonical-role-verification (remote verified).
+Own evidence checkout t3-fe12e182-de43e96979f76c0f. All source/test tail empty.
+Old d802 production + new tests reproducibly RED: register retarget silently
+empties .out. Exact3a3f4ab7 GREEN: four V11 tests,46 refusals including6 register
+cases, five oldV6–V10 controls, one native suite579/0/66/24. Actual all8 final
+log/PDF/aux/out triples native/full/prepared byte-equal across both passes;
+real nested outline/destinations/GoTo/URI/resolved text parsed. Manager checked
+fresh archive parent54+child82 manifests, helper hash, totals and all8 triples.
+Parent historical raw artifacts unchanged; docs now correctly label provenance.
 
-Manager caught residual before GPT: capsule register_name itself remained
-trusted, permitting retarget to unrelated primitive or=4 while @outlinefile=3.
-Small fix source3a3f4ab713f0077d2d62e42ba1bc6f1808826b9b pushed on same feature:
-require canonical @mainaux/@outlinefile per output kind BEFORE lookup, require
-CHAR_GIVEN+Char write-register meaning, add name+value+id retarget regression
-on both passes (pass2 baseline.open_stream also4). UNVERIFIED pending task.
+ONE final independent Sol HIGH review RUNNING for ENTIRE V11 delta vs22a30e3a:
+node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3A7f9e6df6-8ad7-46b1-9822-a5d861226b24
+Targetedcodex/gpt-6.1-sol reasoningEfforthigh; new isolated checkout. Budget
+55–80min/cap100, retained helper execution preferred with disk5.6GiB. No repeated
+full suite/corpus/reference/format/perf campaigns; independent focused controls
+plus complete source review. All canonical-register, raw receipts/IO ordering,
+PDF token/object/outline owners and ordinary serde stack change in review scope.
+No polls/waits/duplicate reviewer: completion wakes, end turn. Next boundary:
+read actual report; small findings manager fixes directly; GO permits exact
+--no-ff integration after staged code identity, without redundant identical-source
+suite. Root remains reviewedV10 577/0/62/schema33 until actual GO and merge.
+Fable one-off UNUSED; fresh uncontended performance preparation follows review.
 
-Active DeepSeek routine verification (no code repair/review child):
-node:delegated-task:command%3Amcp%3A36717337-a1db-4833-ad59-29d7e1e7a5d6%3Adelegate-task%3A07318d2f-f973-4eac-bd64-503e8d8501ab
-Own checkout exact3a3f4ab7. Old production+new tests runtime RED, restored exact
-source GREEN, four V11 focused tests/old controls/one final native suite, retain
-all final bytes/semantics, evidence provenance and fresh archive. Docs-only
-verification branch pushed; no production/test edits, children or Sol reviews.
-Budget35–55min/cap75/setup5–10. ActualUTC2026-11-15T03:02:24Z Sunday allowed;
-pause75b3d8e5 reverified enabled/bound/futureMonday00:55 BEFORE launch, hardstop
-in brief. Disk7.6GiB free, one own incremental0 target/jobs1/var/tmp; preserve
-retained artifacts, report low-disk blocker rather than broad cleanup.
-Completion wakes; no polls/waits. Next boundary consume verified repair and
-request ONE coherent final Sol HIGH for complete V11, or actual blocker.
-Root reviewed remainsV10 577/0/62/schema33/corpus limits unchanged. Fable
-one-off remains UNUSED until fresh uncontended performance evidence is ready.
+Frozen final helper /var/tmp/hyperref-canonical-role-2026-11-15/helpers/
+lrs_vm-final-3a3f4ab7,90915840B,
+SHA ce3fab95d99215fe1e657131ba44689d98f9a7d45eb0df01e9458aee508ce49a.
+Evidence docs/evidence/hyperref-two-output-checkpoint-2026-11-14 and child
+canonical-role-repair-2026-11-15. No production approval implied by verification.
+Pause75b3d8e5 reverified03:31Z enabled/bound managerc5ec5f34/futureMonday00:55;
+hardstop included in final brief. Preserve evidence and all retained helpers.
 
 ## Retained artifacts and storage
 
@@ -137,7 +139,7 @@ raw-sha256.txt SHA f7614f7bd2c1878586ee35543f25d0c3b8c83a393d224f4dac100dd9cf534
 
 User authorized storage cleanup; prior maintenance preserved source/history/
 binaries/formats/evidence and removed only inactive incremental caches. About
-7.6GiB free last checked. Preserve retained targets/artifacts. New builds normally
+5.6GiB free last checked. Preserve retained targets/artifacts. New builds normally
 CARGO_INCREMENTAL=0, jobs1, TMPDIR=/var/tmp. No redundant release/full targets.
 PATH /home/philip/.cargo/bin:/home/philip/.TinyTeX/bin/x86_64-linux.
 Evidence manifests self-exclude; force-add intended ignored logs/PDF/aux and
@@ -150,7 +152,7 @@ NEVER Mon–Fri[01:00,04:00) or[06:00,10:00) UTC; stop5min early. Approximate
 unlimited quota does NOT waive the pricing guard. Buffers start00:55/05:55.
 Same one-time guard scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be,
 enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47,
-next2026-11-16T00:55:00Z; verified2026-11-15T03:02:24Z. Verify enabled/bound/
+next2026-11-16T00:55:00Z; verified2026-11-15T03:31:24Z. Verify enabled/bound/
 future pause before paid launch; include hard stop in every brief.
 At pause recover active paid taskIds, task_cancel (never thread interrupt),
 preserve/push WIP yourself UNVERIFIED; no paid checkpoint/provider bypass.
