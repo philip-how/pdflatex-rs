@@ -52,7 +52,7 @@ slice.
 | Base | `90f32097e861b62d9a25d13afc437b7bc2ef669b` |
 | Branch | `t3/snapshot-unread-suffix-proof` |
 | Actual libtest executable | `/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8`, 8,581,712 B, SHA-256 `71fe049d31ce79a578c0fa394eebef3d744e2812647b5adb4b5db363e4c5fe1c` |
-| Test inventory | 338 named tests in `evidence/actual-test-list.txt`; only the three gated research tests were executed |
+| Test inventory | 337 named tests in `evidence/actual-test-list.txt`; only the three gated research tests were executed |
 | Format | `~/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`, SHA-256 `a527f09a…`, not rebuilt |
 | Frozen ordinary CLI | `/var/tmp/lrs-session-r1-r5-2026-11-15/helpers/lrs-vm-release`, SHA-256 `ba99a5d5c7581066ca336389a387e3edd6430087b647f8abcaa4af4f42866d8a`, not overwritten |
 | Environment | CPU 3, release, `CARGO_INCREMENTAL=0`, `-j1`, `TMPDIR=/var/tmp`, `SOURCE_DATE_EPOCH=946684800`, `FORCE_SOURCE_DATE=1`, `TZ=UTC`, `LC_ALL=C` |
@@ -224,7 +224,7 @@ These are typed owned-payload counts and capacity estimates, **not** heap
 allocator bytes. Process RSS with one retained copy was 66,544 KiB case A end,
 134,412 KiB after-first, 172,404 KiB case B end and 153,612 KiB after-first;
 with eight retained copies it was 134,396 / 150,216 / 172,404 / 160,192 KiB.
-The `(RSS8−RSS1)/7` marginal is allocator-reuse sensitive (0–9.7 MiB in these
+The `(RSS8−RSS1)/7` marginal is allocator-reuse sensitive (0–9.5 MiB in these
 runs) and is retained only as a raw observation, not presented as per-snapshot
 bytes. A real sharing decision needs allocator attribution, not this marginal.
 
