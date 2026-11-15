@@ -2079,6 +2079,11 @@ fn check_meta_outline_links(
         }
         return failures;
     }
+    if first.is_none() || last.is_none() {
+        failures.push(BoundaryViolation::Pdf(
+            "nonempty outline has no root chain ends".to_string(),
+        ));
+    }
     let roots: Vec<PdfObjId> = entries
         .iter()
         .filter(|entry| entry.parent.is_none())
@@ -2140,6 +2145,44 @@ fn check_meta_outline_links(
                 "outline parent metadata is outside the outline".to_string(),
             ));
         }
+    }
+    // Local reciprocal links do not rule out a disconnected ancestry cycle.
+    // Traverse the complete forest from its first root, with an explicit stack
+    // so neither deep trees nor cycles can exhaust the Rust call stack.
+    let mut pending = Vec::new();
+    if let Some(first) = first {
+        pending.push((first, None));
+    }
+    let mut visited = BTreeSet::new();
+    while let Some((id, expected_parent)) = pending.pop() {
+        if !visited.insert(id) {
+            failures.push(BoundaryViolation::Pdf(
+                "outline forest cycles or reaches an entry more than once".to_string(),
+            ));
+            continue;
+        }
+        let Some(entry) = map.get(&id) else {
+            failures.push(BoundaryViolation::Pdf(
+                "outline forest leaves the outline".to_string(),
+            ));
+            continue;
+        };
+        if entry.parent != expected_parent {
+            failures.push(BoundaryViolation::Pdf(
+                "outline forest entry has the wrong parent".to_string(),
+            ));
+        }
+        if let Some(next) = entry.next {
+            pending.push((next, expected_parent));
+        }
+        if let Some(child) = entry.first {
+            pending.push((child, Some(id)));
+        }
+    }
+    if visited.len() != entries.len() {
+        failures.push(BoundaryViolation::Pdf(
+            "outline forest does not reach every entry from its root chain".to_string(),
+        ));
     }
     failures
 }
@@ -3287,4 +3330,56 @@ mod unit_tests {
         .iter()
         .any(|failure| format!("{failure}").contains("outside the outline")));
     }
+
+    #[test]
+    fn outline_forest_requires_all_entries_to_reach_a_root() {
+        let leaf = |id| OutlineEntrySnapshot {
+            object: PdfObjId(id), action: PdfObjId(100 + id),
+            title: PdfObjId(200 + id), count: 0, parent: None,
+            prev: None, next: None, first: None, last: None, attr: None,
+        };
+        let root = leaf(1);
+        let mut left = leaf(2);
+        let mut right = leaf(3);
+        left.parent = Some(right.object);
+        left.first = Some(right.object);
+        left.last = Some(right.object);
+        left.count = -1;
+        right.parent = Some(left.object);
+        right.first = Some(left.object);
+        right.last = Some(left.object);
+        right.count = -1;
+        assert!(!check_meta_outline_links(
+            &[left.clone(), right.clone()], None, None, None).is_empty());
+        // A valid root must not conceal a disconnected reciprocal cycle.
+        assert!(check_meta_outline_links(
+            &[root.clone(), left, right], Some(root.object), Some(root.object), None)
+            .iter().any(|failure| format!("{failure}").contains("reach every entry")));
+        // A second root and a nested child form a valid complete forest.
+        let mut root2 = leaf(4);
+        let mut child = leaf(5);
+        let mut root = root;
+        root.next = Some(root2.object);
+        root2.prev = Some(root.object);
+        root2.first = Some(child.object);
+        root2.last = Some(child.object);
+        root2.count = -1;
+        child.parent = Some(root2.object);
+        assert!(check_meta_outline_links(
+            &[root.clone(), root2.clone(), child.clone()],
+            Some(root.object), Some(root2.object), None).is_empty());
+        // Sibling or ancestry loops and duplicate traversal must terminate.
+        root2.next = Some(root.object);
+        assert!(!check_meta_outline_links(
+            &[root.clone(), root2.clone(), child.clone()],
+            Some(root.object), Some(root2.object), None).is_empty());
+        root2.next = None;
+        child.first = Some(root2.object);
+        child.last = Some(root2.object);
+        assert!(check_meta_outline_links(
+            &[root.clone(), root2.clone(), child],
+            Some(root.object), Some(root2.object), None)
+            .iter().any(|failure| format!("{failure}").contains("cycles")));
+    }
+
 }

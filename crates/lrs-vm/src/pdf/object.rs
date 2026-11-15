@@ -794,6 +794,21 @@ impl ObjectStore {
                     ));
                 }
             }
+            // The persistent identifier lookup alone cannot rebuild a lost
+            // name-tree entry: get_or_create_named_dest appends only on create.
+            // Require both directions of the live V11 association. Numeric
+            // destinations deliberately have no named-destination entry.
+            for (index, slot) in self.slots.iter().enumerate() {
+                if slot.kind == PdfObjectKind::Dest
+                    && matches!(&slot.ident, Some(PdfObjIdentifier::Name(_)))
+                    && !targets.contains(&PdfObjId(index as u32 + 1))
+                {
+                    return Err(format!(
+                        "named destination {:?} is missing from the runtime name table",
+                        PdfObjId(index as u32 + 1)
+                    ));
+                }
+            }
         }
         Ok(())
     }
@@ -2379,6 +2394,27 @@ mod tests {
         let b = restored.raw_def(second.number() as i32).unwrap();
         assert!(a.data.ptr_eq(&b.data));
         assert!(a.data.ptr_eq(b.attr.as_ref().unwrap()));
+    }
+
+    #[test]
+    fn two_output_runtime_requires_every_named_destination() {
+        let mut store = ObjectStore::new();
+        store.get_or_create_named_dest(b"first".to_vec());
+        store.get_or_create_named_dest(b"second".to_vec());
+        store.get_or_create_num_dest(7);
+        let complete = store.capture_runtime_table();
+        assert!(store.validate_two_output_runtime_table(&complete).is_ok());
+        for remaining in [0, 1] {
+            let mut missing = complete.clone();
+            missing.dest_names.truncate(remaining);
+            assert!(store.validate_two_output_runtime_table(&missing)
+                .unwrap_err().contains("missing from the runtime name table"));
+        }
+        // Numeric destinations do not belong in the name tree.
+        let mut numeric = ObjectStore::new();
+        numeric.get_or_create_num_dest(7);
+        assert!(numeric.validate_two_output_runtime_table(
+            &numeric.capture_runtime_table()).is_ok());
     }
 
     #[test]

@@ -10513,6 +10513,53 @@ fn loaded_two_output_negatives_are_fail_closed() {
         }),
         "out of range",
     );
+    for (name, remaining) in [("pdf-dest-table-empty", 0), ("pdf-dest-table-incomplete", 1)] {
+        check(
+            name, &capsule2, &captured2_log, &captured2_aux, &captured2_out,
+            Box::new(move |capsule| {
+                assert_eq!(capsule.pdf.objects.dest_names.len(), 2);
+                capsule.pdf.objects.dest_names.truncate(remaining);
+                loaded_two_output::refresh_two_output_pdf_digest(capsule);
+            }), "missing from the runtime name table",
+        );
+    }
+    check(
+        "pdf-outline-ancestry-cycle", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            assert_eq!(capsule.pdf.outlines.len(), 2);
+            let a = capsule.pdf.outlines[0].object;
+            let b = capsule.pdf.outlines[1].object;
+            for (entry, other) in capsule.pdf.outlines.iter_mut().zip([b, a]) {
+                entry.parent = Some(other);
+                entry.prev = None;
+                entry.next = None;
+                entry.first = Some(other);
+                entry.last = Some(other);
+                entry.count = -1;
+            }
+            capsule.pdf.first_outline = None;
+            capsule.pdf.last_outline = None;
+            capsule.pdf.parent_outline = None;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }), "nonempty outline has no root chain ends",
+    );
+    check(
+        "pdf-outline-disconnected-cycle", &capsule2, &captured2_log,
+        &captured2_aux, &captured2_out,
+        Box::new(|capsule| {
+            let root = &mut capsule.pdf.outlines[0];
+            root.first = None;
+            root.last = None;
+            root.count = 0;
+            let child = &mut capsule.pdf.outlines[1];
+            child.parent = Some(child.object);
+            child.first = Some(child.object);
+            child.last = Some(child.object);
+            child.count = -1;
+            loaded_two_output::refresh_two_output_pdf_digest(capsule);
+        }), "outline forest does not reach every entry",
+    );
     check(
         "pdf-outline-kind",
         &capsule2,
