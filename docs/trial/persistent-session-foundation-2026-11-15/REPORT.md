@@ -301,8 +301,10 @@ covered by focused tests before handoff:
 
 A focused independent recheck of `e01f50a8` found no P0 and confirmed P1-2,
 P1-3 and the functional part of P1-4 closed, with P1-1 still partial for
-case-insensitive overlay lookup.  The remaining material edges were repaired
-in the final head:
+case-insensitive overlay lookup.  Its exact coverage was `e01f50a8`; the final
+head `7595e900` includes the remaining repairs below but was verified by the
+focused tests and final full suite, not by a second independent recheck.  The
+remaining material edges were repaired in the final head:
 
 - case-insensitive disk search now consults overlay paths in the searched
   directory (`overlay_casefold`), so a generated `Gen.tex` is found by
