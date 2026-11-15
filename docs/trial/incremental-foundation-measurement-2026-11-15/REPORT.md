@@ -213,9 +213,9 @@ restores; it does not continue and is not a whole-VM snapshot.
   50.6–86.8 MiB, a 14–42 MiB marginal footprint.  A naive page-per-snapshot
   policy would need 30 × 8–14 MiB just for serialized bytes, before sharing;
   this is not a viable memory plan as-is.
-- At first shipout the DTO grows only 0.03–0.50 MiB over end-preamble
+- At first shipout the DTO grows only 0.006–0.50 MiB over end-preamble
   (the largest: 14493 +0.50 MiB).  Runtime PDF object bodies at that boundary
-  are only 0.1–18.4 KiB, and PDF pages/fonts are 1/1–11.  The expensive PDF
+  are only 0.3–18.4 KiB, and PDF pages/fonts are 1/1–11.  The expensive PDF
   page/font state is therefore *outside* the measured DTO, not captured and
   made small.
 - Snapshot bytes were deterministic per case/boundary (one SHA-256 per
