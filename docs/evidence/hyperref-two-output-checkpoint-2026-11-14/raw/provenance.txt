@@ -1,9 +1,9 @@
-final evidence UTC 2026-11-15T02:14Z-02:21Z (Sunday)
-candidate source HEAD at evidence run: 75b958e0 (docs-only tail follows)
+final evidence UTC 2026-11-15T02:47Z-02:54Z (Sunday)
+candidate source HEAD at evidence run: 372702dd (docs-only tail follows)
 RUST_MIN_STACK: unset (normal test-thread/process stack)
 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=1 TMPDIR=/var/tmp CARGO_TARGET_DIR=/var/tmp/hyperref-feature-target
 test binary /var/tmp/hyperref-feature-target/debug/deps/lrs_vm-a7deaa6d1f4f3644
-test binary SHA-256 b58c149dc898ff73691948cdd1ae3dbb0400ec7a95cbf62aa9c5cbae88629e31
+test binary SHA-256 30b17d58b6d4d980d26d7e2b65b814778775d6cb579f7baa9eb611cbb534feed
 format /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
 format bytes 11326570 SHA-256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
 fixture docs/evidence/hyperref-two-output-checkpoint-2026-11-14/fixtures/article-two-output.tex

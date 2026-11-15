@@ -12,14 +12,16 @@ primary PDF/aux/out hashes.
 
 ### P1 — secondary output stream id was unbound
 
-Repair: every `OwnedOutput` now records the sorted names of all named numeric
-meanings (`Payload::Int`, `Payload::Char`, `Payload::IntReg`) whose restored
-eqtb value equals its actual stream id.  Capture requires a nonempty owner set;
-resume recomputes it from the restored State and requires exact equality.  The
-actual `\@mainaux` and `\@outlinefile` write registers are asserted present in
-the primary test.  Real pass-1 and pass-2 id-retarget negatives (including a
-pass-2 id plus `baseline.open_stream`) refuse before continuation with
-unchanged log/aux/out and no PDF.
+First repair attempt used a value-partition owner set; the focused recheck
+showed it could be rewritten around a changed id.  Final repair (commit
+`372702dd`) binds each output to the **exact named write register**:
+`@mainaux` for the main aux and `@outlinefile` for the secondary `.out`.
+`OwnedOutput` carries the exact `register_name` and `register_value`; capture
+requires the live register value to equal the actual open stream id, and
+resume recomputes that named meaning from the restored State and requires the
+same value.  Rewritten owner data no longer exists.  Real pass-1 and pass-2
+id-retarget negatives (including a pass-2 id plus `baseline.open_stream`)
+refuse before continuation with unchanged log/aux/out and no PDF.
 
 ### P2 — outline count sign/topology
 
@@ -36,8 +38,12 @@ attr token owner and resumes byte-equal to native.
 ### P2 — TCX/environment closure
 
 Repair: any selected TCX translation profile (including identity `natural.tcx`)
-or non-identity xord refuses at capture.  A raw V11 TCX-refusal run is in the
-final evidence.  `SOURCE_DATE_EPOCH` mismatch now has a capsule negative.
+or non-identity xord refuses at capture.  Resume additionally requires no
+selected translation profile and identity xord in both the captured host and
+the fresh VM, before any effect; a resume with `natural.tcx` and a crafted
+non-identity-xord capsule both refuse.  A raw V11 TCX-refusal run and resume
+TCX case are in the final evidence.  `SOURCE_DATE_EPOCH` mismatch has a
+capsule negative.
 
 ### P2 — shell object-stream configuration / missing negatives
 
@@ -62,8 +68,14 @@ retargets.  Written object-stream members must have an accepted role.
 - The stale nine-slot/one-outline discovery boundary was relabeled historical;
   the final capsule is 13 slots, two outlines, openaction 10, last_link 13.
 
-## Recheck
+## Focused recheck
 
-A single focused DeepSeek recheck is requested on `bf229db1` / this report to
-verify the P1/P2 repairs and the new negatives.  Final Sol HIGH approval
-remains with the root; this pre-review is not approval.
+The authorized focused DeepSeek recheck ran against `80335e3e` (source
+`bf229db1`) and returned HOLD on the first value-partition binding, while
+independently closing count, attr, shell-level, SDE, position/alias/reverse/
+State-token/outside-page/container, retry/rollback, old controls and the full
+suite.  Report: `/var/tmp/recheck-v11-hyperref-2026-11-15/RECHECK.md`, copied
+as `independent-recheck.md`.  The final exact-register repair and resume-TCX
+closure are source commit `372702dd`, self-verified by the expanded frozen
+evidence; no second pre-review child was launched.  Final Sol HIGH approval
+remains with the root; this is not approval.

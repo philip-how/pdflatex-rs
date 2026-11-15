@@ -6,7 +6,7 @@ capture_pass2=true
 fresh_process_resume=true
 original_source_or_aux_backup_absent_during_resume=true
 format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt bytes=11326570 sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
-capsule=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-aux-second-pass/pass2-capture/loaded-aux.cap bytes=8110891 sha256=bc5fc0173b67393168c503257b9c616c526ecb9e9da50df2be1623cc1a0dc969
+capsule=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/docs/evidence/hyperref-two-output-checkpoint-2026-11-14/raw/loaded-aux-second-pass/pass2-capture/loaded-aux.cap bytes=8110891 sha256=c45d6ccee696fd828a9d5a540f1ab33f54ea486c00bef551830a00c1076d896b
 pass1_aux bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 shown=\relax \n\newlabel{sec:first}{{}{1}{}{}{}}\n\gdef \@abspage@last{1}\n
 aux_input_baseline file_index=4 bytes=66 sha256=b330e8117a80d4435e85d4984025467625fad3457603a9c930e771fadf73b184 read_seq=0 open_seq=1
 aux_output_prefix bytes=8 sha256=3345a075a22fb3bbc04567a1e5660ed0240d53f5881f458a2234dcd42a78d335 position=8 id=1 register=1
@@ -30,5 +30,5 @@ evidence_root=/home/philip/.t3/worktrees/latex-rs/t3-deec0d84-e8bbd2db6018a55f/d
 
 ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 6.87s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 285 filtered out; finished in 5.47s
 

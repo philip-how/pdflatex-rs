@@ -1,7 +1,7 @@
 out-prefix: secondary output
 aux-prefix: main auxiliary
 same-stream: same stream id
-register-owners: register owners
+register-name: restored write register
 created-new-baseline: created-new secondary
 missing-baseline: created-new output
 baseline-bytes: does not match the exact output input
@@ -20,8 +20,8 @@ pdf-dest-range: out of range
 pdf-outline-kind: capsule Raw object
 pdf-outline-action: action/title
 pdf-role-collision: claimed by both
-secondary-id-retarget: register owners
-secondary-id-with-baseline: register owners
+secondary-id-retarget: restored write register
+secondary-id-with-baseline: restored write register
 output-position: position
 output-alias: resolves to
 outline-count-sign: count
@@ -29,6 +29,7 @@ outline-attr-catalog: reuses the catalog
 shell-object-level: object-stream configuration
 state-token-root: outside the restored eqtb
 outside-page-node: outside the unshipped page list
+host-xord: TCX character translation
 source-date-epoch: SOURCE_DATE_EPOCH
 container-pending-writer: claimed by both
 pdf-outline-link: outline

@@ -9,14 +9,14 @@ outputs (`article.aux`, `article.out`) at the reviewed stable positive
 outer-vertical, empty-current-list, pre-first-shipout boundary.
 
 - First actual UTC `2026-11-14T23:28:43Z` (Saturday, allowed); final evidence
-  run `2026-11-15T02:14Z`-`02:21Z` Sunday.  Hard stop Monday
+  run `2026-11-15T02:47Z`-`02:54Z` Sunday.  Hard stop Monday
   `2026-11-16T00:55Z`.
 - Base/trial `22a30e3a` on `t3/hyperref-two-pass-checkpoint`.
 - Retained genuine schema-33 format, unchanged:
   `/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`,
   11326570 B, SHA-256 `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`.
 - Final test binary `/var/tmp/hyperref-feature-target/debug/deps/lrs_vm-a7deaa6d1f4f3644`,
-  SHA-256 `b58c149dc898ff73691948cdd1ae3dbb0400ec7a95cbf62aa9c5cbae88629e31`.
+  SHA-256 `30b17d58b6d4d980d26d7e2b65b814778775d6cb579f7baa9eb611cbb534feed`.
   Normal stack: `RUST_MIN_STACK` unset; no 64 MiB setting.
 - One own target with `CARGO_INCREMENTAL=0`, `CARGO_BUILD_JOBS=1`,
   `TMPDIR=/var/tmp`.  No retained target/format/evidence was overwritten or
@@ -140,7 +140,7 @@ final bytes are retained in `primary/`.
 
 Negatives (40 capsule/source-level mutations; `raw/negatives-mutations.txt`)
 all refused with intended reason, unchanged log and both prefixes, and no PDF:
-output prefix/position/stream identity, register-owner binding and real stream-id retargets,
+output prefix/position/stream identity, exact named write-register binding and real stream-id retargets,
 created-new/preexisting transitions, missing baseline, baseline
 bytes/order/stream/path, raw phase/role and external-observation changes, file
 history/source/format/environment, PDF token/Cs ownership, named-destination
