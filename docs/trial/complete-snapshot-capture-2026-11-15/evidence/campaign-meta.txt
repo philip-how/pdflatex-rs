@@ -1,0 +1,1 @@
+pid=3126932 utc=2026-11-15T20:52:51Z rust=0.1.0 profile=release case=all boundaries=2 reps=5 warmups=2
