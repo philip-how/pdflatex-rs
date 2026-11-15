@@ -2275,6 +2275,20 @@ fn review_non_utf8_environment_returns_typed_errors() {
                 profile(),
                 vec![("SOURCE_DATE_EPOCH".into(), "946684800".into())],
             )
+        } else if case == "override_other" {
+            Session::new_with_env_overrides(
+                &format,
+                &dir,
+                profile(),
+                vec![("LRS_UNRELATED_BYTES".into(), String::new())],
+            )
+        } else if case == "duplicate_tz" {
+            Session::new_with_env_overrides(
+                &format,
+                &dir,
+                profile(),
+                vec![("TZ".into(), "UTC".into()), ("TZ".into(), "PST8PDT".into())],
+            )
         } else {
             Session::new(&format, &dir, profile())
         };
@@ -2285,8 +2299,10 @@ fn review_non_utf8_environment_returns_typed_errors() {
                     StartupError::InvalidSourceDateEpoch { .. }
                 ))
             )),
-            "value" | "name" => assert!(matches!(result, Err(SessionError::Unsupported(_)))),
-            "override" => assert!(
+            "value" | "name" | "duplicate_tz" => {
+                assert!(matches!(result, Err(SessionError::Unsupported(_))))
+            }
+            "override" | "override_other" => assert!(
                 result.is_ok(),
                 "an explicit valid override supersedes the old raw value"
             ),
@@ -2295,7 +2311,14 @@ fn review_non_utf8_environment_returns_typed_errors() {
         cleanup(&dir);
         return;
     }
-    for case in ["epoch", "value", "name", "override"] {
+    for case in [
+        "epoch",
+        "value",
+        "name",
+        "override",
+        "override_other",
+        "duplicate_tz",
+    ] {
         let mut command = std::process::Command::new(std::env::current_exe().unwrap());
         command
             .args([
@@ -2310,11 +2333,13 @@ fn review_non_utf8_environment_returns_typed_errors() {
                 "SOURCE_DATE_EPOCH",
                 std::ffi::OsString::from_vec(vec![0xff]),
             );
-        } else if case == "value" {
+        } else if case == "value" || case == "override_other" {
             command.env(
                 "LRS_UNRELATED_BYTES",
                 std::ffi::OsString::from_vec(vec![0xff]),
             );
+        } else if case == "duplicate_tz" {
+            command.env("TZ", "UTC");
         } else {
             command.env(
                 std::ffi::OsString::from_vec(b"LRS_NAME_\xff".to_vec()),

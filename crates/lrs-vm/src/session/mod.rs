@@ -288,7 +288,9 @@ impl Session {
         // Capture OS bytes first: `vars()` panics on unrepresentable values,
         // including a SOURCE_DATE_EPOCH that needs typed startup validation.
         let raw_env: HashMap<_, _> = std::env::vars_os().collect();
-        if let Some((_, value)) = overrides.iter().find(|(key, _)| key == "TZ") {
+        // Validate the effective (last-wins) override, not an earlier duplicate.
+        let overrides_map: HashMap<_, _> = overrides.into_iter().collect();
+        if let Some(value) = overrides_map.get("TZ") {
             let current = raw_env
                 .get(std::ffi::OsStr::new("TZ"))
                 .and_then(|v| v.to_str());
@@ -298,10 +300,6 @@ impl Session {
                         .into(),
                 ));
             }
-        }
-        let mut overrides_map = HashMap::new();
-        for (key, value) in overrides {
-            overrides_map.insert(key.clone(), value.clone());
         }
         let raw_source_epoch: Option<Vec<u8>> = match overrides_map.get("SOURCE_DATE_EPOCH") {
             Some(value) if value.is_empty() => None,
