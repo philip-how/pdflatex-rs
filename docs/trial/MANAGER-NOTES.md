@@ -99,6 +99,32 @@ exportedPDF/auxcontract andseparate experimentaldiagnosticsfromacceptance.
 Retainpricingguard; paidDeepSeekallowedSundaynow, hardstopMonday00:55Z.
 Noactivereview/engineer beforethisnewlaunch.
 
+## Active incremental-foundation measurement (first roadmap slice)
+
+node:delegated-task:command%3Amcp%3A233d8ca4-bc12-441f-b1e4-daad9fabec65%3Adelegate-task%3A1fc0b9a8-379d-43c9-874f-ebd289ae85bd
+DeepSeekopencode-go/deepseek-v4.1-flash variantmax, preparedbase3d658f8f,
+budget65–100min/cap120, workitself/nochildren/Arena/reviews/PR/main-trialpush.
+Research/diagnosticsONLY, no retainedcode ornewprofile. E1fixed<=6variedcases
+beforeoutcomes: hello/gx/14493/02010/14140/14514 preferred, samewarmaux/schedules.
+Defineactualend-begindocument+aux setup event, notfirstpageasproxy. Startup/
+preamble/time-to-page/shipout/finalPDFwork separated;3exploratoryruns, observer
+overhead/control, exactsameinputbaselinePDF+allaux/no newerrors. E2separate
+3–4cases coreState/FormatState in-memorycost+size/runtimeownerfootprint, explicitly
+LOWERBOUNDnotwholeVm snapshot. No unsafe/dependency/forkforcing or incompleteDTO
+continuationclaim; inventorymissingHost/PDF/font/threadlocal/IOowners. Return
+actualfractions/pagecost/snapshotmemory/gaps andONEconcretenextengineeringstep+
+acceptancegates. No smallsamplecorpusdistribution or forecastasmeasuredspeed.
+One diagbuild wherepossible/reuseinactivecanonicaltarget/no fullsuite/108/
+reference/formatbuild. Netretained<=250MiB from2.5GiB/HARDstopBEFORE<1.5GiB,
+headroompredict/nooldcleanup/duplicate targets, preserveallproof+formats/helpers.
+Own docs/trial/incremental-foundation-measurement-2026-11-15/, completesourcepatch/
+modules/raw/repro, restoresource+manager+PLANtails empty, manifestfresharchive/
+originremoteSHA+clean. Guardverified13:48:21ZSundayenabled/boundfutureMonday
+00:55Zhardstop. Completionwakes; ENDturn/no polls. Nextconsumefacts+readsample
+limits, choose persistent-session/transactionalHost slice; noGPTreview fordocs.
+THREEadditionalArena reserves remainUNUSED; no reasonyetforstrongerreadvice.
+Currentroot587/0/66/schema33, V12parked, noactiveGPTreview/corpuswaivers.
+
 ## One-off Fable 5.2 attempt FAILED; proceed without it
 
 CursorFable5.2 attempt47da9098 hit monthlyquota2026-11-15T05:00:27Z; provider
