@@ -20,8 +20,8 @@ validation and `1.291 ms` per 02010 page-25 validation. Even a check-free,
 zero-cost reuse at admission **and** commit reaches only `1.348 ms = 4.34%` of
 the reviewed `31.078 ms` hyperref branch e2e, below the predeclared `>= 5%` leg.
 Keeping the mandated per-event canonical/identity/compare checks lowers the
-ceiling to `0.562 ms`/`0.905 ms` per validation (`3.61%`/`2.57%`, page-25
-`1.809 ms < 2 ms`). There is no credible useful ceiling, so no threshold rescue
+ceiling to `0.562 ms`/`0.908 ms` per validation (`3.61%`/`2.58%`, page-25
+`1.815 ms < 2 ms`). There is no credible useful ceiling, so no threshold rescue
 or replica was attempted.
 
 The measured next seam is **replaying external source-file content and line
@@ -115,7 +115,7 @@ not merely spelling aliases.
 | row | lookups | unique exact | duplicate events | gross duplicate ms/pass | strict removable ms/pass | retained duplicate canonicalize ms/pass |
 |---|---:|---:|---:|---:|---:|---:|
 | hyperref page 1 | 124 | 56 | 68 (54.8%) | 0.674 | 0.562 | 0.216 |
-| 02010 page 25 | 294 | 173 | 121 (41.2%) | 1.291 | 0.905 | 0.445 |
+| 02010 page 25 | 294 | 173 | 121 (41.2%) | 1.291 | 0.908 | 0.444 |
 
 "Gross" removes the entire measured duration of every duplicate lookup event.
 "Strict" removes only the duplicate local readable check, Kpse find and found
@@ -149,7 +149,7 @@ AfterFirstShipout; `70.459 ms` 02010 page 25), not a new timing campaign.
 | row | gross x2 ms | gross x2 % e2e | strict x2 ms | strict x2 % e2e | predeclared leg | result |
 |---|---:|---:|---:|---:|---|---|
 | hyperref page 1 | 1.348 | 4.34% | 1.123 | 3.61% | >= 5% e2e | **miss before checks** |
-| 02010 page 25 | 2.581 | 3.66% | 1.809 | 2.57% | >= 2 ms absolute | **miss after checks** |
+| 02010 page 25 | 2.581 | 3.66% | 1.815 | 2.58% | >= 2 ms absolute | **miss after checks** |
 
 No control-regression leg was run because the primary bar already failed; no
 replica, no threshold rescue and no prototype were attempted. The gross
@@ -164,7 +164,7 @@ Measured retained replay, per validation:
 | component | hyperref ms | share of validate | 02010 p25 ms | share of validate |
 |---|---:|---:|---:|---:|
 | source read + raw hash + line split + line hash | 5.213 | 62.9% | 4.818 | 40.2% |
-| Read content + two content hashes | 0.636 | 7.7% | 2.576 | 21.5% |
+| Read content + two content hashes | 0.637 | 7.7% | 2.576 | 21.5% |
 | lookup resolution + canonical/compare | 1.445 | 17.4% | 3.293 | 27.5% |
 | resolver + local baseline | 0.473 | 5.7% | 0.491 | 4.1% |
 

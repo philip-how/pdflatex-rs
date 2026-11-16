@@ -39,6 +39,6 @@ steps ran because step 2 stopped the experiment.
 The measured gross ceiling for removing every duplicate lookup resolution was
 4.34% of the reviewed hyperref branch e2e, below the predeclared 5% leg.
 Retaining the mandated per-event canonical/identity/compare checks lowers it to
-3.61%. The 02010 page-25 strict ceiling was 1.809 ms, below its 2 ms leg. Since
+3.61%. The 02010 page-25 strict ceiling was 1.815 ms, below its 2 ms leg. Since
 the joint bar already fails, no prototype, no replica and no timing campaign
 were started. This is the intended STOP outcome, not a post-hoc rescue.

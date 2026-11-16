@@ -126,21 +126,24 @@ def main():
         dup_present = sum(
             1 for group in groups.values() for row in group[1:] if not row["absence"]
         )
-        mean_local = tap_sites[0]["lookup_local_stat"][1] / max(
-            tap_sites[0]["lookup_local_stat"][0], 1e-9
+        mean_local = statistics.median(
+            run["lookup_local_stat"][1] / max(run["lookup_local_stat"][0], 1e-9)
+            for run in tap_sites
         )
-        mean_kpse = tap_sites[0]["lookup_kpse_find"][1] / max(
-            tap_sites[0]["lookup_kpse_find"][0], 1e-9
+        mean_kpse = statistics.median(
+            run["lookup_kpse_find"][1] / max(run["lookup_kpse_find"][0], 1e-9)
+            for run in tap_sites
         )
-        mean_found = tap_sites[0]["lookup_found_stat"][1] / max(
-            tap_sites[0]["lookup_found_stat"][0], 1e-9
+        mean_found = statistics.median(
+            run["lookup_found_stat"][1] / max(run["lookup_found_stat"][0], 1e-9)
+            for run in tap_sites
         )
         strict_ms = (
             duplicates * mean_local + dup_nonlocal * mean_kpse + dup_present * mean_found
         )
-        canonical_ms = dup_present * (
-            tap_sites[0]["lookup_canonicalize"][1]
-            / max(tap_sites[0]["lookup_canonicalize"][0], 1e-9)
+        canonical_ms = dup_present * statistics.median(
+            run["lookup_canonicalize"][1] / max(run["lookup_canonicalize"][0], 1e-9)
+            for run in tap_sites
         )
         lines.append(
             "lookups={} unique_exact={} duplicate_events={} ({:.1f}%) "

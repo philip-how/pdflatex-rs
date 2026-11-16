@@ -101,7 +101,7 @@ def main():
         "gross x2=1.348 ms (4.34%)",
         "strict x2=1.123 ms (3.61%)",
         "gross x2=2.581 ms (3.66%)",
-        "strict x2=1.809 ms (2.57%)",
+        "strict x2=1.815 ms (2.58%)",
         "duplicate_events=68 (54.8%)",
         "duplicate_events=121 (41.2%)",
     ]:

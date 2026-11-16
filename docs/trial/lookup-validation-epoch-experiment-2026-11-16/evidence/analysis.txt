@@ -68,7 +68,7 @@ site (calls/pass, ms/pass, median over 3 tap runs):
   open_input_read                12.0    0.031  runs=[0.031, 0.03, 0.032]
   open_input_hash                12.0    0.130  runs=[0.13, 0.13, 0.132]
 lookups=294 unique_exact=173 duplicate_events=121 (41.2%) total_ms/pass=3.470 gross_duplicate_ms/pass=1.291
-duplicate composition: nonlocal=119 present=111; strict removable (local-stat+kpse+found-stat, canonical retained)=0.905 ms/pass; retained duplicate canonicalize≈0.445 ms/pass
-ceiling vs prior e2e 70.459 ms: gross x2=2.581 ms (3.66%), strict x2=1.809 ms (2.57%)
+duplicate composition: nonlocal=119 present=111; strict removable (local-stat+kpse+found-stat, canonical retained)=0.908 ms/pass; retained duplicate canonicalize≈0.444 ms/pass
+ceiling vs prior e2e 70.459 ms: gross x2=2.581 ms (3.66%), strict x2=1.815 ms (2.58%)
 lookup shape by origin/absence: ('database', False)=254, ('local', False)=4, ('none', True)=36
 
