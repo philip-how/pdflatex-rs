@@ -1,0 +1,8 @@
+Actual UTC 2026-11-16T20:55:39.717665+00:00
+PASS reviewer false-then-true duplicate rejected: duplicate sample key: hyperref/0/baseline
+PASS canonical-row-alias duplicate rejected: duplicate sample key: hyperref/0/baseline
+PASS primary repaired analyzer output unchanged (except input path label); all gates and exactness pass
+PASS replica repaired analyzer output unchanged (except input path label); all gates and exactness pass
+PASS baseline metadata stdout matches retained final-primary and named test inventory
+PASS candidate metadata stdout matches retained final-primary and named test inventory
+No build, benchmark or broad suite; production crates unchanged from reviewed 37581f62.

@@ -48,16 +48,10 @@ def read(path):
                 "rss_kb": int(parts[16]),
                 "pages": int(parts[17]),
             }
-            rows[(row, sample)][variant] = values
-    duplicate = None
-    for (row, sample), pair in rows.items():
-        seen = set()
-        for variant in pair:
-            if variant in seen:
-                duplicate = f"{row}/{sample}/{variant}"
-            seen.add(variant)
-    if duplicate:
-        raise SystemExit(f"duplicate sample key: {duplicate}")
+            pair = rows[(row, sample)]
+            if variant in pair:
+                raise SystemExit(f"duplicate sample key: {row}/{sample}/{variant}")
+            pair[variant] = values
     return rows
 
 

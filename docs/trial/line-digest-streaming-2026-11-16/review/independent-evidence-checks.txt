@@ -1,0 +1,14 @@
+Fresh in-memory exact candidate git archive: 30/30 manifest entries pass
+Production patch byte-identical to base..source crates diff SHA e2db83d28df75407dfce3cdb1f103a798e723b03c4c2d40f762a085f84405bea
+Exact source and candidate crates tree identical
+primary: 54 unique complete rows, including warmups; all 216 flags true; both digest comparisons pass; e2e phase sums exact
+primary hyperref-pass2: baseline=36.221995 candidate=30.211531 delta_ms=6.010464 gain_pct=16.593409612; paired_delta_ms=6.010464 paired_ratio=0.834065904
+primary 02010-warmaux: baseline=79.999115 candidate=73.858411 delta_ms=6.140704 gain_pct=7.675964915; paired_delta_ms=5.218596 paired_ratio=0.934410970
+primary plain: baseline=15.966380 candidate=15.379137 delta_ms=0.587243 gain_pct=3.677997141; paired_delta_ms=0.451670 paired_ratio=0.968085716
+replica: 54 unique complete rows, including warmups; all 216 flags true; both digest comparisons pass; e2e phase sums exact
+replica hyperref-pass2: baseline=36.075273 candidate=29.426119 delta_ms=6.649154 gain_pct=18.431333839; paired_delta_ms=6.340122 paired_ratio=0.820582361
+replica 02010-warmaux: baseline=76.114577 candidate=70.140437 delta_ms=5.974140 gain_pct=7.848877620; paired_delta_ms=5.720196 paired_ratio=0.924444509
+replica plain: baseline=14.171268 candidate=13.864446 delta_ms=0.306822 gain_pct=2.165099129; paired_delta_ms=0.340379 paired_ratio=0.976037790
+Supplied full suite sections=25, totals=(705, 0, 66)
+lrs_vm-libtest-baseline-final: size=9223096 sha256=5ad055edcda9aed1751cf6901ecab6b86eb37be957aa81a3793a3d39c299f639
+lrs_vm-libtest-candidate-final: size=9247680 sha256=90cffe63525fd9b4dcdaa4ba173588a371c67156f325d15884ca9e5fe57aa8aa

@@ -204,7 +204,9 @@ exactness defect. Repairs applied:
   medians and the report states it; paired stats are separate.
 - LOW whitespace, evidence packaging and duplicate-sample risk: EOF blank
   removed, `meta.tsv`/probe/full-suite logs copied into the bundle,
-  `analyze.py` rejects duplicate keys, `run_campaign.sh` clears its TSVs.
+  The attempted duplicate check was ineffective at the reviewed head; the
+  root correction below now rejects keys before insertion.
+  `run_campaign.sh` clears its TSVs.
 
 ## Scope and limits
 
@@ -234,3 +236,32 @@ production and temporary measurement patches are under `instrumentation/`;
 raw samples, analyses, metadata, probe and full-suite logs are under
 `evidence/`; `MANIFEST.sha256` excludes itself and is verified from a fresh
 archive.
+
+## Root final review and evidence correction — 2026-11-16T20:55Z
+
+Independent Sol HIGH GO applies to exact candidate `4ce1b6d0` / source
+`37581f62`; the full report and 15 focused execution logs are retained under
+`review/`. The reviewer independently verified final raw gate arithmetic and
+supplied 705/0/66 accounting, without builds, broad suites or timing reruns.
+Root merged the exact reviewed source as `427fcdd2`; the protected source
+tail from `37581f62` is empty. No extra production change or source claim.
+
+Two nonblocking evidence issues are repaired by root, without rebenchmarking:
+
+- `scripts/analyze.py` previously overwrote duplicate canonical keys before
+  checking them. It now rejects each `(row alias, sample, variant)` duplicate
+  before insertion. The review's false-then-true reproduction and alias
+  duplicate probe both refuse; unchanged final primary/replica still pass.
+  Root and reviewer independently checked the historical raw rows before
+  dictionary insertion; both contain 54 unique keys, so no result changes.
+- The top-level metadata stdout was pre-final. Original bytes are preserved
+  under `evidence/prebuild/metadata-stdout/`; the top-level files now package
+  the actual retained `final-primary` stdout. Final baseline/candidate have
+  407/413 names respectively (one metadata test selects 406/412 others).
+  Debug production helper has 411 names. Campaign meta.tsv and raw samples
+  are unchanged. Historical logs are not relabelled as final executions.
+
+The manifest is refreshed for this packaging/tooling correction and retained
+review. It covers all packet files except itself; earlier candidate and
+original manifest remain recoverable from Git. No ordinary compilation,
+editor latency or publication-continuity approval follows from this GO.

@@ -1,0 +1,8 @@
+observation.rs:778-824 source-tail and span hash match e8e95c86498a5222cac9cf9eb08defddb0641b33a82a143cf75cc3e904e66793
+edit.rs:745-769 source-tail and span hash match 48bb6e4429b4633716708e1cedc72dc162f15f1e5608771467d914c457661c53
+Pinned retained release baseline: 407 tests listed (not executed)
+Pinned retained release candidate: 413 tests listed (not executed)
+Retained format pin rechecked; no format write/rebuild
+primary: each workload has same artifact and terminal digest across all 18 variants/samples; captured pages 1/25/1
+replica: each workload has same artifact and terminal digest across all 18 variants/samples; captured pages 1/25/1
+All 15 independently executed test logs: one passed, zero failed, zero ignored, no skipping markers.

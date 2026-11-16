@@ -1,0 +1,77 @@
+[
+  {
+    "test": "session::edit_admission_tests::edit_negative_forged_expected_line_facts_refused_with_identical_raw",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-01.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_raw_change_that_normalises_to_same_lines_refused",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-02.log"
+  },
+  {
+    "test": "session::observation_tests::identity_line_facts_distinguish_behaviour_that_trimming_normalises",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-03.log"
+  },
+  {
+    "test": "session::observation_tests::identity_line_facts_match_all_short_byte_combinations",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-04.log"
+  },
+  {
+    "test": "session::observation_tests::identity_line_facts_match_deterministic_arbitrary_buffers",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-05.log"
+  },
+  {
+    "test": "session::observation_tests::identity_line_facts_match_split_lines_and_framed_digest_edges",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-06.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_plain_disk_after_first_shipout_matches_clean",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-07.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_consumed_prefix_or_buffered_line_changed",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-08.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_same_len_mtime_external_rewrite_refused",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-09.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_post_admission_external_change_poisons_commit",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-10.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_lookup_absence_became_present",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-11.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_guard_local_read_binds_actual_returned_bytes",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-12.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-13.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_negative_post_admission_cached_image_change_poisons_commit",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-14.log"
+  },
+  {
+    "test": "session::edit_admission_tests::edit_hyperref_case_a_after_first_shipout_matches_clean_pass2",
+    "returncode": 0,
+    "log": "/var/tmp/review-line-digest-4ce1b6d0/test-15.log"
+  }
+]
