@@ -1531,3 +1531,135 @@ fn edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence() 
         cleanup(&root);
     }
 }
+
+#[test]
+fn edit_negative_forged_expected_line_facts_refused_with_identical_raw() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-line-facts");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
+    let edited = plain_edit();
+    std::fs::write(run_root.join("main.tex"), &edited).expect("edited source");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    // The untouched readset validates against actual bytes with the new path.
+    super::edit::validate_readset(&admission.readset, &admission.source).expect("fresh readset");
+
+    let index = admission
+        .readset
+        .observations
+        .iter()
+        .position(|event| {
+            matches!(
+                event,
+                Observation::SourceOpen {
+                    file_index,
+                    origin: SourceOrigin::Disk,
+                    ..
+                } if *file_index != 0
+            )
+        })
+        .expect("external disk source open");
+
+    let mut forged = admission.readset.clone();
+    match &mut forged.observations[index] {
+        Observation::SourceOpen { line_count, .. } => *line_count += 1,
+        _ => unreachable!(),
+    }
+    let error = super::edit::validate_readset(&forged, &admission.source)
+        .expect_err("forged line count must refuse");
+    assert_eq!(error.category, "ExternalSourceLinesChanged", "{error:?}");
+
+    let mut forged = admission.readset.clone();
+    match &mut forged.observations[index] {
+        Observation::SourceOpen {
+            translated_lines_sha256,
+            ..
+        } => translated_lines_sha256[0] ^= 1,
+        _ => unreachable!(),
+    }
+    let error = super::edit::validate_readset(&forged, &admission.source)
+        .expect_err("forged line digest must refuse");
+    assert_eq!(error.category, "ExternalSourceLinesChanged", "{error:?}");
+
+    // Byte-identical raw with the original expected facts still passes.
+    super::edit::validate_readset(&admission.readset, &admission.source).expect("original readset");
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_negative_raw_change_that_normalises_to_same_lines_refused() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-normalised-source");
+    let template = root.join("baseline");
+    std::fs::create_dir_all(&template).expect("baseline");
+    let main = b"\\documentclass{article}\n\\begin{document}\n\\input{local.tex}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+    let local = b"First local line.\r\nSecond local line.\n";
+    std::fs::write(template.join("main.tex"), main).expect("main");
+    std::fs::write(template.join("local.tex"), local).expect("local");
+    let seed = open_session(&PathBuf::from(format_path().unwrap()), &template);
+    let mut seed_attempt = start(&seed, "main.tex", "main");
+    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
+    seed_attempt.commit().expect("seed commit");
+
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    // Real post-capture main edit; the external file stays untouched here.
+    let marker = b"Second page text.";
+    let offset = main
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("plain marker");
+    let mut edited = main.to_vec();
+    edited.splice(
+        offset..offset + marker.len(),
+        b"Second page edited text.".iter().copied(),
+    );
+    std::fs::write(run_root.join("main.tex"), &edited).expect("main edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+
+    let path = run_root.join("local.tex");
+    let original = std::fs::read(&path).expect("local bytes");
+    let modified = b"First local line. \nSecond local line.\n".to_vec();
+    assert_eq!(original.len(), modified.len(), "same metadata length");
+    assert_ne!(
+        crate::checkpoint::sha256(&original),
+        crate::checkpoint::sha256(&modified)
+    );
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(&original),
+        super::observation::identity_lines_count_and_sha256(&modified),
+        "the normalised line facts are equal, so only the raw check can refuse"
+    );
+    let modified_time = std::fs::metadata(&path).unwrap().modified().unwrap();
+    std::fs::write(&path, &modified).expect("normalised rewrite");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .unwrap();
+    file.set_times(
+        std::fs::FileTimes::new()
+            .set_modified(modified_time)
+            .set_accessed(modified_time),
+    )
+    .unwrap();
+    drop(file);
+
+    let error = super::edit::validate_readset(&admission.readset, &admission.source)
+        .expect_err("same-normalised-bytes raw change must refuse");
+    assert_eq!(error.category, "ExternalSourceChanged", "{error:?}");
+    owner.discard();
+    cleanup(&root);
+}

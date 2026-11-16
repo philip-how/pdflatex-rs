@@ -721,7 +721,6 @@ pub(crate) fn validate_readset(
 ) -> Result<(), EditMismatch> {
     revalidate_resolver(readset)?;
     let view = readset.resolver.fresh_memo_view();
-    let xord: [u8; 256] = std::array::from_fn(|i| i as u8);
     for event in &readset.observations {
         match event {
             Observation::SourceOpen {
@@ -759,8 +758,9 @@ pub(crate) fn validate_readset(
                         target.id.display().to_string(),
                     ));
                 }
-                let lines = crate::host::split_lines(&raw, true, &xord);
-                if lines.len() != *line_count || translated_lines_sha256(&lines) != *lines_sha {
+                let (actual_count, actual_sha) =
+                    super::observation::identity_lines_count_and_sha256(&raw);
+                if actual_count != *line_count || actual_sha != *lines_sha {
                     return Err(EditMismatch::new(
                         "ExternalSourceLinesChanged",
                         target.id.display().to_string(),

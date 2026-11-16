@@ -1,0 +1,1 @@
+Two raw rows with same variant/row/sample accepted; earlier artifacts_equal=false overwritten by true. No duplicate exception. See duplicate-input.tsv.
