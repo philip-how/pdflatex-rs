@@ -10,14 +10,17 @@ Conserve GPT: substantial engineering/research/tests via DeepSeek, approximately
 
 THREE additional Arena Coding Router strategic advisory sessions authorized; **3 remain,0 used**. Initial completed advisor e6f83e2e is not one of these3. Only genuine stalls/important direction changes, not routine reviews; track actual attempts/purpose before launch. provideropencode/modelarena/coding-router-preview/variantHIGH (NOTmax), concise brief/no children/code. $50 shared credits is not per-call allowance; no enforceable dollar cap/executed model/spend exposed. Failed old Cursor Fable quota is not permission to retry it.
 
-## Active P0 engineering — 2026-11-16T04:03Z
+## P0 producers COMPLETE, unreviewed/unmerged — 2026-11-16T04:37Z
 
-Task `node:delegated-task:command%3Amcp%3A797018f6-c928-4166-858a-5be4708aa4a7%3Adelegate-task%3A87aff5d9-a490-424e-b3c2-f0920a7a246c`
-DeepSeek opencode-go/deepseek-v4.1-flash/max, isolated prepared53f3c746 on rootmetadatafix9e4723b5. P0 opt-in observations/source raw receipts/eventtime generation/resolverbaseline+freshmemos/boundedlocalbaseline ONLY, no positiveeditAPI. Nochildren/modelcalls/review/PR/main-trialpush/manager+PLANedit. Aim90min/cap100 or05:45Z earlier. Rootverifiedguardenabled/bound/future05:55 BEFORElaunch. Completionwakes; ENDturn/no polling. At05:55 cancelthis task ifstillactive, preserveunverifiedWIP, next10:00continue SAMEfeature, notfreshparallelimplementation.
+Task87aff5d9 COMPLETE. SAME feature branch `t3/edited-reuse-p0-producers` in `/home/philip/.t3/worktrees/latex-rs/t3-eb68e3a6-d253ae8b6fcfb2db`. Source a140424927afacb339a56c0caf1a2f3522cabe84, docs f66f5dd3670137772de2e8ae6605880f8748d49f. ACTUAL git tree6456a5c0d19fceb13f80cee6a524f8b89d32dc70 (completion fulltree typo; REPORT correct). Source/test tail empty. Child pushed local-origin only; root pushed exact f66f5dd3 to GitHub origin and verified BOTH remoteheads identical. Clean child tree supplied; root prep branch clean.
 
-Rootcurrentlyon t3/edit-admission-preparation; reviewedtrial7b724cd2 still635/0/66. Rootmetadatafix9e4723b5: statusfromVM +assertpausedbranchstatus equality; focused1/0 /var/tmp/lrs-paused-status-fix-2026-11-16.log, no new fullsuite; carryinto finalcoherentfeaturegate. Preparationnotes53f3c746 pushedorigin. No intermediate merge/GO orSolreview; P1admission+guard+commitpoison at10:00 withfinalproofs/prereview/finalsuite+SolHIGH later.
+Report at child `docs/trial/edited-reuse-p0-producers-2026-11-16/REPORT.md`. Root read it, verified all11source-file hashes againstfreshgitarchive and actual log resultsections17/0producers,64/0affectedSession (includes17 andgatedno-ops),12+1+1kpse. No fullsuite or genuine gatedsnapshot campaign. Default-offoptinledger +actualraw/source/read/stat/lookup/outputphase receipts, resolverloadedbytesprovenance/freshmemo view, cappedlocalbaseline. No admission/guard/poison/positiveeditAPI/GO/merge. Reviewedtrial still635/0/66; rootmetadata9e4723b5 remainsinfeature ancestry, no retestneeded yet.
 
-Seventhcleanup04:01:1221397788B reclaimed from6inactiveoldtargets rlib/rmeta only,174retained executable/format SHAunchanged, noactivewriters. Record /var/tmp/latex-rs-cache-maintenance-2026-11-16-seventh.json. Free2.4GiB afterrootfocusedbuild; canonicaltargetserial, stopBEFORE1.5GiB, preserveallfrozenhelpers/proofs. No activebuild onlaunch. ThreeArena reservesunused. Nexttask return shouldname exactfeaturebranch/head/coverageholes for10:00continuation; do not claim generalreusefromP0.
+P0 explicitremainingholes: source origin stamped atnote_source_open, not embedded in readreturn; perwriteoutputbytes nothashed (open/closeversions/readstatphase captured); unknown/unobserveddist/native-onlyroutes listedOBSERVATION_COVERAGE_HOLES. P1 must conservativelyvalidate/refuse missing evidence, notassumeP0complete. Globaljournal remainsdiagnostic. No final review now; complete wholefeature first.
+
+At10:00 continue SAME branch/worktree fromf66f5dd3, no redoP0/newparallelimplementation. Original paid task id `node:delegated-task:command%3Amcp%3A797018f6-c928-4166-858a-5be4708aa4a7%3Adelegate-task%3A87aff5d9-a490-424e-b3c2-f0920a7a246c`; childthread `thread:delegated-task:command%3Amcp%3A797018f6-c928-4166-858a-5be4708aa4a7%3Adelegate-task%3A87aff5d9-a490-424e-b3c2-f0920a7a246c`. An implementation continuation may use existingchild t3_thread_send (read thread first, not a review/recheck); newreviewlater mustbe newdelegate. Next P1mainprefix/admission/instantiateedited +P2freshresolvalidation/runtimeguard/commitpoison; source/readidentity gaps beforeacceptance; immutablepassbaseline positive/negativeproofs +DSpre-review+onefinalsuite/SolHIGH. Rootprep currentlye3019de0+notes; do notmerge feature totrial yet.
+
+No activepaid tasks now, no WIPleftunclean. Existing guard05:55UTC enabled/bound and future; retainit tochain10:00, no new largejobbeforepause (04window restrictedP0only). Child cap05:45 no longeractive. Free2.2GiB supplied; preservehelpers/canonicaltargetserial, stopBEFORE1.5GiB. ThreeArena reservesunused. No corpus/schema/gate/support/speedclaim change.
 
 ## Reviewed source and support boundary
 
@@ -29,7 +32,7 @@ Root-owned metadata fix prepared on separate t3/edit-admission-preparation as9e4
 
 Corpus historical108compiled/292auxpasses exact,106fullpasses + accepted14505referenceallocatorbug (strictFAIL) and08149comparerbudgetNOVERDICT. Font-six-only ignoredRED deferral unchanged. No100%parity/speed/fullcorpus exit claim. V12 parked/unreviewed bf1831eb/d4b3313d, not imported.
 
-## Latest design: next work, no active children
+## Latest design: coherent feature plan
 
 DeepSeek b3aad516 COMPLETE docs-only contract f49e9453d00b02b89c3d6b71e629c9fe4d760876, merged6e9cee5023c575fc9ba9d1eb9d9f0dca044735f1. Protected source unchanged, fresharchive3-entry manifest verified. Read:
 - docs/trial/session-edit-admission-contract-2026-11-16/ROOT-IMPLEMENTATION-PLAN.md (root decision takes precedence)
@@ -39,7 +42,7 @@ Next04:00 paidwindow: P0 opt-in source/read/stat/lookup observation producers, p
 
 Important correctness: exact readbytes validation, no hash-then-unchecked-reread; commitrevalidate cache-only prefix dependencies too; positive+negative search/shadowing/casefold with freshmemo view; actual eventtime aux/out input vsownedoutput generation; mainrawutility edits refused; prefix/currentbuffer/pendingtoken preserved; admission boundexact snapshot; memorysource overlay andlinebanks consistent; unsupportedoutside-rootfuture reads canrefuse. No race-free filesystem/crash-atomicity promise. Complete coherent feature required before merge/support.
 
-04:00 resume actual2026-11-16T04:00:11Z. FIRST SAMEguard updated05:55UTC, returned enabled/bound manager/future05:55 verified beforepaidlaunch. No paidwork duringpause/no active children onresume. P0 engineering tostart from rootpreparedmetadatafix; no positiveedit API or intermediateGO. Source trial remains reviewed635/0/66; parent on separate preparationfeature. Endturn afterdelegate next, no polling.
+04:00 resume actual2026-11-16T04:00:11Z. FIRST SAMEguard updated05:55UTC, returned enabled/bound manager/future05:55 verified beforepaidlaunch. No paidwork duringpause/no active children onresume. P0 completed and preserved as above; no positiveedit API or intermediateGO. Source trial remains reviewed635/0/66; parent on separate preparationfeature. Endturn afterdelegate next, no polling.
 
 ## Research evidence retained
 
