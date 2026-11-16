@@ -1,0 +1,34 @@
+[
+  {
+    "case": "late-stable-a",
+    "stable_pass": true
+  },
+  {
+    "case": "late-stable-b",
+    "stable_pass": true
+  },
+  {
+    "case": "late-retarget",
+    "refusal": "LookupPathChanged",
+    "durable_bytes_unchanged": true
+  },
+  {
+    "case": "late-bytechange",
+    "refusal": "LateResourceChanged",
+    "durable_bytes_unchanged": true
+  },
+  {
+    "case": "absence-absent",
+    "stable_pass": true
+  },
+  {
+    "case": "absence-appear",
+    "refusal": "AbsenceBecamePresent",
+    "durable_bytes_unchanged": true
+  },
+  {
+    "case": "absence-present",
+    "refusal": "UnreceiptedExternalLookup",
+    "durable_bytes_unchanged": true
+  }
+]
