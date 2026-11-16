@@ -1,0 +1,163 @@
+## End-to-end medians (ms), n=7 after 2 warmups
+row	variant	session	setup	run/admit	instantiate	continue	commit	total
+plain-EndPreamble	branch	-	-	1.025	2.381	7.601	3.662	14.604
+plain-EndPreamble	clean-untracked	23.633	16.943	21.175	-	-	3.448	66.623
+plain-EndPreamble	clean-tracked	23.704	16.814	21.366	-	-	3.459	65.287
+plain-AfterFirstShipout	branch	-	-	1.625	2.910	2.285	3.793	10.597
+plain-AfterFirstShipout	clean-untracked	27.392	16.908	21.096	-	-	3.341	69.154
+plain-AfterFirstShipout	clean-tracked	28.906	16.933	21.414	-	-	3.370	70.944
+hyperref-pass2-EndPreamble	branch	-	-	8.042	3.690	12.478	11.967	36.226
+hyperref-pass2-EndPreamble	clean-untracked	27.762	16.892	139.590	-	-	4.986	189.420
+hyperref-pass2-EndPreamble	clean-tracked	28.420	16.891	142.314	-	-	5.096	192.492
+hyperref-pass2-AfterFirstShipout	branch	-	-	8.851	4.260	5.929	12.022	31.078
+hyperref-pass2-AfterFirstShipout	clean-untracked	23.090	17.037	139.485	-	-	5.003	184.920
+hyperref-pass2-AfterFirstShipout	clean-tracked	23.583	17.194	141.733	-	-	5.152	187.663
+02010-warmaux-EndPreamble	branch	-	-	9.775	3.662	235.656	16.247	265.522
+02010-warmaux-EndPreamble	clean-untracked	24.161	16.973	330.404	-	-	5.273	378.736
+02010-warmaux-EndPreamble	clean-tracked	27.490	17.249	336.656	-	-	6.001	385.453
+02010-warmaux-AfterFirstShipout	branch	-	-	12.091	4.477	214.906	16.765	248.457
+02010-warmaux-AfterFirstShipout	clean-untracked	23.162	17.024	329.488	-	-	5.226	375.353
+02010-warmaux-AfterFirstShipout	clean-tracked	23.509	16.897	335.891	-	-	6.102	382.716
+
+## Branch phase share of end-to-end (median)
+plain-EndPreamble
+  admission_total               1.025 ms    7.0%
+  instantiate_total             2.381 ms   16.3%
+  continuation                  7.601 ms   52.0%
+  commit_total                  3.662 ms   25.1%
+  admit.build_readset           0.017 ms    0.1%
+  admit.validate_readset        0.988 ms    6.8%
+  validate.resolver             0.855 ms    5.9%
+  validate.local                0.092 ms    0.6%
+  instantiate.deep_clone        2.365 ms   16.2%
+  instantiate.derive            0.009 ms    0.1%
+  commit.guard                  1.372 ms    9.4%
+  guard.readset                 0.961 ms    6.6%
+  guard.late_lookups            0.111 ms    0.8%
+  guard.late_resources          0.295 ms    2.0%
+  guard.main_source             0.003 ms    0.0%
+  commit.preflight              0.028 ms    0.2%
+plain-AfterFirstShipout
+  admission_total               1.625 ms   15.3%
+  instantiate_total             2.910 ms   27.5%
+  continuation                  2.285 ms   21.6%
+  commit_total                  3.793 ms   35.8%
+  admit.build_readset           0.021 ms    0.2%
+  admit.validate_readset        1.582 ms   14.9%
+  validate.resolver             0.838 ms    7.9%
+  validate.local                0.070 ms    0.7%
+  instantiate.deep_clone        2.888 ms   27.3%
+  instantiate.derive            0.014 ms    0.1%
+  commit.guard                  1.581 ms   14.9%
+  guard.readset                 1.576 ms   14.9%
+  guard.late_lookups            0.000 ms    0.0%
+  guard.late_resources          0.000 ms    0.0%
+  guard.main_source             0.003 ms    0.0%
+  commit.preflight              0.028 ms    0.3%
+hyperref-pass2-EndPreamble
+  admission_total               8.042 ms   22.2%
+  instantiate_total             3.690 ms   10.2%
+  continuation                 12.478 ms   34.4%
+  commit_total                 11.967 ms   33.0%
+  admit.build_readset           0.050 ms    0.1%
+  admit.validate_readset        7.951 ms   21.9%
+  validate.resolver             0.871 ms    2.4%
+  validate.local                0.184 ms    0.5%
+  instantiate.deep_clone        3.623 ms   10.0%
+  instantiate.derive            0.043 ms    0.1%
+  commit.guard                  8.294 ms   22.9%
+  guard.readset                 7.726 ms   21.3%
+  guard.late_lookups            0.247 ms    0.7%
+  guard.late_resources          0.319 ms    0.9%
+  guard.main_source             0.004 ms    0.0%
+  commit.preflight              0.036 ms    0.1%
+hyperref-pass2-AfterFirstShipout
+  admission_total               8.851 ms   28.5%
+  instantiate_total             4.260 ms   13.7%
+  continuation                  5.929 ms   19.1%
+  commit_total                 12.022 ms   38.7%
+  admit.build_readset           0.082 ms    0.3%
+  admit.validate_readset        8.728 ms   28.1%
+  validate.resolver             0.852 ms    2.7%
+  validate.local                0.186 ms    0.6%
+  instantiate.deep_clone        4.157 ms   13.4%
+  instantiate.derive            0.068 ms    0.2%
+  commit.guard                  8.587 ms   27.6%
+  guard.readset                 8.457 ms   27.2%
+  guard.late_lookups            0.124 ms    0.4%
+  guard.late_resources          0.000 ms    0.0%
+  guard.main_source             0.004 ms    0.0%
+  commit.preflight              0.037 ms    0.1%
+02010-warmaux-EndPreamble
+  admission_total               9.775 ms    3.7%
+  instantiate_total             3.662 ms    1.4%
+  continuation                235.656 ms   88.8%
+  commit_total                 16.247 ms    6.1%
+  admit.build_readset           0.049 ms    0.0%
+  admit.validate_readset        8.990 ms    3.4%
+  validate.resolver             0.851 ms    0.3%
+  validate.local                0.184 ms    0.1%
+  instantiate.deep_clone        3.405 ms    1.3%
+  instantiate.derive            0.202 ms    0.1%
+  commit.guard                 11.701 ms    4.4%
+  guard.readset                 8.873 ms    3.3%
+  guard.late_lookups            1.817 ms    0.7%
+  guard.late_resources          0.978 ms    0.4%
+  guard.main_source             0.062 ms    0.0%
+  commit.preflight              0.031 ms    0.0%
+02010-warmaux-AfterFirstShipout
+  admission_total              12.091 ms    4.9%
+  instantiate_total             4.477 ms    1.8%
+  continuation                214.906 ms   86.5%
+  commit_total                 16.765 ms    6.7%
+  admit.build_readset           0.073 ms    0.0%
+  admit.validate_readset       11.285 ms    4.5%
+  validate.resolver             0.872 ms    0.4%
+  validate.local                0.184 ms    0.1%
+  instantiate.deep_clone        4.194 ms    1.7%
+  instantiate.derive            0.216 ms    0.1%
+  commit.guard                 12.454 ms    5.0%
+  guard.readset                11.152 ms    4.5%
+  guard.late_lookups            0.922 ms    0.4%
+  guard.late_resources          0.309 ms    0.1%
+  guard.main_source             0.062 ms    0.0%
+  commit.preflight              0.030 ms    0.0%
+
+## One-time setup/capture medians (ms)
+02010-warmaux-AfterFirstShipout	session=28.040	setup=16.807	run_to_boundary=118.419	capture=7.525	sum=170.791
+02010-warmaux-EndPreamble	session=25.760	setup=17.504	run_to_boundary=152.709	capture=4.407	sum=200.380
+hyperref-pass2-AfterFirstShipout	session=23.412	setup=17.301	run_to_boundary=129.674	capture=6.476	sum=176.863
+hyperref-pass2-EndPreamble	session=25.732	setup=16.753	run_to_boundary=183.809	capture=4.471	sum=230.764
+plain-AfterFirstShipout	session=23.193	setup=17.150	run_to_boundary=20.827	capture=4.071	sum=65.241
+plain-EndPreamble	session=23.216	setup=17.042	run_to_boundary=15.109	capture=2.925	sum=58.292
+
+## Same-snapshot second distinct edit (ms)
+02010-warmaux-AfterFirstShipout	reset=0.626	admit=12.062	inst=4.475	continue=215.081	commit=16.745	flags=['true', 'true', 'true']
+02010-warmaux-EndPreamble	reset=0.779	admit=9.809	inst=4.118	continue=237.012	commit=16.232	flags=['true', 'true', 'true']
+hyperref-pass2-AfterFirstShipout	reset=0.510	admit=8.894	inst=4.250	continue=5.936	commit=12.024	flags=['true', 'true', 'true']
+hyperref-pass2-EndPreamble	reset=0.510	admit=8.055	inst=3.695	continue=13.013	commit=12.243	flags=['true', 'true', 'true']
+plain-AfterFirstShipout	reset=0.248	admit=1.702	inst=3.320	continue=2.526	commit=3.804	flags=['true', 'true', 'true']
+plain-EndPreamble	reset=0.236	admit=1.110	inst=2.376	continue=7.785	commit=3.695	flags=['true', 'true', 'true']
+
+## Local-root fanout control
+0	2947948	1005957	3548195	4	18477	2715054080	instrumented
+100	3399855	1360212	4116320	104	24057	2714632192	instrumented
+1000	7064382	4555741	8967585	1004	76257	2710908928	instrumented
+
+## RSS memory (KiB)
+memory-hyperref-pass2-after-first-shipout	attempt-no-snapshot	0	61112	61112
+memory-hyperref-pass2-after-first-shipout	retained-1	1	68932	68932
+memory-hyperref-pass2-after-first-shipout	retained-2	2	85264	85264
+memory-hyperref-pass2-after-first-shipout	branch-live	2	103756	103756
+memory-02010-warmaux-after-first-shipout	attempt-no-snapshot	0	103888	103888
+memory-02010-warmaux-after-first-shipout	retained-1	1	103892	103892
+memory-02010-warmaux-after-first-shipout	retained-2	2	103896	103896
+memory-02010-warmaux-after-first-shipout	branch-live	2	116216	116216
+
+## Exactness counters
+branches: 54
+clean-untracked: 54
+clean-tracked: 54
+artifact-differ rows: 0
+guard FAIL rows: 0
+commit problem rows: 0

@@ -1,0 +1,11 @@
+
+running 6 tests
+test session::edit_measure_tests::measure_edited_suffix_02010_after_first_shipout ... ok
+test session::edit_measure_tests::measure_edited_suffix_02010_endpreamble ... ok
+test session::edit_measure_tests::measure_edited_suffix_hyperref_after_first_shipout ... ok
+test session::edit_measure_tests::measure_edited_suffix_hyperref_endpreamble ... ok
+test session::edit_measure_tests::measure_edited_suffix_plain_after_first_shipout ... ok
+test session::edit_measure_tests::measure_edited_suffix_plain_endpreamble ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 397 filtered out; finished in 34.64s
+
