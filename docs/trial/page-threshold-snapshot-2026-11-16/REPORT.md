@@ -116,7 +116,11 @@ cargo test -j1 -p lrs-vm -p lrs-kpse \
 
 with `LRS_SNAPSHOT_PROOF=1`, serial cargo, canonical target, TinyTeX PATH,
 fixed clock/SDE and UTC/C locale. Result **693 passed / 0 failed / 66 ignored**,
-25 result sections (baseline 687 + exactly six new test functions). The old
+25 result sections (baseline 687 + exactly six new test functions). Three of
+the six new functions use heavy fixtures and return early unless
+`LRS_SNAPSHOT_PROOF=1`; the other three run without it. Both the final full
+suite and the explicit focused run set the switch, so all six executed as real
+proofs in the counted runs (no gated replacement of baseline tests). The old
 snapshot proofs ran, including `snapshot_arxiv_02010_warm_aux`,
 `snapshot_hyperref_image_import_pass2`, branch mutation/isolation and plain
 boundaries. Full log: `logs/full-suite.log`, SHA-256
