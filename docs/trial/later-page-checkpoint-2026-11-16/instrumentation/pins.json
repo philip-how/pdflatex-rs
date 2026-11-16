@@ -1,0 +1,70 @@
+{
+  "date_utc": "2026-11-16",
+  "base_commit": "f71f2f6833e1e5c3afc5596fb94e4e316ff5af65",
+  "reviewed_source_commit": "cf3a3f7220e1be47e7f366e1c921f4e714d978a0",
+  "crates_tree": "bd63056cc2dc0829352682e3c4704ca39bcae5ae",
+  "branch": "t3/checkpoint-page-work-research",
+  "diagnostic_patch": "instrumentation/instrumentation.patch",
+  "patch_sha256": "6133fb4e3c30cf14db08edc531cf06d96d1b52109ba36517bff0e4f68e66ab5d",
+  "measurements": {
+    "primary": "evidence/primary",
+    "taps": "evidence/taps",
+    "primary_build": "uninstrumented release libtest",
+    "taps_build": "release libtest with --cfg lrs_measure_taps; taps enabled",
+    "samples": "2 warmups + n=7 measured; CPU3; serial",
+    "rows": ["02010 page1", "02010 page10", "02010 page20", "02010 page25", "hyperref page1 control"]
+  },
+  "build": {
+    "target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+    "CARGO_INCREMENTAL": "0",
+    "jobs": 1,
+    "TMPDIR": "/var/tmp",
+    "profile": "release",
+    "instrumented_rustflags": "--cfg lrs_measure_taps -A unexpected_cfgs",
+    "uninstrumented_rustflags": ""
+  },
+  "helpers": [
+    {
+      "path": "/var/tmp/lrs-page-probe-2026-11-16/helpers/lrs_vm-libtest-uninstrumented",
+      "sha256": "d8ac6b5cb269d7ad1d75183aade53d30570468617bf34ec867be9d3ad64fce54",
+      "size": 9164688,
+      "tests": 399,
+      "note": "primary release libtest; taps compile to no-op wrappers"
+    },
+    {
+      "path": "/var/tmp/lrs-page-probe-2026-11-16/helpers/lrs_vm-libtest-instrumented",
+      "sha256": "ffe2684efa66d17d567a05c52225bdc34c5b725c140f77eeaf45e38e8759818c",
+      "size": 9175536,
+      "tests": 399,
+      "note": "release libtest; timing taps compiled in; detailed attribution only"
+    }
+  ],
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "size": 11326570
+  },
+  "source_files_instrumented": {
+    "crates/lrs-vm/src/dispatch.rs": "dec1dc9256c94e2189d672e2fdd7a7373a6bbce98dc2b7ac0a7f97f72e861761",
+    "crates/lrs-vm/src/session/edit.rs": "0cafe275458beb9fd901a7966a1460c83b2650d52e521c889411c5a7d2e0ed70",
+    "crates/lrs-vm/src/session/io.rs": "ac007b32f4ecff708520e14950365f575357e5e8a0f86e5d110419f8e02ac8ae",
+    "crates/lrs-vm/src/session/mod.rs": "18d97a23e3ea2cd56561dd20ea23ed75fba5e4e013476c8bf994525a0283d6d0",
+    "crates/lrs-vm/src/session/snapshot.rs": "c769550c240c9f89a3829692fa307926e30c768a0e5b5b8f92d5defe7991c167",
+    "crates/lrs-vm/src/session/taps.rs": "ba0362929db781922153967a76959c1ce031b626fbd7bd71f18d17ad5c5ab48f",
+    "crates/lrs-vm/src/session/edit_measure_tests.rs": "5a8bd289f2c850787537136c59e35020ee711bc210074ead365bd95107965e47"
+  },
+  "source_files_after_revert": {
+    "crates/lrs-vm/src/dispatch.rs": "3e0e4d6bf7f0bbfb8d4ce7a91d4638991b02440ee73db214d3de9805070d8d29",
+    "crates/lrs-vm/src/session/edit.rs": "553847b718539f3389891f0326441b96ba666402fb4e8b762143415cec24b443",
+    "crates/lrs-vm/src/session/io.rs": "e21db4f3d6a9a6b7323a90b261c111d31a5267d592ee3764bbfc281074064e8b",
+    "crates/lrs-vm/src/session/mod.rs": "9258aa886b015278c4256dd1615336f0922a12656ea957efcfb9b6f2474fcf5c",
+    "crates/lrs-vm/src/session/snapshot.rs": "0884b00ac340f6140cb153c25503cfb7105a24484b0ce4dc945d33ce888a4b6b"
+  },
+  "protected_diff_after_revert": "EMPTY",
+  "storage": {
+    "free_bytes_before_build": 6302154752,
+    "free_bytes_after_campaign": 6265225216,
+    "scratch_bytes": "~37 MB including retained artifacts",
+    "canonical_target_only": true
+  }
+}

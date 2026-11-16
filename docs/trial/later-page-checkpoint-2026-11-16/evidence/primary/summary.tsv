@@ -1,0 +1,60 @@
+02010-warmaux-page1	branch-e2e	mean=253086669	median=251384715	min=250007595	max=265752644	n=7
+02010-warmaux-page1	branch-admission	mean=12220718	median=12107229	min=11941368	max=12865538
+02010-warmaux-page1	branch-instantiate	mean=4724345	median=4702564	min=4626103	max=4913203
+02010-warmaux-page1	branch-continuation	mean=218906382	median=216840708	min=216058787	max=232040530
+02010-warmaux-page1	branch-commit	mean=17235223	median=17144643	min=16940573	max=17992250
+02010-warmaux-page1	clean-fresh-total	mean=380513240	median=379728050	min=378124972	max=386867057	n=7
+02010-warmaux-page1	clean-persistent-total	mean=358435336	median=356588133	min=354724207	max=366935494	n=7	session_one_time=25495314
+02010-warmaux-page1	clean-persistent-setup	mean=17601245	median=17320900	min=17137845	max=19373995
+02010-warmaux-page1	clean-persistent-run	mean=333672569	median=333430790	min=331615472	max=337819316
+02010-warmaux-page1	clean-persistent-commit	mean=7161521	median=5507399	min=5368113	max=15687763
+02010-warmaux-page1	one-time-setup-capture	188503886	session=34804401	setup=23604423	boundary=119797219	capture=10297843	persistent_clean_session=25495314
+02010-warmaux-page1	reset-mean-median	mean=2545734	median=3715684	edit-write-mean=601944
+02010-warmaux-page10	branch-e2e	mean=191653823	median=190994131	min=190186639	max=193676829	n=7
+02010-warmaux-page10	branch-admission	mean=13133049	median=13114739	min=12995711	max=13370623
+02010-warmaux-page10	branch-instantiate	mean=5388251	median=5363684	min=5323067	max=5465717
+02010-warmaux-page10	branch-continuation	mean=155604141	median=155243283	min=153926997	max=157411487
+02010-warmaux-page10	branch-commit	mean=17528381	median=17449523	min=17391550	max=17817034
+02010-warmaux-page10	clean-fresh-total	mean=383869065	median=383797500	min=381824451	max=386244063	n=7
+02010-warmaux-page10	clean-persistent-total	mean=356655175	median=356716942	min=354999844	max=357889275	n=7	session_one_time=29085962
+02010-warmaux-page10	clean-persistent-setup	mean=17405226	median=17373284	min=17191089	max=17558493
+02010-warmaux-page10	clean-persistent-run	mean=333822290	median=333851958	min=331982720	max=335198670
+02010-warmaux-page10	clean-persistent-commit	mean=5427658	median=5419887	min=5274282	max=5543745
+02010-warmaux-page10	one-time-setup-capture	236248050	session=22800365	setup=17101922	boundary=188353813	capture=7991950	persistent_clean_session=29085962
+02010-warmaux-page10	reset-mean-median	mean=2573898	median=3767000	edit-write-mean=1270182
+02010-warmaux-page20	branch-e2e	mean=110773057	median=110614790	min=110020664	max=112418116	n=7
+02010-warmaux-page20	branch-admission	mean=13365521	median=13354199	min=13261693	max=13476062
+02010-warmaux-page20	branch-instantiate	mean=5906697	median=5869731	min=5770136	max=6044407
+02010-warmaux-page20	branch-continuation	mean=73891997	median=73752403	min=73153232	max=75202928
+02010-warmaux-page20	branch-commit	mean=17608841	median=17562042	min=17467170	max=17748707
+02010-warmaux-page20	clean-fresh-total	mean=386576003	median=384704278	min=381902294	max=395480478	n=7
+02010-warmaux-page20	clean-persistent-total	mean=355774017	median=355147220	min=354067085	max=358895972	n=7	session_one_time=22591401
+02010-warmaux-page20	clean-persistent-setup	mean=17392696	median=17405446	min=17039024	max=17848380
+02010-warmaux-page20	clean-persistent-run	mean=332926483	median=331962696	min=331547971	max=335908282
+02010-warmaux-page20	clean-persistent-commit	mean=5454836	median=5426983	min=5373051	max=5569275
+02010-warmaux-page20	one-time-setup-capture	300170992	session=22693570	setup=16938139	boundary=252514040	capture=8025243	persistent_clean_session=22591401
+02010-warmaux-page20	reset-mean-median	mean=615508	median=617287	edit-write-mean=1199195
+02010-warmaux-page25	branch-e2e	mean=70270449	median=70459475	min=68805155	max=71488580	n=7
+02010-warmaux-page25	branch-admission	mean=13654933	median=13665898	min=13515933	max=13781451
+02010-warmaux-page25	branch-instantiate	mean=6609052	median=6370182	min=6228679	max=7525067
+02010-warmaux-page25	branch-continuation	mean=32260549	median=32308929	min=31549715	max=33153720
+02010-warmaux-page25	branch-commit	mean=17745914	median=17788671	min=17510828	max=17942401
+02010-warmaux-page25	clean-fresh-total	mean=385368264	median=384441878	min=382945039	max=393557309	n=7
+02010-warmaux-page25	clean-persistent-total	mean=355868184	median=355817955	min=353635377	max=359064728	n=7	session_one_time=22800752
+02010-warmaux-page25	clean-persistent-setup	mean=17266147	median=17261704	min=17160120	max=17392635
+02010-warmaux-page25	clean-persistent-run	mean=333171337	median=333192315	min=330855607	max=336317049
+02010-warmaux-page25	clean-persistent-commit	mean=5430699	median=5428995	min=5379443	max=5499154
+02010-warmaux-page25	one-time-setup-capture	333094079	session=23025686	setup=17365931	boundary=286071302	capture=6631160	persistent_clean_session=22800752
+02010-warmaux-page25	reset-mean-median	mean=669543	median=639086	edit-write-mean=1208461
+hyperref-pass2-page1	branch-e2e	mean=31582995	median=31549923	min=31415444	max=31809074	n=7
+hyperref-pass2-page1	branch-admission	mean=8723291	median=8683621	min=8644904	max=8828957
+hyperref-pass2-page1	branch-instantiate	mean=4441267	median=4431059	min=4359966	max=4524126
+hyperref-pass2-page1	branch-continuation	mean=5961304	median=5933139	min=5892433	max=6101449
+hyperref-pass2-page1	branch-commit	mean=12457131	median=12498982	min=12325461	max=12532686
+hyperref-pass2-page1	clean-fresh-total	mean=187310321	median=187267232	min=186523636	max=187979236	n=7
+hyperref-pass2-page1	clean-persistent-total	mean=163900112	median=162553061	min=161337156	max=172745621	n=7	session_one_time=24310903
+hyperref-pass2-page1	clean-persistent-setup	mean=17307221	median=17308884	min=17093208	max=17689894
+hyperref-pass2-page1	clean-persistent-run	mean=139942633	median=139657896	min=139145680	max=141263740
+hyperref-pass2-page1	clean-persistent-commit	mean=6650257	median=5120256	min=4930682	max=15859504
+hyperref-pass2-page1	one-time-setup-capture	185102526	session=22920018	setup=16833634	boundary=140176393	capture=5172481	persistent_clean_session=24310903
+hyperref-pass2-page1	reset-mean-median	mean=458430	median=456668	edit-write-mean=1800762

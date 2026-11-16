@@ -1,0 +1,715 @@
+02010-warmaux-page1	capture	capture.deep_clone	10005962
+02010-warmaux-page1	capture	capture.edit_baseline	223133
+02010-warmaux-page1	capture	capture.local_baseline	152832
+02010-warmaux-page1	sample0	branch	admit.build_readset	61067
+02010-warmaux-page1	sample0	branch	admit.read_edited	11450
+02010-warmaux-page1	sample0	branch	admit.validate_readset	11084932
+02010-warmaux-page1	sample0	branch	commit.flush	84
+02010-warmaux-page1	sample0	branch	commit.guard	12423453
+02010-warmaux-page1	sample0	branch	commit.preflight	29936
+02010-warmaux-page1	sample0	branch	guard.late_lookups	913470
+02010-warmaux-page1	sample0	branch	guard.late_resources	313663
+02010-warmaux-page1	sample0	branch	guard.main_source	64029
+02010-warmaux-page1	sample0	branch	guard.readset	11127323
+02010-warmaux-page1	sample0	branch	instantiate.deep_clone	4386855
+02010-warmaux-page1	sample0	branch	instantiate.derive	269093
+02010-warmaux-page1	sample0	branch	validate.local	185254
+02010-warmaux-page1	sample0	branch	validate.resolver	842486
+02010-warmaux-page1	sample1	branch	admit.build_readset	88205
+02010-warmaux-page1	sample1	branch	admit.read_edited	22488
+02010-warmaux-page1	sample1	branch	admit.validate_readset	11253553
+02010-warmaux-page1	sample1	branch	commit.flush	63
+02010-warmaux-page1	sample1	branch	commit.guard	12512068
+02010-warmaux-page1	sample1	branch	commit.preflight	29539
+02010-warmaux-page1	sample1	branch	guard.late_lookups	920691
+02010-warmaux-page1	sample1	branch	guard.late_resources	309733
+02010-warmaux-page1	sample1	branch	guard.main_source	63828
+02010-warmaux-page1	sample1	branch	guard.readset	11214115
+02010-warmaux-page1	sample1	branch	instantiate.deep_clone	4240027
+02010-warmaux-page1	sample1	branch	instantiate.derive	240736
+02010-warmaux-page1	sample1	branch	validate.local	190066
+02010-warmaux-page1	sample1	branch	validate.resolver	872990
+02010-warmaux-page1	sample2	branch	admit.build_readset	92700
+02010-warmaux-page1	sample2	branch	admit.read_edited	11982
+02010-warmaux-page1	sample2	branch	admit.validate_readset	11407095
+02010-warmaux-page1	sample2	branch	commit.flush	70
+02010-warmaux-page1	sample2	branch	commit.guard	12513055
+02010-warmaux-page1	sample2	branch	commit.preflight	30673
+02010-warmaux-page1	sample2	branch	guard.late_lookups	930475
+02010-warmaux-page1	sample2	branch	guard.late_resources	312354
+02010-warmaux-page1	sample2	branch	guard.main_source	63736
+02010-warmaux-page1	sample2	branch	guard.readset	11202387
+02010-warmaux-page1	sample2	branch	instantiate.deep_clone	4349550
+02010-warmaux-page1	sample2	branch	instantiate.derive	241506
+02010-warmaux-page1	sample2	branch	validate.local	194879
+02010-warmaux-page1	sample2	branch	validate.resolver	869839
+02010-warmaux-page1	sample3	branch	admit.build_readset	91202
+02010-warmaux-page1	sample3	branch	admit.read_edited	23083
+02010-warmaux-page1	sample3	branch	admit.validate_readset	11240310
+02010-warmaux-page1	sample3	branch	commit.flush	63
+02010-warmaux-page1	sample3	branch	commit.guard	12588076
+02010-warmaux-page1	sample3	branch	commit.preflight	30365
+02010-warmaux-page1	sample3	branch	guard.late_lookups	928504
+02010-warmaux-page1	sample3	branch	guard.late_resources	325150
+02010-warmaux-page1	sample3	branch	guard.main_source	63345
+02010-warmaux-page1	sample3	branch	guard.readset	11267010
+02010-warmaux-page1	sample3	branch	instantiate.deep_clone	4289654
+02010-warmaux-page1	sample3	branch	instantiate.derive	239577
+02010-warmaux-page1	sample3	branch	validate.local	186760
+02010-warmaux-page1	sample3	branch	validate.resolver	872233
+02010-warmaux-page1	sample4	branch	admit.build_readset	106461
+02010-warmaux-page1	sample4	branch	admit.read_edited	11003
+02010-warmaux-page1	sample4	branch	admit.validate_readset	11382132
+02010-warmaux-page1	sample4	branch	commit.flush	62
+02010-warmaux-page1	sample4	branch	commit.guard	12549695
+02010-warmaux-page1	sample4	branch	commit.preflight	30723
+02010-warmaux-page1	sample4	branch	guard.late_lookups	921357
+02010-warmaux-page1	sample4	branch	guard.late_resources	315495
+02010-warmaux-page1	sample4	branch	guard.main_source	66910
+02010-warmaux-page1	sample4	branch	guard.readset	11241327
+02010-warmaux-page1	sample4	branch	instantiate.deep_clone	4342549
+02010-warmaux-page1	sample4	branch	instantiate.derive	238928
+02010-warmaux-page1	sample4	branch	validate.local	187281
+02010-warmaux-page1	sample4	branch	validate.resolver	876953
+02010-warmaux-page1	sample5	branch	admit.build_readset	94675
+02010-warmaux-page1	sample5	branch	admit.read_edited	22352
+02010-warmaux-page1	sample5	branch	admit.validate_readset	11387495
+02010-warmaux-page1	sample5	branch	commit.flush	62
+02010-warmaux-page1	sample5	branch	commit.guard	12527840
+02010-warmaux-page1	sample5	branch	commit.preflight	29833
+02010-warmaux-page1	sample5	branch	guard.late_lookups	931212
+02010-warmaux-page1	sample5	branch	guard.late_resources	326304
+02010-warmaux-page1	sample5	branch	guard.main_source	63809
+02010-warmaux-page1	sample5	branch	guard.readset	11203056
+02010-warmaux-page1	sample5	branch	instantiate.deep_clone	4394808
+02010-warmaux-page1	sample5	branch	instantiate.derive	240595
+02010-warmaux-page1	sample5	branch	validate.local	191299
+02010-warmaux-page1	sample5	branch	validate.resolver	864960
+02010-warmaux-page1	sample6	branch	admit.build_readset	117819
+02010-warmaux-page1	sample6	branch	admit.read_edited	13019
+02010-warmaux-page1	sample6	branch	admit.validate_readset	11325427
+02010-warmaux-page1	sample6	branch	commit.flush	72
+02010-warmaux-page1	sample6	branch	commit.guard	12515410
+02010-warmaux-page1	sample6	branch	commit.preflight	30058
+02010-warmaux-page1	sample6	branch	guard.late_lookups	913063
+02010-warmaux-page1	sample6	branch	guard.late_resources	313917
+02010-warmaux-page1	sample6	branch	guard.main_source	63553
+02010-warmaux-page1	sample6	branch	guard.readset	11220633
+02010-warmaux-page1	sample6	branch	instantiate.deep_clone	4289821
+02010-warmaux-page1	sample6	branch	instantiate.derive	234850
+02010-warmaux-page1	sample6	branch	validate.local	187276
+02010-warmaux-page1	sample6	branch	validate.resolver	876885
+02010-warmaux-page1	sample7	branch	admit.build_readset	91330
+02010-warmaux-page1	sample7	branch	admit.read_edited	29018
+02010-warmaux-page1	sample7	branch	admit.validate_readset	11350996
+02010-warmaux-page1	sample7	branch	commit.flush	45
+02010-warmaux-page1	sample7	branch	commit.guard	12467755
+02010-warmaux-page1	sample7	branch	commit.preflight	30419
+02010-warmaux-page1	sample7	branch	guard.late_lookups	926278
+02010-warmaux-page1	sample7	branch	guard.late_resources	315553
+02010-warmaux-page1	sample7	branch	guard.main_source	63076
+02010-warmaux-page1	sample7	branch	guard.readset	11158809
+02010-warmaux-page1	sample7	branch	instantiate.deep_clone	4302007
+02010-warmaux-page1	sample7	branch	instantiate.derive	240285
+02010-warmaux-page1	sample7	branch	validate.local	189629
+02010-warmaux-page1	sample7	branch	validate.resolver	850847
+02010-warmaux-page1	sample8	branch	admit.build_readset	92847
+02010-warmaux-page1	sample8	branch	admit.read_edited	10747
+02010-warmaux-page1	sample8	branch	admit.validate_readset	11223964
+02010-warmaux-page1	sample8	branch	commit.flush	77
+02010-warmaux-page1	sample8	branch	commit.guard	13428503
+02010-warmaux-page1	sample8	branch	commit.preflight	33403
+02010-warmaux-page1	sample8	branch	guard.late_lookups	951933
+02010-warmaux-page1	sample8	branch	guard.late_resources	338066
+02010-warmaux-page1	sample8	branch	guard.main_source	63005
+02010-warmaux-page1	sample8	branch	guard.readset	12071235
+02010-warmaux-page1	sample8	branch	instantiate.deep_clone	4277050
+02010-warmaux-page1	sample8	branch	instantiate.derive	240719
+02010-warmaux-page1	sample8	branch	validate.local	193472
+02010-warmaux-page1	sample8	branch	validate.resolver	890328
+02010-warmaux-page1	second-edit	admit.build_readset	95630
+02010-warmaux-page1	second-edit	admit.read_edited	39845
+02010-warmaux-page1	second-edit	admit.validate_readset	11379452
+02010-warmaux-page1	second-edit	commit.flush	62
+02010-warmaux-page1	second-edit	commit.guard	12595665
+02010-warmaux-page1	second-edit	commit.preflight	30379
+02010-warmaux-page1	second-edit	guard.late_lookups	950413
+02010-warmaux-page1	second-edit	guard.late_resources	317795
+02010-warmaux-page1	second-edit	guard.main_source	63432
+02010-warmaux-page1	second-edit	guard.readset	11260628
+02010-warmaux-page1	second-edit	instantiate.deep_clone	4331099
+02010-warmaux-page1	second-edit	instantiate.derive	239906
+02010-warmaux-page1	second-edit	validate.local	187571
+02010-warmaux-page1	second-edit	validate.resolver	863650
+02010-warmaux-page10	capture	capture.deep_clone	5637303
+02010-warmaux-page10	capture	capture.edit_baseline	437812
+02010-warmaux-page10	capture	capture.local_baseline	124586
+02010-warmaux-page10	sample0	branch	admit.build_readset	363321
+02010-warmaux-page10	sample0	branch	admit.read_edited	10085
+02010-warmaux-page10	sample0	branch	admit.validate_readset	11861269
+02010-warmaux-page10	sample0	branch	commit.flush	53
+02010-warmaux-page10	sample0	branch	commit.guard	12712127
+02010-warmaux-page10	sample0	branch	commit.preflight	30462
+02010-warmaux-page10	sample0	branch	guard.late_lookups	578268
+02010-warmaux-page10	sample0	branch	guard.late_resources	168997
+02010-warmaux-page10	sample0	branch	guard.main_source	63631
+02010-warmaux-page10	sample0	branch	guard.readset	11896720
+02010-warmaux-page10	sample0	branch	instantiate.deep_clone	4583399
+02010-warmaux-page10	sample0	branch	instantiate.derive	438392
+02010-warmaux-page10	sample0	branch	validate.local	185663
+02010-warmaux-page10	sample0	branch	validate.resolver	898796
+02010-warmaux-page10	sample1	branch	admit.build_readset	314133
+02010-warmaux-page10	sample1	branch	admit.read_edited	21849
+02010-warmaux-page10	sample1	branch	admit.validate_readset	12034685
+02010-warmaux-page10	sample1	branch	commit.flush	65
+02010-warmaux-page10	sample1	branch	commit.guard	12749249
+02010-warmaux-page10	sample1	branch	commit.preflight	29351
+02010-warmaux-page10	sample1	branch	guard.late_lookups	583290
+02010-warmaux-page10	sample1	branch	guard.late_resources	154511
+02010-warmaux-page10	sample1	branch	guard.main_source	64101
+02010-warmaux-page10	sample1	branch	guard.readset	11943739
+02010-warmaux-page10	sample1	branch	instantiate.deep_clone	4640875
+02010-warmaux-page10	sample1	branch	instantiate.derive	455997
+02010-warmaux-page10	sample1	branch	validate.local	192488
+02010-warmaux-page10	sample1	branch	validate.resolver	851696
+02010-warmaux-page10	sample2	branch	admit.build_readset	327536
+02010-warmaux-page10	sample2	branch	admit.read_edited	10339
+02010-warmaux-page10	sample2	branch	admit.validate_readset	11983804
+02010-warmaux-page10	sample2	branch	commit.flush	69
+02010-warmaux-page10	sample2	branch	commit.guard	12702947
+02010-warmaux-page10	sample2	branch	commit.preflight	30342
+02010-warmaux-page10	sample2	branch	guard.late_lookups	576378
+02010-warmaux-page10	sample2	branch	guard.late_resources	153073
+02010-warmaux-page10	sample2	branch	guard.main_source	63381
+02010-warmaux-page10	sample2	branch	guard.readset	11906589
+02010-warmaux-page10	sample2	branch	instantiate.deep_clone	4592533
+02010-warmaux-page10	sample2	branch	instantiate.derive	461866
+02010-warmaux-page10	sample2	branch	validate.local	188168
+02010-warmaux-page10	sample2	branch	validate.resolver	839532
+02010-warmaux-page10	sample3	branch	admit.build_readset	352013
+02010-warmaux-page10	sample3	branch	admit.read_edited	21532
+02010-warmaux-page10	sample3	branch	admit.validate_readset	12030450
+02010-warmaux-page10	sample3	branch	commit.flush	60
+02010-warmaux-page10	sample3	branch	commit.guard	12712454
+02010-warmaux-page10	sample3	branch	commit.preflight	30253
+02010-warmaux-page10	sample3	branch	guard.late_lookups	567184
+02010-warmaux-page10	sample3	branch	guard.late_resources	158037
+02010-warmaux-page10	sample3	branch	guard.main_source	62705
+02010-warmaux-page10	sample3	branch	guard.readset	11920522
+02010-warmaux-page10	sample3	branch	instantiate.deep_clone	4620173
+02010-warmaux-page10	sample3	branch	instantiate.derive	465579
+02010-warmaux-page10	sample3	branch	validate.local	192144
+02010-warmaux-page10	sample3	branch	validate.resolver	861603
+02010-warmaux-page10	sample4	branch	admit.build_readset	332597
+02010-warmaux-page10	sample4	branch	admit.read_edited	10515
+02010-warmaux-page10	sample4	branch	admit.validate_readset	11891374
+02010-warmaux-page10	sample4	branch	commit.flush	53
+02010-warmaux-page10	sample4	branch	commit.guard	12697163
+02010-warmaux-page10	sample4	branch	commit.preflight	31540
+02010-warmaux-page10	sample4	branch	guard.late_lookups	555304
+02010-warmaux-page10	sample4	branch	guard.late_resources	155570
+02010-warmaux-page10	sample4	branch	guard.main_source	63591
+02010-warmaux-page10	sample4	branch	guard.readset	11919475
+02010-warmaux-page10	sample4	branch	instantiate.deep_clone	4531107
+02010-warmaux-page10	sample4	branch	instantiate.derive	460061
+02010-warmaux-page10	sample4	branch	validate.local	186708
+02010-warmaux-page10	sample4	branch	validate.resolver	847368
+02010-warmaux-page10	sample5	branch	admit.build_readset	337155
+02010-warmaux-page10	sample5	branch	admit.read_edited	21631
+02010-warmaux-page10	sample5	branch	admit.validate_readset	12004076
+02010-warmaux-page10	sample5	branch	commit.flush	70
+02010-warmaux-page10	sample5	branch	commit.guard	12767278
+02010-warmaux-page10	sample5	branch	commit.preflight	30782
+02010-warmaux-page10	sample5	branch	guard.late_lookups	576861
+02010-warmaux-page10	sample5	branch	guard.late_resources	157171
+02010-warmaux-page10	sample5	branch	guard.main_source	62852
+02010-warmaux-page10	sample5	branch	guard.readset	11966756
+02010-warmaux-page10	sample5	branch	instantiate.deep_clone	4475935
+02010-warmaux-page10	sample5	branch	instantiate.derive	475623
+02010-warmaux-page10	sample5	branch	validate.local	186907
+02010-warmaux-page10	sample5	branch	validate.resolver	854185
+02010-warmaux-page10	sample6	branch	admit.build_readset	377319
+02010-warmaux-page10	sample6	branch	admit.read_edited	17263
+02010-warmaux-page10	sample6	branch	admit.validate_readset	11943717
+02010-warmaux-page10	sample6	branch	commit.flush	85
+02010-warmaux-page10	sample6	branch	commit.guard	12697336
+02010-warmaux-page10	sample6	branch	commit.preflight	29247
+02010-warmaux-page10	sample6	branch	guard.late_lookups	577479
+02010-warmaux-page10	sample6	branch	guard.late_resources	157125
+02010-warmaux-page10	sample6	branch	guard.main_source	63734
+02010-warmaux-page10	sample6	branch	guard.readset	11895748
+02010-warmaux-page10	sample6	branch	instantiate.deep_clone	4574748
+02010-warmaux-page10	sample6	branch	instantiate.derive	468761
+02010-warmaux-page10	sample6	branch	validate.local	181647
+02010-warmaux-page10	sample6	branch	validate.resolver	865043
+02010-warmaux-page10	sample7	branch	admit.build_readset	370386
+02010-warmaux-page10	sample7	branch	admit.read_edited	26819
+02010-warmaux-page10	sample7	branch	admit.validate_readset	12080007
+02010-warmaux-page10	sample7	branch	commit.flush	45
+02010-warmaux-page10	sample7	branch	commit.guard	12708040
+02010-warmaux-page10	sample7	branch	commit.preflight	29423
+02010-warmaux-page10	sample7	branch	guard.late_lookups	577380
+02010-warmaux-page10	sample7	branch	guard.late_resources	158834
+02010-warmaux-page10	sample7	branch	guard.main_source	63722
+02010-warmaux-page10	sample7	branch	guard.readset	11904364
+02010-warmaux-page10	sample7	branch	instantiate.deep_clone	4662891
+02010-warmaux-page10	sample7	branch	instantiate.derive	518484
+02010-warmaux-page10	sample7	branch	validate.local	193045
+02010-warmaux-page10	sample7	branch	validate.resolver	884030
+02010-warmaux-page10	sample8	branch	admit.build_readset	337277
+02010-warmaux-page10	sample8	branch	admit.read_edited	9528
+02010-warmaux-page10	sample8	branch	admit.validate_readset	11956794
+02010-warmaux-page10	sample8	branch	commit.flush	52
+02010-warmaux-page10	sample8	branch	commit.guard	12873712
+02010-warmaux-page10	sample8	branch	commit.preflight	30424
+02010-warmaux-page10	sample8	branch	guard.late_lookups	570834
+02010-warmaux-page10	sample8	branch	guard.late_resources	160722
+02010-warmaux-page10	sample8	branch	guard.main_source	63202
+02010-warmaux-page10	sample8	branch	guard.readset	12074882
+02010-warmaux-page10	sample8	branch	instantiate.deep_clone	4712389
+02010-warmaux-page10	sample8	branch	instantiate.derive	465175
+02010-warmaux-page10	sample8	branch	validate.local	192453
+02010-warmaux-page10	sample8	branch	validate.resolver	878086
+02010-warmaux-page10	second-edit	admit.build_readset	337421
+02010-warmaux-page10	second-edit	admit.read_edited	37246
+02010-warmaux-page10	second-edit	admit.validate_readset	11889986
+02010-warmaux-page10	second-edit	commit.flush	43
+02010-warmaux-page10	second-edit	commit.guard	12718694
+02010-warmaux-page10	second-edit	commit.preflight	30355
+02010-warmaux-page10	second-edit	guard.late_lookups	577984
+02010-warmaux-page10	second-edit	guard.late_resources	161747
+02010-warmaux-page10	second-edit	guard.main_source	63415
+02010-warmaux-page10	second-edit	guard.readset	11911482
+02010-warmaux-page10	second-edit	instantiate.deep_clone	4557156
+02010-warmaux-page10	second-edit	instantiate.derive	470146
+02010-warmaux-page10	second-edit	validate.local	187947
+02010-warmaux-page10	second-edit	validate.resolver	853963
+02010-warmaux-page20	capture	capture.deep_clone	5687725
+02010-warmaux-page20	capture	capture.edit_baseline	655423
+02010-warmaux-page20	capture	capture.local_baseline	128761
+02010-warmaux-page20	sample0	branch	admit.build_readset	563259
+02010-warmaux-page20	sample0	branch	admit.read_edited	11282
+02010-warmaux-page20	sample0	branch	admit.validate_readset	12026182
+02010-warmaux-page20	sample0	branch	commit.flush	53
+02010-warmaux-page20	sample0	branch	commit.guard	12741803
+02010-warmaux-page20	sample0	branch	commit.preflight	30388
+02010-warmaux-page20	sample0	branch	guard.late_lookups	459129
+02010-warmaux-page20	sample0	branch	guard.late_resources	101432
+02010-warmaux-page20	sample0	branch	guard.main_source	63194
+02010-warmaux-page20	sample0	branch	guard.readset	12114985
+02010-warmaux-page20	sample0	branch	instantiate.deep_clone	4873015
+02010-warmaux-page20	sample0	branch	instantiate.derive	627370
+02010-warmaux-page20	sample0	branch	validate.local	183544
+02010-warmaux-page20	sample0	branch	validate.resolver	856925
+02010-warmaux-page20	sample1	branch	admit.build_readset	529086
+02010-warmaux-page20	sample1	branch	admit.read_edited	23575
+02010-warmaux-page20	sample1	branch	admit.validate_readset	12588348
+02010-warmaux-page20	sample1	branch	commit.flush	39
+02010-warmaux-page20	sample1	branch	commit.guard	12720008
+02010-warmaux-page20	sample1	branch	commit.preflight	40158
+02010-warmaux-page20	sample1	branch	guard.late_lookups	467830
+02010-warmaux-page20	sample1	branch	guard.late_resources	103955
+02010-warmaux-page20	sample1	branch	guard.main_source	62645
+02010-warmaux-page20	sample1	branch	guard.readset	12082327
+02010-warmaux-page20	sample1	branch	instantiate.deep_clone	4832028
+02010-warmaux-page20	sample1	branch	instantiate.derive	642916
+02010-warmaux-page20	sample1	branch	validate.local	190349
+02010-warmaux-page20	sample1	branch	validate.resolver	863132
+02010-warmaux-page20	sample2	branch	admit.build_readset	520661
+02010-warmaux-page20	sample2	branch	admit.read_edited	10655
+02010-warmaux-page20	sample2	branch	admit.validate_readset	12230223
+02010-warmaux-page20	sample2	branch	commit.flush	172
+02010-warmaux-page20	sample2	branch	commit.guard	12778417
+02010-warmaux-page20	sample2	branch	commit.preflight	33393
+02010-warmaux-page20	sample2	branch	guard.late_lookups	467264
+02010-warmaux-page20	sample2	branch	guard.late_resources	103647
+02010-warmaux-page20	sample2	branch	guard.main_source	63103
+02010-warmaux-page20	sample2	branch	guard.readset	12140686
+02010-warmaux-page20	sample2	branch	instantiate.deep_clone	4884443
+02010-warmaux-page20	sample2	branch	instantiate.derive	650363
+02010-warmaux-page20	sample2	branch	validate.local	196707
+02010-warmaux-page20	sample2	branch	validate.resolver	858688
+02010-warmaux-page20	sample3	branch	admit.build_readset	633703
+02010-warmaux-page20	sample3	branch	admit.read_edited	23229
+02010-warmaux-page20	sample3	branch	admit.validate_readset	13858955
+02010-warmaux-page20	sample3	branch	commit.flush	44
+02010-warmaux-page20	sample3	branch	commit.guard	14051660
+02010-warmaux-page20	sample3	branch	commit.preflight	33396
+02010-warmaux-page20	sample3	branch	guard.late_lookups	469740
+02010-warmaux-page20	sample3	branch	guard.late_resources	135116
+02010-warmaux-page20	sample3	branch	guard.main_source	63975
+02010-warmaux-page20	sample3	branch	guard.readset	13376444
+02010-warmaux-page20	sample3	branch	instantiate.deep_clone	6112053
+02010-warmaux-page20	sample3	branch	instantiate.derive	823135
+02010-warmaux-page20	sample3	branch	validate.local	229363
+02010-warmaux-page20	sample3	branch	validate.resolver	951076
+02010-warmaux-page20	sample4	branch	admit.build_readset	622936
+02010-warmaux-page20	sample4	branch	admit.read_edited	12929
+02010-warmaux-page20	sample4	branch	admit.validate_readset	13668198
+02010-warmaux-page20	sample4	branch	commit.flush	71
+02010-warmaux-page20	sample4	branch	commit.guard	14075808
+02010-warmaux-page20	sample4	branch	commit.preflight	34067
+02010-warmaux-page20	sample4	branch	guard.late_lookups	529082
+02010-warmaux-page20	sample4	branch	guard.late_resources	117823
+02010-warmaux-page20	sample4	branch	guard.main_source	70271
+02010-warmaux-page20	sample4	branch	guard.readset	13351407
+02010-warmaux-page20	sample4	branch	instantiate.deep_clone	5968700
+02010-warmaux-page20	sample4	branch	instantiate.derive	798938
+02010-warmaux-page20	sample4	branch	validate.local	244489
+02010-warmaux-page20	sample4	branch	validate.resolver	955390
+02010-warmaux-page20	sample5	branch	admit.build_readset	709978
+02010-warmaux-page20	sample5	branch	admit.read_edited	30058
+02010-warmaux-page20	sample5	branch	admit.validate_readset	13781382
+02010-warmaux-page20	sample5	branch	commit.flush	53
+02010-warmaux-page20	sample5	branch	commit.guard	14225270
+02010-warmaux-page20	sample5	branch	commit.preflight	33597
+02010-warmaux-page20	sample5	branch	guard.late_lookups	484063
+02010-warmaux-page20	sample5	branch	guard.late_resources	127940
+02010-warmaux-page20	sample5	branch	guard.main_source	64229
+02010-warmaux-page20	sample5	branch	guard.readset	13541363
+02010-warmaux-page20	sample5	branch	instantiate.deep_clone	6423151
+02010-warmaux-page20	sample5	branch	instantiate.derive	763904
+02010-warmaux-page20	sample5	branch	validate.local	228296
+02010-warmaux-page20	sample5	branch	validate.resolver	973357
+02010-warmaux-page20	sample6	branch	admit.build_readset	698177
+02010-warmaux-page20	sample6	branch	admit.read_edited	13104
+02010-warmaux-page20	sample6	branch	admit.validate_readset	14049749
+02010-warmaux-page20	sample6	branch	commit.flush	45
+02010-warmaux-page20	sample6	branch	commit.guard	14035439
+02010-warmaux-page20	sample6	branch	commit.preflight	34894
+02010-warmaux-page20	sample6	branch	guard.late_lookups	520563
+02010-warmaux-page20	sample6	branch	guard.late_resources	114656
+02010-warmaux-page20	sample6	branch	guard.main_source	69744
+02010-warmaux-page20	sample6	branch	guard.readset	13323373
+02010-warmaux-page20	sample6	branch	instantiate.deep_clone	6035076
+02010-warmaux-page20	sample6	branch	instantiate.derive	839243
+02010-warmaux-page20	sample6	branch	validate.local	247280
+02010-warmaux-page20	sample6	branch	validate.resolver	960862
+02010-warmaux-page20	sample7	branch	admit.build_readset	544793
+02010-warmaux-page20	sample7	branch	admit.read_edited	21116
+02010-warmaux-page20	sample7	branch	admit.validate_readset	12418419
+02010-warmaux-page20	sample7	branch	commit.flush	60
+02010-warmaux-page20	sample7	branch	commit.guard	12941043
+02010-warmaux-page20	sample7	branch	commit.preflight	29855
+02010-warmaux-page20	sample7	branch	guard.late_lookups	478928
+02010-warmaux-page20	sample7	branch	guard.late_resources	108129
+02010-warmaux-page20	sample7	branch	guard.main_source	63535
+02010-warmaux-page20	sample7	branch	guard.readset	12286360
+02010-warmaux-page20	sample7	branch	instantiate.deep_clone	4999272
+02010-warmaux-page20	sample7	branch	instantiate.derive	677959
+02010-warmaux-page20	sample7	branch	validate.local	193841
+02010-warmaux-page20	sample7	branch	validate.resolver	870619
+02010-warmaux-page20	sample8	branch	admit.build_readset	543186
+02010-warmaux-page20	sample8	branch	admit.read_edited	9779
+02010-warmaux-page20	sample8	branch	admit.validate_readset	12264749
+02010-warmaux-page20	sample8	branch	commit.flush	83
+02010-warmaux-page20	sample8	branch	commit.guard	12723086
+02010-warmaux-page20	sample8	branch	commit.preflight	30272
+02010-warmaux-page20	sample8	branch	guard.late_lookups	474156
+02010-warmaux-page20	sample8	branch	guard.late_resources	103299
+02010-warmaux-page20	sample8	branch	guard.main_source	62982
+02010-warmaux-page20	sample8	branch	guard.readset	12078117
+02010-warmaux-page20	sample8	branch	instantiate.deep_clone	4817713
+02010-warmaux-page20	sample8	branch	instantiate.derive	833159
+02010-warmaux-page20	sample8	branch	validate.local	185393
+02010-warmaux-page20	sample8	branch	validate.resolver	850713
+02010-warmaux-page20	second-edit	admit.build_readset	532406
+02010-warmaux-page20	second-edit	admit.read_edited	38276
+02010-warmaux-page20	second-edit	admit.validate_readset	12215366
+02010-warmaux-page20	second-edit	commit.flush	47
+02010-warmaux-page20	second-edit	commit.guard	12831755
+02010-warmaux-page20	second-edit	commit.preflight	29930
+02010-warmaux-page20	second-edit	guard.late_lookups	464928
+02010-warmaux-page20	second-edit	guard.late_resources	102922
+02010-warmaux-page20	second-edit	guard.main_source	64091
+02010-warmaux-page20	second-edit	guard.readset	12196510
+02010-warmaux-page20	second-edit	instantiate.deep_clone	4846629
+02010-warmaux-page20	second-edit	instantiate.derive	1045190
+02010-warmaux-page20	second-edit	validate.local	200744
+02010-warmaux-page20	second-edit	validate.resolver	851734
+02010-warmaux-page25	capture	capture.deep_clone	5804330
+02010-warmaux-page25	capture	capture.edit_baseline	783201
+02010-warmaux-page25	capture	capture.local_baseline	131578
+02010-warmaux-page25	sample0	branch	admit.build_readset	594281
+02010-warmaux-page25	sample0	branch	admit.read_edited	11007
+02010-warmaux-page25	sample0	branch	admit.validate_readset	12052182
+02010-warmaux-page25	sample0	branch	commit.flush	57
+02010-warmaux-page25	sample0	branch	commit.guard	12856640
+02010-warmaux-page25	sample0	branch	commit.preflight	29427
+02010-warmaux-page25	sample0	branch	guard.late_lookups	413674
+02010-warmaux-page25	sample0	branch	guard.late_resources	77627
+02010-warmaux-page25	sample0	branch	guard.main_source	63252
+02010-warmaux-page25	sample0	branch	guard.readset	12298913
+02010-warmaux-page25	sample0	branch	instantiate.deep_clone	5147911
+02010-warmaux-page25	sample0	branch	instantiate.derive	718850
+02010-warmaux-page25	sample0	branch	validate.local	186740
+02010-warmaux-page25	sample0	branch	validate.resolver	880759
+02010-warmaux-page25	sample1	branch	admit.build_readset	627721
+02010-warmaux-page25	sample1	branch	admit.read_edited	22983
+02010-warmaux-page25	sample1	branch	admit.validate_readset	12244757
+02010-warmaux-page25	sample1	branch	commit.flush	62
+02010-warmaux-page25	sample1	branch	commit.guard	12814207
+02010-warmaux-page25	sample1	branch	commit.preflight	28782
+02010-warmaux-page25	sample1	branch	guard.late_lookups	416121
+02010-warmaux-page25	sample1	branch	guard.late_resources	87618
+02010-warmaux-page25	sample1	branch	guard.main_source	63349
+02010-warmaux-page25	sample1	branch	guard.readset	12244082
+02010-warmaux-page25	sample1	branch	instantiate.deep_clone	4969457
+02010-warmaux-page25	sample1	branch	instantiate.derive	752466
+02010-warmaux-page25	sample1	branch	validate.local	200622
+02010-warmaux-page25	sample1	branch	validate.resolver	848435
+02010-warmaux-page25	sample2	branch	admit.build_readset	629253
+02010-warmaux-page25	sample2	branch	admit.read_edited	10920
+02010-warmaux-page25	sample2	branch	admit.validate_readset	12307217
+02010-warmaux-page25	sample2	branch	commit.flush	64
+02010-warmaux-page25	sample2	branch	commit.guard	12779052
+02010-warmaux-page25	sample2	branch	commit.preflight	29142
+02010-warmaux-page25	sample2	branch	guard.late_lookups	422469
+02010-warmaux-page25	sample2	branch	guard.late_resources	86968
+02010-warmaux-page25	sample2	branch	guard.main_source	63734
+02010-warmaux-page25	sample2	branch	guard.readset	12202435
+02010-warmaux-page25	sample2	branch	instantiate.deep_clone	4978576
+02010-warmaux-page25	sample2	branch	instantiate.derive	747063
+02010-warmaux-page25	sample2	branch	validate.local	187280
+02010-warmaux-page25	sample2	branch	validate.resolver	884987
+02010-warmaux-page25	sample3	branch	admit.build_readset	663933
+02010-warmaux-page25	sample3	branch	admit.read_edited	20390
+02010-warmaux-page25	sample3	branch	admit.validate_readset	12306770
+02010-warmaux-page25	sample3	branch	commit.flush	54
+02010-warmaux-page25	sample3	branch	commit.guard	12841613
+02010-warmaux-page25	sample3	branch	commit.preflight	29415
+02010-warmaux-page25	sample3	branch	guard.late_lookups	416972
+02010-warmaux-page25	sample3	branch	guard.late_resources	75317
+02010-warmaux-page25	sample3	branch	guard.main_source	63278
+02010-warmaux-page25	sample3	branch	guard.readset	12282813
+02010-warmaux-page25	sample3	branch	instantiate.deep_clone	4913587
+02010-warmaux-page25	sample3	branch	instantiate.derive	823495
+02010-warmaux-page25	sample3	branch	validate.local	191324
+02010-warmaux-page25	sample3	branch	validate.resolver	855212
+02010-warmaux-page25	sample4	branch	admit.build_readset	601931
+02010-warmaux-page25	sample4	branch	admit.read_edited	9247
+02010-warmaux-page25	sample4	branch	admit.validate_readset	12280460
+02010-warmaux-page25	sample4	branch	commit.flush	52
+02010-warmaux-page25	sample4	branch	commit.guard	12739027
+02010-warmaux-page25	sample4	branch	commit.preflight	29791
+02010-warmaux-page25	sample4	branch	guard.late_lookups	411572
+02010-warmaux-page25	sample4	branch	guard.late_resources	75849
+02010-warmaux-page25	sample4	branch	guard.main_source	63752
+02010-warmaux-page25	sample4	branch	guard.readset	12184642
+02010-warmaux-page25	sample4	branch	instantiate.deep_clone	4912327
+02010-warmaux-page25	sample4	branch	instantiate.derive	745564
+02010-warmaux-page25	sample4	branch	validate.local	193560
+02010-warmaux-page25	sample4	branch	validate.resolver	862988
+02010-warmaux-page25	sample5	branch	admit.build_readset	706663
+02010-warmaux-page25	sample5	branch	admit.read_edited	21728
+02010-warmaux-page25	sample5	branch	admit.validate_readset	12365931
+02010-warmaux-page25	sample5	branch	commit.flush	41
+02010-warmaux-page25	sample5	branch	commit.guard	12827646
+02010-warmaux-page25	sample5	branch	commit.preflight	29597
+02010-warmaux-page25	sample5	branch	guard.late_lookups	419738
+02010-warmaux-page25	sample5	branch	guard.late_resources	77562
+02010-warmaux-page25	sample5	branch	guard.main_source	63855
+02010-warmaux-page25	sample5	branch	guard.readset	12263231
+02010-warmaux-page25	sample5	branch	instantiate.deep_clone	4931933
+02010-warmaux-page25	sample5	branch	instantiate.derive	1205821
+02010-warmaux-page25	sample5	branch	validate.local	193466
+02010-warmaux-page25	sample5	branch	validate.resolver	865483
+02010-warmaux-page25	sample6	branch	admit.build_readset	711263
+02010-warmaux-page25	sample6	branch	admit.read_edited	9823
+02010-warmaux-page25	sample6	branch	admit.validate_readset	12303032
+02010-warmaux-page25	sample6	branch	commit.flush	56
+02010-warmaux-page25	sample6	branch	commit.guard	12736857
+02010-warmaux-page25	sample6	branch	commit.preflight	29646
+02010-warmaux-page25	sample6	branch	guard.late_lookups	415330
+02010-warmaux-page25	sample6	branch	guard.late_resources	78984
+02010-warmaux-page25	sample6	branch	guard.main_source	62722
+02010-warmaux-page25	sample6	branch	guard.readset	12176447
+02010-warmaux-page25	sample6	branch	instantiate.deep_clone	4957080
+02010-warmaux-page25	sample6	branch	instantiate.derive	798745
+02010-warmaux-page25	sample6	branch	validate.local	190655
+02010-warmaux-page25	sample6	branch	validate.resolver	892382
+02010-warmaux-page25	sample7	branch	admit.build_readset	633782
+02010-warmaux-page25	sample7	branch	admit.read_edited	22904
+02010-warmaux-page25	sample7	branch	admit.validate_readset	12366082
+02010-warmaux-page25	sample7	branch	commit.flush	50
+02010-warmaux-page25	sample7	branch	commit.guard	12903402
+02010-warmaux-page25	sample7	branch	commit.preflight	29700
+02010-warmaux-page25	sample7	branch	guard.late_lookups	423533
+02010-warmaux-page25	sample7	branch	guard.late_resources	79235
+02010-warmaux-page25	sample7	branch	guard.main_source	63359
+02010-warmaux-page25	sample7	branch	guard.readset	12333304
+02010-warmaux-page25	sample7	branch	instantiate.deep_clone	5337903
+02010-warmaux-page25	sample7	branch	instantiate.derive	1180672
+02010-warmaux-page25	sample7	branch	validate.local	192184
+02010-warmaux-page25	sample7	branch	validate.resolver	887659
+02010-warmaux-page25	sample8	branch	admit.build_readset	660918
+02010-warmaux-page25	sample8	branch	admit.read_edited	15376
+02010-warmaux-page25	sample8	branch	admit.validate_readset	12178408
+02010-warmaux-page25	sample8	branch	commit.flush	52
+02010-warmaux-page25	sample8	branch	commit.guard	12849665
+02010-warmaux-page25	sample8	branch	commit.preflight	30189
+02010-warmaux-page25	sample8	branch	guard.late_lookups	409500
+02010-warmaux-page25	sample8	branch	guard.late_resources	77061
+02010-warmaux-page25	sample8	branch	guard.main_source	64067
+02010-warmaux-page25	sample8	branch	guard.readset	12295787
+02010-warmaux-page25	sample8	branch	instantiate.deep_clone	4934341
+02010-warmaux-page25	sample8	branch	instantiate.derive	760866
+02010-warmaux-page25	sample8	branch	validate.local	185592
+02010-warmaux-page25	sample8	branch	validate.resolver	865783
+02010-warmaux-page25	second-edit	admit.build_readset	626576
+02010-warmaux-page25	second-edit	admit.read_edited	36685
+02010-warmaux-page25	second-edit	admit.validate_readset	12208719
+02010-warmaux-page25	second-edit	commit.flush	69
+02010-warmaux-page25	second-edit	commit.guard	12897713
+02010-warmaux-page25	second-edit	commit.preflight	30536
+02010-warmaux-page25	second-edit	guard.late_lookups	417211
+02010-warmaux-page25	second-edit	guard.late_resources	74783
+02010-warmaux-page25	second-edit	guard.main_source	64000
+02010-warmaux-page25	second-edit	guard.readset	12337727
+02010-warmaux-page25	second-edit	instantiate.deep_clone	5794870
+02010-warmaux-page25	second-edit	instantiate.derive	1180534
+02010-warmaux-page25	second-edit	validate.local	192584
+02010-warmaux-page25	second-edit	validate.resolver	855771
+hyperref-pass2-page1	capture	capture.deep_clone	5030651
+hyperref-pass2-page1	capture	capture.edit_baseline	44956
+hyperref-pass2-page1	capture	capture.local_baseline	127680
+hyperref-pass2-page1	sample0	branch	admit.build_readset	82865
+hyperref-pass2-page1	sample0	branch	admit.read_edited	7377
+hyperref-pass2-page1	sample0	branch	admit.validate_readset	8344779
+hyperref-pass2-page1	sample0	branch	commit.flush	43
+hyperref-pass2-page1	sample0	branch	commit.guard	8699998
+hyperref-pass2-page1	sample0	branch	commit.preflight	36432
+hyperref-pass2-page1	sample0	branch	guard.late_lookups	124428
+hyperref-pass2-page1	sample0	branch	guard.late_resources	115
+hyperref-pass2-page1	sample0	branch	guard.main_source	4645
+hyperref-pass2-page1	sample0	branch	guard.readset	8568840
+hyperref-pass2-page1	sample0	branch	instantiate.deep_clone	4067872
+hyperref-pass2-page1	sample0	branch	instantiate.derive	59490
+hyperref-pass2-page1	sample0	branch	validate.local	192151
+hyperref-pass2-page1	sample0	branch	validate.resolver	839709
+hyperref-pass2-page1	sample1	branch	admit.build_readset	87122
+hyperref-pass2-page1	sample1	branch	admit.read_edited	38101
+hyperref-pass2-page1	sample1	branch	admit.validate_readset	9007202
+hyperref-pass2-page1	sample1	branch	commit.flush	36
+hyperref-pass2-page1	sample1	branch	commit.guard	9140575
+hyperref-pass2-page1	sample1	branch	commit.preflight	37875
+hyperref-pass2-page1	sample1	branch	guard.late_lookups	129782
+hyperref-pass2-page1	sample1	branch	guard.late_resources	117
+hyperref-pass2-page1	sample1	branch	guard.main_source	4468
+hyperref-pass2-page1	sample1	branch	guard.readset	9003477
+hyperref-pass2-page1	sample1	branch	instantiate.deep_clone	4338863
+hyperref-pass2-page1	sample1	branch	instantiate.derive	79741
+hyperref-pass2-page1	sample1	branch	validate.local	203889
+hyperref-pass2-page1	sample1	branch	validate.resolver	878746
+hyperref-pass2-page1	sample2	branch	admit.build_readset	88508
+hyperref-pass2-page1	sample2	branch	admit.read_edited	7005
+hyperref-pass2-page1	sample2	branch	admit.validate_readset	9183913
+hyperref-pass2-page1	sample2	branch	commit.flush	42
+hyperref-pass2-page1	sample2	branch	commit.guard	9064750
+hyperref-pass2-page1	sample2	branch	commit.preflight	38360
+hyperref-pass2-page1	sample2	branch	guard.late_lookups	127898
+hyperref-pass2-page1	sample2	branch	guard.late_resources	120
+hyperref-pass2-page1	sample2	branch	guard.main_source	4290
+hyperref-pass2-page1	sample2	branch	guard.readset	8930314
+hyperref-pass2-page1	sample2	branch	instantiate.deep_clone	4445649
+hyperref-pass2-page1	sample2	branch	instantiate.derive	76680
+hyperref-pass2-page1	sample2	branch	validate.local	206644
+hyperref-pass2-page1	sample2	branch	validate.resolver	876833
+hyperref-pass2-page1	sample3	branch	admit.build_readset	93584
+hyperref-pass2-page1	sample3	branch	admit.read_edited	12089
+hyperref-pass2-page1	sample3	branch	admit.validate_readset	9176720
+hyperref-pass2-page1	sample3	branch	commit.flush	45
+hyperref-pass2-page1	sample3	branch	commit.guard	9148908
+hyperref-pass2-page1	sample3	branch	commit.preflight	38043
+hyperref-pass2-page1	sample3	branch	guard.late_lookups	130854
+hyperref-pass2-page1	sample3	branch	guard.late_resources	156
+hyperref-pass2-page1	sample3	branch	guard.main_source	4603
+hyperref-pass2-page1	sample3	branch	guard.readset	9011055
+hyperref-pass2-page1	sample3	branch	instantiate.deep_clone	4441519
+hyperref-pass2-page1	sample3	branch	instantiate.derive	80268
+hyperref-pass2-page1	sample3	branch	validate.local	223675
+hyperref-pass2-page1	sample3	branch	validate.resolver	905619
+hyperref-pass2-page1	sample4	branch	admit.build_readset	88815
+hyperref-pass2-page1	sample4	branch	admit.read_edited	7400
+hyperref-pass2-page1	sample4	branch	admit.validate_readset	9069790
+hyperref-pass2-page1	sample4	branch	commit.flush	74
+hyperref-pass2-page1	sample4	branch	commit.guard	9180590
+hyperref-pass2-page1	sample4	branch	commit.preflight	38158
+hyperref-pass2-page1	sample4	branch	guard.late_lookups	131671
+hyperref-pass2-page1	sample4	branch	guard.late_resources	145
+hyperref-pass2-page1	sample4	branch	guard.main_source	4550
+hyperref-pass2-page1	sample4	branch	guard.readset	9041907
+hyperref-pass2-page1	sample4	branch	instantiate.deep_clone	4451817
+hyperref-pass2-page1	sample4	branch	instantiate.derive	75638
+hyperref-pass2-page1	sample4	branch	validate.local	199322
+hyperref-pass2-page1	sample4	branch	validate.resolver	898758
+hyperref-pass2-page1	sample5	branch	admit.build_readset	91502
+hyperref-pass2-page1	sample5	branch	admit.read_edited	11989
+hyperref-pass2-page1	sample5	branch	admit.validate_readset	9343528
+hyperref-pass2-page1	sample5	branch	commit.flush	45
+hyperref-pass2-page1	sample5	branch	commit.guard	9322690
+hyperref-pass2-page1	sample5	branch	commit.preflight	38914
+hyperref-pass2-page1	sample5	branch	guard.late_lookups	133105
+hyperref-pass2-page1	sample5	branch	guard.late_resources	456
+hyperref-pass2-page1	sample5	branch	guard.main_source	4489
+hyperref-pass2-page1	sample5	branch	guard.readset	9182283
+hyperref-pass2-page1	sample5	branch	instantiate.deep_clone	4594327
+hyperref-pass2-page1	sample5	branch	instantiate.derive	90356
+hyperref-pass2-page1	sample5	branch	validate.local	214986
+hyperref-pass2-page1	sample5	branch	validate.resolver	923039
+hyperref-pass2-page1	sample6	branch	admit.build_readset	91509
+hyperref-pass2-page1	sample6	branch	admit.read_edited	7547
+hyperref-pass2-page1	sample6	branch	admit.validate_readset	9324956
+hyperref-pass2-page1	sample6	branch	commit.flush	56
+hyperref-pass2-page1	sample6	branch	commit.guard	9364952
+hyperref-pass2-page1	sample6	branch	commit.preflight	39456
+hyperref-pass2-page1	sample6	branch	guard.late_lookups	133420
+hyperref-pass2-page1	sample6	branch	guard.late_resources	357
+hyperref-pass2-page1	sample6	branch	guard.main_source	4385
+hyperref-pass2-page1	sample6	branch	guard.readset	9224317
+hyperref-pass2-page1	sample6	branch	instantiate.deep_clone	4617273
+hyperref-pass2-page1	sample6	branch	instantiate.derive	83374
+hyperref-pass2-page1	sample6	branch	validate.local	209756
+hyperref-pass2-page1	sample6	branch	validate.resolver	909027
+hyperref-pass2-page1	sample7	branch	admit.build_readset	92360
+hyperref-pass2-page1	sample7	branch	admit.read_edited	12867
+hyperref-pass2-page1	sample7	branch	admit.validate_readset	9100465
+hyperref-pass2-page1	sample7	branch	commit.flush	54
+hyperref-pass2-page1	sample7	branch	commit.guard	9215754
+hyperref-pass2-page1	sample7	branch	commit.preflight	38488
+hyperref-pass2-page1	sample7	branch	guard.late_lookups	128773
+hyperref-pass2-page1	sample7	branch	guard.late_resources	354
+hyperref-pass2-page1	sample7	branch	guard.main_source	4496
+hyperref-pass2-page1	sample7	branch	guard.readset	9079048
+hyperref-pass2-page1	sample7	branch	instantiate.deep_clone	4515203
+hyperref-pass2-page1	sample7	branch	instantiate.derive	79181
+hyperref-pass2-page1	sample7	branch	validate.local	207300
+hyperref-pass2-page1	sample7	branch	validate.resolver	880692
+hyperref-pass2-page1	sample8	branch	admit.build_readset	88990
+hyperref-pass2-page1	sample8	branch	admit.read_edited	7011
+hyperref-pass2-page1	sample8	branch	admit.validate_readset	9117877
+hyperref-pass2-page1	sample8	branch	commit.flush	63
+hyperref-pass2-page1	sample8	branch	commit.guard	9136472
+hyperref-pass2-page1	sample8	branch	commit.preflight	38110
+hyperref-pass2-page1	sample8	branch	guard.late_lookups	133333
+hyperref-pass2-page1	sample8	branch	guard.late_resources	164
+hyperref-pass2-page1	sample8	branch	guard.main_source	4434
+hyperref-pass2-page1	sample8	branch	guard.readset	8996192
+hyperref-pass2-page1	sample8	branch	instantiate.deep_clone	4520467
+hyperref-pass2-page1	sample8	branch	instantiate.derive	79485
+hyperref-pass2-page1	sample8	branch	validate.local	202400
+hyperref-pass2-page1	sample8	branch	validate.resolver	892851
+hyperref-pass2-page1	second-edit	admit.build_readset	84631
+hyperref-pass2-page1	second-edit	admit.read_edited	24206
+hyperref-pass2-page1	second-edit	admit.validate_readset	9205164
+hyperref-pass2-page1	second-edit	commit.flush	56
+hyperref-pass2-page1	second-edit	commit.guard	9106084
+hyperref-pass2-page1	second-edit	commit.preflight	38969
+hyperref-pass2-page1	second-edit	guard.late_lookups	129058
+hyperref-pass2-page1	second-edit	guard.late_resources	117
+hyperref-pass2-page1	second-edit	guard.main_source	4247
+hyperref-pass2-page1	second-edit	guard.readset	8970337
+hyperref-pass2-page1	second-edit	instantiate.deep_clone	4488856
+hyperref-pass2-page1	second-edit	instantiate.derive	84560
+hyperref-pass2-page1	second-edit	validate.local	215242
+hyperref-pass2-page1	second-edit	validate.resolver	893936

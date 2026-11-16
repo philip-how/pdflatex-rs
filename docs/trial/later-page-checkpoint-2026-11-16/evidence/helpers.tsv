@@ -1,0 +1,3 @@
+helper	path	sha256	size	tests	use
+uninstrumented	/var/tmp/lrs-page-probe-2026-11-16/helpers/lrs_vm-libtest-uninstrumented	d8ac6b5cb269d7ad1d75183aade53d30570468617bf34ec867be9d3ad64fce54	9164688	399	primary release timing
+instrumented	/var/tmp/lrs-page-probe-2026-11-16/helpers/lrs_vm-libtest-instrumented	ffe2684efa66d17d567a05c52225bdc34c5b725c140f77eeaf45e38e8759818c	9175536	399	separate tap attribution
