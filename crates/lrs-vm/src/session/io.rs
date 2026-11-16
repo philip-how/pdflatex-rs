@@ -20,6 +20,11 @@ use std::sync::Arc;
 
 use lrs_kpse::{Format, Kpse, SearchOrigin};
 
+use super::observation::{
+    translated_lines_sha256, Observation, ObservationLedger, ObservationPolicy, OutputEvent,
+    OutputRole, ReadPhase, ResolverBaselineIdentity, SourceOrigin, TargetIdentity,
+};
+
 /// Bound on runtime journal events.  The journal is evidence, not a capsule:
 /// overflowing it records one sticky marker instead of refusing the compile.
 pub(crate) const MAX_JOURNAL_EVENTS: usize = 262_144;
@@ -334,6 +339,9 @@ pub(crate) struct FileLayer {
     source_lines: HashMap<usize, (PathBuf, usize)>,
     input_streams: HashMap<u8, (Vec<Vec<u8>>, usize, PathBuf)>,
     handles: HashMap<u8, OutputHandle>,
+    /// Opt-in typed external-observation owner.  Disabled producers are
+    /// no-ops; the ordinary path never hashes or walks for it.
+    ledger: ObservationLedger,
     #[cfg(test)]
     fail_after_publish: Option<usize>,
 }
@@ -344,6 +352,22 @@ impl FileLayer {
         output_root: PathBuf,
         resolver: Arc<Kpse>,
         attempt_secs: i64,
+    ) -> FileLayer {
+        Self::with_policy(
+            cwd,
+            output_root,
+            resolver,
+            attempt_secs,
+            ObservationPolicy::Disabled,
+        )
+    }
+
+    pub(crate) fn with_policy(
+        cwd: PathBuf,
+        output_root: PathBuf,
+        resolver: Arc<Kpse>,
+        attempt_secs: i64,
+        observation: ObservationPolicy,
     ) -> FileLayer {
         FileLayer {
             cwd,
@@ -358,6 +382,7 @@ impl FileLayer {
             source_lines: HashMap::new(),
             input_streams: HashMap::new(),
             handles: HashMap::new(),
+            ledger: ObservationLedger::new(observation),
             #[cfg(test)]
             fail_after_publish: None,
         }
@@ -365,6 +390,24 @@ impl FileLayer {
 
     pub(crate) fn journal(&self) -> &Journal {
         &self.journal
+    }
+
+    pub(crate) fn ledger(&self) -> &ObservationLedger {
+        &self.ledger
+    }
+
+    pub(crate) fn bind_resolver_baseline(&mut self, baseline: ResolverBaselineIdentity) {
+        self.ledger.bind_resolver_baseline(baseline);
+    }
+
+    /// Capture the bounded local-document baseline once, at snapshot time.
+    /// Disabled sessions skip it entirely.  Overflow only makes future edit
+    /// reuse unavailable; normal continuation is unchanged.
+    pub(crate) fn capture_local_baseline_if_enabled(&mut self) {
+        if self.ledger.enabled() && self.ledger.local_baseline().is_none() {
+            self.ledger
+                .capture_local_baseline(&[self.cwd.clone(), self.output_root.clone()]);
+        }
     }
 
     /// Test-only view of the attempt-local output union without publishing.
@@ -493,6 +536,47 @@ impl FileLayer {
         );
     }
 
+    /// Event-time phase for a read/stat of this target.  Overlay origin and
+    /// generation are stamped here, never inferred later from a path list.
+    fn read_phase(&self, target: &Target) -> ReadPhase {
+        match self.entry_for_target(target) {
+            Some(entry) if entry.origin == EntryOrigin::Source => ReadPhase::SourceOverlay,
+            Some(entry) => ReadPhase::OwnedOutput {
+                generation: entry.generation,
+            },
+            None => ReadPhase::ExternalInputBaseline,
+        }
+    }
+
+    fn record_lookup(
+        &mut self,
+        request: &[u8],
+        format: Format,
+        outcome: Option<(&PathBuf, LookupVia, TargetIdentity)>,
+    ) {
+        if !self.ledger.enabled() {
+            return;
+        }
+        match outcome {
+            Some((_path, via, target)) => self.ledger.record(|seq| Observation::Lookup {
+                seq,
+                request: request.to_vec(),
+                format,
+                origin: Some(via),
+                target: Some(target),
+                absence: false,
+            }),
+            None => self.ledger.record(|seq| Observation::Lookup {
+                seq,
+                request: request.to_vec(),
+                format,
+                origin: None,
+                target: None,
+                absence: true,
+            }),
+        }
+    }
+
     /// Attempt lookup.  Local overlay entries shadow the disk only where the
     /// native local-first rule would have selected that local path.
     pub(crate) fn find_file(&mut self, name: &str, format: Format) -> Option<(PathBuf, String)> {
@@ -508,6 +592,14 @@ impl FileLayer {
                     via: LookupVia::Overlay,
                 },
             });
+            if self.ledger.enabled() {
+                let identity = TargetIdentity::overlay(&local_target);
+                self.record_lookup(
+                    name.as_bytes(),
+                    format,
+                    Some((&local, LookupVia::Overlay, identity)),
+                );
+            }
             return Some((PathBuf::from(name), display));
         }
         if crate::host::readable_input(&local) {
@@ -519,6 +611,14 @@ impl FileLayer {
                     via: LookupVia::Local,
                 },
             });
+            if self.ledger.enabled() {
+                let identity = TargetIdentity::capture(&local_target);
+                self.record_lookup(
+                    name.as_bytes(),
+                    format,
+                    Some((&local, LookupVia::Local, identity)),
+                );
+            }
             return Some((PathBuf::from(name), display));
         }
         let resolver = self.resolver.clone();
@@ -547,6 +647,7 @@ impl FileLayer {
                         name: name.as_bytes().to_vec(),
                         outcome: LookupOutcome::Absent,
                     });
+                    self.record_lookup(name.as_bytes(), format, None);
                     return None;
                 }
                 self.journal.record(JournalEvent::Lookup {
@@ -557,6 +658,14 @@ impl FileLayer {
                         via,
                     },
                 });
+                if self.ledger.enabled() {
+                    let identity = if via == LookupVia::Overlay {
+                        TargetIdentity::overlay(&target)
+                    } else {
+                        TargetIdentity::capture(&target)
+                    };
+                    self.record_lookup(name.as_bytes(), format, Some((&found, via, identity)));
+                }
                 let display = crate::host::local_display(&found.to_string_lossy());
                 Some((found, display))
             }
@@ -566,6 +675,7 @@ impl FileLayer {
                     name: name.as_bytes().to_vec(),
                     outcome: LookupOutcome::Absent,
                 });
+                self.record_lookup(name.as_bytes(), format, None);
                 None
             }
         }
@@ -594,6 +704,10 @@ impl FileLayer {
                     via: LookupVia::Overlay,
                 },
             });
+            if self.ledger.enabled() {
+                let identity = TargetIdentity::overlay(&exact_target);
+                self.record_lookup(name, format, Some((&exact, LookupVia::Overlay, identity)));
+            }
             return Some((
                 exact_name.clone(),
                 crate::host::local_display(&exact_name.to_string_lossy()),
@@ -608,6 +722,10 @@ impl FileLayer {
                     via: LookupVia::Local,
                 },
             });
+            if self.ledger.enabled() {
+                let identity = TargetIdentity::capture(&exact_target);
+                self.record_lookup(name, format, Some((&exact, LookupVia::Local, identity)));
+            }
             return Some((
                 exact_name,
                 crate::host::local_display(
@@ -633,6 +751,14 @@ impl FileLayer {
                         via,
                     },
                 });
+                if self.ledger.enabled() {
+                    let identity = if via == LookupVia::Overlay {
+                        TargetIdentity::overlay(&target)
+                    } else {
+                        TargetIdentity::capture(&target)
+                    };
+                    self.record_lookup(name, format, Some((&path, via, identity)));
+                }
                 return Some((
                     variant_path.clone(),
                     crate::host::local_display(&variant_path.to_string_lossy()),
@@ -644,6 +770,7 @@ impl FileLayer {
             name: name.to_vec(),
             outcome: LookupOutcome::Absent,
         });
+        self.record_lookup(name, format, None);
         None
     }
 
@@ -676,10 +803,13 @@ impl FileLayer {
         };
         let result_len = result.as_ref().map_or(0, Vec::len);
         self.journal.record(JournalEvent::Read {
-            target: target.id,
+            target: target.id.clone(),
             mode,
             result_len,
         });
+        if let Some(data) = &result {
+            self.observe_read(&target, mode, data, data);
+        }
         result
     }
 
@@ -698,7 +828,7 @@ impl FileLayer {
         let end = start.saturating_add(length).min(data.len());
         let result = data[start..end].to_vec();
         self.journal.record(JournalEvent::Read {
-            target: target.id,
+            target: target.id.clone(),
             mode: ReadMode::Range {
                 offset,
                 requested: length,
@@ -706,7 +836,42 @@ impl FileLayer {
             },
             result_len: result.len(),
         });
+        self.observe_read(
+            &target,
+            ReadMode::Range {
+                offset,
+                requested: length,
+                returned: result.len(),
+            },
+            &result,
+            &data,
+        );
         Some(result)
+    }
+
+    fn observe_read(&mut self, target: &Target, mode: ReadMode, result: &[u8], whole: &[u8]) {
+        if !self.ledger.enabled() || !self.ledger.reserve_hash(whole.len()) {
+            return;
+        }
+        let result_sha256 = crate::checkpoint::sha256(result);
+        let whole_sha256 = if result.len() == whole.len() {
+            result_sha256
+        } else {
+            crate::checkpoint::sha256(whole)
+        };
+        let phase = self.read_phase(target);
+        let identity = match self.entry_for_target(target) {
+            Some(_) => TargetIdentity::overlay(target),
+            None => TargetIdentity::capture(target),
+        };
+        self.ledger.record(|seq| Observation::Read {
+            seq,
+            target: identity,
+            mode,
+            result_sha256,
+            whole_sha256,
+            phase,
+        });
     }
 
     pub(crate) fn file_metadata(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
@@ -716,10 +881,38 @@ impl FileLayer {
             None => crate::host::Host::file_metadata(&target.path),
         };
         self.journal.record(JournalEvent::Stat {
-            target: target.id,
+            target: target.id.clone(),
             len: result.map(|(len, _)| len),
             modified: result.and_then(|(_, modified)| modified),
         });
+        if let Some((len, modified)) = result {
+            if !self.ledger.enabled() {
+                return result;
+            }
+            let phase = self.read_phase(&target);
+            let observed = TargetIdentity::capture(&target);
+            let identity = match self.entry_for_target(&target) {
+                Some(_) => TargetIdentity::overlay(&target),
+                None => observed.clone(),
+            };
+            self.ledger.record(|seq| Observation::Stat {
+                seq,
+                target: identity,
+                len,
+                mtime: modified,
+                inode: if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                    observed.inode
+                } else {
+                    None
+                },
+                nlink: if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                    observed.nlink
+                } else {
+                    None
+                },
+                phase,
+            });
+        }
         result
     }
 
@@ -744,6 +937,22 @@ impl FileLayer {
             len: Some(len),
             modified: Some(mtime),
         });
+        if self.ledger.enabled() {
+            let phase = self.read_phase(&target);
+            let identity = match self.entry_for_target(&target) {
+                Some(_) => TargetIdentity::overlay(&target),
+                None => TargetIdentity::capture(&target),
+            };
+            self.ledger.record(|seq| Observation::Stat {
+                seq,
+                target: identity,
+                len,
+                mtime: Some(mtime),
+                inode: None,
+                nlink: None,
+                phase,
+            });
+        }
         let mut identity = crate::observation_path_bytes(&target.id);
         identity.extend_from_slice(&generation.to_le_bytes());
         identity.extend_from_slice(&bytes_digest);
@@ -764,6 +973,20 @@ impl FileLayer {
             bytes: data.len(),
             lines: lines.len(),
         });
+        if self.ledger.enabled() && self.ledger.reserve_hash(data.len()) {
+            let bytes_sha256 = crate::checkpoint::sha256(&data);
+            let identity = match self.entry_for_target(&target) {
+                Some(_) => TargetIdentity::overlay(&target),
+                None => TargetIdentity::capture(&target),
+            };
+            self.ledger.record(|seq| Observation::OpenInput {
+                seq,
+                stream,
+                target: identity,
+                bytes_sha256,
+                lines: lines.len(),
+            });
+        }
         self.input_streams.insert(stream, (lines, 0, target.id));
         true
     }
@@ -796,18 +1019,43 @@ impl FileLayer {
         &mut self,
         file_index: usize,
         path: &Path,
-        prefetched_bytes: usize,
-        lines: usize,
+        raw: &[u8],
+        lines: &[Vec<u8>],
+        xord: &[u8; 256],
     ) {
         let target = self.resolve(path);
+        let origin = match self.entry_for_target(&target) {
+            Some(entry) if entry.origin == EntryOrigin::Source => SourceOrigin::SourceOverlay,
+            _ => SourceOrigin::Disk,
+        };
         self.source_lines
-            .insert(file_index, (target.id.clone(), lines));
+            .insert(file_index, (target.id.clone(), lines.len()));
         self.journal.record(JournalEvent::SourceOpen {
             file_index,
-            target: target.id,
-            prefetched_bytes,
-            lines,
+            target: target.id.clone(),
+            prefetched_bytes: raw.len(),
+            lines: lines.len(),
         });
+        if self.ledger.enabled() && self.ledger.reserve_hash(raw.len()) {
+            let identity = match origin {
+                SourceOrigin::SourceOverlay => TargetIdentity::overlay(&target),
+                SourceOrigin::Disk => TargetIdentity::capture(&target),
+            };
+            let raw_sha256 = crate::checkpoint::sha256(raw);
+            let xord_sha256 = crate::checkpoint::sha256(xord);
+            let translated_lines_sha256 = translated_lines_sha256(lines);
+            self.ledger.record(|seq| Observation::SourceOpen {
+                seq,
+                file_index,
+                target: identity,
+                origin,
+                raw_len: raw.len() as u64,
+                raw_sha256,
+                xord_sha256,
+                translated_lines_sha256,
+                line_count: lines.len(),
+            });
+        }
     }
 
     pub(crate) fn note_source_consumed(&mut self, file_index: usize, consumed_lines: usize) {
@@ -943,6 +1191,22 @@ impl FileLayer {
             created,
             preexisting_symlink: target.symlink.is_some(),
         });
+        if self.ledger.enabled() {
+            let identity = TargetIdentity::capture(&target);
+            let preexisting_symlink = target.symlink.is_some();
+            self.ledger.record(|seq| Observation::OutputVersion {
+                seq,
+                role: OutputRole::Output,
+                event: OutputEvent::Opened,
+                stream: Some(stream),
+                target: identity,
+                generation: 1,
+                bytes_sha256: None,
+                len: 0,
+                created,
+                preexisting_symlink,
+            });
+        }
         let id = target.id.clone();
         self.overlay.insert(
             id.clone(),
@@ -988,6 +1252,21 @@ impl FileLayer {
         self.journal.record(JournalEvent::LogOpen {
             target: target.id.clone(),
         });
+        if self.ledger.enabled() {
+            let identity = TargetIdentity::capture(&target);
+            self.ledger.record(|seq| Observation::OutputVersion {
+                seq,
+                role: OutputRole::Log,
+                event: OutputEvent::Opened,
+                stream: None,
+                target: identity,
+                generation: 1,
+                bytes_sha256: None,
+                len: 0,
+                created: base.kind == TargetKind::Absent,
+                preexisting_symlink: target.symlink.is_some(),
+            });
+        }
         let id = target.id.clone();
         self.overlay.insert(
             id.clone(),
@@ -1113,9 +1392,41 @@ impl FileLayer {
 
     pub(crate) fn close_output(&mut self, stream: u8) {
         self.flush_handle_buffer(stream);
+        let id = self
+            .handles
+            .get(&stream)
+            .map(|handle| handle.target.clone());
         if self.handles.remove(&stream).is_some() {
             self.journal.record(JournalEvent::OutputClose { stream });
         }
+        let Some(id) = id else {
+            return;
+        };
+        if !self.ledger.enabled() {
+            return;
+        }
+        let Some(entry) = self.overlay.get(&id) else {
+            return;
+        };
+        if !self.ledger.reserve_hash(entry.bytes.len()) {
+            return;
+        }
+        let identity = TargetIdentity::overlay(&entry.target);
+        let bytes_sha256 = crate::checkpoint::sha256(&entry.bytes);
+        let generation = entry.generation;
+        let len = entry.bytes.len();
+        self.ledger.record(|seq| Observation::OutputVersion {
+            seq,
+            role: OutputRole::Output,
+            event: OutputEvent::Closed,
+            stream: Some(stream),
+            target: identity,
+            generation,
+            bytes_sha256: Some(bytes_sha256),
+            len,
+            created: false,
+            preexisting_symlink: false,
+        });
     }
 
     pub(crate) fn flush_outputs(&mut self) {
@@ -1155,6 +1466,24 @@ impl FileLayer {
             target: id.clone(),
             len: bytes.len(),
         });
+        if self.ledger.enabled() && self.ledger.reserve_hash(bytes.len()) {
+            let identity = TargetIdentity::capture(&target);
+            let bytes_sha256 = crate::checkpoint::sha256(bytes);
+            let created = base.kind == TargetKind::Absent;
+            let preexisting_symlink = target.symlink.is_some();
+            self.ledger.record(|seq| Observation::OutputVersion {
+                seq,
+                role: OutputRole::Pdf,
+                event: OutputEvent::Published,
+                stream: None,
+                target: identity,
+                generation: 1,
+                bytes_sha256: Some(bytes_sha256),
+                len: bytes.len(),
+                created,
+                preexisting_symlink,
+            });
+        }
         self.overlay.insert(
             id.clone(),
             FileEntry {

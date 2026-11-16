@@ -26,7 +26,10 @@
 //! - publication is per-attempt and not crash-atomic across files.
 
 mod io;
+mod observation;
 mod snapshot;
+#[cfg(test)]
+mod observation_tests;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
@@ -36,6 +39,12 @@ mod tests;
 pub(crate) use io::{
     CommitError, Committed, FileLayer, Journal, JournalEvent, LookupOutcome, LookupVia,
     PublishRole, PublishedFile, ReadMode,
+};
+#[allow(unused_imports)]
+pub(crate) use observation::{
+    LocalBaselineFingerprint, Observation, ObservationLedger, ObservationPolicy,
+    ObservationUnavailable, OutputEvent, OutputRole, ReadPhase, ResolverBaselineIdentity,
+    SourceOrigin, TargetIdentity,
 };
 
 use std::collections::HashMap;
@@ -84,6 +93,11 @@ pub(crate) struct SessionProfile {
     pub(crate) terminal: TerminalPolicy,
     pub(crate) stdin: StdinPolicy,
     pub(crate) translate_file: Option<String>,
+    /// Opt-in typed external-observation tracking.  It must be chosen before
+    /// the session reads resolver configuration or the attempt reads source
+    /// or resources.  Disabled is the ordinary path and adds no hashing,
+    /// tree walking or receipt maintenance.
+    pub(crate) observation: ObservationPolicy,
 }
 
 impl Default for SessionProfile {
@@ -97,6 +111,7 @@ impl Default for SessionProfile {
             terminal: TerminalPolicy::Capture,
             stdin: StdinPolicy::Closed,
             translate_file: None,
+            observation: ObservationPolicy::Disabled,
         }
     }
 }
@@ -252,6 +267,7 @@ pub(crate) struct Session {
     env: SessionEnv,
     profile: SessionProfile,
     resolver: Arc<Kpse>,
+    resolver_baseline: Option<ResolverBaselineIdentity>,
     format: FormatBaseline,
     startup: Duration,
 }
@@ -362,8 +378,20 @@ impl Session {
         }
         let selfdir = Self::selfdir(&vars);
         let env_pairs = vars.iter().map(|(key, value)| (key.clone(), value.clone()));
-        let resolver = Kpse::with_env_at(&profile.progname, &selfdir, env_pairs, &cwd)
-            .map_err(|error| SessionError::Resolver(error.to_string()))?;
+        let tracked = profile.observation.is_enabled();
+        let resolver = if tracked {
+            Kpse::with_env_at_tracked(&profile.progname, &selfdir, env_pairs, &cwd)
+        } else {
+            Kpse::with_env_at(&profile.progname, &selfdir, env_pairs, &cwd)
+        }
+        .map_err(|error| SessionError::Resolver(error.to_string()))?;
+        // Capture the immutable resolver provenance from the actual bytes that
+        // were parsed, before any attempt can read a source or resource.
+        let resolver_baseline = if tracked {
+            ResolverBaselineIdentity::capture(&resolver.source_provenance(), &vars)
+        } else {
+            None
+        };
         let mut max_print_line = resolver
             .var_value("max_print_line")
             .and_then(|value| value.trim().parse::<usize>().ok())
@@ -393,6 +421,7 @@ impl Session {
             },
             profile,
             resolver: Arc::new(resolver),
+            resolver_baseline,
             format,
             startup: startup.elapsed(),
         })
@@ -449,12 +478,16 @@ impl Session {
                 "a session source cannot select a second format with '&'".into(),
             ));
         }
-        let layer = io::FileLayer::new(
+        let mut layer = io::FileLayer::with_policy(
             self.env.cwd.clone(),
             self.env.output_root.clone(),
             self.resolver.clone(),
             secs,
+            self.profile.observation,
         );
+        if let Some(baseline) = &self.resolver_baseline {
+            layer.bind_resolver_baseline(baseline.clone());
+        }
         let mut host = Host::new_session(
             &self.env,
             secs,
@@ -576,6 +609,10 @@ impl CompileAttempt {
 
     pub(crate) fn journal(&self) -> &Journal {
         self.vm.host.journal().expect("session attempt host")
+    }
+
+    pub(crate) fn observation_ledger(&self) -> Option<&ObservationLedger> {
+        self.vm.host.observation_ledger()
     }
 
     pub(crate) fn terminal_bytes(&self) -> Option<&[u8]> {

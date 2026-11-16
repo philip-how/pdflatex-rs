@@ -328,6 +328,19 @@ impl Host {
         self.attempt.as_ref().map(|attempt| attempt.layer.journal())
     }
 
+    pub(crate) fn observation_ledger(&self) -> Option<&crate::session::ObservationLedger> {
+        self.attempt.as_ref().map(|attempt| attempt.layer.ledger())
+    }
+
+    /// Capture the bounded local baseline for a snapshot.  Disabled sessions
+    /// do nothing; overflow is recorded in the ledger and never fails the
+    /// compile.
+    pub(crate) fn capture_local_baseline_if_observed(&mut self) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.capture_local_baseline_if_enabled();
+        }
+    }
+
     pub(crate) fn captured_terminal(&self) -> Option<&[u8]> {
         self.attempt
             .as_ref()
@@ -753,13 +766,14 @@ impl Host {
         &mut self,
         file_index: usize,
         path: &Path,
-        prefetched_bytes: usize,
-        lines: usize,
+        raw: &[u8],
+        lines: &[Vec<u8>],
     ) {
         if let Some(attempt) = self.attempt.as_mut() {
+            let xord = self.xord;
             attempt
                 .layer
-                .note_source_open(file_index, path, prefetched_bytes, lines);
+                .note_source_open(file_index, path, raw, lines, &xord);
         }
     }
 

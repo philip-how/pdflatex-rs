@@ -175,7 +175,10 @@ impl CompileAttempt {
             ));
         }
         let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
-        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        // The bounded local baseline is captured once, on the snapshot clone,
+        // so the paused original stays untouched.  Disabled sessions no-op.
+        vm.host.capture_local_baseline_if_observed();
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -244,6 +247,11 @@ impl SessionSnapshot {
     #[cfg(test)]
     pub(crate) fn captured_vm(&self) -> &Vm {
         &self.vm
+    }
+
+    #[cfg(test)]
+    pub(crate) fn observation_ledger(&self) -> Option<&super::ObservationLedger> {
+        self.vm.host.observation_ledger()
     }
 
     /// Cheap diagnostic digest of the mutable graph.  This is a test aid, not
