@@ -56,3 +56,7 @@ Selectiondesign03cacb7a identifies source-backedlocalbaselineinvalidations after
 ## Publication-owner direction adopted — 2026-11-16T19:55Z
 
 Arena1advice retainedunderarena-publication-advice-2026-11-16; rootassessmentadopts verifiedcommitreceipts+documenthead/source-revisiontickets separatefromimmutable semanticreadsets, actualFSpassinputs. Source-backednextcontractseams beforeimplementation; firstC/P0/P1/P2noresets+tamper/semanticauxinvalidationproof, oldabsent/inode/typepreflight secondblocker included. Selectorremainsparked. fb0allocationexperimentsolecanonicalwriterindependent. TwoadditionalArena reservesremain.
+
+## Continuity source plan ready — 2026-11-16T20:22Z
+
+Contractc4deb37a retained; publication-continuity-contract-2026-11-16/ROOT-IMPLEMENTATION-PLAN.md takesprecedence: correct explicitrequest-vs-immutablecheckpoint permissions, requesteventcoverseditedreuse too, no captured-epochinvalidatingC. Plan11–12h oneisolatedunmergedfeatureacrosspaidwindows; tonightP0owner/receiptfoundationonlyAFTERfb0canonicalwritercompletion. No positiveeditedAPI/waiveruntilfullguards;04boundedcontinuationstop05:45/10remainingcoherentintegration+proofs/review. No polling/secondbuild or omittedchecks.
