@@ -1,0 +1,1579 @@
+//! P1/P2 private main-source unread-suffix admission and derivation.
+//!
+//! This module is crate-private and deliberately narrow: one main `FileData`,
+//! one identity character translation, an opt-in observation ledger captured
+//! with a session snapshot, and an explicit edited raw byte sequence.  It does
+//! not expose an editor or a public reuse API.
+//!
+//! Admission is read-only.  It validates the captured main raw prefix, cursor,
+//! pending token, source identity, the complete captured external readset,
+//! the resolver provenance and the bounded local baseline before producing a
+//! token bound to one exact snapshot.  Derivation clones the paused VM and
+//! rewrites only `files[0].lines[next..]` plus a memory source's read-only
+//! overlay.  A branch guard rejects late unreceipted observations and commit
+//! revalidates the whole readset before any durable publication.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use lrs_kpse::{Format, Kpse};
+
+use super::io::{FileLayer, LookupVia, ReadMode, Target};
+use super::observation::{
+    env_sha256, translated_lines_sha256, LocalBaselineFingerprint, Observation,
+    ResolverBaselineIdentity, SourceOrigin,
+};
+use super::observation::{ReadPhase, TargetIdentity};
+use super::Session;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum EditUnavailableReason {
+    ObservationDisabled,
+    NoSourceReceipt,
+    MultipleSourceReceipts,
+    SourceChangedBeforeCapture,
+    NonIdentityXord,
+    MalformedMainPrefix(String),
+    NoUnreadSuffix,
+    SecondMainSourceOccurrence,
+    MainSourceRawUtility,
+    MainSourceAliased,
+    LocalBaselineUnavailable,
+    ResolverBaselineUnavailable,
+    Unsupported(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum EditAdmissionError {
+    Unavailable(EditUnavailableReason),
+    DifferentSession,
+    SnapshotChanged(String),
+    PrefixOrBufferedLineChanged,
+    BufferedLineChanged,
+    EndLineCharChanged,
+    NoUnreadSuffix,
+    MainSourceIdentityChanged(String),
+    MainSourceChangedAfterCapture(String),
+    MainSourceObservedByRawUtility,
+    SecondMainSourceOccurrence,
+    MainSourceAliased(String),
+    MemorySourceRequired,
+    DiskSourceRequired,
+    ReadsetChanged(EditMismatch),
+    ResolverChanged(String),
+    LocalBaselineChanged(String),
+    Unsupported(String),
+}
+
+impl std::fmt::Display for EditAdmissionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EditAdmissionError::Unavailable(reason) => {
+                write!(f, "edit reuse unavailable: {reason:?}")
+            }
+            EditAdmissionError::DifferentSession => write!(f, "different session identity"),
+            EditAdmissionError::SnapshotChanged(reason) => write!(f, "snapshot changed: {reason}"),
+            EditAdmissionError::PrefixOrBufferedLineChanged => {
+                write!(f, "consumed/buffered raw prefix changed")
+            }
+            EditAdmissionError::BufferedLineChanged => write!(f, "current buffered line changed"),
+            EditAdmissionError::EndLineCharChanged => write!(f, "endlinechar changed"),
+            EditAdmissionError::NoUnreadSuffix => write!(f, "no unread suffix"),
+            EditAdmissionError::MainSourceIdentityChanged(reason) => {
+                write!(f, "main source identity changed: {reason}")
+            }
+            EditAdmissionError::MainSourceChangedAfterCapture(reason) => {
+                write!(f, "main source changed after capture: {reason}")
+            }
+            EditAdmissionError::MainSourceObservedByRawUtility => {
+                write!(f, "main source observed by a raw whole/utility read")
+            }
+            EditAdmissionError::SecondMainSourceOccurrence => {
+                write!(f, "second main-source occurrence")
+            }
+            EditAdmissionError::MainSourceAliased(reason) => {
+                write!(f, "main source is aliased: {reason}")
+            }
+            EditAdmissionError::MemorySourceRequired => {
+                write!(f, "a memory source requires explicit edited bytes")
+            }
+            EditAdmissionError::DiskSourceRequired => {
+                write!(f, "a disk source does not accept memory bytes")
+            }
+            EditAdmissionError::ReadsetChanged(mismatch) => write!(f, "{mismatch}"),
+            EditAdmissionError::ResolverChanged(reason) => {
+                write!(f, "resolver baseline changed: {reason}")
+            }
+            EditAdmissionError::LocalBaselineChanged(reason) => {
+                write!(f, "local baseline changed: {reason}")
+            }
+            EditAdmissionError::Unsupported(reason) => {
+                write!(f, "unsupported edit profile: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for EditAdmissionError {}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EditMismatch {
+    pub(crate) category: &'static str,
+    pub(crate) detail: String,
+}
+
+impl EditMismatch {
+    pub(crate) fn new(category: &'static str, detail: impl Into<String>) -> EditMismatch {
+        EditMismatch {
+            category,
+            detail: detail.into(),
+        }
+    }
+}
+
+impl std::fmt::Display for EditMismatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.category, self.detail)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MainSourceOrigin {
+    Disk,
+    SourceOverlay,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MainSourceBaseline {
+    pub(crate) file_index: usize,
+    pub(crate) canonical: PathBuf,
+    pub(crate) entry_path: PathBuf,
+    pub(crate) symlink: Option<PathBuf>,
+    pub(crate) inode_at_open: Option<(u64, u64)>,
+    pub(crate) nlink_at_open: Option<u64>,
+    pub(crate) open_seq: u64,
+    pub(crate) origin: MainSourceOrigin,
+    pub(crate) raw_len: u64,
+    pub(crate) raw_sha256: [u8; 32],
+    pub(crate) translated_lines_sha256: [u8; 32],
+    pub(crate) line_count: usize,
+    pub(crate) xord_sha256: [u8; 32],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MainPrefixIdentity {
+    pub(crate) next_line: usize,
+    pub(crate) line_count: usize,
+    pub(crate) translated_prefix_sha256: [u8; 32],
+    pub(crate) raw_prefix_len: u64,
+    pub(crate) raw_prefix_sha256: [u8; 32],
+    pub(crate) end_line_char: i32,
+    pub(crate) file_level_index: usize,
+    pub(crate) file_level_state: crate::LexState,
+    pub(crate) buffer_start: usize,
+    pub(crate) buffer_loc: usize,
+    pub(crate) buffer_limit: usize,
+    pub(crate) buffer_first: usize,
+    pub(crate) buffer_sha256: [u8; 32],
+    pub(crate) after_token: Option<crate::token::Token>,
+    pub(crate) reswitch: bool,
+    pub(crate) cur_cmd: u16,
+    pub(crate) cur_chr: i32,
+    pub(crate) cur_tok: crate::token::Token,
+    pub(crate) in_open: usize,
+    pub(crate) input_stack_len: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum EditSnapshotBaseline {
+    Available {
+        source: MainSourceBaseline,
+        prefix: MainPrefixIdentity,
+    },
+    Unavailable(EditUnavailableReason),
+}
+
+#[derive(Clone)]
+pub(crate) struct EditReadset {
+    pub(crate) observations: Vec<Observation>,
+    pub(crate) local_baseline: LocalBaselineFingerprint,
+    pub(crate) resolver_baseline: ResolverBaselineIdentity,
+    pub(crate) env_sha256: [u8; 32],
+    pub(crate) cwd: PathBuf,
+    pub(crate) resolver: Arc<Kpse>,
+}
+
+#[derive(Clone)]
+pub(crate) struct SessionEditAdmission {
+    pub(crate) snapshot_id: Arc<()>,
+    pub(crate) source: MainSourceBaseline,
+    pub(crate) prefix: MainPrefixIdentity,
+    pub(crate) replacement_lines: Vec<Vec<u8>>,
+    pub(crate) edited_raw: Vec<u8>,
+    pub(crate) edited_raw_sha256: [u8; 32],
+    pub(crate) readset: EditReadset,
+}
+
+const MAX_LATE_RESOURCES: usize = 4096;
+const MAX_LATE_RESOURCE_BYTES: u64 = 256 * 1024 * 1024;
+
+#[derive(Clone, Debug)]
+pub(crate) struct LateResource {
+    pub(crate) target: TargetIdentity,
+    pub(crate) whole_sha256: Option<[u8; 32]>,
+}
+
+#[derive(Clone)]
+pub(crate) struct EditGuard {
+    pub(crate) readset: EditReadset,
+    pub(crate) source: MainSourceBaseline,
+    pub(crate) admitted_raw_sha256: [u8; 32],
+    pub(crate) admitted_raw_len: u64,
+    pub(crate) late_resources: Vec<LateResource>,
+    pub(crate) late_hashed_bytes: u64,
+    pub(crate) poisoned: Option<EditMismatch>,
+}
+
+pub(crate) enum EditedInput<'a> {
+    /// Read the edited bytes from the captured source entry path.
+    Disk,
+    /// Explicit bytes for a memory source overlay.
+    Memory(&'a [u8]),
+}
+
+impl EditGuard {
+    pub(crate) fn new(
+        readset: EditReadset,
+        source: MainSourceBaseline,
+        admitted_raw_sha256: [u8; 32],
+        admitted_raw_len: u64,
+    ) -> EditGuard {
+        EditGuard {
+            readset,
+            source,
+            admitted_raw_sha256,
+            admitted_raw_len,
+            late_resources: Vec::new(),
+            late_hashed_bytes: 0,
+            poisoned: None,
+        }
+    }
+
+    fn register_late_resource(&mut self, target: &TargetIdentity) {
+        if self
+            .late_resources
+            .iter()
+            .any(|resource| resource.target.id == target.id)
+        {
+            return;
+        }
+        if self.late_resources.len() >= MAX_LATE_RESOURCES {
+            self.note_poison(EditMismatch::new(
+                "LateResourceOverflow",
+                "too many late resource lookups",
+            ));
+            return;
+        }
+        self.late_resources.push(LateResource {
+            target: target.clone(),
+            whole_sha256: None,
+        });
+    }
+
+    fn late_resource_read(&mut self, target: &Target, data: &[u8]) -> bool {
+        let Some(resource) = self
+            .late_resources
+            .iter_mut()
+            .find(|resource| resource.target.id == target.id)
+        else {
+            return false;
+        };
+        let hash = crate::checkpoint::sha256(data);
+        if let Some(expected) = resource.whole_sha256 {
+            if expected != hash {
+                self.note_poison(EditMismatch::new(
+                    "LateResourceChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return true;
+        }
+        let next = self.late_hashed_bytes.saturating_add(data.len() as u64);
+        if next > MAX_LATE_RESOURCE_BYTES {
+            self.note_poison(EditMismatch::new(
+                "LateResourceOverflow",
+                "late resource hash budget exceeded",
+            ));
+            return true;
+        }
+        self.late_hashed_bytes = next;
+        resource.whole_sha256 = Some(hash);
+        true
+    }
+
+    pub(crate) fn note_poison(&mut self, mismatch: EditMismatch) {
+        if self.poisoned.is_none() {
+            self.poisoned = Some(mismatch);
+        }
+    }
+
+    pub(crate) fn poisoned(&self) -> Option<&EditMismatch> {
+        self.poisoned.as_ref()
+    }
+
+    pub(crate) fn check_lookup(
+        &mut self,
+        request: &[u8],
+        format: Format,
+        origin: Option<LookupVia>,
+        target: Option<&TargetIdentity>,
+        absence: bool,
+    ) {
+        if self.poisoned.is_some() {
+            return;
+        }
+        if origin == Some(LookupVia::Overlay) {
+            return;
+        }
+        if let Some(target) = target {
+            if target.id == self.source.canonical {
+                return;
+            }
+            if self.readset.knows_target(&target.id) {
+                return;
+            }
+            if self
+                .readset
+                .local_baseline
+                .entry_matches(&target.entry_path)
+            {
+                return;
+            }
+            if resource_lookup(format, request) {
+                // A new font/map/encoding/TFM resource is allowed only as a
+                // bounded late receipt: its actual bytes are hashed on the
+                // first read and revalidated again at commit.  New packages
+                // or arbitrary TeX inputs still poison.
+                self.register_late_resource(target);
+                return;
+            }
+            self.note_poison(EditMismatch::new(
+                "UnreceiptedExternalLookup",
+                format!("{} ({format:?})", String::from_utf8_lossy(request)),
+            ));
+            return;
+        }
+        if absence {
+            // A new local absence is covered by the captured local baseline;
+            // a new outside-root absence is still an unreceipted answer.
+            if self.readset.local_baseline.covers_path(
+                &self
+                    .readset
+                    .cwd
+                    .join(Path::new(std::str::from_utf8(request).unwrap_or(""))),
+            ) {
+                return;
+            }
+            if self
+                .readset
+                .expected_lookup(request, format)
+                .is_some_and(|expected| expected.absent)
+            {
+                return;
+            }
+            self.note_poison(EditMismatch::new(
+                "UnreceiptedExternalAbsence",
+                format!("{} ({format:?})", String::from_utf8_lossy(request)),
+            ));
+        }
+    }
+
+    pub(crate) fn check_read(&mut self, target: &Target, data: &[u8], phase: ReadPhase) {
+        if self.poisoned.is_some() || !matches!(phase, ReadPhase::ExternalInputBaseline) {
+            return;
+        }
+        if target.id == self.source.canonical {
+            if crate::checkpoint::sha256(data) != self.admitted_raw_sha256 {
+                self.note_poison(EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return;
+        }
+        if let Some(expected) = self.readset.expected_whole_hash(&target.id) {
+            if crate::checkpoint::sha256(data) != expected {
+                self.note_poison(EditMismatch::new(
+                    "ExternalInputChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return;
+        }
+        if !self
+            .readset
+            .local_baseline
+            .entry_matches(&target.entry_path)
+        {
+            if self.late_resource_read(target, data) {
+                return;
+            }
+            self.note_poison(EditMismatch::new(
+                "UnreceiptedExternalRead",
+                target.entry_path.display().to_string(),
+            ));
+        }
+    }
+
+    pub(crate) fn check_metadata(
+        &mut self,
+        target: &Target,
+        len: u64,
+        mtime: Option<i64>,
+        inode: Option<(u64, u64)>,
+        nlink: Option<u64>,
+        phase: ReadPhase,
+    ) {
+        if self.poisoned.is_some() || !matches!(phase, ReadPhase::ExternalInputBaseline) {
+            return;
+        }
+        if target.id == self.source.canonical {
+            if self.source.origin == MainSourceOrigin::Disk {
+                self.note_poison(EditMismatch::new(
+                    "MainSourceObservedByRawUtility",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return;
+        }
+        if let Some(expected) = self.readset.expected_stat(&target.id) {
+            if expected.0 != len
+                || expected.1 != mtime
+                || expected.2 != inode
+                || expected.3 != nlink
+            {
+                self.note_poison(EditMismatch::new(
+                    "ExternalMetadataChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return;
+        }
+        if self
+            .late_resources
+            .iter()
+            .any(|resource| resource.target.id == target.id)
+        {
+            return;
+        }
+        if !self
+            .readset
+            .local_baseline
+            .entry_matches(&target.entry_path)
+        {
+            self.note_poison(EditMismatch::new(
+                "UnreceiptedExternalStat",
+                target.entry_path.display().to_string(),
+            ));
+        }
+    }
+
+    pub(crate) fn revalidate(&mut self, layer: &FileLayer) -> Result<(), EditMismatch> {
+        if let Some(poison) = &self.poisoned {
+            return Err(poison.clone());
+        }
+        if self.source.origin == MainSourceOrigin::Disk {
+            let bytes = std::fs::read(&self.source.canonical).map_err(|error| {
+                EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    format!("{}: {error}", self.source.canonical.display()),
+                )
+            })?;
+            if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
+                return Err(EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    self.source.canonical.display().to_string(),
+                ));
+            }
+            if bytes.len() as u64 != self.admitted_raw_len {
+                return Err(EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    "edited raw length changed",
+                ));
+            }
+        } else {
+            let bytes = layer
+                .source_overlay_bytes(&self.source.canonical)
+                .ok_or_else(|| {
+                    EditMismatch::new(
+                        "MainSourceOverlayMissing",
+                        self.source.canonical.display().to_string(),
+                    )
+                })?;
+            if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
+                return Err(EditMismatch::new(
+                    "MainSourceOverlayChanged",
+                    self.source.canonical.display().to_string(),
+                ));
+            }
+        }
+        for resource in &self.late_resources {
+            let Some(expected) = resource.whole_sha256 else {
+                return Err(EditMismatch::new(
+                    "LateResourceUnread",
+                    resource.target.entry_path.display().to_string(),
+                ));
+            };
+            let bytes = std::fs::read(&resource.target.id).map_err(|error| {
+                EditMismatch::new(
+                    "LateResourceMissing",
+                    format!("{}: {error}", resource.target.id.display()),
+                )
+            })?;
+            if crate::checkpoint::sha256(&bytes) != expected {
+                return Err(EditMismatch::new(
+                    "LateResourceChanged",
+                    resource.target.id.display().to_string(),
+                ));
+            }
+        }
+        validate_readset(&self.readset, &self.source)
+    }
+}
+
+impl EditReadset {
+    pub(crate) fn knows_target(&self, id: &Path) -> bool {
+        self.observations.iter().any(|event| match event {
+            Observation::SourceOpen { target, .. } => target.id == id,
+            Observation::Read { target, .. } => target.id == id,
+            Observation::Stat { target, .. } => target.id == id,
+            Observation::OpenInput { target, .. } => target.id == id,
+            Observation::Lookup {
+                target: Some(target),
+                ..
+            } => target.id == id,
+            _ => false,
+        })
+    }
+
+    pub(crate) fn expected_lookup(&self, request: &[u8], format: Format) -> Option<ExpectedLookup> {
+        self.observations.iter().find_map(|event| match event {
+            Observation::Lookup {
+                request: recorded,
+                format: recorded_format,
+                origin,
+                target,
+                absence,
+                ..
+            } if recorded == request && *recorded_format == format => Some(ExpectedLookup {
+                absent: *absence,
+                target: target.clone(),
+                origin: *origin,
+            }),
+            _ => None,
+        })
+    }
+
+    fn expected_whole_hash(&self, id: &Path) -> Option<[u8; 32]> {
+        for event in &self.observations {
+            match event {
+                Observation::SourceOpen {
+                    target,
+                    origin: SourceOrigin::Disk,
+                    raw_sha256,
+                    ..
+                } if target.id == id => return Some(*raw_sha256),
+                Observation::Read {
+                    target,
+                    whole_sha256,
+                    phase: ReadPhase::ExternalInputBaseline,
+                    ..
+                } if target.id == id => return Some(*whole_sha256),
+                Observation::OpenInput {
+                    target,
+                    bytes_sha256,
+                    ..
+                } if target.id == id => return Some(*bytes_sha256),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    fn expected_stat(
+        &self,
+        id: &Path,
+    ) -> Option<(u64, Option<i64>, Option<(u64, u64)>, Option<u64>)> {
+        self.observations.iter().find_map(|event| match event {
+            Observation::Stat {
+                target,
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } if target.id == id => Some((*len, *mtime, *inode, *nlink)),
+            _ => None,
+        })
+    }
+}
+
+pub(crate) struct ExpectedLookup {
+    pub(crate) absent: bool,
+    pub(crate) target: Option<TargetIdentity>,
+    pub(crate) origin: Option<LookupVia>,
+}
+
+/// Validate every external observation in a readset against the current
+/// filesystem and the fresh resolver view.  Main-source edits are deliberately
+/// excluded here; the guard binds the admitted main bytes separately.
+pub(crate) fn validate_readset(
+    readset: &EditReadset,
+    main: &MainSourceBaseline,
+) -> Result<(), EditMismatch> {
+    revalidate_resolver(readset)?;
+    let view = readset.resolver.fresh_memo_view();
+    let xord: [u8; 256] = std::array::from_fn(|i| i as u8);
+    for event in &readset.observations {
+        match event {
+            Observation::SourceOpen {
+                file_index,
+                target,
+                origin,
+                raw_sha256,
+                translated_lines_sha256: lines_sha,
+                line_count,
+                ..
+            } => {
+                if *file_index == 0 {
+                    continue;
+                }
+                if *origin == SourceOrigin::SourceOverlay {
+                    return Err(EditMismatch::new(
+                        "UnsupportedSourceOverlay",
+                        target.entry_path.display().to_string(),
+                    ));
+                }
+                let raw = std::fs::read(&target.id).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalSourceMissing",
+                        format!("{}: {error}", target.id.display()),
+                    )
+                })?;
+                if crate::checkpoint::sha256(&raw) != *raw_sha256 {
+                    return Err(EditMismatch::new(
+                        "ExternalSourceChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+                let lines = crate::host::split_lines(&raw, true, &xord);
+                if lines.len() != *line_count || translated_lines_sha256(&lines) != *lines_sha {
+                    return Err(EditMismatch::new(
+                        "ExternalSourceLinesChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            Observation::Read {
+                target,
+                mode,
+                result_sha256,
+                whole_sha256,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } => {
+                let data = std::fs::read(&target.id).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalReadMissing",
+                        format!("{}: {error}", target.id.display()),
+                    )
+                })?;
+                if crate::checkpoint::sha256(&data) != *whole_sha256 {
+                    return Err(EditMismatch::new(
+                        "ExternalInputChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+                let result = match mode {
+                    ReadMode::Range {
+                        offset,
+                        requested,
+                        returned,
+                    } => {
+                        let start = (*offset).min(data.len());
+                        let end = start.saturating_add(*requested).min(data.len());
+                        if end.saturating_sub(start) != *returned {
+                            return Err(EditMismatch::new(
+                                "ExternalRangeShapeChanged",
+                                target.id.display().to_string(),
+                            ));
+                        }
+                        &data[start..end]
+                    }
+                    _ => &data[..],
+                };
+                if crate::checkpoint::sha256(result) != *result_sha256 {
+                    return Err(EditMismatch::new(
+                        "ExternalReadResultChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            Observation::Stat {
+                target,
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } => {
+                let meta = std::fs::metadata(&target.id).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalStatMissing",
+                        format!("{}: {error}", target.id.display()),
+                    )
+                })?;
+                use std::os::unix::fs::MetadataExt;
+                let observed_mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|duration| duration.as_secs() as i64);
+                if meta.len() != *len
+                    || observed_mtime != *mtime
+                    || Some((meta.dev(), meta.ino())) != *inode
+                    || Some(meta.nlink()) != *nlink
+                {
+                    return Err(EditMismatch::new(
+                        "ExternalMetadataChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            Observation::Read { .. } | Observation::Stat { .. } => {
+                // Source-overlay and owned-output versions are internal.
+            }
+            Observation::OpenInput {
+                target,
+                bytes_sha256,
+                ..
+            } => {
+                let data = std::fs::read(&target.id).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalInputMissing",
+                        format!("{}: {error}", target.id.display()),
+                    )
+                })?;
+                if crate::checkpoint::sha256(&data) != *bytes_sha256 {
+                    return Err(EditMismatch::new(
+                        "ExternalInputChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            Observation::Lookup {
+                request,
+                format,
+                origin,
+                target,
+                absence,
+                ..
+            } => {
+                if *origin == Some(LookupVia::Overlay) {
+                    continue;
+                }
+                let found = view.find_with_origin(request, *format);
+                if *absence {
+                    if found.is_some() {
+                        return Err(EditMismatch::new(
+                            "AbsenceBecamePresent",
+                            String::from_utf8_lossy(request).into_owned(),
+                        ));
+                    }
+                    continue;
+                }
+                let Some(target) = target else {
+                    continue;
+                };
+                let Some((found, _)) = found else {
+                    return Err(EditMismatch::new(
+                        "LookupBecameAbsent",
+                        String::from_utf8_lossy(request).into_owned(),
+                    ));
+                };
+                let absolute = if found.is_absolute() {
+                    found
+                } else {
+                    readset.cwd.join(found)
+                };
+                let current = std::fs::canonicalize(&absolute).unwrap_or(absolute);
+                if current != target.id {
+                    return Err(EditMismatch::new(
+                        "LookupPathChanged",
+                        String::from_utf8_lossy(request).into_owned(),
+                    ));
+                }
+            }
+            Observation::OutputVersion { .. } | Observation::OutputWrite { .. } => {
+                // Attempt-owned outputs are internal versions; they are not
+                // external baselines and are intentionally not compared to
+                // durable disk.
+            }
+            Observation::LedgerOverflow { .. } => {
+                return Err(EditMismatch::new(
+                    "LedgerOverflow",
+                    "captured observation ledger overflowed",
+                ));
+            }
+        }
+    }
+    revalidate_local(readset, main)?;
+    Ok(())
+}
+
+fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<(), EditMismatch> {
+    let expected = &readset.local_baseline;
+    if !expected.edit_available() {
+        return Err(EditMismatch::new(
+            "LocalBaselineUnavailable",
+            "captured local baseline overflowed",
+        ));
+    }
+    let current = LocalBaselineFingerprint::capture(&expected.roots, expected.caps);
+    if !current.edit_available() {
+        return Err(EditMismatch::new(
+            "LocalBaselineUnavailable",
+            "current local baseline overflowed",
+        ));
+    }
+    let filter =
+        |entry: &super::observation::LocalEntry| entry.root.join(&entry.rel_path) != main.canonical;
+    let expected_entries: Vec<_> = expected
+        .entries
+        .iter()
+        .filter(|entry| filter(entry))
+        .collect();
+    let current_entries: Vec<_> = current
+        .entries
+        .iter()
+        .filter(|entry| filter(entry))
+        .collect();
+    if expected_entries.len() != current_entries.len() {
+        return Err(EditMismatch::new(
+            "LocalBaselineChanged",
+            "entry count changed",
+        ));
+    }
+    for (expected, current) in expected_entries.iter().zip(current_entries.iter()) {
+        if expected.rel_path != current.rel_path
+            || expected.kind != current.kind
+            || expected.len != current.len
+            || expected.mtime != current.mtime
+            || expected.inode != current.inode
+            || expected.nlink != current.nlink
+            || expected.symlink != current.symlink
+            || expected.sha256 != current.sha256
+        {
+            return Err(EditMismatch::new(
+                "LocalBaselineChanged",
+                expected.rel_path.display().to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn revalidate_resolver(readset: &EditReadset) -> Result<(), EditMismatch> {
+    let baseline = &readset.resolver_baseline;
+    for file in &baseline.config_files {
+        let bytes = std::fs::read(&file.path).map_err(|error| {
+            EditMismatch::new(
+                "ResolverConfigMissing",
+                format!("{}: {error}", file.path.display()),
+            )
+        })?;
+        if crate::checkpoint::sha256(&bytes) != file.sha256 {
+            return Err(EditMismatch::new(
+                "ResolverConfigChanged",
+                file.path.display().to_string(),
+            ));
+        }
+    }
+    for db in &baseline.databases {
+        let ls_r = db.root.join("ls-R");
+        if db.loaded {
+            let bytes = std::fs::read(&ls_r).map_err(|error| {
+                EditMismatch::new(
+                    "ResolverDatabaseMissing",
+                    format!("{}: {error}", ls_r.display()),
+                )
+            })?;
+            if Some(crate::checkpoint::sha256(&bytes)) != db.ls_r_sha256 {
+                return Err(EditMismatch::new(
+                    "ResolverDatabaseChanged",
+                    ls_r.display().to_string(),
+                ));
+            }
+            let aliases = db.root.join("aliases");
+            match db.aliases_sha256 {
+                Some(expected) => {
+                    let bytes = std::fs::read(&aliases).map_err(|error| {
+                        EditMismatch::new(
+                            "ResolverAliasesMissing",
+                            format!("{}: {error}", aliases.display()),
+                        )
+                    })?;
+                    if crate::checkpoint::sha256(&bytes) != expected {
+                        return Err(EditMismatch::new(
+                            "ResolverAliasesChanged",
+                            aliases.display().to_string(),
+                        ));
+                    }
+                }
+                None => {
+                    if aliases.exists() {
+                        return Err(EditMismatch::new(
+                            "ResolverAliasesAppeared",
+                            aliases.display().to_string(),
+                        ));
+                    }
+                }
+            }
+        } else if ls_r.exists() {
+            return Err(EditMismatch::new(
+                "ResolverDatabaseAppeared",
+                ls_r.display().to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn env_matches(session: &Session, baseline: &ResolverBaselineIdentity) -> bool {
+    env_sha256(&session.env.vars) == baseline.env_sha256
+}
+
+/// Compare the captured main prefix/cursor/pending token with the live VM.
+pub(crate) fn main_prefix_matches(
+    vm: &crate::Vm,
+    source: &MainSourceBaseline,
+    prefix: &MainPrefixIdentity,
+) -> Result<(), EditAdmissionError> {
+    if vm.done || vm.fatal || vm.pdf_aborted {
+        return Err(EditAdmissionError::SnapshotChanged(
+            "captured VM is not live".into(),
+        ));
+    }
+    let file = vm
+        .files
+        .get(source.file_index)
+        .ok_or_else(|| EditAdmissionError::SnapshotChanged("main FileData index missing".into()))?;
+    if file.next != prefix.next_line || file.lines.len() != prefix.line_count {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    if translated_lines_sha256(&file.lines) != source.translated_lines_sha256 {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    if translated_lines_sha256(&file.lines[..prefix.next_line]) != prefix.translated_prefix_sha256 {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    let elc = vm.eqtb.int_par(crate::eqtb::END_LINE_CHAR_CODE);
+    if elc != prefix.end_line_char || !(0..=255).contains(&elc) {
+        return Err(EditAdmissionError::EndLineCharChanged);
+    }
+    if vm.first != prefix.buffer_first || vm.in_open != prefix.in_open {
+        return Err(EditAdmissionError::BufferedLineChanged);
+    }
+    let level = vm
+        .input_stack
+        .get(prefix.file_level_index)
+        .ok_or_else(|| EditAdmissionError::SnapshotChanged("input level missing".into()))?;
+    if !matches!(level.name, crate::InputName::File(file_index) if file_index == source.file_index)
+        || level.state != prefix.file_level_state
+        || level.start != prefix.buffer_start
+        || level.loc != prefix.buffer_loc
+        || level.limit != prefix.buffer_limit
+        || level.line as usize != prefix.next_line
+        || vm.input_stack.len() != prefix.input_stack_len
+    {
+        return Err(EditAdmissionError::BufferedLineChanged);
+    }
+    if prefix.buffer_limit < prefix.buffer_start
+        || prefix.buffer_limit >= vm.buffer.len()
+        || prefix.buffer_loc < prefix.buffer_start
+        || prefix.buffer_loc > prefix.buffer_limit + 1
+    {
+        return Err(EditAdmissionError::BufferedLineChanged);
+    }
+    if vm.buffer[prefix.buffer_limit] != elc as u8 {
+        return Err(EditAdmissionError::EndLineCharChanged);
+    }
+    let buffer = &vm.buffer[prefix.buffer_start..=prefix.buffer_limit];
+    if crate::checkpoint::sha256(buffer) != prefix.buffer_sha256 {
+        return Err(EditAdmissionError::BufferedLineChanged);
+    }
+    let current_line = &file.lines[prefix.next_line - 1];
+    if current_line.len() + prefix.buffer_start != prefix.buffer_limit {
+        return Err(EditAdmissionError::BufferedLineChanged);
+    }
+    if vm.after_token != prefix.after_token
+        || vm.reswitch != prefix.reswitch
+        || vm.cur_cmd != prefix.cur_cmd
+        || vm.cur_chr != prefix.cur_chr
+        || vm.cur_tok != prefix.cur_tok
+    {
+        return Err(EditAdmissionError::SnapshotChanged(
+            "pending control token/cursor changed".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Capture the immutable main-source edit baseline from the snapshot clone.
+/// Any unsupported/ambiguous state is recorded as `Unavailable`; capture never
+/// blocks ordinary snapshot continuation.
+pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
+    let Some(ledger) = vm.host.observation_ledger() else {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::ObservationDisabled);
+    };
+    if !ledger.enabled() {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::ObservationDisabled);
+    }
+    if !ledger
+        .local_baseline()
+        .is_some_and(|local| local.edit_available())
+    {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::LocalBaselineUnavailable);
+    }
+    if ledger.resolver_baseline().is_none() {
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::ResolverBaselineUnavailable,
+        );
+    }
+    let mut receipts = ledger
+        .entries()
+        .iter()
+        .filter_map(|event| match event {
+            Observation::SourceOpen {
+                file_index,
+                target,
+                origin,
+                raw_len,
+                raw_sha256,
+                xord_sha256,
+                translated_lines_sha256: lines_sha,
+                line_count,
+                seq,
+                ..
+            } => Some((
+                *seq,
+                *file_index,
+                target.clone(),
+                *origin,
+                *raw_len,
+                *raw_sha256,
+                *xord_sha256,
+                *lines_sha,
+                *line_count,
+            )),
+            _ => None,
+        })
+        .filter(|receipt| receipt.1 == 0);
+    let Some(receipt) = receipts.next() else {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::NoSourceReceipt);
+    };
+    if receipts.next().is_some() {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MultipleSourceReceipts);
+    }
+    let (
+        open_seq,
+        file_index,
+        target,
+        origin,
+        raw_len,
+        raw_sha256,
+        xord_sha256,
+        lines_sha,
+        line_count,
+    ) = receipt;
+    let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+    if vm.host.xord != identity || crate::checkpoint::sha256(&identity) != xord_sha256 {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::NonIdentityXord);
+    }
+    let Some(file) = vm.files.first() else {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::NoSourceReceipt);
+    };
+    if file.next == 0 || file.next >= file.lines.len() {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::NoUnreadSuffix);
+    }
+    if file.lines.len() != line_count || translated_lines_sha256(&file.lines) != lines_sha {
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::SourceChangedBeforeCapture,
+        );
+    }
+    let origin = match origin {
+        SourceOrigin::Disk => MainSourceOrigin::Disk,
+        SourceOrigin::SourceOverlay => MainSourceOrigin::SourceOverlay,
+    };
+    let actual_bytes = match origin {
+        MainSourceOrigin::Disk => match std::fs::read(&target.id) {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                return EditSnapshotBaseline::Unavailable(
+                    EditUnavailableReason::SourceChangedBeforeCapture,
+                )
+            }
+        },
+        MainSourceOrigin::SourceOverlay => match vm.host.source_overlay_bytes(&target.id) {
+            Some(bytes) => bytes,
+            None => {
+                return EditSnapshotBaseline::Unavailable(
+                    EditUnavailableReason::SourceChangedBeforeCapture,
+                )
+            }
+        },
+    };
+    if actual_bytes.len() as u64 != raw_len
+        || crate::checkpoint::sha256(&actual_bytes) != raw_sha256
+    {
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::SourceChangedBeforeCapture,
+        );
+    }
+    if ledger.entries().iter().any(|event| match event {
+        Observation::OpenInput {
+            target: observed, ..
+        } => aliases(observed, &target),
+        _ => false,
+    }) {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
+    }
+    if ledger.entries().iter().any(|event| match event {
+        Observation::Read {
+            target: observed, ..
+        }
+        | Observation::Stat {
+            target: observed, ..
+        } => aliases(observed, &target),
+        _ => false,
+    }) {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceRawUtility);
+    }
+    if vm.host.output_aliases(&target.id) || !main_is_unambiguous(ledger, &target) {
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
+    }
+    let (prefix, reason) = capture_prefix(vm, file.next, &actual_bytes, &file.lines);
+    if let Some(reason) = reason {
+        return EditSnapshotBaseline::Unavailable(reason);
+    }
+    EditSnapshotBaseline::Available {
+        source: MainSourceBaseline {
+            file_index,
+            canonical: target.id.clone(),
+            entry_path: target.entry_path.clone(),
+            symlink: target.symlink.clone(),
+            inode_at_open: target.inode,
+            nlink_at_open: target.nlink,
+            open_seq,
+            origin,
+            raw_len,
+            raw_sha256,
+            translated_lines_sha256: lines_sha,
+            line_count,
+            xord_sha256,
+        },
+        prefix,
+    }
+}
+
+fn main_is_unambiguous(
+    ledger: &super::observation::ObservationLedger,
+    main: &TargetIdentity,
+) -> bool {
+    for event in ledger.entries() {
+        match event {
+            Observation::SourceOpen {
+                file_index, target, ..
+            } => {
+                if *file_index != 0 && aliases(target, main) {
+                    return false;
+                }
+            }
+            Observation::Read { target, .. }
+            | Observation::Stat { target, .. }
+            | Observation::OpenInput { target, .. } => {
+                if aliases(target, main) {
+                    return false;
+                }
+            }
+            Observation::OutputVersion { target, .. } | Observation::OutputWrite { target, .. } => {
+                if aliases(target, main) {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+fn resource_lookup(format: Format, request: &[u8]) -> bool {
+    resource_format(format) || (format == Format::Tex && request.ends_with(b".fd"))
+}
+
+fn resource_format(format: Format) -> bool {
+    matches!(
+        format,
+        Format::Tfm
+            | Format::Vf
+            | Format::Type1
+            | Format::Enc
+            | Format::Map
+            | Format::Pk
+            | Format::OpenType
+            | Format::TrueType
+            | Format::Afm
+            | Format::Base
+            | Format::Gf
+            | Format::Ofm
+            | Format::Ovf
+    )
+}
+
+fn aliases(a: &TargetIdentity, b: &TargetIdentity) -> bool {
+    a.id == b.id || (a.inode.is_some() && a.inode == b.inode)
+}
+
+fn capture_prefix(
+    vm: &crate::Vm,
+    next_line: usize,
+    raw: &[u8],
+    lines: &[Vec<u8>],
+) -> (MainPrefixIdentity, Option<EditUnavailableReason>) {
+    let elc = vm.eqtb.int_par(crate::eqtb::END_LINE_CHAR_CODE);
+    if !(0..=255).contains(&elc) {
+        return (
+            empty_prefix(next_line, lines),
+            Some(EditUnavailableReason::NonIdentityXord),
+        );
+    }
+    let line = &lines[next_line - 1];
+    let mut found: Option<(usize, &crate::InputState)> = None;
+    for (index, level) in vm.input_stack.iter().enumerate().rev() {
+        if matches!(level.name, crate::InputName::File(0))
+            && level.state != crate::LexState::TokenList
+            && level.line as usize == next_line
+            && level.start + line.len() == level.limit
+        {
+            if found.is_some() {
+                return (
+                    empty_prefix(next_line, lines),
+                    Some(EditUnavailableReason::MalformedMainPrefix(
+                        "multiple active main file levels".into(),
+                    )),
+                );
+            }
+            found = Some((index, level));
+        }
+    }
+    let Some((file_level_index, level)) = found else {
+        return (
+            empty_prefix(next_line, lines),
+            Some(EditUnavailableReason::MalformedMainPrefix(
+                "no active main file level".into(),
+            )),
+        );
+    };
+    if vm.first != level.limit + 1
+        || level.loc < level.start
+        || level.loc > level.limit + 1
+        || level.limit >= vm.buffer.len()
+        || vm.buffer[level.limit] != elc as u8
+    {
+        return (
+            empty_prefix(next_line, lines),
+            Some(EditUnavailableReason::MalformedMainPrefix(
+                "cursor/buffer shape".into(),
+            )),
+        );
+    }
+    let current_line = &lines[next_line - 1];
+    let expected = {
+        let mut bytes = current_line.clone();
+        bytes.push(elc as u8);
+        bytes
+    };
+    if vm.buffer[level.start..=level.limit] != expected {
+        return (
+            empty_prefix(next_line, lines),
+            Some(EditUnavailableReason::MalformedMainPrefix(
+                "buffered line bytes".into(),
+            )),
+        );
+    }
+    let Some(prefix_len) = raw_prefix_len(raw, next_line) else {
+        return (
+            empty_prefix(next_line, lines),
+            Some(EditUnavailableReason::MalformedMainPrefix(
+                "raw prefix line boundary".into(),
+            )),
+        );
+    };
+    (
+        MainPrefixIdentity {
+            next_line,
+            line_count: lines.len(),
+            translated_prefix_sha256: translated_lines_sha256(&lines[..next_line]),
+            raw_prefix_len: prefix_len as u64,
+            raw_prefix_sha256: crate::checkpoint::sha256(&raw[..prefix_len]),
+            end_line_char: elc,
+            file_level_index,
+            file_level_state: level.state,
+            buffer_start: level.start,
+            buffer_loc: level.loc,
+            buffer_limit: level.limit,
+            buffer_first: vm.first,
+            buffer_sha256: crate::checkpoint::sha256(&vm.buffer[level.start..=level.limit]),
+            after_token: vm.after_token,
+            reswitch: vm.reswitch,
+            cur_cmd: vm.cur_cmd,
+            cur_chr: vm.cur_chr,
+            cur_tok: vm.cur_tok,
+            in_open: vm.in_open,
+            input_stack_len: vm.input_stack.len(),
+        },
+        None,
+    )
+}
+
+fn empty_prefix(next_line: usize, lines: &[Vec<u8>]) -> MainPrefixIdentity {
+    MainPrefixIdentity {
+        next_line,
+        line_count: lines.len(),
+        translated_prefix_sha256: [0; 32],
+        raw_prefix_len: 0,
+        raw_prefix_sha256: [0; 32],
+        end_line_char: 0,
+        file_level_index: 0,
+        file_level_state: crate::LexState::MidLine,
+        buffer_start: 0,
+        buffer_loc: 0,
+        buffer_limit: 0,
+        buffer_first: 0,
+        buffer_sha256: [0; 32],
+        after_token: None,
+        reswitch: false,
+        cur_cmd: 0,
+        cur_chr: 0,
+        cur_tok: crate::token::Token::none(),
+        in_open: 0,
+        input_stack_len: 0,
+    }
+}
+
+fn raw_prefix_len(raw: &[u8], lines: usize) -> Option<usize> {
+    if lines == 0 {
+        return None;
+    }
+    let mut seen = 0;
+    for (index, byte) in raw.iter().enumerate() {
+        if *byte == b'\n' {
+            seen += 1;
+            if seen == lines {
+                return Some(index + 1);
+            }
+        }
+    }
+    None
+}
+
+/// Compute the edited suffix and validate raw-prefix/line association.
+pub(crate) fn admit(
+    snapshot: &super::snapshot::SessionSnapshot,
+    session: &Session,
+    edited: EditedInput<'_>,
+) -> Result<SessionEditAdmission, EditAdmissionError> {
+    let (source, prefix) = match &snapshot.edit_baseline {
+        EditSnapshotBaseline::Available { source, prefix } => (source.clone(), prefix.clone()),
+        EditSnapshotBaseline::Unavailable(reason) => {
+            return Err(EditAdmissionError::Unavailable(reason.clone()))
+        }
+    };
+    if !snapshot.same_session(session) {
+        return Err(EditAdmissionError::DifferentSession);
+    }
+    main_prefix_matches(&snapshot.vm, &source, &prefix)?;
+    let edited_raw = match (source.origin, edited) {
+        (MainSourceOrigin::Disk, EditedInput::Disk) => read_disk_edited(&source)?,
+        (MainSourceOrigin::SourceOverlay, EditedInput::Memory(bytes)) => bytes.to_vec(),
+        (MainSourceOrigin::SourceOverlay, EditedInput::Disk) => {
+            return Err(EditAdmissionError::MemorySourceRequired)
+        }
+        (MainSourceOrigin::Disk, EditedInput::Memory(_)) => {
+            return Err(EditAdmissionError::DiskSourceRequired)
+        }
+    };
+    if edited_raw.len() < prefix.raw_prefix_len as usize {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    let prefix_len = prefix.raw_prefix_len as usize;
+    if crate::checkpoint::sha256(&edited_raw[..prefix_len]) != prefix.raw_prefix_sha256 {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+    let lines = crate::host::split_lines(&edited_raw, true, &identity);
+    if lines.len() <= prefix.next_line {
+        return Err(EditAdmissionError::NoUnreadSuffix);
+    }
+    if lines[..prefix.next_line] != snapshot.vm.files[0].lines[..prefix.next_line] {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    if translated_lines_sha256(&lines) == source.translated_lines_sha256
+        || crate::checkpoint::sha256(&edited_raw) == source.raw_sha256
+    {
+        return Err(EditAdmissionError::NoUnreadSuffix);
+    }
+    let readset = build_readset(snapshot, session)?;
+    validate_readset(&readset, &source).map_err(EditAdmissionError::ReadsetChanged)?;
+    if !env_matches(session, &readset.resolver_baseline) {
+        return Err(EditAdmissionError::ResolverChanged(
+            "captured environment digest changed".into(),
+        ));
+    }
+    let next_line = prefix.next_line;
+    Ok(SessionEditAdmission {
+        snapshot_id: Arc::clone(&snapshot.capture_id),
+        source,
+        prefix,
+        replacement_lines: lines[next_line..].to_vec(),
+        edited_raw_sha256: crate::checkpoint::sha256(&edited_raw),
+        edited_raw,
+        readset,
+    })
+}
+
+fn read_disk_edited(source: &MainSourceBaseline) -> Result<Vec<u8>, EditAdmissionError> {
+    use std::os::unix::fs::MetadataExt;
+    let current = std::fs::canonicalize(&source.entry_path).map_err(|error| {
+        EditAdmissionError::MainSourceIdentityChanged(format!(
+            "{}: {error}",
+            source.entry_path.display()
+        ))
+    })?;
+    if current != source.canonical {
+        return Err(EditAdmissionError::MainSourceIdentityChanged(
+            "captured path resolves to a different canonical target".into(),
+        ));
+    }
+    let meta = std::fs::metadata(&source.canonical).map_err(|error| {
+        EditAdmissionError::MainSourceIdentityChanged(format!(
+            "{}: {error}",
+            source.canonical.display()
+        ))
+    })?;
+    let inode = (meta.dev(), meta.ino());
+    if Some(inode) != source.inode_at_open {
+        // Atomic-save rename is allowed only for a single-link file and a
+        // same canonical identity; an inode change for a multiply linked file
+        // is refused rather than silently accepted.
+        if source.nlink_at_open != Some(1) || meta.nlink() != 1 {
+            return Err(EditAdmissionError::MainSourceIdentityChanged(
+                "inode changed for a multiply linked source".into(),
+            ));
+        }
+    }
+    std::fs::read(&source.entry_path).map_err(|error| {
+        EditAdmissionError::MainSourceChangedAfterCapture(format!(
+            "{}: {error}",
+            source.entry_path.display()
+        ))
+    })
+}
+
+fn build_readset(
+    snapshot: &super::snapshot::SessionSnapshot,
+    session: &Session,
+) -> Result<EditReadset, EditAdmissionError> {
+    let ledger = snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .ok_or(EditAdmissionError::Unavailable(
+            EditUnavailableReason::ObservationDisabled,
+        ))?;
+    let local = ledger
+        .local_baseline()
+        .ok_or(EditAdmissionError::Unavailable(
+            EditUnavailableReason::LocalBaselineUnavailable,
+        ))?
+        .clone();
+    let resolver_baseline = ledger
+        .resolver_baseline()
+        .ok_or(EditAdmissionError::Unavailable(
+            EditUnavailableReason::ResolverBaselineUnavailable,
+        ))?
+        .clone();
+    let resolver = Arc::new(session.resolver().fresh_memo_view());
+    Ok(EditReadset {
+        observations: ledger.entries().to_vec(),
+        local_baseline: local,
+        resolver_baseline,
+        env_sha256: env_sha256(&session.env.vars),
+        cwd: session.env.cwd.clone(),
+        resolver,
+    })
+}
+
+/// Rewrite the cloned VM for an admitted edit.  Only the main `FileData`
+/// unread suffix (and a memory source's read-only overlay) changes.
+pub(crate) fn derive(
+    snapshot: &super::snapshot::SessionSnapshot,
+    admission: &SessionEditAdmission,
+    mut vm: crate::Vm,
+) -> Result<crate::Vm, EditAdmissionError> {
+    if !Arc::ptr_eq(&snapshot.capture_id, &admission.snapshot_id) {
+        return Err(EditAdmissionError::Unsupported(
+            "admission token belongs to another snapshot".into(),
+        ));
+    }
+    main_prefix_matches(&vm, &admission.source, &admission.prefix)?;
+    let file = vm
+        .files
+        .get_mut(admission.source.file_index)
+        .ok_or_else(|| {
+            EditAdmissionError::SnapshotChanged("main FileData missing at derivation".into())
+        })?;
+    if file.next != admission.prefix.next_line {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    file.lines.truncate(admission.prefix.next_line);
+    file.lines
+        .extend(admission.replacement_lines.iter().cloned());
+    let layer = vm
+        .host
+        .attempt_layer_mut()
+        .ok_or_else(|| EditAdmissionError::SnapshotChanged("attempt layer missing".into()))?;
+    match admission.source.origin {
+        MainSourceOrigin::Disk => {}
+        MainSourceOrigin::SourceOverlay => {
+            layer
+                .replace_source_overlay_bytes(
+                    &admission.source.canonical,
+                    admission.edited_raw.clone(),
+                )
+                .map_err(EditAdmissionError::Unsupported)?;
+        }
+    }
+    let branch_resolver = Arc::new(admission.readset.resolver.fresh_memo_view());
+    layer.rebind_resolver(Arc::clone(&branch_resolver));
+    let guard = EditGuard::new(
+        admission.readset.clone(),
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    );
+    layer.install_edit_guard(guard);
+    Ok(vm)
+}

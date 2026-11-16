@@ -25,13 +25,16 @@
 //! - device/FIFO/socket output targets are refused explicitly;
 //! - publication is per-attempt and not crash-atomic across files.
 
+mod edit;
 mod io;
 mod observation;
 mod snapshot;
 #[cfg(test)]
+mod edit_admission_tests;
+#[cfg(test)]
 mod observation_tests;
 #[cfg(test)]
-mod snapshot_tests;
+pub(crate) mod snapshot_tests;
 #[cfg(test)]
 mod tests;
 
@@ -39,6 +42,12 @@ mod tests;
 pub(crate) use io::{
     CommitError, Committed, FileLayer, Journal, JournalEvent, LookupOutcome, LookupVia,
     PublishRole, PublishedFile, ReadMode,
+};
+#[allow(unused_imports)]
+pub(crate) use edit::{
+    EditAdmissionError, EditGuard, EditMismatch, EditSnapshotBaseline, EditUnavailableReason,
+    EditedInput, MainPrefixIdentity, MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
+    capture_edit_baseline, main_prefix_matches,
 };
 #[allow(unused_imports)]
 pub(crate) use observation::{

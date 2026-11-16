@@ -19,7 +19,7 @@
 //! no-op, so there is no extra hashing, tree walking or receipt maintenance.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use lrs_kpse::{Format, KpseSourceProvenance};
 
@@ -195,6 +195,16 @@ pub(crate) enum Observation {
         bytes_sha256: [u8; 32],
         lines: usize,
     },
+    OutputWrite {
+        seq: u64,
+        stream: u8,
+        target: TargetIdentity,
+        generation: u64,
+        position: usize,
+        written_sha256: [u8; 32],
+        written_len: usize,
+        total_len: usize,
+    },
     OutputVersion {
         seq: u64,
         role: OutputRole,
@@ -282,16 +292,7 @@ impl ResolverBaselineIdentity {
         // Configuration and database order is the resolver's actual search
         // precedence and is part of the baseline, not a sortable set.
 
-        let mut env_pairs: Vec<(&String, &String)> = env.iter().collect();
-        env_pairs.sort_by(|a, b| a.0.cmp(b.0));
-        let mut env_bytes = Vec::new();
-        for (key, value) in env_pairs {
-            env_bytes.extend_from_slice(key.as_bytes());
-            env_bytes.push(0);
-            env_bytes.extend_from_slice(value.as_bytes());
-            env_bytes.push(0);
-        }
-        let env_sha256 = crate::checkpoint::sha256(&env_bytes);
+        let env_sha256 = env_sha256(env);
 
         let mut digest = Vec::new();
         digest.extend_from_slice(provenance.progname.as_bytes());
@@ -337,7 +338,7 @@ impl ResolverBaselineIdentity {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LocalBaselineCaps {
     pub(crate) max_entries: usize,
     pub(crate) max_hashed_bytes: u64,
@@ -390,6 +391,7 @@ pub(crate) struct LocalEntry {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalBaselineFingerprint {
     pub(crate) roots: Vec<PathBuf>,
+    pub(crate) caps: LocalBaselineCaps,
     pub(crate) entries: Vec<LocalEntry>,
     pub(crate) overflow: Option<LocalBaselineOverflow>,
     pub(crate) hashed_bytes: u64,
@@ -520,6 +522,7 @@ impl LocalBaselineFingerprint {
         entries.sort_by(|a, b| a.root.cmp(&b.root).then(a.rel_path.cmp(&b.rel_path)));
         LocalBaselineFingerprint {
             roots: kept,
+            caps,
             entries,
             overflow,
             hashed_bytes,
@@ -528,6 +531,70 @@ impl LocalBaselineFingerprint {
 
     pub(crate) fn edit_available(&self) -> bool {
         self.overflow.is_none()
+    }
+
+    pub(crate) fn covers_path(&self, path: &Path) -> bool {
+        let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        self.roots.iter().any(|root| path.starts_with(root))
+    }
+
+    pub(crate) fn entry_for_path(&self, path: &Path) -> Option<&LocalEntry> {
+        let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        for root in &self.roots {
+            let Ok(rel) = path.strip_prefix(root) else {
+                continue;
+            };
+            if rel.as_os_str().is_empty() {
+                continue;
+            }
+            if let Some(entry) = self
+                .entries
+                .iter()
+                .find(|entry| entry.root == *root && entry.rel_path == rel)
+            {
+                return Some(entry);
+            }
+        }
+        None
+    }
+
+    /// Compare one current local path with the captured entry.  A symlink is
+    /// only accepted as an entry; a future read through it is not treated as
+    /// exact regular-file content.
+    pub(crate) fn entry_matches(&self, path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        let Some(entry) = self.entry_for_path(path) else {
+            return false;
+        };
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            return false;
+        };
+        let file_type = meta.file_type();
+        let kind = if file_type.is_symlink() {
+            LocalKind::Symlink
+        } else if file_type.is_dir() {
+            LocalKind::Directory
+        } else if file_type.is_file() {
+            LocalKind::Regular
+        } else {
+            LocalKind::Other
+        };
+        if kind != entry.kind
+            || meta.len() != entry.len
+            || Some((meta.dev(), meta.ino())) != entry.inode
+        {
+            return false;
+        }
+        if kind == LocalKind::Symlink {
+            return std::fs::read_link(path).ok() == entry.symlink;
+        }
+        if kind == LocalKind::Regular {
+            let Ok(bytes) = std::fs::read(path) else {
+                return false;
+            };
+            return entry.sha256 == Some(crate::checkpoint::sha256(&bytes));
+        }
+        true
     }
 }
 
@@ -680,6 +747,20 @@ impl ObservationLedger {
     }
 }
 
+/// Canonical digest of the captured launch environment map.
+pub(crate) fn env_sha256(env: &HashMap<String, String>) -> [u8; 32] {
+    let mut env_pairs: Vec<(&String, &String)> = env.iter().collect();
+    env_pairs.sort_by(|a, b| a.0.cmp(b.0));
+    let mut env_bytes = Vec::new();
+    for (key, value) in env_pairs {
+        env_bytes.extend_from_slice(key.as_bytes());
+        env_bytes.push(0);
+        env_bytes.extend_from_slice(value.as_bytes());
+        env_bytes.push(0);
+    }
+    crate::checkpoint::sha256(&env_bytes)
+}
+
 /// Canonical digest of translated physical line banks.  Length-prefixed so a
 /// line boundary cannot collide with byte content.
 pub(crate) fn translated_lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
@@ -694,7 +775,6 @@ pub(crate) fn translated_lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     #[test]
     fn coverage_holes_are_explicit() {
