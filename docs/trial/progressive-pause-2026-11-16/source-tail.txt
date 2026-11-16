@@ -1,0 +1,39 @@
+# Source tail and scope proof
+
+Actual UTC 2026-11-16. Base `d3a87ba7773a9bf505dfff8e96e11df591a96c64`.
+Final source `35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff`, crates tree
+`1d04032fdb2a093a0d6be03b6ad27a04de30d49e`; contract `00a33a9f`.
+Prior reviewed source `cfcd31a0013ebda5660c332ff2544fe5a111ce6a` / crates
+`314eebe446afe94998ef38dff44fcb8986b7e60d`.
+
+```
+35b1c2c0 test: correct progressive pending-marker comment
+2761babe test: prove progressive paused-owner continuation
+cd9594bd vm: continue a paused attempt to a later shipped-page target
+00a33a9f docs: contract private progressive paused-owner continuation
+d3a87ba7 Record reviewed page targets and progressive checkpoint continuation plan
+3241141a Merge reviewed explicit shipped-page session snapshots
+1195e9ef Accept independently reviewed private shipped-page threshold
+f57b097d Record exact private page-target final review handoff
+
+ crates/lrs-vm/src/dispatch.rs                      |   59 +-
+ crates/lrs-vm/src/session/mod.rs                   |    2 +
+ crates/lrs-vm/src/session/page_threshold_tests.rs  |   28 +-
+ .../lrs-vm/src/session/progressive_pause_tests.rs  | 1002 ++++++++++++++++++++
+ crates/lrs-vm/src/session/snapshot.rs              |   74 ++
+ .../trial/progressive-pause-2026-11-16/CONTRACT.md |   75 ++
+ 6 files changed, 1212 insertions(+), 28 deletions(-)
+
+45	14	crates/lrs-vm/src/dispatch.rs
+74	0	crates/lrs-vm/src/session/snapshot.rs
+```
+
+Production changes are limited to `dispatch.rs` and `session/snapshot.rs`.
+The ordinary `main_control_loop` body is unchanged. The ordinary CLI still
+enters through `Vm::run` → `start_job` → `main_control` →
+`main_control_loop`; none of those paths gained the callback, checked
+target, snapshot state or per-token branch. `main_control_continue` was
+factored through the shared pending-token helper with identical behavior.
+Test-helper visibility plus the new test module are test-only.
+
+The production diff is retained as `source-diff.patch`.

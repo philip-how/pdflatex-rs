@@ -1,0 +1,973 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+warning: unused import: `PathBuf`
+  --> crates/lrs-vm/tests/linebreak_14043.rs:18:23
+   |
+18 | use std::path::{Path, PathBuf};
+   |                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lrs-vm` (test "linebreak_14043") generated 1 warning (run `cargo fix --test "linebreak_14043" -p lrs-vm` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_kpse-9f397dd53ccdeda7)
+
+running 12 tests
+test config::tests::defaults_expand_one_colon ... ok
+test config::tests::cnf_first_wins_and_qualifiers ... ok
+test config::tests::braces_match_kpathsea ... ok
+test format::tests::suffixed_only_formats ... ok
+test format::tests::tex_suffix_rules_match_kpsewhich ... ok
+test format::tests::try_std_extension_first_false_reorders_unknown_suffixes ... ok
+test config::tests::cnf_continuation_keeps_indentation ... ok
+test search::tests::glob_semantics ... ok
+test search::tests::parses_recursive_elements ... ok
+test search::tests::relative_subdirs ... ok
+test format::tests::type1_and_as_is_formats ... ok
+test db::tests::parses_directories_files_and_aliases ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/oracle.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/oracle-3154737454b8edcb)
+
+running 1 test
+test oracle_matches_kpsewhich ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/relative_cwd.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/relative_cwd-0562685d5128ee9d)
+
+running 1 test
+test relative_database_root_is_matched_under_bound_cwd ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 405 tests
+test arith::tests::badness_matches_tex_vectors ... ok
+test arith::tests::x_over_n_matches_tex_vectors ... ok
+test checkpoint::loaded_two_output::unit_tests::outline_metadata_requires_consistent_root_ends ... ok
+test checkpoint::loaded_two_output::unit_tests::outline_forest_requires_all_entries_to_reach_a_root ... ok
+test checkpoint::loaded_pdf::unit_tests::pdf_shell_token_table_rejects_unknown_cs_and_unowned_lists ... ok
+test checkpoint::loaded_two_output::unit_tests::two_output_token_table_requires_owned_referenced_lists_and_valid_cs ... ok
+test checkpoint::loaded_pdf::unit_tests::state_pdf_tokens_and_non_page_roots_are_checked ... ok
+test checkpoint::tests::checkpoint_process_helper ... ok
+test checkpoint::loaded_para::payload_tests::paragraph_payloads_reject_pdf_stores_and_caches ... ok
+test checkpoint::loaded_pdf::unit_tests::pdf_shell_runtime_table_checks_slot_kind_body_membership_and_action_targets ... ok
+test checkpoint::tests::changed_source_is_rejected_before_side_effects ... ok
+test checkpoint::tests::edit_aware_capture_rejects_unsupported_profile_inputs ... ok
+test checkpoint::tests::absent_vf_and_lookup_environment_are_revalidated_before_append ... ok
+test checkpoint::tests::boundary_rejects_live_group_conditional_macro_stream_and_font_runtime ... ok
+test checkpoint::tests::loaded_append_acquisition_failure_keeps_vm_and_thread_reusable ... ignored, requires LRS_CHECKPOINT_FORMAT; run with --test-threads=1
+test checkpoint::tests::loaded_aux_early_probe_growth_remains_native_exact ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_exemption_is_bound_to_original_observation_identity ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_negatives_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_opened_spelling_is_bound_to_validated_target ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_preopen_utilities_validate_and_postopen_refuses ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_receipt_review_alias ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_receipt_review_cross_phase ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_aux_second_pass_matches_clean_edited_rebuild ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_boundary_rejects_groups_conditionals_pdf_font_and_shipped_pages ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capsule_identity_corruption_and_format_binding_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capture_and_resume_require_explicit_tracking ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_capture_rejects_package_changed_after_input ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_checkpoint_process_helper ... ok
+test checkpoint::tests::loaded_edit_crosscases_crlf_trailing_spaces_and_no_final_newline ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_fresh_format_negative_controls ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_fresh_format_resume_matches_full_load_control ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_late_lookup_rolls_back_and_ordinary_tracking_refuses ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_negatives_are_fail_closed_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_edit_suffix_reuse_matches_clean_edited_rebuild ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_format_article_independent_process_resume ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_format_non_utf8_target_is_valid_for_ordinary_execution ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_late_lookup_rolls_back_to_captured_aux_prefix_and_keeps_existing_files ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_missing_own_aux_probe_growth_remains_native_exact ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_para_negatives_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_para_open_paragraph_second_pass_edit ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_pdf_shell_independent_process_resume ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_pdf_shell_negatives_and_retry_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_raw_file_observation_revalidation_detects_post_observation_change ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_file_refusal_leaves_the_same_vm_usable ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_file_utility_observations_are_bound_and_string_md5_is_ordinary ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_observation_ledger_is_runtime_local_and_reset_by_format_load ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_raw_observation_overflow_is_sticky_and_refuses ... ok
+test checkpoint::tests::loaded_restored_source_and_buffer_association_are_checked ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_retargeted_owned_aux_alias_refuses_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_source_environment_aux_and_open_stream_negatives_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_two_output_append_failures_retry_and_late_lookup_rollback ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_two_output_hyperref_first_and_second_pass_resume ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_two_output_negatives_are_fail_closed ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_two_output_outline_attr_is_owned_end_to_end ... ignored, requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root
+test checkpoint::tests::loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::loaded_utility_receipts_refuse_post_capture_changes_before_append ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::ordinary_mode_is_untracked_while_tracked_mode_records_receipts ... ignored, requires LRS_CHECKPOINT_FORMAT
+test checkpoint::tests::edit_aware_prefix_reuse_matches_clean_edited_rebuild ... ok
+test checkpoint::tests::rejected_capture_leaves_vm_usable_and_matches_uninterrupted ... ok
+test checkpoint::tests::independent_process_checkpoint_resume_matches_uninterrupted ... ok
+test checkpoint::tests::shipped_page_boundary_is_rejected_as_the_spike_regression ... ok
+test dump::tests::corrupt_font_param_table_handles_are_typed_load_failures_not_panics ... ok
+test dump::tests::load_format_resets_runtime_pdf_state_but_keeps_persistent_map ... ok
+test dump::tests::old_schema_headers_are_rejected_before_parsing ... ok
+test eqtb::tests::high_font_identifiers_never_alias_interned_names ... ok
+test font_expand::tests::auto_expanded_metrics_scale_only_width_italic_kern ... ok
+test font_expand::tests::auto_expansion_copies_the_interword_glue_cache_once ... ok
+test font_expand::tests::auto_expansion_shares_character_info_but_real_tfms_stay_independent ... ok
+test font_expand::tests::automatic_expansion_of_a_synthetic_virtual_font_propagates_to_locals ... ok
+test font_expand::tests::automatic_expansion_shares_mutable_font_parameters ... ok
+test font_expand::tests::expansion_code_tables_alias_the_base_font ... ok
+test font_expand::tests::expansion_limits_floor_to_step_and_fix_expand_value_rounds ... ok
+test fonts::tests::letterspace_packets_encode_half_tracking_and_high_codes ... ok
+test fonts::tests::lig_kern_instruction_indexes_match_tex_571 ... ok
+test fonts::tests::no_ligatures_clears_only_ligature_tags ... ok
+test fonts::tests::parses_minimal_tfm_and_scales ... ok
+test fonts::tests::rejects_truncated_and_inconsistent_files ... ok
+test fonts::tests::scales_to_at_size ... ok
+test fonts::tests::tag_code_setter_and_getter_follow_pdftex_masks ... ok
+test host::tests::finds_files_through_the_native_resolver ... ok
+test host::tests::source_date_epoch_uses_c_strtoull_not_trim_parse ... ok
+test host::tests::startup_diagnostic_preserves_raw_environment_bytes ... ok
+test host::tests::utc_breakdown_matches_get_date_and_time ... ok
+test hyph::tests::duplicate_exceptions_count_against_hyph_size ... ok
+test hyph::tests::duplicate_pattern_is_reported ... ok
+test hyph::tests::english_patterns_match_pdftex ... ok
+test hyph::tests::exception_wins_and_margins_apply ... ok
+test hyph::tests::exceptions_are_keyed_by_language ... ok
+test hyph::tests::patterns_after_trie_init_are_too_late ... ok
+test hyph::tests::patterns_are_selected_by_language ... ok
+test hyph::tests::saved_hyph_codes_override_lccode ... ok
+test hyph::tests::savinghyphcodes_controls_hyphenation_letters ... ok
+test hyph::tests::set_cur_lang_clamps_like_set_cur_lang ... ok
+test dump::tests::schema33_printability_is_frozen_in_the_format ... ok
+test hyph::tests::simple_pattern_inserts_a_hyphen ... ok
+test hyph::tests::vm_scans_patterns_and_hyphenates ... ok
+test ids::tests::bad_reference_is_reported_without_poisoning_the_table ... ok
+test ids::tests::capture_preserves_aliases_and_separates_equal_contents ... ok
+test ids::tests::separate_snapshots_do_not_share_a_context ... ok
+test input::tests::nested_backed_up_tokens_keep_stack_order_without_allocated_lists ... ok
+test input::tests::u_template_end_restores_canonical_zero ... ok
+test io::tests::deferred_whatsit_executes_at_out_what ... ok
+test io::tests::deferred_write_expands_like_edef ... ok
+test mathmode::tests::constructed_math_noads_own_and_free_every_field ... ok
+test mathmode::tests::math_code_fields_use_tex_bit_layout ... ok
+test mathmode::tests::math_spacing_table_is_the_tex_table ... ok
+test mathmode::tests::middle_primitive_is_registered_as_a_left_right_noad ... ok
+test mathmode::tests::pre_display_size_counts_margin_kern_widths ... ok
+test mathmode::tests::second_pass_inserts_rel_penalty_and_frees_mlist ... ok
+test nodes::tests::arena_reuses_freed_slots ... ok
+test nodes::tests::cal_expand_ratio_zero_returns_natural_glue ... ok
+test nodes::tests::copy_node_list_is_deep_and_flush_frees_all ... ok
+test nodes::tests::delete_last_handles_math_glue_and_copied_leader_ownership ... ok
+test nodes::tests::delete_last_removes_owned_glue_leader_once ... ok
+test nodes::tests::delete_last_scans_disc_replacement_and_protects_its_tail ... ok
+test nodes::tests::flush_preserves_none_invalid_alias_and_already_freed_behaviour ... ok
+test nodes::tests::flush_visits_every_owned_child_in_source_order_and_reuses_slots ... ok
+test nodes::tests::form_whatsit_dimensions_participate_in_hpack_and_vpack ... ok
+test nodes::tests::glue_spec_equality_ignores_tex_pointer_identity ... ok
+test hyph::tests::vm_path_loads_real_english_patterns ... ok
+test nodes::tests::group_restore_flushes_the_discarded_box ... ok
+test nodes::tests::last_box_keeps_a_discretionary_replacement_list ... ok
+test nodes::tests::hpack_transfers_adjustments_only_while_collecting ... ok
+test nodes::tests::leader_kind_maps_to_the_exact_tex_subtype ... ok
+test nodes::tests::leader_glue_copy_flush_preserve_the_leader_and_its_subtype ... ok
+test nodes::tests::link_node_geometry_copies_independently_and_formats_reset_live_words ... ok
+test nodes::tests::math_nodes_copy_and_flush_own_their_fields ... ok
+test nodes::tests::nest_push_pop_and_tail_append ... ok
+test nodes::tests::replacing_a_box_register_flushes_the_old_box ... ok
+test paragraph::tests::glue_break_after_normal_kern_is_legal ... ok
+test paragraph::tests::copied_language_whatsits_do_not_change_cached_clang ... ok
+test pdf::color::tests::default_stack_zero_and_multiple_independent_stacks ... ok
+test pdf::color::tests::empty_push_is_null_and_does_not_replay ... ok
+test pdf::color::tests::page_and_form_state_are_independent_and_form_survives_page_start ... ok
+test pdf::color::tests::push_pop_restores_and_empty_pop_warns_once ... ok
+test pdf::content::tests::configured_decimal_digits_change_only_output_rounding ... ok
+test pdf::content::tests::divide_scaled_matches_pdftex_examples ... ok
+test pdf::content::tests::glue_is_clamped_before_rounding ... ok
+test pdf::content::tests::half_sp_rule_offsets_truncate_the_real_expression_toward_zero ... ok
+test pdf::content::tests::internal_font_change_ends_tj_array_without_a_tf_switch ... ok
+test pdf::content::tests::rule_bytes_follow_pdftex_shape ... ok
+test pdf::content::tests::shared_resource_identity_still_switches_text_size ... ok
+test pdf::content::tests::thin_rules_use_stroked_lines ... ok
+test pdf::content::tests::tj_threshold_is_independent_of_output_precision ... ok
+test pdf::content::tests::tj_to_td_threshold_is_the_octal_source_constant ... ok
+test pdf::content::tests::zround_halves_go_away_from_zero ... ok
+test pdf::font::tests::bare_map_operation_blocks_the_pending_default_map ... ok
+test pdf::font::tests::builtin_encoding_accepts_source_adjacent_dup_and_copy_forms ... ok
+test pdf::font::tests::builtin_encoding_forms_are_parsed ... ok
+test pdf::font::tests::builtin_encoding_source_errors_stay_visible ... ok
+test paragraph::tests::margin_kern_variation_observes_ligature_interior_pointer ... ok
+test pdf::font::tests::cmap_chunks_at_one_hundred_deterministically ... ok
+test pdf::font::tests::cmap_names_and_utf16_surrogates_match_pdftex ... ok
+test pdf::font::tests::cmap_ranges_use_the_current_code_and_its_last_byte ... ok
+test pdf::font::tests::cmap_sentinel_at_255_keeps_lookahead_bounded ... ok
+test pdf::font::tests::consecutive_numeric_codes_use_bfrange ... ok
+test pdf::font::tests::duplicate_tfm_warns_once_unless_suppressed ... ok
+test pdf::font::tests::enc_file_array_and_dup_forms_are_parsed ... ok
+test pdf::font::tests::failed_replacement_probe_does_not_pin_but_selection_does ... ok
+test pdf::font::tests::glyph_names_follow_qualified_exact_then_algorithmic_order ... ok
+test pdf::font::tests::map_embedding_flags_distinguish_subset_from_whole_embedding ... ok
+test pdf::font::tests::map_errors_are_deferred_to_the_selected_font ... ok
+test pdf::font::tests::map_file_fields_keep_exact_bytes_and_do_not_collide ... ok
+test pdf::font::tests::map_line_selects_exact_tfm_and_reencoding ... ok
+test pdf::font::tests::replace_and_delete_follow_source_link_lifetimes ... ok
+test pdf::font::tests::postscript_replacement_index_keeps_the_first_source_link ... ok
+test pdf::font::tests::replacement_lookup_obeys_source_slant_extend_suffix ... ok
+test pdf::font::tests::suffixes_and_components_resolve_recursively ... ok
+test pdf::font::tests::unsupported_map_transformations_are_deferred_to_use ... ok
+test pdf::font::tests::used_map_entries_refuse_replace_and_delete_with_source_warning ... ok
+test pdf::font_attr::tests::empty_attribute_clears_and_is_never_printed ... ok
+test pdf::font_attr::tests::reset_matches_the_source_undump_initialization ... ok
+test pdf::graphics::tests::begin_page_clears_positions_but_keeps_the_source_matrix_stack ... ok
+test pdf::graphics::tests::form_mode_ignores_matrix_bookkeeping_but_still_tracks_save_positions ... ok
+test pdf::graphics::tests::matrix_composition_uses_the_source_row_vector_formula ... ok
+test pdf::graphics::tests::parse_matrix_accepts_source_scanf_forms_and_rejects_junk ... ok
+test pdf::graphics::tests::save_restore_tracks_positions_and_rewinds_matrix_depth ... ok
+test pdf::image::tests::default_72dpi_scaling_is_72bp_per_inch ... ok
+test pdf::image::tests::jpeg_supports_gray_rgb_and_cmyk_component_counts ... ok
+test pdf::image::tests::resolution_rounding_matches_png_pixels_per_meter_conversion ... ok
+test pdf::image::tests::truncated_and_unknown_files_are_typed_errors ... ok
+test pdf::import::lifecycle_tests::released_source_keeps_the_latest_xref_selected_info_dict ... ok
+test pdf::import::lifecycle_tests::source_cache_ini_never_releases_and_stat_change_reopens ... ok
+test pdf::import::lifecycle_tests::source_cache_keeps_map_for_open_writes_and_releases_on_last_one ... ok
+test pdf::import::lifecycle_tests::source_document_selects_the_xref_object_stream_revision ... ok
+test pdf::import::real_format_tests::copy_real_matches_pinned_convert_num_to_pdf ... ok
+test pdf::link::tests::escaped_name_comparator_decodes_before_comparing ... ok
+test pdf::meta::tests::concat_tokens_keeps_the_source_separatorless_join ... ok
+test pdf::meta::tests::outline_count_algorithm_closes_an_open_child_list ... ok
+test pdf::meta::tests::substr_of_str_ports_the_source_strict_end_bound ... ok
+test pdf::object::tests::conventional_xref_points_at_each_in_use_object ... ok
+test pdf::object::tests::destination_page_and_thread_identifiers_survive_capture_and_load ... ok
+test pdf::object::tests::form_reference_validation_rejects_zero_range_kind_dangling_and_cycles ... ok
+test pdf::object::tests::form_table_roundtrips_dimensions_box_and_token_aliases ... ok
+test pdf::object::tests::form_validation_accepts_aliases_copies_and_unwritten_forms ... ok
+test pdf::object::tests::form_validation_rejects_a_missing_box_node_and_accepts_a_live_box ... ok
+test pdf::object::tests::object_stream_buffers_are_runtime_only_but_container_slots_persist ... ok
+test pdf::object::tests::object_stream_flushes_after_the_source_100_object_limit ... ok
+test pdf::object::tests::object_stream_levels_allocate_source_container_numbers ... ok
+test pdf::object::tests::outline_object_kind_survives_the_format_slot_table ... ok
+test pdf::object::tests::persistent_table_round_trips_expanded_tokens_and_numbering ... ok
+test pdf::object::tests::shared_raw_token_lists_keep_one_format_entry_and_alias_after_load ... ok
+test pdf::object::tests::two_output_runtime_requires_every_named_destination ... ok
+test pdf::object::tests::unfilled_slots_become_free_entries ... ok
+test pdf::object::tests::written_objects_keep_expanded_tokens_for_a_later_dump ... ok
+test pdf::shipout::tests::a_corrupt_self_referencing_form_is_a_typed_error_not_unbounded_recursion ... ok
+test pdf::shipout::tests::a_huge_form_rejection_flushes_its_owned_box_once_and_retires_the_definition ... ok
+test pdf::shipout::tests::cumulative_glue_uses_rounded_deltas_not_per_node_rounding ... ok
+test pdf::shipout::tests::negative_ties_go_away_from_zero_in_glue ... ok
+test pdf::tests::compression_zero_is_uncompressed_stream ... ok
+test pdf::tests::pages_commit_and_serialize_without_unfilled_slots ... ok
+test pdf::tests::source_allocation_points_and_six_page_tree_nodes ... ok
+test pdf::type1subset::tests::charstring_entries_keep_data_leading_whitespace ... ok
+test pdf::type1subset::tests::cr_line_endings_and_prefixed_charstrings_header_subset ... ok
+test pdf::type1subset::tests::malformed_charstring_entries_are_typed_errors ... ok
+test pdf::type1subset::tests::reordered_subrs_emit_the_same_subset ... ok
+test pdf::type1subset::tests::sparse_subrs_keep_declared_array_indices ... ok
+test pdf::type1subset::tests::subset_follows_subrs_and_seac_and_rewrites_dictionaries ... ok
+test pdf::type1subset::tests::subset_preserves_charstrings_encrypted_to_leading_space ... ok
+test pdf::type1subset::tests::subset_tag_matches_pinned_md5_formula ... ok
+test pdf::type1subset::tests::whole_glyph_mode_marks_every_charstring_but_keeps_charset_top_level ... ok
+test pdf::vf::tests::long_char_rejects_out_of_range_codes_and_oversized_packets ... ok
+test pdf::vf::tests::packet_builder_rejects_unbalanced_push_and_unknown_commands ... ok
+test pdf::vf::tests::parsed_font_helper_is_reachable_for_fixture_tests ... ok
+test pdf::vf::tests::parser_distinguishes_long_char_and_short_char_widths ... ok
+test pdf::vf::tests::parser_reads_locals_packets_and_canonicalizes_font_selection ... ok
+test pdf::vf::tests::preamble_warnings_do_not_prevent_parsing ... ok
+test pdf::vf::tests::store_scaled_f_signed_fixwords_follow_source ... ok
+test pdfext::tests::expanded_arguments_reach_the_global_map ... ok
+test pdfext::tests::font_attribute_primitives_register_the_source_codes ... ok
+test pdfext::tests::form_primitives_register_the_source_codes ... ok
+test pdfext::tests::immediate_before_the_primitive_is_harmless ... ok
+test pdfext::tests::invalid_argument_prints_the_pdftex_warning_and_preserves_the_map ... ok
+test pdfext::tests::map_primitives_register_the_source_extension_codes ... ok
+test pdfext::tests::margin_kern_primitives_register_the_source_convert_codes ... ok
+! pdfTeX error (marginkern): a non-empty hbox expected.
+<to be read again> 
+                   \relax 
+<*> 
+    
+
+!  ==> Fatal error occurred, no output PDF file produced!
+! pdfTeX error (marginkern): a non-empty hbox expected.
+<to be read again> 
+                   \relax 
+<*> 
+    
+
+!  ==> Fatal error occurred, no output PDF file produced!
+test pdfext::tests::margin_kern_queries_reject_void_and_vertical_boxes ... ok
+test pdfext::tests::margin_kern_queries_skip_nonvisuals_and_read_signed_widths ... ok
+test pdfext::tests::object_primitives_register_the_source_codes ... ok
+test pdfext::tests::primitive_registers_with_the_pdftex_extension_code ... ok
+test pdfext::tests::savepos_primitives_register_the_source_codes ... ok
+test pdfext::tests::the_update_is_global_across_a_group ... ok
+test pdfregex::tests::byte_strings_keep_raw_offsets_and_nul_boundary ... ok
+test pdfregex::tests::compile_error_keeps_previous_capture_state ... ok
+test pdfregex::tests::icase_subcount_and_unmatched_groups ... ok
+test pdfregex::tests::leftmost_longest_captures_and_offsets ... ok
+test pdfutil::tests::escape_functions_match_pdftex ... ok
+test pdfutil::tests::md5_matches_rfc_1321_vectors ... ok
+test pdfutil::tests::pdf_dates_are_utc_under_source_date_epoch ... ok
+test registry::tests::owner_modules_fill_the_handler_tables ... ok
+test scan::tests::owned_scan_done_returns_empty_and_restores_head ... ok
+test scan::tests::owned_scan_nested_owned_scan_keeps_outer_list ... ok
+test scan::tests::owned_scan_reuses_spare_and_preserves_tokens ... ok
+test scan::tests::owned_scan_spare_retention_is_bounded ... ok
+test scan::tests::scan_toks_nested_scans_keep_their_own_list ... ok
+test scan::tests::scan_toks_returns_owned_lists ... ok
+test pdf::font_attr::tests::genuine_format_round_trip_clears_attributes_but_keeps_the_glyph_map ... ok
+test checkpoint::tests::repeated_attempt_owned_output_matches_and_rolls_back_on_late_refusal ... ok
+test checkpoint::tests::future_font_and_input_lookups_are_closed_by_the_contract ... ok
+test checkpoint::tests::capsule_identity_corruption_and_output_controls_are_fail_closed ... ok
+test checkpoint::tests::edit_aware_preserves_closed_resources_and_output_ownership ... ok
+test checkpoint::tests::edit_aware_crosscases_crlf_trailing_spaces_and_no_final_newline ... ok
+test session::edit_admission_tests::edit_guard_local_read_binds_actual_returned_bytes ... ok
+test checkpoint::tests::edit_aware_rejects_raw_prefix_cursor_and_capsule_association_changes ... ok
+test session::edit_admission_tests::edit_crlf_raw_suffix_matches_clean ... ok
+test session::edit_admission_tests::edit_memory_future_reread_and_stat_see_admitted_bytes ... ok
+test session::edit_admission_tests::edit_negative_branch_openout_alias_cannot_overwrite_main_source ... ok
+test session::edit_admission_tests::edit_negative_branch_output_cannot_alias_admitted_main_source ... ok
+test session::edit_admission_tests::edit_negative_admission_token_cannot_cross_snapshots ... ok
+test session::edit_admission_tests::edit_negative_consumed_prefix_or_buffered_line_changed ... ok
+test session::edit_admission_tests::edit_negative_disabled_profile_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_endlinechar_and_malformed_cursor_are_distinct ... ok
+test session::edit_admission_tests::edit_hyperref_case_a_after_first_shipout_matches_clean_pass2 ... ok
+test session::edit_admission_tests::edit_hyperref_case_a_endpreamble_matches_clean_pass2 ... ok
+test session::edit_admission_tests::edit_negative_hardlinked_main_source_is_unavailable ... ok
+test session::edit_admission_tests::edit_02010_warm_aux_after_first_shipout_matches_clean ... ok
+test session::edit_admission_tests::edit_02010_warm_aux_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_negative_identical_source_has_no_unread_suffix ... ok
+test session::edit_admission_tests::edit_negative_each_main_raw_utility_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_late_new_local_input_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_lookup_absence_became_present ... ok
+test session::edit_admission_tests::edit_negative_main_raw_utility_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_new_local_baseline_file_refused ... ok
+test session::edit_admission_tests::edit_negative_post_admission_external_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_second_main_open_input_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_present_lookup_became_absent_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_published_pass_baseline_change_refused ... ok
+test session::edit_admission_tests::edit_no_final_newline_raw_suffix_matches_clean ... ok
+test session::edit_admission_tests::edit_negative_post_admission_cached_image_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs ... ok
+test session::edit_admission_tests::edit_plain_memory_committed_branch_keeps_disk_source_untouched ... ok
+test session::observation::tests::coverage_holes_are_explicit ... ok
+test session::observation::tests::disabled_ledger_ignores_events_and_hashes ... ok
+test session::observation::tests::enabled_ledger_stamps_sequence_and_sticks_overflow ... ok
+test session::observation::tests::local_baseline_is_bounded_and_records_not_followed_symlinks ... ok
+test session::observation_tests::default_disabled_producers_record_nothing ... ok
+test session::observation_tests::fresh_memo_view_shares_immutable_baseline_and_sees_new_local_file ... ok
+test session::observation_tests::local_baseline_caps_and_symlink_policy_are_explicit ... ok
+test session::observation_tests::local_baseline_same_bytes_different_target_are_distinct ... ok
+test session::observation_tests::lookup_records_positive_absence_origin_and_casefold_identity ... ok
+test session::observation_tests::missing_raw_lookup_records_true_absence_without_read_receipt ... ok
+test session::observation_tests::open_input_records_stream_target_and_nested_source_association ... ok
+test session::observation_tests::raw_digest_and_range_reads_bind_result_and_whole_hashes ... ok
+test session::observation_tests::read_phase_distinguishes_external_input_and_owned_output_without_dedup ... ok
+test session::observation_tests::resolver_baseline_binds_actual_config_and_database_bytes ... ok
+test session::observation_tests::same_length_and_mtime_rewrite_changes_content_hash ... ok
+test session::edit_admission_tests::edit_negative_same_len_mtime_external_rewrite_refused ... ok
+test session::observation_tests::source_receipt_uses_actual_returned_bytes_for_disk_and_overlay ... ok
+test session::observation_tests::snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline ... ok
+test session::edit_admission_tests::edit_plain_disk_after_first_shipout_matches_clean ... ok
+test session::edit_admission_tests::edit_plain_disk_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_plain_memory_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots ... ok
+test session::page_threshold_tests::page_target_beyond_end_finishes_and_publishes_normally ... ok
+test session::page_threshold_tests::page_target_rejects_nonpositive_before_touching_prepared_attempt ... ok
+test session::page_threshold_tests::page_target_one_matches_after_first_shipout_exactly ... ok
+test session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity ... ok
+test session::progressive_pause_tests::progressive_pause_beyond_end_finishes_without_phantom_pause ... ok
+test session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence ... ok
+test session::progressive_pause_tests::progressive_pause_plain_dispatch_once_tracing_and_error_recovery ... ok
+test session::page_threshold_tests::page_target_hyperref_image_import_page_one_control ... ok
+test session::page_threshold_tests::page_target_02010_later_page_refusals_keep_owner_and_baseline ... ok
+test session::progressive_pause_tests::progressive_pause_refuses_nonlater_nonpaused_and_keeps_owner_usable ... ok
+test session::snapshot_tests::snapshot_commit_trial_publishes_exact_finished_bytes_after_uncommitted_checks ... ok
+test session::progressive_pause_tests::progressive_pause_hyperref_pass2_images_import_control ... ok
+test session::snapshot_tests::snapshot_branch_mutation_does_not_touch_snapshot_or_later_branch ... ok
+test session::snapshot_tests::snapshot_preserves_shared_char_store_aliases_and_isolates_branches ... ok
+test session::progressive_pause_tests::progressive_pause_later_refusals_preserve_owner_and_durables ... ok
+test session::tests::attempt_elapsed_time_starts_fresh_and_does_not_expose_uptime ... ok
+test session::tests::dangling_symlink_is_written_through_and_preserved ... ok
+test session::tests::cross_attempt_state_does_not_leak_into_a_fresh_session ... ok
+test session::snapshot_tests::snapshot_plain_two_page_both_boundaries ... ok
+test session::tests::device_output_is_explicitly_refused ... ok
+test session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner has been running for over 60 seconds
+test session::tests::existing_writable_outputs_work_in_a_read_only_directory ... ok
+test session::tests::file_layer_models_two_handles_and_truncation ... ok
+test session::tests::fixed_six_case_three_attempt_campaign ... ok
+test session::tests::fatal_attempt_cannot_be_committed ... ok
+This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./main.aux) [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] [2] (./main.aux) )
+Output written on main.pdf (2 pages, 15759 bytes).
+Transcript written on main.log.test session::tests::font_map_type1_encoding_and_vf_reads_are_journaled ... ok
+test session::tests::hardlink_targets_keep_native_content_semantics ... ok
+test session::tests::discard_leaves_prior_artifacts_and_following_attempt_exact ... ok
+test session::progressive_pause_tests::progressive_pause_02010_owner_sequence_two_snapshots_and_publications ... ok
+test session::snapshot_tests::snapshot_hyperref_image_import_pass2 ... ok
+test session::tests::late_publication_failure_is_a_typed_partial ... ok
+test session::tests::journal_records_local_database_and_negative_lookups ... ok
+test session::tests::log_and_pdf_hardlink_aliases_are_refused ... ok
+test session::snapshot_tests::snapshot_lifecycle_and_typed_refusals ... ok
+test session::tests::native_valid_long_output_name_is_published ... ok
+test session::tests::image_change_between_attempts_is_observed ... ok
+test session::tests::open_output_matches_native_bufwriter_visibility ... ok
+test session::tests::openin_before_openout_keeps_buffered_baseline ... ok
+test session::tests::memory_source_matches_staged_bytes_and_never_writes_disk ... ok
+test session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges ... ok
+test session::tests::pdfobj_file_reads_the_current_overlay_contents ... ok
+test session::tests::openout_truncation_read_after_write_and_generated_input ... ok
+test session::tests::imported_pdf_stat_and_reread_between_attempts ... ok
+test session::tests::missing_file_and_changed_memory_source_are_reobserved_next_attempt ... ok
+test session::tests::review_absent_target_parent_retarget_refuses_before_publication ... ok
+test session::tests::review_explicit_casefold_finds_unpublished_overlay ... ok
+test session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner ... ok
+test session::tests::regular_file_parent_is_not_a_directory ... ok
+test session::tests::review_non_utf8_environment_returns_typed_errors ... ok
+test session::tests::hyperref_changed_source_second_pass_matches_clean_baseline ... ok
+test session::tests::review_replaced_parent_directory_refuses_before_publication ... ok
+test session::tests::review_source_overlay_rejects_all_output_role_aliases ... ok
+test session::tests::review_utf8_byte_lookup_preserves_search_suffix_precedence ... ok
+test session::tests::relative_texinputs_finds_overlay_and_keeps_relative_display ... ok
+test session::tests::recovered_tex_error_commits_but_cancelled_attempt_discards ... ok
+test shellescape::tests::cli_aliases_are_source_compatible ... ok
+test shellescape::tests::default_and_explicit_disabled_report_pdftex_status ... ok
+test shellescape::tests::unrestricted_cannot_be_constructed ... ok
+test snapshot::tests::a_failed_decode_does_not_contaminate_the_next_load ... ok
+test snapshot::tests::aliased_token_registers_share_after_a_snapshot ... ok
+test snapshot::tests::automatic_expansion_char_info_alias_survives_a_structural_snapshot ... ok
+test snapshot::tests::backed_up_token_survives_structural_snapshot_as_one_token_list ... ok
+test snapshot::tests::corrupt_character_info_owner_is_a_typed_restore_error ... ok
+test snapshot::tests::equal_content_token_registers_stay_distinct_across_a_snapshot ... ok
+test snapshot::tests::glyph_to_unicode_map_survives_a_snapshot_with_all_variants ... ok
+test snapshot::tests::graphics_state_whatsits_roundtrip_through_a_format ... ok
+test session::tests::terminal_capture_and_zero_page_pdf_are_attempt_local ... ok
+test snapshot::tests::leader_nodes_and_an_open_leader_context_survive_a_snapshot ... ok
+test session::tests::unwritable_output_parent_is_refused_at_openout ... ok
+test snapshot::tests::literal_and_colorstack_whatsits_roundtrip_with_shared_tokens ... ok
+test snapshot::tests::live_alignment_state_and_alignrecord_templates_survive_a_snapshot ... ok
+test snapshot::tests::live_mathlists_and_paragraph_nests_survive_a_snapshot ... ok
+test snapshot::tests::paragraph_language_cache_is_recovered_across_a_structural_snapshot ... ok
+test snapshot::tests::persistent_font_param_aliases_survive_a_structural_snapshot ... ok
+test snapshot::tests::live_page_state_and_mark_aliases_survive_a_snapshot ... ok
+test snapshot::tests::snapshot_contexts_do_not_leak_between_calls ... ok
+test snapshot::tests::margin_kern_node_keeps_owned_character_identity_across_a_snapshot ... ok
+test snapshot::tests::special_whatsits_keep_late_and_shared_tokens_across_a_snapshot ... ok
+test snapshot::tests::repeated_loads_do_not_share_a_context ... ok
+test tounicode::tests::dto_round_trip_covers_every_value_variant ... ok
+test tounicode::tests::empty_and_notdef_names_are_rejected_without_an_entry ... ok
+test tounicode::tests::invalid_values_warn_and_preserve_the_previous_entry ... ok
+test tounicode::tests::invalid_warning_keeps_leading_trimmed_and_trailing_spaces ... ok
+test tounicode::tests::names_are_exact_bytes_and_duplicates_replace ... ok
+test tounicode::tests::numeric_values_match_pdftex ... ok
+test tounicode::tests::out_of_range_replaces_the_old_entry_with_undefined ... ok
+test tounicode::tests::raw_hex_is_the_exact_digit_string_not_utf16_units ... ok
+test snapshot::tests::the_same_state_dumps_to_identical_bytes ... ok
+test snapshot::tests::vsplit_marks_keep_their_alias_across_a_snapshot ... ok
+test session::tests::symlink_commit_preserves_link_and_retarget_is_refused ... ok
+test session::tests::two_interleaved_sessions_use_their_own_cwd_and_texinputs ... ok
+test session::tests::review_memory_pdf_alias_failure_preserves_source_and_next_compile ... ok
+test session::tests::two_clean_attempts_are_independent_and_exact ... ok
+test session::snapshot_tests::snapshot_arxiv_02010_warm_aux has been running for over 60 seconds
+test session::snapshot_tests::snapshot_arxiv_02010_warm_aux ... ok
+
+test result: ok. 364 passed; 0 failed; 41 ignored; 0 measured; 0 filtered out; finished in 129.36s
+
+     Running unittests src/main.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-98c90cb570fa4d63)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/array_rules.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/array_rules-91bf6335a0841bc6)
+
+running 2 tests
+test real_pdflatex_inline_display_array_tabular_rules_match_gates ... ignored, requires LRS_REAL_FORMAT and LRS_ARRAY_RULES_ORACLE
+test real_pdflatex_shor_array_starred_rows_and_rules_match_gates ... ignored, requires LRS_REAL_FORMAT and LRS_SHOR_ARRAY_ORACLE
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/article.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/article-3f1ee0868d808ec0)
+
+running 7 tests
+test real_pdflatex_article_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_ARTICLE_ORACLE
+test real_pdflatex_graphicx_article_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_GRAPHICS_ARTICLE_ORACLE
+test real_pdflatex_graphicx_images_article_matches_gates ... ignored, requires a genuine schema-33 pdflatex.lfmt and a pinned image-article oracle
+test real_pdflatex_graphicx_pdf_pages_article_matches_gates ... ignored, requires a genuine schema-33 pdflatex.lfmt and a pinned PDF-page article oracle
+test real_pdflatex_multipage_article_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_ARTICLE_LONG_ORACLE
+test real_pdflatex_xcolor_article_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_COLOR_ARTICLE_ORACLE
+test real_pdflatex_zref_savepos_article_matches_gates ... ignored, requires LRS_REAL_FORMAT, LRS_ZREF_ARTICLE_ORACLE and LRS_ZREF_ARTICLE_AUX
+
+test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/beamer.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/beamer-202eb99c7e92ac3f)
+
+running 2 tests
+test real_beamer_default_object_streams_keep_mask_object_numbers ... ignored, requires LRS_REAL_FORMAT and the committed default-compression beamer oracle
+test real_beamer_title_transparency_mask_lifecycle_is_source_exact ... ignored, requires LRS_REAL_FORMAT and the committed beamer transparency oracle
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/display_align.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/display_align-4ce29f47f3020db0)
+
+running 2 tests
+test real_pdflatex_amsmath_display_alignment_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_AMSALIGN_ORACLE
+test real_pdflatex_eqnarray_display_alignment_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_EQNARRAY_ORACLE
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/driver.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/driver-c3636944ec390235)
+
+running 4 tests
+test first_diff_never_skips_the_first_real_line ... ok
+test missing_translation_file_warns_and_continues ... ok
+test recovered_tex_error_exits_one_but_keeps_the_later_pdf ... ok
+test format_driver_propagates_mismatch_and_engine_failure ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.86s
+
+     Running tests/etex_middle.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/etex_middle-0febbafd5c6e4e4a)
+
+running 2 tests
+test real_pdflatex_braket_set_middle_matches_gates ... ignored, requires a genuine schema-33 pdflatex.lfmt with \middle
+test real_pdflatex_middle_delimiters_match_gates ... ignored, requires a genuine schema-33 pdflatex.lfmt with \middle
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/font6_ligature_known_gap.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/font6_ligature_known_gap-b90a0f2cffdbe766)
+
+running 1 test
+test ordinary_font_id_6_ligature_interior_matches_pdftex ... ignored, known valid font-ID-6 gap (user-deferred P2): deliberately red differential oracle, never a suite pass
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/format.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/format-b9c2bedd3de81d82)
+
+running 27 tests
+test actual_real_format_map_and_primitives ... ignored, requires LRS_REAL_FORMAT pointing at a genuine .lfmt
+test dump_outside_initex_is_rejected ... ok
+test corrupt_format_is_rejected_with_a_clear_error ... ok
+test dump_inside_a_group_is_fatal ... ok
+test dump_writes_versioned_format_and_logs_like_pdftex ... ok
+test dump_preserves_token_list_sharing ... ok
+test dump_finalizes_the_hyphenation_trie ... ok
+test base_font_parameter_write_keeps_expanded_alias_cached_spacing ... ok
+test font_code_assignments_ignore_groups_but_a_format_load_starts_unbound ... ok
+test dumped_auto_expansion_parameter_alias_survives_load ... ok
+test fontdimen_extension_bounds_and_grouping_match_source ... ok
+test corrupt_saved_refxform_id_is_a_typed_load_failure_not_a_panic ... ok
+test ampersand_first_line_selects_the_format ... ok
+test older_format_version_is_rejected_cleanly ... ok
+test font_glue_cache_populated_before_dump_survives_load ... ok
+test font_glue_cache_tracks_stretch_shrink_extra_space_and_skip_overrides ... ok
+test real_format_writes_raw_utf8_bytes ... ignored, requires LRS_REAL_FORMAT pointing at a genuine schema-33 .lfmt
+test preloaded_real_expanded_tfm_keeps_independent_parameters ... ok
+test loaded_format_runs_everyjob_before_main_input ... ok
+test format_load_keeps_pdfmatch_alias_and_resets_capture_state ... ok
+test format_load_reinitializes_metadata_start_epoch_from_current_environment ... ok
+test font_expansion_state_is_runtime_only_and_redeclare_works_after_load ... ok
+test patterns_are_rejected_outside_initex ... ok
+test reload_restores_state_and_prints_preloaded_banner ... ok
+test reused_dumped_auto_expansion_keeps_original_parameter_owner ... ok
+test virtual_font_declarations_and_used_local_fonts_survive_dump_load ... ok
+test previous_combined_format_versions_are_rejected ... ok
+
+test result: ok. 25 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 4.11s
+
+     Running tests/glyphtounicode.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/glyphtounicode-6b39e4593b9ea834)
+
+running 5 tests
+test real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime ... ignored, requires LRS_REAL_FORMAT pointing at a fresh schema-33 pdflatex.lfmt
+test print_cs_and_sprint_cs_distinguish_the_null_sentinel ... ok
+test real_format_dump_and_reload_preserves_every_map_variant ... ok
+test reloaded_format_can_define_and_replace_entries ... ok
+test warning_terminal_history_invocation_and_truncation_match_pdftex ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/hot.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/hot-972134357d00f986)
+
+running 1 test
+test hot_primitives ... ignored, micro-benchmark; run explicitly with --ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lastnodetype.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lastnodetype-50c53f9dce8f5cdf)
+
+running 1 test
+test vertical_mode_empty_list_reports_page_builder_node ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/letterspacing.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/letterspacing-aefd605f7f842fa6)
+
+running 7 tests
+test nested_letterspacefont_remains_a_source_lookup_failure ... ok
+test letterspacefont_construction_matches_pdftex_scalars ... ok
+test tagcode_and_nolig_follow_source_meaning ... ok
+test letterspaced_pdf_reuses_the_base_face ... ok
+test automatic_expansion_of_letterspaced_paragraph_uses_the_base_face ... ok
+test format_dump_keeps_metrics_and_tags_but_not_the_virtual_mapping ... ok
+test automatic_expansion_tag_alias_survives_dump_and_load_both_ways ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/linebreak_05280.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/linebreak_05280-6111024fd3865226)
+
+running 2 tests
+test first_pass_accepts_glue_break_after_t1_closing_quote ... ignored, requires LRS_REAL_FORMAT
+test ordinary_neighbour_paragraph_keeps_its_first_pass_break ... ignored, requires LRS_REAL_FORMAT
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/linebreak_14043.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/linebreak_14043-095c20e5d411e659)
+
+running 1 test
+test first_pass_keeps_et_al_before_the_quotation ... ignored, requires LRS_REAL_FORMAT and LRS_LINEBREAK_14043_SPCONF
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pdf_shipout.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/pdf_shipout-d8a119cf8ab7b488)
+
+running 272 tests
+test article_thread_actions_are_an_explicit_first_slice_boundary ... ok
+test catalog_tokens_and_openaction_object_order_match_pdftex ... ok
+test annotations_copy_use_reserve_and_leader_skip_match_pdftex ... ok
+test color_stack_empty_pop_warns_and_unknown_stack_recovers_to_zero ... ok
+test committed_oracles_are_pinned_pdftex_files ... ok
+test cmap_ranges_use_current_unicode_and_last_byte ... ok
+test cmap_lookahead_at_slot_255_matches_pdftex ... ok
+test color_stack_saved_nul_prefix_and_original_emission_match_pdftex ... ok
+test changed_fixed_settings_abort_without_a_pdf ... ok
+test configured_input_path_precedes_local_pdf_object_suffix ... ok
+test color_stack_push_pop_current_and_cross_page_replay_match_pdftex ... ok
+test compressed_stream_file_payload_has_exact_length_and_bytes ... ok
+test configured_decimal_precision_is_applied ... ok
+test configured_map_path_precedes_local_suffix_candidates ... ok
+test count_labels_print_through_the_last_nonzero_count ... ok
+test color_stack_rgb_gray_cmyk_mix_with_glyphs_math_and_leaders ... ok
+test copied_form_boxes_are_taken_exactly_once_and_registers_become_void ... ok
+test cumulative_glue_rounding_matches_pdftex ... ok
+test cross_page_duplicate_destinations_warn_at_scan_time ... ok
+test custom_output_receives_box255_after_trailing_glue ... ok
+test backend_primitives_fail_visibly_in_dvi_mode ... ok
+test deferred_writes_are_suppressed_inside_replicated_leaders ... ok
+test destination_link_and_annotation_meanings_print_source_names ... ok
+test default_output_ships_box255 ... ok
+test default_info_producer_creator_dates_and_ptex_match_pdftex ... ok
+test deferred_object_tokens_render_with_the_write_time_escapechar ... ok
+test deferred_huge_form_rejection_keeps_the_containing_and_later_pages ... ok
+test destination_name_tree_order_and_limits_stay_source_correct_past_fanout ... ok
+test draft_mode_is_an_explicit_first_slice_boundary ... ok
+test duplicate_openaction_is_a_fatal_source_error ... ok
+test custom_output_routine_ships_multiple_line_text_pages ... ok
+test dvi_mode_info_catalog_and_trailer_primitives_warn_and_ignore ... ok
+test destination_variants_duplicates_and_name_tree_match_pdftex ... ok
+test early_outline_action_freezes_the_source_output_version_point ... ok
+test eleven_nested_links_report_the_source_stack_capacity ... ok
+test empty_end_writes_no_pdf ... ok
+test empty_pdfmapfile_blocks_the_default_map_before_first_use ... ok
+test eight_destination_name_tree_levels_match_pdftex ... ok
+test display_halign_page_builder_skip_span_and_aftermath_match_pdftex ... ok
+test empty_pdftrailerid_omits_the_id_entry ... ok
+test empty_pdfnames_still_allocates_the_source_names_dictionary ... ok
+test endlink_without_startlink_is_a_fatal_pdf_error ... ok
+test end_after_a_forced_rule_page_ships_the_final_page ... ok
+test explicit_info_dates_and_trapped_suppress_defaults_without_cleanup ... ok
+test explicit_trailer_tokens_and_id_match_pdftex ... ok
+test fatal_font_after_an_accepted_page_leaves_no_pdf ... ok
+test end_after_leading_glue_or_kern_still_ships_the_final_page ... ok
+test expanded_only_base_preserves_custom_font_attributes ... ok
+test empty_pdfmapline_blocks_the_default_map_before_first_use ... ok
+test font_expansion_warns_after_first_use_and_group_declaration_persists ... ok
+test form_attributes_and_resources_render_at_the_late_write_point ... ok
+test empty_and_c_strtoull_accepted_epochs_set_source_dates_and_id ... ok
+test failed_imported_replacement_does_not_pin_the_map_entry ... ok
+test form_bbox_uses_the_frozen_decimal_digit_setting ... ok
+test font_attributes_and_package_cmaps_match_pinned_pdftex ... ok
+test form_attributes_resources_and_font_resource_identity_match_pdftex ... ok
+test force_source_date_warnings_match_initex_date_initialization ... ok
+test form_graphics_state_save_matrix_savepos_and_unmatched_diagnostics ... ok
+test escaped_destination_names_sort_by_rendered_pdf_bytes ... ok
+test form_colour_stacks_are_independent_from_page_state_and_persist ... ok
+test form_mark_objects_are_fatal_inside_an_xform ... ok
+test form_references_paint_once_per_leader_replica_with_one_resource ... ok
+test form_streams_read_live_compression_at_their_own_write_point ... ok
+test form_definition_and_nested_resources_survive_format_dump_before_writing ... ok
+test form_box_is_retained_for_dump_after_writing_without_a_source_style_crash ... ok
+test high_font_ids_do_not_shadow_interned_names ... ok
+test huge_form_owned_box_deferred_writes_do_not_run_and_tracing_suppresses_deleted_dump ... ok
+test form_xobjects_reuse_nested_forms_and_deduplicate_resources ... ok
+test huge_form_is_rejected_before_resources_but_keeps_counter_and_later_page ... ok
+test gentounicode_zero_suppresses_cmaps ... ok
+test format_reload_alias_shipout_matches_direct_rules ... ok
+test huge_page_recovery_counts_and_deferred_write_order ... ok
+test huge_form_rejection_does_not_flush_an_independent_copy_or_registered_box ... ok
+test image_format_load_reopens_a_changed_file ... ok
+test format_loaded_fonts_paint_and_emit_tounicode ... ok
+test image_headers_override_initial_filename_extensions ... ok
+test image_query_primitives_report_source_values ... ok
+test image_in_vlist_advances_height_depth_and_matches_source ... ok
+test image_resolution_aspect_and_explicit_dimensions_match_source ... ok
+test image_forms_leaders_and_multipage_keep_resource_isolation ... ok
+test image_hicolor_keeps_16_bit_only_when_source_knob_and_version_allow ... ok
+test immediate_form_is_written_before_the_page_and_reused ... ok
+test immediate_object_freezes_the_source_output_version_point ... ok
+test immediate_reserveobjnum_is_a_fatal_source_error ... ok
+test immediate_object_does_not_freeze_page_level_decimal_digits ... ok
+test info_explicit_fields_duplicates_and_defaults_match_pdftex ... ok
+test info_omitdate_and_ptex_suppression_match_pdftex ... ok
+test huge_form_axis_boundaries_share_the_source_predicate ... ok
+test image_table_survives_schema26_dump_load_before_and_after_writing ... ok
+test internal_display_halign_parshape_periodic_nested_match_pdftex ... ok
+test imported_replacement_pins_the_map_entry_after_first_use ... ok
+test invalid_source_date_epoch_is_a_fatal_before_any_output ... ok
+test invalid_annotation_object_numbers_and_dest_types_fail_visibly ... ok
+test invalid_outline_action_reports_the_source_error_without_a_pdf ... ok
+test internal_font_changes_split_tj_arrays_without_a_tf_switch ... ok
+test imported_replacement_uses_a_replaced_unused_map_entry ... ok
+test invalid_pdfrefobj_is_a_fatal_source_error ... ok
+test invalid_setmatrix_is_a_fatal_pdf_error_without_output ... ok
+test leader_node_state_stays_shared_across_h_v_copy_transform_and_followup ... ok
+test jpeg_dct_bytes_are_preserved_and_colour_spaces_are_source_exact ... ok
+test late_page_attributes_apply_to_later_pages_only ... ok
+test late_pagesattr_applies_to_the_document_root ... ok
+test image_failures_are_typed_and_leave_no_pdf ... ok
+test late_glyph_map_update_reaches_the_final_cmap ... ok
+test ligatures_and_kerns_paint_their_own_characters ... ok
+test late_pdfliteral_expands_at_shipout_and_preserves_raw_bytes ... ok
+test link_actions_forward_references_and_user_actions_match_pdftex ... ok
+test links_in_leader_replicas_share_the_source_node_rectangle ... ok
+test line_broken_pages_with_math_and_ligatures_match_pdftex ... ok
+test line_broken_paragraph_baselines_match_pdftex ... ok
+test magnification_changes_restore_the_previous_value ... ok
+test line_text_vtop_fractional_glue_and_shifts_match_pdftex ... ok
+test link_annotation_whatsits_and_runtime_queries_survive_format_dump_and_load ... ok
+test malformed_setmatrix_inside_a_form_is_emitted_without_error ... ok
+test links_with_text_colour_and_transforms_match_pdftex_semantics ... ok
+test math_mode_rules_inline_display_and_restricted_halign_match_pdftex ... ok
+test metadata_primitives_register_source_codes_and_meanings ... ok
+test manual_expansion_uses_real_expanded_tfms_and_keeps_identity_matrix ... ok
+test metadata_does_not_change_text_streams_or_font_cmaps ... ok
+test missing_color_stack_action_reports_and_continues_without_a_node ... ok
+test mapfile_program_and_encoding_fields_keep_raw_bytes ... ok
+test mapfile_duplicate_order_and_replace_match_pdftex ... ok
+test mapfile_argument_and_suffix_keep_raw_filename_bytes ... ok
+test missing_encoding_file_fails_visibly ... ok
+test missing_font_file_fails_visibly ... ok
+test misplaced_endlink_warns_and_still_emits_the_annotation ... ok
+test missing_map_entry_fails_visibly ... ok
+test matrix_c_string_termination_and_invalid_nan_payload_match_pdftex ... ok
+test missing_raw_byte_map_name_does_not_collide_with_another ... ok
+test missing_numeric_named_and_forward_page_references_match_pdftex ... ok
+test missing_object_file_is_fatal_for_immediate_and_deferred_objects ... ok
+test multiline_and_cross_page_running_links_match_pdftex ... ok
+test native_png_image_objects_and_decoded_pixels_match_pinned_pdftex ... ok
+test negative_divisor_keeps_quotient_sign_in_page_geometry ... ok
+test non_stream_file_object_payload_is_raw_bytes_with_source_newline_rule ... ok
+test multisize_fonts_share_the_canonical_resource ... ok
+test nested_outline_returns_to_parent_and_grandparent_like_pdftex ... ok
+test object_primitive_meanings_print_their_source_names ... ok
+test nondefault_magnification_is_applied_not_ignored ... ok
+test object_lifecycle_queries_streams_and_file_payloads_match_pdftex ... ok
+test non_bmp_glyph_values_emit_utf16_surrogate_pairs ... ok
+test null_glyph_map_warns_once_and_omits_cmaps ... ok
+test object_stream_image_and_group_objects_match_source_levels ... ok
+test object_stream_level_one_keeps_info_standalone ... ok
+test object_streams_are_disabled_below_pdf_15_with_source_warning ... ok
+test object_stream_level_three_compresses_info_like_source ... ok
+test object_stream_source_ids_mixed_raw_and_form ... ok
+test object_stream_font_objects_keep_source_numbers ... ok
+test object_streams_use_source_objstm_and_xref_stream ... ok
+test pdf_copied_real_precision_matches_pinned_pdftex ... ok
+test operator_limits_size_extensible_delimiters_like_pdftex ... ok
+test pdf_contents_asciihex_runlength_and_filter_chain_match_source ... ok
+test outline_titles_counts_actions_and_nesting_match_pdftex ... ok
+test pdf_copyfonts_one_copies_embedded_type1_instead_of_replacing ... ok
+test pdf_file_write_failure_is_fatal ... ok
+test pazo_math_cr_private_dictionaries_match_pdftex ... ok
+test pdf_effective_crop_trim_art_boxes_intersect_media_box ... ok
+test pdf_default_copyfonts_zero_replaces_embedded_type1_from_map ... ok
+test pdf_default_copyfonts_zero_replaces_embedded_type1c_from_map ... ok
+test pdf_font_expansion_parameter_identity_reaches_protrusion_layout ... ok
+test pdf_font_replacement_policy_is_rechecked_after_schema28_load ... ok
+test pdf_font_expansion_levels_metrics_and_break_selection_match_source ... ok
+test pdf_font_expansion_with_protrusion_and_margin_variations_matches_source ... ok
+test pdf_fractional_pagebox_cfloat_precision_matches_source ... ok
+test pdf_fonts_sharing_one_encoding_file_share_the_source_encoding_object ... ok
+test pdf_font_expansion_edges_ligatures_discretionaries_math_forms_leaders ... ok
+test pdf_fractional_pagebox_metadata_survives_format_dump_and_load ... ok
+test pdf_font_expansion_metrics_limits_efcodes_and_base_sharing_match_source ... ok
+test pdf_graphics_state_transforms_match_pinned_pdftex ... ok
+test object_stream_compression_uses_member_and_flush_time_settings ... ok
+test pdf_import_info_dictionary_preserves_the_latest_source_strings ... ok
+test pdf_import_info_dictionary_survives_format_reload_and_repeated_inclusion ... ok
+test pdf_import_ini_open_and_released_cycles_keep_source_objects ... ok
+test pdf_import_lifetime_direct_run_shares_one_source_identity ... ok
+test pdf_inclusion_metadata_suppression_and_obsolete_options_match_source ... ok
+test pdf_import_without_source_charset_uses_whole_glyph_closure ... ok
+test pdf_installed_virtual_font_chains_and_composites_match_pdftex ... ok
+test pdf_inherited_boxes_resources_rotation_and_named_page_match_source ... ok
+test pdf_import_loaded_cycle_releases_the_source_object_map ... ok
+test pdf_negative_and_equivalent_rotations_emit_normalized_matrix ... ok
+test pdf_page_explicit_width_height_depth_overrides_match_source ... ok
+test pdf_page_group_interacts_with_alpha_image_group_like_source ... ok
+test pdf_multiple_source_documents_share_program_but_keep_source_widths_and_cmap ... ok
+test pdf_page_queries_and_bbox_report_source_values ... ok
+test pdf_native_font_dictionary_sharing_stays_tfm_scoped ... ok
+test pdf_page_rotations_zero_ninety_one_eighty_two_seventy_match_source ... ok
+test pdf_page_inside_reusable_form_and_leaders_keeps_form_local_groups ... ok
+test pdf_omitcharset_keeps_genuine_subset_program_without_charset ... ok
+test pdf_page_table_survives_schema28_dump_load_before_writing ... ok
+test pdf_protrusion_final_break_keeps_the_rightmost_character ... ok
+test pdf_pages_from_compressed_xref_object_streams_are_real_form_xobjects ... ok
+test pdf_physical_type1_builtin_dup_encodings_match_pdftex ... ok
+test pdf_native_and_imported_encodings_stay_distinct_in_both_orders ... ok
+test pdf_repeated_references_copy_objects_per_inclusion_and_preserve_geometry ... ok
+test pdf_protrusion_levels_match_source_and_level_two_changes_breaks ... ok
+test pdf_replacement_shares_descriptor_with_native_type1_font ... ok
+test pdf_protrusion_edges_match_source_for_fonts_sizes_and_line_shapes ... ok
+test pdf_type1_map_whole_embedding_keeps_full_program_without_subset_tag ... ok
+test pdf_type1_subset_covers_sizes_forms_leaders_and_late_glyphs ... ok
+test pdf_type1_rd_separator_keeps_leading_space_charstrings ... ok
+test pdf_replacement_program_ignores_missing_native_map_encoding ... ok
+test pdf_unmapped_type1c_is_copied_without_substitution ... ok
+test pdf_version_error_levels_match_source_warning_error_and_silence ... ok
+test pdf_type1_subset_math_fonts_match_pdftex_programs ... ok
+test pdf_same_fontname_distinct_programs_keep_separate_objects ... ok
+test pdf_virtual_font_local_area_and_fontless_packets_match_pdftex ... ok
+test pdf_virtual_font_automatic_expansion_expands_local_packets ... ok
+test pdf_virtual_font_packets_run_inside_forms_and_leaders ... ok
+test pdfnames_tokens_merge_with_the_destination_name_tree ... ok
+test pdfoutput_zero_fails_visibly_without_dvi ... ok
+test pdf_virtual_fonts_execute_packets_and_nested_fonts ... ok
+test pdfliteral_modes_match_pinned_pdftex_text_state ... ok
+test pdfomitinfodict_removes_the_info_object_and_trailer_reference ... ok
+test png_grayscale_and_rgb_trns_match_source_smask_paths ... ok
+test pdf_duplicate_postscript_map_name_keeps_first_source_link_deterministically ... ok
+test raster_page_pagebox_and_colorspace_grammar_matches_source ... ok
+test raw_object_references_are_deep_copied_and_written_once_in_leaders ... ok
+test raw_page_attributes_are_frozen_unexpanded_at_assignment ... ok
+test raw_dictionaries_preserve_non_utf8_bytes_and_resource_identity ... ok
+test quoted_and_punctuated_word_starts_hyphenate_like_pdftex ... ok
+test pgf_transparency_mask_lifecycle_uses_source_form_object_number ... ok
+test re_referencing_a_rejected_form_is_a_typed_fatal_not_a_stale_box ... ok
+test referenced_but_unresolved_raw_object_is_fatal_not_an_empty_object ... ok
+test raw_stream_compression_reads_the_live_level_at_write ... ok
+test raw_page_attributes_media_rotation_crop_and_override_match_pdftex ... ok
+test raw_object_table_survives_format_dump_and_load ... ok
+test raw_page_resources_reference_a_written_extgstate_object ... ok
+test runtime_map_delete_before_first_use_removes_the_entry ... ok
+test raw_object_tokens_survive_format_dump_and_load ... ok
+test restore_underflow_and_misplaced_restore_warn_and_continue ... ok
+test running_annotation_link_and_fitr_dimensions_match_pdftex ... ok
+test rejected_form_state_is_schema26_roundtrippable_without_a_stale_box ... ok
+test running_rules_negative_parent_and_uncompressed_stream ... ok
+test runtime_map_transform_fails_visibly_only_when_selected ... ok
+test s1_page_media_rules_shifts_and_depth ... ok
+test saved_state_inside_leader_replicas_matches_pdftex ... ok
+test s5_leader_painting_matches_pinned_pdftex ... ok
+test s2_builtin_and_map_encoding_pages_match_pdftex ... ok
+test s2_tounicode_qualified_raw_undefined_and_algorithmic_entries ... ok
+test s5v_vertical_leader_kinds_match_pinned_pdftex ... ok
+test savepos_meaning_and_wrapped_y_match_pdftex ... ok
+test s5t_text_ligature_and_nested_leaders_match_pinned_pdftex ... ok
+test savepos_matches_source_shipout_positions_and_deferred_timing ... ok
+test setmatrix_expands_macro_tokens_and_accepts_c99_number_forms ... ok
+test runtime_map_lines_block_replace_delete_pin_and_warn_like_pdftex ... ok
+test seven_page_document_allocates_a_new_pages_object_at_the_source_point ... ok
+test source_epoch_controls_pdf_metadata_while_force_controls_tex_date ... ok
+test shared_font_resource_preserves_text_size_switches ... ok
+test structure_destinations_are_an_explicit_first_slice_boundary ... ok
+test special_scans_filters_and_expands_at_the_source_times ... ok
+test suppressed_duplicate_destination_warnings_are_not_printed ... ok
+test transformed_fit_destination_variants_match_pdftex ... ok
+test unmatched_pdfsave_aborts_after_traversal_without_output ... ok
+test unmatched_pdfsave_inside_a_form_is_a_fatal_form_shipout_error ... ok
+test unsupported_font_format_fails_visibly ... ok
+test unsupported_png_gamma_application_is_a_visible_boundary ... ok
+test transparent_form_image_does_not_leak_the_enclosing_page_group ... ok
+test two_leader_replicas_resolve_the_source_shared_rectangle ... ok
+test specials_keep_list_order_inside_forms_and_leader_replicas ... ok
+test untraced_huge_page_reports_the_deleted_box_diagnostic ... ok
+test unused_and_unreferenced_raw_objects_become_free_entries ... ok
+test unused_form_objects_become_free_xref_entries_without_placeholder_bodies ... ok
+test user_output_routine_ships_box255_through_the_same_hook ... ok
+test verifier_checks_media_independently_of_crop ... ok
+test vertical_glue_kerns_raise_and_lower_match_pdftex ... ok
+test thin_rule_half_sp_rounding_matches_pinned_pdftex ... ok
+test vertical_mode_links_are_fatal_at_scan_time ... ok
+test zero_page_dimensions_use_exact_source_fallback ... ok
+test void_shipout_is_a_noop_and_empty_box_is_a_page ... ok
+test wide_horizontal_moves_flush_tj_at_the_octal_threshold ... ok
+test widths_use_the_quantized_pdf_font_size ... ok
+test void_form_box_and_invalid_form_references_are_fatal_without_a_pdf ... ok
+
+test result: ok. 272 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.03s
+
+     Running tests/quoted_hyphenation.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/quoted_hyphenation-6fff82468f5e3994)
+
+running 2 tests
+test real_pdflatex_quoted_physical_paragraph_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_SHOR_QUOTED_PARAGRAPH_ORACLE
+test real_pdflatex_unquoted_control_paragraph_matches_gates ... ignored, requires LRS_REAL_FORMAT and LRS_SHOR_PLAIN_PARAGRAPH_ORACLE
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/shell_escape.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/shell_escape-c552c4bf7f22fce5)
+
+running 6 tests
+test disabled_write18_uses_tex_printing_for_control_bytes ... ok
+test unsupported_unrestricted_request_fails_explicitly ... ok
+test write18_is_disabled_silently_but_restricted_execution_is_explicit ... ok
+test minimal_hardwrap_pipe_naturally_takes_the_disabled_path ... ok
+test format_load_keeps_the_launch_policy_not_the_dump_value ... ok
+test cli_aliases_default_and_sticky_restriction_match_source ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+
+     Running tests/trace.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/trace-e2514f5f062c2c65)
+
+running 2 tests
+test trace_logs ... ok
+test format_reload_equivalence has been running for over 60 seconds
+test format_reload_equivalence ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.88s
+
+   Doc-tests lrs_kpse
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests lrs_vm
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
