@@ -132,10 +132,11 @@ validation it caches search-path expansion, recursive directory scans and
 directory listings, but there is no per-`(request, format)` result cache:
 a repeated database lookup still repeats the element loop, database search and
 candidate `access`/stat. This is visible in the event data: first-of-group
-lookups average `14.71 µs` (hyperref) / `12.59 µs` (page 25), duplicates
-`9.91 µs` / `10.67 µs`. The memo already makes duplicates roughly `25–33%`
-cheaper; a result cache would remove only the remaining `~10–11 µs` per
-duplicate, before key construction and retained checks.
+lookups average `14.71 µs` (hyperref) / `12.60 µs` (page 25), duplicates
+`9.91 µs` / `10.67 µs`. The memo already makes duplicates `32.6%` cheaper for
+hyperref and `15.3%` cheaper for page 25; a result cache would remove only the
+remaining `~10–11 µs` per duplicate, before key construction and retained
+checks.
 
 ## Ceiling versus the predeclared keep bar
 
@@ -172,7 +173,9 @@ Measured retained replay, per validation:
   `3.193–3.434 ms` and its translated-lines hash `0.839–0.945 ms` per
   validation, for about `0.91–0.97 MB` of external source across `40–62` opens.
   This is retained per-file work, not duplicate work, and it is paid at
-  admission and commit (~`8.1–8.8 ms` per edit, 26–28% of hyperref e2e). A
+  admission and commit: `8.758 ms` per hyperref edit (28.2% of its
+  `31.078 ms` e2e) and `8.064 ms` per page-25 edit (11.4% of its
+  `70.459 ms` e2e). A
   future experiment could test either a faster identical-output line
   derivation/hash implementation, or a reviewed derivability argument that
   skips re-splitting only when the actual raw SHA-256 and captured translation
@@ -224,7 +227,8 @@ absolute times are not used as production timings.
   reviewed accounting remains `699 passed / 0 failed / 66 ignored`, schema 33;
   corpus remains `106` full passes plus accepted `14505` reference bug
   (strict FAIL) and `08149` compare-budget NOVERDICT, font-six-only deferral.
-  No source GO, editor, speed, corpus, parity or final-Sol claim follows.
+  No source GO, editor, speed, corpus, parity or final-Sol claim follows; no
+  final Sol review was run for this reverted research.
 - No race-free filesystem, crash-atomic publication or whole-distribution
   fingerprint claim. No within-epoch memo was implemented, so no new
   point-in-time/race model is asserted.
