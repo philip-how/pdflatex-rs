@@ -15,7 +15,7 @@ use super::snapshot::{
 use super::snapshot_tests::*;
 use super::*;
 
-fn enabled_profile() -> SessionProfile {
+pub(crate) fn enabled_profile() -> SessionProfile {
     SessionProfile {
         clock: ClockProfile::Fixed {
             secs: 946_684_800,
@@ -26,15 +26,15 @@ fn enabled_profile() -> SessionProfile {
     }
 }
 
-fn tracked_session(format: &Path, dir: &Path) -> Session {
+pub(crate) fn tracked_session(format: &Path, dir: &Path) -> Session {
     Session::new(format, dir, enabled_profile()).expect("tracked session")
 }
 
-fn plain_session(dir: &Path) -> Session {
+pub(crate) fn plain_session(dir: &Path) -> Session {
     open_session(&format_path().expect("format"), dir)
 }
 
-fn heavy(context: &str) -> bool {
+pub(crate) fn heavy(context: &str) -> bool {
     if format_path().is_none() || lrs_kpse::default_selfdir().is_none() {
         eprintln!("skipping {context}: format or TeX installation missing");
         return false;
@@ -46,11 +46,11 @@ fn heavy(context: &str) -> bool {
     true
 }
 
-fn write_source(dir: &Path, bytes: &[u8]) {
+pub(crate) fn write_source(dir: &Path, bytes: &[u8]) {
     std::fs::write(dir.join("main.tex"), bytes).expect("write edited source");
 }
 
-fn case_b_edit(second: bool) -> Vec<u8> {
+pub(crate) fn case_b_edit(second: bool) -> Vec<u8> {
     let source = std::fs::read(fixture_b().join("main.tex")).expect("case B source");
     let marker = b"\\end{document}";
     let offset = source
@@ -67,7 +67,7 @@ fn case_b_edit(second: bool) -> Vec<u8> {
     edited
 }
 
-fn case_a_edit() -> Vec<u8> {
+pub(crate) fn case_a_edit() -> Vec<u8> {
     let source = std::fs::read(fixture_a().join("main.tex")).expect("case A source");
     let marker = b"Stable paragraph text ends the original run.";
     let offset = source
@@ -84,7 +84,7 @@ fn case_a_edit() -> Vec<u8> {
     edited
 }
 
-fn end_insert_offset(source: &[u8]) -> usize {
+pub(crate) fn end_insert_offset(source: &[u8]) -> usize {
     let marker = b"\\end{document}";
     source
         .windows(marker.len())
@@ -92,7 +92,7 @@ fn end_insert_offset(source: &[u8]) -> usize {
         .expect("end marker")
 }
 
-fn clean_map(
+pub(crate) fn clean_map(
     template: &Path,
     tag: &str,
     edited: Option<&[u8]>,
@@ -108,7 +108,7 @@ fn clean_map(
     result
 }
 
-fn continue_exact(
+pub(crate) fn continue_exact(
     mut attempt: CompileAttempt,
     expected: &[(String, Vec<u8>)],
     expected_terminal: &[u8],
@@ -129,11 +129,11 @@ fn continue_exact(
     (files, terminal_bytes)
 }
 
-fn evidence_root() -> Option<PathBuf> {
+pub(crate) fn evidence_root() -> Option<PathBuf> {
     std::env::var_os("LRS_PAGE_THRESHOLD_OUT").map(PathBuf::from)
 }
 
-fn record_evidence(
+pub(crate) fn record_evidence(
     out: Option<&Path>,
     tag: &str,
     boundary: SnapshotBoundary,
@@ -147,7 +147,7 @@ fn record_evidence(
     }
 }
 
-fn commit_exact(
+pub(crate) fn commit_exact(
     attempt: CompileAttempt,
     expected: &[(String, Vec<u8>)],
     context: &str,
@@ -178,7 +178,7 @@ fn commit_exact(
     }
 }
 
-fn expect_pause(
+pub(crate) fn expect_pause(
     attempt: &mut CompileAttempt,
     boundary: SnapshotBoundary,
 ) -> (AttemptStatus, SessionSnapshot) {
