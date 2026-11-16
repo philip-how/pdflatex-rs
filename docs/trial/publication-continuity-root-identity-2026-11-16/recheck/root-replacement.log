@@ -1,0 +1,31 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /var/tmp/lrs-continuity-root-identity-2026-11-16/helpers/lrs_vm-libtest-root-identity.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0x46336f: file crates/lrs-vm/src/session/edit.rs, line 1828.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+running 1 test
+test session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2 ... [New Thread 0x7ffff7bff6c0 (LWP 157592)]
+ROOT_REPLACED {"run": "/var/tmp/review-continuity-root-recheck-9ac3de7a/root-probe-scratch/lrs-snapshot-continuity-p2-oracle-157589-0/run", "old_root_ino": 11321781, "new_root_ino": 11452871, "children_unchanged": true, "children": {"main.side": [11321809, 33, 1794872137272813490, "cf72f5d2b5207e28e87a4b38684febc1a78212ab9578bed48962b22b8dc1b9e5"], "main.pdf": [11321810, 14878, 1794872137272813490, "dbc936d4442f177a519eb56303c1d0a78aadf2a19157166f73f3a3d3923f4b1a"], "continuity-seed.tex": [11321783, 72, 1794872135829804568, "1603dba1d24656fb6439989855636c192c5c5672f10bc8d99e6bba4dfa34d69e"], "main.tex": [11321782, 399, 1794872137277813521, "6ceae046db2f27da25590e1053f6c713677d384fa1fe3889a8eaa370b4a01846"], "main.log": [11321808, 2479, 1794872137272813490, "8877c94508a2548fa3b1249124fe2824a23cf2af562b98dd1f60037d03435127"]}}
+
+thread 'session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2' (157592) panicked at crates/lrs-vm/src/session/continuity_tests.rs:1808:10:
+E1 continuity admission: ReadsetChanged(EditMismatch { category: "LocalBaselineChanged", detail: "derived world: stale publication world: root identity changed: /var/tmp/review-continuity-root-recheck-9ac3de7a/root-probe-scratch/lrs-snapshot-continuity-p2-oracle-157589-0/run" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+[Thread 0x7ffff7bff6c0 (LWP 157592) exited]
+
+failures:
+
+failures:
+    session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 443 filtered out; finished in 2.17s
+
+[Inferior 1 (process 157589) exited with code 0145]
+FINAL_DURABLE_UNCHANGED True

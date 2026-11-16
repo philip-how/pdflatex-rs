@@ -394,6 +394,7 @@ pub(crate) struct LocalEntry {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalBaselineFingerprint {
     pub(crate) roots: Vec<PathBuf>,
+    pub(crate) root_identities: Vec<(PathBuf, (u64, u64))>,
     pub(crate) caps: LocalBaselineCaps,
     pub(crate) entries: Vec<LocalEntry>,
     pub(crate) overflow: Option<LocalBaselineOverflow>,
@@ -422,6 +423,22 @@ impl LocalBaselineFingerprint {
             .collect();
         let mut hashed_bytes = 0u64;
         let mut overflow = None;
+        let mut root_identities = Vec::with_capacity(kept.len());
+        for root in &kept {
+            use std::os::unix::fs::MetadataExt;
+            match std::fs::symlink_metadata(root) {
+                Ok(meta) if meta.is_dir() && !meta.file_type().is_symlink() => {
+                    root_identities.push((root.clone(), (meta.dev(), meta.ino())));
+                }
+                _ => {
+                    overflow = Some(LocalBaselineOverflow::Io(format!(
+                        "local root identity unavailable: {}", root.display()
+                    )));
+                    queue.clear();
+                    break;
+                }
+            }
+        }
 
         'walk: while let Some((root, dir, rel)) = queue.pop_front() {
             let read_dir = match std::fs::read_dir(&dir) {
@@ -525,6 +542,7 @@ impl LocalBaselineFingerprint {
         entries.sort_by(|a, b| a.root.cmp(&b.root).then(a.rel_path.cmp(&b.rel_path)));
         LocalBaselineFingerprint {
             roots: kept,
+            root_identities,
             caps,
             entries,
             overflow,

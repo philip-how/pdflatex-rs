@@ -1,0 +1,8 @@
+{
+  "source": "a5450f4276abb621b7fbbd1580b9aada48d1e812",
+  "path": "/var/tmp/lrs-continuity-root-identity-2026-11-16/helpers/lrs_vm-libtest-root-identity",
+  "bytes": 105300392,
+  "sha256": "d11ba13ff0bf4fa9557b427700ab5284885188ad17859e1230dcf1d266a3ca82",
+  "tests": 444,
+  "continuity": 33
+}

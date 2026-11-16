@@ -1,0 +1,45 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 17 tests
+test session::observation_tests::default_disabled_producers_record_nothing ... ok
+test session::observation_tests::fresh_memo_view_shares_immutable_baseline_and_sees_new_local_file ... ok
+test session::observation_tests::identity_line_facts_distinguish_behaviour_that_trimming_normalises ... ok
+test session::observation_tests::identity_line_facts_match_all_short_byte_combinations ... ok
+test session::observation_tests::identity_line_facts_match_deterministic_arbitrary_buffers ... ok
+test session::observation_tests::identity_line_facts_match_split_lines_and_framed_digest_edges ... ok
+test session::observation_tests::local_baseline_caps_and_symlink_policy_are_explicit ... ok
+test session::observation_tests::local_baseline_same_bytes_different_target_are_distinct ... ok
+test session::observation_tests::lookup_records_positive_absence_origin_and_casefold_identity ... ok
+test session::observation_tests::missing_raw_lookup_records_true_absence_without_read_receipt ... ok
+test session::observation_tests::open_input_records_stream_target_and_nested_source_association ... ok
+test session::observation_tests::raw_digest_and_range_reads_bind_result_and_whole_hashes ... ok
+test session::observation_tests::read_phase_distinguishes_external_input_and_owned_output_without_dedup ... ok
+test session::observation_tests::resolver_baseline_binds_actual_config_and_database_bytes ... ok
+test session::observation_tests::same_length_and_mtime_rewrite_changes_content_hash ... ok
+test session::observation_tests::snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline ... ok
+test session::observation_tests::source_receipt_uses_actual_returned_bytes_for_disk_and_overlay ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 425 filtered out; finished in 0.79s
+

@@ -1,0 +1,68 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 40 tests
+test session::tests::attempt_elapsed_time_starts_fresh_and_does_not_expose_uptime ... ok
+test session::tests::cross_attempt_state_does_not_leak_into_a_fresh_session ... ok
+test session::tests::dangling_symlink_is_written_through_and_preserved ... ok
+test session::tests::device_output_is_explicitly_refused ... ok
+test session::tests::discard_leaves_prior_artifacts_and_following_attempt_exact ... ok
+test session::tests::existing_writable_outputs_work_in_a_read_only_directory ... ok
+test session::tests::fatal_attempt_cannot_be_committed ... ok
+test session::tests::file_layer_models_two_handles_and_truncation ... ok
+test session::tests::fixed_six_case_three_attempt_campaign ... ok
+test session::tests::font_map_type1_encoding_and_vf_reads_are_journaled ... ok
+test session::tests::hardlink_targets_keep_native_content_semantics ... ok
+test session::tests::hyperref_changed_source_second_pass_matches_clean_baseline ... ok
+test session::tests::image_change_between_attempts_is_observed ... ok
+test session::tests::imported_pdf_stat_and_reread_between_attempts ... ok
+test session::tests::journal_records_local_database_and_negative_lookups ... ok
+test session::tests::late_publication_failure_is_a_typed_partial ... ok
+test session::tests::log_and_pdf_hardlink_aliases_are_refused ... ok
+test session::tests::memory_source_matches_staged_bytes_and_never_writes_disk ... ok
+test session::tests::missing_file_and_changed_memory_source_are_reobserved_next_attempt ... ok
+test session::tests::native_valid_long_output_name_is_published ... ok
+test session::tests::open_output_matches_native_bufwriter_visibility ... ok
+test session::tests::openin_before_openout_keeps_buffered_baseline ... ok
+test session::tests::openout_truncation_read_after_write_and_generated_input ... ok
+test session::tests::pdfobj_file_reads_the_current_overlay_contents ... ok
+test session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges ... ok
+test session::tests::recovered_tex_error_commits_but_cancelled_attempt_discards ... ok
+test session::tests::regular_file_parent_is_not_a_directory ... ok
+test session::tests::relative_texinputs_finds_overlay_and_keeps_relative_display ... ok
+test session::tests::review_absent_target_parent_retarget_refuses_before_publication ... ok
+test session::tests::review_explicit_casefold_finds_unpublished_overlay ... ok
+test session::tests::review_memory_pdf_alias_failure_preserves_source_and_next_compile ... ok
+test session::tests::review_non_utf8_environment_returns_typed_errors ... ok
+test session::tests::review_replaced_parent_directory_refuses_before_publication ... ok
+test session::tests::review_source_overlay_rejects_all_output_role_aliases ... ok
+test session::tests::review_utf8_byte_lookup_preserves_search_suffix_precedence ... ok
+test session::tests::symlink_commit_preserves_link_and_retarget_is_refused ... ok
+test session::tests::terminal_capture_and_zero_page_pdf_are_attempt_local ... ok
+test session::tests::two_clean_attempts_are_independent_and_exact ... ok
+test session::tests::two_interleaved_sessions_use_their_own_cwd_and_texinputs ... ok
+test session::tests::unwritable_output_parent_is_refused_at_openout ... ok
+
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 402 filtered out; finished in 43.64s
+

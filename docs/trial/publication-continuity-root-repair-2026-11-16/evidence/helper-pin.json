@@ -1,0 +1,8 @@
+{
+  "source": "2b4cfd3f9f262907c00a45f4be6627ae5a9e05c7",
+  "path": "/var/tmp/lrs-continuity-root-repair-2026-11-16/helpers/lrs_vm-libtest-continuity-final",
+  "bytes": 105132240,
+  "sha256": "cd353351ec0256bec04b0625fd2d4267cf83e0337ccae87586b87050140bf61d",
+  "test_names": 443,
+  "continuity_names": 32
+}
