@@ -1,0 +1,35 @@
+{
+  "p0": {
+    "names": [
+      "main.log",
+      "main.pdf",
+      "main.side"
+    ],
+    "exact_artifacts": true,
+    "terminal_equal": true,
+    "summary_fields_equal": true,
+    "side_inode": "11321786"
+  },
+  "e1": {
+    "names": [
+      "main.log",
+      "main.pdf",
+      "main.side"
+    ],
+    "exact_artifacts": true,
+    "terminal_equal": true,
+    "summary_fields_equal": true,
+    "side_inode": "11321786"
+  },
+  "e2": {
+    "names": [
+      "main.log",
+      "main.pdf",
+      "main.side"
+    ],
+    "exact_artifacts": true,
+    "terminal_equal": true,
+    "summary_fields_equal": true,
+    "side_inode": "11321786"
+  }
+}

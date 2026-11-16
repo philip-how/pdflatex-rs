@@ -1,0 +1,35 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /var/tmp/lrs-continuity-root-identity-2026-11-16/helpers/lrs_vm-libtest-root-identity.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0x46336f: file crates/lrs-vm/src/session/edit.rs, line 1828.
+Breakpoint 2 at 0xf22004: file library/core/src/panicking.rs, line 72.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+running 1 test
+test session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2 ... [New Thread 0x7ffff7bff6c0 (LWP 157869)]
+ROOT_REPLACED {"run": "/var/tmp/review-continuity-root-recheck-9ac3de7a/head-probe-scratch/lrs-snapshot-continuity-p2-oracle-157866-0/run", "old_root_ino": 11582190, "new_root_ino": 11713864, "children_unchanged": true, "children": {"main.side": [11582200, 33, 1794872200693205610, "cf72f5d2b5207e28e87a4b38684febc1a78212ab9578bed48962b22b8dc1b9e5"], "main.pdf": [11582201, 14878, 1794872200693205610, "dbc936d4442f177a519eb56303c1d0a78aadf2a19157166f73f3a3d3923f4b1a"], "continuity-seed.tex": [11582192, 72, 1794872199248196676, "1603dba1d24656fb6439989855636c192c5c5672f10bc8d99e6bba4dfa34d69e"], "main.tex": [11582191, 399, 1794872200698205641, "6ceae046db2f27da25590e1053f6c713677d384fa1fe3889a8eaa370b4a01846"], "main.log": [11582199, 2479, 1794872200693205610, "8877c94508a2548fa3b1249124fe2824a23cf2af562b98dd1f60037d03435127"]}}
+READ_ONLY_SESSION_AT_REFUSAL
+$1 = core::option::Option<alloc::rc::Rc<core::cell::RefCell<lrs_vm::session::continuity::PublicationOwner>, alloc::alloc::Global>>::Some(alloc::rc::Rc<core::cell::RefCell<lrs_vm::session::continuity::PublicationOwner>, alloc::alloc::Global> {ptr: core::ptr::non_null::NonNull<alloc::rc::RcInner<core::cell::RefCell<lrs_vm::session::continuity::PublicationOwner>>> {pointer: 0x7ffff02f3e50}, phantom: core::marker::PhantomData<alloc::rc::RcInner<core::cell::RefCell<lrs_vm::session::continuity::PublicationOwner>>>, alloc: alloc::alloc::Global})
+
+
+thread 'session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2' (157869) panicked at crates/lrs-vm/src/session/continuity_tests.rs:1808:10:
+E1 continuity admission: ReadsetChanged(EditMismatch { category: "LocalBaselineChanged", detail: "derived world: stale publication world: root identity changed: /var/tmp/review-continuity-root-recheck-9ac3de7a/head-probe-scratch/lrs-snapshot-continuity-p2-oracle-157866-0/run" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+[Thread 0x7ffff7bff6c0 (LWP 157869) exited]
+
+failures:
+
+failures:
+    session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 443 filtered out; finished in 2.36s
+
+[Inferior 1 (process 157866) exited with code 0145]
+FINAL_DURABLE_UNCHANGED True

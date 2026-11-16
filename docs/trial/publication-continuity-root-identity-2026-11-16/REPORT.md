@@ -59,3 +59,19 @@ helper and review recipes remain under their original /var/tmp paths.
 No independent approval yet. One focused Sol HIGH affected-lineage recheck
 will assess capture/digest/admission/rebind/commit/receipt transitions and
 rerun the held/new counterexamples before any trialmerge.
+
+## Independent R1 closure and manager acceptance
+
+Focused Sol HIGH GO exact9ac3de7a/sourcea5450f42, completed2026-11-16
+23:39:58UTC. Root read FULL report, retained report/commands/logs/assessments
+under recheck/.54 unmodified independent tests pass; held helper accepts
+both original root swaps, repaired helper refuses at admission/rebind and
+beforecommit. All child inventories, head1/request2/Current state preserved.
+Actual no-reset candidate/oracle outputs still exact. Independent full-suite
+accounting738/0/66 reconciled, not rerun. No new material findings. Prior
+wholefeatureHIGH accepted all other invariants/F1/F4; R1 now closed.
+
+Manager accepts the existing scoped PRIVATE publication-continuity profile
+only; exactsource will be verified on merge. Normalaux Stat refusal remains,
+positive nofiles/stableinput scope unchanged; no editor/speed/API/corpus claim.
+Original heldsource/helper/review, all proofs and history remain preserved.

@@ -1,0 +1,55 @@
+{
+  "root-replacement": {
+    "old_root_ino": 11321781,
+    "new_root_ino": 11452871,
+    "all_children_unchanged": true,
+    "inferior_exit": 101
+  },
+  "post-admission-root": {
+    "old_root_ino": 11452873,
+    "new_root_ino": 11582187,
+    "all_children_unchanged": true,
+    "inferior_exit": 101
+  },
+  "head-probe": {
+    "old_root_ino": 11582190,
+    "new_root_ino": 11713864,
+    "all_children_unchanged": true,
+    "inferior_exit": 101
+  },
+  "owner-probe": {
+    "old_root_ino": 11713867,
+    "new_root_ino": 11713887,
+    "all_children_unchanged": true,
+    "inferior_exit": 101,
+    "head": 1,
+    "request": 2,
+    "state": "Current"
+  },
+  "post-owner-probe": {
+    "old_root_ino": 11846063,
+    "new_root_ino": 11846081,
+    "all_children_unchanged": true,
+    "inferior_exit": 101,
+    "head": 1,
+    "request": 2,
+    "state": "Current"
+  },
+  "before-commit-root": {
+    "old_root_ino": 11846083,
+    "new_root_ino": 11967294,
+    "all_children_unchanged": true,
+    "inferior_exit": 101,
+    "head": 1,
+    "request": 2,
+    "state": "Current"
+  },
+  "held-control/root-replacement": {
+    "accepted_replacement": true,
+    "children_unchanged": true
+  },
+  "held-control/post-admission-root": {
+    "accepted_replacement": true,
+    "children_unchanged": true
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "run": "/var/tmp/review-continuity-root-recheck-9ac3de7a/head-probe-scratch/lrs-snapshot-continuity-p2-oracle-157866-0/run",
+  "old_root_ino": 11582190,
+  "new_root_ino": 11713864,
+  "children_unchanged": true,
+  "children": {
+    "main.side": [
+      11582200,
+      33,
+      1794872200693205610,
+      "cf72f5d2b5207e28e87a4b38684febc1a78212ab9578bed48962b22b8dc1b9e5"
+    ],
+    "main.pdf": [
+      11582201,
+      14878,
+      1794872200693205610,
+      "dbc936d4442f177a519eb56303c1d0a78aadf2a19157166f73f3a3d3923f4b1a"
+    ],
+    "continuity-seed.tex": [
+      11582192,
+      72,
+      1794872199248196676,
+      "1603dba1d24656fb6439989855636c192c5c5672f10bc8d99e6bba4dfa34d69e"
+    ],
+    "main.tex": [
+      11582191,
+      399,
+      1794872200698205641,
+      "6ceae046db2f27da25590e1053f6c713677d384fa1fe3889a8eaa370b4a01846"
+    ],
+    "main.log": [
+      11582199,
+      2479,
+      1794872200693205610,
+      "8877c94508a2548fa3b1249124fe2824a23cf2af562b98dd1f60037d03435127"
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "manifest": [
+    [
+      "./REPORT.md",
+      true
+    ],
+    [
+      "./evidence/focused.log",
+      true
+    ],
+    [
+      "./evidence/full-suite.log",
+      true
+    ],
+    [
+      "./evidence/helper-pin.json",
+      true
+    ],
+    [
+      "./evidence/test-list.txt",
+      true
+    ],
+    [
+      "./review/REVIEW.md",
+      true
+    ]
+  ],
+  "supplied_fullsuite": [
+    738,
+    0,
+    66
+  ],
+  "sections": 25,
+  "tests": 444,
+  "continuity_tests": 33
+}
