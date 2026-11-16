@@ -283,6 +283,155 @@ fn source_receipt_uses_actual_returned_bytes_for_disk_and_overlay() {
 }
 
 #[test]
+fn identity_line_facts_match_split_lines_and_framed_digest_edges() {
+    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
+        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let lines = crate::host::split_lines(raw, true, &identity);
+        (lines.len(), translated_lines_sha256(&lines))
+    }
+    let edges: &[&[u8]] = &[
+        b"",
+        b"\n",
+        b"\n\n",
+        b"\r\n",
+        b"\r",
+        b"a",
+        b"a\n",
+        b"a\r\n",
+        b"a\r",
+        b"a \n",
+        b"a  \n",
+        b"a \r\n",
+        b"a\r \n",
+        b" \r\n",
+        b"\r \n",
+        b"\r\r\n",
+        b"  ",
+        b"   \n",
+        b"a\tb\n",
+        b"\x00\x01\xff\n",
+        b"\xef\xbb\xbfbom\n",
+        b"line\r\nlast",
+        b"line\rlast",
+        b"last\r",
+        b"last \r",
+        b"\n\r\n \n\t\n",
+    ];
+    for raw in edges {
+        assert_eq!(
+            super::observation::identity_lines_count_and_sha256(raw),
+            oracle(raw),
+            "edge {raw:?}"
+        );
+    }
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(b""),
+        (1, crate::checkpoint::sha256(&0u64.to_le_bytes())),
+        "empty input is one blank line, never zero"
+    );
+}
+
+#[test]
+fn identity_line_facts_match_all_short_byte_combinations() {
+    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
+        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let lines = crate::host::split_lines(raw, true, &identity);
+        (lines.len(), translated_lines_sha256(&lines))
+    }
+    let alphabet = [b'\n', b'\r', b' ', b'a', b'\t', 0x00, 0xff];
+    let mut buf = Vec::new();
+    for len in 0..=3 {
+        let total = alphabet.len().pow(len as u32);
+        for mut code in 0..total {
+            buf.clear();
+            for _ in 0..len {
+                buf.push(alphabet[code % alphabet.len()]);
+                code /= alphabet.len();
+            }
+            assert_eq!(
+                super::observation::identity_lines_count_and_sha256(&buf),
+                oracle(&buf),
+                "combination {buf:?}"
+            );
+        }
+    }
+    let small = [b'\n', b'\r', b' ', b'a'];
+    for code in 0..small.len().pow(4) {
+        let mut code = code;
+        buf.clear();
+        for _ in 0..4 {
+            buf.push(small[code % small.len()]);
+            code /= small.len();
+        }
+        assert_eq!(
+            super::observation::identity_lines_count_and_sha256(&buf),
+            oracle(&buf),
+            "combination {buf:?}"
+        );
+    }
+}
+
+#[test]
+fn identity_line_facts_match_deterministic_arbitrary_buffers() {
+    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
+        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let lines = crate::host::split_lines(raw, true, &identity);
+        (lines.len(), translated_lines_sha256(&lines))
+    }
+    let mut state = 0x9e37_79b9_7f4a_7c15u64;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let alphabet = [b'\n', b'\r', b' ', b'a', b'Z', b'\t', 0x00, 0x80, 0xff];
+    for case in 0..1024 {
+        let len = (next() as usize) % 258;
+        let mut raw = Vec::with_capacity(len);
+        for _ in 0..len {
+            raw.push(alphabet[(next() as usize) % alphabet.len()]);
+        }
+        assert_eq!(
+            super::observation::identity_lines_count_and_sha256(&raw),
+            oracle(&raw),
+            "arbitrary case {case} {raw:?}"
+        );
+    }
+}
+
+#[test]
+fn identity_line_facts_distinguish_behaviour_that_trimming_normalises() {
+    let (count_a, sha_a) = super::observation::identity_lines_count_and_sha256(b"a \n");
+    let (count_b, sha_b) = super::observation::identity_lines_count_and_sha256(b"a\n");
+    assert_eq!((count_a, sha_a), (count_b, sha_b), "trailing space trims");
+    assert_ne!(
+        crate::checkpoint::sha256(b"a \n"),
+        crate::checkpoint::sha256(b"a\n"),
+        "the raw check still distinguishes normalised-equal bytes"
+    );
+    let (count_c, sha_c) = super::observation::identity_lines_count_and_sha256(b"a\t\n");
+    assert_ne!((count_a, sha_a), (count_c, sha_c), "tab is not a space");
+    let (count_d, sha_d) = super::observation::identity_lines_count_and_sha256(b"a\r\n");
+    assert_eq!(
+        (count_a, sha_a),
+        (count_d, sha_d),
+        "terminated CR is removed before trimming"
+    );
+    let (count_e, sha_e) = super::observation::identity_lines_count_and_sha256(b"a\r \n");
+    assert_ne!(
+        (count_a, sha_a),
+        (count_e, sha_e),
+        "a CR followed by a space is not removed"
+    );
+    assert_ne!(
+        super::observation::identity_lines_count_and_sha256(b"\r"),
+        super::observation::identity_lines_count_and_sha256(b"\r\n"),
+        "unterminated CR is retained"
+    );
+}
+
+#[test]
 fn same_length_and_mtime_rewrite_changes_content_hash() {
     let dir = scratch("rewrite");
     let path = dir.join("data.bin");

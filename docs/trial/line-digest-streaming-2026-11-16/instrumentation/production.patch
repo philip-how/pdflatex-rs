@@ -1,0 +1,391 @@
+diff --git a/crates/lrs-vm/src/session/edit.rs b/crates/lrs-vm/src/session/edit.rs
+index 722561f8..c7a97a9d 100644
+--- a/crates/lrs-vm/src/session/edit.rs
++++ b/crates/lrs-vm/src/session/edit.rs
+@@ -721,7 +721,6 @@ pub(crate) fn validate_readset(
+ ) -> Result<(), EditMismatch> {
+     revalidate_resolver(readset)?;
+     let view = readset.resolver.fresh_memo_view();
+-    let xord: [u8; 256] = std::array::from_fn(|i| i as u8);
+     for event in &readset.observations {
+         match event {
+             Observation::SourceOpen {
+@@ -759,8 +758,9 @@ pub(crate) fn validate_readset(
+                         target.id.display().to_string(),
+                     ));
+                 }
+-                let lines = crate::host::split_lines(&raw, true, &xord);
+-                if lines.len() != *line_count || translated_lines_sha256(&lines) != *lines_sha {
++                let (actual_count, actual_sha) =
++                    super::observation::identity_lines_count_and_sha256(&raw);
++                if actual_count != *line_count || actual_sha != *lines_sha {
+                     return Err(EditMismatch::new(
+                         "ExternalSourceLinesChanged",
+                         target.id.display().to_string(),
+diff --git a/crates/lrs-vm/src/session/edit_admission_tests.rs b/crates/lrs-vm/src/session/edit_admission_tests.rs
+index 8e21e950..b6eafb81 100644
+--- a/crates/lrs-vm/src/session/edit_admission_tests.rs
++++ b/crates/lrs-vm/src/session/edit_admission_tests.rs
+@@ -1531,3 +1531,135 @@ fn edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence()
+         cleanup(&root);
+     }
+ }
++
++#[test]
++fn edit_negative_forged_expected_line_facts_refused_with_identical_raw() {
++    if format_path().is_none() {
++        return;
++    }
++    let root = scratch("edit-line-facts");
++    let template = prepare_plain(&root);
++    let run_root = root.join("run");
++    copy_tree_preserving(&template, &run_root);
++    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
++    let edited = plain_edit();
++    std::fs::write(run_root.join("main.tex"), &edited).expect("edited source");
++    let admission = snapshot
++        .admit_main_suffix_edit(&session, EditedInput::Disk)
++        .expect("admission");
++    // The untouched readset validates against actual bytes with the new path.
++    super::edit::validate_readset(&admission.readset, &admission.source).expect("fresh readset");
++
++    let index = admission
++        .readset
++        .observations
++        .iter()
++        .position(|event| {
++            matches!(
++                event,
++                Observation::SourceOpen {
++                    file_index,
++                    origin: SourceOrigin::Disk,
++                    ..
++                } if *file_index != 0
++            )
++        })
++        .expect("external disk source open");
++
++    let mut forged = admission.readset.clone();
++    match &mut forged.observations[index] {
++        Observation::SourceOpen { line_count, .. } => *line_count += 1,
++        _ => unreachable!(),
++    }
++    let error = super::edit::validate_readset(&forged, &admission.source)
++        .expect_err("forged line count must refuse");
++    assert_eq!(error.category, "ExternalSourceLinesChanged", "{error:?}");
++
++    let mut forged = admission.readset.clone();
++    match &mut forged.observations[index] {
++        Observation::SourceOpen {
++            translated_lines_sha256,
++            ..
++        } => translated_lines_sha256[0] ^= 1,
++        _ => unreachable!(),
++    }
++    let error = super::edit::validate_readset(&forged, &admission.source)
++        .expect_err("forged line digest must refuse");
++    assert_eq!(error.category, "ExternalSourceLinesChanged", "{error:?}");
++
++    // Byte-identical raw with the original expected facts still passes.
++    super::edit::validate_readset(&admission.readset, &admission.source).expect("original readset");
++    owner.discard();
++    cleanup(&root);
++}
++
++#[test]
++fn edit_negative_raw_change_that_normalises_to_same_lines_refused() {
++    if format_path().is_none() {
++        return;
++    }
++    let root = scratch("edit-normalised-source");
++    let template = root.join("baseline");
++    std::fs::create_dir_all(&template).expect("baseline");
++    let main = b"\\documentclass{article}\n\\begin{document}\n\\input{local.tex}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
++    let local = b"First local line.\r\nSecond local line.\n";
++    std::fs::write(template.join("main.tex"), main).expect("main");
++    std::fs::write(template.join("local.tex"), local).expect("local");
++    let seed = open_session(&PathBuf::from(format_path().unwrap()), &template);
++    let mut seed_attempt = start(&seed, "main.tex", "main");
++    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
++    seed_attempt.commit().expect("seed commit");
++
++    let run_root = root.join("run");
++    copy_tree_preserving(&template, &run_root);
++    let (session, owner, snapshot) =
++        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
++    // Real post-capture main edit; the external file stays untouched here.
++    let marker = b"Second page text.";
++    let offset = main
++        .windows(marker.len())
++        .position(|window| window == marker)
++        .expect("plain marker");
++    let mut edited = main.to_vec();
++    edited.splice(
++        offset..offset + marker.len(),
++        b"Second page edited text.".iter().copied(),
++    );
++    std::fs::write(run_root.join("main.tex"), &edited).expect("main edit");
++    let admission = snapshot
++        .admit_main_suffix_edit(&session, EditedInput::Disk)
++        .expect("admission");
++
++    let path = run_root.join("local.tex");
++    let original = std::fs::read(&path).expect("local bytes");
++    let modified = b"First local line. \nSecond local line.\n".to_vec();
++    assert_eq!(original.len(), modified.len(), "same metadata length");
++    assert_ne!(
++        crate::checkpoint::sha256(&original),
++        crate::checkpoint::sha256(&modified)
++    );
++    assert_eq!(
++        super::observation::identity_lines_count_and_sha256(&original),
++        super::observation::identity_lines_count_and_sha256(&modified),
++        "the normalised line facts are equal, so only the raw check can refuse"
++    );
++    let modified_time = std::fs::metadata(&path).unwrap().modified().unwrap();
++    std::fs::write(&path, &modified).expect("normalised rewrite");
++    let file = std::fs::OpenOptions::new()
++        .write(true)
++        .open(&path)
++        .unwrap();
++    file.set_times(
++        std::fs::FileTimes::new()
++            .set_modified(modified_time)
++            .set_accessed(modified_time),
++    )
++    .unwrap();
++    drop(file);
++
++    let error = super::edit::validate_readset(&admission.readset, &admission.source)
++        .expect_err("same-normalised-bytes raw change must refuse");
++    assert_eq!(error.category, "ExternalSourceChanged", "{error:?}");
++    owner.discard();
++    cleanup(&root);
++}
+diff --git a/crates/lrs-vm/src/session/observation.rs b/crates/lrs-vm/src/session/observation.rs
+index 1ce77be6..368ea930 100644
+--- a/crates/lrs-vm/src/session/observation.rs
++++ b/crates/lrs-vm/src/session/observation.rs
+@@ -22,6 +22,7 @@ use std::collections::HashMap;
+ use std::path::{Path, PathBuf};
+ 
+ use lrs_kpse::{Format, KpseSourceProvenance};
++use sha2::{Digest, Sha256};
+ 
+ use super::io::{LookupVia, ReadMode, Target};
+ 
+@@ -774,6 +775,54 @@ pub(crate) fn translated_lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
+     crate::checkpoint::sha256(&bytes)
+ }
+ 
++/// Line count and [`translated_lines_sha256`]-compatible digest for one raw
++/// source file with the identity translate table, without materialising the
++/// per-line bank or the aggregate framing buffer.
++///
++/// This is the identity specialisation of
++/// `host::split_lines(raw, true, &identity)` followed by
++/// [`translated_lines_sha256`]: split on raw LF, drop a CR only when it is the
++/// last byte before a terminating LF (before trimming), trim trailing ASCII
++/// spaces from every finished line, keep a final partial line, treat an empty
++/// file as one blank line, and frame each line as a little-endian `u64` byte
++/// length followed by its bytes.  It is only valid for the identity table and
++/// is deliberately not a general `xord` splitter.
++pub(crate) fn identity_lines_count_and_sha256(raw: &[u8]) -> (usize, [u8; 32]) {
++    let mut hasher = Sha256::new();
++    let mut count = 0usize;
++    let mut start = 0usize;
++    let mut i = 0usize;
++    while i < raw.len() {
++        if raw[i] == b'\n' {
++            let mut end = i;
++            if end > start && raw[end - 1] == b'\r' {
++                end -= 1;
++            }
++            while end > start && raw[end - 1] == b' ' {
++                end -= 1;
++            }
++            count += 1;
++            hasher.update(((end - start) as u64).to_le_bytes());
++            hasher.update(&raw[start..end]);
++            start = i + 1;
++        }
++        i += 1;
++    }
++    if start < raw.len() {
++        let mut end = raw.len();
++        while end > start && raw[end - 1] == b' ' {
++            end -= 1;
++        }
++        count += 1;
++        hasher.update(((end - start) as u64).to_le_bytes());
++        hasher.update(&raw[start..end]);
++    } else if count == 0 {
++        count = 1;
++        hasher.update(0u64.to_le_bytes());
++    }
++    (count, hasher.finalize().into())
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/lrs-vm/src/session/observation_tests.rs b/crates/lrs-vm/src/session/observation_tests.rs
+index 6d4ea4cb..f86fac69 100644
+--- a/crates/lrs-vm/src/session/observation_tests.rs
++++ b/crates/lrs-vm/src/session/observation_tests.rs
+@@ -282,6 +282,155 @@ fn source_receipt_uses_actual_returned_bytes_for_disk_and_overlay() {
+     cleanup(&dir);
+ }
+ 
++#[test]
++fn identity_line_facts_match_split_lines_and_framed_digest_edges() {
++    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
++        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
++        let lines = crate::host::split_lines(raw, true, &identity);
++        (lines.len(), translated_lines_sha256(&lines))
++    }
++    let edges: &[&[u8]] = &[
++        b"",
++        b"\n",
++        b"\n\n",
++        b"\r\n",
++        b"\r",
++        b"a",
++        b"a\n",
++        b"a\r\n",
++        b"a\r",
++        b"a \n",
++        b"a  \n",
++        b"a \r\n",
++        b"a\r \n",
++        b" \r\n",
++        b"\r \n",
++        b"\r\r\n",
++        b"  ",
++        b"   \n",
++        b"a\tb\n",
++        b"\x00\x01\xff\n",
++        b"\xef\xbb\xbfbom\n",
++        b"line\r\nlast",
++        b"line\rlast",
++        b"last\r",
++        b"last \r",
++        b"\n\r\n \n\t\n",
++    ];
++    for raw in edges {
++        assert_eq!(
++            super::observation::identity_lines_count_and_sha256(raw),
++            oracle(raw),
++            "edge {raw:?}"
++        );
++    }
++    assert_eq!(
++        super::observation::identity_lines_count_and_sha256(b""),
++        (1, crate::checkpoint::sha256(&0u64.to_le_bytes())),
++        "empty input is one blank line, never zero"
++    );
++}
++
++#[test]
++fn identity_line_facts_match_all_short_byte_combinations() {
++    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
++        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
++        let lines = crate::host::split_lines(raw, true, &identity);
++        (lines.len(), translated_lines_sha256(&lines))
++    }
++    let alphabet = [b'\n', b'\r', b' ', b'a', b'\t', 0x00, 0xff];
++    let mut buf = Vec::new();
++    for len in 0..=3 {
++        let total = alphabet.len().pow(len as u32);
++        for mut code in 0..total {
++            buf.clear();
++            for _ in 0..len {
++                buf.push(alphabet[code % alphabet.len()]);
++                code /= alphabet.len();
++            }
++            assert_eq!(
++                super::observation::identity_lines_count_and_sha256(&buf),
++                oracle(&buf),
++                "combination {buf:?}"
++            );
++        }
++    }
++    let small = [b'\n', b'\r', b' ', b'a'];
++    for code in 0..small.len().pow(4) {
++        let mut code = code;
++        buf.clear();
++        for _ in 0..4 {
++            buf.push(small[code % small.len()]);
++            code /= small.len();
++        }
++        assert_eq!(
++            super::observation::identity_lines_count_and_sha256(&buf),
++            oracle(&buf),
++            "combination {buf:?}"
++        );
++    }
++}
++
++#[test]
++fn identity_line_facts_match_deterministic_arbitrary_buffers() {
++    fn oracle(raw: &[u8]) -> (usize, [u8; 32]) {
++        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
++        let lines = crate::host::split_lines(raw, true, &identity);
++        (lines.len(), translated_lines_sha256(&lines))
++    }
++    let mut state = 0x9e37_79b9_7f4a_7c15u64;
++    let mut next = || {
++        state ^= state << 13;
++        state ^= state >> 7;
++        state ^= state << 17;
++        state
++    };
++    let alphabet = [b'\n', b'\r', b' ', b'a', b'Z', b'\t', 0x00, 0x80, 0xff];
++    for case in 0..1024 {
++        let len = (next() as usize) % 258;
++        let mut raw = Vec::with_capacity(len);
++        for _ in 0..len {
++            raw.push(alphabet[(next() as usize) % alphabet.len()]);
++        }
++        assert_eq!(
++            super::observation::identity_lines_count_and_sha256(&raw),
++            oracle(&raw),
++            "arbitrary case {case} {raw:?}"
++        );
++    }
++}
++
++#[test]
++fn identity_line_facts_distinguish_behaviour_that_trimming_normalises() {
++    let (count_a, sha_a) = super::observation::identity_lines_count_and_sha256(b"a \n");
++    let (count_b, sha_b) = super::observation::identity_lines_count_and_sha256(b"a\n");
++    assert_eq!((count_a, sha_a), (count_b, sha_b), "trailing space trims");
++    assert_ne!(
++        crate::checkpoint::sha256(b"a \n"),
++        crate::checkpoint::sha256(b"a\n"),
++        "the raw check still distinguishes normalised-equal bytes"
++    );
++    let (count_c, sha_c) = super::observation::identity_lines_count_and_sha256(b"a\t\n");
++    assert_ne!((count_a, sha_a), (count_c, sha_c), "tab is not a space");
++    let (count_d, sha_d) = super::observation::identity_lines_count_and_sha256(b"a\r\n");
++    assert_eq!(
++        (count_a, sha_a),
++        (count_d, sha_d),
++        "terminated CR is removed before trimming"
++    );
++    let (count_e, sha_e) = super::observation::identity_lines_count_and_sha256(b"a\r \n");
++    assert_ne!(
++        (count_a, sha_a),
++        (count_e, sha_e),
++        "a CR followed by a space is not removed"
++    );
++    assert_ne!(
++        super::observation::identity_lines_count_and_sha256(b"\r"),
++        super::observation::identity_lines_count_and_sha256(b"\r\n"),
++        "unterminated CR is retained"
++    );
++}
++
+ #[test]
+ fn same_length_and_mtime_rewrite_changes_content_hash() {
+     let dir = scratch("rewrite");

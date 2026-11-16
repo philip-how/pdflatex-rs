@@ -1,0 +1,6 @@
+free_before_2026-11-16T19:39:37Z 3386609664
+free_after_final_probe 2547482624
+stop_line 1610612736
+canonical_target /var/tmp/hyperref-canonical-role-2026-11-15/target size_after 3265361257
+format_rebuilt no
+new_target no
