@@ -26,20 +26,20 @@
 //! - publication is per-attempt and not crash-atomic across files.
 
 mod continuity;
-mod edit;
-mod io;
-mod observation;
-mod snapshot;
 #[cfg(test)]
 mod continuity_tests;
+mod edit;
 #[cfg(test)]
 mod edit_admission_tests;
+mod io;
+mod observation;
 #[cfg(test)]
 mod observation_tests;
 #[cfg(test)]
 mod page_threshold_tests;
 #[cfg(test)]
 mod progressive_pause_tests;
+mod snapshot;
 #[cfg(test)]
 pub(crate) mod snapshot_tests;
 #[cfg(test)]
@@ -47,21 +47,22 @@ mod tests;
 
 #[allow(unused_imports)]
 pub(crate) use continuity::{
-    ContinuityError, ContinuityHandle, ContinuityPolicy, DeferredPublicationTicket,
-    DocumentJobKey, ExpectedLocalWorld, KnownFileState, OwnWriteDelta, PublicationOwner,
-    PublicationOwnerState, PublicationReceipt, PublishedFileReceipt, RequestedSource,
-    SourceRequestToken, WriteStrategy,
-};
-#[allow(unused_imports)]
-pub(crate) use io::{
-    CommitError, Committed, FileLayer, Journal, JournalEvent, LookupOutcome, LookupVia,
-    PublishRole, PublishedFile, ReadMode,
+    ContinuityAdmission, ContinuityCommitGuard, ContinuityError, ContinuityHandle,
+    ContinuityPolicy, ContinuitySnapshot, ContinuityTicket, DeferredPublicationTicket,
+    DocumentJobKey, ExpectedLocalWorld, KnownFileState, MainSourceIdentity, OwnWriteDelta,
+    PublicationOwner, PublicationOwnerState, PublicationReceipt, PublishedFileReceipt,
+    RequestedSource, SourceRequestToken, WriteStrategy,
 };
 #[allow(unused_imports)]
 pub(crate) use edit::{
     EditAdmissionError, EditGuard, EditMismatch, EditSnapshotBaseline, EditUnavailableReason,
     EditedInput, MainPrefixIdentity, MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
     capture_edit_baseline, main_prefix_matches,
+};
+#[allow(unused_imports)]
+pub(crate) use io::{
+    CommitError, Committed, FileLayer, Journal, JournalEvent, LookupOutcome, LookupVia,
+    PublishRole, PublishedFile, ReadMode,
 };
 #[allow(unused_imports)]
 pub(crate) use observation::{
@@ -77,10 +78,10 @@ use std::time::{Duration, Instant};
 
 use lrs_kpse::Kpse;
 
+use crate::Vm;
 use crate::cmd::BATCH_MODE;
 use crate::host::{Host, StartupError};
 use crate::shellescape::ShellEscapePolicy;
-use crate::Vm;
 
 /// Terminal bytes are not transactionally rollbackable.  Exact tests use
 /// `Capture`; an interactive caller may forward them live.
@@ -286,6 +287,8 @@ pub(crate) struct CommittedAttempt {
     pub(crate) status: AttemptStatus,
     pub(crate) files: Committed,
     pub(crate) timings: AttemptTimings,
+    /// Verified publication head reached by an opt-in continuity commit.
+    pub(crate) continuity_head: Option<u64>,
 }
 
 /// One process-local session identity and reusable baseline.
@@ -443,9 +446,10 @@ impl Session {
         let log_openout = SessionEnv::log_openout_from_env(&vars);
         let tz = vars.get("TZ").cloned();
         let format = FormatBaseline::load(format_path)?;
-        let continuity = profile.continuity.is_enabled().then(|| {
-            std::rc::Rc::new(std::cell::RefCell::new(PublicationOwner::new()))
-        });
+        let continuity = profile
+            .continuity
+            .is_enabled()
+            .then(|| std::rc::Rc::new(std::cell::RefCell::new(PublicationOwner::new())));
         Ok(Session {
             identity: Arc::new(()),
             env: SessionEnv {
@@ -509,15 +513,12 @@ impl Session {
         &self,
         request: &CompileRequest,
     ) -> Result<SourceRequestToken, ContinuityError> {
-        let handle = self
-            .continuity
-            .as_ref()
-            .ok_or(ContinuityError::Disabled)?;
+        let handle = self.continuity.as_ref().ok_or(ContinuityError::Disabled)?;
         let key = self.request_source_key(request)?;
         let source = match &request.source {
-            SourceInput::Disk { .. } => RequestedSource::disk(key.canonical_source.clone()),
+            SourceInput::Disk { .. } => RequestedSource::disk(key.source_path.clone()),
             SourceInput::Memory { bytes, .. } => {
-                RequestedSource::memory(key.canonical_source.clone(), bytes)
+                RequestedSource::memory(key.source_path.clone(), bytes)
             }
         };
         handle.borrow_mut().register_request(key, source)
@@ -539,7 +540,16 @@ impl Session {
                 "a session source cannot select a second format with '&'".into(),
             ));
         }
-        let canonical_source = request_source_path(&self.env.cwd, arg);
+        // Keep the caller's exact byte spelling absolute under cwd.  Do not
+        // canonicalize or guess a default extension here; admission binds it
+        // to the actual main SourceOpen receipt.
+        let declared = Path::new(arg);
+        let declared = if declared.is_absolute() {
+            declared.to_path_buf()
+        } else {
+            self.env.cwd.join(declared)
+        };
+        let memory = matches!(request.source, SourceInput::Memory { .. });
         let job = request
             .job_name
             .clone()
@@ -554,7 +564,8 @@ impl Session {
         Ok(DocumentJobKey::new(
             self.env.cwd.clone(),
             self.env.output_root.clone(),
-            canonical_source,
+            declared,
+            memory,
             job,
         ))
     }
@@ -570,9 +581,7 @@ impl Session {
     }
 
     pub(crate) fn continuity_head(&self) -> Option<u64> {
-        self.continuity
-            .as_ref()
-            .map(|owner| owner.borrow().head())
+        self.continuity.as_ref().map(|owner| owner.borrow().head())
     }
 
     pub(crate) fn start(&self, request: CompileRequest) -> Result<CompileAttempt, SessionError> {
@@ -613,6 +622,27 @@ impl Session {
         );
         if let Some(baseline) = &self.resolver_baseline {
             layer.bind_resolver_baseline(baseline.clone());
+        }
+        if let Some(handle) = &self.continuity {
+            // The initial derived world comes exactly once from pre-run
+            // captured facts.  Later starts compare (same digest) or refuse;
+            // they never reseed from arbitrary disk state.
+            layer.capture_local_baseline_if_enabled();
+            let baseline = layer
+                .ledger()
+                .local_baseline()
+                .ok_or_else(|| {
+                    SessionError::Continuity(ContinuityError::WorldUnavailable(
+                        "continuity session could not capture its initial local baseline",
+                    ))
+                })?
+                .clone();
+            let world =
+                ExpectedLocalWorld::from_captured(&baseline).map_err(SessionError::Continuity)?;
+            handle
+                .borrow_mut()
+                .initialize_world(world)
+                .map_err(SessionError::Continuity)?;
         }
         let mut host = Host::new_session(
             &self.env,
@@ -688,39 +718,6 @@ impl Session {
             session_format_sha256: self.format.sha256,
             continuity,
         })
-    }
-}
-
-/// Resolve the main source spelling used by a request.  TeX appends the
-/// default `.tex` extension when the request omits one; an existing final
-/// path is canonicalized, otherwise the canonical parent plus final name is
-/// used so a not-yet-created memory source still has a stable identity.
-fn request_source_path(cwd: &Path, arg: &str) -> PathBuf {
-    let raw = Path::new(arg);
-    let raw = if raw.is_absolute() {
-        raw.to_path_buf()
-    } else {
-        cwd.join(raw)
-    };
-    let raw = if raw.extension().is_none() {
-        raw.with_extension("tex")
-    } else {
-        raw
-    };
-    if let Ok(canonical) = std::fs::canonicalize(&raw) {
-        return canonical;
-    }
-    let parent = raw
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let name = raw
-        .file_name()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("texput.tex"));
-    match std::fs::canonicalize(parent) {
-        Ok(parent) => parent.join(name),
-        Err(_) => raw,
     }
 }
 
@@ -854,13 +851,11 @@ impl CompileAttempt {
         if self.vm.fatal || self.vm.pdf_aborted {
             return Err(CommitError::FatalAttempt);
         }
-        if let Some(ticket) = &self.continuity {
-            // P0 has no verified world/admission path.  Refuse before taking
-            // the layer or flushing any durable state.
-            return Err(CommitError::ContinuityNotReady {
-                reason: ticket.not_ready_reason(),
-            });
-        }
+        let continuity_ticket = self.continuity.clone();
+        let continuity_guard = match &continuity_ticket {
+            Some(ticket) => Some(self.continuity_guard_for_commit(ticket)?),
+            None => None,
+        };
         let CompileAttempt {
             mut vm,
             setup,
@@ -873,7 +868,26 @@ impl CompileAttempt {
             .take_attempt_layer()
             .expect("session attempt host layer");
         let start = Instant::now();
-        let files = layer.commit()?;
+        let mut layer = layer;
+        if let Some(guard) = continuity_guard {
+            layer.bind_continuity_guard(guard);
+        }
+        let result = layer.commit();
+        if let Err(error) = &result {
+            if matches!(
+                error,
+                CommitError::Partial { .. } | CommitError::ContinuityUnknown { .. }
+            ) {
+                if let Some(ticket) = &continuity_ticket {
+                    ticket
+                        .handle()
+                        .borrow_mut()
+                        .mark_unknown(format!("{error:?}"));
+                }
+            }
+        }
+        let files = result?;
+        let continuity_head = files.continuity_head;
         let publication = start.elapsed();
         Ok(CommittedAttempt {
             status,
@@ -883,6 +897,75 @@ impl CompileAttempt {
                 compile: run_time.unwrap_or_default(),
                 publication,
             },
+            continuity_head,
+        })
+    }
+
+    /// Build a complete commit guard.  Missing world/source/main binding is
+    /// still `ContinuityNotReady`; no durable write occurs.
+    fn continuity_guard_for_commit(
+        &self,
+        ticket: &ContinuityTicket,
+    ) -> Result<ContinuityCommitGuard, CommitError> {
+        let not_ready = |reason: String| CommitError::ContinuityNotReady { reason };
+        let (world, request_epoch, expected_head) = {
+            let owner = ticket.handle().borrow();
+            owner
+                .check_publication(ticket)
+                .map_err(|error| not_ready(error.to_string()))?;
+            let world = owner.current_world().cloned().ok_or_else(|| {
+                not_ready("continuity owner has no verified current world".into())
+            })?;
+            (world, owner.request_epoch(), owner.head())
+        };
+        let (main, actual_source_sha256) = if let Some(main) = ticket.bound_main() {
+            (main.clone(), main.raw_sha256)
+        } else {
+            let baseline = edit::capture_main_source_baseline(&self.vm).map_err(|reason| {
+                not_ready(format!(
+                    "continuity commit needs a main source baseline: {reason:?}"
+                ))
+            })?;
+            continuity::verify_source_request(
+                ticket.key(),
+                ticket.requested_source(),
+                &baseline,
+                &self.vm.job_name,
+                baseline.raw_sha256,
+            )
+            .map_err(|error| not_ready(error.to_string()))?;
+            let current_inode = if baseline.origin == MainSourceOrigin::Disk {
+                use std::os::unix::fs::MetadataExt;
+                std::fs::metadata(&baseline.canonical)
+                    .ok()
+                    .filter(|meta| meta.is_file())
+                    .map(|meta| (meta.dev(), meta.ino()))
+            } else {
+                None
+            };
+            let main =
+                MainSourceIdentity::from_baseline(&baseline, current_inode, &self.vm.job_name);
+            let digest = main.raw_sha256;
+            (main, digest)
+        };
+        if let Some(declared) = ticket.source_sha256() {
+            if declared != actual_source_sha256 {
+                return Err(not_ready(
+                    "ticket source digest does not match the actual source revision".into(),
+                ));
+            }
+        }
+        let bound =
+            ticket.bind_for_commit(actual_source_sha256, main.clone(), world.world_digest());
+        if bound.request_epoch() != request_epoch || bound.expected_head() != expected_head {
+            return Err(not_ready(
+                "continuity ticket counters changed while preparing commit".into(),
+            ));
+        }
+        Ok(ContinuityCommitGuard {
+            ticket: bound,
+            world,
+            main,
         })
     }
 
@@ -895,10 +978,8 @@ impl CompileAttempt {
     /// write order with the opt-in capture armed, without exposing a
     /// production positive-continuity publication API in P0.
     #[cfg(test)]
-    pub(crate) fn commit_capturing_own_writes(
-        self,
-    ) -> Result<CommittedAttempt, CommitError> {
-        self.commit_capturing_own_writes_with(None)
+    pub(crate) fn commit_capturing_own_writes(self) -> Result<CommittedAttempt, CommitError> {
+        self.commit_capturing_own_writes_with(None, None)
     }
 
     #[cfg(test)]
@@ -906,13 +987,22 @@ impl CompileAttempt {
         self,
         after: usize,
     ) -> Result<CommittedAttempt, CommitError> {
-        self.commit_capturing_own_writes_with(Some(after))
+        self.commit_capturing_own_writes_with(Some(after), None)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn commit_capturing_own_writes_with_unexpected_entry(
+        self,
+        path: PathBuf,
+    ) -> Result<CommittedAttempt, CommitError> {
+        self.commit_capturing_own_writes_with(None, Some(path))
     }
 
     #[cfg(test)]
     fn commit_capturing_own_writes_with(
         self,
         fail_after: Option<usize>,
+        inject_entry: Option<PathBuf>,
     ) -> Result<CommittedAttempt, CommitError> {
         match self.phase {
             AttemptPhase::Finished => {}
@@ -938,6 +1028,9 @@ impl CompileAttempt {
         if let Some(after) = fail_after {
             layer.fail_own_write_verification_after(after);
         }
+        if let Some(path) = inject_entry {
+            layer.inject_directory_entry_after_publish(path);
+        }
         layer.arm_own_write_capture();
         let files = layer.commit()?;
         let publication = start.elapsed();
@@ -949,6 +1042,7 @@ impl CompileAttempt {
                 compile: run_time.unwrap_or_default(),
                 publication,
             },
+            continuity_head: None,
         })
     }
 

@@ -18,13 +18,17 @@ use std::sync::Arc;
 
 use lrs_kpse::{Format, Kpse};
 
+use super::Session;
+use super::continuity::{
+    ContinuityAdmission, ContinuityTicket, ExpectedLocalWorld, MainSourceIdentity,
+    verify_source_request,
+};
 use super::io::{FileLayer, LookupVia, ReadMode, Target};
 use super::observation::{
-    env_sha256, translated_lines_sha256, LocalBaselineFingerprint, Observation,
-    ResolverBaselineIdentity, SourceOrigin,
+    LocalBaselineFingerprint, Observation, ResolverBaselineIdentity, SourceOrigin, env_sha256,
+    translated_lines_sha256,
 };
 use super::observation::{ReadPhase, TargetIdentity};
-use super::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EditUnavailableReason {
@@ -41,6 +45,7 @@ pub(crate) enum EditUnavailableReason {
     LocalBaselineUnavailable,
     ResolverBaselineUnavailable,
     ObservationLedgerUnavailable,
+    ContinuityUnavailable,
     Unsupported(String),
 }
 
@@ -61,6 +66,7 @@ pub(crate) enum EditAdmissionError {
     ReadsetChanged(EditMismatch),
     ResolverChanged(String),
     LocalBaselineChanged(String),
+    Continuity(super::continuity::ContinuityError),
     Unsupported(String),
 }
 
@@ -100,6 +106,7 @@ impl std::fmt::Display for EditAdmissionError {
             EditAdmissionError::LocalBaselineChanged(reason) => {
                 write!(f, "local baseline changed: {reason}")
             }
+            EditAdmissionError::Continuity(error) => write!(f, "continuity admission: {error}"),
             EditAdmissionError::Unsupported(reason) => {
                 write!(f, "unsupported edit profile: {reason}")
             }
@@ -190,6 +197,9 @@ pub(crate) enum EditSnapshotBaseline {
 pub(crate) struct EditReadset {
     pub(crate) observations: Vec<Observation>,
     pub(crate) local_baseline: LocalBaselineFingerprint,
+    /// Derived verified current world when continuity is enabled.  Captured
+    /// observations/local baseline remain immutable history.
+    pub(crate) expected_world: Option<ExpectedLocalWorld>,
     pub(crate) resolver_baseline: ResolverBaselineIdentity,
     pub(crate) env_sha256: [u8; 32],
     pub(crate) cwd: PathBuf,
@@ -205,6 +215,9 @@ pub(crate) struct SessionEditAdmission {
     pub(crate) edited_raw: Vec<u8>,
     pub(crate) edited_raw_sha256: [u8; 32],
     pub(crate) readset: EditReadset,
+    /// Present only for an opt-in continuity admission; carries the Bound
+    /// ticket and exact expected world used by runtime/rebind/commit guards.
+    pub(crate) continuity: Option<ContinuityAdmission>,
 }
 
 const MAX_LATE_RESOURCES: usize = 4096;
@@ -368,11 +381,7 @@ impl EditGuard {
             if self.readset.knows_target(&target.id) {
                 return;
             }
-            if self
-                .readset
-                .local_baseline
-                .entry_matches(&target.entry_path)
-            {
+            if self.readset.local_entry_matches_current(&target.entry_path) {
                 return;
             }
             if resource_lookup(format, request) {
@@ -402,7 +411,7 @@ impl EditGuard {
             }
             // This provisional miss may search outside cwd. Its receipt must
             // be re-resolved over the full search policy before publication.
-            if self.readset.local_baseline.covers_path(
+            if self.readset.local_covers_path(
                 &self
                     .readset
                     .cwd
@@ -449,11 +458,7 @@ impl EditGuard {
             ));
             return;
         }
-        if let Some(entry) = self
-            .readset
-            .local_baseline
-            .entry_for_path(&target.entry_path)
-        {
+        if let Some(entry) = self.readset.local_entry(&target.entry_path) {
             if entry.kind == super::observation::LocalKind::Regular
                 && entry.len == data.len() as u64
                 && entry.sha256 == Some(crate::checkpoint::sha256(data))
@@ -520,11 +525,7 @@ impl EditGuard {
             ));
             return;
         }
-        if let Some(entry) = self
-            .readset
-            .local_baseline
-            .entry_for_path(&target.entry_path)
-        {
+        if let Some(entry) = self.readset.local_entry(&target.entry_path) {
             if matches!(
                 entry.kind,
                 super::observation::LocalKind::Regular | super::observation::LocalKind::Directory
@@ -628,6 +629,27 @@ impl EditGuard {
 }
 
 impl EditReadset {
+    fn local_entry(&self, path: &Path) -> Option<&super::observation::LocalEntry> {
+        match &self.expected_world {
+            Some(world) => world.entry_for_path(path),
+            None => self.local_baseline.entry_for_path(path),
+        }
+    }
+
+    fn local_covers_path(&self, path: &Path) -> bool {
+        match &self.expected_world {
+            Some(world) => world.covers_path(path),
+            None => self.local_baseline.covers_path(path),
+        }
+    }
+
+    fn local_entry_matches_current(&self, path: &Path) -> bool {
+        match &self.expected_world {
+            Some(world) => world.entry_matches_current(path),
+            None => self.local_baseline.entry_matches(path),
+        }
+    }
+
     pub(crate) fn knows_target(&self, id: &Path) -> bool {
         self.observations.iter().any(|event| match event {
             Observation::SourceOpen { target, .. } => target.id == id,
@@ -741,7 +763,7 @@ pub(crate) fn validate_readset(
                         return Err(EditMismatch::new(
                             "UnsupportedSourceOverlay",
                             target.entry_path.display().to_string(),
-                        ))
+                        ));
                     }
                     SourceOrigin::OutputOverlay => continue,
                 }
@@ -1050,6 +1072,12 @@ fn validate_late_lookup(
 }
 
 fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<(), EditMismatch> {
+    if let Some(world) = &readset.expected_world {
+        world.validate_current(&main.canonical).map_err(|error| {
+            EditMismatch::new("LocalBaselineChanged", format!("derived world: {error}"))
+        })?;
+        return Ok(());
+    }
     let expected = &readset.local_baseline;
     if !expected.edit_available() {
         return Err(EditMismatch::new(
@@ -1247,6 +1275,98 @@ pub(crate) fn main_prefix_matches(
     Ok(())
 }
 
+/// Capture only the actual main-source identity from the live observation
+/// ledger.  Unlike [`capture_edit_baseline`] this does not require a paused
+/// cursor or unread suffix, so commit-time source binding works after the
+/// attempt has finished.
+pub(crate) fn capture_main_source_baseline(
+    vm: &crate::Vm,
+) -> Result<MainSourceBaseline, EditUnavailableReason> {
+    let ledger = vm
+        .host
+        .observation_ledger()
+        .ok_or(EditUnavailableReason::ObservationDisabled)?;
+    if !ledger.enabled() {
+        return Err(EditUnavailableReason::ObservationDisabled);
+    }
+    let mut receipts = ledger.entries().iter().filter_map(|event| match event {
+        Observation::SourceOpen {
+            file_index,
+            target,
+            origin,
+            raw_len,
+            raw_sha256,
+            xord_sha256,
+            translated_lines_sha256,
+            line_count,
+            seq,
+        } if *file_index == 0 => Some((
+            *seq,
+            target.clone(),
+            *origin,
+            *raw_len,
+            *raw_sha256,
+            *xord_sha256,
+            *translated_lines_sha256,
+            *line_count,
+        )),
+        _ => None,
+    });
+    let Some((
+        open_seq,
+        target,
+        origin,
+        raw_len,
+        raw_sha256,
+        xord_sha256,
+        translated_lines_sha256,
+        line_count,
+    )) = receipts.next()
+    else {
+        return Err(EditUnavailableReason::NoSourceReceipt);
+    };
+    if receipts.next().is_some() {
+        return Err(EditUnavailableReason::MultipleSourceReceipts);
+    }
+    let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+    if vm.host.xord != identity || crate::checkpoint::sha256(&identity) != xord_sha256 {
+        return Err(EditUnavailableReason::NonIdentityXord);
+    }
+    let origin = match origin {
+        SourceOrigin::Disk => MainSourceOrigin::Disk,
+        SourceOrigin::SourceOverlay => MainSourceOrigin::SourceOverlay,
+        SourceOrigin::OutputOverlay => return Err(EditUnavailableReason::MainSourceAliased),
+    };
+    let actual_bytes = match origin {
+        MainSourceOrigin::Disk => std::fs::read(&target.id)
+            .map_err(|_| EditUnavailableReason::SourceChangedBeforeCapture)?,
+        MainSourceOrigin::SourceOverlay => vm
+            .host
+            .source_overlay_bytes(&target.id)
+            .ok_or(EditUnavailableReason::SourceChangedBeforeCapture)?,
+    };
+    if actual_bytes.len() as u64 != raw_len
+        || crate::checkpoint::sha256(&actual_bytes) != raw_sha256
+    {
+        return Err(EditUnavailableReason::SourceChangedBeforeCapture);
+    }
+    Ok(MainSourceBaseline {
+        file_index: 0,
+        canonical: target.id,
+        entry_path: target.entry_path,
+        symlink: target.symlink,
+        inode_at_open: target.inode,
+        nlink_at_open: target.nlink,
+        open_seq,
+        origin,
+        raw_len,
+        raw_sha256,
+        translated_lines_sha256,
+        line_count,
+        xord_sha256,
+    })
+}
+
 /// Capture the immutable main-source edit baseline from the snapshot clone.
 /// Any unsupported/ambiguous state is recorded as `Unavailable`; capture never
 /// blocks ordinary snapshot continuation.
@@ -1338,7 +1458,7 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
         SourceOrigin::Disk => MainSourceOrigin::Disk,
         SourceOrigin::SourceOverlay => MainSourceOrigin::SourceOverlay,
         SourceOrigin::OutputOverlay => {
-            return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased)
+            return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
         }
     };
     let actual_bytes = match origin {
@@ -1347,7 +1467,7 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
             Err(_) => {
                 return EditSnapshotBaseline::Unavailable(
                     EditUnavailableReason::SourceChangedBeforeCapture,
-                )
+                );
             }
         },
         MainSourceOrigin::SourceOverlay => match vm.host.source_overlay_bytes(&target.id) {
@@ -1355,7 +1475,7 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
             None => {
                 return EditSnapshotBaseline::Unavailable(
                     EditUnavailableReason::SourceChangedBeforeCapture,
-                )
+                );
             }
         },
     };
@@ -1638,7 +1758,7 @@ pub(crate) fn admit(
     let (source, prefix) = match &snapshot.edit_baseline {
         EditSnapshotBaseline::Available { source, prefix } => (source.clone(), prefix.clone()),
         EditSnapshotBaseline::Unavailable(reason) => {
-            return Err(EditAdmissionError::Unavailable(reason.clone()))
+            return Err(EditAdmissionError::Unavailable(reason.clone()));
         }
     };
     if !snapshot.same_session(session) {
@@ -1649,10 +1769,10 @@ pub(crate) fn admit(
         (MainSourceOrigin::Disk, EditedInput::Disk) => read_disk_edited(&source)?,
         (MainSourceOrigin::SourceOverlay, EditedInput::Memory(bytes)) => bytes.to_vec(),
         (MainSourceOrigin::SourceOverlay, EditedInput::Disk) => {
-            return Err(EditAdmissionError::MemorySourceRequired)
+            return Err(EditAdmissionError::MemorySourceRequired);
         }
         (MainSourceOrigin::Disk, EditedInput::Memory(_)) => {
-            return Err(EditAdmissionError::DiskSourceRequired)
+            return Err(EditAdmissionError::DiskSourceRequired);
         }
     };
     if edited_raw.len() < prefix.raw_prefix_len as usize {
@@ -1675,7 +1795,11 @@ pub(crate) fn admit(
     {
         return Err(EditAdmissionError::NoUnreadSuffix);
     }
-    let readset = build_readset(snapshot, session)?;
+    let mut readset = build_readset(snapshot, session)?;
+    let continuity = build_continuity_admission(snapshot, session, &source, &edited_raw)?;
+    if let Some(admission) = &continuity {
+        readset.expected_world = Some(admission.expected_world.clone());
+    }
     validate_readset(&readset, &source).map_err(EditAdmissionError::ReadsetChanged)?;
     if !env_matches(session, &readset.resolver_baseline) {
         return Err(EditAdmissionError::ResolverChanged(
@@ -1691,7 +1815,91 @@ pub(crate) fn admit(
         edited_raw_sha256: crate::checkpoint::sha256(&edited_raw),
         edited_raw,
         readset,
+        continuity,
     })
+}
+
+fn build_continuity_admission(
+    snapshot: &super::snapshot::SessionSnapshot,
+    session: &Session,
+    source: &MainSourceBaseline,
+    edited_raw: &[u8],
+) -> Result<Option<ContinuityAdmission>, EditAdmissionError> {
+    let Some(handle) = session.continuity_owner() else {
+        return Ok(None);
+    };
+    let snapshot_continuity =
+        snapshot
+            .continuity
+            .as_ref()
+            .ok_or(EditAdmissionError::Unavailable(
+                EditUnavailableReason::ContinuityUnavailable,
+            ))?;
+    let edited_sha = crate::checkpoint::sha256(edited_raw);
+    let (key, latest_source, world) = {
+        let owner = handle.borrow();
+        let key = owner.key().cloned().ok_or_else(|| {
+            EditAdmissionError::Continuity(super::continuity::ContinuityError::WorldUnavailable(
+                "no document/job key has been requested",
+            ))
+        })?;
+        if !key.same_document(&snapshot_continuity.key) {
+            return Err(EditAdmissionError::Continuity(
+                super::continuity::ContinuityError::SourceRequestMismatch(
+                    "request does not belong to the snapshot document/job".into(),
+                ),
+            ));
+        }
+        if owner.request_epoch() <= snapshot_continuity.capture_request_epoch {
+            return Err(EditAdmissionError::Continuity(
+                super::continuity::ContinuityError::SourceRequestMismatch(
+                    "no explicit source request has been registered for this edited revision"
+                        .into(),
+                ),
+            ));
+        }
+        let latest = owner.latest_source().cloned().ok_or_else(|| {
+            EditAdmissionError::Continuity(super::continuity::ContinuityError::WorldUnavailable(
+                "no explicit source request has been registered",
+            ))
+        })?;
+        let world = owner.current_world().cloned().ok_or_else(|| {
+            EditAdmissionError::Continuity(super::continuity::ContinuityError::WorldUnavailable(
+                "continuity owner has no verified current world",
+            ))
+        })?;
+        (key, latest, world)
+    };
+    verify_source_request(&key, &latest_source, source, &key.job, edited_sha)
+        .map_err(EditAdmissionError::Continuity)?;
+    let current_inode = if source.origin == MainSourceOrigin::Disk {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata(&source.canonical)
+            .ok()
+            .filter(|meta| meta.is_file())
+            .map(|meta| (meta.dev(), meta.ino()))
+    } else {
+        None
+    };
+    let main = MainSourceIdentity::from_admitted(
+        source,
+        edited_raw.len() as u64,
+        edited_sha,
+        current_inode,
+        &key.job,
+    );
+    let ticket = ContinuityTicket::mint_admission(
+        handle.clone(),
+        edited_sha,
+        main.clone(),
+        world.world_digest(),
+    )
+    .map_err(EditAdmissionError::Continuity)?;
+    Ok(Some(ContinuityAdmission {
+        ticket,
+        expected_world: world,
+        main,
+    }))
 }
 
 fn read_disk_edited(source: &MainSourceBaseline) -> Result<Vec<u8>, EditAdmissionError> {
@@ -1764,6 +1972,7 @@ fn build_readset(
     Ok(EditReadset {
         observations: ledger.entries().to_vec(),
         local_baseline: local,
+        expected_world: None,
         resolver_baseline,
         env_sha256: env_sha256(&session.env.vars),
         cwd: session.env.cwd.clone(),

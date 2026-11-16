@@ -21,6 +21,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::edit::{MainSourceBaseline, MainSourceOrigin};
 use super::io::PublishRole;
 use super::observation::{LocalBaselineCaps, LocalBaselineFingerprint, LocalEntry, LocalKind};
 
@@ -39,13 +40,16 @@ impl ContinuityPolicy {
     }
 }
 
-/// The one active document/job namespace.  A second key is refused rather
-/// than silently rebinding continuity to another document.
+/// The one active document/job namespace.  `source_path` is the caller's
+/// declared spelling made absolute under the session cwd; it is not
+/// canonicalized or extension-guessed here.  Admission binds it to the actual
+/// main `SourceOpen` receipt before publication.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DocumentJobKey {
     pub(crate) cwd: PathBuf,
     pub(crate) output_root: PathBuf,
-    pub(crate) canonical_source: PathBuf,
+    pub(crate) source_path: PathBuf,
+    pub(crate) memory: bool,
     pub(crate) job: String,
 }
 
@@ -53,15 +57,25 @@ impl DocumentJobKey {
     pub(crate) fn new(
         cwd: PathBuf,
         output_root: PathBuf,
-        canonical_source: PathBuf,
+        source_path: PathBuf,
+        memory: bool,
         job: String,
     ) -> DocumentJobKey {
         DocumentJobKey {
             cwd,
             output_root,
-            canonical_source,
+            source_path,
+            memory,
             job,
         }
+    }
+
+    pub(crate) fn same_document(&self, other: &DocumentJobKey) -> bool {
+        self.cwd == other.cwd
+            && self.output_root == other.output_root
+            && self.source_path == other.source_path
+            && self.memory == other.memory
+            && self.job == other.job
     }
 }
 
@@ -108,6 +122,14 @@ impl RequestedSource {
             RequestedSource::Memory { logical_path, .. } => logical_path,
         }
     }
+
+    pub(crate) fn declared_path(&self) -> &Path {
+        self.identity_path()
+    }
+
+    pub(crate) fn is_memory(&self) -> bool {
+        matches!(self, RequestedSource::Memory { .. })
+    }
 }
 
 /// Token minted by one explicit source-request event.  It is immutable; a
@@ -141,23 +163,36 @@ impl SourceRequestToken {
 /// P0 ticket state: a request-bound deferred ticket.  It carries the expected
 /// head captured when it was minted; it does not carry or authorize a
 /// verified world, so comparison alone never permits a durable write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TicketBinding {
+    /// Request-bound but no verified world/main-source binding yet.
+    Deferred,
+    /// Bound to a verified world digest and the actual main-source identity.
+    Bound {
+        world_digest: [u8; 32],
+        main: MainSourceIdentity,
+    },
+}
+
 #[derive(Clone)]
-pub(crate) struct DeferredPublicationTicket {
+pub(crate) struct ContinuityTicket {
     handle: ContinuityHandle,
     owner_id: Arc<()>,
     key: DocumentJobKey,
+    requested_source: RequestedSource,
     request_epoch: u64,
     expected_head: u64,
     source_sha256: Option<[u8; 32]>,
+    binding: TicketBinding,
 }
 
-impl DeferredPublicationTicket {
+impl ContinuityTicket {
     /// Mint a deferred ticket for the latest accepted request.  Minting does
     /// not advance the request epoch or publication head.
     pub(crate) fn mint(
         handle: ContinuityHandle,
         token: SourceRequestToken,
-    ) -> Result<DeferredPublicationTicket, ContinuityError> {
+    ) -> Result<ContinuityTicket, ContinuityError> {
         let owner = handle.borrow();
         if !token.belongs_to(&owner.owner_id) {
             return Err(ContinuityError::Unknown(
@@ -180,14 +215,80 @@ impl DeferredPublicationTicket {
         }
         let expected_head = owner.head;
         drop(owner);
-        Ok(DeferredPublicationTicket {
+        Ok(ContinuityTicket {
             handle,
             owner_id: Arc::clone(&token.owner_id),
             key: token.key,
+            requested_source: token.source.clone(),
             request_epoch: token.epoch,
             expected_head,
             source_sha256: token.source.sha256(),
+            binding: TicketBinding::Deferred,
         })
+    }
+
+    /// Mint a fully bound ticket for the latest explicit request, current
+    /// verified head and actual admitted source bytes.  This performs only
+    /// read-only checks and never advances counters.
+    pub(crate) fn mint_admission(
+        handle: ContinuityHandle,
+        actual_source_sha256: [u8; 32],
+        main: MainSourceIdentity,
+        world_digest: [u8; 32],
+    ) -> Result<ContinuityTicket, ContinuityError> {
+        let owned_handle = ContinuityHandle::clone(&handle);
+        let owner = handle.borrow();
+        let key = owner.key.clone().ok_or_else(|| {
+            ContinuityError::WorldUnavailable("no document/job key has been requested")
+        })?;
+        let latest_source = owner.latest_source.clone().ok_or_else(|| {
+            ContinuityError::WorldUnavailable("no explicit source request has been registered")
+        })?;
+        if let Some(declared) = latest_source.sha256() {
+            if declared != actual_source_sha256 {
+                return Err(ContinuityError::SourceRequestMismatch(
+                    "latest request digest does not match admitted source bytes".into(),
+                ));
+            }
+        }
+        match &owner.state {
+            PublicationOwnerState::Unknown(reason) => {
+                return Err(ContinuityError::Unknown(reason.clone()));
+            }
+            PublicationOwnerState::Uninitialized => {
+                return Err(ContinuityError::WorldUnavailable(
+                    "no verified publication world has been initialised",
+                ));
+            }
+            PublicationOwnerState::Current(world) if world.world_digest() != world_digest => {
+                return Err(ContinuityError::StaleWorld(
+                    "admission world digest does not match the owner".into(),
+                ));
+            }
+            PublicationOwnerState::Current(_) => {}
+        }
+        Ok(ContinuityTicket {
+            owner_id: Arc::clone(&owner.owner_id),
+            request_epoch: owner.request_epoch,
+            expected_head: owner.head,
+            handle: owned_handle,
+            key,
+            requested_source: latest_source,
+            source_sha256: Some(actual_source_sha256),
+            binding: TicketBinding::Bound { world_digest, main },
+        })
+    }
+
+    pub(crate) fn bind_for_commit(
+        &self,
+        actual_source_sha256: [u8; 32],
+        main: MainSourceIdentity,
+        world_digest: [u8; 32],
+    ) -> ContinuityTicket {
+        let mut bound = self.clone();
+        bound.source_sha256 = Some(actual_source_sha256);
+        bound.binding = TicketBinding::Bound { world_digest, main };
+        bound
     }
 
     pub(crate) fn handle(&self) -> &ContinuityHandle {
@@ -196,6 +297,10 @@ impl DeferredPublicationTicket {
 
     pub(crate) fn key(&self) -> &DocumentJobKey {
         &self.key
+    }
+
+    pub(crate) fn requested_source(&self) -> &RequestedSource {
+        &self.requested_source
     }
 
     pub(crate) fn request_epoch(&self) -> u64 {
@@ -210,15 +315,36 @@ impl DeferredPublicationTicket {
         self.source_sha256
     }
 
-    /// P0 is explicitly not ready to publish.  This string is diagnostic
-    /// only; callers must never infer permission from it.
+    pub(crate) fn binding(&self) -> &TicketBinding {
+        &self.binding
+    }
+
+    pub(crate) fn bound_world_digest(&self) -> Option<[u8; 32]> {
+        match &self.binding {
+            TicketBinding::Deferred => None,
+            TicketBinding::Bound { world_digest, .. } => Some(*world_digest),
+        }
+    }
+
+    pub(crate) fn bound_main(&self) -> Option<&MainSourceIdentity> {
+        match &self.binding {
+            TicketBinding::Deferred => None,
+            TicketBinding::Bound { main, .. } => Some(main),
+        }
+    }
+
     pub(crate) fn not_ready_reason(&self) -> String {
-        format!(
-            "continuity P0 has no bound admission/world (request epoch {}, expected head {})",
-            self.request_epoch, self.expected_head
-        )
+        match &self.binding {
+            TicketBinding::Deferred => format!(
+                "continuity ticket has no bound admission/world (request epoch {}, expected head {})",
+                self.request_epoch, self.expected_head
+            ),
+            TicketBinding::Bound { .. } => "continuity commit guard is not complete".to_string(),
+        }
     }
 }
+
+pub(crate) type DeferredPublicationTicket = ContinuityTicket;
 
 pub(crate) type ContinuityHandle = std::rc::Rc<std::cell::RefCell<PublicationOwner>>;
 
@@ -238,6 +364,7 @@ pub(crate) enum PublicationOwnerState {
 pub(crate) struct PublicationOwner {
     owner_id: Arc<()>,
     key: Option<DocumentJobKey>,
+    latest_source: Option<RequestedSource>,
     request_epoch: u64,
     head: u64,
     state: PublicationOwnerState,
@@ -248,6 +375,7 @@ impl PublicationOwner {
         PublicationOwner {
             owner_id: Arc::new(()),
             key: None,
+            latest_source: None,
             request_epoch: 0,
             head: 0,
             state: PublicationOwnerState::Uninitialized,
@@ -260,6 +388,10 @@ impl PublicationOwner {
 
     pub(crate) fn key(&self) -> Option<&DocumentJobKey> {
         self.key.as_ref()
+    }
+
+    pub(crate) fn latest_source(&self) -> Option<&RequestedSource> {
+        self.latest_source.as_ref()
     }
 
     pub(crate) fn request_epoch(&self) -> u64 {
@@ -288,6 +420,29 @@ impl PublicationOwner {
         self.state = PublicationOwnerState::Unknown(reason.into());
     }
 
+    /// Establish the initial derived world exactly once from captured facts.
+    /// It is never re-seeded by scanning arbitrary disk afterwards.
+    pub(crate) fn initialize_world(
+        &mut self,
+        world: ExpectedLocalWorld,
+    ) -> Result<(), ContinuityError> {
+        match &self.state {
+            PublicationOwnerState::Uninitialized => {
+                self.state = PublicationOwnerState::Current(world);
+                Ok(())
+            }
+            PublicationOwnerState::Current(existing)
+                if existing.world_digest() == world.world_digest() =>
+            {
+                Ok(())
+            }
+            PublicationOwnerState::Current(_) => Err(ContinuityError::StaleWorld(
+                "an initial verified world already exists with different facts".into(),
+            )),
+            PublicationOwnerState::Unknown(reason) => Err(ContinuityError::Unknown(reason.clone())),
+        }
+    }
+
     /// Register one explicit source request.  This is the coordinator event
     /// used by `Session::start` and by callers that edit checkpoint
     /// disk/memory bytes without starting a new attempt.  The checked epoch is
@@ -313,6 +468,7 @@ impl PublicationOwner {
             return Err(ContinuityError::RequestEpochOverflow);
         };
         self.key = Some(key.clone());
+        self.latest_source = Some(source.clone());
         self.request_epoch = epoch;
         Ok(SourceRequestToken {
             owner_id: Arc::clone(&self.owner_id),
@@ -438,6 +594,9 @@ pub(crate) enum ContinuityError {
         expected: u64,
         actual: u64,
     },
+    SourceRequestMismatch(String),
+    StaleWorld(String),
+    MainSourceChanged(String),
     WorldUnavailable(&'static str),
     ReceiptRefused(String),
 }
@@ -454,13 +613,15 @@ impl std::fmt::Display for ContinuityError {
             }
             ContinuityError::ScopeChanged { expected, actual } => write!(
                 f,
-                "continuity scope changed (expected {}:{} -> {:?}, actual {}:{} -> {:?})",
+                "continuity scope changed (expected {}:{} -> {:?} memory={}, actual {}:{} -> {:?} memory={})",
                 expected.cwd.display(),
                 expected.job,
-                expected.canonical_source,
+                expected.source_path,
+                expected.memory,
                 actual.cwd.display(),
                 actual.job,
-                actual.canonical_source
+                actual.source_path,
+                actual.memory
             ),
             ContinuityError::RequestEpochOverflow => {
                 write!(f, "source request epoch overflow")
@@ -474,6 +635,15 @@ impl std::fmt::Display for ContinuityError {
                 f,
                 "stale publication head (current {expected}, ticket {actual})"
             ),
+            ContinuityError::SourceRequestMismatch(reason) => {
+                write!(f, "source request mismatch: {reason}")
+            }
+            ContinuityError::StaleWorld(reason) => {
+                write!(f, "stale publication world: {reason}")
+            }
+            ContinuityError::MainSourceChanged(reason) => {
+                write!(f, "main source changed: {reason}")
+            }
             ContinuityError::WorldUnavailable(reason) => {
                 write!(f, "verified publication world unavailable: {reason}")
             }
@@ -640,10 +810,112 @@ impl DirectoryIdentity {
     }
 }
 
+/// One directory-entry fact used only to prove the bounded before/after entry
+/// delta around our own writes.  It is never adopted as a new baseline and
+/// does not hash unrelated file contents.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DirectoryEntryFacts {
+    pub(crate) name: std::ffi::OsString,
+    pub(crate) kind: LocalKind,
+    pub(crate) symlink: Option<PathBuf>,
+    pub(crate) dev: u64,
+    pub(crate) ino: u64,
+    pub(crate) nlink: u64,
+    pub(crate) len: u64,
+    pub(crate) mtime: i64,
+}
+
+impl DirectoryEntryFacts {
+    pub(crate) fn capture_dir(path: &Path) -> Result<Vec<DirectoryEntryFacts>, String> {
+        use std::os::unix::fs::MetadataExt;
+        let read_dir = std::fs::read_dir(path)
+            .map_err(|error| format!("cannot read directory {}: {error}", path.display()))?;
+        let mut entries = Vec::new();
+        for child in read_dir {
+            let child = child.map_err(|error| format!("cannot read directory entry: {error}"))?;
+            let child_path = child.path();
+            let meta = std::fs::symlink_metadata(&child_path).map_err(|error| {
+                format!(
+                    "cannot stat directory entry {}: {error}",
+                    child_path.display()
+                )
+            })?;
+            let file_type = meta.file_type();
+            let kind = if file_type.is_symlink() {
+                LocalKind::Symlink
+            } else if file_type.is_dir() {
+                LocalKind::Directory
+            } else if file_type.is_file() {
+                LocalKind::Regular
+            } else {
+                LocalKind::Other
+            };
+            let symlink = if kind == LocalKind::Symlink {
+                std::fs::read_link(&child_path).ok()
+            } else {
+                None
+            };
+            entries.push(DirectoryEntryFacts {
+                name: child.file_name(),
+                kind,
+                symlink,
+                dev: meta.dev(),
+                ino: meta.ino(),
+                nlink: meta.nlink(),
+                len: meta.len(),
+                mtime: seconds(&meta),
+            });
+        }
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(entries)
+    }
+
+    pub(crate) fn from_local(entry: &LocalEntry) -> Option<DirectoryEntryFacts> {
+        let (dev, ino) = entry.inode?;
+        let nlink = entry.nlink?;
+        let mtime = entry.mtime?;
+        Some(DirectoryEntryFacts {
+            name: entry.rel_path.file_name()?.to_os_string(),
+            kind: entry.kind,
+            symlink: entry.symlink.clone(),
+            dev,
+            ino,
+            nlink,
+            len: entry.len,
+            mtime,
+        })
+    }
+
+    pub(crate) fn matches_known(&self, known: &KnownFileState) -> bool {
+        let KnownFileState::Regular {
+            dev,
+            ino,
+            nlink,
+            len,
+            mtime,
+            ..
+        } = known
+        else {
+            return false;
+        };
+        self.kind == LocalKind::Regular
+            && self.symlink.is_none()
+            && self.dev == *dev
+            && self.ino == *ino
+            && self.nlink == *nlink
+            && self.len == *len
+            && self.mtime == *mtime
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DirectoryDelta {
     pub(crate) before: DirectoryIdentity,
     pub(crate) after: DirectoryIdentity,
+    /// Sorted exact directory-entry facts before the first write.
+    pub(crate) before_entries: Vec<DirectoryEntryFacts>,
+    /// Sorted exact directory-entry facts after the last write.
+    pub(crate) after_entries: Vec<DirectoryEntryFacts>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -682,6 +954,10 @@ pub(crate) struct PublicationReceipt {
     pub(crate) head_before: u64,
     pub(crate) request_epoch: u64,
     pub(crate) source_sha256: Option<[u8; 32]>,
+    /// Exact main-source entry path when this publication was continuity-bound.
+    /// The main source is validated separately and is never treated as an own
+    /// output or directory-entry delta.
+    pub(crate) main_entry: Option<PathBuf>,
     pub(crate) writes: Vec<PublishedFileReceipt>,
     pub(crate) directories: Vec<DirectoryDelta>,
 }
@@ -691,15 +967,261 @@ impl PublicationReceipt {
         head_before: u64,
         request_epoch: u64,
         source_sha256: Option<[u8; 32]>,
+        main_entry: Option<PathBuf>,
         delta: OwnWriteDelta,
     ) -> PublicationReceipt {
         PublicationReceipt {
             head_before,
             request_epoch,
             source_sha256,
+            main_entry,
             writes: delta.writes,
             directories: delta.directories,
         }
+    }
+}
+
+/// Actual main-source identity bound to continuity.  It is derived from the
+/// captured `SourceOpen` baseline and current admitted metadata, never from a
+/// guessed `.tex` name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MainSourceIdentity {
+    pub(crate) canonical: PathBuf,
+    pub(crate) entry_path: PathBuf,
+    pub(crate) job: String,
+    pub(crate) origin: MainSourceOrigin,
+    pub(crate) raw_len: u64,
+    pub(crate) raw_sha256: [u8; 32],
+    pub(crate) inodes: Vec<(u64, u64)>,
+}
+
+impl MainSourceIdentity {
+    pub(crate) fn from_baseline(
+        baseline: &MainSourceBaseline,
+        current_inode: Option<(u64, u64)>,
+        job: &str,
+    ) -> MainSourceIdentity {
+        Self::from_admitted(
+            baseline,
+            baseline.raw_len,
+            baseline.raw_sha256,
+            current_inode,
+            job,
+        )
+    }
+
+    pub(crate) fn from_admitted(
+        baseline: &MainSourceBaseline,
+        raw_len: u64,
+        raw_sha256: [u8; 32],
+        current_inode: Option<(u64, u64)>,
+        job: &str,
+    ) -> MainSourceIdentity {
+        let mut inodes = Vec::new();
+        if let Some(inode) = baseline.inode_at_open {
+            inodes.push(inode);
+        }
+        if let Some(inode) = current_inode {
+            if !inodes.contains(&inode) {
+                inodes.push(inode);
+            }
+        }
+        MainSourceIdentity {
+            canonical: baseline.canonical.clone(),
+            entry_path: baseline.entry_path.clone(),
+            job: job.to_string(),
+            origin: baseline.origin,
+            raw_len,
+            raw_sha256,
+            inodes,
+        }
+    }
+
+    /// True when a publication target could overwrite the main source or one
+    /// of its captured/admitted aliases.
+    pub(crate) fn protects(&self, target_id: &Path, inode: Option<(u64, u64)>) -> bool {
+        target_id == self.canonical
+            || target_id == self.entry_path
+            || inode.is_some_and(|inode| self.inodes.contains(&inode))
+    }
+
+    pub(crate) fn verify_current(&self, overlay: Option<&[u8]>) -> Result<(), ContinuityError> {
+        match self.origin {
+            MainSourceOrigin::SourceOverlay => {
+                let bytes = overlay.ok_or_else(|| {
+                    ContinuityError::MainSourceChanged(
+                        "memory source overlay is missing at commit".into(),
+                    )
+                })?;
+                if bytes.len() as u64 != self.raw_len
+                    || crate::checkpoint::sha256(bytes) != self.raw_sha256
+                {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "memory source bytes differ from the admitted revision".into(),
+                    ));
+                }
+            }
+            MainSourceOrigin::Disk => {
+                use std::os::unix::fs::MetadataExt;
+                if overlay.is_some() {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "disk source unexpectedly has an overlay at commit".into(),
+                    ));
+                }
+                let meta = std::fs::metadata(&self.canonical).map_err(|error| {
+                    ContinuityError::MainSourceChanged(format!(
+                        "{}: {error}",
+                        self.canonical.display()
+                    ))
+                })?;
+                if !meta.is_file() || meta.nlink() != 1 {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "main source is not a single-link regular file".into(),
+                    ));
+                }
+                let inode = (meta.dev(), meta.ino());
+                if !self.inodes.is_empty() && !self.inodes.contains(&inode) {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "main source inode changed after admission".into(),
+                    ));
+                }
+                let bytes = std::fs::read(&self.entry_path).map_err(|error| {
+                    ContinuityError::MainSourceChanged(format!(
+                        "{}: {error}",
+                        self.entry_path.display()
+                    ))
+                })?;
+                if bytes.len() as u64 != self.raw_len
+                    || crate::checkpoint::sha256(&bytes) != self.raw_sha256
+                {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "main source bytes differ from the admitted revision".into(),
+                    ));
+                }
+                let canonical = std::fs::canonicalize(&self.entry_path).map_err(|error| {
+                    ContinuityError::MainSourceChanged(format!(
+                        "{}: {error}",
+                        self.entry_path.display()
+                    ))
+                })?;
+                if canonical != self.canonical {
+                    return Err(ContinuityError::MainSourceChanged(
+                        "main source canonical identity changed".into(),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Read-only source request check against the actual captured main
+/// `SourceOpen` baseline.  Exact spelling, default `.tex`, canonical alias and
+/// memory logical-path forms are accepted only when they identify the actual
+/// main source; everything else is a typed refusal.
+pub(crate) fn verify_source_request(
+    key: &DocumentJobKey,
+    source: &RequestedSource,
+    main: &MainSourceBaseline,
+    job: &str,
+    actual_source_sha256: [u8; 32],
+) -> Result<(), ContinuityError> {
+    if key.job != job {
+        return Err(ContinuityError::SourceRequestMismatch(format!(
+            "requested job {:?} does not match actual job {:?}",
+            key.job, job
+        )));
+    }
+    let memory = source.is_memory();
+    let actual_memory = main.origin == MainSourceOrigin::SourceOverlay;
+    if memory != actual_memory {
+        return Err(ContinuityError::SourceRequestMismatch(
+            "requested source origin does not match the actual main source".into(),
+        ));
+    }
+    if let Some(declared) = source.sha256() {
+        if declared != actual_source_sha256 {
+            return Err(ContinuityError::SourceRequestMismatch(
+                "requested source digest does not match the actual revision bytes".into(),
+            ));
+        }
+    }
+    let declared = source.declared_path();
+    let mut candidates: Vec<PathBuf> = vec![declared.to_path_buf()];
+    if declared.extension().is_none() {
+        candidates.push(declared.with_extension("tex"));
+    }
+    if let Ok(canonical) = std::fs::canonicalize(declared) {
+        candidates.push(canonical);
+    }
+    let matched = candidates
+        .iter()
+        .any(|candidate| candidate == &main.entry_path || candidate == &main.canonical);
+    if !matched {
+        return Err(ContinuityError::SourceRequestMismatch(format!(
+            "requested source {} does not identify actual main {} / {}",
+            declared.display(),
+            main.entry_path.display(),
+            main.canonical.display()
+        )));
+    }
+    Ok(())
+}
+
+/// Immutable continuity binding captured with `C`.  It is plain data beside
+/// the VM; no owner handle is reachable through deep cloning.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ContinuitySnapshot {
+    pub(crate) key: DocumentJobKey,
+    pub(crate) capture_request_epoch: u64,
+    pub(crate) capture_head: u64,
+    pub(crate) world_digest: [u8; 32],
+    pub(crate) main: MainSourceIdentity,
+}
+
+/// Read-only admission result: a fresh Bound ticket for the latest explicit
+/// request/current head plus the exact expected world used by runtime guards
+/// and physical rebinding.
+#[derive(Clone)]
+pub(crate) struct ContinuityAdmission {
+    pub(crate) ticket: ContinuityTicket,
+    pub(crate) expected_world: ExpectedLocalWorld,
+    pub(crate) main: MainSourceIdentity,
+}
+
+/// Commit-time continuity context held beside the attempt/layer.
+#[derive(Clone)]
+pub(crate) struct ContinuityCommitGuard {
+    pub(crate) ticket: ContinuityTicket,
+    pub(crate) world: ExpectedLocalWorld,
+    pub(crate) main: MainSourceIdentity,
+}
+
+impl ContinuityCommitGuard {
+    pub(crate) fn verify_before_write(&self) -> Result<(), ContinuityError> {
+        let owner = self.ticket.handle().borrow();
+        owner.check_publication(&self.ticket)?;
+        let world = owner.current_world().ok_or_else(|| {
+            ContinuityError::WorldUnavailable("owner has no current verified world")
+        })?;
+        if Some(world.world_digest()) != self.ticket.bound_world_digest() {
+            return Err(ContinuityError::StaleWorld(
+                "owner world digest no longer matches the ticket".into(),
+            ));
+        }
+        if world.world_digest() != self.world.world_digest() {
+            return Err(ContinuityError::StaleWorld(
+                "commit world digest no longer matches the ticket".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn mark_unknown(&self, reason: impl Into<String>) {
+        self.ticket
+            .handle()
+            .borrow_mut()
+            .mark_unknown(reason.into());
     }
 }
 
@@ -760,6 +1282,101 @@ impl ExpectedLocalWorld {
 
     pub(crate) fn world_digest(&self) -> [u8; 32] {
         self.world_digest
+    }
+
+    /// Lexical captured-world lookup.  Never consults changing disk state.
+    pub(crate) fn entry_for_path(&self, path: &Path) -> Option<&LocalEntry> {
+        let (root, rel) = self.locate(path)?;
+        self.entry_index(&root, &rel)
+            .map(|index| &self.entries[index])
+    }
+
+    pub(crate) fn covers_path(&self, path: &Path) -> bool {
+        self.locate(path).is_some()
+    }
+
+    /// Compare one current local path with this derived world entry.  This is
+    /// a read-only check; a successful comparison never replaces the entry.
+    pub(crate) fn entry_matches_current(&self, path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        let Some(entry) = self.entry_for_path(path) else {
+            return false;
+        };
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            return false;
+        };
+        let file_type = meta.file_type();
+        let kind = if file_type.is_symlink() {
+            LocalKind::Symlink
+        } else if file_type.is_dir() {
+            LocalKind::Directory
+        } else if file_type.is_file() {
+            LocalKind::Regular
+        } else {
+            LocalKind::Other
+        };
+        if kind != entry.kind
+            || meta.len() != entry.len
+            || Some((meta.dev(), meta.ino())) != entry.inode
+            || Some(meta.nlink()) != entry.nlink
+        {
+            return false;
+        }
+        if kind == LocalKind::Symlink {
+            return std::fs::read_link(path).ok() == entry.symlink;
+        }
+        if kind == LocalKind::Regular {
+            let Ok(bytes) = std::fs::read(path) else {
+                return false;
+            };
+            return entry.sha256 == Some(crate::checkpoint::sha256(&bytes));
+        }
+        true
+    }
+
+    /// Read-only validation of the current bounded local scan against this
+    /// derived world, excluding the main source.  The scan is compared and
+    /// discarded; it never becomes the next baseline.
+    pub(crate) fn validate_current(&self, main: &Path) -> Result<(), ContinuityError> {
+        let current = LocalBaselineFingerprint::capture(&self.roots, self.caps);
+        if !current.edit_available() {
+            return Err(ContinuityError::StaleWorld(
+                "current local scan overflowed or is unavailable".into(),
+            ));
+        }
+        let expected: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|entry| entry.root.join(&entry.rel_path) != main)
+            .collect();
+        let actual: Vec<_> = current
+            .entries
+            .iter()
+            .filter(|entry| entry.root.join(&entry.rel_path) != main)
+            .collect();
+        if expected.len() != actual.len() {
+            return Err(ContinuityError::StaleWorld(
+                "main-independent local entry count changed".into(),
+            ));
+        }
+        for (expected, actual) in expected.iter().zip(actual.iter()) {
+            if expected.root != actual.root
+                || expected.rel_path != actual.rel_path
+                || expected.kind != actual.kind
+                || expected.len != actual.len
+                || expected.mtime != actual.mtime
+                || expected.inode != actual.inode
+                || expected.nlink != actual.nlink
+                || expected.symlink != actual.symlink
+                || expected.sha256 != actual.sha256
+            {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "local entry changed: {}",
+                    expected.rel_path.display()
+                )));
+            }
+        }
+        Ok(())
     }
 
     fn apply_receipt(
@@ -834,12 +1451,22 @@ impl ExpectedLocalWorld {
                     write.entry_path.display()
                 )));
             }
-            let Some((root, rel)) = self.locate(&write.entry_path) else {
+            // Associate the receipt using the already-validated canonical id;
+            // the exact entry spelling must normalize to the same captured
+            // root/relative path.  No filesystem canonicalization is used to
+            // choose which captured entry a receipt means.
+            let Some((root, rel)) = self.locate(&write.id) else {
                 return Err(ContinuityError::ReceiptRefused(format!(
                     "publication path {} is outside the captured roots",
                     write.entry_path.display()
                 )));
             };
+            if self.locate(&write.entry_path) != Some((root.clone(), rel.clone())) {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "publication spelling {} does not match its canonical association",
+                    write.entry_path.display()
+                )));
+            }
             let index = self.entry_index(&root, &rel);
             match (&write.before, write.strategy) {
                 (KnownFileState::Absent, WriteStrategy::NewRename) => {
@@ -878,6 +1505,26 @@ impl ExpectedLocalWorld {
         self.apply_directory_deltas(receipt, &mut next)?;
         next.entries
             .sort_by(|a, b| a.root.cmp(&b.root).then(a.rel_path.cmp(&b.rel_path)));
+        if next.entries.len() > next.caps.max_entries {
+            return Err(ContinuityError::ReceiptRefused(
+                "receipt would exceed the captured local entry cap".into(),
+            ));
+        }
+        let mut hashed_bytes = 0u64;
+        for entry in &next.entries {
+            if entry.kind == LocalKind::Regular && entry.sha256.is_some() {
+                hashed_bytes = hashed_bytes.checked_add(entry.len).ok_or_else(|| {
+                    ContinuityError::ReceiptRefused(
+                        "receipt hashed-byte arithmetic overflowed".into(),
+                    )
+                })?;
+                if hashed_bytes > next.caps.max_hashed_bytes {
+                    return Err(ContinuityError::ReceiptRefused(
+                        "receipt would exceed the captured hashed-byte cap".into(),
+                    ));
+                }
+            }
+        }
         next.world_digest = world_digest(&next.roots, next.caps, &next.entries);
         Ok(next)
     }
@@ -907,42 +1554,132 @@ impl ExpectedLocalWorld {
                     delta.before.path.display()
                 )));
             }
-            if !receipt.writes.iter().any(|write| {
-                write
-                    .entry_path
-                    .parent()
-                    .is_some_and(|parent| parent == delta.before.path)
-            }) {
+            let writes: Vec<_> = receipt
+                .writes
+                .iter()
+                .filter(|write| {
+                    write
+                        .entry_path
+                        .parent()
+                        .is_some_and(|parent| parent == delta.before.path)
+                })
+                .collect();
+            if writes.is_empty() {
                 return Err(ContinuityError::ReceiptRefused(format!(
                     "directory delta {} has no publication",
                     delta.before.path.display()
                 )));
             }
-            let Some((root, rel)) = self.locate(&delta.before.path) else {
-                // The captured root itself is not an entry and is never
-                // adopted; only captured directory entries are updated.
-                continue;
-            };
-            let Some(index) = self.entry_index(&root, &rel) else {
-                continue;
-            };
-            if next.entries[index].kind != LocalKind::Directory {
+            let before = self.captured_children(&delta.before.path)?;
+            let main_name = receipt
+                .main_entry
+                .as_ref()
+                .filter(|path| path.parent() == Some(delta.before.path.as_path()))
+                .and_then(|path| path.file_name().map(|name| name.to_os_string()));
+            let mut world_before = before;
+            let mut receipt_before = delta.before_entries.clone();
+            let mut receipt_after = delta.after_entries.clone();
+            if let Some(name) = &main_name {
+                world_before.retain(|entry| &entry.name != name);
+                receipt_before.retain(|entry| &entry.name != name);
+                receipt_after.retain(|entry| &entry.name != name);
+            }
+            if world_before != receipt_before {
                 return Err(ContinuityError::ReceiptRefused(format!(
-                    "directory delta {} addresses a non-directory entry",
+                    "captured directory entries for {} do not match the world",
                     delta.before.path.display()
                 )));
             }
-            if next.entries[index].inode != Some((delta.before.dev, delta.before.ino))
-                || next.entries[index].len != delta.before.len
-                || next.entries[index].mtime != Some(delta.before.mtime)
-            {
+            let mut expected_after = world_before.clone();
+            for write in writes {
+                let Some(name) = write.entry_path.file_name() else {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "publication {} has no final name",
+                        write.entry_path.display()
+                    )));
+                };
+                let known_after = match &write.after {
+                    KnownFileState::Regular {
+                        dev,
+                        ino,
+                        nlink,
+                        len,
+                        mtime,
+                        ..
+                    } => DirectoryEntryFacts {
+                        name: name.to_os_string(),
+                        kind: LocalKind::Regular,
+                        symlink: None,
+                        dev: *dev,
+                        ino: *ino,
+                        nlink: *nlink,
+                        len: *len,
+                        mtime: *mtime,
+                    },
+                    _ => {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "post-write directory entry {} is not regular",
+                            write.entry_path.display()
+                        )));
+                    }
+                };
+                match write.strategy {
+                    WriteStrategy::NewRename => {
+                        if expected_after.iter().any(|entry| entry.name == name) {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "new publication entry {} already exists",
+                                write.entry_path.display()
+                            )));
+                        }
+                        expected_after.push(known_after);
+                    }
+                    WriteStrategy::WriteThrough => {
+                        let Some(existing) =
+                            expected_after.iter_mut().find(|entry| entry.name == name)
+                        else {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "write-through entry {} is missing",
+                                write.entry_path.display()
+                            )));
+                        };
+                        if !existing.matches_known(&write.before) {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "write-through directory entry {} changed before publication",
+                                write.entry_path.display()
+                            )));
+                        }
+                        *existing = known_after;
+                    }
+                }
+            }
+            expected_after.sort_by(|a, b| a.name.cmp(&b.name));
+            if expected_after != receipt_after {
                 return Err(ContinuityError::ReceiptRefused(format!(
-                    "directory facts for {} do not match the captured world",
+                    "directory entry delta for {} contains an unexpected change",
                     delta.before.path.display()
                 )));
             }
-            next.entries[index].len = delta.after.len;
-            next.entries[index].mtime = Some(delta.after.mtime);
+            if let Some((root, rel)) = self.locate(&delta.before.path) {
+                if let Some(index) = self.entry_index(&root, &rel) {
+                    if next.entries[index].kind != LocalKind::Directory {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "directory delta {} addresses a non-directory entry",
+                            delta.before.path.display()
+                        )));
+                    }
+                    if next.entries[index].inode != Some((delta.before.dev, delta.before.ino))
+                        || next.entries[index].len != delta.before.len
+                        || next.entries[index].mtime != Some(delta.before.mtime)
+                    {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "directory facts for {} do not match the captured world",
+                            delta.before.path.display()
+                        )));
+                    }
+                    next.entries[index].len = delta.after.len;
+                    next.entries[index].mtime = Some(delta.after.mtime);
+                }
+            }
         }
         for write in &receipt.writes {
             let Some(parent) = write.entry_path.parent() else {
@@ -961,20 +1698,86 @@ impl ExpectedLocalWorld {
         Ok(())
     }
 
-    fn locate(&self, path: &Path) -> Option<(PathBuf, PathBuf)> {
-        let canonical = std::fs::canonicalize(path).ok();
-        for candidate in std::iter::once(path.to_path_buf()).chain(canonical) {
-            for root in &self.roots {
-                let Ok(rel) = candidate.strip_prefix(root) else {
-                    continue;
-                };
-                if rel.as_os_str().is_empty() {
-                    continue;
+    /// Reconstruct the captured direct children of one directory from the
+    /// world.  This is a lexical association only; it never reads disk.
+    fn captured_children(
+        &self,
+        parent: &Path,
+    ) -> Result<Vec<DirectoryEntryFacts>, ContinuityError> {
+        let mut children = Vec::new();
+        let mut matched = false;
+        if self.roots.iter().any(|root| root == parent) {
+            matched = true;
+            for entry in &self.entries {
+                if entry.root == parent && entry.rel_path.components().count() == 1 {
+                    children.push(DirectoryEntryFacts::from_local(entry).ok_or_else(|| {
+                        ContinuityError::ReceiptRefused(format!(
+                            "captured directory entry {} lacks required facts",
+                            entry.rel_path.display()
+                        ))
+                    })?);
                 }
-                return Some((root.clone(), rel.to_path_buf()));
+            }
+        } else if let Some((root, rel)) = self.locate(parent) {
+            matched = true;
+            for entry in &self.entries {
+                if entry.root == root && entry.rel_path.parent() == Some(rel.as_path()) {
+                    children.push(DirectoryEntryFacts::from_local(entry).ok_or_else(|| {
+                        ContinuityError::ReceiptRefused(format!(
+                            "captured directory entry {} lacks required facts",
+                            entry.rel_path.display()
+                        ))
+                    })?);
+                }
             }
         }
-        None
+        if !matched {
+            return Err(ContinuityError::ReceiptRefused(format!(
+                "directory {} is outside the captured roots",
+                parent.display()
+            )));
+        }
+        children.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(children)
+    }
+
+    /// Deterministic lexical association against the captured roots.  The
+    /// receipt must not consult changing filesystem state to choose which
+    /// captured entry it means.  Ambiguous/escaping paths yield `None`.
+    fn locate(&self, path: &Path) -> Option<(PathBuf, PathBuf)> {
+        let mut found = None;
+        for root in &self.roots {
+            let Ok(relative) = path.strip_prefix(root) else {
+                continue;
+            };
+            let mut rel = PathBuf::new();
+            let mut escaped = false;
+            for component in relative.components() {
+                match component {
+                    std::path::Component::Normal(name) => rel.push(name),
+                    std::path::Component::CurDir => {}
+                    std::path::Component::ParentDir => {
+                        if !rel.pop() {
+                            escaped = true;
+                            break;
+                        }
+                    }
+                    std::path::Component::RootDir | std::path::Component::Prefix(_) => {
+                        escaped = true;
+                        break;
+                    }
+                }
+            }
+            if escaped || rel.as_os_str().is_empty() {
+                continue;
+            }
+            if found.is_some() {
+                // Overlapping roots must never make a receipt ambiguous.
+                return None;
+            }
+            found = Some((root.clone(), rel));
+        }
+        found
     }
 
     fn entry_index(&self, root: &Path, rel: &Path) -> Option<usize> {

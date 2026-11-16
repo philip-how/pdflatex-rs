@@ -7,13 +7,15 @@
 
 use std::path::{Path, PathBuf};
 
-use super::continuity::{DirectoryDelta, DirectoryIdentity};
+use super::continuity::{DirectoryDelta, DirectoryEntryFacts, DirectoryIdentity};
 use super::observation::{LocalBaselineCaps, LocalBaselineFingerprint};
-use super::snapshot_tests::{format_path, scratch};
+use super::snapshot::{RunUntil, SnapshotBoundary};
+use super::snapshot_tests::{copy_tree_preserving, format_path, scratch};
 use super::*;
 
 const SOURCE: &[u8] =
     b"\\documentclass{article}\n\\begin{document}\nContinuity fixture.\n\\end{document}\n";
+const TWO_PAGE: &[u8] = b"\\documentclass{article}\n\\nofiles\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
 
 fn cleanup(dir: &Path) {
     let _ = std::fs::remove_dir_all(dir);
@@ -80,12 +82,43 @@ fn test_key(dir: &Path, job: &str) -> DocumentJobKey {
         dir.to_path_buf(),
         dir.to_path_buf(),
         dir.join("main.tex"),
+        true,
         job.into(),
     )
 }
 
 fn write_main(dir: &Path) {
     std::fs::write(dir.join("main.tex"), SOURCE).expect("main source");
+}
+
+fn seeded_two_page_run(root: &Path) -> PathBuf {
+    let baseline = root.join("baseline");
+    std::fs::create_dir_all(&baseline).expect("baseline");
+    std::fs::write(baseline.join("main.tex"), TWO_PAGE).expect("source");
+    let session = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &baseline,
+        plain_profile(),
+    )
+    .expect("seed session");
+    let mut seed = session.start(disk_request()).expect("seed start");
+    seed.try_run().expect("seed run");
+    seed.commit().expect("seed commit");
+    let run = root.join("run");
+    copy_tree_preserving(&baseline, &run);
+    run
+}
+
+fn tamper_same_size_inode(path: &Path) {
+    use std::io::Write;
+    let len = std::fs::metadata(path).expect("tamper metadata").len();
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .expect("tamper open");
+    file.write_all(&vec![b'X'; len as usize])
+        .expect("tamper write");
+    file.flush().expect("tamper flush");
 }
 
 #[test]
@@ -168,8 +201,8 @@ fn continuity_explicit_requests_revoke_same_byte_memory_permission() {
 }
 
 #[test]
-fn continuity_start_is_a_request_event_and_commit_fails_closed() {
-    let dir = scratch("continuity-notready");
+fn continuity_start_is_a_request_event_and_original_commit_advances_head() {
+    let dir = scratch("continuity-original");
     write_main(&dir);
     let session = open_continuity(&dir);
     let mut attempt = session.start(disk_request()).expect("continuity start");
@@ -180,12 +213,14 @@ fn continuity_start_is_a_request_event_and_commit_fails_closed() {
     assert_eq!(ticket.expected_head(), 0);
 
     attempt.try_run().expect("continuity run");
-    let error = attempt.commit().expect_err("P0 must fail closed");
-    assert!(matches!(error, CommitError::ContinuityNotReady { .. }));
-    assert_eq!(session.continuity_head(), Some(0));
+    let committed = attempt.commit().expect("continuity original commit");
+    assert_eq!(committed.continuity_head, Some(1));
+    assert_eq!(session.continuity_head(), Some(1));
     assert_eq!(session.continuity_request_epoch(), Some(1));
-    assert!(!dir.join("main.pdf").exists());
-    assert!(!dir.join("main.log").exists());
+    assert!(committed.files.own_writes.is_some());
+    assert!(dir.join("main.pdf").is_file());
+    assert!(dir.join("main.log").is_file());
+    assert!(dir.join("main.aux").is_file());
     cleanup(&dir);
 }
 
@@ -235,6 +270,10 @@ fn continuity_scope_change_and_epoch_overflow_fail_closed() {
     assert!(matches!(error, ContinuityError::ScopeChanged { .. }));
     assert_eq!(owner.request_epoch(), 1);
     assert_eq!(owner.key().expect("key").job, "main");
+    assert!(
+        matches!(owner.state(), PublicationOwnerState::Uninitialized),
+        "a typed scope refusal is not sticky Unknown"
+    );
 
     owner.set_request_epoch_for_test(u64::MAX);
     let error = owner
@@ -272,13 +311,16 @@ fn single_file_world_and_receipt(
     assert!(baseline.edit_available());
     let before = KnownFileState::capture_before(&path).expect("before state");
     let parent_before = DirectoryIdentity::capture(dir).expect("parent before");
+    let before_entries = DirectoryEntryFacts::capture_dir(dir).expect("before entries");
     std::fs::write(&path, b"after\n").expect("after");
     let after = KnownFileState::capture_verified_after(&path, b"after\n").expect("after state");
     let parent_after = DirectoryIdentity::capture(dir).expect("parent after");
+    let after_entries = DirectoryEntryFacts::capture_dir(dir).expect("after entries");
     let receipt = PublicationReceipt::from_verified_delta(
         0,
         1,
         Some(crate::checkpoint::sha256(SOURCE)),
+        None,
         OwnWriteDelta {
             writes: vec![PublishedFileReceipt {
                 role: PublishRole::Output,
@@ -291,6 +333,8 @@ fn single_file_world_and_receipt(
             directories: vec![DirectoryDelta {
                 before: parent_before,
                 after: parent_after,
+                before_entries,
+                after_entries,
             }],
         },
     );
@@ -398,6 +442,7 @@ fn continuity_receipt_apply_is_exact_and_replay_is_unknown() {
         0,
         1,
         Some(crate::checkpoint::sha256(SOURCE)),
+        Some(dir.join("main.tex")),
         delta.clone(),
     );
 
@@ -561,5 +606,363 @@ fn continuity_receipt_producer_marks_unknown_after_failed_postverification() {
         other => panic!("unexpected error {other:?}"),
     }
     assert!(!dir.join("main.pdf").exists());
+    cleanup(&dir);
+}
+
+#[test]
+fn continuity_receipt_producer_refuses_unexpected_directory_entry() {
+    let dir = scratch("continuity-entry-delta");
+    write_main(&dir);
+    let intruder = dir.join("intruder.txt");
+    let session = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &dir,
+        plain_profile(),
+    )
+    .expect("session");
+    let mut attempt = session.start(disk_request()).expect("start");
+    attempt.try_run().expect("run");
+    let error = attempt
+        .commit_capturing_own_writes_with_unexpected_entry(intruder.clone())
+        .expect_err("unexpected entry must be Unknown");
+    match error {
+        CommitError::ContinuityUnknown { published, .. } => {
+            assert!(!published.is_empty());
+        }
+        other => panic!("unexpected error {other:?}"),
+    }
+    assert!(
+        intruder.is_file(),
+        "an unexpected external entry is not adopted or removed"
+    );
+    cleanup(&dir);
+}
+
+/// P1 integration smoke: initial captured world ownership, immutable C,
+/// latest explicit request/current head admission, derived-world runtime
+/// guard, narrow physical rebind and receipt/head transition across two edits.
+#[test]
+fn continuity_one_checkpoint_p0_p1_p2_smoke() {
+    let root = scratch("continuity-p1");
+    let baseline = root.join("baseline");
+    std::fs::create_dir_all(&baseline).expect("baseline");
+    std::fs::write(baseline.join("main.tex"), TWO_PAGE).expect("source");
+    {
+        let session = Session::new(
+            &PathBuf::from(format_path().expect("format")),
+            &baseline,
+            plain_profile(),
+        )
+        .expect("seed session");
+        let mut seed = session.start(disk_request()).expect("seed start");
+        seed.try_run().expect("seed run");
+        seed.commit().expect("seed commit");
+    }
+    let run = root.join("run");
+    copy_tree_preserving(&baseline, &run);
+
+    let session = open_continuity(&run);
+    let mut original = session.start(disk_request()).expect("continuity start");
+    match original
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = original.snapshot().expect("continuity snapshot");
+    assert!(snapshot.continuity.is_some());
+    original.try_continue().expect("continue original");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+    assert_eq!(session.continuity_head(), Some(1));
+
+    let edited = String::from_utf8(TWO_PAGE.to_vec()).expect("utf8");
+    std::fs::write(
+        run.join("main.tex"),
+        edited.replace("Second page text.", "Second page edited text."),
+    )
+    .expect("edited source");
+    session
+        .request_source_revision(&disk_request())
+        .expect("explicit edited request");
+    assert_eq!(session.continuity_request_epoch(), Some(2));
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("continuity admission");
+    assert!(admission.continuity.is_some());
+    let mut branch = snapshot
+        .instantiate_edited(admission)
+        .expect("instantiate edited continuity branch");
+    branch.try_continue().expect("continue edited branch");
+    let p1 = branch.commit().expect("P1 continuity commit");
+    assert_eq!(p1.continuity_head, Some(2));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert!(run.join("main.pdf").is_file());
+    assert!(run.join("main.log").is_file());
+    assert!(
+        !run.join("main.aux").exists(),
+        "the stable minimal \\nofiles probe has no aux input to restat"
+    );
+    let inode = |path: &Path| {
+        use std::os::unix::fs::MetadataExt;
+        let meta = std::fs::metadata(path).expect("published metadata");
+        (meta.dev(), meta.ino())
+    };
+    let pdf_after_p1 = inode(&run.join("main.pdf"));
+    let log_after_p1 = inode(&run.join("main.log"));
+
+    let edited2 = std::fs::read_to_string(run.join("main.tex")).expect("edited source");
+    std::fs::write(
+        run.join("main.tex"),
+        edited2.replace("Second page edited text.", "Second page alternate text."),
+    )
+    .expect("second edited source");
+    session
+        .request_source_revision(&disk_request())
+        .expect("second explicit edited request");
+    assert_eq!(session.continuity_request_epoch(), Some(3));
+    let admission2 = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("second continuity admission");
+    let mut branch2 = snapshot
+        .instantiate_edited(admission2)
+        .expect("second edited continuity branch");
+    branch2
+        .try_continue()
+        .expect("continue second edited branch");
+    let p2 = branch2.commit().expect("P2 continuity commit");
+    assert_eq!(p2.continuity_head, Some(3));
+    assert_eq!(session.continuity_head(), Some(3));
+    assert_eq!(inode(&run.join("main.pdf")), pdf_after_p1);
+    assert_eq!(inode(&run.join("main.log")), log_after_p1);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_receipt_apply_enforces_captured_entry_cap() {
+    let dir = scratch("continuity-cap");
+    let base = dir.join("base.txt");
+    std::fs::write(&base, b"base\n").expect("base");
+    let caps = LocalBaselineCaps {
+        max_entries: 1,
+        max_hashed_bytes: 1024 * 1024,
+    };
+    let baseline = LocalBaselineFingerprint::capture(&[dir.clone()], caps);
+    assert!(baseline.edit_available());
+    let world = ExpectedLocalWorld::from_captured(&baseline).expect("world");
+    let parent_before = DirectoryIdentity::capture(&dir).expect("parent");
+    let before_entries = DirectoryEntryFacts::capture_dir(&dir).expect("before");
+    let extra = dir.join("extra.txt");
+    std::fs::write(&extra, b"extra\n").expect("extra");
+    let after = KnownFileState::capture_verified_after(&extra, b"extra\n").expect("after");
+    let after_entries = DirectoryEntryFacts::capture_dir(&dir).expect("after");
+    let receipt = PublicationReceipt::from_verified_delta(
+        0,
+        1,
+        None,
+        None,
+        OwnWriteDelta {
+            writes: vec![PublishedFileReceipt {
+                role: PublishRole::Output,
+                id: extra.clone(),
+                entry_path: extra,
+                strategy: WriteStrategy::NewRename,
+                before: KnownFileState::Absent,
+                after,
+            }],
+            directories: vec![DirectoryDelta {
+                before: parent_before.clone(),
+                after: DirectoryIdentity::capture(&dir).expect("parent after"),
+                before_entries,
+                after_entries,
+            }],
+        },
+    );
+    let mut owner = PublicationOwner::new();
+    owner
+        .register_request(
+            test_key(&dir, "main"),
+            RequestedSource::memory(dir.join("main.tex"), SOURCE),
+        )
+        .expect("request");
+    owner.seed_current_for_test(world);
+    assert!(matches!(
+        owner.apply_verified_receipt(&receipt),
+        Err(ContinuityError::ReceiptRefused(_))
+    ));
+    assert_eq!(owner.head(), 0);
+    assert!(matches!(owner.state(), PublicationOwnerState::Unknown(_)));
+    cleanup(&dir);
+}
+
+#[test]
+fn continuity_memory_checkpoint_p0_p1_smoke() {
+    let root = scratch("continuity-memory-p1");
+    let run = seeded_two_page_run(&root);
+    let session = open_continuity(&run);
+    let mut original = session
+        .start(memory_request(TWO_PAGE))
+        .expect("memory continuity start");
+    match original
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = original.snapshot().expect("continuity snapshot");
+    original.try_continue().expect("continue original");
+    let p0 = original.commit().expect("P0 memory commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let edited = String::from_utf8(TWO_PAGE.to_vec())
+        .expect("utf8")
+        .replace("Second page text.", "Second page edited text.");
+    session
+        .request_source_revision(&memory_request(edited.as_bytes()))
+        .expect("explicit memory edit request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Memory(edited.as_bytes()))
+        .expect("memory continuity admission");
+    let mut branch = snapshot
+        .instantiate_edited(admission)
+        .expect("memory edited branch");
+    branch.try_continue().expect("continue memory branch");
+    let p1 = branch.commit().expect("P1 memory commit");
+    assert_eq!(p1.continuity_head, Some(2));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(
+        std::fs::read(run.join("main.tex")).expect("disk source"),
+        TWO_PAGE,
+        "a memory source never overwrites the disk main file"
+    );
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_pre_admission_owned_tamper_refuses() {
+    let root = scratch("continuity-pre-tamper");
+    let run = seeded_two_page_run(&root);
+    let session = open_continuity(&run);
+    let mut original = session.start(disk_request()).expect("continuity start");
+    match original
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = original.snapshot().expect("continuity snapshot");
+    original.try_continue().expect("continue original");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+    tamper_same_size_inode(&run.join("main.pdf"));
+
+    let edited = std::fs::read_to_string(run.join("main.tex")).expect("edited source");
+    std::fs::write(
+        run.join("main.tex"),
+        edited.replace("Second page text.", "Second page edited text."),
+    )
+    .expect("edited source");
+    session
+        .request_source_revision(&disk_request())
+        .expect("explicit edited request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("tampered owned output unexpectedly admitted"),
+        Err(error) => error,
+    };
+    assert!(matches!(
+        error,
+        EditAdmissionError::ReadsetChanged(_) | EditAdmissionError::Continuity(_)
+    ));
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_post_admission_owned_tamper_refuses_before_write() {
+    let root = scratch("continuity-post-tamper");
+    let run = seeded_two_page_run(&root);
+    let session = open_continuity(&run);
+    let mut original = session.start(disk_request()).expect("continuity start");
+    match original
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = original.snapshot().expect("continuity snapshot");
+    original.try_continue().expect("continue original");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let edited = std::fs::read_to_string(run.join("main.tex")).expect("edited source");
+    std::fs::write(
+        run.join("main.tex"),
+        edited.replace("Second page text.", "Second page edited text."),
+    )
+    .expect("edited source");
+    session
+        .request_source_revision(&disk_request())
+        .expect("explicit edited request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("continuity admission");
+    let mut branch = snapshot
+        .instantiate_edited(admission)
+        .expect("edited branch");
+    tamper_same_size_inode(&run.join("main.pdf"));
+    let tampered = std::fs::read(run.join("main.pdf")).expect("tampered bytes");
+    branch.try_continue().expect("continue edited branch");
+    let error = branch
+        .commit()
+        .expect_err("post-admission tamper must refuse");
+    assert!(matches!(
+        error,
+        CommitError::EditEpochChanged { .. } | CommitError::ContinuityRefused { .. }
+    ));
+    assert_eq!(
+        std::fs::read(run.join("main.pdf")).expect("durable pdf"),
+        tampered,
+        "refusal must not repair or overwrite the external tamper"
+    );
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_main_source_output_alias_refused() {
+    let dir = scratch("continuity-main-alias");
+    std::fs::write(
+        dir.join("main.tex"),
+        b"\\documentclass{article}\n\\begin{document}\n\
+          \\newwrite\\bad\\immediate\\openout\\bad=main.tex\
+          \\immediate\\write\\bad{overwritten}\n\\end{document}\n",
+    )
+    .expect("source");
+    let original = std::fs::read(dir.join("main.tex")).expect("source bytes");
+    let session = open_continuity(&dir);
+    let mut attempt = session.start(disk_request()).expect("continuity start");
+    attempt.try_run().expect("run");
+    let error = attempt
+        .commit()
+        .expect_err("main source output must refuse");
+    assert!(
+        matches!(
+            error,
+            CommitError::ContinuityRefused { .. }
+                | CommitError::Preflight { .. }
+                | CommitError::ContinuityNotReady { .. }
+        ),
+        "unexpected error {error:?}"
+    );
+    assert_eq!(
+        std::fs::read(dir.join("main.tex")).expect("source bytes"),
+        original,
+        "the main source must never be overwritten by an output role"
+    );
+    assert_eq!(session.continuity_head(), Some(0));
     cleanup(&dir);
 }
