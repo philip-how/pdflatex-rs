@@ -15,15 +15,20 @@ use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use lrs_kpse::{Format, Kpse, SearchOrigin};
 
+use super::continuity::{
+    ContinuityCommitGuard, DirectoryDelta, DirectoryEntryFacts, DirectoryIdentity,
+    ExpectedLocalWorld, KnownFileState, MainSourceIdentity, OwnWriteDelta, PublicationReceipt,
+    PublishedFileReceipt, WriteStrategy,
+};
 use super::edit::EditGuard;
 use super::observation::{
-    translated_lines_sha256, Observation, ObservationLedger, ObservationPolicy, OutputEvent,
-    OutputRole, ReadPhase, ResolverBaselineIdentity, SourceOrigin, TargetIdentity,
+    Observation, ObservationLedger, ObservationPolicy, OutputEvent, OutputRole, ReadPhase,
+    ResolverBaselineIdentity, SourceOrigin, TargetIdentity, translated_lines_sha256,
 };
 
 /// Bound on runtime journal events.  The journal is evidence, not a capsule:
@@ -163,8 +168,7 @@ pub(crate) enum JournalEvent {
     JournalOverflow,
 }
 
-#[derive(Default)]
-#[derive(Clone)]
+#[derive(Default, Clone)]
 pub(crate) struct Journal {
     events: Vec<JournalEvent>,
     overflowed: bool,
@@ -275,12 +279,38 @@ pub(crate) struct PublishedFile {
     pub(crate) bytes: usize,
 }
 
+struct PlannedWrite {
+    role: PublishRole,
+    id: PathBuf,
+    entry_path: PathBuf,
+    strategy: WriteStrategy,
+    before: KnownFileState,
+}
+
+struct PlannedParent {
+    before: DirectoryIdentity,
+    before_entries: Vec<DirectoryEntryFacts>,
+    creates_entry: bool,
+    first_role: PublishRole,
+    first_path: PathBuf,
+}
+
+struct OwnWritePlan {
+    writes: Vec<PlannedWrite>,
+    parents: Vec<PlannedParent>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Committed {
     pub(crate) log: Option<PublishedFile>,
     pub(crate) outputs: Vec<PublishedFile>,
     pub(crate) pdf: Option<PublishedFile>,
     pub(crate) journal: Vec<JournalEvent>,
+    /// Exact verified own-write delta, present only when the opt-in receipt
+    /// producer was armed.  The ordinary/disabled path leaves this `None`.
+    pub(crate) own_writes: Option<OwnWriteDelta>,
+    /// Publication head reached by a fully verified continuity commit.
+    pub(crate) continuity_head: Option<u64>,
 }
 
 impl Committed {
@@ -325,6 +355,24 @@ pub(crate) enum CommitError {
         /// this target before failing.
         target_may_be_partial: bool,
     },
+    /// Continuity is opted in but no verified world/admission is bound yet.
+    /// Refused before the first durable write.
+    ContinuityNotReady { reason: String },
+    /// A continuity output condition is unsupported before the first durable
+    /// write (for example a symlink or multiply linked target).
+    ContinuityRefused {
+        role: PublishRole,
+        path: PathBuf,
+        reason: String,
+    },
+    /// Continuity cannot establish the post-write receipt/world.  Bytes may
+    /// already be durable; there is deliberately no rollback.
+    ContinuityUnknown {
+        published: Vec<PublishedFile>,
+        role: PublishRole,
+        path: PathBuf,
+        reason: String,
+    },
 }
 
 /// One attempt-local file view.
@@ -352,8 +400,18 @@ pub(crate) struct FileLayer {
     /// Branch-private edit readset/guard installed only by an admitted
     /// edited derivation.
     edit_guard: Option<EditGuard>,
+    /// Opt-in exact own-write receipt producer.  Disabled is the ordinary
+    /// path: commit performs no extra stats, reads or hashes.
+    capture_own_writes: bool,
+    /// Complete continuity guard; present only when every admission, source,
+    /// world and receipt condition is bound.
+    continuity: Option<ContinuityCommitGuard>,
     #[cfg(test)]
     fail_after_publish: Option<usize>,
+    #[cfg(test)]
+    fail_own_write_verification_after: Option<usize>,
+    #[cfg(test)]
+    inject_directory_entry_after_publish: Option<PathBuf>,
 }
 
 impl FileLayer {
@@ -395,9 +453,104 @@ impl FileLayer {
             ledger: ObservationLedger::new(observation),
             pending_source_read: None,
             edit_guard: None,
+            capture_own_writes: false,
+            continuity: None,
             #[cfg(test)]
             fail_after_publish: None,
+            #[cfg(test)]
+            fail_own_write_verification_after: None,
+            #[cfg(test)]
+            inject_directory_entry_after_publish: None,
         }
+    }
+
+    /// Arm the exact own-write receipt producer.  This is only meaningful
+    /// once a future admission binds a verified world; P0 commit wiring does
+    /// not arm it, so ordinary/disabled publications are unchanged.
+    pub(crate) fn arm_own_write_capture(&mut self) {
+        self.capture_own_writes = true;
+    }
+
+    pub(crate) fn bind_continuity_guard(&mut self, guard: ContinuityCommitGuard) {
+        self.continuity = Some(guard);
+        self.capture_own_writes = true;
+    }
+
+    /// Rebind only physical output preconditions from the verified derived
+    /// world.  Buffers, positions, logical mtime, generations, aliases,
+    /// handles, journal and ledger are untouched.
+    pub(crate) fn rebind_output_preconditions(
+        &mut self,
+        world: &ExpectedLocalWorld,
+        main: &MainSourceIdentity,
+    ) -> Result<(), String> {
+        let ids: Vec<PathBuf> = self
+            .overlay
+            .iter()
+            .filter(|(_, entry)| entry.origin == EntryOrigin::Output)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in ids {
+            let (base_kind, target_id, target_entry, target_inode, target_symlink) = {
+                let entry = self.overlay.get(&id).ok_or_else(|| {
+                    format!("output entry {} disappeared during rebind", id.display())
+                })?;
+                (
+                    entry.base.kind,
+                    entry.target.id.clone(),
+                    entry.target.entry_path.clone(),
+                    entry.target.inode,
+                    entry.target.symlink.clone(),
+                )
+            };
+            if target_symlink.is_some() {
+                return Err(format!(
+                    "continuity output {} is a symlink",
+                    target_entry.display()
+                ));
+            }
+            if main.protects(&target_id, target_inode) {
+                return Err(format!(
+                    "continuity output {} aliases the main source",
+                    target_entry.display()
+                ));
+            }
+            let found = world
+                .entry_for_path(&target_id)
+                .or_else(|| world.entry_for_path(&target_entry));
+            match (base_kind, found) {
+                (_, Some(captured))
+                    if captured.kind == super::observation::LocalKind::Regular
+                        && captured.nlink == Some(1) =>
+                {
+                    let Some((dev, ino)) = captured.inode else {
+                        return Err(format!(
+                            "captured output {} lacks an inode",
+                            target_entry.display()
+                        ));
+                    };
+                    let entry = self
+                        .overlay
+                        .get_mut(&id)
+                        .expect("output entry still present");
+                    entry.target.inode = Some((dev, ino));
+                    entry.base.kind = TargetKind::Regular { nlink: 1 };
+                    entry.publication_parent =
+                        directory_identity(parent_of(&entry.target.entry_path));
+                }
+                (TargetKind::Absent, None) => {
+                    // Still absent in the verified world: the normal
+                    // same-directory new-rename strategy applies.
+                }
+                _ => {
+                    return Err(format!(
+                        "continuity output {} has no compatible regular world entry",
+                        target_entry.display()
+                    ));
+                }
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn journal(&self) -> &Journal {
@@ -1844,6 +1997,276 @@ impl FileLayer {
         std::fs::write(&target.path, bytes)
     }
 
+    /// Capture exact pre-write facts for every planned continuity output.
+    /// This runs only when the opt-in producer is armed and refuses
+    /// symlink/hardlink/non-regular conditions before any durable write.
+    fn plan_own_writes(
+        &self,
+        roles: &[(PublishRole, PathBuf)],
+    ) -> Result<OwnWritePlan, CommitError> {
+        let mut plan = OwnWritePlan {
+            writes: Vec::with_capacity(roles.len()),
+            parents: Vec::new(),
+        };
+        for (role, id) in roles {
+            let entry = self.overlay.get(id).expect("dirty entry");
+            let entry_path = entry.target.entry_path.clone();
+            if let Some(guard) = &self.continuity {
+                if guard.main.protects(&entry.target.id, entry.target.inode)
+                    || guard.main.protects(&entry_path, None)
+                {
+                    return Err(CommitError::ContinuityRefused {
+                        role: *role,
+                        path: entry_path,
+                        reason: "continuity publication aliases the main source".into(),
+                    });
+                }
+            }
+            if entry.target.symlink.is_some() {
+                return Err(CommitError::ContinuityRefused {
+                    role: *role,
+                    path: entry_path,
+                    reason: "continuity publication refuses a symlink directory entry".into(),
+                });
+            }
+            let strategy = match entry.base.kind {
+                TargetKind::Absent => WriteStrategy::NewRename,
+                TargetKind::Regular { .. } => WriteStrategy::WriteThrough,
+                TargetKind::Other => {
+                    return Err(CommitError::ContinuityRefused {
+                        role: *role,
+                        path: entry_path,
+                        reason: "continuity publication supports regular files only".into(),
+                    });
+                }
+            };
+            let before = KnownFileState::capture_before(&entry_path).map_err(|reason| {
+                CommitError::ContinuityRefused {
+                    role: *role,
+                    path: entry_path.clone(),
+                    reason,
+                }
+            })?;
+            match (&before, strategy) {
+                (KnownFileState::Absent, WriteStrategy::NewRename) => {}
+                (KnownFileState::Regular { nlink: 1, .. }, WriteStrategy::WriteThrough) => {}
+                _ => {
+                    return Err(CommitError::ContinuityRefused {
+                        role: *role,
+                        path: entry_path,
+                        reason: "pre-write state is not an absent path or single-link regular file"
+                            .into(),
+                    });
+                }
+            }
+            let parent_path = parent_of(&entry_path).to_path_buf();
+            let parent = DirectoryIdentity::capture(&parent_path).map_err(|reason| {
+                CommitError::ContinuityRefused {
+                    role: *role,
+                    path: entry_path.clone(),
+                    reason,
+                }
+            })?;
+            match plan
+                .parents
+                .iter_mut()
+                .find(|parent| parent.before.path == parent_path)
+            {
+                Some(existing) => {
+                    if existing.before != parent {
+                        return Err(CommitError::ContinuityRefused {
+                            role: *role,
+                            path: entry_path,
+                            reason: "publication parent changed while planning receipts".into(),
+                        });
+                    }
+                    existing.creates_entry |= strategy == WriteStrategy::NewRename;
+                }
+                None => {
+                    let before_entries =
+                        DirectoryEntryFacts::capture_dir(&parent_path).map_err(|reason| {
+                            CommitError::ContinuityRefused {
+                                role: *role,
+                                path: entry_path.clone(),
+                                reason,
+                            }
+                        })?;
+                    plan.parents.push(PlannedParent {
+                        before: parent,
+                        before_entries,
+                        creates_entry: strategy == WriteStrategy::NewRename,
+                        first_role: *role,
+                        first_path: entry_path.clone(),
+                    });
+                }
+            }
+            plan.writes.push(PlannedWrite {
+                role: *role,
+                id: entry.target.id.clone(),
+                entry_path,
+                strategy,
+                before,
+            });
+        }
+        Ok(plan)
+    }
+
+    fn finish_own_writes(
+        plan: OwnWritePlan,
+        writes: Vec<PublishedFileReceipt>,
+        published: &[PublishedFile],
+    ) -> Result<OwnWriteDelta, CommitError> {
+        let mut directories = Vec::with_capacity(plan.parents.len());
+        for parent in &plan.parents {
+            let after = DirectoryIdentity::capture(&parent.before.path).map_err(|reason| {
+                CommitError::ContinuityUnknown {
+                    published: published.to_vec(),
+                    role: parent.first_role,
+                    path: parent.first_path.clone(),
+                    reason,
+                }
+            })?;
+            if !parent.before.same_identity(&after) {
+                return Err(CommitError::ContinuityUnknown {
+                    published: published.to_vec(),
+                    role: parent.first_role,
+                    path: parent.first_path.clone(),
+                    reason: "publication parent identity changed during commit".into(),
+                });
+            }
+            if !parent.creates_entry && parent.before != after {
+                return Err(CommitError::ContinuityUnknown {
+                    published: published.to_vec(),
+                    role: parent.first_role,
+                    path: parent.first_path.clone(),
+                    reason: "directory metadata changed without a creating write".into(),
+                });
+            }
+            let after_entries =
+                DirectoryEntryFacts::capture_dir(&parent.before.path).map_err(|reason| {
+                    CommitError::ContinuityUnknown {
+                        published: published.to_vec(),
+                        role: parent.first_role,
+                        path: parent.first_path.clone(),
+                        reason,
+                    }
+                })?;
+            let mut expected = parent.before_entries.clone();
+            for write in &writes {
+                if write.entry_path.parent() != Some(parent.before.path.as_path()) {
+                    continue;
+                }
+                let Some(name) = write.entry_path.file_name() else {
+                    return Err(CommitError::ContinuityUnknown {
+                        published: published.to_vec(),
+                        role: parent.first_role,
+                        path: parent.first_path.clone(),
+                        reason: "published entry has no final name".into(),
+                    });
+                };
+                let (dev, ino, nlink, len, mtime, _) =
+                    write.after.regular().expect("verified after is regular");
+                let facts = DirectoryEntryFacts {
+                    name: name.to_os_string(),
+                    kind: super::observation::LocalKind::Regular,
+                    symlink: None,
+                    dev,
+                    ino,
+                    nlink,
+                    len,
+                    mtime,
+                };
+                match write.strategy {
+                    WriteStrategy::NewRename => {
+                        if expected.iter().any(|entry| entry.name == name) {
+                            return Err(CommitError::ContinuityUnknown {
+                                published: published.to_vec(),
+                                role: parent.first_role,
+                                path: parent.first_path.clone(),
+                                reason: "new publication entry already existed after commit".into(),
+                            });
+                        }
+                        expected.push(facts);
+                    }
+                    WriteStrategy::WriteThrough => {
+                        let Some(existing) = expected.iter_mut().find(|entry| entry.name == name)
+                        else {
+                            return Err(CommitError::ContinuityUnknown {
+                                published: published.to_vec(),
+                                role: parent.first_role,
+                                path: parent.first_path.clone(),
+                                reason: "write-through entry disappeared after commit".into(),
+                            });
+                        };
+                        if !existing.matches_known(&write.before) {
+                            return Err(CommitError::ContinuityUnknown {
+                                published: published.to_vec(),
+                                role: parent.first_role,
+                                path: parent.first_path.clone(),
+                                reason: "write-through entry changed before commit".into(),
+                            });
+                        }
+                        *existing = facts;
+                    }
+                }
+            }
+            // A directory entry in this parent may itself be a directory whose
+            // child publication changed its metadata.  That is an exact own
+            // delta, but only when a write lies beneath that directory.
+            for entry in &mut expected {
+                if entry.kind != super::observation::LocalKind::Directory {
+                    continue;
+                }
+                let child_path = parent.before.path.join(&entry.name);
+                if plan
+                    .writes
+                    .iter()
+                    .any(|write| write.entry_path.starts_with(&child_path))
+                {
+                    let Some(actual) = after_entries
+                        .iter()
+                        .find(|candidate| candidate.name == entry.name)
+                    else {
+                        return Err(CommitError::ContinuityUnknown {
+                            published: published.to_vec(),
+                            role: parent.first_role,
+                            path: parent.first_path.clone(),
+                            reason: "published child directory disappeared".into(),
+                        });
+                    };
+                    if actual.kind != super::observation::LocalKind::Directory {
+                        return Err(CommitError::ContinuityUnknown {
+                            published: published.to_vec(),
+                            role: parent.first_role,
+                            path: parent.first_path.clone(),
+                            reason: "published child directory changed type".into(),
+                        });
+                    }
+                    *entry = actual.clone();
+                }
+            }
+            expected.sort_by(|a, b| a.name.cmp(&b.name));
+            if expected != after_entries {
+                return Err(CommitError::ContinuityUnknown {
+                    published: published.to_vec(),
+                    role: parent.first_role,
+                    path: parent.first_path.clone(),
+                    reason: "directory entry delta contains an unexpected change".into(),
+                });
+            }
+            directories.push(DirectoryDelta {
+                before: parent.before.clone(),
+                after,
+                before_entries: parent.before_entries.clone(),
+                after_entries,
+            });
+        }
+        Ok(OwnWriteDelta {
+            writes,
+            directories,
+        })
+    }
+
     fn write_new(target: &Target, bytes: &[u8], serial: u64) -> std::io::Result<()> {
         static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
         let n = NEXT_TEMP.fetch_add(1, Ordering::Relaxed) ^ serial;
@@ -1936,6 +2359,44 @@ impl FileLayer {
             return Err(error);
         }
 
+        // Continuity verifies the complete guard and the current derived
+        // world immediately before the first durable write.  Any missing or
+        // stale condition refuses without writing.
+        if let Some(guard) = &self.continuity {
+            guard
+                .verify_before_write()
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+            guard
+                .world
+                .validate_current(&guard.main.canonical)
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+            let overlay = self.source_overlay_bytes(&guard.main.canonical);
+            guard
+                .main
+                .verify_current(overlay.as_deref())
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+        }
+
+        // Capture the opt-in plan before any durable write.  Ordinary/disabled
+        // commits skip every extra stat/read/hash below.
+        let own_plan = if self.capture_own_writes {
+            Some(self.plan_own_writes(&roles)?)
+        } else {
+            None
+        };
+        let mut own_receipts: Vec<PublishedFileReceipt> = Vec::new();
         let mut committed = Committed::default();
         let mut published = Vec::new();
         for (index, (role, id)) in roles.iter().enumerate() {
@@ -1960,6 +2421,49 @@ impl FileLayer {
                         len: bytes.len(),
                     });
                     published.push(file.clone());
+                    if let Some(plan) = &own_plan {
+                        let planned = &plan.writes[index];
+                        #[cfg(test)]
+                        if self.fail_own_write_verification_after == Some(published.len()) {
+                            return Err(CommitError::ContinuityUnknown {
+                                published,
+                                role: *role,
+                                path: planned.entry_path.clone(),
+                                reason: "injected post-write receipt verification failure".into(),
+                            });
+                        }
+                        let after =
+                            KnownFileState::capture_verified_after(&planned.entry_path, bytes)
+                                .map_err(|reason| CommitError::ContinuityUnknown {
+                                    published: published.clone(),
+                                    role: *role,
+                                    path: planned.entry_path.clone(),
+                                    reason,
+                                })?;
+                        if planned.strategy == WriteStrategy::WriteThrough {
+                            let before = planned
+                                .before
+                                .regular()
+                                .expect("planned write-through before");
+                            let after_regular = after.regular().expect("verified after is regular");
+                            if before.0 != after_regular.0 || before.1 != after_regular.1 {
+                                return Err(CommitError::ContinuityUnknown {
+                                    published,
+                                    role: *role,
+                                    path: planned.entry_path.clone(),
+                                    reason: "write-through changed the target identity".into(),
+                                });
+                            }
+                        }
+                        own_receipts.push(PublishedFileReceipt {
+                            role: planned.role,
+                            id: planned.id.clone(),
+                            entry_path: planned.entry_path.clone(),
+                            strategy: planned.strategy,
+                            before: planned.before.clone(),
+                            after,
+                        });
+                    }
                     #[cfg(test)]
                     if self.fail_after_publish == Some(published.len()) {
                         let (next_role, next_id) = roles[index + 1].clone();
@@ -1970,6 +2474,14 @@ impl FileLayer {
                             .target
                             .entry_path
                             .clone();
+                        if own_plan.is_some() {
+                            return Err(CommitError::ContinuityUnknown {
+                                published,
+                                role: next_role,
+                                path: next_path,
+                                reason: "injected late publication failure".into(),
+                            });
+                        }
                         return Err(CommitError::Partial {
                             published,
                             role: next_role,
@@ -1991,6 +2503,14 @@ impl FileLayer {
                         target: path.clone(),
                         reason: reason.clone(),
                     });
+                    if own_plan.is_some() {
+                        return Err(CommitError::ContinuityUnknown {
+                            published,
+                            role: *role,
+                            path,
+                            reason,
+                        });
+                    }
                     return Err(CommitError::Partial {
                         published,
                         role: *role,
@@ -2001,6 +2521,45 @@ impl FileLayer {
                     });
                 }
             }
+        }
+        if let Some(plan) = own_plan {
+            #[cfg(test)]
+            if let Some(path) = &self.inject_directory_entry_after_publish {
+                std::fs::write(path, b"unexpected\n").expect("inject directory entry");
+            }
+            let delta = Self::finish_own_writes(plan, own_receipts, &published)?;
+            if let Some(guard) = self.continuity.take() {
+                let receipt = PublicationReceipt::from_verified_delta(
+                    guard.ticket.expected_head(),
+                    guard.ticket.request_epoch(),
+                    guard.ticket.source_sha256(),
+                    Some(guard.main.entry_path.clone()),
+                    delta.clone(),
+                );
+                let handle = guard.ticket.handle();
+                let result = {
+                    let mut owner = handle.borrow_mut();
+                    owner
+                        .apply_verified_receipt(&receipt)
+                        .map(|()| owner.head())
+                };
+                match result {
+                    Ok(head) => committed.continuity_head = Some(head),
+                    Err(error) => {
+                        return Err(CommitError::ContinuityUnknown {
+                            published,
+                            role: PublishRole::Output,
+                            path: receipt
+                                .writes
+                                .last()
+                                .map(|write| write.entry_path.clone())
+                                .unwrap_or_default(),
+                            reason: format!("verified publication receipt failed: {error}"),
+                        });
+                    }
+                }
+            }
+            committed.own_writes = Some(delta);
         }
         committed.journal = self.journal.take_events();
         Ok(committed)
@@ -2124,5 +2683,13 @@ fn write_at(entry: &mut FileEntry, position: usize, bytes: &[u8]) {
 impl FileLayer {
     pub(crate) fn fail_after_publications(&mut self, count: usize) {
         self.fail_after_publish = Some(count);
+    }
+
+    pub(crate) fn fail_own_write_verification_after(&mut self, count: usize) {
+        self.fail_own_write_verification_after = Some(count);
+    }
+
+    pub(crate) fn inject_directory_entry_after_publish(&mut self, path: PathBuf) {
+        self.inject_directory_entry_after_publish = Some(path);
     }
 }

@@ -33,8 +33,10 @@ use std::sync::Arc;
 use crate::ids::TokenList;
 use crate::{InputName, Vm};
 
+use super::continuity::ContinuitySnapshot;
 use super::edit::{
-    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, SessionEditAdmission,
+    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, MainSourceOrigin,
+    SessionEditAdmission,
 };
 use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
 
@@ -178,6 +180,9 @@ pub(crate) struct SessionSnapshot {
     pub(crate) capture_id: Arc<()>,
     pub(crate) edit_baseline: EditSnapshotBaseline,
     pub(crate) vm: Vm,
+    /// Plain-data continuity binding captured with this checkpoint.  The
+    /// owner handle itself is deliberately absent.
+    pub(crate) continuity: Option<ContinuitySnapshot>,
 }
 
 /// Result of running toward a requested boundary.
@@ -318,6 +323,60 @@ impl CompileAttempt {
         // so the paused original stays untouched.  Disabled sessions no-op.
         vm.host.capture_local_baseline_if_observed();
         let edit_baseline = edit::capture_edit_baseline(&vm);
+        let continuity = match &self.continuity {
+            Some(ticket) => {
+                let source = match &edit_baseline {
+                    EditSnapshotBaseline::Available { source, .. } => source,
+                    EditSnapshotBaseline::Unavailable(reason) => {
+                        return Err(SnapshotError::Unsupported(format!(
+                            "continuity snapshot requires a main edit baseline: {reason:?}"
+                        )));
+                    }
+                };
+                super::continuity::verify_source_request(
+                    ticket.key(),
+                    ticket.requested_source(),
+                    source,
+                    &vm.job_name,
+                    source.raw_sha256,
+                )
+                .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+                let current_inode = if source.origin == MainSourceOrigin::Disk {
+                    use std::os::unix::fs::MetadataExt;
+                    std::fs::metadata(&source.canonical)
+                        .ok()
+                        .filter(|meta| meta.is_file())
+                        .map(|meta| (meta.dev(), meta.ino()))
+                } else {
+                    None
+                };
+                let main = super::continuity::MainSourceIdentity::from_baseline(
+                    source,
+                    current_inode,
+                    &vm.job_name,
+                );
+                let owner = ticket.handle().borrow();
+                owner
+                    .check_publication(ticket)
+                    .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+                let world = owner.current_world().ok_or_else(|| {
+                    SnapshotError::Unsupported(
+                        "continuity owner has no verified current world".into(),
+                    )
+                })?;
+                world
+                    .validate_current(&main.canonical)
+                    .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+                Some(super::continuity::ContinuitySnapshot {
+                    key: ticket.key().clone(),
+                    capture_request_epoch: owner.request_epoch(),
+                    capture_head: owner.head(),
+                    world_digest: world.world_digest(),
+                    main,
+                })
+            }
+            None => None,
+        };
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -329,6 +388,7 @@ impl CompileAttempt {
             capture_id: Arc::new(()),
             edit_baseline,
             vm,
+            continuity,
         })
     }
 
@@ -359,6 +419,11 @@ impl SessionSnapshot {
         if !Arc::ptr_eq(&self.identity.session, &session.identity) {
             return Err(SnapshotError::DifferentSession);
         }
+        if self.continuity.is_some() {
+            return Err(SnapshotError::Unsupported(
+                "continuity P1 does not enable unedited snapshot instantiation".into(),
+            ));
+        }
         if self.identity.cwd != session.env.cwd
             || self.identity.format_sha256 != session.format.sha256
         {
@@ -381,6 +446,11 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            continuity: None,
+            #[cfg(test)]
+            continuity_fail_after: None,
+            #[cfg(test)]
+            continuity_inject_entry_after_publish: None,
         })
     }
 
@@ -411,8 +481,18 @@ impl SessionSnapshot {
             return Err(SnapshotError::AdmissionFromDifferentSnapshot);
         }
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
-        let vm = edit::derive(self, &admission, vm)
+        let mut vm = edit::derive(self, &admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        if let Some(continuity) = &admission.continuity {
+            let layer = vm
+                .host
+                .attempt_layer_mut()
+                .ok_or_else(|| SnapshotError::Unsupported("attempt layer missing".into()))?;
+            layer
+                .rebind_output_preconditions(&continuity.expected_world, &continuity.main)
+                .map_err(SnapshotError::Unsupported)?;
+        }
+        let continuity = admission.continuity.map(|continuity| continuity.ticket);
         let status = AttemptStatus {
             exit_failure: vm.exit_failure(),
             pages: vm.total_pages,
@@ -429,6 +509,11 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            continuity,
+            #[cfg(test)]
+            continuity_fail_after: None,
+            #[cfg(test)]
+            continuity_inject_entry_after_publish: None,
         })
     }
 

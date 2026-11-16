@@ -1,0 +1,44 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 16 tests
+test session::continuity_tests::continuity_disabled_default_constructs_nothing_and_commits_ordinarily ... ok
+test session::continuity_tests::continuity_explicit_requests_revoke_same_byte_memory_permission ... ok
+test session::continuity_tests::continuity_main_source_output_alias_refused ... ok
+test session::continuity_tests::continuity_memory_checkpoint_p0_p1_smoke ... ok
+test session::continuity_tests::continuity_one_checkpoint_p0_p1_p2_smoke ... ok
+test session::continuity_tests::continuity_post_admission_owned_tamper_refuses_before_write ... ok
+test session::continuity_tests::continuity_pre_admission_owned_tamper_refuses ... ok
+test session::continuity_tests::continuity_receipt_apply_enforces_captured_entry_cap ... ok
+test session::continuity_tests::continuity_receipt_apply_is_exact_and_replay_is_unknown ... ok
+test session::continuity_tests::continuity_receipt_head_overflow_marks_unknown ... ok
+test session::continuity_tests::continuity_receipt_producer_marks_unknown_after_failed_postverification ... ok
+test session::continuity_tests::continuity_receipt_producer_refuses_hardlink_before_write ... ok
+test session::continuity_tests::continuity_receipt_producer_refuses_unexpected_directory_entry ... ok
+test session::continuity_tests::continuity_scope_change_and_epoch_overflow_fail_closed ... ok
+test session::continuity_tests::continuity_second_start_same_memory_bytes_revokes_first_ticket ... ok
+test session::continuity_tests::continuity_start_is_a_request_event_and_original_commit_advances_head ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 411 filtered out; finished in 11.75s
+
