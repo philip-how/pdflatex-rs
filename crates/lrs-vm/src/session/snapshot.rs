@@ -302,6 +302,14 @@ impl CompileAttempt {
         if self.phase != AttemptPhase::Paused {
             return Err(SnapshotError::NotPaused);
         }
+        if self.continuity.is_some() {
+            // P0 has no snapshot/ticket rebinding.  Refusing is explicit and
+            // keeps a paused continuity attempt from publishing without a
+            // ticket after resumption.
+            return Err(SnapshotError::Unsupported(
+                "publication continuity P0 has no snapshot ticket binding".into(),
+            ));
+        }
         if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
             return Err(SnapshotError::Unsupported(
                 "active loaded-checkpoint tracking guards are not snapshotable".into(),
@@ -381,6 +389,7 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            continuity: None,
         })
     }
 
@@ -429,6 +438,7 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            continuity: None,
         })
     }
 

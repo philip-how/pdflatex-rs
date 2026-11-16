@@ -1255,6 +1255,7 @@ fn fixed_six_case_three_attempt_campaign() {
             stdin: StdinPolicy::Closed,
             translate_file: None,
             observation: crate::session::ObservationPolicy::Disabled,
+            continuity: crate::session::ContinuityPolicy::Disabled,
         };
         let session = Session::new_with_env_overrides(
             &format,
