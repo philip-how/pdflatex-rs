@@ -1,0 +1,30 @@
+02010-warmaux-AfterFirstShipout	branch-e2e	mean=249824129	median=248457336	min=247690694	max=258992916
+02010-warmaux-AfterFirstShipout	clean-untracked-total	mean=377232451	median=375352921	min=374516534	max=382305687
+02010-warmaux-AfterFirstShipout	clean-tracked-total	mean=383323954	median=382716275	min=381172407	max=388465230
+02010-warmaux-AfterFirstShipout	one-time-setup-capture	170790506	session=28039856	setup=16806667	boundary=118418515	capture=7525468
+02010-warmaux-AfterFirstShipout	reset-mean-median	mean=2406051	median=643538	edit-write-mean=110108
+02010-warmaux-EndPreamble	branch-e2e	mean=270975171	median=265522418	min=263064266	max=303451451
+02010-warmaux-EndPreamble	clean-untracked-total	mean=385911338	median=378735671	min=373537355	max=434571520
+02010-warmaux-EndPreamble	clean-tracked-total	mean=393236461	median=385453211	min=381723970	max=437850114
+02010-warmaux-EndPreamble	one-time-setup-capture	200380226	session=25760121	setup=17504348	boundary=152708993	capture=4406764
+02010-warmaux-EndPreamble	reset-mean-median	mean=2208017	median=708795	edit-write-mean=112320
+hyperref-pass2-AfterFirstShipout	branch-e2e	mean=31099983	median=31078122	min=30840641	max=31421335
+hyperref-pass2-AfterFirstShipout	clean-untracked-total	mean=184949469	median=184919748	min=184114334	max=186619644
+hyperref-pass2-AfterFirstShipout	clean-tracked-total	mean=187808031	median=187662545	min=186651781	max=189691663
+hyperref-pass2-AfterFirstShipout	one-time-setup-capture	176863235	session=23412152	setup=17300892	boundary=129674449	capture=6475742
+hyperref-pass2-AfterFirstShipout	reset-mean-median	mean=498590	median=503205	edit-write-mean=35254
+hyperref-pass2-EndPreamble	branch-e2e	mean=36485198	median=36225501	min=35874191	max=37168529
+hyperref-pass2-EndPreamble	clean-untracked-total	mean=189409365	median=189419914	min=187810642	max=191246465
+hyperref-pass2-EndPreamble	clean-tracked-total	mean=192288610	median=192491604	min=189299064	max=193619704
+hyperref-pass2-EndPreamble	one-time-setup-capture	230764268	session=25731566	setup=16752772	boundary=183808971	capture=4470959
+hyperref-pass2-EndPreamble	reset-mean-median	mean=510243	median=508989	edit-write-mean=27224
+plain-AfterFirstShipout	branch-e2e	mean=10886802	median=10597262	min=10450765	max=11674061
+plain-AfterFirstShipout	clean-untracked-total	mean=67882545	median=69154348	min=64442810	max=70581030
+plain-AfterFirstShipout	clean-tracked-total	mean=68731907	median=70943509	min=65280787	max=71643937
+plain-AfterFirstShipout	one-time-setup-capture	65240775	session=23193162	setup=17150081	boundary=20826997	capture=4070535
+plain-AfterFirstShipout	reset-mean-median	mean=237065	median=236797	edit-write-mean=32076
+plain-EndPreamble	branch-e2e	mean=14719925	median=14604480	min=14547490	max=15093064
+plain-EndPreamble	clean-untracked-total	mean=66875351	median=66623049	min=64361876	max=69442187
+plain-EndPreamble	clean-tracked-total	mean=65382066	median=65287158	min=64951980	max=65975424
+plain-EndPreamble	one-time-setup-capture	58292005	session=23216043	setup=17042189	boundary=15109042	capture=2924731
+plain-EndPreamble	reset-mean-median	mean=220907	median=220602	edit-write-mean=51974

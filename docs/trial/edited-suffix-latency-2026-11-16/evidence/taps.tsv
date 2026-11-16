@@ -1,0 +1,903 @@
+02010-warmaux-AfterFirstShipout	capture	capture.deep_clone	7163244
+02010-warmaux-AfterFirstShipout	capture	capture.edit_baseline	211296
+02010-warmaux-AfterFirstShipout	capture	capture.local_baseline	144477
+02010-warmaux-AfterFirstShipout	sample0	branch	admit.build_readset	110432
+02010-warmaux-AfterFirstShipout	sample0	branch	admit.read_edited	8828
+02010-warmaux-AfterFirstShipout	sample0	branch	admit.validate_readset	11229622
+02010-warmaux-AfterFirstShipout	sample0	branch	commit.flush	80
+02010-warmaux-AfterFirstShipout	sample0	branch	commit.guard	12318865
+02010-warmaux-AfterFirstShipout	sample0	branch	commit.preflight	29886
+02010-warmaux-AfterFirstShipout	sample0	branch	guard.late_lookups	912956
+02010-warmaux-AfterFirstShipout	sample0	branch	guard.late_resources	306201
+02010-warmaux-AfterFirstShipout	sample0	branch	guard.main_source	61716
+02010-warmaux-AfterFirstShipout	sample0	branch	guard.readset	11034972
+02010-warmaux-AfterFirstShipout	sample0	branch	instantiate.deep_clone	8854863
+02010-warmaux-AfterFirstShipout	sample0	branch	instantiate.derive	292727
+02010-warmaux-AfterFirstShipout	sample0	branch	validate.local	183382
+02010-warmaux-AfterFirstShipout	sample0	branch	validate.resolver	949431
+02010-warmaux-AfterFirstShipout	sample1	branch	admit.build_readset	71134
+02010-warmaux-AfterFirstShipout	sample1	branch	admit.read_edited	21985
+02010-warmaux-AfterFirstShipout	sample1	branch	admit.validate_readset	11393202
+02010-warmaux-AfterFirstShipout	sample1	branch	commit.flush	54
+02010-warmaux-AfterFirstShipout	sample1	branch	commit.guard	12399828
+02010-warmaux-AfterFirstShipout	sample1	branch	commit.preflight	29828
+02010-warmaux-AfterFirstShipout	sample1	branch	guard.late_lookups	909857
+02010-warmaux-AfterFirstShipout	sample1	branch	guard.late_resources	302826
+02010-warmaux-AfterFirstShipout	sample1	branch	guard.main_source	62110
+02010-warmaux-AfterFirstShipout	sample1	branch	guard.readset	11121348
+02010-warmaux-AfterFirstShipout	sample1	branch	instantiate.deep_clone	4210537
+02010-warmaux-AfterFirstShipout	sample1	branch	instantiate.derive	221914
+02010-warmaux-AfterFirstShipout	sample1	branch	validate.local	188557
+02010-warmaux-AfterFirstShipout	sample1	branch	validate.resolver	851013
+02010-warmaux-AfterFirstShipout	sample2	branch	admit.build_readset	75837
+02010-warmaux-AfterFirstShipout	sample2	branch	admit.read_edited	9647
+02010-warmaux-AfterFirstShipout	sample2	branch	admit.validate_readset	11241423
+02010-warmaux-AfterFirstShipout	sample2	branch	commit.flush	51
+02010-warmaux-AfterFirstShipout	sample2	branch	commit.guard	12453768
+02010-warmaux-AfterFirstShipout	sample2	branch	commit.preflight	29619
+02010-warmaux-AfterFirstShipout	sample2	branch	guard.late_lookups	921652
+02010-warmaux-AfterFirstShipout	sample2	branch	guard.late_resources	313922
+02010-warmaux-AfterFirstShipout	sample2	branch	guard.main_source	61952
+02010-warmaux-AfterFirstShipout	sample2	branch	guard.readset	11152062
+02010-warmaux-AfterFirstShipout	sample2	branch	instantiate.deep_clone	4242480
+02010-warmaux-AfterFirstShipout	sample2	branch	instantiate.derive	216179
+02010-warmaux-AfterFirstShipout	sample2	branch	validate.local	183139
+02010-warmaux-AfterFirstShipout	sample2	branch	validate.resolver	872257
+02010-warmaux-AfterFirstShipout	sample3	branch	admit.build_readset	86116
+02010-warmaux-AfterFirstShipout	sample3	branch	admit.read_edited	20217
+02010-warmaux-AfterFirstShipout	sample3	branch	admit.validate_readset	11664317
+02010-warmaux-AfterFirstShipout	sample3	branch	commit.flush	76
+02010-warmaux-AfterFirstShipout	sample3	branch	commit.guard	12436839
+02010-warmaux-AfterFirstShipout	sample3	branch	commit.preflight	30662
+02010-warmaux-AfterFirstShipout	sample3	branch	guard.late_lookups	927901
+02010-warmaux-AfterFirstShipout	sample3	branch	guard.late_resources	308005
+02010-warmaux-AfterFirstShipout	sample3	branch	guard.main_source	62242
+02010-warmaux-AfterFirstShipout	sample3	branch	guard.readset	11134550
+02010-warmaux-AfterFirstShipout	sample3	branch	instantiate.deep_clone	4216627
+02010-warmaux-AfterFirstShipout	sample3	branch	instantiate.derive	215893
+02010-warmaux-AfterFirstShipout	sample3	branch	validate.local	189490
+02010-warmaux-AfterFirstShipout	sample3	branch	validate.resolver	851348
+02010-warmaux-AfterFirstShipout	sample4	branch	admit.build_readset	69333
+02010-warmaux-AfterFirstShipout	sample4	branch	admit.read_edited	9624
+02010-warmaux-AfterFirstShipout	sample4	branch	admit.validate_readset	11245360
+02010-warmaux-AfterFirstShipout	sample4	branch	commit.flush	83
+02010-warmaux-AfterFirstShipout	sample4	branch	commit.guard	12420559
+02010-warmaux-AfterFirstShipout	sample4	branch	commit.preflight	30392
+02010-warmaux-AfterFirstShipout	sample4	branch	guard.late_lookups	943307
+02010-warmaux-AfterFirstShipout	sample4	branch	guard.late_resources	308050
+02010-warmaux-AfterFirstShipout	sample4	branch	guard.main_source	61939
+02010-warmaux-AfterFirstShipout	sample4	branch	guard.readset	11104027
+02010-warmaux-AfterFirstShipout	sample4	branch	instantiate.deep_clone	4186506
+02010-warmaux-AfterFirstShipout	sample4	branch	instantiate.derive	225860
+02010-warmaux-AfterFirstShipout	sample4	branch	validate.local	180738
+02010-warmaux-AfterFirstShipout	sample4	branch	validate.resolver	836363
+02010-warmaux-AfterFirstShipout	sample5	branch	admit.build_readset	70749
+02010-warmaux-AfterFirstShipout	sample5	branch	admit.read_edited	23811
+02010-warmaux-AfterFirstShipout	sample5	branch	admit.validate_readset	11363922
+02010-warmaux-AfterFirstShipout	sample5	branch	commit.flush	51
+02010-warmaux-AfterFirstShipout	sample5	branch	commit.guard	12473563
+02010-warmaux-AfterFirstShipout	sample5	branch	commit.preflight	29909
+02010-warmaux-AfterFirstShipout	sample5	branch	guard.late_lookups	905006
+02010-warmaux-AfterFirstShipout	sample5	branch	guard.late_resources	308620
+02010-warmaux-AfterFirstShipout	sample5	branch	guard.main_source	61990
+02010-warmaux-AfterFirstShipout	sample5	branch	guard.readset	11193678
+02010-warmaux-AfterFirstShipout	sample5	branch	instantiate.deep_clone	4153372
+02010-warmaux-AfterFirstShipout	sample5	branch	instantiate.derive	216924
+02010-warmaux-AfterFirstShipout	sample5	branch	validate.local	192955
+02010-warmaux-AfterFirstShipout	sample5	branch	validate.resolver	856174
+02010-warmaux-AfterFirstShipout	sample6	branch	admit.build_readset	75395
+02010-warmaux-AfterFirstShipout	sample6	branch	admit.read_edited	11081
+02010-warmaux-AfterFirstShipout	sample6	branch	admit.validate_readset	11284547
+02010-warmaux-AfterFirstShipout	sample6	branch	commit.flush	65
+02010-warmaux-AfterFirstShipout	sample6	branch	commit.guard	12554290
+02010-warmaux-AfterFirstShipout	sample6	branch	commit.preflight	30076
+02010-warmaux-AfterFirstShipout	sample6	branch	guard.late_lookups	903526
+02010-warmaux-AfterFirstShipout	sample6	branch	guard.late_resources	309597
+02010-warmaux-AfterFirstShipout	sample6	branch	guard.main_source	61365
+02010-warmaux-AfterFirstShipout	sample6	branch	guard.readset	11275722
+02010-warmaux-AfterFirstShipout	sample6	branch	instantiate.deep_clone	4158064
+02010-warmaux-AfterFirstShipout	sample6	branch	instantiate.derive	211496
+02010-warmaux-AfterFirstShipout	sample6	branch	validate.local	184239
+02010-warmaux-AfterFirstShipout	sample6	branch	validate.resolver	872553
+02010-warmaux-AfterFirstShipout	sample7	branch	admit.build_readset	73363
+02010-warmaux-AfterFirstShipout	sample7	branch	admit.read_edited	24035
+02010-warmaux-AfterFirstShipout	sample7	branch	admit.validate_readset	11421480
+02010-warmaux-AfterFirstShipout	sample7	branch	commit.flush	88
+02010-warmaux-AfterFirstShipout	sample7	branch	commit.guard	12404922
+02010-warmaux-AfterFirstShipout	sample7	branch	commit.preflight	29432
+02010-warmaux-AfterFirstShipout	sample7	branch	guard.late_lookups	917132
+02010-warmaux-AfterFirstShipout	sample7	branch	guard.late_resources	308856
+02010-warmaux-AfterFirstShipout	sample7	branch	guard.main_source	66215
+02010-warmaux-AfterFirstShipout	sample7	branch	guard.readset	11109175
+02010-warmaux-AfterFirstShipout	sample7	branch	instantiate.deep_clone	4195396
+02010-warmaux-AfterFirstShipout	sample7	branch	instantiate.derive	221724
+02010-warmaux-AfterFirstShipout	sample7	branch	validate.local	189203
+02010-warmaux-AfterFirstShipout	sample7	branch	validate.resolver	880172
+02010-warmaux-AfterFirstShipout	sample8	branch	admit.build_readset	73162
+02010-warmaux-AfterFirstShipout	sample8	branch	admit.read_edited	12551
+02010-warmaux-AfterFirstShipout	sample8	branch	admit.validate_readset	11261648
+02010-warmaux-AfterFirstShipout	sample8	branch	commit.flush	78
+02010-warmaux-AfterFirstShipout	sample8	branch	commit.guard	12589609
+02010-warmaux-AfterFirstShipout	sample8	branch	commit.preflight	30052
+02010-warmaux-AfterFirstShipout	sample8	branch	guard.late_lookups	934960
+02010-warmaux-AfterFirstShipout	sample8	branch	guard.late_resources	350371
+02010-warmaux-AfterFirstShipout	sample8	branch	guard.main_source	61506
+02010-warmaux-AfterFirstShipout	sample8	branch	guard.readset	11238594
+02010-warmaux-AfterFirstShipout	sample8	branch	instantiate.deep_clone	4194455
+02010-warmaux-AfterFirstShipout	sample8	branch	instantiate.derive	214533
+02010-warmaux-AfterFirstShipout	sample8	branch	validate.local	183180
+02010-warmaux-AfterFirstShipout	sample8	branch	validate.resolver	876786
+02010-warmaux-AfterFirstShipout	second-edit	admit.build_readset	71049
+02010-warmaux-AfterFirstShipout	second-edit	admit.read_edited	30403
+02010-warmaux-AfterFirstShipout	second-edit	admit.validate_readset	11272950
+02010-warmaux-AfterFirstShipout	second-edit	commit.flush	87
+02010-warmaux-AfterFirstShipout	second-edit	commit.guard	12460369
+02010-warmaux-AfterFirstShipout	second-edit	commit.preflight	30764
+02010-warmaux-AfterFirstShipout	second-edit	guard.late_lookups	895995
+02010-warmaux-AfterFirstShipout	second-edit	guard.late_resources	307679
+02010-warmaux-AfterFirstShipout	second-edit	guard.main_source	62785
+02010-warmaux-AfterFirstShipout	second-edit	guard.readset	11190363
+02010-warmaux-AfterFirstShipout	second-edit	instantiate.deep_clone	4193979
+02010-warmaux-AfterFirstShipout	second-edit	instantiate.derive	218820
+02010-warmaux-AfterFirstShipout	second-edit	validate.local	191170
+02010-warmaux-AfterFirstShipout	second-edit	validate.resolver	849225
+02010-warmaux-EndPreamble	capture	capture.deep_clone	4103594
+02010-warmaux-EndPreamble	capture	capture.edit_baseline	174656
+02010-warmaux-EndPreamble	capture	capture.local_baseline	122447
+02010-warmaux-EndPreamble	sample0	branch	admit.build_readset	55108
+02010-warmaux-EndPreamble	sample0	branch	admit.read_edited	8708
+02010-warmaux-EndPreamble	sample0	branch	admit.validate_readset	8838707
+02010-warmaux-EndPreamble	sample0	branch	commit.flush	122
+02010-warmaux-EndPreamble	sample0	branch	commit.guard	17193117
+02010-warmaux-EndPreamble	sample0	branch	commit.preflight	34202
+02010-warmaux-EndPreamble	sample0	branch	guard.late_lookups	3209692
+02010-warmaux-EndPreamble	sample0	branch	guard.late_resources	1505027
+02010-warmaux-EndPreamble	sample0	branch	guard.main_source	93887
+02010-warmaux-EndPreamble	sample0	branch	guard.readset	12372345
+02010-warmaux-EndPreamble	sample0	branch	instantiate.deep_clone	5563732
+02010-warmaux-EndPreamble	sample0	branch	instantiate.derive	230875
+02010-warmaux-EndPreamble	sample0	branch	validate.local	225477
+02010-warmaux-EndPreamble	sample0	branch	validate.resolver	1070569
+02010-warmaux-EndPreamble	sample1	branch	admit.build_readset	53526
+02010-warmaux-EndPreamble	sample1	branch	admit.read_edited	26069
+02010-warmaux-EndPreamble	sample1	branch	admit.validate_readset	9830258
+02010-warmaux-EndPreamble	sample1	branch	commit.flush	78
+02010-warmaux-EndPreamble	sample1	branch	commit.guard	13056113
+02010-warmaux-EndPreamble	sample1	branch	commit.preflight	33302
+02010-warmaux-EndPreamble	sample1	branch	guard.late_lookups	2009772
+02010-warmaux-EndPreamble	sample1	branch	guard.late_resources	1101907
+02010-warmaux-EndPreamble	sample1	branch	guard.main_source	68905
+02010-warmaux-EndPreamble	sample1	branch	guard.readset	9867697
+02010-warmaux-EndPreamble	sample1	branch	instantiate.deep_clone	4049398
+02010-warmaux-EndPreamble	sample1	branch	instantiate.derive	224577
+02010-warmaux-EndPreamble	sample1	branch	validate.local	220411
+02010-warmaux-EndPreamble	sample1	branch	validate.resolver	969071
+02010-warmaux-EndPreamble	sample2	branch	admit.build_readset	49839
+02010-warmaux-EndPreamble	sample2	branch	admit.read_edited	11997
+02010-warmaux-EndPreamble	sample2	branch	admit.validate_readset	9979753
+02010-warmaux-EndPreamble	sample2	branch	commit.flush	59
+02010-warmaux-EndPreamble	sample2	branch	commit.guard	13022065
+02010-warmaux-EndPreamble	sample2	branch	commit.preflight	33555
+02010-warmaux-EndPreamble	sample2	branch	guard.late_lookups	2006795
+02010-warmaux-EndPreamble	sample2	branch	guard.late_resources	1110775
+02010-warmaux-EndPreamble	sample2	branch	guard.main_source	68487
+02010-warmaux-EndPreamble	sample2	branch	guard.readset	9826480
+02010-warmaux-EndPreamble	sample2	branch	instantiate.deep_clone	3796750
+02010-warmaux-EndPreamble	sample2	branch	instantiate.derive	223236
+02010-warmaux-EndPreamble	sample2	branch	validate.local	220267
+02010-warmaux-EndPreamble	sample2	branch	validate.resolver	947448
+02010-warmaux-EndPreamble	sample3	branch	admit.build_readset	48355
+02010-warmaux-EndPreamble	sample3	branch	admit.read_edited	26149
+02010-warmaux-EndPreamble	sample3	branch	admit.validate_readset	8937046
+02010-warmaux-EndPreamble	sample3	branch	commit.flush	72
+02010-warmaux-EndPreamble	sample3	branch	commit.guard	11847903
+02010-warmaux-EndPreamble	sample3	branch	commit.preflight	30984
+02010-warmaux-EndPreamble	sample3	branch	guard.late_lookups	1834480
+02010-warmaux-EndPreamble	sample3	branch	guard.late_resources	973429
+02010-warmaux-EndPreamble	sample3	branch	guard.main_source	62060
+02010-warmaux-EndPreamble	sample3	branch	guard.readset	8973067
+02010-warmaux-EndPreamble	sample3	branch	instantiate.deep_clone	3383772
+02010-warmaux-EndPreamble	sample3	branch	instantiate.derive	239862
+02010-warmaux-EndPreamble	sample3	branch	validate.local	185140
+02010-warmaux-EndPreamble	sample3	branch	validate.resolver	844415
+02010-warmaux-EndPreamble	sample4	branch	admit.build_readset	49551
+02010-warmaux-EndPreamble	sample4	branch	admit.read_edited	10213
+02010-warmaux-EndPreamble	sample4	branch	admit.validate_readset	8976477
+02010-warmaux-EndPreamble	sample4	branch	commit.flush	58
+02010-warmaux-EndPreamble	sample4	branch	commit.guard	11642454
+02010-warmaux-EndPreamble	sample4	branch	commit.preflight	29847
+02010-warmaux-EndPreamble	sample4	branch	guard.late_lookups	1794653
+02010-warmaux-EndPreamble	sample4	branch	guard.late_resources	978134
+02010-warmaux-EndPreamble	sample4	branch	guard.main_source	62368
+02010-warmaux-EndPreamble	sample4	branch	guard.readset	8802737
+02010-warmaux-EndPreamble	sample4	branch	instantiate.deep_clone	3493223
+02010-warmaux-EndPreamble	sample4	branch	instantiate.derive	216913
+02010-warmaux-EndPreamble	sample4	branch	validate.local	174773
+02010-warmaux-EndPreamble	sample4	branch	validate.resolver	869196
+02010-warmaux-EndPreamble	sample5	branch	admit.build_readset	50629
+02010-warmaux-EndPreamble	sample5	branch	admit.read_edited	23469
+02010-warmaux-EndPreamble	sample5	branch	admit.validate_readset	8989801
+02010-warmaux-EndPreamble	sample5	branch	commit.flush	87
+02010-warmaux-EndPreamble	sample5	branch	commit.guard	11654827
+02010-warmaux-EndPreamble	sample5	branch	commit.preflight	30872
+02010-warmaux-EndPreamble	sample5	branch	guard.late_lookups	1783585
+02010-warmaux-EndPreamble	sample5	branch	guard.late_resources	996784
+02010-warmaux-EndPreamble	sample5	branch	guard.main_source	61685
+02010-warmaux-EndPreamble	sample5	branch	guard.readset	8807672
+02010-warmaux-EndPreamble	sample5	branch	instantiate.deep_clone	3342862
+02010-warmaux-EndPreamble	sample5	branch	instantiate.derive	199446
+02010-warmaux-EndPreamble	sample5	branch	validate.local	182246
+02010-warmaux-EndPreamble	sample5	branch	validate.resolver	827139
+02010-warmaux-EndPreamble	sample6	branch	admit.build_readset	44674
+02010-warmaux-EndPreamble	sample6	branch	admit.read_edited	15645
+02010-warmaux-EndPreamble	sample6	branch	admit.validate_readset	9048134
+02010-warmaux-EndPreamble	sample6	branch	commit.flush	83
+02010-warmaux-EndPreamble	sample6	branch	commit.guard	11812927
+02010-warmaux-EndPreamble	sample6	branch	commit.preflight	29378
+02010-warmaux-EndPreamble	sample6	branch	guard.late_lookups	1816777
+02010-warmaux-EndPreamble	sample6	branch	guard.late_resources	978529
+02010-warmaux-EndPreamble	sample6	branch	guard.main_source	61905
+02010-warmaux-EndPreamble	sample6	branch	guard.readset	8951567
+02010-warmaux-EndPreamble	sample6	branch	instantiate.deep_clone	3395202
+02010-warmaux-EndPreamble	sample6	branch	instantiate.derive	202190
+02010-warmaux-EndPreamble	sample6	branch	validate.local	184382
+02010-warmaux-EndPreamble	sample6	branch	validate.resolver	847487
+02010-warmaux-EndPreamble	sample7	branch	admit.build_readset	48926
+02010-warmaux-EndPreamble	sample7	branch	admit.read_edited	21880
+02010-warmaux-EndPreamble	sample7	branch	admit.validate_readset	9162133
+02010-warmaux-EndPreamble	sample7	branch	commit.flush	83
+02010-warmaux-EndPreamble	sample7	branch	commit.guard	11698688
+02010-warmaux-EndPreamble	sample7	branch	commit.preflight	32538
+02010-warmaux-EndPreamble	sample7	branch	guard.late_lookups	1848743
+02010-warmaux-EndPreamble	sample7	branch	guard.late_resources	963642
+02010-warmaux-EndPreamble	sample7	branch	guard.main_source	61500
+02010-warmaux-EndPreamble	sample7	branch	guard.readset	8820812
+02010-warmaux-EndPreamble	sample7	branch	instantiate.deep_clone	3408736
+02010-warmaux-EndPreamble	sample7	branch	instantiate.derive	202046
+02010-warmaux-EndPreamble	sample7	branch	validate.local	188533
+02010-warmaux-EndPreamble	sample7	branch	validate.resolver	853664
+02010-warmaux-EndPreamble	sample8	branch	admit.build_readset	43782
+02010-warmaux-EndPreamble	sample8	branch	admit.read_edited	9676
+02010-warmaux-EndPreamble	sample8	branch	admit.validate_readset	8950155
+02010-warmaux-EndPreamble	sample8	branch	commit.flush	80
+02010-warmaux-EndPreamble	sample8	branch	commit.guard	11700912
+02010-warmaux-EndPreamble	sample8	branch	commit.preflight	30544
+02010-warmaux-EndPreamble	sample8	branch	guard.late_lookups	1784091
+02010-warmaux-EndPreamble	sample8	branch	guard.late_resources	977225
+02010-warmaux-EndPreamble	sample8	branch	guard.main_source	61975
+02010-warmaux-EndPreamble	sample8	branch	guard.readset	8872751
+02010-warmaux-EndPreamble	sample8	branch	instantiate.deep_clone	3404638
+02010-warmaux-EndPreamble	sample8	branch	instantiate.derive	197918
+02010-warmaux-EndPreamble	sample8	branch	validate.local	179464
+02010-warmaux-EndPreamble	sample8	branch	validate.resolver	850505
+02010-warmaux-EndPreamble	second-edit	admit.build_readset	53838
+02010-warmaux-EndPreamble	second-edit	admit.read_edited	39639
+02010-warmaux-EndPreamble	second-edit	admit.validate_readset	8986329
+02010-warmaux-EndPreamble	second-edit	commit.flush	87
+02010-warmaux-EndPreamble	second-edit	commit.guard	11701380
+02010-warmaux-EndPreamble	second-edit	commit.preflight	30811
+02010-warmaux-EndPreamble	second-edit	guard.late_lookups	1781242
+02010-warmaux-EndPreamble	second-edit	guard.late_resources	967654
+02010-warmaux-EndPreamble	second-edit	guard.main_source	61488
+02010-warmaux-EndPreamble	second-edit	guard.readset	8876990
+02010-warmaux-EndPreamble	second-edit	instantiate.deep_clone	3863636
+02010-warmaux-EndPreamble	second-edit	instantiate.derive	201447
+02010-warmaux-EndPreamble	second-edit	validate.local	187408
+02010-warmaux-EndPreamble	second-edit	validate.resolver	859123
+hyperref-pass2-AfterFirstShipout	capture	capture.deep_clone	6275285
+hyperref-pass2-AfterFirstShipout	capture	capture.edit_baseline	46152
+hyperref-pass2-AfterFirstShipout	capture	capture.local_baseline	148513
+hyperref-pass2-AfterFirstShipout	sample0	branch	admit.build_readset	91920
+hyperref-pass2-AfterFirstShipout	sample0	branch	admit.read_edited	6628
+hyperref-pass2-AfterFirstShipout	sample0	branch	admit.validate_readset	8760294
+hyperref-pass2-AfterFirstShipout	sample0	branch	commit.flush	63
+hyperref-pass2-AfterFirstShipout	sample0	branch	commit.guard	8683493
+hyperref-pass2-AfterFirstShipout	sample0	branch	commit.preflight	36816
+hyperref-pass2-AfterFirstShipout	sample0	branch	guard.late_lookups	132164
+hyperref-pass2-AfterFirstShipout	sample0	branch	guard.late_resources	472
+hyperref-pass2-AfterFirstShipout	sample0	branch	guard.main_source	4544
+hyperref-pass2-AfterFirstShipout	sample0	branch	guard.readset	8544516
+hyperref-pass2-AfterFirstShipout	sample0	branch	instantiate.deep_clone	8211489
+hyperref-pass2-AfterFirstShipout	sample0	branch	instantiate.derive	318501
+hyperref-pass2-AfterFirstShipout	sample0	branch	validate.local	189377
+hyperref-pass2-AfterFirstShipout	sample0	branch	validate.resolver	1046577
+hyperref-pass2-AfterFirstShipout	sample1	branch	admit.build_readset	95299
+hyperref-pass2-AfterFirstShipout	sample1	branch	admit.read_edited	10234
+hyperref-pass2-AfterFirstShipout	sample1	branch	admit.validate_readset	8692646
+hyperref-pass2-AfterFirstShipout	sample1	branch	commit.flush	55
+hyperref-pass2-AfterFirstShipout	sample1	branch	commit.guard	8877477
+hyperref-pass2-AfterFirstShipout	sample1	branch	commit.preflight	37044
+hyperref-pass2-AfterFirstShipout	sample1	branch	guard.late_lookups	155216
+hyperref-pass2-AfterFirstShipout	sample1	branch	guard.late_resources	150
+hyperref-pass2-AfterFirstShipout	sample1	branch	guard.main_source	4210
+hyperref-pass2-AfterFirstShipout	sample1	branch	guard.readset	8715201
+hyperref-pass2-AfterFirstShipout	sample1	branch	instantiate.deep_clone	4106269
+hyperref-pass2-AfterFirstShipout	sample1	branch	instantiate.derive	66788
+hyperref-pass2-AfterFirstShipout	sample1	branch	validate.local	225896
+hyperref-pass2-AfterFirstShipout	sample1	branch	validate.resolver	895375
+hyperref-pass2-AfterFirstShipout	sample2	branch	admit.build_readset	80564
+hyperref-pass2-AfterFirstShipout	sample2	branch	admit.read_edited	6400
+hyperref-pass2-AfterFirstShipout	sample2	branch	admit.validate_readset	8683536
+hyperref-pass2-AfterFirstShipout	sample2	branch	commit.flush	64
+hyperref-pass2-AfterFirstShipout	sample2	branch	commit.guard	8758620
+hyperref-pass2-AfterFirstShipout	sample2	branch	commit.preflight	36463
+hyperref-pass2-AfterFirstShipout	sample2	branch	guard.late_lookups	158620
+hyperref-pass2-AfterFirstShipout	sample2	branch	guard.late_resources	131
+hyperref-pass2-AfterFirstShipout	sample2	branch	guard.main_source	4144
+hyperref-pass2-AfterFirstShipout	sample2	branch	guard.readset	8593408
+hyperref-pass2-AfterFirstShipout	sample2	branch	instantiate.deep_clone	4155144
+hyperref-pass2-AfterFirstShipout	sample2	branch	instantiate.derive	66390
+hyperref-pass2-AfterFirstShipout	sample2	branch	validate.local	185412
+hyperref-pass2-AfterFirstShipout	sample2	branch	validate.resolver	871005
+hyperref-pass2-AfterFirstShipout	sample3	branch	admit.build_readset	80539
+hyperref-pass2-AfterFirstShipout	sample3	branch	admit.read_edited	10952
+hyperref-pass2-AfterFirstShipout	sample3	branch	admit.validate_readset	8732664
+hyperref-pass2-AfterFirstShipout	sample3	branch	commit.flush	80
+hyperref-pass2-AfterFirstShipout	sample3	branch	commit.guard	8574481
+hyperref-pass2-AfterFirstShipout	sample3	branch	commit.preflight	36966
+hyperref-pass2-AfterFirstShipout	sample3	branch	guard.late_lookups	121404
+hyperref-pass2-AfterFirstShipout	sample3	branch	guard.late_resources	105
+hyperref-pass2-AfterFirstShipout	sample3	branch	guard.main_source	4222
+hyperref-pass2-AfterFirstShipout	sample3	branch	guard.readset	8446622
+hyperref-pass2-AfterFirstShipout	sample3	branch	instantiate.deep_clone	4172277
+hyperref-pass2-AfterFirstShipout	sample3	branch	instantiate.derive	68284
+hyperref-pass2-AfterFirstShipout	sample3	branch	validate.local	209786
+hyperref-pass2-AfterFirstShipout	sample3	branch	validate.resolver	846274
+hyperref-pass2-AfterFirstShipout	sample4	branch	admit.build_readset	81888
+hyperref-pass2-AfterFirstShipout	sample4	branch	admit.read_edited	6499
+hyperref-pass2-AfterFirstShipout	sample4	branch	admit.validate_readset	8684315
+hyperref-pass2-AfterFirstShipout	sample4	branch	commit.flush	81
+hyperref-pass2-AfterFirstShipout	sample4	branch	commit.guard	8559093
+hyperref-pass2-AfterFirstShipout	sample4	branch	commit.preflight	36911
+hyperref-pass2-AfterFirstShipout	sample4	branch	guard.late_lookups	121922
+hyperref-pass2-AfterFirstShipout	sample4	branch	guard.late_resources	485
+hyperref-pass2-AfterFirstShipout	sample4	branch	guard.main_source	4180
+hyperref-pass2-AfterFirstShipout	sample4	branch	guard.readset	8430636
+hyperref-pass2-AfterFirstShipout	sample4	branch	instantiate.deep_clone	4093903
+hyperref-pass2-AfterFirstShipout	sample4	branch	instantiate.derive	66736
+hyperref-pass2-AfterFirstShipout	sample4	branch	validate.local	185750
+hyperref-pass2-AfterFirstShipout	sample4	branch	validate.resolver	898753
+hyperref-pass2-AfterFirstShipout	sample5	branch	admit.build_readset	81766
+hyperref-pass2-AfterFirstShipout	sample5	branch	admit.read_edited	11730
+hyperref-pass2-AfterFirstShipout	sample5	branch	admit.validate_readset	8772806
+hyperref-pass2-AfterFirstShipout	sample5	branch	commit.flush	79
+hyperref-pass2-AfterFirstShipout	sample5	branch	commit.guard	8601136
+hyperref-pass2-AfterFirstShipout	sample5	branch	commit.preflight	37057
+hyperref-pass2-AfterFirstShipout	sample5	branch	guard.late_lookups	127882
+hyperref-pass2-AfterFirstShipout	sample5	branch	guard.late_resources	448
+hyperref-pass2-AfterFirstShipout	sample5	branch	guard.main_source	4369
+hyperref-pass2-AfterFirstShipout	sample5	branch	guard.readset	8466211
+hyperref-pass2-AfterFirstShipout	sample5	branch	instantiate.deep_clone	4160234
+hyperref-pass2-AfterFirstShipout	sample5	branch	instantiate.derive	70383
+hyperref-pass2-AfterFirstShipout	sample5	branch	validate.local	197347
+hyperref-pass2-AfterFirstShipout	sample5	branch	validate.resolver	863967
+hyperref-pass2-AfterFirstShipout	sample6	branch	admit.build_readset	80784
+hyperref-pass2-AfterFirstShipout	sample6	branch	admit.read_edited	6282
+hyperref-pass2-AfterFirstShipout	sample6	branch	admit.validate_readset	8654202
+hyperref-pass2-AfterFirstShipout	sample6	branch	commit.flush	67
+hyperref-pass2-AfterFirstShipout	sample6	branch	commit.guard	8560195
+hyperref-pass2-AfterFirstShipout	sample6	branch	commit.preflight	37073
+hyperref-pass2-AfterFirstShipout	sample6	branch	guard.late_lookups	124051
+hyperref-pass2-AfterFirstShipout	sample6	branch	guard.late_resources	492
+hyperref-pass2-AfterFirstShipout	sample6	branch	guard.main_source	4204
+hyperref-pass2-AfterFirstShipout	sample6	branch	guard.readset	8429528
+hyperref-pass2-AfterFirstShipout	sample6	branch	instantiate.deep_clone	4134717
+hyperref-pass2-AfterFirstShipout	sample6	branch	instantiate.derive	63053
+hyperref-pass2-AfterFirstShipout	sample6	branch	validate.local	183994
+hyperref-pass2-AfterFirstShipout	sample6	branch	validate.resolver	839584
+hyperref-pass2-AfterFirstShipout	sample7	branch	admit.build_readset	83040
+hyperref-pass2-AfterFirstShipout	sample7	branch	admit.read_edited	11243
+hyperref-pass2-AfterFirstShipout	sample7	branch	admit.validate_readset	8736191
+hyperref-pass2-AfterFirstShipout	sample7	branch	commit.flush	55
+hyperref-pass2-AfterFirstShipout	sample7	branch	commit.guard	8615169
+hyperref-pass2-AfterFirstShipout	sample7	branch	commit.preflight	37072
+hyperref-pass2-AfterFirstShipout	sample7	branch	guard.late_lookups	127476
+hyperref-pass2-AfterFirstShipout	sample7	branch	guard.late_resources	111
+hyperref-pass2-AfterFirstShipout	sample7	branch	guard.main_source	4238
+hyperref-pass2-AfterFirstShipout	sample7	branch	guard.readset	8480828
+hyperref-pass2-AfterFirstShipout	sample7	branch	instantiate.deep_clone	4156641
+hyperref-pass2-AfterFirstShipout	sample7	branch	instantiate.derive	69606
+hyperref-pass2-AfterFirstShipout	sample7	branch	validate.local	192643
+hyperref-pass2-AfterFirstShipout	sample7	branch	validate.resolver	852250
+hyperref-pass2-AfterFirstShipout	sample8	branch	admit.build_readset	87445
+hyperref-pass2-AfterFirstShipout	sample8	branch	admit.read_edited	6267
+hyperref-pass2-AfterFirstShipout	sample8	branch	admit.validate_readset	8727662
+hyperref-pass2-AfterFirstShipout	sample8	branch	commit.flush	51
+hyperref-pass2-AfterFirstShipout	sample8	branch	commit.guard	8587120
+hyperref-pass2-AfterFirstShipout	sample8	branch	commit.preflight	36718
+hyperref-pass2-AfterFirstShipout	sample8	branch	guard.late_lookups	123127
+hyperref-pass2-AfterFirstShipout	sample8	branch	guard.late_resources	95
+hyperref-pass2-AfterFirstShipout	sample8	branch	guard.main_source	4648
+hyperref-pass2-AfterFirstShipout	sample8	branch	guard.readset	8456922
+hyperref-pass2-AfterFirstShipout	sample8	branch	instantiate.deep_clone	4246215
+hyperref-pass2-AfterFirstShipout	sample8	branch	instantiate.derive	78160
+hyperref-pass2-AfterFirstShipout	sample8	branch	validate.local	184019
+hyperref-pass2-AfterFirstShipout	sample8	branch	validate.resolver	840854
+hyperref-pass2-AfterFirstShipout	second-edit	admit.build_readset	80549
+hyperref-pass2-AfterFirstShipout	second-edit	admit.read_edited	25416
+hyperref-pass2-AfterFirstShipout	second-edit	admit.validate_readset	8757155
+hyperref-pass2-AfterFirstShipout	second-edit	commit.flush	51
+hyperref-pass2-AfterFirstShipout	second-edit	commit.guard	8603041
+hyperref-pass2-AfterFirstShipout	second-edit	commit.preflight	36554
+hyperref-pass2-AfterFirstShipout	second-edit	guard.late_lookups	128090
+hyperref-pass2-AfterFirstShipout	second-edit	guard.late_resources	105
+hyperref-pass2-AfterFirstShipout	second-edit	guard.main_source	4127
+hyperref-pass2-AfterFirstShipout	second-edit	guard.readset	8468840
+hyperref-pass2-AfterFirstShipout	second-edit	instantiate.deep_clone	4145065
+hyperref-pass2-AfterFirstShipout	second-edit	instantiate.derive	72066
+hyperref-pass2-AfterFirstShipout	second-edit	validate.local	198691
+hyperref-pass2-AfterFirstShipout	second-edit	validate.resolver	856648
+hyperref-pass2-EndPreamble	capture	capture.deep_clone	4306763
+hyperref-pass2-EndPreamble	capture	capture.edit_baseline	25446
+hyperref-pass2-EndPreamble	capture	capture.local_baseline	133107
+hyperref-pass2-EndPreamble	sample0	branch	admit.build_readset	36663
+hyperref-pass2-EndPreamble	sample0	branch	admit.read_edited	6447
+hyperref-pass2-EndPreamble	sample0	branch	admit.validate_readset	7655887
+hyperref-pass2-EndPreamble	sample0	branch	commit.flush	78
+hyperref-pass2-EndPreamble	sample0	branch	commit.guard	8347912
+hyperref-pass2-EndPreamble	sample0	branch	commit.preflight	36179
+hyperref-pass2-EndPreamble	sample0	branch	guard.late_lookups	247677
+hyperref-pass2-EndPreamble	sample0	branch	guard.late_resources	341452
+hyperref-pass2-EndPreamble	sample0	branch	guard.main_source	4382
+hyperref-pass2-EndPreamble	sample0	branch	guard.readset	7751906
+hyperref-pass2-EndPreamble	sample0	branch	instantiate.deep_clone	5927226
+hyperref-pass2-EndPreamble	sample0	branch	instantiate.derive	75731
+hyperref-pass2-EndPreamble	sample0	branch	validate.local	178991
+hyperref-pass2-EndPreamble	sample0	branch	validate.resolver	901435
+hyperref-pass2-EndPreamble	sample1	branch	admit.build_readset	59145
+hyperref-pass2-EndPreamble	sample1	branch	admit.read_edited	11070
+hyperref-pass2-EndPreamble	sample1	branch	admit.validate_readset	7969860
+hyperref-pass2-EndPreamble	sample1	branch	commit.flush	53
+hyperref-pass2-EndPreamble	sample1	branch	commit.guard	8233390
+hyperref-pass2-EndPreamble	sample1	branch	commit.preflight	36130
+hyperref-pass2-EndPreamble	sample1	branch	guard.late_lookups	252867
+hyperref-pass2-EndPreamble	sample1	branch	guard.late_resources	313740
+hyperref-pass2-EndPreamble	sample1	branch	guard.main_source	4299
+hyperref-pass2-EndPreamble	sample1	branch	guard.readset	7659594
+hyperref-pass2-EndPreamble	sample1	branch	instantiate.deep_clone	3556155
+hyperref-pass2-EndPreamble	sample1	branch	instantiate.derive	43443
+hyperref-pass2-EndPreamble	sample1	branch	validate.local	192893
+hyperref-pass2-EndPreamble	sample1	branch	validate.resolver	837802
+hyperref-pass2-EndPreamble	sample2	branch	admit.build_readset	49193
+hyperref-pass2-EndPreamble	sample2	branch	admit.read_edited	6555
+hyperref-pass2-EndPreamble	sample2	branch	admit.validate_readset	7936679
+hyperref-pass2-EndPreamble	sample2	branch	commit.flush	49
+hyperref-pass2-EndPreamble	sample2	branch	commit.guard	8273374
+hyperref-pass2-EndPreamble	sample2	branch	commit.preflight	37370
+hyperref-pass2-EndPreamble	sample2	branch	guard.late_lookups	247211
+hyperref-pass2-EndPreamble	sample2	branch	guard.late_resources	314282
+hyperref-pass2-EndPreamble	sample2	branch	guard.main_source	4459
+hyperref-pass2-EndPreamble	sample2	branch	guard.readset	7703312
+hyperref-pass2-EndPreamble	sample2	branch	instantiate.deep_clone	3623463
+hyperref-pass2-EndPreamble	sample2	branch	instantiate.derive	42473
+hyperref-pass2-EndPreamble	sample2	branch	validate.local	183126
+hyperref-pass2-EndPreamble	sample2	branch	validate.resolver	871079
+hyperref-pass2-EndPreamble	sample3	branch	admit.build_readset	59293
+hyperref-pass2-EndPreamble	sample3	branch	admit.read_edited	11117
+hyperref-pass2-EndPreamble	sample3	branch	admit.validate_readset	7943702
+hyperref-pass2-EndPreamble	sample3	branch	commit.flush	57
+hyperref-pass2-EndPreamble	sample3	branch	commit.guard	8308978
+hyperref-pass2-EndPreamble	sample3	branch	commit.preflight	36181
+hyperref-pass2-EndPreamble	sample3	branch	guard.late_lookups	246916
+hyperref-pass2-EndPreamble	sample3	branch	guard.late_resources	330138
+hyperref-pass2-EndPreamble	sample3	branch	guard.main_source	4123
+hyperref-pass2-EndPreamble	sample3	branch	guard.readset	7725529
+hyperref-pass2-EndPreamble	sample3	branch	instantiate.deep_clone	4060945
+hyperref-pass2-EndPreamble	sample3	branch	instantiate.derive	45824
+hyperref-pass2-EndPreamble	sample3	branch	validate.local	194094
+hyperref-pass2-EndPreamble	sample3	branch	validate.resolver	873212
+hyperref-pass2-EndPreamble	sample4	branch	admit.build_readset	49705
+hyperref-pass2-EndPreamble	sample4	branch	admit.read_edited	6507
+hyperref-pass2-EndPreamble	sample4	branch	admit.validate_readset	7889438
+hyperref-pass2-EndPreamble	sample4	branch	commit.flush	51
+hyperref-pass2-EndPreamble	sample4	branch	commit.guard	8256016
+hyperref-pass2-EndPreamble	sample4	branch	commit.preflight	36176
+hyperref-pass2-EndPreamble	sample4	branch	guard.late_lookups	256253
+hyperref-pass2-EndPreamble	sample4	branch	guard.late_resources	318645
+hyperref-pass2-EndPreamble	sample4	branch	guard.main_source	3980
+hyperref-pass2-EndPreamble	sample4	branch	guard.readset	7674594
+hyperref-pass2-EndPreamble	sample4	branch	instantiate.deep_clone	3561315
+hyperref-pass2-EndPreamble	sample4	branch	instantiate.derive	41048
+hyperref-pass2-EndPreamble	sample4	branch	validate.local	182121
+hyperref-pass2-EndPreamble	sample4	branch	validate.resolver	858031
+hyperref-pass2-EndPreamble	sample5	branch	admit.build_readset	61526
+hyperref-pass2-EndPreamble	sample5	branch	admit.read_edited	11474
+hyperref-pass2-EndPreamble	sample5	branch	admit.validate_readset	8015945
+hyperref-pass2-EndPreamble	sample5	branch	commit.flush	52
+hyperref-pass2-EndPreamble	sample5	branch	commit.guard	8293836
+hyperref-pass2-EndPreamble	sample5	branch	commit.preflight	36457
+hyperref-pass2-EndPreamble	sample5	branch	guard.late_lookups	244562
+hyperref-pass2-EndPreamble	sample5	branch	guard.late_resources	313447
+hyperref-pass2-EndPreamble	sample5	branch	guard.main_source	4116
+hyperref-pass2-EndPreamble	sample5	branch	guard.readset	7728994
+hyperref-pass2-EndPreamble	sample5	branch	instantiate.deep_clone	4021318
+hyperref-pass2-EndPreamble	sample5	branch	instantiate.derive	45002
+hyperref-pass2-EndPreamble	sample5	branch	validate.local	189595
+hyperref-pass2-EndPreamble	sample5	branch	validate.resolver	906961
+hyperref-pass2-EndPreamble	sample6	branch	admit.build_readset	48623
+hyperref-pass2-EndPreamble	sample6	branch	admit.read_edited	6530
+hyperref-pass2-EndPreamble	sample6	branch	admit.validate_readset	8014264
+hyperref-pass2-EndPreamble	sample6	branch	commit.flush	46
+hyperref-pass2-EndPreamble	sample6	branch	commit.guard	8325008
+hyperref-pass2-EndPreamble	sample6	branch	commit.preflight	36614
+hyperref-pass2-EndPreamble	sample6	branch	guard.late_lookups	249099
+hyperref-pass2-EndPreamble	sample6	branch	guard.late_resources	326413
+hyperref-pass2-EndPreamble	sample6	branch	guard.main_source	4434
+hyperref-pass2-EndPreamble	sample6	branch	guard.readset	7741997
+hyperref-pass2-EndPreamble	sample6	branch	instantiate.deep_clone	3587368
+hyperref-pass2-EndPreamble	sample6	branch	instantiate.derive	42866
+hyperref-pass2-EndPreamble	sample6	branch	validate.local	180792
+hyperref-pass2-EndPreamble	sample6	branch	validate.resolver	863497
+hyperref-pass2-EndPreamble	sample7	branch	admit.build_readset	60446
+hyperref-pass2-EndPreamble	sample7	branch	admit.read_edited	12140
+hyperref-pass2-EndPreamble	sample7	branch	admit.validate_readset	8009843
+hyperref-pass2-EndPreamble	sample7	branch	commit.flush	44
+hyperref-pass2-EndPreamble	sample7	branch	commit.guard	8497626
+hyperref-pass2-EndPreamble	sample7	branch	commit.preflight	36732
+hyperref-pass2-EndPreamble	sample7	branch	guard.late_lookups	253727
+hyperref-pass2-EndPreamble	sample7	branch	guard.late_resources	328991
+hyperref-pass2-EndPreamble	sample7	branch	guard.main_source	4306
+hyperref-pass2-EndPreamble	sample7	branch	guard.readset	7907359
+hyperref-pass2-EndPreamble	sample7	branch	instantiate.deep_clone	3637738
+hyperref-pass2-EndPreamble	sample7	branch	instantiate.derive	45152
+hyperref-pass2-EndPreamble	sample7	branch	validate.local	223923
+hyperref-pass2-EndPreamble	sample7	branch	validate.resolver	928965
+hyperref-pass2-EndPreamble	sample8	branch	admit.build_readset	49055
+hyperref-pass2-EndPreamble	sample8	branch	admit.read_edited	6518
+hyperref-pass2-EndPreamble	sample8	branch	admit.validate_readset	7951195
+hyperref-pass2-EndPreamble	sample8	branch	commit.flush	51
+hyperref-pass2-EndPreamble	sample8	branch	commit.guard	8266774
+hyperref-pass2-EndPreamble	sample8	branch	commit.preflight	36400
+hyperref-pass2-EndPreamble	sample8	branch	guard.late_lookups	244109
+hyperref-pass2-EndPreamble	sample8	branch	guard.late_resources	314651
+hyperref-pass2-EndPreamble	sample8	branch	guard.main_source	4222
+hyperref-pass2-EndPreamble	sample8	branch	guard.readset	7701463
+hyperref-pass2-EndPreamble	sample8	branch	instantiate.deep_clone	3607497
+hyperref-pass2-EndPreamble	sample8	branch	instantiate.derive	39966
+hyperref-pass2-EndPreamble	sample8	branch	validate.local	183949
+hyperref-pass2-EndPreamble	sample8	branch	validate.resolver	850678
+hyperref-pass2-EndPreamble	second-edit	admit.build_readset	57820
+hyperref-pass2-EndPreamble	second-edit	admit.read_edited	23672
+hyperref-pass2-EndPreamble	second-edit	admit.validate_readset	7943228
+hyperref-pass2-EndPreamble	second-edit	commit.flush	57
+hyperref-pass2-EndPreamble	second-edit	commit.guard	8449224
+hyperref-pass2-EndPreamble	second-edit	commit.preflight	36201
+hyperref-pass2-EndPreamble	second-edit	guard.late_lookups	250713
+hyperref-pass2-EndPreamble	second-edit	guard.late_resources	312005
+hyperref-pass2-EndPreamble	second-edit	guard.main_source	4242
+hyperref-pass2-EndPreamble	second-edit	guard.readset	7879176
+hyperref-pass2-EndPreamble	second-edit	instantiate.deep_clone	3627654
+hyperref-pass2-EndPreamble	second-edit	instantiate.derive	45078
+hyperref-pass2-EndPreamble	second-edit	validate.local	189575
+hyperref-pass2-EndPreamble	second-edit	validate.resolver	880538
+plain-AfterFirstShipout	capture	capture.deep_clone	3973299
+plain-AfterFirstShipout	capture	capture.edit_baseline	12363
+plain-AfterFirstShipout	capture	capture.local_baseline	79118
+plain-AfterFirstShipout	sample0	branch	admit.build_readset	18602
+plain-AfterFirstShipout	sample0	branch	admit.read_edited	8941
+plain-AfterFirstShipout	sample0	branch	admit.validate_readset	1628007
+plain-AfterFirstShipout	sample0	branch	commit.flush	60
+plain-AfterFirstShipout	sample0	branch	commit.guard	1613233
+plain-AfterFirstShipout	sample0	branch	commit.preflight	27724
+plain-AfterFirstShipout	sample0	branch	guard.late_lookups	147
+plain-AfterFirstShipout	sample0	branch	guard.late_resources	127
+plain-AfterFirstShipout	sample0	branch	guard.main_source	3241
+plain-AfterFirstShipout	sample0	branch	guard.readset	1608642
+plain-AfterFirstShipout	sample0	branch	instantiate.deep_clone	5414467
+plain-AfterFirstShipout	sample0	branch	instantiate.derive	18161
+plain-AfterFirstShipout	sample0	branch	validate.local	68836
+plain-AfterFirstShipout	sample0	branch	validate.resolver	980961
+plain-AfterFirstShipout	sample1	branch	admit.build_readset	21043
+plain-AfterFirstShipout	sample1	branch	admit.read_edited	10310
+plain-AfterFirstShipout	sample1	branch	admit.validate_readset	1634986
+plain-AfterFirstShipout	sample1	branch	commit.flush	58
+plain-AfterFirstShipout	sample1	branch	commit.guard	1602228
+plain-AfterFirstShipout	sample1	branch	commit.preflight	27121
+plain-AfterFirstShipout	sample1	branch	guard.late_lookups	166
+plain-AfterFirstShipout	sample1	branch	guard.late_resources	124
+plain-AfterFirstShipout	sample1	branch	guard.main_source	3339
+plain-AfterFirstShipout	sample1	branch	guard.readset	1597397
+plain-AfterFirstShipout	sample1	branch	instantiate.deep_clone	2862612
+plain-AfterFirstShipout	sample1	branch	instantiate.derive	15966
+plain-AfterFirstShipout	sample1	branch	validate.local	75360
+plain-AfterFirstShipout	sample1	branch	validate.resolver	853495
+plain-AfterFirstShipout	sample2	branch	admit.build_readset	19971
+plain-AfterFirstShipout	sample2	branch	admit.read_edited	6146
+plain-AfterFirstShipout	sample2	branch	admit.validate_readset	1572208
+plain-AfterFirstShipout	sample2	branch	commit.flush	54
+plain-AfterFirstShipout	sample2	branch	commit.guard	1575919
+plain-AfterFirstShipout	sample2	branch	commit.preflight	28195
+plain-AfterFirstShipout	sample2	branch	guard.late_lookups	219
+plain-AfterFirstShipout	sample2	branch	guard.late_resources	123
+plain-AfterFirstShipout	sample2	branch	guard.main_source	3195
+plain-AfterFirstShipout	sample2	branch	guard.readset	1571026
+plain-AfterFirstShipout	sample2	branch	instantiate.deep_clone	2837609
+plain-AfterFirstShipout	sample2	branch	instantiate.derive	14083
+plain-AfterFirstShipout	sample2	branch	validate.local	68532
+plain-AfterFirstShipout	sample2	branch	validate.resolver	838108
+plain-AfterFirstShipout	sample3	branch	admit.build_readset	21668
+plain-AfterFirstShipout	sample3	branch	admit.read_edited	9929
+plain-AfterFirstShipout	sample3	branch	admit.validate_readset	1633564
+plain-AfterFirstShipout	sample3	branch	commit.flush	57
+plain-AfterFirstShipout	sample3	branch	commit.guard	1577041
+plain-AfterFirstShipout	sample3	branch	commit.preflight	27147
+plain-AfterFirstShipout	sample3	branch	guard.late_lookups	229
+plain-AfterFirstShipout	sample3	branch	guard.late_resources	126
+plain-AfterFirstShipout	sample3	branch	guard.main_source	3245
+plain-AfterFirstShipout	sample3	branch	guard.readset	1572001
+plain-AfterFirstShipout	sample3	branch	instantiate.deep_clone	2845222
+plain-AfterFirstShipout	sample3	branch	instantiate.derive	16225
+plain-AfterFirstShipout	sample3	branch	validate.local	73444
+plain-AfterFirstShipout	sample3	branch	validate.resolver	850050
+plain-AfterFirstShipout	sample4	branch	admit.build_readset	20014
+plain-AfterFirstShipout	sample4	branch	admit.read_edited	6105
+plain-AfterFirstShipout	sample4	branch	admit.validate_readset	1573624
+plain-AfterFirstShipout	sample4	branch	commit.flush	57
+plain-AfterFirstShipout	sample4	branch	commit.guard	1568443
+plain-AfterFirstShipout	sample4	branch	commit.preflight	27653
+plain-AfterFirstShipout	sample4	branch	guard.late_lookups	180
+plain-AfterFirstShipout	sample4	branch	guard.late_resources	114
+plain-AfterFirstShipout	sample4	branch	guard.main_source	3623
+plain-AfterFirstShipout	sample4	branch	guard.readset	1563451
+plain-AfterFirstShipout	sample4	branch	instantiate.deep_clone	2870602
+plain-AfterFirstShipout	sample4	branch	instantiate.derive	13470
+plain-AfterFirstShipout	sample4	branch	validate.local	69245
+plain-AfterFirstShipout	sample4	branch	validate.resolver	834908
+plain-AfterFirstShipout	sample5	branch	admit.build_readset	22780
+plain-AfterFirstShipout	sample5	branch	admit.read_edited	11287
+plain-AfterFirstShipout	sample5	branch	admit.validate_readset	1675328
+plain-AfterFirstShipout	sample5	branch	commit.flush	49
+plain-AfterFirstShipout	sample5	branch	commit.guard	1580773
+plain-AfterFirstShipout	sample5	branch	commit.preflight	38771
+plain-AfterFirstShipout	sample5	branch	guard.late_lookups	151
+plain-AfterFirstShipout	sample5	branch	guard.late_resources	114
+plain-AfterFirstShipout	sample5	branch	guard.main_source	3268
+plain-AfterFirstShipout	sample5	branch	guard.readset	1576023
+plain-AfterFirstShipout	sample5	branch	instantiate.deep_clone	3337189
+plain-AfterFirstShipout	sample5	branch	instantiate.derive	15295
+plain-AfterFirstShipout	sample5	branch	validate.local	76929
+plain-AfterFirstShipout	sample5	branch	validate.resolver	873856
+plain-AfterFirstShipout	sample6	branch	admit.build_readset	20736
+plain-AfterFirstShipout	sample6	branch	admit.read_edited	6121
+plain-AfterFirstShipout	sample6	branch	admit.validate_readset	1582009
+plain-AfterFirstShipout	sample6	branch	commit.flush	60
+plain-AfterFirstShipout	sample6	branch	commit.guard	1586384
+plain-AfterFirstShipout	sample6	branch	commit.preflight	27201
+plain-AfterFirstShipout	sample6	branch	guard.late_lookups	178
+plain-AfterFirstShipout	sample6	branch	guard.late_resources	128
+plain-AfterFirstShipout	sample6	branch	guard.main_source	3214
+plain-AfterFirstShipout	sample6	branch	guard.readset	1581737
+plain-AfterFirstShipout	sample6	branch	instantiate.deep_clone	2888436
+plain-AfterFirstShipout	sample6	branch	instantiate.derive	13188
+plain-AfterFirstShipout	sample6	branch	validate.local	69912
+plain-AfterFirstShipout	sample6	branch	validate.resolver	827546
+plain-AfterFirstShipout	sample7	branch	admit.build_readset	22654
+plain-AfterFirstShipout	sample7	branch	admit.read_edited	10623
+plain-AfterFirstShipout	sample7	branch	admit.validate_readset	1624578
+plain-AfterFirstShipout	sample7	branch	commit.flush	59
+plain-AfterFirstShipout	sample7	branch	commit.guard	1595391
+plain-AfterFirstShipout	sample7	branch	commit.preflight	27796
+plain-AfterFirstShipout	sample7	branch	guard.late_lookups	169
+plain-AfterFirstShipout	sample7	branch	guard.late_resources	117
+plain-AfterFirstShipout	sample7	branch	guard.main_source	3248
+plain-AfterFirstShipout	sample7	branch	guard.readset	1590683
+plain-AfterFirstShipout	sample7	branch	instantiate.deep_clone	3450206
+plain-AfterFirstShipout	sample7	branch	instantiate.derive	16557
+plain-AfterFirstShipout	sample7	branch	validate.local	78409
+plain-AfterFirstShipout	sample7	branch	validate.resolver	843961
+plain-AfterFirstShipout	sample8	branch	admit.build_readset	20158
+plain-AfterFirstShipout	sample8	branch	admit.read_edited	6246
+plain-AfterFirstShipout	sample8	branch	admit.validate_readset	1580294
+plain-AfterFirstShipout	sample8	branch	commit.flush	47
+plain-AfterFirstShipout	sample8	branch	commit.guard	1581843
+plain-AfterFirstShipout	sample8	branch	commit.preflight	27113
+plain-AfterFirstShipout	sample8	branch	guard.late_lookups	209
+plain-AfterFirstShipout	sample8	branch	guard.late_resources	133
+plain-AfterFirstShipout	sample8	branch	guard.main_source	3840
+plain-AfterFirstShipout	sample8	branch	guard.readset	1576486
+plain-AfterFirstShipout	sample8	branch	instantiate.deep_clone	2902283
+plain-AfterFirstShipout	sample8	branch	instantiate.derive	13438
+plain-AfterFirstShipout	sample8	branch	validate.local	70413
+plain-AfterFirstShipout	sample8	branch	validate.resolver	831517
+plain-AfterFirstShipout	second-edit	admit.build_readset	22305
+plain-AfterFirstShipout	second-edit	admit.read_edited	22296
+plain-AfterFirstShipout	second-edit	admit.validate_readset	1640006
+plain-AfterFirstShipout	second-edit	commit.flush	56
+plain-AfterFirstShipout	second-edit	commit.guard	1594138
+plain-AfterFirstShipout	second-edit	commit.preflight	27409
+plain-AfterFirstShipout	second-edit	guard.late_lookups	112
+plain-AfterFirstShipout	second-edit	guard.late_resources	152
+plain-AfterFirstShipout	second-edit	guard.main_source	3302
+plain-AfterFirstShipout	second-edit	guard.readset	1589428
+plain-AfterFirstShipout	second-edit	instantiate.deep_clone	3295413
+plain-AfterFirstShipout	second-edit	instantiate.derive	15858
+plain-AfterFirstShipout	second-edit	validate.local	74401
+plain-AfterFirstShipout	second-edit	validate.resolver	847967
+plain-EndPreamble	capture	capture.deep_clone	2834731
+plain-EndPreamble	capture	capture.edit_baseline	8641
+plain-EndPreamble	capture	capture.local_baseline	75880
+plain-EndPreamble	sample0	branch	admit.build_readset	15463
+plain-EndPreamble	sample0	branch	admit.read_edited	8879
+plain-EndPreamble	sample0	branch	admit.validate_readset	951893
+plain-EndPreamble	sample0	branch	commit.flush	54
+plain-EndPreamble	sample0	branch	commit.guard	1463403
+plain-EndPreamble	sample0	branch	commit.preflight	27400
+plain-EndPreamble	sample0	branch	guard.late_lookups	113433
+plain-EndPreamble	sample0	branch	guard.late_resources	361675
+plain-EndPreamble	sample0	branch	guard.main_source	3324
+plain-EndPreamble	sample0	branch	guard.readset	982726
+plain-EndPreamble	sample0	branch	instantiate.deep_clone	4033954
+plain-EndPreamble	sample0	branch	instantiate.derive	11882
+plain-EndPreamble	sample0	branch	validate.local	81802
+plain-EndPreamble	sample0	branch	validate.resolver	889823
+plain-EndPreamble	sample1	branch	admit.build_readset	18149
+plain-EndPreamble	sample1	branch	admit.read_edited	11120
+plain-EndPreamble	sample1	branch	admit.validate_readset	1041990
+plain-EndPreamble	sample1	branch	commit.flush	40
+plain-EndPreamble	sample1	branch	commit.guard	1356170
+plain-EndPreamble	sample1	branch	commit.preflight	27342
+plain-EndPreamble	sample1	branch	guard.late_lookups	109923
+plain-EndPreamble	sample1	branch	guard.late_resources	292140
+plain-EndPreamble	sample1	branch	guard.main_source	3258
+plain-EndPreamble	sample1	branch	guard.readset	948216
+plain-EndPreamble	sample1	branch	instantiate.deep_clone	2305581
+plain-EndPreamble	sample1	branch	instantiate.derive	10051
+plain-EndPreamble	sample1	branch	validate.local	90421
+plain-EndPreamble	sample1	branch	validate.resolver	876773
+plain-EndPreamble	sample2	branch	admit.build_readset	17351
+plain-EndPreamble	sample2	branch	admit.read_edited	6695
+plain-EndPreamble	sample2	branch	admit.validate_readset	971195
+plain-EndPreamble	sample2	branch	commit.flush	49
+plain-EndPreamble	sample2	branch	commit.guard	1348449
+plain-EndPreamble	sample2	branch	commit.preflight	27034
+plain-EndPreamble	sample2	branch	guard.late_lookups	109754
+plain-EndPreamble	sample2	branch	guard.late_resources	292040
+plain-EndPreamble	sample2	branch	guard.main_source	3477
+plain-EndPreamble	sample2	branch	guard.readset	940894
+plain-EndPreamble	sample2	branch	instantiate.deep_clone	2360168
+plain-EndPreamble	sample2	branch	instantiate.derive	8536
+plain-EndPreamble	sample2	branch	validate.local	81631
+plain-EndPreamble	sample2	branch	validate.resolver	850805
+plain-EndPreamble	sample3	branch	admit.build_readset	17352
+plain-EndPreamble	sample3	branch	admit.read_edited	10747
+plain-EndPreamble	sample3	branch	admit.validate_readset	1011664
+plain-EndPreamble	sample3	branch	commit.flush	55
+plain-EndPreamble	sample3	branch	commit.guard	1352525
+plain-EndPreamble	sample3	branch	commit.preflight	27132
+plain-EndPreamble	sample3	branch	guard.late_lookups	118264
+plain-EndPreamble	sample3	branch	guard.late_resources	284503
+plain-EndPreamble	sample3	branch	guard.main_source	3335
+plain-EndPreamble	sample3	branch	guard.readset	944125
+plain-EndPreamble	sample3	branch	instantiate.deep_clone	2754433
+plain-EndPreamble	sample3	branch	instantiate.derive	9444
+plain-EndPreamble	sample3	branch	validate.local	89586
+plain-EndPreamble	sample3	branch	validate.resolver	854051
+plain-EndPreamble	sample4	branch	admit.build_readset	16360
+plain-EndPreamble	sample4	branch	admit.read_edited	6034
+plain-EndPreamble	sample4	branch	admit.validate_readset	958061
+plain-EndPreamble	sample4	branch	commit.flush	58
+plain-EndPreamble	sample4	branch	commit.guard	1376617
+plain-EndPreamble	sample4	branch	commit.preflight	27766
+plain-EndPreamble	sample4	branch	guard.late_lookups	110983
+plain-EndPreamble	sample4	branch	guard.late_resources	294416
+plain-EndPreamble	sample4	branch	guard.main_source	3260
+plain-EndPreamble	sample4	branch	guard.readset	965778
+plain-EndPreamble	sample4	branch	instantiate.deep_clone	2364954
+plain-EndPreamble	sample4	branch	instantiate.derive	9392
+plain-EndPreamble	sample4	branch	validate.local	91704
+plain-EndPreamble	sample4	branch	validate.resolver	855465
+plain-EndPreamble	sample5	branch	admit.build_readset	16979
+plain-EndPreamble	sample5	branch	admit.read_edited	10848
+plain-EndPreamble	sample5	branch	admit.validate_readset	1001593
+plain-EndPreamble	sample5	branch	commit.flush	54
+plain-EndPreamble	sample5	branch	commit.guard	1372395
+plain-EndPreamble	sample5	branch	commit.preflight	27842
+plain-EndPreamble	sample5	branch	guard.late_lookups	111016
+plain-EndPreamble	sample5	branch	guard.late_resources	294823
+plain-EndPreamble	sample5	branch	guard.main_source	3253
+plain-EndPreamble	sample5	branch	guard.readset	960695
+plain-EndPreamble	sample5	branch	instantiate.deep_clone	2328692
+plain-EndPreamble	sample5	branch	instantiate.derive	10011
+plain-EndPreamble	sample5	branch	validate.local	96353
+plain-EndPreamble	sample5	branch	validate.resolver	862598
+plain-EndPreamble	sample6	branch	admit.build_readset	15977
+plain-EndPreamble	sample6	branch	admit.read_edited	5951
+plain-EndPreamble	sample6	branch	admit.validate_readset	987738
+plain-EndPreamble	sample6	branch	commit.flush	57
+plain-EndPreamble	sample6	branch	commit.guard	1366011
+plain-EndPreamble	sample6	branch	commit.preflight	27051
+plain-EndPreamble	sample6	branch	guard.late_lookups	108846
+plain-EndPreamble	sample6	branch	guard.late_resources	303255
+plain-EndPreamble	sample6	branch	guard.main_source	3275
+plain-EndPreamble	sample6	branch	guard.readset	947913
+plain-EndPreamble	sample6	branch	instantiate.deep_clone	2378059
+plain-EndPreamble	sample6	branch	instantiate.derive	8593
+plain-EndPreamble	sample6	branch	validate.local	89571
+plain-EndPreamble	sample6	branch	validate.resolver	841003
+plain-EndPreamble	sample7	branch	admit.build_readset	17706
+plain-EndPreamble	sample7	branch	admit.read_edited	11189
+plain-EndPreamble	sample7	branch	admit.validate_readset	997759
+plain-EndPreamble	sample7	branch	commit.flush	50
+plain-EndPreamble	sample7	branch	commit.guard	1400320
+plain-EndPreamble	sample7	branch	commit.preflight	29964
+plain-EndPreamble	sample7	branch	guard.late_lookups	113519
+plain-EndPreamble	sample7	branch	guard.late_resources	303290
+plain-EndPreamble	sample7	branch	guard.main_source	3495
+plain-EndPreamble	sample7	branch	guard.readset	977526
+plain-EndPreamble	sample7	branch	instantiate.deep_clone	2358797
+plain-EndPreamble	sample7	branch	instantiate.derive	9815
+plain-EndPreamble	sample7	branch	validate.local	99944
+plain-EndPreamble	sample7	branch	validate.resolver	859760
+plain-EndPreamble	sample8	branch	admit.build_readset	16412
+plain-EndPreamble	sample8	branch	admit.read_edited	5767
+plain-EndPreamble	sample8	branch	admit.validate_readset	966566
+plain-EndPreamble	sample8	branch	commit.flush	68
+plain-EndPreamble	sample8	branch	commit.guard	1393163
+plain-EndPreamble	sample8	branch	commit.preflight	27840
+plain-EndPreamble	sample8	branch	guard.late_lookups	112295
+plain-EndPreamble	sample8	branch	guard.late_resources	299194
+plain-EndPreamble	sample8	branch	guard.main_source	3396
+plain-EndPreamble	sample8	branch	guard.readset	976087
+plain-EndPreamble	sample8	branch	instantiate.deep_clone	2391265
+plain-EndPreamble	sample8	branch	instantiate.derive	8917
+plain-EndPreamble	sample8	branch	validate.local	91950
+plain-EndPreamble	sample8	branch	validate.resolver	861650
+plain-EndPreamble	second-edit	admit.build_readset	17390
+plain-EndPreamble	second-edit	admit.read_edited	24418
+plain-EndPreamble	second-edit	admit.validate_readset	1050993
+plain-EndPreamble	second-edit	commit.flush	49
+plain-EndPreamble	second-edit	commit.guard	1347707
+plain-EndPreamble	second-edit	commit.preflight	27151
+plain-EndPreamble	second-edit	guard.late_lookups	109482
+plain-EndPreamble	second-edit	guard.late_resources	289747
+plain-EndPreamble	second-edit	guard.main_source	3282
+plain-EndPreamble	second-edit	guard.readset	943226
+plain-EndPreamble	second-edit	instantiate.deep_clone	2358767
+plain-EndPreamble	second-edit	instantiate.derive	10679
+plain-EndPreamble	second-edit	validate.local	105964
+plain-EndPreamble	second-edit	validate.resolver	881059
+fanout-0	sample1	admit.build_readset	16149
+fanout-0	sample1	admit.read_edited	5906
+fanout-0	sample1	admit.validate_readset	977651
+fanout-0	sample1	validate.local	45447
+fanout-0	sample1	validate.resolver	410042
+fanout-0	sample2	admit.build_readset	15733
+fanout-0	sample2	admit.read_edited	5943
+fanout-0	sample2	admit.validate_readset	970768
+fanout-0	sample2	validate.local	44968
+fanout-0	sample2	validate.resolver	421400
+fanout-0	sample3	admit.build_readset	16392
+fanout-0	sample3	admit.read_edited	5948
+fanout-0	sample3	admit.validate_readset	950950
+fanout-0	sample3	validate.local	45289
+fanout-0	sample3	validate.resolver	416273
+fanout-100	sample1	admit.build_readset	22939
+fanout-100	sample1	admit.read_edited	5837
+fanout-100	sample1	admit.validate_readset	1300746
+fanout-100	sample1	validate.local	401403
+fanout-100	sample1	validate.resolver	418201
+fanout-100	sample2	admit.build_readset	22593
+fanout-100	sample2	admit.read_edited	5975
+fanout-100	sample2	admit.validate_readset	1315748
+fanout-100	sample2	validate.local	410064
+fanout-100	sample2	validate.resolver	421218
+fanout-100	sample3	admit.build_readset	21357
+fanout-100	sample3	admit.read_edited	6051
+fanout-100	sample3	admit.validate_readset	1318129
+fanout-100	sample3	validate.local	405248
+fanout-100	sample3	validate.resolver	427923
+fanout-1000	sample1	admit.build_readset	70540
+fanout-1000	sample1	admit.read_edited	6925
+fanout-1000	sample1	admit.validate_readset	4460419
+fanout-1000	sample1	validate.local	3543022
+fanout-1000	sample1	validate.resolver	435826
+fanout-1000	sample2	admit.build_readset	67229
+fanout-1000	sample2	admit.read_edited	6447
+fanout-1000	sample2	admit.validate_readset	4487298
+fanout-1000	sample2	validate.local	3602536
+fanout-1000	sample2	validate.resolver	417838
+fanout-1000	sample3	admit.build_readset	70327
+fanout-1000	sample3	admit.read_edited	8580
+fanout-1000	sample3	admit.validate_readset	4439308
+fanout-1000	sample3	validate.local	3525335
+fanout-1000	sample3	validate.resolver	433913

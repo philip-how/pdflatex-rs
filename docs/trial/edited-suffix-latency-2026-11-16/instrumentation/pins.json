@@ -1,0 +1,53 @@
+{
+  "date_utc": "2026-11-16",
+  "base_commit": "22425c626824b1ee516eb14b2f5d4868e081c009",
+  "reviewed_source_commit": "cf3a3f7220e1be47e7f366e1c921f4e714d978a0",
+  "crates_tree": "bd63056cc2dc0829352682e3c4704ca39bcae5ae",
+  "diagnostic_patch": "instrumentation/instrumentation.patch",
+  "patch_sha256": "9ab4eb8298caf65d655eeded1f85a9b19877011a9de5d0d2804227bd55828b54",
+  "build": {
+    "target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+    "CARGO_INCREMENTAL": "0",
+    "jobs": 1,
+    "TMPDIR": "/var/tmp",
+    "profile": "release",
+    "instrumented_rustflags": "--cfg lrs_measure_taps -A unexpected_cfgs",
+    "uninstrumented_rustflags": ""
+  },
+  "helpers": [
+    {
+      "path": "/var/tmp/lrs-edit-measure-2026-11-16/helpers/lrs_vm-libtest-instrumented",
+      "sha256": "60bd7b30eebbc1af04311af10c5a6768133dff4f75fe8d719d6aced560929365",
+      "size": 9175312,
+      "tests": 403,
+      "note": "release libtest; timing taps compiled in; measured helper"
+    },
+    {
+      "path": "/var/tmp/lrs-edit-measure-2026-11-16/helpers/lrs_vm-libtest-uninstrumented",
+      "sha256": "9c6c16c432e3b40d135775be4168fa08cd2ad0c0df8b27bffec308dc9df16a8b",
+      "size": 9164480,
+      "tests": 403,
+      "note": "release libtest; taps are no-op wrappers; neutrality comparison"
+    }
+  ],
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "size": 11326570
+  },
+  "source_files_instrumented": {
+    "crates/lrs-vm/src/session/edit.rs": "0cafe275458beb9fd901a7966a1460c83b2650d52e521c889411c5a7d2e0ed70",
+    "crates/lrs-vm/src/session/io.rs": "ac007b32f4ecff708520e14950365f575357e5e8a0f86e5d110419f8e02ac8ae",
+    "crates/lrs-vm/src/session/mod.rs": "2d478fecf13a81cadc6f7eac14e62ef4c1506959cc7e45714b0500366c7bbba3",
+    "crates/lrs-vm/src/session/snapshot.rs": "1c8f331adbd512475d01b0f055c8d628b444dd3251605d15485be538c996d4d6",
+    "crates/lrs-vm/src/session/taps.rs": "2c6f4e149d563b4582dff65408104f42bef37fd2b325d9ff249acbfb16ad2000",
+    "crates/lrs-vm/src/session/edit_measure_tests.rs": "292471bc9bdd382532859fe0e617f98138ee2a4b42f8ca1cf5743e68fa5203d9"
+  },
+  "source_files_after_revert": {
+    "crates/lrs-vm/src/session/edit.rs": "553847b718539f3389891f0326441b96ba666402fb4e8b762143415cec24b443",
+    "crates/lrs-vm/src/session/io.rs": "e21db4f3d6a9a6b7323a90b261c111d31a5267d592ee3764bbfc281074064e8b",
+    "crates/lrs-vm/src/session/mod.rs": "9258aa886b015278c4256dd1615336f0922a12656ea957efcfb9b6f2474fcf5c",
+    "crates/lrs-vm/src/session/snapshot.rs": "0884b00ac340f6140cb153c25503cfb7105a24484b0ce4dc945d33ce888a4b6b"
+  },
+  "final_protected_diff": "EMPTY"
+}
