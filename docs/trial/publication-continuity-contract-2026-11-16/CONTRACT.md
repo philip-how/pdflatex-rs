@@ -88,8 +88,9 @@ PublicationReceipt {
 
 Scope is one `DocumentJobKey`: canonical main source, actual job, cwd, output
 root. Initial slice supports one active continuity document/job per opt-in
-Session; a second key retires continuity for the old snapshot but not ordinary
-compilation. Continuity requires `ObservationPolicy::Enabled`; other profiles
+Session; a second key is refused with ScopeChanged and requires a fresh
+Session. The prior owner is unchanged. Ordinary disabled sessions retain
+their existing multiple-document behavior. Continuity requires `ObservationPolicy::Enabled`; other profiles
 are typed unavailable. Snapshot baseline overflow/capture failure disables
 continuity only and leaves the ordinary snapshot usable.
 
@@ -219,3 +220,15 @@ pre-review 1.5-2h. No performance claim is made.
   "identical bytes" waiver would be false. `Stat` mtime is seconds-resolution
   today ([edit.rs:832](../../../crates/lrs-vm/src/session/edit.rs#L832)); this
   slice does not claim subsecond detection.
+
+## Implemented scope clarification after independent pre-review
+
+Continuity-enabled Sessions refuse a second document/job; use a fresh Session
+for that scope. They do not silently downgrade an enabled attempt to ordinary
+compilation. Ordinary disabled Sessions are unaffected.
+
+Single-link source inode changes alone do not invalidate suffix admission,
+but all directory-world checks still apply. In particular atomic-save
+(temp+rename) under a captured source subdirectory can change observed parent
+metadata and is conservatively refused. This version does not attribute
+source-save directory deltas; no metadata waiver is implied.

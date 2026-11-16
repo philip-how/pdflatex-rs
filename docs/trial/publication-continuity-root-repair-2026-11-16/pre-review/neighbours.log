@@ -1,0 +1,128 @@
+
+running 113 tests
+test session::edit_admission_tests::edit_02010_warm_aux_after_first_shipout_matches_clean ... ok
+test session::edit_admission_tests::edit_02010_warm_aux_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_crlf_raw_suffix_matches_clean ... ok
+test session::edit_admission_tests::edit_guard_local_read_binds_actual_returned_bytes ... ok
+test session::edit_admission_tests::edit_hyperref_case_a_after_first_shipout_matches_clean_pass2 ... ok
+test session::edit_admission_tests::edit_hyperref_case_a_endpreamble_matches_clean_pass2 ... ok
+test session::edit_admission_tests::edit_memory_future_reread_and_stat_see_admitted_bytes ... ok
+test session::edit_admission_tests::edit_negative_admission_token_cannot_cross_snapshots ... ok
+test session::edit_admission_tests::edit_negative_branch_openout_alias_cannot_overwrite_main_source ... ok
+test session::edit_admission_tests::edit_negative_branch_output_cannot_alias_admitted_main_source ... ok
+test session::edit_admission_tests::edit_negative_consumed_prefix_or_buffered_line_changed ... ok
+test session::edit_admission_tests::edit_negative_disabled_profile_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_each_main_raw_utility_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_endlinechar_and_malformed_cursor_are_distinct ... ok
+test session::edit_admission_tests::edit_negative_forged_expected_line_facts_refused_with_identical_raw ... ok
+test session::edit_admission_tests::edit_negative_hardlinked_main_source_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_identical_source_has_no_unread_suffix ... ok
+test session::edit_admission_tests::edit_negative_late_new_local_input_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_lookup_absence_became_present ... ok
+test session::edit_admission_tests::edit_negative_main_raw_utility_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_new_local_baseline_file_refused ... ok
+test session::edit_admission_tests::edit_negative_post_admission_cached_image_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_post_admission_external_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_present_lookup_became_absent_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_published_pass_baseline_change_refused ... ok
+test session::edit_admission_tests::edit_negative_raw_change_that_normalises_to_same_lines_refused ... ok
+test session::edit_admission_tests::edit_negative_same_len_mtime_external_rewrite_refused ... ok
+test session::edit_admission_tests::edit_negative_second_main_open_input_is_unavailable ... ok
+test session::edit_admission_tests::edit_no_final_newline_raw_suffix_matches_clean ... ok
+test session::edit_admission_tests::edit_plain_disk_after_first_shipout_matches_clean ... ok
+test session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs ... ok
+test session::edit_admission_tests::edit_plain_disk_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_plain_memory_committed_branch_keeps_disk_source_untouched ... ok
+test session::edit_admission_tests::edit_plain_memory_endpreamble_matches_clean ... ok
+test session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence ... ok
+test session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity ... ok
+test session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots ... ok
+test session::observation_tests::default_disabled_producers_record_nothing ... ok
+test session::observation_tests::fresh_memo_view_shares_immutable_baseline_and_sees_new_local_file ... ok
+test session::observation_tests::identity_line_facts_distinguish_behaviour_that_trimming_normalises ... ok
+test session::observation_tests::identity_line_facts_match_all_short_byte_combinations ... ok
+test session::observation_tests::identity_line_facts_match_deterministic_arbitrary_buffers ... ok
+test session::observation_tests::identity_line_facts_match_split_lines_and_framed_digest_edges ... ok
+test session::observation_tests::local_baseline_caps_and_symlink_policy_are_explicit ... ok
+test session::observation_tests::local_baseline_same_bytes_different_target_are_distinct ... ok
+test session::observation_tests::lookup_records_positive_absence_origin_and_casefold_identity ... ok
+test session::observation_tests::missing_raw_lookup_records_true_absence_without_read_receipt ... ok
+test session::observation_tests::open_input_records_stream_target_and_nested_source_association ... ok
+test session::observation_tests::raw_digest_and_range_reads_bind_result_and_whole_hashes ... ok
+test session::observation_tests::read_phase_distinguishes_external_input_and_owned_output_without_dedup ... ok
+test session::observation_tests::resolver_baseline_binds_actual_config_and_database_bytes ... ok
+test session::observation_tests::same_length_and_mtime_rewrite_changes_content_hash ... ok
+test session::observation_tests::snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline ... ok
+test session::observation_tests::source_receipt_uses_actual_returned_bytes_for_disk_and_overlay ... ok
+test session::page_threshold_tests::page_target_02010_later_page_refusals_keep_owner_and_baseline ... ok
+test session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner ... ok
+test session::page_threshold_tests::page_target_beyond_end_finishes_and_publishes_normally ... ok
+test session::page_threshold_tests::page_target_hyperref_image_import_page_one_control ... ok
+test session::page_threshold_tests::page_target_one_matches_after_first_shipout_exactly ... ok
+test session::page_threshold_tests::page_target_rejects_nonpositive_before_touching_prepared_attempt ... ok
+test session::progressive_pause_tests::progressive_pause_02010_owner_sequence_two_snapshots_and_publications ... ok
+test session::progressive_pause_tests::progressive_pause_beyond_end_finishes_without_phantom_pause ... ok
+test session::progressive_pause_tests::progressive_pause_hyperref_pass2_images_import_control ... ok
+test session::progressive_pause_tests::progressive_pause_later_refusals_preserve_owner_and_durables ... ok
+test session::progressive_pause_tests::progressive_pause_plain_dispatch_once_tracing_and_error_recovery ... ok
+test session::progressive_pause_tests::progressive_pause_refuses_nonlater_nonpaused_and_keeps_owner_usable ... ok
+test session::snapshot_tests::snapshot_arxiv_02010_warm_aux ... ok
+test session::snapshot_tests::snapshot_branch_mutation_does_not_touch_snapshot_or_later_branch ... ok
+test session::snapshot_tests::snapshot_commit_trial_publishes_exact_finished_bytes_after_uncommitted_checks ... ok
+test session::snapshot_tests::snapshot_hyperref_image_import_pass2 ... ok
+test session::snapshot_tests::snapshot_lifecycle_and_typed_refusals ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./main.aux) [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] [2] (./main.aux) )
+Output written on main.pdf (2 pages, 15759 bytes).
+Transcript written on main.log.ok
+test session::snapshot_tests::snapshot_plain_two_page_both_boundaries ... ok
+test session::snapshot_tests::snapshot_preserves_shared_char_store_aliases_and_isolates_branches ... ok
+test session::tests::attempt_elapsed_time_starts_fresh_and_does_not_expose_uptime ... ok
+test session::tests::cross_attempt_state_does_not_leak_into_a_fresh_session ... ok
+test session::tests::dangling_symlink_is_written_through_and_preserved ... ok
+test session::tests::device_output_is_explicitly_refused ... ok
+test session::tests::discard_leaves_prior_artifacts_and_following_attempt_exact ... ok
+test session::tests::existing_writable_outputs_work_in_a_read_only_directory ... ok
+test session::tests::fatal_attempt_cannot_be_committed ... ok
+test session::tests::file_layer_models_two_handles_and_truncation ... ok
+test session::tests::fixed_six_case_three_attempt_campaign ... ok
+test session::tests::font_map_type1_encoding_and_vf_reads_are_journaled ... ok
+test session::tests::hardlink_targets_keep_native_content_semantics ... ok
+test session::tests::hyperref_changed_source_second_pass_matches_clean_baseline ... ok
+test session::tests::image_change_between_attempts_is_observed ... ok
+test session::tests::imported_pdf_stat_and_reread_between_attempts ... ok
+test session::tests::journal_records_local_database_and_negative_lookups ... ok
+test session::tests::late_publication_failure_is_a_typed_partial ... ok
+test session::tests::log_and_pdf_hardlink_aliases_are_refused ... ok
+test session::tests::memory_source_matches_staged_bytes_and_never_writes_disk ... ok
+test session::tests::missing_file_and_changed_memory_source_are_reobserved_next_attempt ... ok
+test session::tests::native_valid_long_output_name_is_published ... ok
+test session::tests::open_output_matches_native_bufwriter_visibility ... ok
+test session::tests::openin_before_openout_keeps_buffered_baseline ... ok
+test session::tests::openout_truncation_read_after_write_and_generated_input ... ok
+test session::tests::pdfobj_file_reads_the_current_overlay_contents ... ok
+test session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges ... ok
+test session::tests::recovered_tex_error_commits_but_cancelled_attempt_discards ... ok
+test session::tests::regular_file_parent_is_not_a_directory ... ok
+test session::tests::relative_texinputs_finds_overlay_and_keeps_relative_display ... ok
+test session::tests::review_absent_target_parent_retarget_refuses_before_publication ... ok
+test session::tests::review_explicit_casefold_finds_unpublished_overlay ... ok
+test session::tests::review_memory_pdf_alias_failure_preserves_source_and_next_compile ... ok
+test session::tests::review_non_utf8_environment_returns_typed_errors ... ok
+test session::tests::review_replaced_parent_directory_refuses_before_publication ... ok
+test session::tests::review_source_overlay_rejects_all_output_role_aliases ... ok
+test session::tests::review_utf8_byte_lookup_preserves_search_suffix_precedence ... ok
+test session::tests::symlink_commit_preserves_link_and_retarget_is_refused ... ok
+test session::tests::terminal_capture_and_zero_page_pdf_are_attempt_local ... ok
+test session::tests::two_clean_attempts_are_independent_and_exact ... ok
+test session::tests::two_interleaved_sessions_use_their_own_cwd_and_texinputs ... ok
+test session::tests::unwritable_output_parent_is_refused_at_openout ... ok
+
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 329 filtered out; finished in 285.52s
+
