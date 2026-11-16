@@ -12,7 +12,7 @@ Actual UTC 2026-11-16, experiment window 19:39–20:40Z. Base
 all three predeclared legs, with every edited artifact, terminal and durable
 output equal to the clean edited in-memory map. The source/tests commit is
 `37581f62` (`Stream identity line facts during edit readset validation`); the
-evidence/docs commit is `732f85f8`.
+evidence/docs commits are `732f85f8` and `a59733fc`.
 
 | leg | primary | replica | threshold | result |
 |---|---:|---:|---|---|
