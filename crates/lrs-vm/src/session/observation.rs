@@ -259,10 +259,14 @@ impl ResolverBaselineIdentity {
                 sha256: crate::checkpoint::sha256(bytes),
             });
         }
-        let mut databases: Vec<ResolverDatabase> = provenance
-            .databases
-            .iter()
-            .map(|db| ResolverDatabase {
+        let mut databases: Vec<ResolverDatabase> = Vec::new();
+        for db in &provenance.databases {
+            if db.loaded && (!db.tracked || db.ls_r.is_none()) {
+                // A loaded database without its actual parsed bytes is an
+                // unsupported provenance, not a path-only claim.
+                return None;
+            }
+            databases.push(ResolverDatabase {
                 root: db.root.clone(),
                 loaded: db.loaded,
                 ls_r_sha256: db
@@ -273,8 +277,8 @@ impl ResolverBaselineIdentity {
                     .aliases
                     .as_ref()
                     .map(|bytes| crate::checkpoint::sha256(bytes)),
-            })
-            .collect();
+            });
+        }
         // Configuration and database order is the resolver's actual search
         // precedence and is part of the baseline, not a sortable set.
 
