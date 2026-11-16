@@ -75,6 +75,8 @@ pub struct KpseSourceFile {
 pub struct KpseDatabaseSource {
     pub root: PathBuf,
     pub loaded: bool,
+    /// Whether the exact bytes were retained by a tracked resolver.
+    pub tracked: bool,
     pub ls_r: Option<Arc<[u8]>>,
     pub aliases: Option<Arc<[u8]>>,
 }
@@ -272,6 +274,7 @@ impl Kpse {
                 KpseDatabaseSource {
                     root: root.clone(),
                     loaded: *loaded,
+                    tracked: source.is_some_and(|source| source.tracked),
                     ls_r: source.and_then(|source| source.ls_r.clone()),
                     aliases: source.and_then(|source| source.aliases.clone()),
                 }

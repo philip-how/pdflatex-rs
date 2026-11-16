@@ -19,7 +19,6 @@ pub(crate) struct Candidate {
 /// "the optional file was absent".
 #[derive(Clone, Debug)]
 pub(crate) struct DbSource {
-    pub(crate) root: PathBuf,
     pub(crate) tracked: bool,
     pub(crate) ls_r: Option<Arc<[u8]>>,
     pub(crate) aliases: Option<Arc<[u8]>>,
@@ -53,7 +52,6 @@ impl Db {
         let mut db = Db {
             root: root.to_path_buf(),
             source: DbSource {
-                root: root.to_path_buf(),
                 tracked: track_sources,
                 ls_r: track_sources.then(|| Arc::from(data.as_slice())),
                 aliases: None,
