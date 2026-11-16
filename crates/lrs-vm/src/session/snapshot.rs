@@ -62,6 +62,33 @@ impl std::fmt::Display for SnapshotTargetError {
 
 impl std::error::Error for SnapshotTargetError {}
 
+/// A progressive paused-owner continuation refused before any attempt state
+/// is touched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SnapshotContinueError {
+    /// The owning attempt has not been paused at a supported boundary.
+    NotPaused,
+    /// The requested target must be strictly later than the actual pages
+    /// already shipped.
+    NotLater { requested: i32, actual: i32 },
+}
+
+impl std::fmt::Display for SnapshotContinueError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SnapshotContinueError::NotPaused => {
+                write!(f, "attempt is not paused at a snapshot boundary")
+            }
+            SnapshotContinueError::NotLater { requested, actual } => write!(
+                f,
+                "continued shipped-page target {requested} must be later than actual pages {actual}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for SnapshotContinueError {}
+
 impl ShippedPageTarget {
     pub(crate) fn new(pages: i32) -> Result<ShippedPageTarget, SnapshotTargetError> {
         if pages <= 0 {
@@ -202,6 +229,53 @@ impl CompileAttempt {
             return Ok(RunUntil::Paused(self.status));
         }
         self.vm.finish_after_control();
+        self.finish_phase();
+        Ok(RunUntil::Finished(self.status))
+    }
+
+    /// Continue a paused attempt until the next safe top-of-`main_control`
+    /// boundary at which the actual shipped-page count is at least `target`.
+    /// The target is absolute and must be strictly later than the current
+    /// actual count; an invalid request is refused before phase/VM/host/output
+    /// mutation and leaves the paused owner usable.
+    ///
+    /// The pending control token is dispatched exactly once with the existing
+    /// tracing/reswitch handling.  No `start_job`, `\everyjob` insertion,
+    /// source-prefix replay or normal banner runs, and job end before the
+    /// target takes the ordinary `Finished`/final-cleanup/file-close path.
+    /// `run_time` follows the existing continuation semantics: it records this
+    /// most recent segment only.
+    pub(crate) fn try_continue_until(
+        &mut self,
+        target: ShippedPageTarget,
+    ) -> Result<RunUntil, SnapshotContinueError> {
+        if self.phase != AttemptPhase::Paused {
+            return Err(SnapshotContinueError::NotPaused);
+        }
+        let actual = self.vm.total_pages;
+        if target.get() <= actual {
+            return Err(SnapshotContinueError::NotLater {
+                requested: target.get(),
+                actual,
+            });
+        }
+        self.phase = AttemptPhase::Running;
+        let start = std::time::Instant::now();
+        let paused = self
+            .vm
+            .main_control_continue_until(|vm| vm.total_pages >= target.get());
+        self.run_time = Some(start.elapsed());
+        if paused {
+            self.status = AttemptStatus {
+                exit_failure: self.vm.exit_failure(),
+                pages: self.vm.total_pages,
+            };
+            self.phase = AttemptPhase::Paused;
+            self.paused_at = Some(SnapshotBoundary::AfterShippedPages(target));
+            return Ok(RunUntil::Paused(self.status));
+        }
+        self.vm.finish_after_control();
+        self.paused_at = None;
         self.finish_phase();
         Ok(RunUntil::Finished(self.status))
     }
