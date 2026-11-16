@@ -36,7 +36,12 @@ P0 starts from reviewed trial source699, not unreviewed line-digest candidate. I
 
 ## Active tasks
 
-Launch planned in this turn: one Sol HIGH read-only exact line-digest review + one paid DS P0 continuity foundation in isolated checkouts. IDs recorded immediately after tool return. No other active paid delegates. Completed tasks FB0/317898b2/lookup26ab/design d087/Arena a066 need no cancellation.
+Both launched **2026-11-16T20:48:08Z**, tool-prepared isolated checkouts from stable parent `84d9c0de`, no inherited unreviewed line-digest source:
+
+- **ACTIVE Sol HIGH read-only review**: task `node:delegated-task:command%3Amcp%3A7721f82f-111a-4959-bb79-bb0e3e68b303%3Adelegate-task%3Aa7377fd7-224c-4253-98e6-44c1661e7aab`; child `thread:delegated-task:command%3Amcp%3A7721f82f-111a-4959-bb79-bb0e3e68b303%3Adelegate-task%3Aa7377fd7-224c-4253-98e6-44c1661e7aab`. Provider codex/model gpt-6.1-sol/reasoningEffort high. Candidate4ce1b6d0/source37581f62 read directly from clean feature path/git objects; own prepared checkout stable parent. Frozen-helper execution only, no build/benchmark/source edits/children. Budget25–45/cap60 (~21:48 UTC). Standalone expected `/var/tmp/review-line-digest-4ce1b6d0/REVIEW.md`. Completion wakes root; no polling.
+- **ACTIVE PAID DS P0 foundation**: task `node:delegated-task:command%3Amcp%3A7721f82f-111a-4959-bb79-bb0e3e68b303%3Adelegate-task%3A1cab9620-9a0c-465d-bc0c-3ee720253dc6`; child `thread:delegated-task:command%3Amcp%3A7721f82f-111a-4959-bb79-bb0e3e68b303%3Adelegate-task%3A1cab9620-9a0c-465d-bc0c-3ee720253dc6`. Provider opencode/model opencode-go/deepseek-v4.1-flash/variant max. Sole canonical build writer, NO children/reviews/models/Arena. Budget120–160min, prefer before23:45, HARDSTOP00:40 before00:55 buffer. Own isolated SAME feature WIP for next windows, default-off/unmerged/no positive continuity. Precise authoritative staged plan above. Cancel this task via task_cancel at buffer if still active; preserve unverified WIP. No other active paid tasks.
+
+Both tool calls returned running/no question and **next=endturn**. Persisted IDs then end; do not wait/poll. Completed FB0/317898b2/lookup26ab/design d087/Arena a066 need no cancellation.
 
 ## Pricing guard / orchestration
 
