@@ -1,0 +1,58 @@
+{
+  "actual_utc": "2026-11-16T17:50Z",
+  "base": "a8e40130663714056fd80afdb883d52731c90b78",
+  "source_commit": "cfcd31a0013ebda5660c332ff2544fe5a111ce6a",
+  "crate_tree": "314eebe446afe94998ef38dff44fcb8986b7e60d",
+  "pre_review_head": "de49a3c826e094c2e231c3ab1f163e50accbabc9",
+  "pre_review_helper_source": "8bb805fa",
+  "canonical_target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "helpers": [
+    {
+      "stage": "pre-review",
+      "path": "/var/tmp/lrs-page-threshold-snapshot-2026-11-16/helpers/lrs_vm-libtest-page-threshold-pre",
+      "bytes": 100851288,
+      "sha256": "2d775e8c02bbc51fe0e2ec7bb20d1a0d82fd5e6d2311168d5c48a482283f4035",
+      "test_list": "helpers/test-list-pre.txt",
+      "test_list_bytes": 30768,
+      "test_list_sha256": "8230d14e415d12624598d994121904b42909f90099dec03c36388d3e3b53aabc"
+    },
+    {
+      "stage": "final",
+      "path": "/var/tmp/lrs-page-threshold-snapshot-2026-11-16/helpers/lrs_vm-libtest-page-threshold-final",
+      "bytes": 100931880,
+      "sha256": "9bb666f6ca124e00440e113b1c94b41608b2cc6a4ee4e81ee43a35a54c9bc5fe",
+      "test_list": "helpers/test-list-final.txt",
+      "test_list_bytes": 30768,
+      "test_list_sha256": "8230d14e415d12624598d994121904b42909f90099dec03c36388d3e3b53aabc"
+    }
+  ],
+  "new_test_names": [
+    "session::page_threshold_tests::page_target_02010_later_page_refusals_keep_owner_and_baseline",
+    "session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner",
+    "session::page_threshold_tests::page_target_beyond_end_finishes_and_publishes_normally",
+    "session::page_threshold_tests::page_target_hyperref_image_import_page_one_control",
+    "session::page_threshold_tests::page_target_one_matches_after_first_shipout_exactly",
+    "session::page_threshold_tests::page_target_rejects_nonpositive_before_touching_prepared_attempt"
+  ],
+  "logs": {
+    "focused": {
+      "path": "logs/focused.log",
+      "bytes": 1247,
+      "sha256": "a73d30634170a49df65495b18ab715358c288cbb349974888c2bb92fcaa07d66"
+    },
+    "full_suite": {
+      "path": "logs/full-suite.log",
+      "bytes": 69387,
+      "sha256": "54e3d0ee55d77df22a1ebfd3a3980128fa38f74fe20c5e008ee1f0c0cd194a44",
+      "result_sections": 25,
+      "passed": 693,
+      "failed": 0,
+      "ignored": 66
+    }
+  }
+}
