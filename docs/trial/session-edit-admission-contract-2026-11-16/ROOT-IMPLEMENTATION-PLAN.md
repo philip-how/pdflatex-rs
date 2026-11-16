@@ -22,3 +22,9 @@ The report's own line-item estimates add up to approximately4–5.5h including t
 3. If producer audit finds a materially missing route or architecture issue, report that before inventing broad support. Three Arena strategic reserves remain available for a genuine direction stall; no reserve needed now.
 
 No source work launched at00:10UTC: fewer than45min remain before the mandatory00:55 pricing buffer. Existing pricing guard remains scheduled then chains a04:00 resume. No polling/wake loop. Root can do small bounded independent tasks when steered; no paid large job started across the forbidden window.
+
+## Completion and next measurement — 2026-11-16T13:10Z
+
+P0/P1/P2 and root paused-status metadata are complete and independently reviewed after focused repair closures. Source cf3a3f72, final scoped GO a3dbf368, merged bb18cad8; 687/0/66, schema33. See edited-reuse-byte-lookup-repair-2026-11-16/ROOT-ACCEPTANCE.md. Earlier window instructions above are history, not pending work.
+
+Next is a docs-only release measurement of actual complete edited reuse: admission + instantiation + continuation + commit against a clean edited compile from identical immutable pass inputs. Exercise plain, hyperref/images/import pass2 and02010 warmaux at preamble/first-page boundaries. Measure one-time capture separately, repeated-edits latency, validation/local-baseline cost and memory before selecting sharing or preview work. No weakening of guards, new public API, daemon, COW/fork or speed exit is authorized by this measurement.
