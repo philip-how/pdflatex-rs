@@ -1,4 +1,4 @@
-# focused producers: 17 tests (source ff5ff127)
+# focused producers: 17 tests (source a1404249)
 warning: unused import: `dictionary`
  --> vendor/lopdf/src/object_stream.rs:2:13
   |
@@ -20,7 +20,7 @@ warning: field `0` is never read
     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
 warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
      Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
 
 running 17 tests
@@ -42,7 +42,7 @@ test session::observation_tests::same_length_and_mtime_rewrite_changes_content_h
 test session::observation_tests::snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline ... ok
 test session::observation_tests::source_receipt_uses_actual_returned_bytes_for_disk_and_overlay ... ok
 
-test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 341 filtered out; finished in 0.74s
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 341 filtered out; finished in 0.73s
 
 
 # affected session controls: 64 tests
@@ -146,11 +146,11 @@ test session::tests::two_clean_attempts_are_independent_and_exact ... ok
 test session::tests::two_interleaved_sessions_use_their_own_cwd_and_texinputs ... ok
 test session::tests::unwritable_output_parent_is_refused_at_openout ... ok
 
-test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 294 filtered out; finished in 55.80s
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 294 filtered out; finished in 55.46s
 
 
 # resolver crate
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
      Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_kpse-9f397dd53ccdeda7)
 
 running 12 tests
@@ -174,7 +174,7 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 1 test
 test oracle_matches_kpsewhich ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
 
      Running tests/relative_cwd.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/relative_cwd-0562685d5128ee9d)
 

@@ -3,12 +3,13 @@
 Date: 2026-11-16, paid window 04:04Z–05:45Z.  Base `53f3c746` (includes
 root-owned paused-status metadata fix `9e4723b5`).  This is **P0 only** of a
 future coherent edited-reuse feature.  Source/tests head
-`ff5ff127c980e654ddd0d127d5c2d52f8059650a`, tree
-`f2d3225b5b7146fc7718639c12da00b9e987e547`, on
+`a140424927afacb339a56c0caf1a2f3522cabe84`, tree
+`6456a5c0d19fceb13f80cee6a524f8b89d32dc70`, on
 `t3/edited-reuse-p0-producers`.  Source/test commits `8ee4e570` (producers),
 `8cbaa7f1` (preserve resolver search order), `48b21cea` (local-root identity
-plus stat inode/nlink), `4cab901e` (strict tracked-database provenance) and
-`ff5ff127` (refuse provenance without loaded database bytes).  Not merged,
+plus stat inode/nlink), `4cab901e` (strict tracked-database provenance), `ff5ff127` (refuse
+provenance without loaded database bytes) and `a1404249` (unsupported local
+entry kinds make edit reuse unavailable).  Not merged,
 not independently reviewed, no GO, no positive edit admission.
 
 ## Scope actually implemented
@@ -119,7 +120,7 @@ remained at 2.2 GiB free and the canonical target was used serially.
 
 ## Continue at 10:00 UTC on the SAME branch
 
-Continue `t3/edited-reuse-p0-producers` from source head `ff5ff127` (do not
+Continue `t3/edited-reuse-p0-producers` from source head `a1404249` (do not
 start a new worktree or redo P0).  Next: P1 main prefix/source baseline +
 admission checks + `instantiate_edited` rewrite using these producers; then P2
 fresh resolver view wiring, runtime external-view guard and typed commit
