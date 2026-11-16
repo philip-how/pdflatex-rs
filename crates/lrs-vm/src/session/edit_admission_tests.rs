@@ -1275,9 +1275,23 @@ fn review_late_lookup_fixture(
     CompileAttempt,
     SessionEditAdmission,
 ) {
+    review_late_lookup_fixture_with_local(root, |_| {})
+}
+
+fn review_late_lookup_fixture_with_local(
+    root: &Path,
+    prepare: impl FnOnce(&Path),
+) -> (
+    PathBuf,
+    PathBuf,
+    Session,
+    CompileAttempt,
+    SessionEditAdmission,
+) {
     let template = prepare_plain(root);
     let run = root.join("review-run");
     copy_tree_preserving(&template, &run);
+    prepare(&run);
     let external = root.join("external-search");
     std::fs::create_dir_all(external.join("first")).unwrap();
     std::fs::create_dir_all(external.join("second")).unwrap();
@@ -1302,7 +1316,13 @@ fn review_late_lookup_fixture(
         RunUntil::Paused(_)
     ));
     let snapshot = owner.snapshot().unwrap();
-    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    assert!(source.contains("Second page text."));
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
     let admission = snapshot
         .admit_main_suffix_edit(&session, EditedInput::Disk)
         .unwrap();
@@ -1425,6 +1445,86 @@ fn edit_review_new_relative_miss_revalidated_across_external_search_roots() {
             );
         } else {
             assert!(result.is_ok(), "{result:?}");
+        }
+        assert_eq!(before, record_files(&run));
+        owner.discard();
+        cleanup(&root);
+    }
+}
+
+#[test]
+fn edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence() {
+    if format_path().is_none() {
+        return;
+    }
+    use std::os::unix::ffi::OsStrExt;
+    for case in [
+        "suffix",
+        "explicit",
+        "exact",
+        "captured",
+        "new-exact",
+        "missing-appears",
+    ] {
+        let root = scratch(&format!("review-byte-{case}"));
+        let bare = std::ffi::OsStr::from_bytes(b"byte-\xff");
+        let suffixed = std::ffi::OsStr::from_bytes(b"byte-\xff.tex");
+        let (run, _, session, owner, admission) = review_late_lookup_fixture_with_local(
+            &root,
+            |dir| {
+                if case != "missing-appears" {
+                    std::fs::write(dir.join(suffixed), b"suffix bytes").unwrap();
+                }
+                if case == "exact" {
+                    std::fs::write(dir.join(bare), b"exact bytes").unwrap();
+                }
+                if case == "captured" {
+                    let asset = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/trial/unread-suffix-snapshot-2026-11-16/fixture/case-a/gray8.png");
+                    std::fs::copy(asset, dir.join(suffixed)).unwrap();
+                    let source = std::fs::read_to_string(dir.join("main.tex")).unwrap();
+                    std::fs::write(
+                        dir.join("main.tex"),
+                        source.replace(
+                            "\\begin{document}",
+                            "\\catcode255=12\\relax\n\\pdfximage{byte-^^ff}\n\\begin{document}",
+                        ),
+                    )
+                    .unwrap();
+                }
+            },
+        );
+        let mut layer = review_guard_layer(&run, &session, &admission);
+        let request: &[u8] = if case == "explicit" {
+            b"byte-\xff.tex"
+        } else {
+            b"byte-\xff"
+        };
+        let found = layer.find_file_bytes(request, lrs_kpse::Format::Tex);
+        if case == "missing-appears" {
+            assert!(found.is_none());
+            std::fs::write(run.join(suffixed), b"new bytes").unwrap();
+        } else {
+            let (path, _) = found.unwrap();
+            let stored =
+                std::fs::read(run.join(if case == "exact" { bare } else { suffixed })).unwrap();
+            let expected: &[u8] = &stored;
+            assert_eq!(
+                layer.read_file(&path, super::io::ReadMode::Whole).unwrap(),
+                expected
+            );
+            if case == "new-exact" {
+                std::fs::write(run.join(bare), b"higher priority").unwrap();
+            }
+        }
+        let before = record_files(&run);
+        let result = layer.commit();
+        if case == "new-exact" || case == "missing-appears" {
+            assert!(
+                matches!(result, Err(CommitError::EditEpochChanged { .. })),
+                "{case}: {result:?}"
+            );
+        } else {
+            assert!(result.is_ok(), "{case}: {result:?}");
         }
         assert_eq!(before, record_files(&run));
         owner.discard();

@@ -930,6 +930,50 @@ fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatc
     Ok(())
 }
 
+/// Replay FileLayer's external lookup policy without any lossy conversion.
+/// UTF-8 requests use configured search precedence; byte-only requests use
+/// exact-local then local suffix variants, and never enter Kpse's text path.
+fn resolve_external_lookup(
+    readset: &EditReadset,
+    view: &Kpse,
+    request: &[u8],
+    format: Format,
+) -> Option<(PathBuf, LookupVia)> {
+    use std::os::unix::ffi::OsStrExt;
+    let local = readset
+        .cwd
+        .join(Path::new(std::ffi::OsStr::from_bytes(request)));
+    if crate::host::readable_input(&local) {
+        return Some((local, LookupVia::Local));
+    }
+    if std::str::from_utf8(request).is_err() {
+        for variant in crate::host::byte_name_variants(request, format) {
+            let path = readset
+                .cwd
+                .join(Path::new(std::ffi::OsStr::from_bytes(&variant)));
+            if crate::host::readable_input(&path) {
+                return Some((path, LookupVia::Local));
+            }
+        }
+        return None;
+    }
+    let (path, origin) = view.find_with_origin(request, format)?;
+    let path = if path.is_absolute() {
+        path
+    } else {
+        readset.cwd.join(path)
+    };
+    if !crate::host::readable_input(&path) {
+        return None;
+    }
+    let origin = match origin {
+        lrs_kpse::SearchOrigin::Direct => LookupVia::Direct,
+        lrs_kpse::SearchOrigin::Database => LookupVia::Database,
+        lrs_kpse::SearchOrigin::Disk => LookupVia::Disk,
+    };
+    Some((path, origin))
+}
+
 fn validate_lookup_observation(
     readset: &EditReadset,
     view: &Kpse,
@@ -938,74 +982,35 @@ fn validate_lookup_observation(
     origin: Option<LookupVia>,
     target: Option<&TargetIdentity>,
     absence: bool,
-) -> Result<(), EditMismatch> {
+) -> Result<Option<(PathBuf, LookupVia)>, EditMismatch> {
     if origin == Some(LookupVia::Overlay) {
-        return Ok(());
+        return Ok(None);
     }
-    use std::os::unix::ffi::OsStrExt;
-    let local = readset
-        .cwd
-        .join(Path::new(std::ffi::OsStr::from_bytes(request)));
-    if crate::host::readable_input(&local) {
-        if absence {
-            return Err(EditMismatch::new(
+    let found = resolve_external_lookup(readset, view, request, format);
+    if absence {
+        return if found.is_none() {
+            Ok(None)
+        } else {
+            Err(EditMismatch::new(
                 "AbsenceBecamePresent",
                 String::from_utf8_lossy(request).into_owned(),
-            ));
-        }
-        let Some(target) = target else {
-            return Ok(());
+            ))
         };
-        let canonical = std::fs::canonicalize(&local).unwrap_or(local);
-        if canonical != target.id || origin != Some(LookupVia::Local) {
-            return Err(EditMismatch::new(
-                "LookupPathChanged",
-                String::from_utf8_lossy(request).into_owned(),
-            ));
-        }
-        return Ok(());
     }
-    if target.is_some() && origin == Some(LookupVia::Local) {
+    let Some((entry, via)) = found else {
         return Err(EditMismatch::new(
             "LookupBecameAbsent",
             String::from_utf8_lossy(request).into_owned(),
         ));
-    }
-    let found = view.find_with_origin(request, format);
-    let found = found.filter(|(path, _)| {
-        let absolute = if path.is_absolute() {
-            path.clone()
-        } else {
-            readset.cwd.join(path)
-        };
-        crate::host::readable_input(&absolute)
-    });
-    match (absence, found) {
-        (true, None) => Ok(()),
-        (true, Some(_)) => Err(EditMismatch::new(
-            "AbsenceBecamePresent",
+    };
+    let canonical = std::fs::canonicalize(&entry).unwrap_or_else(|_| entry.clone());
+    if target.is_some_and(|target| target.id != canonical) || origin != Some(via) {
+        return Err(EditMismatch::new(
+            "LookupPathChanged",
             String::from_utf8_lossy(request).into_owned(),
-        )),
-        (false, None) => Err(EditMismatch::new(
-            "LookupBecameAbsent",
-            String::from_utf8_lossy(request).into_owned(),
-        )),
-        (false, Some((path, _))) => {
-            let absolute = if path.is_absolute() {
-                path
-            } else {
-                readset.cwd.join(path)
-            };
-            let current = std::fs::canonicalize(&absolute).unwrap_or(absolute);
-            if target.is_none_or(|target| target.id != current) {
-                return Err(EditMismatch::new(
-                    "LookupPathChanged",
-                    String::from_utf8_lossy(request).into_owned(),
-                ));
-            }
-            Ok(())
-        }
+        ));
     }
+    Ok(Some((entry, via)))
 }
 
 fn validate_late_lookup(
@@ -1013,7 +1018,7 @@ fn validate_late_lookup(
     view: &Kpse,
     lookup: &LateLookup,
 ) -> Result<(), EditMismatch> {
-    validate_lookup_observation(
+    let selected = validate_lookup_observation(
         readset,
         view,
         &lookup.request,
@@ -1025,32 +1030,11 @@ fn validate_late_lookup(
     let Some(target) = &lookup.target else {
         return Ok(());
     };
-    use std::os::unix::ffi::OsStrExt;
-    let local = readset
-        .cwd
-        .join(Path::new(std::ffi::OsStr::from_bytes(&lookup.request)));
-    let (entry, origin) = if crate::host::readable_input(&local) {
-        (local, LookupVia::Local)
-    } else {
-        let (path, origin) = view
-            .find_with_origin(&lookup.request, lookup.format)
-            .ok_or_else(|| {
-                EditMismatch::new(
-                    "LookupBecameAbsent",
-                    target.entry_path.display().to_string(),
-                )
-            })?;
-        let path = if path.is_absolute() {
-            path
-        } else {
-            readset.cwd.join(path)
-        };
-        let origin = match origin {
-            lrs_kpse::SearchOrigin::Direct => LookupVia::Direct,
-            lrs_kpse::SearchOrigin::Database => LookupVia::Database,
-            lrs_kpse::SearchOrigin::Disk => LookupVia::Disk,
-        };
-        (path, origin)
+    let Some((entry, origin)) = selected else {
+        return Err(EditMismatch::new(
+            "LookupBecameAbsent",
+            target.entry_path.display().to_string(),
+        ));
     };
     if entry != target.entry_path
         || Some(origin) != lookup.origin
