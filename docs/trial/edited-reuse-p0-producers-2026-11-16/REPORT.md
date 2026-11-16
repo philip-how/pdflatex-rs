@@ -3,10 +3,11 @@
 Date: 2026-11-16, paid window 04:04Z–05:45Z.  Base `53f3c746` (includes
 root-owned paused-status metadata fix `9e4723b5`).  This is **P0 only** of a
 future coherent edited-reuse feature.  Source/tests head
-`8ee4e570e4d38ac072addc74750ffaaa1b4496db`, tree
-`4c785673b2b1ce2b9d122ed88ceb5fbc03e7740a`, on
-`t3/edited-reuse-p0-producers`.  Not merged, not independently reviewed, no
-GO, no positive edit admission.
+`8cbaa7f104e57ac96f3cd013454f77d11fcf07ac`, tree
+`936e87414b379a4c491401dee732941d2f6b9955`, on
+`t3/edited-reuse-p0-producers`.  Source/test commits `8ee4e570` (producers)
+and `8cbaa7f1` (preserve resolver search order in the baseline).  Not merged,
+not independently reviewed, no GO, no positive edit admission.
 
 ## Scope actually implemented
 
@@ -116,7 +117,7 @@ remained at 2.2 GiB free and the canonical target was used serially.
 
 ## Continue at 10:00 UTC on the SAME branch
 
-Continue `t3/edited-reuse-p0-producers` from source head `8ee4e570` (do not
+Continue `t3/edited-reuse-p0-producers` from source head `8cbaa7f1` (do not
 start a new worktree or redo P0).  Next: P1 main prefix/source baseline +
 admission checks + `instantiate_edited` rewrite using these producers; then P2
 fresh resolver view wiring, runtime external-view guard and typed commit
