@@ -939,17 +939,23 @@ impl FileLayer {
         });
         if self.ledger.enabled() {
             let phase = self.read_phase(&target);
+            let observed = TargetIdentity::capture(&target);
             let identity = match self.entry_for_target(&target) {
                 Some(_) => TargetIdentity::overlay(&target),
-                None => TargetIdentity::capture(&target),
+                None => observed.clone(),
+            };
+            let (inode, nlink) = if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                (observed.inode, observed.nlink)
+            } else {
+                (None, None)
             };
             self.ledger.record(|seq| Observation::Stat {
                 seq,
                 target: identity,
                 len,
                 mtime: Some(mtime),
-                inode: None,
-                nlink: None,
+                inode,
+                nlink,
                 phase,
             });
         }

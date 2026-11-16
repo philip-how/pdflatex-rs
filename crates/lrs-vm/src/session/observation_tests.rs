@@ -606,6 +606,7 @@ fn local_baseline_same_bytes_different_target_are_distinct() {
     assert_eq!(files[0].sha256, files[1].sha256);
     assert_ne!(files[0].rel_path, files[1].rel_path);
     assert_ne!(files[0].inode, files[1].inode);
+    assert_eq!(files[0].root, files[1].root);
     cleanup(&dir);
 }
 

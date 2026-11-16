@@ -49,6 +49,7 @@ pub(crate) const OBSERVATION_COVERAGE_HOLES: &[&str] = &[
     "TeX distribution files never looked up or read; only resolver config/DB and observed files are bound",
     "native-only hyphenation helper Host::read_file call sites",
     "raw-output write-level bytes; open/close versions are recorded, the per-write journal remains diagnostic",
+    "resolver compile-time default search paths/code version; only the actual loaded files, environment and policy are fingerprinted",
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -364,6 +365,9 @@ pub(crate) enum LocalKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LocalEntry {
+    /// Absolute captured root this entry belongs to.  Two disjoint roots can
+    /// contain the same relative spelling; the root keeps them distinct.
+    pub(crate) root: PathBuf,
     pub(crate) rel_path: PathBuf,
     pub(crate) kind: LocalKind,
     pub(crate) symlink: Option<PathBuf>,
@@ -402,14 +406,14 @@ impl LocalBaselineFingerprint {
         }
 
         let mut entries: Vec<LocalEntry> = Vec::new();
-        let mut queue: std::collections::VecDeque<(PathBuf, PathBuf)> = kept
+        let mut queue: std::collections::VecDeque<(PathBuf, PathBuf, PathBuf)> = kept
             .iter()
-            .map(|root| (root.clone(), PathBuf::new()))
+            .map(|root| (root.clone(), root.clone(), PathBuf::new()))
             .collect();
         let mut hashed_bytes = 0u64;
         let mut overflow = None;
 
-        'walk: while let Some((dir, rel)) = queue.pop_front() {
+        'walk: while let Some((root, dir, rel)) = queue.pop_front() {
             let read_dir = match std::fs::read_dir(&dir) {
                 Ok(read_dir) => read_dir,
                 Err(error) => {
@@ -481,6 +485,7 @@ impl LocalBaselineFingerprint {
                 }
                 use std::os::unix::fs::MetadataExt;
                 entries.push(LocalEntry {
+                    root: root.clone(),
                     rel_path: child_rel.clone(),
                     kind,
                     symlink,
@@ -495,12 +500,12 @@ impl LocalBaselineFingerprint {
                     sha256,
                 });
                 if kind == LocalKind::Directory {
-                    queue.push_back((path, child_rel));
+                    queue.push_back((root.clone(), path, child_rel));
                 }
             }
         }
 
-        entries.sort_by(|a, b| a.rel_path.cmp(&b.rel_path));
+        entries.sort_by(|a, b| a.root.cmp(&b.root).then(a.rel_path.cmp(&b.rel_path)));
         LocalBaselineFingerprint {
             roots: kept,
             entries,
