@@ -38,6 +38,46 @@ use super::edit::{
 };
 use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
 
+/// A checked positive shipped-page target.  Zero and negative counts are
+/// unrepresentable; [`ShippedPageTarget::new`] is the only constructor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ShippedPageTarget(std::num::NonZeroI32);
+
+/// A page-target request refused before any attempt state is touched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SnapshotTargetError {
+    /// The requested shipped-page target must be positive.
+    NonPositive(i32),
+}
+
+impl std::fmt::Display for SnapshotTargetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SnapshotTargetError::NonPositive(pages) => {
+                write!(f, "shipped-page target must be positive, got {pages}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SnapshotTargetError {}
+
+impl ShippedPageTarget {
+    pub(crate) fn new(pages: i32) -> Result<ShippedPageTarget, SnapshotTargetError> {
+        if pages <= 0 {
+            return Err(SnapshotTargetError::NonPositive(pages));
+        }
+        match std::num::NonZeroI32::new(pages) {
+            Some(target) => Ok(ShippedPageTarget(target)),
+            None => Err(SnapshotTargetError::NonPositive(pages)),
+        }
+    }
+
+    pub(crate) const fn get(self) -> i32 {
+        self.0.get()
+    }
+}
+
 /// The stable main-control boundaries this core supports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SnapshotBoundary {
@@ -47,6 +87,19 @@ pub(crate) enum SnapshotBoundary {
     EndPreamble,
     /// The first loop top after one page has been counted as shipped.
     AfterFirstShipout,
+    /// The first loop top at which at least the requested positive number of
+    /// pages has been counted as shipped.  One output action can ship more
+    /// than one page before this boundary, so [`AttemptStatus::pages`] may
+    /// exceed the request; this is not an exact-page or inside-shipout pause.
+    AfterShippedPages(ShippedPageTarget),
+}
+
+impl SnapshotBoundary {
+    /// Build an explicitly requested positive shipped-page boundary.  A
+    /// zero/negative request returns a typed refusal before an attempt runs.
+    pub(crate) fn after_shipped_pages(pages: i32) -> Result<SnapshotBoundary, SnapshotTargetError> {
+        ShippedPageTarget::new(pages).map(SnapshotBoundary::AfterShippedPages)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -328,6 +381,7 @@ impl SessionSnapshot {
 fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
     match boundary {
         SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
+        SnapshotBoundary::AfterShippedPages(target) => vm.total_pages >= target.get(),
         SnapshotBoundary::EndPreamble => {
             if vm.job_name.is_empty() || vm.total_pages != 0 {
                 return false;
