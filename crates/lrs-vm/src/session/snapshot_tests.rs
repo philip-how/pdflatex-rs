@@ -1165,6 +1165,8 @@ fn snapshot_commit_trial_publishes_exact_finished_bytes_after_uncommitted_checks
     );
     let snapshot = attempt.snapshot().expect("snapshot");
     let mut branch = snapshot.instantiate(&session).expect("branch");
+    assert_eq!(branch.status().pages, attempt.status().pages);
+    assert_eq!(branch.status().exit_failure, attempt.status().exit_failure);
     branch.try_continue().expect("branch continue");
     assert_eq!(terminal(&branch), expected_terminal);
     drop(branch);

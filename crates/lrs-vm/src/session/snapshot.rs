@@ -221,13 +221,17 @@ impl SessionSnapshot {
             return Err(SnapshotError::DifferentSession);
         }
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let status = AttemptStatus {
+            exit_failure: vm.exit_failure(),
+            pages: vm.total_pages,
+        };
         Ok(CompileAttempt {
             vm,
             source_arg: self.source_arg.clone(),
             prepared: std::time::Instant::now(),
             setup: std::time::Duration::ZERO,
             run_time: None,
-            status: AttemptStatus::default(),
+            status,
             phase: AttemptPhase::Paused,
             paused_at: Some(self.boundary),
             session_identity: Arc::clone(&self.identity.session),
