@@ -44,3 +44,7 @@ Privatepage-targetcfcd31a0 scopedGO682cf520 merged3241141a,693/0/66/schema33, pr
 ## Progressive pause accepted — 2026-11-16T19:07Z
 
 Source35b1c2c0 scopedGO3fd0f6ec mergedfe8f72f0,699/0/66/schema33/protectedsourceidentical. Nextindependenttracks: read-only boundedretention/editselector design (including auxinputgeneration invalidation/clean decision, not resettingdurabledisk), and test-only per-validation-epoch duplicate lookup cost/prototype with fullguards retained. Designnobuild/minimalIO; experimentonlycanonicalwriter. No productionpool/optimization or newAPI until coherentproof/review.
+
+## Lookup grouping STOP — 2026-11-16T19:39Z
+
+Attribution9daae448 belowkeepbar, no prototype; researchretainedprotectedsourceunchanged. Next sole-writer bounded performanceexperiment is exact-equivalent allocation-free identitysource linecount/digest, preserving current rawSHA and framedlinechecks. Details ROOT-ASSESSMENT in lookup-validation-epoch-experiment-2026-11-16. Designselector task remainsread-only independent. Keepcriterion/missrevert/review discipline unchanged.
