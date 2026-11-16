@@ -2012,6 +2012,13 @@ impl FileLayer {
             let entry = self.overlay.get(id).expect("dirty entry");
             let entry_path = entry.target.entry_path.clone();
             if let Some(guard) = &self.continuity {
+                if !guard.world.covers_publication(&entry.target.id, &entry_path) {
+                    return Err(CommitError::ContinuityRefused {
+                        role: *role,
+                        path: entry_path,
+                        reason: "continuity output is outside covered non-symlink directories".into(),
+                    });
+                }
                 if guard.main.protects(&entry.target.id, entry.target.inode)
                     || guard.main.protects(&entry_path, None)
                 {

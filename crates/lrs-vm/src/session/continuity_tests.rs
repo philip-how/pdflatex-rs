@@ -1537,8 +1537,6 @@ fn continuity_hardlink_output_to_main_refused() {
     assert!(matches!(
         error,
         CommitError::ContinuityRefused { .. }
-            | CommitError::Preflight { .. }
-            | CommitError::ContinuityNotReady { .. }
     ));
     assert_eq!(
         std::fs::read(dir.join("main.tex")).expect("source bytes"),
@@ -2041,8 +2039,6 @@ fn continuity_main_source_output_alias_refused() {
         matches!(
             error,
             CommitError::ContinuityRefused { .. }
-                | CommitError::Preflight { .. }
-                | CommitError::ContinuityNotReady { .. }
         ),
         "unexpected error {error:?}"
     );
@@ -2053,4 +2049,51 @@ fn continuity_main_source_output_alias_refused() {
     );
     assert_eq!(session.continuity_head(), Some(0));
     cleanup(&dir);
+}
+
+
+#[test]
+fn continuity_uncovered_outputs_refuse_before_any_publication() {
+    use std::os::unix::fs::symlink;
+    for kind in ["absent-outside", "existing-outside", "symlink-parent"] {
+        let root = scratch(kind);
+        let run = root.join("run");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&run).expect("run");
+        std::fs::create_dir_all(&outside).expect("outside");
+        let output = if kind == "symlink-parent" {
+            let actual = run.join("actual");
+            std::fs::create_dir(&actual).expect("actual parent");
+            symlink(&actual, run.join("alias")).expect("parent alias");
+            run.join("alias/rejected.side")
+        } else {
+            outside.join("rejected.side")
+        };
+        if kind == "existing-outside" {
+            std::fs::write(&output, b"KEEP").expect("existing outside");
+        }
+        let source = format!(
+            "\\documentclass{{article}}\n\\nofiles\n\\begin{{document}}\n\\newwrite\\bad\n\\immediate\\openout\\bad={}\n\\immediate\\write\\bad{{CHANGED}}\nCovered output refusal.\n\\end{{document}}\n",
+            output.display()
+        );
+        std::fs::write(run.join("main.tex"), source).expect("source");
+        std::fs::write(run.join("main.log"), b"OLD LOG").expect("old log");
+        std::fs::write(run.join("main.pdf"), b"OLD PDF").expect("old PDF");
+        let session = open_continuity(&run);
+        let mut attempt = session.start(disk_request()).expect("start");
+        attempt.try_run().expect("run");
+        let epoch = session.continuity_request_epoch();
+        let error = attempt.commit().expect_err("uncovered publication must refuse");
+        assert!(matches!(error, CommitError::ContinuityRefused { .. }), "{kind}: {error:?}");
+        assert_eq!(std::fs::read(run.join("main.log")).unwrap(), b"OLD LOG");
+        assert_eq!(std::fs::read(run.join("main.pdf")).unwrap(), b"OLD PDF");
+        if kind == "existing-outside" {
+            assert_eq!(std::fs::read(&output).unwrap(), b"KEEP");
+        } else {
+            assert!(!output.exists());
+        }
+        assert_eq!(session.continuity_head(), Some(0));
+        assert_eq!(session.continuity_request_epoch(), epoch);
+        cleanup(&root);
+    }
 }

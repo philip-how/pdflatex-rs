@@ -1928,9 +1928,10 @@ fn read_disk_edited(source: &MainSourceBaseline) -> Result<Vec<u8>, EditAdmissio
     }
     let inode = (meta.dev(), meta.ino());
     if Some(inode) != source.inode_at_open {
-        // Atomic-save rename is allowed only for a single-link file and a
-        // same canonical identity; an inode change for a multiply linked file
-        // is refused rather than silently accepted.
+        // An inode change alone is allowed for a single-link file at the
+        // same canonical identity. All other admission checks still apply:
+        // atomic saves can change captured parent-directory metadata and
+        // therefore be refused by the local-world validation.
         if source.nlink_at_open != Some(1) || meta.nlink() != 1 {
             return Err(EditAdmissionError::MainSourceIdentityChanged(
                 "inode changed for a multiply linked source".into(),

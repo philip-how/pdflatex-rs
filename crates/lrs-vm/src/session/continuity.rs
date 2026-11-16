@@ -1295,6 +1295,45 @@ impl ExpectedLocalWorld {
         self.locate(path).is_some()
     }
 
+    /// Pre-write coverage check, separate from pure receipt application.
+    /// Both spellings must identify the same captured entry; every parent
+    /// within its root must be a captured, non-symlink directory.
+    pub(crate) fn covers_publication(&self, id: &Path, entry: &Path) -> bool {
+        let Some((root, relative)) = self.locate(entry) else {
+            return false;
+        };
+        if self.locate(id) != Some((root.clone(), relative))
+            || entry
+                .components()
+                .any(|part| matches!(part, std::path::Component::ParentDir))
+        {
+            return false;
+        }
+        let Some(mut parent) = entry.parent() else {
+            return false;
+        };
+        loop {
+            let Ok(metadata) = std::fs::symlink_metadata(parent) else {
+                return false;
+            };
+            if !metadata.is_dir() || metadata.file_type().is_symlink() {
+                return false;
+            }
+            if parent == root {
+                return true;
+            }
+            if !self.entry_for_path(parent).is_some_and(|entry| {
+                entry.kind == LocalKind::Directory && entry.symlink.is_none()
+            }) {
+                return false;
+            }
+            let Some(next) = parent.parent() else {
+                return false;
+            };
+            parent = next;
+        }
+    }
+
     /// Compare one current local path with this derived world entry.  This is
     /// a read-only check; a successful comparison never replaces the entry.
     pub(crate) fn entry_matches_current(&self, path: &Path) -> bool {
