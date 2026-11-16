@@ -57,9 +57,16 @@ new cap is in scope.
 6. A later-page changed consumed prefix refuses at admission and a cached
    dependency changed after admission poisons commit before publication; all
    durable outputs and the paused owner remain usable.
-7. A multiple-shipout overshoot demonstration if a legal synthetic source is
-   feasible; otherwise the overshoot behavior is labelled untested rather than
-   inferred from an exact-count fixture.
+7. Multiple-shipout overshoot is **untested**. Two legal synthetic sources were
+   attempted by the owner: nested explicit `\shipout` inside a box, and a
+   custom `\output` routine that ships two boxes per invocation. Both still
+   exposed each `\shipout` as a separate top-of-loop boundary and paused
+   page-by-page, so neither produced an actual count above the request on this
+   interpreter. The exact-count 02010 rows are fixture observations, not
+   overshoot evidence. The production predicate intentionally remains
+   `actual >= requested`; an overshoot row would require a legal action that
+   ships multiple pages inside one dispatch or otherwise bypasses the existing
+   per-token loop boundary.
 
 The full native suite runs once on final source with `LRS_SNAPSHOT_PROOF=1`,
 and the new heavy proofs are also run explicitly. No timing campaign is part

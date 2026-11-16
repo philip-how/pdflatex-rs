@@ -1,0 +1,49 @@
+# Source tail and scope proof
+
+Actual UTC 2026-11-16. Base `a8e40130663714056fd80afdb883d52731c90b78`.
+Feature source commits `8bb805fa` and `cfcd31a0`; docs contract `de49a3c8`.
+Reviewed source before this feature remained `cf3a3f72` / crates
+`bd63056cc2dc0829352682e3c4704ca39bcae5ae`; this private slice does not alter
+the protected admission/guard/format/schema or ordinary dispatch paths.
+
+```
+git log --oneline -8
+cfcd31a0 Strengthen page-threshold pending-token and import proofs
+de49a3c8 Document private page-threshold snapshot contract
+8bb805fa Add positive shipped-page snapshot boundary with later-page proofs
+a8e40130 Define bounded private shipped-page snapshot contract from measured proof
+34eb4e88 Retain successful later-page guarded snapshot research
+444079da Measure later-page checkpoint proximity for edited reuse
+280a419d Record guarded nearer-page checkpoint research handoff
+f71f2f68 Advance incremental research plan to nearer-page checkpoint experiment
+```
+
+Protected source scope, base→final source:
+```
+crates/lrs-vm/src/session/mod.rs                  |   2 +
+crates/lrs-vm/src/session/page_threshold_tests.rs | 873 ++++++++++++++++++++++
+crates/lrs-vm/src/session/snapshot.rs             |  54 ++
+crates/lrs-vm/src/session/snapshot_tests.rs       |  20 +-
+4 files changed, 948 insertions(+), 1 deletion(-)
+```
+
+Per-file source hashes and sizes at final source (`cfcd31a0`):
+```
+61875481c42cebdba00cd5c3528c5d7ba1cc758fa8b760b17b25d76eec69284f  26153  crates/lrs-vm/src/session/mod.rs
+a31d6a6d75bb77de8ce752f2311ae7e7184e944a821413a2bd29d25de2bfd4aa  29364  crates/lrs-vm/src/session/snapshot.rs
+6e3fd47e681004cefc30b0eda5c39450764ebfc970be1d19d25d45db635597c4  40721  crates/lrs-vm/src/session/snapshot_tests.rs
+7a3a378948bcd27bc1aaf1b91198606d85d764c99fdf43c7dedce9bc71ff18be  32782  crates/lrs-vm/src/session/page_threshold_tests.rs
+```
+
+Crates tree at final source: `314eebe446afe94998ef38dff44fcb8986b7e60d`.
+
+Only `snapshot.rs` adds production code (+54 lines: checked positive target,
+new boundary arm, one `>=` predicate). `mod.rs` adds one `#[cfg(test)]` module.
+The other two files are crate-private tests/helpers. No `edit.rs`, `io.rs`,
+admission/prefix/lookup/receipt/runtime guard/commit poison/cap, format,
+schema, wire or capsule file changed. No ordinary CLI or normal-dispatch code
+changed; the research timing is not a feature-performance claim.
+
+Final helper and test list pins are in `helpers/pins.json`; the final helper was
+listed with the actual debug libtest binary and contains the six new
+`page_target_` names. No earlier helper path was overwritten.
