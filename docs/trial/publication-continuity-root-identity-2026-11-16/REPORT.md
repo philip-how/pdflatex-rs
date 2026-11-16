@@ -39,3 +39,23 @@ check was added. Final native/genuine run recompiles exact a5450f42 and
 repeats the new test and all affected observations/snapshots; actual final
 accounting/pins are appended after run completion. No source approval yet.
 No helper/format/proof/source/history deletion.
+
+## Final exact-source verification
+
+Final native exited0: **738 passed / 0 failed / 66 ignored**,25sections,
+exact sourcea5450f42 with LRS_SNAPSHOT_PROOF=1, explicitUTC/SDE946684800.
+This includes all33 active continuity tests and genuine snapshot/edited
+continuation proofs, real02010, trace_logs and format_reload_equivalence.
+Unit inventory444 names,403 active+41ignored. No corpus/format/timing run.
+
+Frozen actual helper:
+/var/tmp/lrs-continuity-root-identity-2026-11-16/helpers/lrs_vm-libtest-root-identity
+105300392B, SHA256
+`d11ba13ff0bf4fa9557b427700ab5284885188ad17859e1230dcf1d266a3ca82`.
+Actual --list444 names/33continuity; copied from finalnativeunit executable.
+Full/focused logs,pin and list retained here; no binary committed. Oldheld
+helper and review recipes remain under their original /var/tmp paths.
+
+No independent approval yet. One focused Sol HIGH affected-lineage recheck
+will assess capture/digest/admission/rebind/commit/receipt transitions and
+rerun the held/new counterexamples before any trialmerge.
