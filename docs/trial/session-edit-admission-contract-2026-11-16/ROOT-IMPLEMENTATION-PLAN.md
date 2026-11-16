@@ -28,3 +28,7 @@ No source work launched at00:10UTC: fewer than45min remain before the mandatory0
 P0/P1/P2 and root paused-status metadata are complete and independently reviewed after focused repair closures. Source cf3a3f72, final scoped GO a3dbf368, merged bb18cad8; 687/0/66, schema33. See edited-reuse-byte-lookup-repair-2026-11-16/ROOT-ACCEPTANCE.md. Earlier window instructions above are history, not pending work.
 
 Next is a docs-only release measurement of actual complete edited reuse: admission + instantiation + continuation + commit against a clean edited compile from identical immutable pass inputs. Exercise plain, hyperref/images/import pass2 and02010 warmaux at preamble/first-page boundaries. Measure one-time capture separately, repeated-edits latency, validation/local-baseline cost and memory before selecting sharing or preview work. No weakening of guards, new public API, daemon, COW/fork or speed exit is authorized by this measurement.
+
+## Measurement assessed — 2026-11-16T16:10Z
+
+The preceding six-row release measurement is complete (e129e4cc, protected source unchanged). Root assessment at edited-suffix-latency-2026-11-16/ROOT-ASSESSMENT.md corrects attribution arithmetic and prioritizes a test-only nearer-page checkpoint experiment for the27-page document. Keep one checkpoint per row, exact original guards, immutable pass inputs and honest read-ahead refusal. No production policy or new API; next engineering choice follows that experiment.
