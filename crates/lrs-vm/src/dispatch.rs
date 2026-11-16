@@ -37,7 +37,7 @@ impl Vm {
     /// top-of-loop boundary after fetch/reswitch and before dispatch.  Returns
     /// true when paused with the fetched token still pending; false when the
     /// job ended.  The ordinary driver never calls this path.
-    pub(crate) fn main_control_until(&mut self, mut reached: impl FnMut(&Vm) -> bool) -> bool {
+    pub(crate) fn main_control_until(&mut self, reached: impl FnMut(&Vm) -> bool) -> bool {
         // Insert `\everyjob` exactly once, matching `main_control`; the
         // captured input stack retains any unconsumed everyjob tokens, so a
         // snapshot continuation must never insert them again.
@@ -45,6 +45,50 @@ impl Vm {
         if !every_job.is_empty() {
             self.begin_token_list(every_job, EVERY_JOB_TEXT);
         }
+        self.main_control_until_body(reached)
+    }
+
+    /// Continue from the exact pause boundary: dispatch the token already
+    /// fetched by `main_control_until` once, then fall back to the ordinary
+    /// loop.  No fetch or `\everyjob` replay happens for the pending token.
+    pub(crate) fn main_control_continue(&mut self) {
+        if self.dispatch_pending_token() {
+            return;
+        }
+        self.main_control_loop();
+    }
+
+    /// Continue from the exact pause boundary toward the next safe
+    /// top-of-loop state accepted by `reached`.  The pending token is fetched
+    /// state, not input: dispatch it exactly once, then use the same
+    /// pause-capable body as [`Vm::main_control_until`] without inserting
+    /// `\everyjob` again.  Returns true when paused with the newly fetched
+    /// token pending; false when the job ended.
+    pub(crate) fn main_control_continue_until(
+        &mut self,
+        reached: impl FnMut(&Vm) -> bool,
+    ) -> bool {
+        if self.dispatch_pending_token() {
+            return false;
+        }
+        self.main_control_until_body(reached)
+    }
+
+    /// Dispatch the token already fetched at a pause boundary.  Returns true
+    /// when the job has no further main-control work.  Shared by the ordinary
+    /// continuation and the progressive continuation so tracing, reswitch and
+    /// pending-token handling cannot drift apart.
+    fn dispatch_pending_token(&mut self) -> bool {
+        if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+            self.show_cur_cmd_chr();
+        }
+        self.dispatch() || self.done
+    }
+
+    /// Pause-capable loop body: fetch, optionally pause before tracing and
+    /// dispatch, then dispatch.  Only the private session snapshot paths call
+    /// this; the ordinary loop remains branch- and callback-free per token.
+    fn main_control_until_body(&mut self, mut reached: impl FnMut(&Vm) -> bool) -> bool {
         loop {
             if self.reswitch {
                 self.reswitch = false;
@@ -67,19 +111,6 @@ impl Vm {
                 return false;
             }
         }
-    }
-
-    /// Continue from the exact pause boundary: dispatch the token already
-    /// fetched by `main_control_until` once, then fall back to the ordinary
-    /// loop.  No fetch or `\everyjob` replay happens for the pending token.
-    pub(crate) fn main_control_continue(&mut self) {
-        if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
-            self.show_cur_cmd_chr();
-        }
-        if self.dispatch() || self.done {
-            return;
-        }
-        self.main_control_loop();
     }
 
     fn main_control_loop(&mut self) {

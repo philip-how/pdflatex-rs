@@ -1,0 +1,28 @@
+
+running 13 tests
+test session::page_threshold_tests::page_target_02010_later_page_refusals_keep_owner_and_baseline ... ok
+test session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner ... ok
+test session::page_threshold_tests::page_target_beyond_end_finishes_and_publishes_normally ... ok
+test session::page_threshold_tests::page_target_hyperref_image_import_page_one_control ... ok
+test session::page_threshold_tests::page_target_one_matches_after_first_shipout_exactly ... ok
+test session::page_threshold_tests::page_target_rejects_nonpositive_before_touching_prepared_attempt ... ok
+test session::snapshot_tests::snapshot_arxiv_02010_warm_aux ... ok
+test session::snapshot_tests::snapshot_branch_mutation_does_not_touch_snapshot_or_later_branch ... ok
+test session::snapshot_tests::snapshot_commit_trial_publishes_exact_finished_bytes_after_uncommitted_checks ... ok
+test session::snapshot_tests::snapshot_hyperref_image_import_pass2 ... ok
+test session::snapshot_tests::snapshot_lifecycle_and_typed_refusals ... This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2025/01/22 v1.4n Standard LaTeX document class
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./main.aux) [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] [2] (./main.aux) )
+Output written on main.pdf (2 pages, 15759 bytes).
+Transcript written on main.log.ok
+test session::snapshot_tests::snapshot_plain_two_page_both_boundaries ... ok
+test session::snapshot_tests::snapshot_preserves_shared_char_store_aliases_and_isolates_branches ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 392 filtered out; finished in 99.76s
+

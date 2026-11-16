@@ -1,0 +1,114 @@
+{
+  "actual_utc": "2026-11-16T18:54Z",
+  "base": "d3a87ba7773a9bf505dfff8e96e11df591a96c64",
+  "base_crates": "314eebe446afe94998ef38dff44fcb8986b7e60d",
+  "source_commit": "35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff",
+  "source_crates": "1d04032fdb2a093a0d6be03b6ad27a04de30d49e",
+  "contract_commit": "00a33a9f",
+  "feature_test_commits": [
+    "2761babe3a53fadb02047d12aa68dc6c88694ddc",
+    "35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff"
+  ],
+  "canonical_target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "bytes": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+    "action": "read only; not rebuilt"
+  },
+  "production_scope": {
+    "files": [
+      "crates/lrs-vm/src/dispatch.rs",
+      "crates/lrs-vm/src/session/snapshot.rs"
+    ],
+    "insertions": 119,
+    "deletions": 14,
+    "ordinary_main_control_loop_changed": false,
+    "admission_guard_commit_cap_schema_format_capsule_changed": false
+  },
+  "helpers": [
+    {
+      "stage": "pre-review",
+      "path": "/var/tmp/lrs-progressive-pause-2026-11-16/helpers/lrs_vm-libtest-prereview",
+      "bytes": 101341736,
+      "sha256": "053d9066aa2c77a49c85b9c6513acc1129333abd10fbc4e9ca266eb66cfd65d6",
+      "test_list": "helpers/test-list-pre.txt",
+      "test_list_bytes": 31387,
+      "test_list_sha256": "41a5d1edc28f341113fe0d5685e21462f2c93f84e8175f942e0cc2ad89d63acd",
+      "named_tests": 405,
+      "source_commit": "2761babe3a53fadb02047d12aa68dc6c88694ddc"
+    },
+    {
+      "stage": "final",
+      "path": "/var/tmp/lrs-progressive-pause-2026-11-16/helpers/lrs_vm-libtest-progressive-final",
+      "bytes": 101341736,
+      "sha256": "5ff9ae7f893efd039bed76bf1e0939deb5fe60f3874866ddc0d2f8a00163cdf1",
+      "test_list": "helpers/test-list-final.txt",
+      "test_list_bytes": 31387,
+      "test_list_sha256": "41a5d1edc28f341113fe0d5685e21462f2c93f84e8175f942e0cc2ad89d63acd",
+      "named_tests": 405,
+      "source_commit": "35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff"
+    }
+  ],
+  "new_test_names": [
+    "session::progressive_pause_tests::progressive_pause_02010_owner_sequence_two_snapshots_and_publications",
+    "session::progressive_pause_tests::progressive_pause_beyond_end_finishes_without_phantom_pause",
+    "session::progressive_pause_tests::progressive_pause_hyperref_pass2_images_import_control",
+    "session::progressive_pause_tests::progressive_pause_later_refusals_preserve_owner_and_durables",
+    "session::progressive_pause_tests::progressive_pause_plain_dispatch_once_tracing_and_error_recovery",
+    "session::progressive_pause_tests::progressive_pause_refuses_nonlater_nonpaused_and_keeps_owner_usable"
+  ],
+  "logs": {
+    "focused": {
+      "path": "logs/focused.log",
+      "bytes": 911,
+      "sha256": "ee041339759925f6b6a1f143255084c21009c9168e5d830157eb0ab3de9b3bb7",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    "focused_old_neighbors": {
+      "path": "logs/focused-old-neighbors.log",
+      "bytes": 1971,
+      "sha256": "857fff35d2c5defc85ced321331f8389c712e10fdd23953e1596548c72f18520",
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0
+    },
+    "full_suite": {
+      "path": "logs/full-suite.log",
+      "bytes": 69821,
+      "sha256": "45995d2acb7f788e05918baf045174f50d0d235417212a9428316e5f08b6bd0d",
+      "result_sections": 25,
+      "passed": 699,
+      "failed": 0,
+      "ignored": 66,
+      "prior_passed": 693,
+      "new_functions": 6
+    }
+  },
+  "evidence": {
+    "directory": "evidence",
+    "exactness_rows": 14,
+    "artifact_rows": 46,
+    "terminal_rows": 14,
+    "refusal_categories": [
+      "progressive-beyond-end",
+      "progressive-changed-prefix",
+      "progressive-changed-cached-aux",
+      "progressive-equal-or-backward-target",
+      "progressive-nonpaused-finished"
+    ],
+    "exactness_sha256": "c764117f3e710c4a3dcb5eb71dfa0ba7d7109041b90cf89c2990946a8cf97b17",
+    "artifacts_sha256": "7dc04bc2eff29d326f3e4c1602a3a7e8e31d5698d4c796a8d7c03610a382394c",
+    "terminal_sha256": "11c6fa4b785e4d5ad0dc89eaf282110b6522639ece8ccfbea44aec52780a559e",
+    "refusals_sha256": "d241b3e7ca2d89ded3714f3b3fac2fabe34eab0852c914135c96a5406b4a4b96"
+  },
+  "limitations": {
+    "dynamic_multiple_shipout_overshoot": "UNTESTED; source predicate actual>=requested only",
+    "pending_token_identity": "observed internal LaTeX let control sequence; no direct source-marker token identity claimed",
+    "reswitch_direct_probe": "not directly forced; exact uninterrupted-run equality and unchanged loop code cover the path",
+    "timing_editor_corpus_format_claims": false,
+    "final_root_sol_high_review": "still required; this report is not self-approval or merge"
+  }
+}

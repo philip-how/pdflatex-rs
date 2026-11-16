@@ -1,0 +1,7 @@
+# Root acceptance of progressive paused-owner continuation
+
+FinalSolHIGH648e2a49 GO exact3fd0f6ec/source35b1c2c0/crates1d04032fdb2a093a0d6be03b6ad27a04de30d49e. Rootreadfullreport. Independent23focusedtests allpass plusactualfresh46artifact/14terminal/14union/sevenpair comparisons; packet/fresharchiveverifiers pass. Finaldoc-onlypendingtokencommentrepair inspected; no materialfindings. Supplied699/0/66fullsuite actualproofs remainsseparatefromindependent23execution. No sourcechangeaftertests, no redundantsuitefor docs-onlymerge.
+
+Acceptedprivateprogressivepause+affectedoldcontinuation semantics. Oneowner can advance1→10→20→25→finish; old/newmanualsnapshots support independenteditedbranches. Dynamicovershoot/directforcedreswitch untested; run_timecleanup-boundarydifference nonblockingdiagnosticnuance, not timingcomparability. No automaticselector/pool/publicAPI/editor/preview/COW/speed/corpusapproval.
+
+Next two independent tracks: read-only source-backed design for bounded same-job checkpoint retention/selection, and a test-only experiment attributing and potentially grouping repeated lookup replay within one validationepoch. One canonical build/timingwriter only; designnobuilds/FSsweeps. Neither task may retain production changes. Selection must use sourceprefix only to rank candidates, never replace current full admission/commit. Aux/out input-generation changes must invalidate affected snapshots or request clean/current pass, never silently reset durableoutputs to satisfy a stale readset.

@@ -1,0 +1,176 @@
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index 7fe57613..a32f8ed4 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -37,7 +37,7 @@ impl Vm {
+     /// top-of-loop boundary after fetch/reswitch and before dispatch.  Returns
+     /// true when paused with the fetched token still pending; false when the
+     /// job ended.  The ordinary driver never calls this path.
+-    pub(crate) fn main_control_until(&mut self, mut reached: impl FnMut(&Vm) -> bool) -> bool {
++    pub(crate) fn main_control_until(&mut self, reached: impl FnMut(&Vm) -> bool) -> bool {
+         // Insert `\everyjob` exactly once, matching `main_control`; the
+         // captured input stack retains any unconsumed everyjob tokens, so a
+         // snapshot continuation must never insert them again.
+@@ -45,6 +45,50 @@ impl Vm {
+         if !every_job.is_empty() {
+             self.begin_token_list(every_job, EVERY_JOB_TEXT);
+         }
++        self.main_control_until_body(reached)
++    }
++
++    /// Continue from the exact pause boundary: dispatch the token already
++    /// fetched by `main_control_until` once, then fall back to the ordinary
++    /// loop.  No fetch or `\everyjob` replay happens for the pending token.
++    pub(crate) fn main_control_continue(&mut self) {
++        if self.dispatch_pending_token() {
++            return;
++        }
++        self.main_control_loop();
++    }
++
++    /// Continue from the exact pause boundary toward the next safe
++    /// top-of-loop state accepted by `reached`.  The pending token is fetched
++    /// state, not input: dispatch it exactly once, then use the same
++    /// pause-capable body as [`Vm::main_control_until`] without inserting
++    /// `\everyjob` again.  Returns true when paused with the newly fetched
++    /// token pending; false when the job ended.
++    pub(crate) fn main_control_continue_until(
++        &mut self,
++        reached: impl FnMut(&Vm) -> bool,
++    ) -> bool {
++        if self.dispatch_pending_token() {
++            return false;
++        }
++        self.main_control_until_body(reached)
++    }
++
++    /// Dispatch the token already fetched at a pause boundary.  Returns true
++    /// when the job has no further main-control work.  Shared by the ordinary
++    /// continuation and the progressive continuation so tracing, reswitch and
++    /// pending-token handling cannot drift apart.
++    fn dispatch_pending_token(&mut self) -> bool {
++        if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
++            self.show_cur_cmd_chr();
++        }
++        self.dispatch() || self.done
++    }
++
++    /// Pause-capable loop body: fetch, optionally pause before tracing and
++    /// dispatch, then dispatch.  Only the private session snapshot paths call
++    /// this; the ordinary loop remains branch- and callback-free per token.
++    fn main_control_until_body(&mut self, mut reached: impl FnMut(&Vm) -> bool) -> bool {
+         loop {
+             if self.reswitch {
+                 self.reswitch = false;
+@@ -69,19 +113,6 @@ impl Vm {
+         }
+     }
+ 
+-    /// Continue from the exact pause boundary: dispatch the token already
+-    /// fetched by `main_control_until` once, then fall back to the ordinary
+-    /// loop.  No fetch or `\everyjob` replay happens for the pending token.
+-    pub(crate) fn main_control_continue(&mut self) {
+-        if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+-            self.show_cur_cmd_chr();
+-        }
+-        if self.dispatch() || self.done {
+-            return;
+-        }
+-        self.main_control_loop();
+-    }
+-
+     fn main_control_loop(&mut self) {
+         loop {
+             // Test-only hook: selects a generic validated boundary for the
+diff --git a/crates/lrs-vm/src/session/snapshot.rs b/crates/lrs-vm/src/session/snapshot.rs
+index d5b85fff..8feb06af 100644
+--- a/crates/lrs-vm/src/session/snapshot.rs
++++ b/crates/lrs-vm/src/session/snapshot.rs
+@@ -62,6 +62,33 @@ impl std::fmt::Display for SnapshotTargetError {
+ 
+ impl std::error::Error for SnapshotTargetError {}
+ 
++/// A progressive paused-owner continuation refused before any attempt state
++/// is touched.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum SnapshotContinueError {
++    /// The owning attempt has not been paused at a supported boundary.
++    NotPaused,
++    /// The requested target must be strictly later than the actual pages
++    /// already shipped.
++    NotLater { requested: i32, actual: i32 },
++}
++
++impl std::fmt::Display for SnapshotContinueError {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        match self {
++            SnapshotContinueError::NotPaused => {
++                write!(f, "attempt is not paused at a snapshot boundary")
++            }
++            SnapshotContinueError::NotLater { requested, actual } => write!(
++                f,
++                "continued shipped-page target {requested} must be later than actual pages {actual}"
++            ),
++        }
++    }
++}
++
++impl std::error::Error for SnapshotContinueError {}
++
+ impl ShippedPageTarget {
+     pub(crate) fn new(pages: i32) -> Result<ShippedPageTarget, SnapshotTargetError> {
+         if pages <= 0 {
+@@ -206,6 +233,53 @@ impl CompileAttempt {
+         Ok(RunUntil::Finished(self.status))
+     }
+ 
++    /// Continue a paused attempt until the next safe top-of-`main_control`
++    /// boundary at which the actual shipped-page count is at least `target`.
++    /// The target is absolute and must be strictly later than the current
++    /// actual count; an invalid request is refused before phase/VM/host/output
++    /// mutation and leaves the paused owner usable.
++    ///
++    /// The pending control token is dispatched exactly once with the existing
++    /// tracing/reswitch handling.  No `start_job`, `\everyjob` insertion,
++    /// source-prefix replay or normal banner runs, and job end before the
++    /// target takes the ordinary `Finished`/final-cleanup/file-close path.
++    /// `run_time` follows the existing continuation semantics: it records this
++    /// most recent segment only.
++    pub(crate) fn try_continue_until(
++        &mut self,
++        target: ShippedPageTarget,
++    ) -> Result<RunUntil, SnapshotContinueError> {
++        if self.phase != AttemptPhase::Paused {
++            return Err(SnapshotContinueError::NotPaused);
++        }
++        let actual = self.vm.total_pages;
++        if target.get() <= actual {
++            return Err(SnapshotContinueError::NotLater {
++                requested: target.get(),
++                actual,
++            });
++        }
++        self.phase = AttemptPhase::Running;
++        let start = std::time::Instant::now();
++        let paused = self
++            .vm
++            .main_control_continue_until(|vm| vm.total_pages >= target.get());
++        self.run_time = Some(start.elapsed());
++        if paused {
++            self.status = AttemptStatus {
++                exit_failure: self.vm.exit_failure(),
++                pages: self.vm.total_pages,
++            };
++            self.phase = AttemptPhase::Paused;
++            self.paused_at = Some(SnapshotBoundary::AfterShippedPages(target));
++            return Ok(RunUntil::Paused(self.status));
++        }
++        self.vm.finish_after_control();
++        self.paused_at = None;
++        self.finish_phase();
++        Ok(RunUntil::Finished(self.status))
++    }
++
+     /// Continue a paused attempt to normal completion.  Final cleanup and
+     /// file close run exactly once here, never at pause or snapshot creation.
+     pub(crate) fn try_continue(&mut self) -> Result<AttemptStatus, AttemptError> {
