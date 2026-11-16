@@ -52,3 +52,7 @@ Attribution9daae448 belowkeepbar, no prototype; researchretainedprotectedsourceu
 ## Cross-publication blocker — 2026-11-16T19:43Z
 
 Selectiondesign03cacb7a identifies source-backedlocalbaselineinvalidations afterownpublication. Parkone-shotpoolimplementationpendingpassinput/ownedoutputepochdirection. OneauthorizedArena strategicreserve session1 toadvise(no code/children/builds);2remain. Keepallchecks andordinaryexactfinalpasssemantics, no output-path exemption/durablediskreset. Allocationexperimentfb0independent/solewritercontinues.
+
+## Publication-owner direction adopted — 2026-11-16T19:55Z
+
+Arena1advice retainedunderarena-publication-advice-2026-11-16; rootassessmentadopts verifiedcommitreceipts+documenthead/source-revisiontickets separatefromimmutable semanticreadsets, actualFSpassinputs. Source-backednextcontractseams beforeimplementation; firstC/P0/P1/P2noresets+tamper/semanticauxinvalidationproof, oldabsent/inode/typepreflight secondblocker included. Selectorremainsparked. fb0allocationexperimentsolecanonicalwriterindependent. TwoadditionalArena reservesremain.
