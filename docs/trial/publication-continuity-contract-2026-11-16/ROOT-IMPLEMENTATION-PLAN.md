@@ -32,6 +32,6 @@ FB0 completed: candidate37581f62/docs4ce1b6d0 finalreviewpending, unmerged. Cano
 
 Sol HIGH GO exact4ce1b6d0/source37581f62; merged427fcdd2 with identical crates85cd1530, supplied705/0/66 plus15 independently focused passes. Root closed two nonblocking evidence tooling/packaging issues without production changes. P0 already started on stable699 as intended; do not interrupt current P0 or rebuild solely for this. Merge forward accepted line-digest feature before coherent final integration tests/review. P0 remains sole build writer/unreviewed/default-off, no positive edited continuity path.
 
-## P0 early completion: bounded P1 now — 2026-11-16T21:19Z
+## P0 early completion: bounded P1 now — 2026-11-16T21:17Z
 
 P0 source6ec71a0c/docs1880a1e8 completed21:12 (not near end-window). Read ROOT-P0-ASSESSMENT.md, which records activation obligations and supersedes ONLY the earlier scheduling assumption “P0 only tonight / P1 at04.” Continue SAME feature now within remaining allowed window,120–150min cap00:35, no children/review/broad campaign. NotReady remains wherever any admission/runtime/commit/receipt guard incomplete. No intermediate GO/merge or supported positive-only flow. At04/10 continue remaining same-feature work as necessary; all substantive contract/negative proof/finalgate obligations remain.
