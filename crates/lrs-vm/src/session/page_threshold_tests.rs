@@ -193,6 +193,36 @@ fn expect_pause(
     let snapshot = attempt.snapshot().expect("capture target snapshot");
     assert_eq!(snapshot.boundary(), boundary);
     assert_eq!(snapshot.captured_vm().total_pages, status.pages);
+    let live = attempt.vm();
+    let captured = snapshot.captured_vm();
+    assert_eq!(captured.cur_tok, live.cur_tok, "pending token");
+    assert_eq!(captured.cur_cmd, live.cur_cmd, "pending command");
+    assert_eq!(captured.cur_chr, live.cur_chr, "pending char");
+    assert_eq!(captured.after_token, live.after_token, "after token");
+    assert_eq!(captured.reswitch, live.reswitch, "reswitch");
+    assert_eq!(
+        captured.cur_input().loc,
+        live.cur_input().loc,
+        "input cursor"
+    );
+    assert_eq!(
+        captured.input_stack.len(),
+        live.input_stack.len(),
+        "input depth"
+    );
+    assert_eq!(
+        captured
+            .files
+            .iter()
+            .map(|file| (file.name.clone(), file.next))
+            .collect::<Vec<_>>(),
+        live.files
+            .iter()
+            .map(|file| (file.name.clone(), file.next))
+            .collect::<Vec<_>>(),
+        "file cursors"
+    );
+    assert_eq!(captured.buffer, live.buffer, "input buffer");
     (status, snapshot)
 }
 
@@ -393,6 +423,8 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
         );
         // The retained fixture emits one page per safe action at these rows;
         // the contract itself is `>=` and does not promise this equality.
+        // Multiple-shipout overshoot remains untested (see CONTRACT.md): two
+        // legal synthetic sources still paused page-by-page.
         assert_eq!(status.pages, target, "measured 02010 actual page");
         assert_eq!(snapshot.captured_vm().total_pages, target);
         assert_eq!(
@@ -558,6 +590,14 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
             &owner_files,
             &owner_terminal,
         );
+        record_evidence(
+            evidence.as_deref(),
+            &tag,
+            boundary,
+            "expected-original",
+            &expected_original,
+            &terminal_original,
+        );
     }
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -596,6 +636,10 @@ fn page_target_hyperref_image_import_page_one_control() {
     };
     assert_eq!(source.raw_sha256, crate::checkpoint::sha256(&original));
     assert!((prefix.raw_prefix_len as usize) <= edit_offset);
+    assert!(
+        snapshot.captured_vm().pdf_imports.open_count() >= 1,
+        "imported PDF is not open at the page-1 checkpoint"
+    );
     eprintln!(
         "PAGE-THRESHOLD hyperref target=1 actual={} prefix={} edit_offset={} unread_before_edit={}",
         status.pages,
@@ -622,6 +666,28 @@ fn page_target_hyperref_image_import_page_one_control() {
     let terminal_bytes = terminal(&branch);
     assert_eq!(terminal_bytes, expected_terminal, "hyperref terminal");
     assert_pdf_contract(&files, 2, 2, true);
+    let (_, pdf_bytes) = files
+        .iter()
+        .find(|(name, _)| name.ends_with(".pdf"))
+        .expect("hyperref PDF");
+    let pdf_text = String::from_utf8_lossy(pdf_bytes);
+    assert!(
+        pdf_text.contains("PTEX.FileName") && pdf_text.contains("imported.pdf"),
+        "imported PDF form filename missing from hyperref output"
+    );
+    let pdf_doc = lopdf::Document::load_mem(pdf_bytes).expect("parse hyperref PDF");
+    assert!(
+        pdf_doc.objects.values().any(|object| matches!(
+            object,
+            lopdf::Object::Stream(stream)
+                if stream
+                    .dict
+                    .get(b"Subtype")
+                    .and_then(lopdf::Object::as_name)
+                    .is_ok_and(|name| name == b"Form")
+        )),
+        "imported PDF Form XObject missing"
+    );
     assert!(same_nonmain(&baseline, &record_files(&run)));
     record_evidence(
         evidence.as_deref(),
@@ -657,6 +723,14 @@ fn page_target_hyperref_image_import_page_one_control() {
         "owner-original",
         &owner_files,
         &owner_terminal,
+    );
+    record_evidence(
+        evidence.as_deref(),
+        "hyperref-page1",
+        boundary,
+        "expected-original",
+        &expected_original,
+        &terminal_original,
     );
     let _ = std::fs::remove_dir_all(&root);
 }
