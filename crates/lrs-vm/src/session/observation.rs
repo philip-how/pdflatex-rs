@@ -357,6 +357,7 @@ pub(crate) enum LocalBaselineOverflow {
     Entries,
     HashedBytes,
     Io(String),
+    UnsupportedEntry(PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -466,6 +467,13 @@ impl LocalBaselineFingerprint {
                 } else {
                     None
                 };
+                if kind == LocalKind::Other {
+                    // Devices, FIFOs and sockets are outside the supported
+                    // local-file profile; edit reuse is unavailable, but the
+                    // ordinary compile is untouched.
+                    overflow = Some(LocalBaselineOverflow::UnsupportedEntry(child_rel));
+                    break 'walk;
+                }
                 let mut sha256 = None;
                 if kind == LocalKind::Regular {
                     let size = meta.len();
