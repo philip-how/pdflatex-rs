@@ -1,0 +1,11 @@
+9dd44b71c9c8c28c77c63119365df8fde97d725ac63c2e4113415215a97f7559  crates/lrs-kpse/src/config.rs
+2554b4b1387d3f4dca905451897d22de7534600e77629161e679dbca46697e5e  crates/lrs-kpse/src/db.rs
+55425fb13b0b5bed6f1ba8c092ac50e2562d33c9ad2ed511ef7a7a44e10781c4  crates/lrs-kpse/src/lib.rs
+11ba3b545b2b9512586637450d017821e662add07bad127ba0a5d557d97f89f2  crates/lrs-vm/src/host.rs
+d5943f25435f1e2f6fbbb768994e6ad1da3c6ce245b1026a52b40a8ec235d04e  crates/lrs-vm/src/input.rs
+415b57ce9921fad8afdae63f82a823c1be73c1df140076bfff68b5a9ec98bc3a  crates/lrs-vm/src/session/io.rs
+86ad85e5a078096fca88d13399030a847665964d945522956b41b5b43c97db9e  crates/lrs-vm/src/session/mod.rs
+e96cc1ff86a4da5121f18e7f3a3f73f9b360b7acd678eb8abac9a00f78ac8ab4  crates/lrs-vm/src/session/observation.rs
+2b65fa152f2407a35681efa9d87ab5733cfad7f8443c52e5e1138540a0e476ac  crates/lrs-vm/src/session/observation_tests.rs
+2ac048023f28b1ae900b98691683f704d5a913ff9f20a58b136dafa464deb787  crates/lrs-vm/src/session/snapshot.rs
+90fc59372d94178802cbbd5b3977f3fb77d84d885277e7a035d61c8a94a0d894  crates/lrs-vm/src/session/tests.rs

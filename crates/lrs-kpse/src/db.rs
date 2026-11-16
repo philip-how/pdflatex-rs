@@ -7,15 +7,27 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Candidate {
     pub full: String,
 }
 
+/// The actual bytes that produced one loaded database.  Bytes are retained
+/// only for an opt-in observer; `tracked` distinguishes "not retained" from
+/// "the optional file was absent".
+#[derive(Clone, Debug)]
+pub(crate) struct DbSource {
+    pub(crate) tracked: bool,
+    pub(crate) ls_r: Option<Arc<[u8]>>,
+    pub(crate) aliases: Option<Arc<[u8]>>,
+}
+
 #[derive(Debug)]
 pub(crate) struct Db {
     root: PathBuf,
+    source: DbSource,
     dirs: HashSet<String>,
     children: HashMap<String, Vec<String>>,
     files: HashSet<String>,
@@ -27,11 +39,23 @@ pub(crate) struct Db {
 impl Db {
     /// Load `<root>/ls-R` (and its optional sibling `aliases`).  Returns
     /// `None` when the database does not exist or cannot be read.
+    #[cfg(test)]
     pub fn load(root: &Path) -> Option<Db> {
+        Self::load_with(root, false)
+    }
+
+    /// Load the database, optionally retaining the exact bytes that were
+    /// parsed.  The optional `aliases` file is also captured when tracked.
+    pub(crate) fn load_with(root: &Path, track_sources: bool) -> Option<Db> {
         let data = std::fs::read(root.join("ls-R")).ok()?;
         let text = String::from_utf8_lossy(&data);
         let mut db = Db {
             root: root.to_path_buf(),
+            source: DbSource {
+                tracked: track_sources,
+                ls_r: track_sources.then(|| Arc::from(data.as_slice())),
+                aliases: None,
+            },
             dirs: HashSet::new(),
             children: HashMap::new(),
             files: HashSet::new(),
@@ -128,6 +152,9 @@ impl Db {
         let Ok(data) = std::fs::read(self.root.join("aliases")) else {
             return;
         };
+        if self.source.tracked {
+            self.source.aliases = Some(Arc::from(data.as_slice()));
+        }
         let text = String::from_utf8_lossy(&data);
         for physical in text.split('\n') {
             let line = physical.strip_suffix('\r').unwrap_or(physical);
@@ -144,6 +171,10 @@ impl Db {
 
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    pub(crate) fn source(&self) -> &DbSource {
+        &self.source
     }
 
     pub fn candidates(&self, name: &str) -> &[Candidate] {

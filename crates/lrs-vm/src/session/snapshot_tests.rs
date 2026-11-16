@@ -14,7 +14,7 @@ const FORMAT: &str =
 const FIXTURE_A: &str = "docs/trial/unread-suffix-snapshot-2026-11-16/fixture/case-a";
 const FIXTURE_B: &str = "docs/trial/unread-suffix-snapshot-2026-11-16/fixture/case-b";
 
-fn format_path() -> Option<PathBuf> {
+pub(crate) fn format_path() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("LRS_SESSION_FORMAT") {
         let path = PathBuf::from(path);
         return path.is_file().then_some(path);
@@ -53,7 +53,7 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn scratch(tag: &str) -> PathBuf {
+pub(crate) fn scratch(tag: &str) -> PathBuf {
     let n = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("lrs-snapshot-{tag}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -61,11 +61,11 @@ fn scratch(tag: &str) -> PathBuf {
     dir
 }
 
-fn open_session(format: &Path, dir: &Path) -> Session {
+pub(crate) fn open_session(format: &Path, dir: &Path) -> Session {
     Session::new(format, dir, fixed_profile()).expect("session")
 }
 
-fn start(session: &Session, source: &str, job: &str) -> CompileAttempt {
+pub(crate) fn start(session: &Session, source: &str, job: &str) -> CompileAttempt {
     session
         .start(CompileRequest {
             source: SourceInput::Disk {
@@ -76,7 +76,7 @@ fn start(session: &Session, source: &str, job: &str) -> CompileAttempt {
         .expect("attempt")
 }
 
-fn mtime_ns(path: &Path) -> i128 {
+pub(crate) fn mtime_ns(path: &Path) -> i128 {
     let modified = std::fs::metadata(path)
         .expect("metadata")
         .modified()
@@ -87,7 +87,7 @@ fn mtime_ns(path: &Path) -> i128 {
     }
 }
 
-fn atime_mtime(path: &Path) -> (SystemTime, SystemTime) {
+pub(crate) fn atime_mtime(path: &Path) -> (SystemTime, SystemTime) {
     let meta = std::fs::metadata(path).expect("metadata");
     (
         meta.accessed().unwrap_or(UNIX_EPOCH),
@@ -96,14 +96,14 @@ fn atime_mtime(path: &Path) -> (SystemTime, SystemTime) {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct FileRecord {
+pub(crate) struct FileRecord {
     rel: String,
     len: u64,
     mtime_ns: i128,
     sha256: [u8; 32],
 }
 
-fn record_files(root: &Path) -> Vec<FileRecord> {
+pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<FileRecord>) {
         let mut entries: Vec<_> = std::fs::read_dir(dir)
             .expect("read dir")
@@ -136,7 +136,7 @@ fn record_files(root: &Path) -> Vec<FileRecord> {
     out
 }
 
-fn verify_inventory(expected: &[FileRecord], root: &Path, context: &str) {
+pub(crate) fn verify_inventory(expected: &[FileRecord], root: &Path, context: &str) {
     assert_eq!(
         expected,
         record_files(root),
@@ -162,7 +162,7 @@ fn copy_file_preserving(src: &Path, dest: &Path) {
     .expect("preserve metadata");
 }
 
-fn copy_tree_preserving(src: &Path, dest: &Path) {
+pub(crate) fn copy_tree_preserving(src: &Path, dest: &Path) {
     std::fs::create_dir_all(dest).expect("mkdir");
     let mut entries: Vec<_> = std::fs::read_dir(src)
         .expect("read tree")
@@ -180,7 +180,7 @@ fn copy_tree_preserving(src: &Path, dest: &Path) {
     }
 }
 
-fn artifacts(attempt: &mut CompileAttempt) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn artifacts(attempt: &mut CompileAttempt) -> Vec<(String, Vec<u8>)> {
     attempt
         .vm
         .host
@@ -191,11 +191,11 @@ fn artifacts(attempt: &mut CompileAttempt) -> Vec<(String, Vec<u8>)> {
         .artifact_bytes()
 }
 
-fn terminal(attempt: &CompileAttempt) -> Vec<u8> {
+pub(crate) fn terminal(attempt: &CompileAttempt) -> Vec<u8> {
     attempt.terminal_bytes().unwrap_or_default().to_vec()
 }
 
-fn assert_same_artifacts(
+pub(crate) fn assert_same_artifacts(
     expected: &[(String, Vec<u8>)],
     actual: &[(String, Vec<u8>)],
     context: &str,
@@ -217,7 +217,7 @@ fn assert_same_artifacts(
     }
 }
 
-fn assert_artifacts_have_prefix(
+pub(crate) fn assert_artifacts_have_prefix(
     prefix: &[(String, Vec<u8>)],
     full: &[(String, Vec<u8>)],
     context: &str,
@@ -236,7 +236,7 @@ fn assert_artifacts_have_prefix(
     }
 }
 
-fn note_refusal(category: &str) {
+pub(crate) fn note_refusal(category: &str) {
     if let Some(out) = evidence_dir() {
         record(&out.join("refusals.tsv"), &format!("{category}\trefused"));
     }
@@ -270,7 +270,7 @@ fn union_digest(files: &[(String, Vec<u8>)]) -> [u8; 32] {
     crate::checkpoint::sha256(&framed)
 }
 
-fn evidence_artifacts(
+pub(crate) fn evidence_artifacts(
     out: &Path,
     tag: &str,
     boundary: SnapshotBoundary,
@@ -304,7 +304,7 @@ fn evidence_artifacts(
     );
 }
 
-fn evidence_terminal(
+pub(crate) fn evidence_terminal(
     out: &Path,
     tag: &str,
     boundary: SnapshotBoundary,
@@ -351,7 +351,7 @@ fn record_to(path: &Path, line: &str) {
     record(path, line);
 }
 
-fn clean_run(dir: &Path, source: &str, job: &str) -> (Vec<(String, Vec<u8>)>, Vec<u8>) {
+pub(crate) fn clean_run(dir: &Path, source: &str, job: &str) -> (Vec<(String, Vec<u8>)>, Vec<u8>) {
     let session = open_session(&PathBuf::from(format_path().expect("format")), dir);
     let mut attempt = start(&session, source, job);
     let status = attempt.try_run().expect("clean run");
@@ -359,7 +359,7 @@ fn clean_run(dir: &Path, source: &str, job: &str) -> (Vec<(String, Vec<u8>)>, Ve
     (artifacts(&mut attempt), terminal(&attempt))
 }
 
-fn pause_run(
+pub(crate) fn pause_run(
     dir: &Path,
     source: &str,
     job: &str,
@@ -377,14 +377,14 @@ fn pause_run(
     (session, attempt)
 }
 
-fn plain_source() -> Vec<u8> {
+pub(crate) fn plain_source() -> Vec<u8> {
     b"\\documentclass{article}\n\\begin{document}\n\
       First page text with a retained label.\\label{plain:first}\n\\newpage\n\
       Second page text.\\label{plain:second}\n\\end{document}\n"
         .to_vec()
 }
 
-fn prepare_plain(root: &Path) -> PathBuf {
+pub(crate) fn prepare_plain(root: &Path) -> PathBuf {
     let dir = root.join("baseline");
     std::fs::create_dir_all(&dir).expect("baseline");
     std::fs::write(dir.join("main.tex"), plain_source()).expect("source");
@@ -397,15 +397,15 @@ fn prepare_plain(root: &Path) -> PathBuf {
     dir
 }
 
-fn fixture_a() -> PathBuf {
+pub(crate) fn fixture_a() -> PathBuf {
     repo_root().join(FIXTURE_A)
 }
 
-fn fixture_b() -> PathBuf {
+pub(crate) fn fixture_b() -> PathBuf {
     repo_root().join(FIXTURE_B)
 }
 
-fn prepare_case_a(root: &Path) -> PathBuf {
+pub(crate) fn prepare_case_a(root: &Path) -> PathBuf {
     let dir = root.join("baseline");
     std::fs::create_dir_all(&dir).expect("baseline");
     let fixture = fixture_a();
@@ -427,7 +427,7 @@ fn prepare_case_a(root: &Path) -> PathBuf {
     dir
 }
 
-fn prepare_case_b(root: &Path) -> PathBuf {
+pub(crate) fn prepare_case_b(root: &Path) -> PathBuf {
     let dir = root.join("baseline");
     std::fs::create_dir_all(&dir).expect("baseline");
     let fixture = fixture_b();
@@ -439,7 +439,7 @@ fn prepare_case_b(root: &Path) -> PathBuf {
 
 /// One exact continuation row from a frozen template.  Every attempt reads a
 /// fresh metadata-identical copy; the template is verified unchanged.
-fn assert_pdf_contract(
+pub(crate) fn assert_pdf_contract(
     files: &[(String, Vec<u8>)],
     expected_pages: usize,
     min_images: usize,
