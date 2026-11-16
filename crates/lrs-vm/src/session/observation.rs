@@ -22,6 +22,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use lrs_kpse::{Format, KpseSourceProvenance};
+use sha2::{Digest, Sha256};
 
 use super::io::{LookupVia, ReadMode, Target};
 
@@ -772,6 +773,54 @@ pub(crate) fn translated_lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
         bytes.extend_from_slice(line);
     }
     crate::checkpoint::sha256(&bytes)
+}
+
+/// Line count and [`translated_lines_sha256`]-compatible digest for one raw
+/// source file with the identity translate table, without materialising the
+/// per-line bank or the aggregate framing buffer.
+///
+/// This is the identity specialisation of
+/// `host::split_lines(raw, true, &identity)` followed by
+/// [`translated_lines_sha256`]: split on raw LF, drop a CR only when it is the
+/// last byte before a terminating LF (before trimming), trim trailing ASCII
+/// spaces from every finished line, keep a final partial line, treat an empty
+/// file as one blank line, and frame each line as a little-endian `u64` byte
+/// length followed by its bytes.  It is only valid for the identity table and
+/// is deliberately not a general `xord` splitter.
+pub(crate) fn identity_lines_count_and_sha256(raw: &[u8]) -> (usize, [u8; 32]) {
+    let mut hasher = Sha256::new();
+    let mut count = 0usize;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < raw.len() {
+        if raw[i] == b'\n' {
+            let mut end = i;
+            if end > start && raw[end - 1] == b'\r' {
+                end -= 1;
+            }
+            while end > start && raw[end - 1] == b' ' {
+                end -= 1;
+            }
+            count += 1;
+            hasher.update(((end - start) as u64).to_le_bytes());
+            hasher.update(&raw[start..end]);
+            start = i + 1;
+        }
+        i += 1;
+    }
+    if start < raw.len() {
+        let mut end = raw.len();
+        while end > start && raw[end - 1] == b' ' {
+            end -= 1;
+        }
+        count += 1;
+        hasher.update(((end - start) as u64).to_le_bytes());
+        hasher.update(&raw[start..end]);
+    } else if count == 0 {
+        count = 1;
+        hasher.update(0u64.to_le_bytes());
+    }
+    (count, hasher.finalize().into())
 }
 
 #[cfg(test)]
