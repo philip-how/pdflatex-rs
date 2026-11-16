@@ -1,0 +1,16 @@
+
+running 6 tests
+test session::page_threshold_tests::page_target_02010_later_page_refusals_keep_owner_and_baseline ... PAGE-THRESHOLD 02010 read-ahead actual=27 prefix=101567 next=1736 edit_offset=101552
+ok
+test session::page_threshold_tests::page_target_02010_later_pages_exact_edits_and_owner ... PAGE-THRESHOLD 02010 target=10 actual=10 prefix=46359 next=708 edit_offset=101552 unread_before_edit=55193 ledger=4166
+PAGE-THRESHOLD 02010 target=20 actual=20 prefix=75306 next=1227 edit_offset=101552 unread_before_edit=26246 ledger=7028
+PAGE-THRESHOLD 02010 target=25 actual=25 prefix=92553 next=1510 edit_offset=101552 unread_before_edit=8999 ledger=8693
+ok
+test session::page_threshold_tests::page_target_beyond_end_finishes_and_publishes_normally ... ok
+test session::page_threshold_tests::page_target_hyperref_image_import_page_one_control ... PAGE-THRESHOLD hyperref target=1 actual=1 prefix=611 edit_offset=1068 unread_before_edit=457
+ok
+test session::page_threshold_tests::page_target_one_matches_after_first_shipout_exactly ... ok
+test session::page_threshold_tests::page_target_rejects_nonpositive_before_touching_prepared_attempt ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 393 filtered out; finished in 46.13s
+

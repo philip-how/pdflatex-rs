@@ -34,6 +34,8 @@ mod edit_admission_tests;
 #[cfg(test)]
 mod observation_tests;
 #[cfg(test)]
+mod page_threshold_tests;
+#[cfg(test)]
 pub(crate) mod snapshot_tests;
 #[cfg(test)]
 mod tests;

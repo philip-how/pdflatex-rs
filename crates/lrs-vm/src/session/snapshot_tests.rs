@@ -101,9 +101,12 @@ pub(crate) struct FileRecord {
     len: u64,
     mtime_ns: i128,
     sha256: [u8; 32],
+    ino: u64,
+    nlink: u64,
 }
 
 pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
+    use std::os::unix::fs::MetadataExt;
     fn walk(root: &Path, dir: &Path, out: &mut Vec<FileRecord>) {
         let mut entries: Vec<_> = std::fs::read_dir(dir)
             .expect("read dir")
@@ -117,6 +120,7 @@ pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
                 walk(root, &path, out);
             } else if ty.is_file() {
                 let bytes = std::fs::read(&path).expect("read file");
+                let meta = std::fs::metadata(&path).expect("metadata");
                 out.push(FileRecord {
                     rel: path
                         .strip_prefix(root)
@@ -126,6 +130,8 @@ pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
                     len: bytes.len() as u64,
                     mtime_ns: mtime_ns(&path),
                     sha256: crate::checkpoint::sha256(&bytes),
+                    ino: meta.ino(),
+                    nlink: meta.nlink(),
                 });
             }
         }
@@ -136,6 +142,18 @@ pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
     out
 }
 
+/// Inventory equality excluding the deliberately edited main source.
+pub(crate) fn same_nonmain(a: &[FileRecord], b: &[FileRecord]) -> bool {
+    let key = |records: &[FileRecord]| {
+        records
+            .iter()
+            .filter(|record| record.rel != "main.tex")
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    key(a) == key(b)
+}
+
 pub(crate) fn verify_inventory(expected: &[FileRecord], root: &Path, context: &str) {
     assert_eq!(
         expected,
@@ -144,7 +162,7 @@ pub(crate) fn verify_inventory(expected: &[FileRecord], root: &Path, context: &s
     );
 }
 
-fn copy_file_preserving(src: &Path, dest: &Path) {
+pub(crate) fn copy_file_preserving(src: &Path, dest: &Path) {
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).expect("mkdir");
     }
