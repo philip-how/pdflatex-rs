@@ -10,6 +10,15 @@ Conserve GPT: substantial engineering/research/tests via DeepSeek, approximately
 
 THREE additional Arena Coding Router strategic advisory sessions authorized; **3 remain,0 used**. Initial completed advisor e6f83e2e is not one of these3. Only genuine stalls/important direction changes, not routine reviews; track actual attempts/purpose before launch. provideropencode/modelarena/coding-router-preview/variantHIGH (NOTmax), concise brief/no children/code. $50 shared credits is not per-call allowance; no enforceable dollar cap/executed model/spend exposed. Failed old Cursor Fable quota is not permission to retry it.
 
+## Active P0 engineering — 2026-11-16T04:03Z
+
+Task `node:delegated-task:command%3Amcp%3A797018f6-c928-4166-858a-5be4708aa4a7%3Adelegate-task%3A87aff5d9-a490-424e-b3c2-f0920a7a246c`
+DeepSeek opencode-go/deepseek-v4.1-flash/max, isolated prepared53f3c746 on rootmetadatafix9e4723b5. P0 opt-in observations/source raw receipts/eventtime generation/resolverbaseline+freshmemos/boundedlocalbaseline ONLY, no positiveeditAPI. Nochildren/modelcalls/review/PR/main-trialpush/manager+PLANedit. Aim90min/cap100 or05:45Z earlier. Rootverifiedguardenabled/bound/future05:55 BEFORElaunch. Completionwakes; ENDturn/no polling. At05:55 cancelthis task ifstillactive, preserveunverifiedWIP, next10:00continue SAMEfeature, notfreshparallelimplementation.
+
+Rootcurrentlyon t3/edit-admission-preparation; reviewedtrial7b724cd2 still635/0/66. Rootmetadatafix9e4723b5: statusfromVM +assertpausedbranchstatus equality; focused1/0 /var/tmp/lrs-paused-status-fix-2026-11-16.log, no new fullsuite; carryinto finalcoherentfeaturegate. Preparationnotes53f3c746 pushedorigin. No intermediate merge/GO orSolreview; P1admission+guard+commitpoison at10:00 withfinalproofs/prereview/finalsuite+SolHIGH later.
+
+Seventhcleanup04:01:1221397788B reclaimed from6inactiveoldtargets rlib/rmeta only,174retained executable/format SHAunchanged, noactivewriters. Record /var/tmp/latex-rs-cache-maintenance-2026-11-16-seventh.json. Free2.4GiB afterrootfocusedbuild; canonicaltargetserial, stopBEFORE1.5GiB, preserveallfrozenhelpers/proofs. No activebuild onlaunch. ThreeArena reservesunused. Nexttask return shouldname exactfeaturebranch/head/coverageholes for10:00continuation; do not claim generalreusefromP0.
+
 ## Reviewed source and support boundary
 
 Branch tex-engine-trial. Snapshot core GO exact28599aa0231c4c80d7fdf30cef758acf9cc11ba8/source473c5a13, merged46c529c44c0a75c429abc892d1a246af30f1f11c. Current reviewed **635 passed/0 failed/66 ignored**, schema33. No public Session/snapshot API or CLI; no automatic edit reuse. Private fixed-clock captured/closed terminal, closedstdin, uncommitted session FileLayer, same Session identity. Pauses preamble/afterfirstpage, exact typed complete copy and pending-token continuation. No COW/fork/daemon/page-retention policy yet.
