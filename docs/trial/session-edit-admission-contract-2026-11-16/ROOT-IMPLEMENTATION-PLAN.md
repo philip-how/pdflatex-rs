@@ -48,3 +48,7 @@ Source35b1c2c0 scopedGO3fd0f6ec mergedfe8f72f0,699/0/66/schema33/protectedsource
 ## Lookup grouping STOP — 2026-11-16T19:39Z
 
 Attribution9daae448 belowkeepbar, no prototype; researchretainedprotectedsourceunchanged. Next sole-writer bounded performanceexperiment is exact-equivalent allocation-free identitysource linecount/digest, preserving current rawSHA and framedlinechecks. Details ROOT-ASSESSMENT in lookup-validation-epoch-experiment-2026-11-16. Designselector task remainsread-only independent. Keepcriterion/missrevert/review discipline unchanged.
+
+## Cross-publication blocker — 2026-11-16T19:43Z
+
+Selectiondesign03cacb7a identifies source-backedlocalbaselineinvalidations afterownpublication. Parkone-shotpoolimplementationpendingpassinput/ownedoutputepochdirection. OneauthorizedArena strategicreserve session1 toadvise(no code/children/builds);2remain. Keepallchecks andordinaryexactfinalpasssemantics, no output-path exemption/durablediskreset. Allocationexperimentfb0independent/solewritercontinues.
