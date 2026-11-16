@@ -447,6 +447,10 @@ impl SessionSnapshot {
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
             continuity: None,
+            #[cfg(test)]
+            continuity_fail_after: None,
+            #[cfg(test)]
+            continuity_inject_entry_after_publish: None,
         })
     }
 
@@ -506,6 +510,10 @@ impl SessionSnapshot {
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
             continuity,
+            #[cfg(test)]
+            continuity_fail_after: None,
+            #[cfg(test)]
+            continuity_inject_entry_after_publish: None,
         })
     }
 

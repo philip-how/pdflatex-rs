@@ -717,6 +717,10 @@ impl Session {
             session_cwd: self.env.cwd.clone(),
             session_format_sha256: self.format.sha256,
             continuity,
+            #[cfg(test)]
+            continuity_fail_after: None,
+            #[cfg(test)]
+            continuity_inject_entry_after_publish: None,
         })
     }
 }
@@ -769,6 +773,10 @@ pub(crate) struct CompileAttempt {
     session_format_sha256: [u8; 32],
     /// Serial continuity ticket beside the VM.  `None` is the ordinary path.
     continuity: Option<DeferredPublicationTicket>,
+    #[cfg(test)]
+    continuity_fail_after: Option<usize>,
+    #[cfg(test)]
+    continuity_inject_entry_after_publish: Option<std::path::PathBuf>,
 }
 
 impl CompileAttempt {
@@ -802,6 +810,16 @@ impl CompileAttempt {
 
     pub(crate) fn continuity_ticket(&self) -> Option<&DeferredPublicationTicket> {
         self.continuity.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inject_continuity_failure_after(&mut self, count: usize) {
+        self.continuity_fail_after = Some(count);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn inject_continuity_entry_after_publish(&mut self, path: std::path::PathBuf) {
+        self.continuity_inject_entry_after_publish = Some(path);
     }
 
     /// Execute the compile.  A recovered TeX error stays in the VM history;
@@ -852,6 +870,10 @@ impl CompileAttempt {
             return Err(CommitError::FatalAttempt);
         }
         let continuity_ticket = self.continuity.clone();
+        #[cfg(test)]
+        let continuity_fail_after = self.continuity_fail_after;
+        #[cfg(test)]
+        let continuity_inject_entry = self.continuity_inject_entry_after_publish.clone();
         let continuity_guard = match &continuity_ticket {
             Some(ticket) => Some(self.continuity_guard_for_commit(ticket)?),
             None => None,
@@ -869,6 +891,14 @@ impl CompileAttempt {
             .expect("session attempt host layer");
         let start = Instant::now();
         let mut layer = layer;
+        #[cfg(test)]
+        if let Some(after) = continuity_fail_after {
+            layer.fail_after_publications(after);
+        }
+        #[cfg(test)]
+        if let Some(path) = continuity_inject_entry {
+            layer.inject_directory_entry_after_publish(path);
+        }
         if let Some(guard) = continuity_guard {
             layer.bind_continuity_guard(guard);
         }

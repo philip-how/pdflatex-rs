@@ -1540,7 +1540,12 @@ impl ExpectedLocalWorld {
             ));
         }
         let mut seen: Vec<&Path> = Vec::new();
-        for delta in &receipt.directories {
+        // Apply deepest directories first so a child-directory metadata update
+        // is based on its captured pre-write facts before its parent delta
+        // propagates the same own-delta fact.
+        let mut deltas: Vec<&DirectoryDelta> = receipt.directories.iter().collect();
+        deltas.sort_by_key(|delta| std::cmp::Reverse(delta.before.path.components().count()));
+        for delta in deltas {
             if seen.iter().any(|path| *path == delta.before.path.as_path()) {
                 return Err(ContinuityError::ReceiptRefused(format!(
                     "duplicate directory delta {}",
@@ -1651,6 +1656,51 @@ impl ExpectedLocalWorld {
                         *existing = known_after;
                     }
                 }
+            }
+            // Metadata of a directory entry can change because our own write
+            // created/replaced a file beneath it.  Accept only that exact
+            // child-directory metadata change, and only when a receipt write
+            // actually lies beneath it.
+            for entry in &mut expected_after {
+                if entry.kind != LocalKind::Directory {
+                    continue;
+                }
+                let child_path = delta.before.path.join(&entry.name);
+                if !receipt
+                    .writes
+                    .iter()
+                    .any(|write| write.entry_path.starts_with(&child_path))
+                {
+                    continue;
+                }
+                let Some(actual) = receipt_after
+                    .iter()
+                    .find(|candidate| candidate.name == entry.name)
+                else {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "published child directory {} disappeared",
+                        child_path.display()
+                    )));
+                };
+                if actual.kind != LocalKind::Directory {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "published child directory {} changed type",
+                        child_path.display()
+                    )));
+                }
+                if let Some((root, rel)) = self.locate(&child_path) {
+                    if let Some(index) = self.entry_index(&root, &rel) {
+                        if next.entries[index].inode != Some((actual.dev, actual.ino)) {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "published child directory {} changed identity",
+                                child_path.display()
+                            )));
+                        }
+                        next.entries[index].len = actual.len;
+                        next.entries[index].mtime = Some(actual.mtime);
+                    }
+                }
+                *entry = actual.clone();
             }
             expected_after.sort_by(|a, b| a.name.cmp(&b.name));
             if expected_after != receipt_after {

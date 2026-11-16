@@ -2210,6 +2210,41 @@ impl FileLayer {
                     }
                 }
             }
+            // A directory entry in this parent may itself be a directory whose
+            // child publication changed its metadata.  That is an exact own
+            // delta, but only when a write lies beneath that directory.
+            for entry in &mut expected {
+                if entry.kind != super::observation::LocalKind::Directory {
+                    continue;
+                }
+                let child_path = parent.before.path.join(&entry.name);
+                if plan
+                    .writes
+                    .iter()
+                    .any(|write| write.entry_path.starts_with(&child_path))
+                {
+                    let Some(actual) = after_entries
+                        .iter()
+                        .find(|candidate| candidate.name == entry.name)
+                    else {
+                        return Err(CommitError::ContinuityUnknown {
+                            published: published.to_vec(),
+                            role: parent.first_role,
+                            path: parent.first_path.clone(),
+                            reason: "published child directory disappeared".into(),
+                        });
+                    };
+                    if actual.kind != super::observation::LocalKind::Directory {
+                        return Err(CommitError::ContinuityUnknown {
+                            published: published.to_vec(),
+                            role: parent.first_role,
+                            path: parent.first_path.clone(),
+                            reason: "published child directory changed type".into(),
+                        });
+                    }
+                    *entry = actual.clone();
+                }
+            }
             expected.sort_by(|a, b| a.name.cmp(&b.name));
             if expected != after_entries {
                 return Err(CommitError::ContinuityUnknown {
