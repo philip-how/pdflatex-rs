@@ -274,14 +274,8 @@ impl ResolverBaselineIdentity {
                     .map(|bytes| crate::checkpoint::sha256(bytes)),
             })
             .collect();
-        databases.sort_by(|a, b| {
-            a.root
-                .cmp(&b.root)
-                .then(a.loaded.cmp(&b.loaded))
-                .then(a.ls_r_sha256.cmp(&b.ls_r_sha256))
-                .then(a.aliases_sha256.cmp(&b.aliases_sha256))
-        });
-        config_files.sort_by(|a, b| a.path.cmp(&b.path));
+        // Configuration and database order is the resolver's actual search
+        // precedence and is part of the baseline, not a sortable set.
 
         let mut env_pairs: Vec<(&String, &String)> = env.iter().collect();
         env_pairs.sort_by(|a, b| a.0.cmp(b.0));

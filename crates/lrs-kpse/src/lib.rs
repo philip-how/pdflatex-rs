@@ -258,26 +258,25 @@ impl Kpse {
                 bytes: source.bytes.clone(),
             })
             .collect();
-        let mut databases: Vec<KpseDatabaseSource> = self
-            .dbs
+        // Keep the actual TEXMFDBS search order; two roots with the same
+        // files but a different precedence are different provenance.
+        let databases: Vec<KpseDatabaseSource> = self
+            .db_candidates
             .iter()
-            .map(|db| KpseDatabaseSource {
-                root: db.source().root.clone(),
-                loaded: true,
-                ls_r: db.source().ls_r.clone(),
-                aliases: db.source().aliases.clone(),
+            .map(|(root, loaded)| {
+                let source = self
+                    .dbs
+                    .iter()
+                    .find(|db| db.root() == root)
+                    .map(|db| db.source());
+                KpseDatabaseSource {
+                    root: root.clone(),
+                    loaded: *loaded,
+                    ls_r: source.and_then(|source| source.ls_r.clone()),
+                    aliases: source.and_then(|source| source.aliases.clone()),
+                }
             })
             .collect();
-        for (root, loaded) in &self.db_candidates {
-            if !loaded {
-                databases.push(KpseDatabaseSource {
-                    root: root.clone(),
-                    loaded: false,
-                    ls_r: None,
-                    aliases: None,
-                });
-            }
-        }
         KpseSourceProvenance {
             progname: self.cfg.progname.clone(),
             engine: self.cfg.engine.clone(),
