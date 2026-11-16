@@ -1,0 +1,4 @@
+4a0046f0f6175d4a0dfb0c26be6997eb12f7e44e1444350b695dde5c2543293c  /var/tmp/lrs-line-digest-2026-11-16/helpers/lrs_vm-libtest-baseline
+ca24fd90657a42eb0c694b6d6ce62ab5b9992de626c76bac292137b4ea2a5659  /var/tmp/lrs-line-digest-2026-11-16/helpers/lrs_vm-libtest-candidate
+/var/tmp/lrs-line-digest-2026-11-16/helpers/lrs_vm-libtest-baseline 9223096
+/var/tmp/lrs-line-digest-2026-11-16/helpers/lrs_vm-libtest-candidate 9240008

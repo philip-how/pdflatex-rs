@@ -1,0 +1,579 @@
+diff --git a/crates/lrs-vm/src/session/edit_measure_tests.rs b/crates/lrs-vm/src/session/edit_measure_tests.rs
+new file mode 100644
+index 00000000..a906762f
+--- /dev/null
++++ b/crates/lrs-vm/src/session/edit_measure_tests.rs
+@@ -0,0 +1,543 @@
++//! TEMPORARY measurement harness for the streaming identity line-fact change.
++//! This file is part of the retained measurement patch, never production code.
++//!
++//! One measured sample per process, selected by environment:
++//! `LRS_MEASURE_ROW`, `LRS_MEASURE_VARIANT`, `LRS_MEASURE_SAMPLE`,
++//! `LRS_MEASURE_OUT`.  The shell driver alternates baseline and candidate
++//! processes for adjacent paired samples.
++
++#![allow(clippy::type_complexity)]
++
++use std::collections::BTreeSet;
++use std::ffi::CString;
++use std::io::Write as _;
++use std::os::unix::ffi::OsStrExt;
++use std::path::{Path, PathBuf};
++use std::sync::OnceLock;
++use std::time::{Duration, Instant, UNIX_EPOCH};
++
++use super::observation::ObservationPolicy;
++use super::snapshot::{RunUntil, SnapshotBoundary};
++use super::snapshot_tests::*;
++use super::*;
++
++const SDE: i64 = 946_684_800;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Case {
++    Plain,
++    Hyperref,
++    WarmAux,
++}
++
++impl Case {
++    fn tag(self) -> &'static str {
++        match self {
++            Case::Plain => "plain",
++            Case::Hyperref => "hyperref-pass2",
++            Case::WarmAux => "02010-warmaux",
++        }
++    }
++
++    fn boundary(self) -> SnapshotBoundary {
++        match self {
++            Case::WarmAux => SnapshotBoundary::after_shipped_pages(25).expect("page 25"),
++            Case::Plain | Case::Hyperref => SnapshotBoundary::AfterFirstShipout,
++        }
++    }
++}
++
++fn out_root() -> &'static PathBuf {
++    static OUT: OnceLock<PathBuf> = OnceLock::new();
++    OUT.get_or_init(|| {
++        let dir = std::env::var_os("LRS_MEASURE_OUT")
++            .map(PathBuf::from)
++            .unwrap_or_else(|| scratch("line-digest-measure-out"));
++        std::fs::create_dir_all(&dir).expect("measurement evidence dir");
++        dir
++    })
++}
++
++fn append(rel: &str, line: &str) {
++    let path = out_root().join(rel);
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent).expect("evidence parent");
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("evidence file");
++    file.write_all(line.as_bytes()).expect("evidence write");
++    file.write_all(b"\n").expect("evidence newline");
++}
++
++fn sha(bytes: &[u8]) -> [u8; 32] {
++    crate::checkpoint::sha256(bytes)
++}
++
++fn hex(bytes: &[u8]) -> String {
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn set_fixed_mtime(path: &Path) {
++    let file = std::fs::OpenOptions::new()
++        .write(true)
++        .open(path)
++        .expect("open mtime");
++    let fixed = UNIX_EPOCH + Duration::from_secs(SDE as u64);
++    file.set_times(
++        std::fs::FileTimes::new()
++            .set_accessed(fixed)
++            .set_modified(fixed),
++    )
++    .expect("fixed mtime");
++}
++
++fn write_edit(dir: &Path, bytes: &[u8]) {
++    let path = dir.join("main.tex");
++    let mut file = std::fs::OpenOptions::new()
++        .write(true)
++        .truncate(true)
++        .open(&path)
++        .expect("open edit");
++    file.write_all(bytes).expect("write edit");
++    file.flush().expect("flush edit");
++    drop(file);
++    set_fixed_mtime(&path);
++}
++
++fn free_bytes(path: &Path) -> u64 {
++    let c = CString::new(path.as_os_str().as_bytes()).expect("path");
++    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
++    let result = unsafe { libc::statvfs(c.as_ptr(), &mut stat) };
++    if result == 0 {
++        stat.f_bavail as u64 * stat.f_frsize as u64
++    } else {
++        0
++    }
++}
++
++fn rss_kb() -> u64 {
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    status
++        .lines()
++        .find(|line| line.starts_with("VmRSS:"))
++        .and_then(|line| line.split_whitespace().nth(1))
++        .and_then(|value| value.parse().ok())
++        .unwrap_or(0)
++}
++
++fn case_edit(case: Case) -> Vec<u8> {
++    match case {
++        Case::Plain => {
++            let source = plain_source();
++            let marker = b"Second page text.";
++            let offset = source
++                .windows(marker.len())
++                .position(|window| window == marker)
++                .expect("plain marker");
++            let mut bytes = source;
++            bytes.splice(
++                offset..offset + marker.len(),
++                b"Second page edited text.".iter().copied(),
++            );
++            bytes
++        }
++        Case::Hyperref => {
++            let source = std::fs::read(fixture_a().join("main.tex")).expect("case A source");
++            let marker = b"Stable paragraph text ends the original run.";
++            let offset = source
++                .windows(marker.len())
++                .position(|window| window == marker)
++                .expect("case A marker");
++            let mut edited = source;
++            edited.splice(
++                offset..offset + marker.len(),
++                b"Stable paragraph text ends the edited run."
++                    .iter()
++                    .copied(),
++            );
++            edited
++        }
++        Case::WarmAux => {
++            let source = std::fs::read(fixture_b().join("main.tex")).expect("case B source");
++            let marker = b"\\end{document}";
++            let offset = source
++                .windows(marker.len())
++                .rposition(|window| window == marker)
++                .expect("case B end");
++            let mut edited = source;
++            edited.splice(
++                offset..offset,
++                b"\\par Edited suffix after the captured warm-aux first page.\\par\n"
++                    .iter()
++                    .copied(),
++            );
++            edited
++        }
++    }
++}
++
++fn prepare(case: Case, root: &Path) -> PathBuf {
++    match case {
++        Case::Plain => prepare_plain(root),
++        Case::Hyperref => prepare_case_a(root),
++        Case::WarmAux => prepare_case_b(root),
++    }
++}
++
++fn session_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: SDE,
++            micros: 0,
++        },
++        observation: ObservationPolicy::Enabled,
++        ..SessionProfile::default()
++    }
++}
++
++fn open_tracked(format: &Path, dir: &Path) -> Session {
++    Session::new(format, dir, session_profile()).expect("tracked session")
++}
++
++fn map_manifest(files: &[(String, Vec<u8>)]) -> String {
++    let mut out = String::new();
++    for (name, bytes) in files {
++        out.push_str(&format!("{}:{}:{}\n", name, bytes.len(), hex(&sha(bytes))));
++    }
++    out
++}
++
++fn map_digest(files: &[(String, Vec<u8>)]) -> [u8; 32] {
++    sha(map_manifest(files).as_bytes())
++}
++
++fn terminal_equal(expected: &[u8], actual: &[u8]) -> bool {
++    expected == actual
++}
++
++#[derive(Clone)]
++struct CleanOracle {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    artifact_digest: [u8; 32],
++}
++
++fn clean_oracle(case: Case, template: &Path, root: &Path) -> CleanOracle {
++    let dir = root.join("oracle");
++    copy_tree_preserving(template, &dir);
++    write_edit(&dir, &case_edit(case));
++    let format = PathBuf::from(format_path().expect("format"));
++    let session = open_session(&format, &dir);
++    let mut attempt = start(&session, "main.tex", "main");
++    let status = attempt.try_run().expect("clean run");
++    assert!(!status.exit_failure, "{}: clean run failed", case.tag());
++    let artifacts = artifacts(&mut attempt);
++    let terminal = terminal(&attempt);
++    let digest = map_digest(&artifacts);
++    attempt.commit().expect("clean commit");
++    CleanOracle {
++        artifacts,
++        terminal,
++        artifact_digest: digest,
++    }
++}
++
++struct SampleResult {
++    admit_ns: u64,
++    instantiate_ns: u64,
++    continue_ns: u64,
++    commit_ns: u64,
++    artifact_digest: [u8; 32],
++    terminal_digest: [u8; 32],
++    artifacts_equal: bool,
++    terminal_equal: bool,
++    durable_match: bool,
++    uncommitted_unchanged: bool,
++    pages: i32,
++}
++
++fn same_nonmain_bytes(expected: &[FileRecord], root: &Path) -> bool {
++    same_nonmain(expected, &record_files(root))
++}
++
++fn run_sample(case: Case, variant: &str, root: &Path) -> (SampleResult, CleanOracle) {
++    let template = prepare(case, root);
++    let template_inventory = record_files(&template);
++    let oracle = clean_oracle(case, &template, &root);
++
++    let run = root.join("run");
++    copy_tree_preserving(&template, &run);
++    let run_baseline = record_files(&run);
++    // The oracle run must not have touched the template.
++    verify_inventory(&template_inventory, &template, &format!("{} template", case.tag()));
++
++    let format = PathBuf::from(format_path().expect("format"));
++    let session = open_tracked(&format, &run);
++    let mut attempt = start(&session, "main.tex", "main");
++    match attempt
++        .try_run_until(case.boundary())
++        .expect("run until boundary")
++    {
++        RunUntil::Paused(status) => assert!(!status.exit_failure, "{}: paused failure", case.tag()),
++        RunUntil::Finished(status) => panic!(
++            "{}: boundary not reached before completion, pages {}",
++            case.tag(),
++            status.pages
++        ),
++    }
++    let pages = attempt.status().pages;
++    let snapshot = attempt.snapshot().expect("snapshot");
++
++    let edit = case_edit(case);
++    write_edit(&run, &edit);
++    let main = std::fs::read(run.join("main.tex")).expect("edited main");
++    assert_eq!(main, edit, "{}: edit bytes", case.tag());
++    assert!(
++        same_nonmain_bytes(&run_baseline, &run),
++        "{}: non-main inventory changed after edit",
++        case.tag()
++    );
++
++    let admit_start = Instant::now();
++    let admission = snapshot
++        .admit_main_suffix_edit(&session, EditedInput::Disk)
++        .unwrap_or_else(|error| panic!("{}: admission failed: {error}", case.tag()));
++    let admit_ns = admit_start.elapsed().as_nanos() as u64;
++
++    let instantiate_start = Instant::now();
++    let mut branch = snapshot
++        .instantiate_edited(admission)
++        .expect("instantiate edited");
++    let instantiate_ns = instantiate_start.elapsed().as_nanos() as u64;
++
++    let continue_start = Instant::now();
++    branch.try_continue().expect("continue edited");
++    let continue_ns = continue_start.elapsed().as_nanos() as u64;
++    assert_eq!(branch.phase(), AttemptPhase::Finished, "{}", case.tag());
++
++    let actual = artifacts(&mut branch);
++    let actual_terminal = terminal(&branch);
++    let artifacts_equal = actual == oracle.artifacts;
++    let terminal_ok = terminal_equal(&oracle.terminal, &actual_terminal);
++    let artifact_digest = map_digest(&actual);
++    let terminal_digest = sha(&actual_terminal);
++    let uncommitted_unchanged = same_nonmain_bytes(&run_baseline, &run);
++
++    let commit_start = Instant::now();
++    branch.commit().expect("commit edited branch");
++    let commit_ns = commit_start.elapsed().as_nanos() as u64;
++
++    let expected_names: BTreeSet<&str> = actual.iter().map(|(name, _)| name.as_str()).collect();
++    let mut durable_match = true;
++    for (name, bytes) in &actual {
++        match std::fs::read(run.join(name)) {
++            Ok(durable) if durable == *bytes => {}
++            _ => durable_match = false,
++        }
++    }
++    for rec in record_files(&run) {
++        if rec.rel() != "main.tex"
++            && !expected_names.contains(rec.rel())
++            && !template_inventory.iter().any(|t| t.rel() == rec.rel())
++        {
++            durable_match = false;
++        }
++    }
++
++    append(
++        "samples.tsv",
++        &format!(
++            "{variant}\t{}\t{}\t{admit_ns}\t{instantiate_ns}\t{continue_ns}\t{commit_ns}\t{}\t{artifacts_equal}\t{terminal_ok}\t{durable_match}\t{uncommitted_unchanged}\t{}\t{}\t{}\t{}\t{}\t{pages}",
++            case.tag(),
++            std::env::var("LRS_MEASURE_SAMPLE").unwrap_or_default(),
++            admit_ns + instantiate_ns + continue_ns + commit_ns,
++            hex(&artifact_digest),
++            hex(&terminal_digest),
++            hex(&oracle.artifact_digest),
++            hex(&sha(&oracle.terminal)),
++            rss_kb(),
++        ),
++    );
++
++    assert!(artifacts_equal, "{}: edited artifacts differ", case.tag());
++    assert!(terminal_ok, "{}: terminal differs", case.tag());
++    assert!(durable_match, "{}: durable publication differs", case.tag());
++    assert!(
++        uncommitted_unchanged,
++        "{}: uncommitted durable inventory changed",
++        case.tag()
++    );
++
++    attempt.discard();
++    (
++        SampleResult {
++            admit_ns,
++            instantiate_ns,
++            continue_ns,
++            commit_ns,
++            artifact_digest,
++            terminal_digest,
++            artifacts_equal,
++            terminal_equal: terminal_ok,
++            durable_match,
++            uncommitted_unchanged,
++            pages,
++        },
++        oracle,
++    )
++}
++
++#[test]
++fn measure_one_line_digest_sample() {
++    let row = std::env::var("LRS_MEASURE_ROW").expect("LRS_MEASURE_ROW");
++    let variant = std::env::var("LRS_MEASURE_VARIANT").expect("LRS_MEASURE_VARIANT");
++    let sample = std::env::var("LRS_MEASURE_SAMPLE").expect("LRS_MEASURE_SAMPLE");
++    let case = match row.as_str() {
++        "plain" => Case::Plain,
++        "hyperref" => Case::Hyperref,
++        "page25" => Case::WarmAux,
++        other => panic!("unknown row {other}"),
++    };
++    // Ensure the output directory exists before any measured work.
++    let _ = out_root();
++    let root = scratch(&format!("line-digest-{row}-{variant}-{sample}"));
++    let (result, _oracle) = run_sample(case, &variant, &root);
++    let _ = std::fs::remove_dir_all(&root);
++    assert!(result.artifacts_equal && result.terminal_equal && result.durable_match);
++}
++
++#[cfg(lrs_alloc_probe)]
++mod alloc_probe {
++    use super::*;
++    use crate::session::observation::{identity_lines_count_and_sha256, translated_lines_sha256};
++    use std::alloc::{GlobalAlloc, Layout, System};
++    use std::sync::atomic::{AtomicU64, Ordering};
++
++    struct Counter;
++
++    static ALLOCS: AtomicU64 = AtomicU64::new(0);
++    static BYTES: AtomicU64 = AtomicU64::new(0);
++    static FREES: AtomicU64 = AtomicU64::new(0);
++
++    #[global_allocator]
++    static ALLOCATOR: Counter = Counter;
++
++    unsafe impl GlobalAlloc for Counter {
++        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
++            ALLOCS.fetch_add(1, Ordering::Relaxed);
++            BYTES.fetch_add(layout.size() as u64, Ordering::Relaxed);
++            unsafe { System.alloc(layout) }
++        }
++
++        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
++            FREES.fetch_add(1, Ordering::Relaxed);
++            unsafe { System.dealloc(ptr, layout) }
++        }
++
++        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
++            ALLOCS.fetch_add(1, Ordering::Relaxed);
++            BYTES.fetch_add(new_size as u64, Ordering::Relaxed);
++            unsafe { System.realloc(ptr, layout, new_size) }
++        }
++    }
++
++    fn snapshot_counters() -> (u64, u64, u64) {
++        (
++            ALLOCS.swap(0, Ordering::Relaxed),
++            BYTES.swap(0, Ordering::Relaxed),
++            FREES.swap(0, Ordering::Relaxed),
++        )
++    }
++
++    fn realistic_buffer() -> Vec<u8> {
++        let mut raw = Vec::new();
++        for line in 0..1800u32 {
++            raw.extend_from_slice(format!("line {line} source text with words").as_bytes());
++            if line % 7 == 0 {
++                raw.extend_from_slice(b"\r\n");
++            } else if line % 11 == 0 {
++                raw.extend_from_slice(b"   \n");
++            } else {
++                raw.push(b'\n');
++            }
++        }
++        raw.extend_from_slice(b"final partial line with trailing spaces   ");
++        raw
++    }
++
++    #[test]
++    fn probe_allocations() {
++        let raw = realistic_buffer();
++        let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
++        let _ = snapshot_counters();
++        let (old_count, old_sha) = {
++            let lines = crate::host::split_lines(&raw, true, &identity);
++            (lines.len(), translated_lines_sha256(&lines))
++        };
++        let (old_allocs, old_bytes, old_frees) = snapshot_counters();
++        let (new_count, new_sha) = identity_lines_count_and_sha256(&raw);
++        let (new_allocs, new_bytes, new_frees) = snapshot_counters();
++        assert_eq!((old_count, old_sha), (new_count, new_sha));
++        append(
++            "allocations.tsv",
++            &format!(
++                "raw_bytes\t{}\tlines\t{}\told_alloc_calls\t{}\told_alloc_bytes\t{}\told_free_calls\t{}\tnew_alloc_calls\t{}\tnew_alloc_bytes\t{}\tnew_free_calls\t{}",
++                raw.len(),
++                old_count,
++                old_allocs,
++                old_bytes,
++                old_frees,
++                new_allocs,
++                new_bytes,
++                new_frees
++            ),
++        );
++    }
++}
++
++#[test]
++fn measure_metadata() {
++    let exe = std::env::current_exe().expect("current exe");
++    let exe_bytes = std::fs::read(&exe).expect("exe read");
++    let format = format_path().unwrap_or_else(|| PathBuf::from("<missing>"));
++    let format_bytes = std::fs::read(&format).unwrap_or_default();
++    let free = free_bytes(out_root());
++    append(
++        "meta.tsv",
++        &format!(
++            "start_utc\t{}\tpid\t{}\texe\t{}\texe_sha256\t{}\tformat\t{}\tformat_sha256\t{}\tfree_bytes\t{}\tbuild\t{}\trss_kb\t{}\tloaded\t{}",
++            std::time::SystemTime::now()
++                .duration_since(UNIX_EPOCH)
++                .map(|duration| duration.as_secs())
++                .unwrap_or(0),
++            std::process::id(),
++            exe.display(),
++            hex(&sha(&exe_bytes)),
++            format.display(),
++            hex(&sha(&format_bytes)),
++            free,
++            std::env::var("LRS_MEASURE_BUILD").unwrap_or_else(|_| "local".into()),
++            rss_kb(),
++            std::fs::read_to_string("/proc/loadavg").unwrap_or_default().trim(),
++        ),
++    );
++    append(
++        "meta.tsv",
++        &format!(
++            "cpu\t{}\tenv\tSOURCE_DATE_EPOCH={}\tFORCE_SOURCE_DATE={}\tTZ={}\tLC_ALL={}\tTMPDIR={}",
++            std::env::var("LRS_MEASURE_CPU").unwrap_or_else(|_| "unpinned".into()),
++            std::env::var("SOURCE_DATE_EPOCH").unwrap_or_default(),
++            std::env::var("FORCE_SOURCE_DATE").unwrap_or_default(),
++            std::env::var("TZ").unwrap_or_default(),
++            std::env::var("LC_ALL").unwrap_or_default(),
++            std::env::var("TMPDIR").unwrap_or_default()
++        ),
++    );
++}
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 00d9c62e..44f6868b 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -32,6 +32,8 @@ mod snapshot;
+ #[cfg(test)]
+ mod edit_admission_tests;
+ #[cfg(test)]
++mod edit_measure_tests;
++#[cfg(test)]
+ mod observation_tests;
+ #[cfg(test)]
+ mod page_threshold_tests;
+diff --git a/crates/lrs-vm/src/session/snapshot_tests.rs b/crates/lrs-vm/src/session/snapshot_tests.rs
+index f957fd7d..9b7d81a5 100644
+--- a/crates/lrs-vm/src/session/snapshot_tests.rs
++++ b/crates/lrs-vm/src/session/snapshot_tests.rs
+@@ -105,6 +105,12 @@ pub(crate) struct FileRecord {
+     nlink: u64,
+ }
+ 
++impl FileRecord {
++    pub(crate) fn rel(&self) -> &str {
++        &self.rel
++    }
++}
++
+ pub(crate) fn record_files(root: &Path) -> Vec<FileRecord> {
+     use std::os::unix::fs::MetadataExt;
+     fn walk(root: &Path, dir: &Path, out: &mut Vec<FileRecord>) {

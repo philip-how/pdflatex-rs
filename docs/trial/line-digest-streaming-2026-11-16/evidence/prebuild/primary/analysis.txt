@@ -1,0 +1,30 @@
+tag	primary	samples	/var/tmp/lrs-line-digest-2026-11-16/primary/samples.tsv
+hyperref	n_pairs	7
+hyperref	admit_ns	baseline_median_ms	8.928	candidate_median_ms	5.491	change_pct	38.505
+hyperref	instantiate_ns	baseline_median_ms	8.592	candidate_median_ms	8.722	change_pct	-1.520
+hyperref	continue_ns	baseline_median_ms	6.476	candidate_median_ms	6.441	change_pct	0.544
+hyperref	commit_ns	baseline_median_ms	12.009	candidate_median_ms	8.772	change_pct	26.952
+hyperref	e2e_ns	baseline_median_ms	36.843	candidate_median_ms	29.386	change_pct	20.239
+hyperref	paired_e2e_ratio_median	0.8025	paired_abs_delta_ms_median	7.552	pair_wins	7/7
+hyperref	outliers_ms	baseline	36.080,35.558,37.158,36.762,36.843,45.770,37.489	candidate	30.082,29.386,29.820,29.080,29.291,37.666,28.996
+page25	n_pairs	7
+page25	admit_ns	baseline_median_ms	14.411	candidate_median_ms	11.618	change_pct	19.379
+page25	instantiate_ns	baseline_median_ms	12.732	candidate_median_ms	13.097	change_pct	-2.860
+page25	continue_ns	baseline_median_ms	32.062	candidate_median_ms	33.509	change_pct	-4.515
+page25	commit_ns	baseline_median_ms	17.039	candidate_median_ms	14.505	change_pct	14.874
+page25	e2e_ns	baseline_median_ms	77.636	candidate_median_ms	72.175	change_pct	7.034
+page25	paired_e2e_ratio_median	0.9301	paired_abs_delta_ms_median	5.387	pair_wins	6/7
+page25	outliers_ms	baseline	79.017,77.279,77.014,76.091,78.591,101.702,77.636	candidate	74.499,72.175,71.628,70.348,91.100,90.543,71.562
+plain	n_pairs	7
+plain	admit_ns	baseline_median_ms	1.677	candidate_median_ms	1.522	change_pct	9.225
+plain	instantiate_ns	baseline_median_ms	6.121	candidate_median_ms	6.127	change_pct	-0.108
+plain	continue_ns	baseline_median_ms	2.770	candidate_median_ms	2.640	change_pct	4.693
+plain	commit_ns	baseline_median_ms	3.855	candidate_median_ms	3.528	change_pct	8.475
+plain	e2e_ns	baseline_median_ms	15.247	candidate_median_ms	13.808	change_pct	9.440
+plain	paired_e2e_ratio_median	0.9633	paired_abs_delta_ms_median	0.524	pair_wins	7/7
+plain	outliers_ms	baseline	15.247,14.182,14.169,14.285,18.108,18.529,15.941	candidate	14.059,13.756,13.808,13.761,17.807,17.697,13.780
+hyperref	gain_pct	20.239	threshold	>=5.000	PASS
+page25	abs_delta_ms	5.461	threshold	>=2.000	PASS
+plain	regression_pct	-9.440	threshold	<=1.500	PASS
+exactness	PASS	all artifacts/terminal/durable/uncommitted pairs
+decision	primary	PASS
