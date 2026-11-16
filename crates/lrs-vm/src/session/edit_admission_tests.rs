@@ -1663,3 +1663,69 @@ fn edit_negative_raw_change_that_normalises_to_same_lines_refused() {
     owner.discard();
     cleanup(&root);
 }
+
+fn open_field_sensitive(dir: &Path) -> Session {
+    Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        dir,
+        SessionProfile {
+            clock: ClockProfile::Fixed {
+                secs: 946_684_800,
+                micros: 0,
+            },
+            observation: ObservationPolicy::FieldSensitive,
+            ..SessionProfile::default()
+        },
+    )
+    .expect("field-sensitive session")
+}
+
+#[test]
+fn field_sensitive_edited_reuse_is_typed_unavailable_before_writes() {
+    if format_path().is_none() {
+        eprintln!("skipping field-sensitive admission: format missing");
+        return;
+    }
+    let root = scratch("field-sensitive-edit-unavailable");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let session = open_field_sensitive(&run_root);
+    let mut attempt = start(&session, "main.tex", "main");
+    match attempt
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before snapshot: {status:?}"),
+    }
+    let snapshot = attempt.snapshot().expect("field-sensitive snapshot");
+    // Ordinary snapshot continuation is allowed; only edited reuse is
+    // explicitly unavailable in this staging slice.
+    let edited = plain_edit();
+    std::fs::write(run_root.join("main.tex"), &edited).expect("post-capture edit");
+    let inventory_before: Vec<PathBuf> = std::fs::read_dir(&run_root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into())
+        .collect();
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("field-sensitive edited reuse must stay unavailable"),
+        Err(error) => error,
+    };
+    assert_eq!(
+        error,
+        EditAdmissionError::Unavailable(EditUnavailableReason::FieldSensitiveEditNotReady),
+        "{error:?}"
+    );
+    let mut inventory_after: Vec<PathBuf> = std::fs::read_dir(&run_root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into())
+        .collect();
+    let mut inventory_before = inventory_before;
+    inventory_before.sort();
+    inventory_after.sort();
+    assert_eq!(inventory_before, inventory_after);
+    assert_eq!(std::fs::read(run_root.join("main.tex")).unwrap(), edited);
+    attempt.discard();
+    cleanup(&root);
+}

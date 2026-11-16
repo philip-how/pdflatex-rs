@@ -899,3 +899,206 @@ fn snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline() {
     attempt.discard();
     cleanup(&dir);
 }
+
+#[test]
+fn field_sensitive_size_and_date_probes_record_actual_scalar_results() {
+    use super::observation::MetaProbeKind;
+    let dir = scratch("field-sensitive-scalar");
+    let bytes = b"scalar probe bytes\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    let actual_mtime = std::fs::metadata(dir.join("data.bin"))
+        .unwrap()
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    assert_eq!(
+        layer.file_mod_date(Path::new("data.bin")),
+        Some(Some(actual_mtime))
+    );
+
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "field-sensitive seam must not add a generic Stat: {events:?}"
+    );
+    let probes: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, .. } => Some(*probe),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        probes,
+        vec![
+            MetaProbeKind::Size {
+                len: bytes.len() as u64
+            },
+            MetaProbeKind::ModDate {
+                mtime: Some(actual_mtime)
+            },
+        ]
+    );
+    assert!(layer.ledger().enabled());
+    assert!(!layer.ledger().edit_admission_available());
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_missing_target_keeps_probe_absence_honest() {
+    let dir = scratch("field-sensitive-missing");
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("missing.bin")), None);
+    assert_eq!(layer.file_mod_date(Path::new("missing.bin")), None);
+    assert!(
+        observations(&layer).is_empty(),
+        "no lookup was issued, so no positive scalar receipt may appear"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn enabled_size_and_date_seams_keep_full_stat_unchanged() {
+    let dir = scratch("enabled-stat-unchanged");
+    let bytes = b"legacy stat bytes\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::Enabled);
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    assert!(layer.file_mod_date(Path::new("data.bin")).is_some());
+    let stats: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::Stat {
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase,
+                ..
+            } => Some((*len, *mtime, *inode, *nlink, *phase)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stats.len(), 2);
+    assert_eq!(stats[0].0, bytes.len() as u64);
+    assert!(stats[0].1.is_some());
+    assert!(stats[0].2.is_some());
+    assert_eq!(stats[0].3, Some(1));
+    assert_eq!(stats[0].4, ReadPhase::ExternalInputBaseline);
+    assert_eq!(stats[1].0, bytes.len() as u64);
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::MetaProbe { .. })),
+        "Enabled must keep generic Stat receipts"
+    );
+    assert!(layer.ledger().edit_admission_available());
+    cleanup(&dir);
+}
+
+#[test]
+fn disabled_size_and_date_seams_record_no_probe_maintenance() {
+    let dir = scratch("disabled-scalar");
+    let bytes = b"off\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::Disabled);
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    assert!(layer.file_mod_date(Path::new("data.bin")).is_some());
+    assert!(observations(&layer).is_empty());
+    assert_eq!(layer.ledger().hashed_bytes(), 0);
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_pdf_import_identity_keeps_full_stat() {
+    let dir = scratch("field-sensitive-import-stat");
+    let bytes = b"%PDF-1.5\nimport identity\n";
+    std::fs::write(dir.join("doc.pdf"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    let identity = layer
+        .stat_identity(Path::new("doc.pdf"))
+        .expect("import identity");
+    assert_eq!(identity.0, bytes.len() as u64);
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::MetaProbe { .. })),
+        "import identity must keep generic Stat"
+    );
+    let stat = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::Stat {
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase,
+                ..
+            } => Some((*len, *mtime, *inode, *nlink, *phase)),
+            _ => None,
+        })
+        .expect("full import stat");
+    assert_eq!(stat.0, bytes.len() as u64);
+    assert!(stat.1.is_some());
+    assert!(stat.2.is_some(), "import keeps inode identity");
+    assert_eq!(stat.3, Some(1));
+    assert_eq!(stat.4, ReadPhase::ExternalInputBaseline);
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_scalar_phase_and_single_receipt_for_overlays() {
+    use super::observation::MetaProbeKind;
+    let dir = scratch("field-sensitive-phase");
+    std::fs::write(dir.join("job.aux"), b"disk bytes").unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    layer.install_source(Path::new("mem.tex"), b"overlay".to_vec());
+    assert_eq!(layer.file_size(Path::new("mem.tex")), Some(7));
+    layer.open_output(0, "job.aux").unwrap();
+    layer.write_output(0, b"owned bytes");
+    layer.close_output(0);
+    assert_eq!(layer.file_size(Path::new("job.aux")), Some(11));
+
+    let probes: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, phase, .. } => Some((*probe, *phase)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(probes.len(), 2, "exactly one receipt per scalar probe");
+    assert_eq!(
+        probes[0],
+        (MetaProbeKind::Size { len: 7 }, ReadPhase::SourceOverlay)
+    );
+    assert_eq!(probes[1].0, MetaProbeKind::Size { len: 11 });
+    assert!(matches!(
+        probes[1].1,
+        ReadPhase::OwnedOutput { generation } if generation >= 2
+    ));
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "no duplicate generic Stat for a scalar probe"
+    );
+    cleanup(&dir);
+}

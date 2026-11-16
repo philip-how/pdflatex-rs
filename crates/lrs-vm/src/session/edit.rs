@@ -33,6 +33,10 @@ use super::observation::{ReadPhase, TargetIdentity};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EditUnavailableReason {
     ObservationDisabled,
+    /// Field-sensitive probes are recorded, but edited reuse needs the P1
+    /// readset/runtime/commit/main-utility/profile validators that do not
+    /// exist yet.  Typed fail-closed, not a silent Enabled fallback.
+    FieldSensitiveEditNotReady,
     NoSourceReceipt,
     MultipleSourceReceipts,
     SourceChangedBeforeCapture,
@@ -477,6 +481,18 @@ impl EditGuard {
         ));
     }
 
+    /// Typed scalar probes are recorded but have no runtime validator yet.
+    /// If one is produced while an edit guard is armed, fail closed.
+    pub(crate) fn refuse_scalar_probe(&mut self, target: &Target) {
+        if self.poisoned.is_some() {
+            return;
+        }
+        self.note_poison(EditMismatch::new(
+            "ScalarProbeRuntimeValidationNotReady",
+            target.entry_path.display().to_string(),
+        ));
+    }
+
     pub(crate) fn check_metadata(
         &mut self,
         target: &Target,
@@ -866,6 +882,12 @@ pub(crate) fn validate_readset(
                         target.id.display().to_string(),
                     ));
                 }
+            }
+            Observation::MetaProbe { target, .. } => {
+                return Err(EditMismatch::new(
+                    "ScalarProbeValidationNotReady",
+                    target.id.display().to_string(),
+                ));
             }
             Observation::OpenInput {
                 target,
@@ -1289,6 +1311,9 @@ pub(crate) fn capture_main_source_baseline(
     if !ledger.enabled() {
         return Err(EditUnavailableReason::ObservationDisabled);
     }
+    if ledger.policy().is_field_sensitive() {
+        return Err(EditUnavailableReason::FieldSensitiveEditNotReady);
+    }
     let mut receipts = ledger.entries().iter().filter_map(|event| match event {
         Observation::SourceOpen {
             file_index,
@@ -1376,6 +1401,11 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
     };
     if !ledger.enabled() {
         return EditSnapshotBaseline::Unavailable(EditUnavailableReason::ObservationDisabled);
+    }
+    if ledger.policy().is_field_sensitive() {
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::FieldSensitiveEditNotReady,
+        );
     }
     if !ledger
         .local_baseline()
@@ -1509,6 +1539,9 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
         }),
         Observation::Stat {
             target: observed, ..
+        }
+        | Observation::MetaProbe {
+            target: observed, ..
         } if aliases(observed, &target) => Some("file metadata utility".to_string()),
         _ => None,
     }) {
@@ -1563,6 +1596,7 @@ fn main_is_unambiguous(
             }
             Observation::Read { target, .. }
             | Observation::Stat { target, .. }
+            | Observation::MetaProbe { target, .. }
             | Observation::OpenInput { target, .. } => {
                 if aliases(target, main) {
                     return false;

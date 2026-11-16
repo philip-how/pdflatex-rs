@@ -228,8 +228,8 @@ pub(crate) fn file_mod_date_observed(
     fallback_epoch: i64,
 ) -> String {
     let mtime = host
-        .file_metadata_io(path)
-        .and_then(|(_, modified)| modified)
+        .file_mod_date_io(path)
+        .flatten()
         .unwrap_or(fallback_epoch);
     let use_utc = host.use_utc_file_dates();
     pdf_date(mtime, use_utc)
@@ -272,10 +272,7 @@ pub(crate) fn file_size_observed(name: &str) -> (Option<PathBuf>, Option<u64>) {
 
 pub(crate) fn file_size_observed_io(host: &mut Host, name: &str) -> (Option<PathBuf>, Option<u64>) {
     let path = find_input_io(host, name);
-    let size = path
-        .as_ref()
-        .and_then(|path| host.file_metadata_io(path))
-        .map(|(len, _)| len);
+    let size = path.as_ref().and_then(|path| host.file_size_io(path));
     (path, size)
 }
 
