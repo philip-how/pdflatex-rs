@@ -1,0 +1,24 @@
+# Root implementation decision
+
+Design f49e9453 retained docs-only; three-entry manifest and protected source identity verified. This is a source-backed proposal, not independently reviewed code or proof of complete I/O coverage. Current reviewed source473c5a13/private snapshot635/0/66/schema33 unchanged.
+
+## Adopt with these qualifications
+
+- Build one coherent private edited-suffix feature across engineering windows; do not expose a positive-only reuse path without guard and commit refusal. No new capsule or public API.
+- Observation tracking must be opt-in BEFORE source/package/resource reads. Ordinary CLI and untracked clean Session attempts must not acquire unconditional hashing, tree walks or receipt maintenance. A snapshot of an untracked attempt can still continue unchanged, but edited reuse is explicitly unavailable.
+- Conservative full content hashes are acceptable initially. A bounded local-tree baseline is an availability/cost tradeoff; enforce entry/byte caps, do not follow uncontrolled symlink trees, exclude only precisely modeled source/output roles, and document large-root refusal. No permission to weaken absence/shadowing checks.
+- Revalidation must consume/check the exact bytes returned by the actual read. A preflight hash followed by an independent unchecked reread is a race gap. Commit must revalidate the entire relevant dependency/local baseline, including cached prefix dependencies that continuation never touches again. Preserve existing documented no-concurrent-publication/crash-atomicity limits; do not claim race-free filesystem snapshots.
+- Baseline means the views actually observed at each read, not merely the final disk path state. Bind pre-open aux/out input and post-open owned generations at event production. Equal values must not erase phase identity. Source read receipts must bind actual raw bytes; raw main observations before capture refuse edits.
+- Private resolver memo state must not leak between edited branches. Re-resolve recorded misses and positives against captured policy with fresh memo state. Cached input/font/image/import answers remain conditional on validated dependencies. Unreceipted outside-root reads can refuse; no whole-distribution fingerprint claim.
+- Main-source branch derivation must keep raw overlay/read/stat view consistent with new unread line banks. Preserve pending token, consumed/current-buffer prefix and all other owners. Bind admission to exact snapshot identity; no reusable admission token accepted against another snapshot.
+- Capture-time failure leaves the existing paused snapshot/owner usable. Admission failure is read-only; late mismatch poisons commit before any durable publication. No automatic clean fallback yet.
+
+## Engineering windows
+
+The report's own line-item estimates add up to approximately4–5.5h including tests, despite the3–4h headline. Plan with that uncertainty, not a compressed promise.
+
+1. Next paid window04:00–05:55UTC (stop05:45): implement **P0 producers only** on one isolated feature branch: opt-in typed observation ledger/source raw receipts/event-time generations, actual central read/stat/lookup hooks, resolver baseline identity/fresh memo view, bounded local-baseline capture. Include focused producer tests, off-path checks and source/overlay phase tests. Leave all edited-positive APIs unavailable. Preserve coherent WIP with explicit no-GO; do not merge or spend a final Sol review yet. Budget90–100min, hard stop05:45. Root-owned paused-status metadata fix can be made separately before continuing source work, with a focused assertion; do not delegate a tiny fix.
+2. Next allowed10:00UTC: continue SAME feature with prefix binding/admission/derivation, runtime guard+commit poison, positive edited-vs-clean proofs and full negative matrix. Use same immutable pass baselines and actual retained-byte hashes. One independent DeepSeek pre-review once coherent/stable, owner repairs, ONE final full native suite and representative ordinary gates, then ONE final root Sol HIGH gate. No intermediate feature-promotion claim.
+3. If producer audit finds a materially missing route or architecture issue, report that before inventing broad support. Three Arena strategic reserves remain available for a genuine direction stall; no reserve needed now.
+
+No source work launched at00:10UTC: fewer than45min remain before the mandatory00:55 pricing buffer. Existing pricing guard remains scheduled then chains a04:00 resume. No polling/wake loop. Root can do small bounded independent tasks when steered; no paid large job started across the forbidden window.
