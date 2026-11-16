@@ -30,7 +30,7 @@ Next04:00 paidwindow: P0 opt-in source/read/stat/lookup observation producers, p
 
 Important correctness: exact readbytes validation, no hash-then-unchecked-reread; commitrevalidate cache-only prefix dependencies too; positive+negative search/shadowing/casefold with freshmemo view; actual eventtime aux/out input vsownedoutput generation; mainrawutility edits refused; prefix/currentbuffer/pendingtoken preserved; admission boundexact snapshot; memorysource overlay andlinebanks consistent; unsupportedoutside-rootfuture reads canrefuse. No race-free filesystem/crash-atomicity promise. Complete coherent feature required before merge/support.
 
-No active delegates now. Latest design is done. No paid large launch before upcoming00:55buffer. End turn and let pricing guard chain04:00; no sleep/polling/wake loops. Root may handle independently steered small tasks.
+00:55 pricing pause enforced at2026-11-16T00:55:08Z. Latest paid design b3aad516 is completed; notes/delegation completion records show NO active paid tasks or WIP, so none needed cancellation. No paid work launched during pause. SAME guard updated to04:00UTC resume, returned enabled/bound manager/future04:00 verified. Atresume MUST schedule andverify05:55pause beforepaidlaunch. NextP0plan unchanged; no source/test/count changes. End turn, no sleep/polling/wake loops. Root may handle independently steered small tasks.
 
 ## Research evidence retained
 
@@ -52,7 +52,7 @@ Free1.73GiBlastcheck; NO builds before headroom. Canonical /var/tmp/hyperref-can
 ## Pricing guard — explicit user constraint
 
 ActualUTC and these notes FIRST everyresume/paidlaunch. Paid OpenCodeGo DeepSeek NEVER Mon–Fri[01:00,04:00)or[06:00,10:00)UTC; stop5min early00:55/05:55. No quota/providerbypass. SMALL bounded opencode/deepseek-v4.1-flash-free allowedduringpause butscarce/noautomaticfallback.
-One reused task scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be, enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, next2026-11-16T00:55:00Z. Atpause recoveractivepaidtaskids, task_cancel (NOTthreadinterrupt), preserveWIP UNVERIFIED; scheduleONE nextallowed04:00or10:00resume using sameguard. ResumeFIRST schedules nextpause andverifiesenabled/bound/future BEFOREpaidlaunch. Chain00:55→04→05:55→10→nextweekday00:55; Friday10→Monday00:55. Recalculateactualtimeiflate. Do not poll runningdelegates oraddwakeupwatchers. Completionnext=endturn. Codexreview/rootwork notsubjectpaidDSwindow.
+One reused task scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be, enabled/bound managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, next2026-11-16T04:00:00Z (pause enforced00:55Z, no activepaidtasks). Atpause recoveractivepaidtaskids, task_cancel (NOTthreadinterrupt), preserveWIP UNVERIFIED; scheduleONE nextallowed04:00or10:00resume using sameguard. ResumeFIRST schedules nextpause andverifiesenabled/bound/future BEFOREpaidlaunch. Chain00:55→04→05:55→10→nextweekday00:55; Friday10→Monday00:55. Recalculateactualtimeiflate. Do not poll runningdelegates oraddwakeupwatchers. Completionnext=endturn. Codexreview/rootwork notsubjectpaidDSwindow.
 
 ## Publication/orchestration
 
