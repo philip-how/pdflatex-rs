@@ -2097,3 +2097,63 @@ fn continuity_uncovered_outputs_refuse_before_any_publication() {
         cleanup(&root);
     }
 }
+
+#[test]
+fn continuity_root_replacement_preserving_children_refuses_at_every_stage() {
+    for stage in ["before-admission", "before-rebind", "before-commit"] {
+        let root = scratch(stage);
+        let run = root.join("run");
+        std::fs::create_dir_all(&run).unwrap();
+        std::fs::write(run.join("main.tex"), TWO_PAGE).unwrap();
+        let session = open_continuity(&run);
+        let (mut original, snapshot) = paused_continuity(&session, disk_request());
+        original.try_continue().unwrap();
+        original.commit().expect("original publication");
+        let edited = String::from_utf8(TWO_PAGE.to_vec()).unwrap()
+            .replace("Second page text.", "Root replacement edit.");
+        std::fs::write(run.join("main.tex"), &edited).unwrap();
+        session.request_source_revision(&disk_request()).unwrap();
+        let replace = || {
+            let before = inventory(&run);
+            let identity = inode_of(&run);
+            let old = root.join("old-root");
+            std::fs::rename(&run, &old).unwrap();
+            std::fs::create_dir(&run).unwrap();
+            for entry in std::fs::read_dir(&old).unwrap() {
+                let entry = entry.unwrap();
+                std::fs::rename(entry.path(), run.join(entry.file_name())).unwrap();
+            }
+            assert_ne!(inode_of(&run), identity);
+            assert_eq!(inventory(&run), before, "all child facts preserved");
+            before
+        };
+        let before;
+        if stage == "before-admission" {
+            before = replace();
+            let error = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk)
+                .err().expect("replacement must refuse admission");
+            assert!(format!("{error:?}").contains("root identity"), "{error:?}");
+        } else {
+            let admission = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk).unwrap();
+            if stage == "before-rebind" {
+                before = replace();
+                let error = snapshot.instantiate_edited(admission)
+                    .err().expect("replacement must refuse rebinding");
+                assert!(format!("{error:?}").contains("root identity"), "{error:?}");
+            } else {
+                let mut branch = snapshot.instantiate_edited(admission).unwrap();
+                branch.try_continue().unwrap();
+                before = replace();
+                let error = branch.commit().expect_err("replacement must refuse commit");
+                assert!(matches!(error, CommitError::EditEpochChanged { .. }
+                    | CommitError::ContinuityRefused { .. }), "{error:?}");
+            }
+        }
+        assert_eq!(inventory(&run), before, "no publication or repair");
+        assert_eq!(session.continuity_head(), Some(1));
+        assert_eq!(session.continuity_request_epoch(), Some(2));
+        assert!(!matches!(session.continuity_owner().unwrap().borrow().state(),
+            PublicationOwnerState::Unknown(_)));
+        cleanup(&root);
+    }
+}

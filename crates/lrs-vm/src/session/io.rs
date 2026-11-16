@@ -484,6 +484,7 @@ impl FileLayer {
         world: &ExpectedLocalWorld,
         main: &MainSourceIdentity,
     ) -> Result<(), String> {
+        world.validate_root_identities().map_err(|error| error.to_string())?;
         let ids: Vec<PathBuf> = self
             .overlay
             .iter()
@@ -535,8 +536,9 @@ impl FileLayer {
                         .expect("output entry still present");
                     entry.target.inode = Some((dev, ino));
                     entry.base.kind = TargetKind::Regular { nlink: 1 };
-                    entry.publication_parent =
-                        directory_identity(parent_of(&entry.target.entry_path));
+                    entry.publication_parent = Some(world.publication_parent_identity(
+                        parent_of(&entry.target.entry_path)
+                    ).ok_or_else(|| "output parent has no verified identity".to_string())?);
                 }
                 (TargetKind::Absent, None) => {
                     // Still absent in the verified world: the normal

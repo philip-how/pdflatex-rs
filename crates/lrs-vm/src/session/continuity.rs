@@ -1231,6 +1231,7 @@ impl ContinuityCommitGuard {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ExpectedLocalWorld {
     roots: Vec<PathBuf>,
+    root_identities: Vec<(PathBuf, (u64, u64))>,
     caps: LocalBaselineCaps,
     entries: Vec<LocalEntry>,
     world_digest: [u8; 32],
@@ -1243,6 +1244,14 @@ impl ExpectedLocalWorld {
         if captured.overflow.is_some() {
             return Err(ContinuityError::WorldUnavailable(
                 "captured local baseline overflowed",
+            ));
+        }
+        if captured.root_identities.len() != captured.roots.len()
+            || captured.root_identities.iter().map(|(path, _)| path)
+                .ne(captured.roots.iter())
+        {
+            return Err(ContinuityError::WorldUnavailable(
+                "captured root identities do not cover the roots",
             ));
         }
         let mut entries = captured.entries.clone();
@@ -1259,9 +1268,10 @@ impl ExpectedLocalWorld {
                 "captured local baseline contains an unsupported object",
             ));
         }
-        let world_digest = world_digest(&captured.roots, captured.caps, &entries);
+        let world_digest = world_digest(&captured.roots, &captured.root_identities, captured.caps, &entries);
         Ok(ExpectedLocalWorld {
             roots: captured.roots.clone(),
+            root_identities: captured.root_identities.clone(),
             caps: captured.caps,
             entries,
             world_digest,
@@ -1270,6 +1280,35 @@ impl ExpectedLocalWorld {
 
     pub(crate) fn roots(&self) -> &[PathBuf] {
         &self.roots
+    }
+
+    pub(crate) fn validate_root_identities(&self) -> Result<(), ContinuityError> {
+        use std::os::unix::fs::MetadataExt;
+        if self.root_identities.len() != self.roots.len() {
+            return Err(ContinuityError::StaleWorld("missing root identity".into()));
+        }
+        for (root, (dev, ino)) in &self.root_identities {
+            let meta = std::fs::symlink_metadata(root).map_err(|error| {
+                ContinuityError::StaleWorld(format!("root identity unavailable: {error}"))
+            })?;
+            if !meta.is_dir() || meta.file_type().is_symlink()
+                || (meta.dev(), meta.ino()) != (*dev, *ino)
+            {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "root identity changed: {}", root.display()
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Identity justified by the captured world, never adopted from live disk.
+    pub(crate) fn publication_parent_identity(&self, path: &Path) -> Option<(u64, u64)> {
+        self.root_identities.iter().find(|(root, _)| root == path)
+            .map(|(_, identity)| *identity)
+            .or_else(|| self.entry_for_path(path)
+                .filter(|entry| entry.kind == LocalKind::Directory && entry.symlink.is_none())
+                .and_then(|entry| entry.inode))
     }
 
     pub(crate) fn caps(&self) -> LocalBaselineCaps {
@@ -1320,7 +1359,7 @@ impl ExpectedLocalWorld {
                 return false;
             }
             if parent == root {
-                return true;
+                return self.validate_root_identities().is_ok();
             }
             if !self.entry_for_path(parent).is_some_and(|entry| {
                 entry.kind == LocalKind::Directory && entry.symlink.is_none()
@@ -1377,6 +1416,7 @@ impl ExpectedLocalWorld {
     /// derived world, excluding the main source.  The scan is compared and
     /// discarded; it never becomes the next baseline.
     pub(crate) fn validate_current(&self, main: &Path) -> Result<(), ContinuityError> {
+        self.validate_root_identities()?;
         let current = LocalBaselineFingerprint::capture(&self.roots, self.caps);
         if !current.edit_available() {
             return Err(ContinuityError::StaleWorld(
@@ -1564,7 +1604,7 @@ impl ExpectedLocalWorld {
                 }
             }
         }
-        next.world_digest = world_digest(&next.roots, next.caps, &next.entries);
+        next.world_digest = world_digest(&next.roots, &next.root_identities, next.caps, &next.entries);
         Ok(next)
     }
 
@@ -1923,12 +1963,17 @@ fn seconds(meta: &std::fs::Metadata) -> i64 {
         .unwrap_or(0)
 }
 
-fn world_digest(roots: &[PathBuf], caps: LocalBaselineCaps, entries: &[LocalEntry]) -> [u8; 32] {
+fn world_digest(roots: &[PathBuf], root_identities: &[(PathBuf, (u64, u64))], caps: LocalBaselineCaps, entries: &[LocalEntry]) -> [u8; 32] {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"lrs-publication-world-v1\0");
     bytes.extend_from_slice(&(roots.len() as u64).to_le_bytes());
     for root in roots {
         push_path(&mut bytes, root);
+    }
+    for (path, (dev, ino)) in root_identities {
+        push_path(&mut bytes, path);
+        bytes.extend_from_slice(&dev.to_le_bytes());
+        bytes.extend_from_slice(&ino.to_le_bytes());
     }
     bytes.extend_from_slice(&(caps.max_entries as u64).to_le_bytes());
     bytes.extend_from_slice(&caps.max_hashed_bytes.to_le_bytes());
