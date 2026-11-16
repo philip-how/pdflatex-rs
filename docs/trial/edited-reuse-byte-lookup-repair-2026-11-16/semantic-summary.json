@@ -1,0 +1,98 @@
+{
+  "byte-image": {
+    "outcome": "test-asserted-exact-clean-in-memory-oracle-and-committed",
+    "durable_run_sha256": {
+      "byte-\udcff.tex": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a",
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "1a8c6102575aa6d5880048780b9b0f66eed6f5fdc97ed5bc1fd87433e6982f0f",
+      "main.pdf": "0827aa2d013dd82e6498883ab88077a0bda5c70a53d9af5287b6049defb536e9",
+      "main.tex": "148c12b92f4754d91a3bed794eb8f3990a6d8da9f9080d5b9fc4836942eaac8f"
+    },
+    "note": "clean_run does not commit its output layer; oracle directory durable artifacts are the old baseline, not the expected map compared by the passing Rust test."
+  },
+  "byte-image-exact": {
+    "outcome": "test-asserted-exact-clean-in-memory-oracle-and-committed",
+    "durable_run_sha256": {
+      "byte-\udcff.tex": "7621806a5ca539f97a36f464b1270e6e70ec0b7158edca0c3118df26671f012a",
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "1a8c6102575aa6d5880048780b9b0f66eed6f5fdc97ed5bc1fd87433e6982f0f",
+      "main.pdf": "0827aa2d013dd82e6498883ab88077a0bda5c70a53d9af5287b6049defb536e9",
+      "main.tex": "a991b1df4cf2afb833a975c781fd64274553ff8d36c0341a244cc399803719f5"
+    },
+    "note": "clean_run does not commit its output layer; oracle directory durable artifacts are the old baseline, not the expected map compared by the passing Rust test."
+  },
+  "late-stable-a": {
+    "outcome": "test-asserted-exact-clean-in-memory-oracle-and-committed",
+    "durable_run_sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "21861a0b123ba0a6bd638a006869420fc34f7dd90df33e2e6e70561c3e9bf522",
+      "main.pdf": "4ce49bb4aa5f226f7c7b9ad56175a1e731e809af6fd0d919ad66e109f01eb16f",
+      "main.tex": "8658feb8545b579be86fee002154753d5e167d2059e227b72a0b1ff8e482b5ef"
+    },
+    "note": "clean_run does not commit its output layer; oracle directory durable artifacts are the old baseline, not the expected map compared by the passing Rust test."
+  },
+  "late-stable-b": {
+    "outcome": "test-asserted-exact-clean-in-memory-oracle-and-committed",
+    "durable_run_sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "df1d74111483d6793585afb7c6e59488a5d3c7982244d4060a85f4b3f8829f6c",
+      "main.pdf": "4ce49bb4aa5f226f7c7b9ad56175a1e731e809af6fd0d919ad66e109f01eb16f",
+      "main.tex": "8658feb8545b579be86fee002154753d5e167d2059e227b72a0b1ff8e482b5ef"
+    },
+    "note": "clean_run does not commit its output layer; oracle directory durable artifacts are the old baseline, not the expected map compared by the passing Rust test."
+  },
+  "absence-absent": {
+    "outcome": "test-asserted-exact-clean-in-memory-oracle-and-committed",
+    "durable_run_sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "cca965987679528be1014eec6221789f2ad15e2098b69a4c1c5565524b6cb6b3",
+      "main.pdf": "4ce49bb4aa5f226f7c7b9ad56175a1e731e809af6fd0d919ad66e109f01eb16f",
+      "main.tex": "8ed80b903ce79ce17bdcbea0ff887d1598398abc73486d88417afcd5858bc019"
+    },
+    "note": "clean_run does not commit its output layer; oracle directory durable artifacts are the old baseline, not the expected map compared by the passing Rust test."
+  },
+  "late-retarget": {
+    "outcome": "refused",
+    "reason": "LookupPathChanged",
+    "durable_files_unchanged": 4,
+    "sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "c3bdd32a4d3523502562e4fcca9f80312b86dff5abe8b280523b541d0ec91c8b",
+      "main.pdf": "7cd93ed2bad77ac90218f4e1840307640527662a580ea985e15363cb4023d904",
+      "main.tex": "8658feb8545b579be86fee002154753d5e167d2059e227b72a0b1ff8e482b5ef"
+    }
+  },
+  "late-bytechange": {
+    "outcome": "refused",
+    "reason": "LateResourceChanged",
+    "durable_files_unchanged": 4,
+    "sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "c3bdd32a4d3523502562e4fcca9f80312b86dff5abe8b280523b541d0ec91c8b",
+      "main.pdf": "7cd93ed2bad77ac90218f4e1840307640527662a580ea985e15363cb4023d904",
+      "main.tex": "8658feb8545b579be86fee002154753d5e167d2059e227b72a0b1ff8e482b5ef"
+    }
+  },
+  "absence-appear": {
+    "outcome": "refused",
+    "reason": "AbsenceBecamePresent",
+    "durable_files_unchanged": 4,
+    "sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "c3bdd32a4d3523502562e4fcca9f80312b86dff5abe8b280523b541d0ec91c8b",
+      "main.pdf": "7cd93ed2bad77ac90218f4e1840307640527662a580ea985e15363cb4023d904",
+      "main.tex": "8ed80b903ce79ce17bdcbea0ff887d1598398abc73486d88417afcd5858bc019"
+    }
+  },
+  "absence-present": {
+    "outcome": "refused",
+    "reason": "UnreceiptedExternalLookup",
+    "durable_files_unchanged": 4,
+    "sha256": {
+      "main.aux": "45e2e32a876d77cc30b082f042415d8aede90a8948459f8ba90e5c7fdf0ee09f",
+      "main.log": "c3bdd32a4d3523502562e4fcca9f80312b86dff5abe8b280523b541d0ec91c8b",
+      "main.pdf": "7cd93ed2bad77ac90218f4e1840307640527662a580ea985e15363cb4023d904",
+      "main.tex": "8ed80b903ce79ce17bdcbea0ff887d1598398abc73486d88417afcd5858bc019"
+    }
+  }
+}

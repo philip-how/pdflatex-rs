@@ -1,0 +1,40 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-6c15f86e/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.27s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 1 test
+
+thread 'session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence' (3811975) panicked at crates/lrs-vm/src/session/edit_admission_tests.rs:1470:18:
+suffix: Err(EditEpochChanged { first: "LookupBecameAbsent: byte-�" })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence ... FAILED
+
+failures:
+
+failures:
+    session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 392 filtered out; finished in 1.41s
+
+error: test failed, to rerun pass `-p lrs-vm --lib`

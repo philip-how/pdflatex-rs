@@ -1,0 +1,36 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /var/tmp/lrs-byte-lookup-fix-2026-11-16/helpers/lrs_vm-libtest-byte-fix.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0xa09fb1: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 752.
+Breakpoint 2 at 0xa0a2d5: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 758.
+Breakpoint 3 at 0x6b3627: file crates/lrs-vm/src/session/edit.rs, line 551.
+Breakpoint 4 at 0xa0a605: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 768.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+running 1 test
+test session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs ... [New Thread 0x7ffff7bff6c0 (LWP 3816997)]
+INJECTED /var/tmp/lrs-snapshot-edit-commit-3816994-0/oracle/main.tex
+INJECTED /var/tmp/lrs-snapshot-edit-commit-3816994-0/run/main.tex
+RETARGETED late font entry to b.tfm before commit validation
+
+thread 'session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs' (3816997) panicked at crates/lrs-vm/src/session/edit_admission_tests.rs:763:21:
+committed edited branch: EditEpochChanged { first: "LookupPathChanged: /var/tmp/lrs-byte-lookup-fix-2026-11-16/repro/fonts/review.tfm" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 392 filtered out; finished in 2.87s
+
+[Thread 0x7ffff7bff6c0 (LWP 3816997) exited]
+[Inferior 1 (process 3816994) exited with code 0145]

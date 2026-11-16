@@ -1,0 +1,15 @@
+{
+  "source": "cf3a3f7220e1be47e7f366e1c921f4e714d978a0",
+  "exit": 0,
+  "sections": 25,
+  "passed": 687,
+  "failed": 0,
+  "ignored": 66,
+  "snapshot_proof_env": "LRS_SNAPSHOT_PROOF=1",
+  "full_log_sha256": "ba515cd36e7299fddf5e6e7161c8edf3cce30e0cb6339ba186bb5f3639c7b979",
+  "focused_edit": {
+    "passed": 35,
+    "failed": 0
+  },
+  "format_reload_and_trace_logs": "passed"
+}
