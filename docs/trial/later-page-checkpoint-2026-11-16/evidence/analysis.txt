@@ -1,0 +1,47 @@
+Later-page checkpoint analysis (actual UTC 2026-11-16)
+Primary: uninstrumented release, CPU3, 2 warmups + n=7.
+
+row	continuation_ms	e2e_ms	admit_ms	instantiate_ms	commit_ms	fixed_nopage_ms	continuation_share_pct	saved_vs_page1_ms	saved_vs_page1_pct
+02010-warmaux-page1	216.841	251.385	12.107	4.703	17.145	33.954	86.3	0.000	0.0
+02010-warmaux-page10	155.243	190.994	13.115	5.364	17.450	35.928	81.3	61.597	28.4
+02010-warmaux-page20	73.752	110.615	13.354	5.870	17.562	36.786	66.7	143.088	66.0
+02010-warmaux-page25	32.309	70.459	13.666	6.370	17.789	37.825	45.9	184.532	85.1
+hyperref-pass2-page1	5.933	31.550	8.684	4.431	12.499	25.614	18.8	na	na
+
+row	source_prefix_bytes	unread_before_edit_bytes	ledger_entries
+02010-warmaux-page1	9082	92470	738
+02010-warmaux-page10	46359	55193	4166
+02010-warmaux-page20	75306	26246	7028
+02010-warmaux-page25	92553	8999	8693
+hyperref-pass2-page1	611	457	654
+
+row	clean_persistent_median_ms	clean_fresh_median_ms	persistent_session_one_time_ms	one_time_total_ms
+02010-warmaux-page1	356.588	379.728	25.495	188.504
+02010-warmaux-page10	356.717	383.798	29.086	236.248
+02010-warmaux-page20	355.147	384.704	22.591	300.171
+02010-warmaux-page25	355.818	384.442	22.801	333.094
+hyperref-pass2-page1	162.553	187.267	24.311	185.103
+
+Taps (instrumented, taps enabled; attribution only, not primary e2e)
+row	validate_readset_ms	resolver_ms	local_ms	replay_ms	commit_guard_ms	instantiate_clone_ms	capture_clone_ms
+02010-warmaux-page1	11.351	0.872	0.190	10.289	12.528	4.302	10.006
+02010-warmaux-page10	11.984	0.862	0.188	10.934	12.708	4.593	5.637
+02010-warmaux-page20	13.668	0.951	0.228	12.489	14.035	5.969	5.688
+02010-warmaux-page25	12.307	0.866	0.191	11.250	12.828	4.934	5.804
+hyperref-pass2-page1	9.177	0.899	0.207	8.071	9.181	4.515	5.031
+
+Counts
+sample_variant_rows=135
+exactness_rows=135
+artifacts_equal=135
+terminal_equal=135
+uncommitted_rows=50
+uncommitted_unchanged=50
+second_edit_rows=5
+second_edit_ok=5
+instrumented_second_edit_resume_once=5
+baseline_guard_rows=45
+baseline_guard_ok=45
+negative_control_rows=2
+negative_controls_durable_unchanged=2
+instrumented_resume_count_once=45

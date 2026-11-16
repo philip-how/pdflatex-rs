@@ -1,0 +1,2 @@
+start_utc	1794847253	pid	3982275	exe	/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8	exe_sha256	d8ac6b5cb269d7ad1d75183aade53d30570468617bf34ec867be9d3ad64fce54	format	/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt	format_sha256	a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea	free_bytes	6269825024	build	uninstrumented	taps	false	rss_kb	84816	loaded	0.81 0.83 0.71 1/1154 3982393
+cpu	cpu3	env	SOURCE_DATE_EPOCH=946684800	FORCE_SOURCE_DATE=1	TZ=UTC	LC_ALL=C	TMPDIR=/var/tmp

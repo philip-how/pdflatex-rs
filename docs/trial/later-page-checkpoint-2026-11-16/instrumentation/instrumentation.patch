@@ -1,0 +1,2334 @@
+diff --git a/crates/lrs-vm/src/dispatch.rs b/crates/lrs-vm/src/dispatch.rs
+index 7fe57613..8be7ab2f 100644
+--- a/crates/lrs-vm/src/dispatch.rs
++++ b/crates/lrs-vm/src/dispatch.rs
+@@ -73,6 +73,8 @@ impl Vm {
+     /// fetched by `main_control_until` once, then fall back to the ordinary
+     /// loop.  No fetch or `\everyjob` replay happens for the pending token.
+     pub(crate) fn main_control_continue(&mut self) {
++        #[cfg(lrs_measure_taps)]
++        crate::session::taps::note_resume();
+         if self.eqtb.int_par(TRACING_COMMANDS_CODE) > 0 {
+             self.show_cur_cmd_chr();
+         }
+diff --git a/crates/lrs-vm/src/session/edit.rs b/crates/lrs-vm/src/session/edit.rs
+index 722561f8..122b7f98 100644
+--- a/crates/lrs-vm/src/session/edit.rs
++++ b/crates/lrs-vm/src/session/edit.rs
+@@ -551,79 +551,88 @@ impl EditGuard {
+         if let Some(poison) = &self.poisoned {
+             return Err(poison.clone());
+         }
+-        if self.source.origin == MainSourceOrigin::Disk {
+-            let bytes = std::fs::read(&self.source.canonical).map_err(|error| {
+-                EditMismatch::new(
+-                    "MainSourceChangedAfterAdmission",
+-                    format!("{}: {error}", self.source.canonical.display()),
+-                )
+-            })?;
+-            if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
+-                return Err(EditMismatch::new(
+-                    "MainSourceChangedAfterAdmission",
+-                    self.source.canonical.display().to_string(),
+-                ));
+-            }
+-            if bytes.len() as u64 != self.admitted_raw_len {
+-                return Err(EditMismatch::new(
+-                    "MainSourceChangedAfterAdmission",
+-                    "edited raw length changed",
+-                ));
+-            }
+-            use std::os::unix::fs::MetadataExt;
+-            let meta = std::fs::metadata(&self.source.canonical).map_err(|error| {
+-                EditMismatch::new(
+-                    "MainSourceChangedAfterAdmission",
+-                    format!("{}: {error}", self.source.canonical.display()),
+-                )
+-            })?;
+-            if meta.nlink() != 1 {
+-                return Err(EditMismatch::new(
+-                    "MainSourceChangedAfterAdmission",
+-                    "main source gained a hard link after capture",
+-                ));
+-            }
+-        } else {
+-            let bytes = layer
+-                .source_overlay_bytes(&self.source.canonical)
+-                .ok_or_else(|| {
++        super::taps::time("guard.main_source", || -> Result<(), EditMismatch> {
++            if self.source.origin == MainSourceOrigin::Disk {
++                let bytes = std::fs::read(&self.source.canonical).map_err(|error| {
+                     EditMismatch::new(
+-                        "MainSourceOverlayMissing",
++                        "MainSourceChangedAfterAdmission",
++                        format!("{}: {error}", self.source.canonical.display()),
++                    )
++                })?;
++                if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
++                    return Err(EditMismatch::new(
++                        "MainSourceChangedAfterAdmission",
+                         self.source.canonical.display().to_string(),
++                    ));
++                }
++                if bytes.len() as u64 != self.admitted_raw_len {
++                    return Err(EditMismatch::new(
++                        "MainSourceChangedAfterAdmission",
++                        "edited raw length changed",
++                    ));
++                }
++                use std::os::unix::fs::MetadataExt;
++                let meta = std::fs::metadata(&self.source.canonical).map_err(|error| {
++                    EditMismatch::new(
++                        "MainSourceChangedAfterAdmission",
++                        format!("{}: {error}", self.source.canonical.display()),
+                     )
+                 })?;
+-            if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
+-                return Err(EditMismatch::new(
+-                    "MainSourceOverlayChanged",
+-                    self.source.canonical.display().to_string(),
+-                ));
++                if meta.nlink() != 1 {
++                    return Err(EditMismatch::new(
++                        "MainSourceChangedAfterAdmission",
++                        "main source gained a hard link after capture",
++                    ));
++                }
++            } else {
++                let bytes = layer
++                    .source_overlay_bytes(&self.source.canonical)
++                    .ok_or_else(|| {
++                        EditMismatch::new(
++                            "MainSourceOverlayMissing",
++                            self.source.canonical.display().to_string(),
++                        )
++                    })?;
++                if crate::checkpoint::sha256(&bytes) != self.admitted_raw_sha256 {
++                    return Err(EditMismatch::new(
++                        "MainSourceOverlayChanged",
++                        self.source.canonical.display().to_string(),
++                    ));
++                }
+             }
+-        }
++            Ok(())
++        })?;
+         let view = self.readset.resolver.fresh_memo_view();
+-        for lookup in &self.late_lookups {
+-            validate_late_lookup(&self.readset, &view, lookup)?;
+-        }
+-        for resource in &self.late_resources {
+-            let Some(expected) = resource.whole_sha256 else {
+-                return Err(EditMismatch::new(
+-                    "LateResourceUnread",
+-                    resource.target.entry_path.display().to_string(),
+-                ));
+-            };
+-            let bytes = std::fs::read(&resource.target.id).map_err(|error| {
+-                EditMismatch::new(
+-                    "LateResourceMissing",
+-                    format!("{}: {error}", resource.target.id.display()),
+-                )
+-            })?;
+-            if crate::checkpoint::sha256(&bytes) != expected {
+-                return Err(EditMismatch::new(
+-                    "LateResourceChanged",
+-                    resource.target.id.display().to_string(),
+-                ));
++        super::taps::time("guard.late_lookups", || -> Result<(), EditMismatch> {
++            for lookup in &self.late_lookups {
++                validate_late_lookup(&self.readset, &view, lookup)?;
+             }
+-        }
+-        validate_readset(&self.readset, &self.source)
++            Ok(())
++        })?;
++        super::taps::time("guard.late_resources", || -> Result<(), EditMismatch> {
++            for resource in &self.late_resources {
++                let Some(expected) = resource.whole_sha256 else {
++                    return Err(EditMismatch::new(
++                        "LateResourceUnread",
++                        resource.target.entry_path.display().to_string(),
++                    ));
++                };
++                let bytes = std::fs::read(&resource.target.id).map_err(|error| {
++                    EditMismatch::new(
++                        "LateResourceMissing",
++                        format!("{}: {error}", resource.target.id.display()),
++                    )
++                })?;
++                if crate::checkpoint::sha256(&bytes) != expected {
++                    return Err(EditMismatch::new(
++                        "LateResourceChanged",
++                        resource.target.id.display().to_string(),
++                    ));
++                }
++            }
++            Ok(())
++        })?;
++        super::taps::time("guard.readset", || validate_readset(&self.readset, &self.source))
+     }
+ }
+ 
+@@ -719,7 +728,7 @@ pub(crate) fn validate_readset(
+     readset: &EditReadset,
+     main: &MainSourceBaseline,
+ ) -> Result<(), EditMismatch> {
+-    revalidate_resolver(readset)?;
++    super::taps::time("validate.resolver", || revalidate_resolver(readset))?;
+     let view = readset.resolver.fresh_memo_view();
+     let xord: [u8; 256] = std::array::from_fn(|i| i as u8);
+     for event in &readset.observations {
+@@ -899,7 +908,7 @@ pub(crate) fn validate_readset(
+             }
+         }
+     }
+-    revalidate_local(readset, main)?;
++    super::taps::time("validate.local", || revalidate_local(readset, main))?;
+     Ok(())
+ }
+ 
+@@ -1645,16 +1654,16 @@ pub(crate) fn admit(
+         return Err(EditAdmissionError::DifferentSession);
+     }
+     main_prefix_matches(&snapshot.vm, &source, &prefix)?;
+-    let edited_raw = match (source.origin, edited) {
+-        (MainSourceOrigin::Disk, EditedInput::Disk) => read_disk_edited(&source)?,
+-        (MainSourceOrigin::SourceOverlay, EditedInput::Memory(bytes)) => bytes.to_vec(),
++    let edited_raw = super::taps::time("admit.read_edited", || match (source.origin, edited) {
++        (MainSourceOrigin::Disk, EditedInput::Disk) => read_disk_edited(&source),
++        (MainSourceOrigin::SourceOverlay, EditedInput::Memory(bytes)) => Ok(bytes.to_vec()),
+         (MainSourceOrigin::SourceOverlay, EditedInput::Disk) => {
+-            return Err(EditAdmissionError::MemorySourceRequired)
++            Err(EditAdmissionError::MemorySourceRequired)
+         }
+         (MainSourceOrigin::Disk, EditedInput::Memory(_)) => {
+-            return Err(EditAdmissionError::DiskSourceRequired)
++            Err(EditAdmissionError::DiskSourceRequired)
+         }
+-    };
++    })?;
+     if edited_raw.len() < prefix.raw_prefix_len as usize {
+         return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+     }
+@@ -1675,8 +1684,9 @@ pub(crate) fn admit(
+     {
+         return Err(EditAdmissionError::NoUnreadSuffix);
+     }
+-    let readset = build_readset(snapshot, session)?;
+-    validate_readset(&readset, &source).map_err(EditAdmissionError::ReadsetChanged)?;
++    let readset = super::taps::time("admit.build_readset", || build_readset(snapshot, session))?;
++    super::taps::time("admit.validate_readset", || validate_readset(&readset, &source))
++        .map_err(EditAdmissionError::ReadsetChanged)?;
+     if !env_matches(session, &readset.resolver_baseline) {
+         return Err(EditAdmissionError::ResolverChanged(
+             "captured environment digest changed".into(),
+diff --git a/crates/lrs-vm/src/session/edit_measure_tests.rs b/crates/lrs-vm/src/session/edit_measure_tests.rs
+new file mode 100644
+index 00000000..0f459dcd
+--- /dev/null
++++ b/crates/lrs-vm/src/session/edit_measure_tests.rs
+@@ -0,0 +1,1929 @@
++//! TEMPORARY release measurement harness for the reviewed private edited-suffix
++//! path.  This module is part of the retained measurement patch, never
++//! production code.  It reuses the existing fixture/copy/artifact helpers and
++//! adds no API, guard or production shortcut.
++//!
++//! Run with:
++//!   LRS_MEASURE_OUT=... cargo test -p lrs-vm --release --lib \
++//!       measure_edited_suffix_ -- --nocapture --test-threads=1
++//!
++//! The writes are evidence files only; the test asserts exactness after it has
++//! retained the automatic path/size/hash records, so a failure still leaves
++//! the actual bytes verifiable.
++
++#![allow(clippy::type_complexity)]
++
++use std::collections::{BTreeMap, BTreeSet};
++use std::ffi::CString;
++use std::io::Write as _;
++use std::os::unix::ffi::OsStrExt;
++use std::os::unix::fs::MetadataExt;
++use std::path::{Path, PathBuf};
++use std::sync::OnceLock;
++use std::time::{Duration, Instant, UNIX_EPOCH};
++
++use super::observation::{ObservationLedger, ObservationPolicy};
++use super::snapshot::{RunUntil, SessionSnapshot, SnapshotBoundary};
++use super::snapshot_tests::*;
++use super::*;
++
++const SDE: i64 = 946_684_800;
++const MEASURED_SAMPLES: usize = 7;
++const WARMUP_SAMPLES: usize = 2;
++
++#[derive(Clone)]
++struct Template {
++    dir: PathBuf,
++    inventory: Vec<Rec>,
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++struct Rec {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    sha256: [u8; 32],
++    dev: u64,
++    ino: u64,
++    nlink: u64,
++}
++
++#[derive(Clone)]
++struct CleanRun {
++    session_ns: u64,
++    setup_ns: u64,
++    run_ns: u64,
++    capture_ns: u64,
++    commit_ns: u64,
++    verify_ns: u64,
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    durable_match: bool,
++}
++
++#[derive(Clone)]
++struct BranchRun {
++    admit_ns: u64,
++    instantiate_ns: u64,
++    continue_ns: u64,
++    prefix_capture_ns: u64,
++    artifact_capture_ns: u64,
++    commit_ns: u64,
++    verify_ns: u64,
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    prefix_ok: bool,
++    durable_match: bool,
++    uncommitted_unchanged: bool,
++    taps: Vec<(&'static str, u64)>,
++    rss_live_kb: u64,
++    resume_count: u64,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum Case {
++    Plain,
++    Hyperref,
++    WarmAux,
++}
++
++impl Case {
++    fn tag(self) -> &'static str {
++        match self {
++            Case::Plain => "plain",
++            Case::Hyperref => "hyperref-pass2",
++            Case::WarmAux => "02010-warmaux",
++        }
++    }
++
++    fn pages(self) -> usize {
++        match self {
++            Case::Plain | Case::Hyperref => 2,
++            Case::WarmAux => 27,
++        }
++    }
++
++    fn images(self) -> usize {
++        match self {
++            Case::Plain => 0,
++            Case::Hyperref => 2,
++            Case::WarmAux => 0,
++        }
++    }
++
++    fn annots(self) -> bool {
++        matches!(self, Case::Hyperref)
++    }
++}
++
++fn out_root() -> &'static PathBuf {
++    static OUT: OnceLock<PathBuf> = OnceLock::new();
++    OUT.get_or_init(|| {
++        let dir = std::env::var_os("LRS_MEASURE_OUT")
++            .map(PathBuf::from)
++            .unwrap_or_else(|| scratch("edit-measure-out"));
++        std::fs::create_dir_all(&dir).expect("measurement evidence dir");
++        dir
++    })
++}
++
++fn append(rel: &str, line: &str) {
++    let path = out_root().join(rel);
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent).expect("evidence parent");
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("evidence file");
++    file.write_all(line.as_bytes()).expect("evidence write");
++    file.write_all(b"\n").expect("evidence newline");
++}
++
++fn write_text(rel: &str, text: &str) {
++    let path = out_root().join(rel);
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent).expect("evidence parent");
++    }
++    std::fs::write(path, text).expect("evidence text");
++}
++
++fn retry_remove(path: &Path) {
++    if path.exists() {
++        let _ = std::fs::remove_dir_all(path);
++    }
++}
++
++fn fixed_profile(tracked: bool) -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: SDE,
++            micros: 0,
++        },
++        observation: if tracked {
++            ObservationPolicy::Enabled
++        } else {
++            ObservationPolicy::Disabled
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn open(format: &Path, dir: &Path, tracked: bool) -> Session {
++    Session::new(format, dir, fixed_profile(tracked)).expect("session")
++}
++
++fn start_disk(session: &Session) -> CompileAttempt {
++    session
++        .start(CompileRequest {
++            source: SourceInput::Disk {
++                path: "main.tex".into(),
++            },
++            job_name: Some("main".into()),
++        })
++        .expect("attempt")
++}
++
++fn sha(bytes: &[u8]) -> [u8; 32] {
++    crate::checkpoint::sha256(bytes)
++}
++
++fn hex(bytes: &[u8]) -> String {
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn mtime_ns(path: &Path) -> i128 {
++    let modified = std::fs::metadata(path)
++        .expect("metadata")
++        .modified()
++        .expect("mtime");
++    match modified.duration_since(UNIX_EPOCH) {
++        Ok(duration) => duration.as_nanos() as i128,
++        Err(error) => -(error.duration().as_nanos() as i128),
++    }
++}
++
++fn inventory(root: &Path) -> Vec<Rec> {
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<Rec>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let meta = entry.metadata().expect("file metadata");
++                let bytes = std::fs::read(&path).expect("read file");
++                out.push(Rec {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    sha256: sha(&bytes),
++                    dev: meta.dev(),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn copy_file_preserving(src: &Path, dest: &Path) {
++    if let Some(parent) = dest.parent() {
++        std::fs::create_dir_all(parent).expect("mkdir");
++    }
++    std::fs::copy(src, dest).expect("copy");
++    let meta = std::fs::metadata(src).expect("source metadata");
++    let file = std::fs::OpenOptions::new()
++        .write(true)
++        .open(dest)
++        .expect("open copy");
++    file.set_times(
++        std::fs::FileTimes::new()
++            .set_accessed(meta.accessed().unwrap_or(UNIX_EPOCH))
++            .set_modified(meta.modified().expect("mtime")),
++    )
++    .expect("preserve metadata");
++}
++
++fn set_fixed_mtime(path: &Path) {
++    let file = std::fs::OpenOptions::new()
++        .write(true)
++        .open(path)
++        .expect("open mtime");
++    let fixed = UNIX_EPOCH + Duration::from_secs(SDE as u64);
++    file.set_times(
++        std::fs::FileTimes::new()
++            .set_accessed(fixed)
++            .set_modified(fixed),
++    )
++    .expect("fixed mtime");
++}
++
++fn write_edit(dir: &Path, bytes: &[u8]) {
++    let path = dir.join("main.tex");
++    let mut file = std::fs::OpenOptions::new()
++        .write(true)
++        .truncate(true)
++        .open(&path)
++        .expect("open edit");
++    file.write_all(bytes).expect("write edit");
++    file.flush().expect("flush edit");
++    drop(file);
++    set_fixed_mtime(&path);
++}
++
++fn reset_run(template: &Path, run: &Path) -> Duration {
++    let start = Instant::now();
++    let template_files = inventory(template);
++    let names: BTreeSet<String> = template_files.iter().map(|rec| rec.rel.clone()).collect();
++    for rec in inventory(run) {
++        if rec.rel != "main.tex" && !names.contains(&rec.rel) {
++            let _ = std::fs::remove_file(run.join(&rec.rel));
++        }
++    }
++    for rec in &template_files {
++        copy_file_preserving(&template.join(&rec.rel), &run.join(&rec.rel));
++    }
++    start.elapsed()
++}
++
++fn reset_outputs(template: &Path, run: &Path) {
++    let template_files = inventory(template);
++    let names: BTreeSet<String> = template_files.iter().map(|rec| rec.rel.clone()).collect();
++    for rec in inventory(run) {
++        if rec.rel != "main.tex"
++            && !names.contains(&rec.rel)
++            && !rec.rel.starts_with("extra-")
++            && rec.rel != "main.tex"
++        {
++            let _ = std::fs::remove_file(run.join(&rec.rel));
++        }
++    }
++    for rec in &template_files {
++        copy_file_preserving(&template.join(&rec.rel), &run.join(&rec.rel));
++    }
++}
++
++fn verify_matches_template(run: &Path, template: &[Rec], edit: &[u8]) -> bool {
++    let now = inventory(run);
++    let by_name: BTreeMap<&str, &Rec> = now.iter().map(|rec| (rec.rel.as_str(), rec)).collect();
++    let mut ok = true;
++    for expected in template {
++        if expected.rel == "main.tex" {
++            continue;
++        }
++        let Some(actual) = by_name.get(expected.rel.as_str()) else {
++            append(
++                "guards.tsv",
++                &format!("inventory\tmissing\t{}\t{}", run.display(), expected.rel),
++            );
++            ok = false;
++            continue;
++        };
++        if actual.len != expected.len
++            || actual.mtime_ns != expected.mtime_ns
++            || actual.sha256 != expected.sha256
++        {
++            append(
++                "guards.tsv",
++                &format!(
++                    "inventory\tchanged\t{}\t{}\t{}:{}:{}",
++                    run.display(),
++                    expected.rel,
++                    actual.len,
++                    actual.mtime_ns,
++                    hex(&actual.sha256)
++                ),
++            );
++            ok = false;
++        }
++    }
++    for actual in &now {
++        if actual.rel != "main.tex" && !template.iter().any(|rec| rec.rel == actual.rel) {
++            append(
++                "guards.tsv",
++                &format!("inventory\textra\t{}\t{}", run.display(), actual.rel),
++            );
++            ok = false;
++        }
++    }
++    let main = run.join("main.tex");
++    let bytes = std::fs::read(&main).expect("main read");
++    if bytes != edit {
++        append(
++            "guards.tsv",
++            &format!("inventory\tmain-bytes\t{}", run.display()),
++        );
++        ok = false;
++    }
++    if mtime_ns(&main) != SDE as i128 * 1_000_000_000 {
++        append(
++            "guards.tsv",
++            &format!("inventory\tmain-mtime\t{}\t{}", run.display(), mtime_ns(&main)),
++        );
++        ok = false;
++    }
++    ok
++}
++
++fn verify_run_baseline(run: &Path, baseline: &[Rec], edit: &[u8]) -> bool {
++    let now = inventory(run);
++    let by_name: BTreeMap<&str, &Rec> = now.iter().map(|rec| (rec.rel.as_str(), rec)).collect();
++    let mut ok = true;
++    for expected in baseline {
++        let Some(actual) = by_name.get(expected.rel.as_str()) else {
++            append(
++                "guards.tsv",
++                &format!("run-baseline\tmissing\t{}\t{}", run.display(), expected.rel),
++            );
++            ok = false;
++            continue;
++        };
++        if expected.rel == "main.tex" {
++            let bytes = std::fs::read(run.join("main.tex")).expect("main read");
++            if bytes != edit {
++                append(
++                    "guards.tsv",
++                    &format!("run-baseline\tmain-bytes\t{}", run.display()),
++                );
++                ok = false;
++            }
++            if actual.ino != expected.ino || actual.nlink != expected.nlink {
++                append(
++                    "guards.tsv",
++                    &format!(
++                        "run-baseline\tmain-inode\t{}\t{}:{}",
++                        run.display(),
++                        actual.ino,
++                        expected.ino
++                    ),
++                );
++                ok = false;
++            }
++            continue;
++        }
++        if actual.len != expected.len
++            || actual.mtime_ns != expected.mtime_ns
++            || actual.sha256 != expected.sha256
++            || actual.ino != expected.ino
++            || actual.nlink != expected.nlink
++        {
++            append(
++                "guards.tsv",
++                &format!(
++                    "run-baseline\tchanged\t{}\t{}\t{}:{}:{}:{}",
++                    run.display(),
++                    expected.rel,
++                    actual.len,
++                    actual.mtime_ns,
++                    actual.ino,
++                    hex(&actual.sha256)
++                ),
++            );
++            ok = false;
++        }
++    }
++    for actual in &now {
++        if !baseline.iter().any(|rec| rec.rel == actual.rel) {
++            append(
++                "guards.tsv",
++                &format!("run-baseline\textra\t{}\t{}", run.display(), actual.rel),
++            );
++            ok = false;
++        }
++    }
++    ok
++}
++
++fn map_equal(expected: &[(String, Vec<u8>)], actual: &[(String, Vec<u8>)]) -> Result<(), String> {
++    let expected_names: Vec<&String> = expected.iter().map(|(name, _)| name).collect();
++    let actual_names: Vec<&String> = actual.iter().map(|(name, _)| name).collect();
++    if expected_names != actual_names {
++        return Err(format!(
++            "artifact name set changed: expected {expected_names:?}, actual {actual_names:?}"
++        ));
++    }
++    for ((name, a), (_, b)) in expected.iter().zip(actual) {
++        if a != b {
++            let at = a.iter().zip(b).position(|(x, y)| x != y);
++            return Err(format!(
++                "{name} differs (expected {} bytes, actual {} bytes, first diff {at:?})",
++                a.len(),
++                b.len()
++            ));
++        }
++    }
++    Ok(())
++}
++
++fn map_manifest(files: &[(String, Vec<u8>)]) -> String {
++    let mut out = String::new();
++    for (name, bytes) in files {
++        out.push_str(&format!("{}:{}:{}\n", name, bytes.len(), hex(&sha(bytes))));
++    }
++    out
++}
++
++fn union_digest(files: &[(String, Vec<u8>)]) -> [u8; 32] {
++    sha(map_manifest(files).as_bytes())
++}
++
++fn count_sub(hay: &[u8], needle: &[u8]) -> usize {
++    if needle.is_empty() {
++        return 0;
++    }
++    let mut count = 0;
++    let mut at = 0;
++    while at + needle.len() <= hay.len() {
++        if &hay[at..at + needle.len()] == needle {
++            count += 1;
++            at += needle.len();
++        } else {
++            at += 1;
++        }
++    }
++    count
++}
++
++fn rss_kb() -> u64 {
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    status
++        .lines()
++        .find(|line| line.starts_with("VmRSS:"))
++        .and_then(|line| line.split_whitespace().nth(1))
++        .and_then(|value| value.parse().ok())
++        .unwrap_or(0)
++}
++
++fn hwm_kb() -> u64 {
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    status
++        .lines()
++        .find(|line| line.starts_with("VmHWM:"))
++        .and_then(|line| line.split_whitespace().nth(1))
++        .and_then(|value| value.parse().ok())
++        .unwrap_or(0)
++}
++
++fn free_bytes(path: &Path) -> u64 {
++    let c = CString::new(path.as_os_str().as_bytes()).expect("path");
++    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
++    let result = unsafe { libc::statvfs(c.as_ptr(), &mut stat) };
++    if result == 0 {
++        stat.f_bavail as u64 * stat.f_frsize as u64
++    } else {
++        0
++    }
++}
++
++fn durable_matches(run: &Path, expected: &[(String, Vec<u8>)], template: &[Rec]) -> bool {
++    let mut ok = true;
++    let names: BTreeSet<&str> = expected.iter().map(|(name, _)| name.as_str()).collect();
++    for (name, bytes) in expected {
++        let path = run.join(name);
++        match std::fs::read(&path) {
++            Ok(actual) => {
++                if actual != *bytes {
++                    append(
++                        "committed.tsv",
++                        &format!(
++                            "{}\t{}\t{}\t{}\tmismatch",
++                            run.display(),
++                            name,
++                            actual.len(),
++                            hex(&sha(&actual))
++                        ),
++                    );
++                    ok = false;
++                } else {
++                    append(
++                        "committed.tsv",
++                        &format!(
++                            "{}\t{}\t{}\t{}\tmatch",
++                            run.display(),
++                            name,
++                            actual.len(),
++                            hex(&sha(&actual))
++                        ),
++                    );
++                }
++            }
++            Err(error) => {
++                append(
++                    "committed.tsv",
++                    &format!("{}\t{}\tmissing\t{error}", run.display(), name),
++                );
++                ok = false;
++            }
++        }
++    }
++    for rec in inventory(run) {
++        if rec.rel == "main.tex" || names.contains(rec.rel.as_str()) {
++            continue;
++        }
++        if !template.iter().any(|t| t.rel == rec.rel) {
++            append(
++                "committed.tsv",
++                &format!("{}\t{}\t{}\tunexpected", run.display(), rec.rel, rec.len),
++            );
++            ok = false;
++        }
++    }
++    ok
++}
++
++fn tap_sum(taps: &[(&'static str, u64)], name: &str) -> u64 {
++    taps.iter()
++        .filter(|(tap, _)| *tap == name)
++        .map(|(_, ns)| *ns)
++        .sum()
++}
++
++fn record_taps(context: &str, taps: &[(&'static str, u64)]) {
++    let mut grouped: BTreeMap<&'static str, u64> = BTreeMap::new();
++    for (name, ns) in taps {
++        *grouped.entry(*name).or_default() += *ns;
++    }
++    for (name, ns) in grouped {
++        append("taps.tsv", &format!("{context}\t{name}\t{ns}"));
++    }
++}
++
++fn new_case_template(case: Case, root: &Path) -> (Template, Duration) {
++    let start = Instant::now();
++    let dir = match case {
++        Case::Plain => prepare_plain(root),
++        Case::Hyperref => prepare_case_a(root),
++        Case::WarmAux => prepare_case_b(root),
++    };
++    let elapsed = start.elapsed();
++    let inventory = inventory(&dir);
++    (Template { dir, inventory }, elapsed)
++}
++
++fn case_edit(case: Case, second: bool) -> Vec<u8> {
++    match (case, second) {
++        (Case::Plain, false) => plain_edit(),
++        (Case::Plain, true) => plain_second_edit(),
++        (Case::Hyperref, false) => case_a_edit(),
++        (Case::Hyperref, true) => {
++            let source = std::fs::read(fixture_a().join("main.tex")).expect("case A source");
++            let marker = b"Stable paragraph text ends the original run.";
++            let offset = source
++                .windows(marker.len())
++                .position(|window| window == marker)
++                .expect("case A marker");
++            let mut edited = source;
++            edited.splice(
++                offset..offset + marker.len(),
++                b"Stable paragraph text ends the second edited run."
++                    .iter()
++                    .copied(),
++            );
++            edited
++        }
++        (Case::WarmAux, false) => case_b_edit(),
++        (Case::WarmAux, true) => {
++            let source = std::fs::read(fixture_b().join("main.tex")).expect("case B source");
++            let marker = b"\\end{document}";
++            let offset = source
++                .windows(marker.len())
++                .rposition(|window| window == marker)
++                .expect("case B end");
++            let mut edited = source;
++            edited.splice(
++                offset..offset,
++                b"\\typeout{LRS-UNREAD-SUFFIX-EDIT-TWO}\\label{lrs:unread-suffix-two}\\noindent LRS second suffix edit.\\par\n"
++                    .iter()
++                    .copied(),
++            );
++            edited
++        }
++    }
++}
++
++fn plain_edit() -> Vec<u8> {
++    let source = plain_source();
++    let marker = b"Second page text.";
++    let offset = source
++        .windows(marker.len())
++        .position(|window| window == marker)
++        .expect("plain marker");
++    let mut bytes = source;
++    bytes.splice(
++        offset..offset + marker.len(),
++        b"Second page edited text.".iter().copied(),
++    );
++    bytes
++}
++
++fn plain_second_edit() -> Vec<u8> {
++    let mut bytes = plain_source();
++    let marker = b"Second page text.";
++    let offset = bytes
++        .windows(marker.len())
++        .position(|window| window == marker)
++        .expect("plain marker");
++    bytes.splice(
++        offset..offset + marker.len(),
++        b"Second page alternate text.".iter().copied(),
++    );
++    bytes
++}
++
++fn case_a_edit() -> Vec<u8> {
++    let source = std::fs::read(fixture_a().join("main.tex")).expect("fixture A source");
++    let marker = b"Stable paragraph text ends the original run.";
++    let offset = source
++        .windows(marker.len())
++        .position(|window| window == marker)
++        .expect("case A marker");
++    let mut edited = source;
++    edited.splice(
++        offset..offset + marker.len(),
++        b"Stable paragraph text ends the edited run."
++            .iter()
++            .copied(),
++    );
++    edited
++}
++
++fn case_b_edit() -> Vec<u8> {
++    let source = std::fs::read(fixture_b().join("main.tex")).expect("fixture B source");
++    let marker = b"\\end{document}";
++    let offset = source
++        .windows(marker.len())
++        .rposition(|window| window == marker)
++        .expect("case B end");
++    let mut edited = source;
++    edited.splice(
++        offset..offset,
++        b"\\par Edited suffix after the captured warm-aux first page.\\par\n"
++            .iter()
++            .copied(),
++    );
++    edited
++}
++
++fn clean_sample(
++    dir: &Path,
++    tracked: bool,
++    allowed: &[Rec],
++    expected: &[(String, Vec<u8>)],
++    expected_terminal: &[u8],
++) -> CleanRun {
++    let session_start = Instant::now();
++    let session = open(&format_path().expect("format"), dir, tracked);
++    let session_ns = session_start.elapsed().as_nanos() as u64;
++    let setup_start = Instant::now();
++    let mut attempt = start_disk(&session);
++    let setup_ns = setup_start.elapsed().as_nanos() as u64;
++    let run_start = Instant::now();
++    let status = attempt.try_run().expect("clean run");
++    let run_ns = run_start.elapsed().as_nanos() as u64;
++    assert!(!status.exit_failure, "clean run reported failure");
++    let capture_start = Instant::now();
++    let artifacts = artifacts(&mut attempt);
++    let terminal = terminal(&attempt);
++    let capture_ns = capture_start.elapsed().as_nanos() as u64;
++    let commit_start = Instant::now();
++    attempt.commit().expect("clean commit");
++    let commit_ns = commit_start.elapsed().as_nanos() as u64;
++    let verify_start = Instant::now();
++    let durable_match = durable_matches(dir, &artifacts, allowed);
++    let verify_ns = verify_start.elapsed().as_nanos() as u64;
++    let _ = map_equal(expected, &artifacts);
++    let _ = expected_terminal;
++    CleanRun {
++        session_ns,
++        setup_ns,
++        run_ns,
++        capture_ns,
++        commit_ns,
++        verify_ns,
++        artifacts,
++        terminal,
++        durable_match,
++    }
++}
++
++fn branch_sample(
++    snapshot: &SessionSnapshot,
++    session: &Session,
++    run: &Path,
++    expected: &[(String, Vec<u8>)],
++    expected_terminal: &[u8],
++    template: &[Rec],
++    run_baseline: &[Rec],
++    edit: &[u8],
++    tag: &str,
++) -> BranchRun {
++    let taps_on = taps_wanted();
++    if taps_on {
++        super::taps::reset();
++        super::taps::enable(true);
++    }
++    let admit_start = Instant::now();
++    let admission = snapshot
++        .admit_main_suffix_edit(session, EditedInput::Disk)
++        .unwrap_or_else(|error| panic!("{tag}: admission failed: {error}"));
++    let admit_ns = admit_start.elapsed().as_nanos() as u64;
++    let admit_taps = if taps_on {
++        let taps = super::taps::take();
++        super::taps::enable(false);
++        taps
++    } else {
++        Vec::new()
++    };
++
++    if taps_on {
++        super::taps::enable(true);
++    }
++    let instantiate_start = Instant::now();
++    let mut branch = snapshot
++        .instantiate_edited(admission)
++        .expect("instantiate edited");
++    let instantiate_ns = instantiate_start.elapsed().as_nanos() as u64;
++    let instantiate_taps = if taps_on {
++        let taps = super::taps::take();
++        super::taps::enable(false);
++        taps
++    } else {
++        Vec::new()
++    };
++
++    let prefix_start = Instant::now();
++    let prefix = artifacts(&mut branch);
++    let prefix_capture_ns = prefix_start.elapsed().as_nanos() as u64;
++
++    let resume_before = super::taps::resume_count();
++    let continue_start = Instant::now();
++    branch.try_continue().expect("continue edited");
++    let continue_ns = continue_start.elapsed().as_nanos() as u64;
++    let resume_count = super::taps::resume_count().saturating_sub(resume_before);
++    let rss_live_kb = rss_kb();
++    assert_eq!(branch.phase(), AttemptPhase::Finished, "{tag}");
++
++    let capture_start = Instant::now();
++    let actual = artifacts(&mut branch);
++    let terminal = terminal(&branch);
++    let artifact_capture_ns = capture_start.elapsed().as_nanos() as u64;
++
++    let prefix_ok = {
++        let full: BTreeMap<&str, &Vec<u8>> =
++            actual.iter().map(|(name, bytes)| (name.as_str(), bytes)).collect();
++        let mut ok = true;
++        for (name, bytes) in &prefix {
++            match full.get(name.as_str()) {
++                Some(final_bytes) if final_bytes.starts_with(bytes) => {}
++                _ => ok = false,
++            }
++        }
++        ok
++    };
++
++    // A finished but uncommitted branch must not have changed any durable
++    // input/output path.  This is checked before the publication call.
++    let uncommitted_start = Instant::now();
++    let uncommitted_unchanged = verify_run_baseline(run, run_baseline, edit);
++    let uncommitted_ns = uncommitted_start.elapsed().as_nanos() as u64;
++    append(
++        "uncommitted.tsv",
++        &format!("{tag}\t{uncommitted_unchanged}\t{uncommitted_ns}"),
++    );
++
++    if taps_on {
++        super::taps::enable(true);
++    }
++    let commit_start = Instant::now();
++    branch.commit().expect("commit edited branch");
++    let commit_ns = commit_start.elapsed().as_nanos() as u64;
++    let commit_taps = if taps_on {
++        let taps = super::taps::take();
++        super::taps::enable(false);
++        taps
++    } else {
++        Vec::new()
++    };
++
++    let verify_start = Instant::now();
++    let durable_match = durable_matches(run, &actual, template);
++    let verify_ns = verify_start.elapsed().as_nanos() as u64;
++
++    let mut taps = admit_taps;
++    taps.extend(instantiate_taps);
++    taps.extend(commit_taps);
++    let _ = map_equal(expected, &actual);
++    let _ = expected_terminal;
++    BranchRun {
++        admit_ns,
++        instantiate_ns,
++        continue_ns,
++        prefix_capture_ns,
++        artifact_capture_ns,
++        commit_ns,
++        verify_ns,
++        artifacts: actual,
++        terminal,
++        prefix_ok,
++        durable_match,
++        uncommitted_unchanged,
++        taps,
++        rss_live_kb,
++        resume_count,
++    }
++}
++
++fn expected_markers(case: Case, second: bool) -> Vec<(&'static [u8], usize)> {
++    match (case, second) {
++        (Case::Plain, _) => Vec::new(),
++        (Case::Hyperref, _) => vec![
++            (b"LRS-PREFIX-ONCE".as_slice(), 1),
++            (b"LRS-FIRST-PAGE-ONCE".as_slice(), 1),
++        ],
++        (Case::WarmAux, _) => Vec::new(),
++    }
++}
++
++fn marker_ok(case: Case, second: bool, terminal: &[u8], context: &str) -> bool {
++    let mut ok = true;
++    for (marker, want) in expected_markers(case, second) {
++        let got = count_sub(terminal, marker);
++        append(
++            "markers.tsv",
++            &format!(
++                "{context}\t{}\t{}\t{want}",
++                String::from_utf8_lossy(marker),
++                got
++            ),
++        );
++        if got != want {
++            ok = false;
++        }
++    }
++    ok
++}
++
++fn record_artifacts(context: &str, files: &[(String, Vec<u8>)]) {
++    for (name, bytes) in files {
++        append(
++            "artifacts.tsv",
++            &format!("{context}\t{name}\t{}\t{}", bytes.len(), hex(&sha(bytes))),
++        );
++    }
++    append(
++        "exactness.tsv",
++        &format!(
++            "{context}\t{}\t{}\t{}",
++            files.len(),
++            files.iter().map(|(_, bytes)| bytes.len()).sum::<usize>(),
++            hex(&union_digest(files))
++        ),
++    );
++}
++
++fn retain_artifacts(tag: &str, variant: &str, files: &[(String, Vec<u8>)]) {
++    let dir = out_root().join("artifacts").join(tag).join(variant);
++    std::fs::create_dir_all(&dir).expect("artifact dir");
++    for (name, bytes) in files {
++        std::fs::write(dir.join(name), bytes).expect("artifact retain");
++    }
++}
++
++fn record_snapshot_state(tag: &str, snapshot: &SessionSnapshot) {
++    let ledger: Option<&ObservationLedger> = snapshot.observation_ledger();
++    let entries = ledger.map(|ledger| ledger.entries().len()).unwrap_or(0);
++    let local = ledger
++        .and_then(|ledger| ledger.local_baseline())
++        .map(|local| (local.entries.len(), local.hashed_bytes, local.overflow.is_some()))
++        .unwrap_or((0, 0, false));
++    let resolver = ledger
++        .and_then(|ledger| ledger.resolver_baseline())
++        .map(|baseline| (baseline.config_files.len(), baseline.databases.len()))
++        .unwrap_or((0, 0));
++    append(
++        "snapshot-state.tsv",
++        &format!(
++            "{tag}\t{entries}\t{}\t{}\t{}\t{}\t{}",
++            local.0, local.1, resolver.0, resolver.1, local.2
++        ),
++    );
++    let mut lookups_total = 0usize;
++    let mut unique_lookups: BTreeSet<(String, Vec<u8>)> = BTreeSet::new();
++    let mut source_open = 0usize;
++    let mut reads = 0usize;
++    let mut stats = 0usize;
++    let mut open_inputs = 0usize;
++    let mut output_writes = 0usize;
++    let mut output_versions = 0usize;
++    let mut overflows = 0usize;
++    if let Some(ledger) = ledger {
++        for entry in ledger.entries() {
++            match entry {
++                Observation::Lookup {
++                    request, format, ..
++                } => {
++                    lookups_total += 1;
++                    unique_lookups.insert((format!("{format:?}"), request.clone()));
++                }
++                Observation::SourceOpen { .. } => source_open += 1,
++                Observation::Read { .. } => reads += 1,
++                Observation::Stat { .. } => stats += 1,
++                Observation::OpenInput { .. } => open_inputs += 1,
++                Observation::OutputWrite { .. } => output_writes += 1,
++                Observation::OutputVersion { .. } => output_versions += 1,
++                Observation::LedgerOverflow { .. } => overflows += 1,
++            }
++        }
++    }
++    append(
++        "observation-shape.tsv",
++        &format!(
++            "{tag}\t{entries}\t{lookups_total}\t{}\t{}\t{source_open}\t{reads}\t{stats}\t{open_inputs}\t{output_writes}\t{output_versions}\t{overflows}",
++            unique_lookups.len(),
++            lookups_total.saturating_sub(unique_lookups.len())
++        ),
++    );
++}
++
++fn taps_wanted() -> bool {
++    std::env::var("LRS_MEASURE_TAPS").ok().as_deref() == Some("1")
++}
++
++fn same_nonmain(a: &[Rec], b: &[Rec]) -> bool {
++    let key = |recs: &[Rec]| {
++        recs.iter()
++            .filter(|rec| rec.rel != "main.tex")
++            .map(|rec| (rec.rel.clone(), rec.len, rec.mtime_ns, rec.sha256, rec.ino, rec.nlink))
++            .collect::<Vec<_>>()
++    };
++    key(a) == key(b)
++}
++
++fn same_inventory(a: &[Rec], b: &[Rec]) -> bool {
++    let key = |recs: &[Rec]| {
++        recs.iter()
++            .map(|rec| (rec.rel.clone(), rec.len, rec.mtime_ns, rec.sha256, rec.ino, rec.nlink))
++            .collect::<Vec<_>>()
++    };
++    key(a) == key(b)
++}
++
++fn edit_offset(case: Case) -> usize {
++    match case {
++        Case::WarmAux => {
++            let source = std::fs::read(fixture_b().join("main.tex")).expect("fixture B source");
++            source
++                .windows(b"\\end{document}".len())
++                .rposition(|window| window == b"\\end{document}")
++                .expect("case B end")
++        }
++        Case::Hyperref => {
++            let source = std::fs::read(fixture_a().join("main.tex")).expect("fixture A source");
++            source
++                .windows(b"Stable paragraph text ends the original run.".len())
++                .position(|window| window == b"Stable paragraph text ends the original run.")
++                .expect("case A marker")
++        }
++        Case::Plain => {
++            let source = plain_source();
++            source
++                .windows(b"Second page text.".len())
++                .position(|window| window == b"Second page text.")
++                .expect("plain marker")
++        }
++    }
++}
++
++fn persistent_clean_sample(
++    session: &Session,
++    dir: &Path,
++    allowed: &[Rec],
++    expected: &[(String, Vec<u8>)],
++    expected_terminal: &[u8],
++) -> CleanRun {
++    let setup_start = Instant::now();
++    let mut attempt = start_disk(session);
++    let setup_ns = setup_start.elapsed().as_nanos() as u64;
++    let run_start = Instant::now();
++    let status = attempt.try_run().expect("persistent clean run");
++    let run_ns = run_start.elapsed().as_nanos() as u64;
++    assert!(!status.exit_failure, "persistent clean run reported failure");
++    let capture_start = Instant::now();
++    let artifacts = artifacts(&mut attempt);
++    let terminal = terminal(&attempt);
++    let capture_ns = capture_start.elapsed().as_nanos() as u64;
++    let commit_start = Instant::now();
++    attempt.commit().expect("persistent clean commit");
++    let commit_ns = commit_start.elapsed().as_nanos() as u64;
++    let verify_start = Instant::now();
++    let durable_match = durable_matches(dir, &artifacts, allowed);
++    let verify_ns = verify_start.elapsed().as_nanos() as u64;
++    let _ = map_equal(expected, &artifacts);
++    let _ = expected_terminal;
++    CleanRun {
++        session_ns: 0,
++        setup_ns,
++        run_ns,
++        capture_ns,
++        commit_ns,
++        verify_ns,
++        artifacts,
++        terminal,
++        durable_match,
++    }
++}
++
++fn negative_controls(
++    tag: &str,
++    snapshot: &SessionSnapshot,
++    session: &Session,
++    run: &Path,
++    template_dir: &Path,
++    template_inventory: &[Rec],
++    run_baseline: &[Rec],
++    edit1: &[u8],
++) {
++    // (a) A changed consumed prefix must refuse at admission, read-only.
++    reset_run(template_dir, run);
++    let mut changed_prefix = edit1.to_vec();
++    changed_prefix[0] = b'X';
++    write_edit(run, &changed_prefix);
++    let before = inventory(run);
++    let result = snapshot.admit_main_suffix_edit(session, EditedInput::Disk);
++    let after = inventory(run);
++    let preserved = same_nonmain(&before, &after);
++    let detail = match &result {
++        Ok(_) => "admission-UNEXPECTEDLY-SUCCEEDED".to_string(),
++        Err(error) => format!("{error:?}"),
++    };
++    append(
++        "negatives.tsv",
++        &format!("{tag}\tchanged-prefix\t{detail}\tdurable_unchanged={preserved}"),
++    );
++    assert!(
++        matches!(result, Err(EditAdmissionError::PrefixOrBufferedLineChanged)) && preserved,
++        "{tag}: changed-prefix control failed: {detail} preserved={preserved}"
++    );
++
++    // (b) A cached dependency changed after admission must poison commit before
++    // publication.  main.aux was read at the preamble and is not reread by a
++    // later-page continuation.
++    reset_run(template_dir, run);
++    write_edit(run, edit1);
++    assert!(verify_run_baseline(run, run_baseline, edit1));
++    let admission = snapshot
++        .admit_main_suffix_edit(session, EditedInput::Disk)
++        .unwrap_or_else(|error| panic!("{tag}: negative admission failed: {error}"));
++    let mut branch = snapshot
++        .instantiate_edited(admission)
++        .expect("negative cached-dependency branch");
++    let aux_path = run.join("main.aux");
++    let mut aux = std::fs::read(&aux_path).expect("negative aux");
++    aux.extend_from_slice(b"\n");
++    std::fs::write(&aux_path, aux).expect("negative aux change");
++    let before = inventory(run);
++    let continue_result = branch.try_continue();
++    let commit_result = branch.commit();
++    let after = inventory(run);
++    let preserved = same_inventory(&before, &after);
++    let commit_detail = match &commit_result {
++        Ok(_) => "commit-UNEXPECTEDLY-SUCCEEDED".to_string(),
++        Err(error) => format!("{error:?}"),
++    };
++    append(
++        "negatives.tsv",
++        &format!(
++            "{tag}\tchanged-cached-dependency\tcontinue_ok={}\t{commit_detail}\tdurable_unchanged={preserved}",
++            continue_result.is_ok()
++        ),
++    );
++    assert!(
++        continue_result.is_ok()
++            && matches!(commit_result, Err(CommitError::EditEpochChanged { .. }))
++            && preserved,
++        "{tag}: cached-dependency control failed: {commit_detail} preserved={preserved}"
++    );
++}
++
++fn row(case: Case, boundary: SnapshotBoundary, label: &str, negatives: bool) {
++    if format_path().is_none() || lrs_kpse::default_selfdir().is_none() {
++        eprintln!("skipping measurement row: format or TeX installation missing");
++        return;
++    }
++    let tag = format!("{}-{}", case.tag(), label);
++    let root = scratch(&format!("measure-{tag}"));
++    let (template, prepare_ns) = new_case_template(case, &root);
++    let template_dir = template.dir.clone();
++    let template_inventory = template.inventory.clone();
++    let edit1 = case_edit(case, false);
++    let edit2 = case_edit(case, true);
++    let edit1_offset = edit_offset(case);
++
++    append(
++        "rows.tsv",
++        &format!(
++            "{tag}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++            template_inventory.len(),
++            template_inventory
++                .iter()
++                .map(|rec| rec.sha256)
++                .fold([0u8; 32], |acc, digest| {
++                    let mut both = Vec::new();
++                    both.extend_from_slice(&acc);
++                    both.extend_from_slice(&digest);
++                    sha(&both)
++                })
++                .iter()
++                .map(|byte| format!("{byte:02x}"))
++                .collect::<String>(),
++            edit1.len(),
++            hex(&sha(&edit1)),
++            edit2.len(),
++            hex(&sha(&edit2)),
++            edit1_offset,
++            boundary_label(boundary)
++        ),
++    );
++    append(
++        "rows.tsv",
++        &format!("{tag}\tprepare_ns\t{}", prepare_ns.as_nanos()),
++    );
++
++    // One persistent tracked Session + one immutable checkpoint for this row.
++    let run = root.join("run");
++    copy_tree_preserving(&template_dir, &run);
++    let session_start = Instant::now();
++    let session = open(&format_path().unwrap(), &run, true);
++    let session_ns = session_start.elapsed().as_nanos() as u64;
++    let setup_start = Instant::now();
++    let mut owner = start_disk(&session);
++    let setup_ns = setup_start.elapsed().as_nanos() as u64;
++    let boundary_start = Instant::now();
++    let boundary_pages = match owner.try_run_until(boundary).expect("pause") {
++        RunUntil::Paused(status) => status.pages,
++        RunUntil::Finished(status) => {
++            append(
++                "source-cursor.tsv",
++                &format!("{tag}\tFINISHED_BEFORE_BOUNDARY\tpages={}", status.pages),
++            );
++            owner.discard();
++            retry_remove(&root);
++            return;
++        }
++    };
++    let boundary_ns = boundary_start.elapsed().as_nanos() as u64;
++    let rss_boundary = rss_kb();
++    let hwm_boundary = hwm_kb();
++    let capture_start = Instant::now();
++    if taps_wanted() {
++        super::taps::reset();
++        super::taps::enable(true);
++    }
++    let snapshot = owner.snapshot().expect("snapshot");
++    let capture_ns = capture_start.elapsed().as_nanos() as u64;
++    let capture_taps = if taps_wanted() {
++        let taps = super::taps::take();
++        super::taps::enable(false);
++        taps
++    } else {
++        Vec::new()
++    };
++    let rss_capture = rss_kb();
++    let hwm_capture = hwm_kb();
++    let run_baseline = inventory(&run);
++
++    let (prefix_state, prefix_len, prefix_next, prefix_lines, prefix_sha, source_raw_len) =
++        match &snapshot.edit_baseline {
++            EditSnapshotBaseline::Available { source, prefix } => (
++                "available".to_string(),
++                prefix.raw_prefix_len as usize,
++                prefix.next_line,
++                prefix.line_count,
++                hex(&prefix.raw_prefix_sha256),
++                source.raw_len as usize,
++            ),
++            EditSnapshotBaseline::Unavailable(reason) => {
++                ("unavailable".to_string(), 0, 0, 0, String::new(), 0)
++            }
++        };
++    let vm = snapshot.captured_vm();
++    let source_file = vm.files.first();
++    let file_next = source_file.map(|file| file.next);
++    let file_lines = source_file.map(|file| file.lines.len());
++    let ledger_entries = snapshot
++        .observation_ledger()
++        .map(|ledger| ledger.entries().len())
++        .unwrap_or(0);
++    let ledger_overflow = snapshot
++        .observation_ledger()
++        .map(|ledger| {
++            ledger
++                .entries()
++                .iter()
++                .any(|entry| matches!(entry, Observation::LedgerOverflow { .. }))
++        })
++        .unwrap_or(false);
++    let edit_ahead = edit1_offset.saturating_sub(prefix_len);
++    append(
++        "source-cursor.tsv",
++        &format!(
++            "{tag}\tboundary={}\tboundary_pages={boundary_pages}\tvm_pages={}\tfile_next={file_next:?}\tfile_lines={file_lines:?}\tinput_stack={}\tcur_input={:?}\traw_len={source_raw_len}\tprefix_state={prefix_state}\tprefix_len={prefix_len}\tprefix_next={prefix_next}\tprefix_lines={prefix_lines}\tprefix_sha={prefix_sha}\tedit_offset={edit1_offset}\tedit_ahead_bytes={edit_ahead}\tledger_entries={ledger_entries}\tledger_overflow={ledger_overflow}",
++            boundary_label(boundary),
++            vm.total_pages,
++            vm.input_stack.len(),
++            vm.cur_input().name,
++        ),
++    );
++    record_snapshot_state(&tag, &snapshot);
++    append(
++        "one-time.tsv",
++        &format!("{tag}\t{session_ns}\t{setup_ns}\t{boundary_ns}\t{capture_ns}"),
++    );
++    record_taps(&format!("{tag}\tcapture"), &capture_taps);
++    append(
++        "memory.tsv",
++        &format!(
++            "{tag}\tpaused-attempt\t0\t{rss_boundary}\t{hwm_boundary}"
++        ),
++    );
++    append(
++        "memory.tsv",
++        &format!("{tag}\tretained-1\t1\t{rss_capture}\t{hwm_capture}"),
++    );
++
++    let accepted = prefix_state == "available" && prefix_len > 0 && edit1_offset >= prefix_len;
++    if !accepted {
++        write_edit(&run, &edit1);
++        let before = inventory(&run);
++        let result = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk);
++        let after = inventory(&run);
++        let preserved = same_nonmain(&before, &after);
++        let detail = match &result {
++            Ok(_) => "admission-UNEXPECTEDLY-SUCCEEDED".to_string(),
++            Err(error) => format!("{error:?}"),
++        };
++        append(
++            "refusals.tsv",
++            &format!(
++                "{tag}\tprefix_state={prefix_state}\tfile_next={file_next:?}\tfile_lines={file_lines:?}\tprefix_len={prefix_len}\tedit_offset={edit1_offset}\t{detail}\tdurable_unchanged={preserved}"
++            ),
++        );
++        owner.discard();
++        retry_remove(&root);
++        return;
++    }
++
++    // Clean edited in-memory expectation.  The oracle directory's durable
++    // files are not used as the expectation; the map is captured before
++    // commit.
++    let oracle_dir = root.join("oracle");
++    copy_tree_preserving(&template_dir, &oracle_dir);
++    write_edit(&oracle_dir, &edit1);
++    let oracle = clean_sample(&oracle_dir, false, &template_inventory, &[], &[]);
++    assert_eq!(
++        lopdf::Document::load_mem(
++            oracle
++                .artifacts
++                .iter()
++                .find(|(name, _)| name.ends_with(".pdf"))
++                .map(|(_, bytes)| bytes)
++                .expect("PDF")
++        )
++        .expect("parse PDF")
++        .get_pages()
++        .len(),
++        case.pages(),
++        "{tag}: page count"
++    );
++    let expected = oracle.artifacts.clone();
++    let expected_terminal = oracle.terminal.clone();
++    record_artifacts(&format!("{tag}\toracle-inmemory"), &expected);
++    append(
++        "exactness.tsv",
++        &format!(
++            "{tag}\toracle-commit-durable-match\t{}",
++            oracle.durable_match
++        ),
++    );
++    retain_artifacts(&tag, "expected-inmemory", &expected);
++
++    // One persistent untracked Session clean baseline, a new independent
++    // attempt per sample from the same immutable template.
++    let persistent_root = root.join("clean-persistent");
++    copy_tree_preserving(&template_dir, &persistent_root);
++    let persistent_session_start = Instant::now();
++    let persistent_session = open(&format_path().unwrap(), &persistent_root, false);
++    let persistent_session_ns = persistent_session_start.elapsed().as_nanos() as u64;
++    let persistent_run_baseline = inventory(&persistent_root);
++    append(
++        "one-time.tsv",
++        &format!("{tag}\tpersistent-clean-session\t{persistent_session_ns}"),
++    );
++
++    let mut branch_rows: Vec<BranchRun> = Vec::new();
++    let mut clean_fresh_rows: Vec<CleanRun> = Vec::new();
++    let mut clean_persistent_rows: Vec<CleanRun> = Vec::new();
++    let mut reset_rows: Vec<u64> = Vec::new();
++    let mut edit_write_rows: Vec<u64> = Vec::new();
++
++    for sample in 0..(WARMUP_SAMPLES + MEASURED_SAMPLES) {
++        let measured = sample >= WARMUP_SAMPLES;
++        let order = if sample % 2 == 0 {
++            "branch-first"
++        } else {
++            "clean-first"
++        };
++        let reset_ns = if sample == 0 {
++            0
++        } else {
++            let reset_start = Instant::now();
++            reset_run(&template_dir, &run);
++            reset_start.elapsed().as_nanos() as u64
++        };
++        let edit_start = Instant::now();
++        write_edit(&run, &edit1);
++        let edit_write_ns = edit_start.elapsed().as_nanos() as u64;
++        if measured {
++            reset_rows.push(reset_ns);
++            edit_write_rows.push(edit_write_ns);
++        }
++        let guard_ok = verify_run_baseline(&run, &run_baseline, &edit1);
++        append(
++            "guards.tsv",
++            &format!("{tag}\t{sample}\tbaseline\t{}", if guard_ok { "ok" } else { "FAIL" }),
++        );
++
++        let mut do_branch = || {
++            let branch = branch_sample(
++                &snapshot,
++                &session,
++                &run,
++                &expected,
++                &expected_terminal,
++                &template_inventory,
++                &run_baseline,
++                &edit1,
++                &format!("{tag}/sample{sample}"),
++            );
++            let equal = map_equal(&expected, &branch.artifacts);
++            let terminal_equal = branch.terminal == expected_terminal;
++            let marker = marker_ok(
++                case,
++                false,
++                &branch.terminal,
++                &format!("{tag}/sample{sample}"),
++            );
++            let context = format!("{tag}\tsample{sample}\tbranch");
++            record_artifacts(&context, &branch.artifacts);
++            append(
++                "samples.tsv",
++                &format!(
++                    "{tag}\t{sample}\t{order}\tbranch\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++                    branch.admit_ns,
++                    branch.instantiate_ns,
++                    branch.continue_ns,
++                    branch.commit_ns,
++                    branch.prefix_capture_ns + branch.artifact_capture_ns,
++                    branch.prefix_ok,
++                    branch.durable_match,
++                    equal.is_ok(),
++                    terminal_equal,
++                    marker,
++                    branch.admit_ns
++                        + branch.instantiate_ns
++                        + branch.continue_ns
++                        + branch.commit_ns
++                ),
++            );
++            append(
++                "exactness-sample.tsv",
++                &format!(
++                    "{tag}\t{sample}\tbranch\t{}\t{}\t{}\tresume_count={}",
++                    match &equal {
++                        Ok(()) => "artifacts-equal".to_string(),
++                        Err(error) => format!("artifacts-DIFFER: {error}"),
++                    },
++                    if terminal_equal {
++                        "terminal-equal".to_string()
++                    } else {
++                        "terminal-DIFFER".to_string()
++                    },
++                    hex(&sha(&branch.terminal)),
++                    branch.resume_count
++                ),
++            );
++            record_taps(&format!("{tag}\tsample{sample}\tbranch"), &branch.taps);
++            if taps_wanted() {
++                assert_eq!(
++                    branch.resume_count, 1,
++                    "{tag} sample {sample}: pending-token resume must occur exactly once"
++                );
++            }
++            if sample == 0 {
++                append(
++                    "memory.tsv",
++                    &format!(
++                        "{tag}\tfirst-branch-live\t1\t{}\t{}",
++                        branch.rss_live_kb,
++                        hwm_kb()
++                    ),
++                );
++            }
++            if measured {
++                branch_rows.push(branch.clone());
++                if branch_rows.len() == 1 {
++                    retain_artifacts(&tag, "branch-sample", &branch.artifacts);
++                }
++            }
++            assert!(
++                equal.is_ok()
++                    && terminal_equal
++                    && marker
++                    && branch.prefix_ok
++                    && branch.durable_match
++                    && branch.uncommitted_unchanged
++                    && guard_ok,
++                "{tag} sample {sample}: branch exactness/prefix/publication guard failed"
++            );
++        };
++
++        let mut do_clean_fresh = || {
++            let clean_root = scratch(&format!("measure-clean-{tag}-{sample}"));
++            let copy_start = Instant::now();
++            copy_tree_preserving(&template_dir, &clean_root);
++            let copy_ns = copy_start.elapsed().as_nanos() as u64;
++            write_edit(&clean_root, &edit1);
++            let guard = verify_matches_template(&clean_root, &template_inventory, &edit1);
++            let clean = clean_sample(
++                &clean_root,
++                false,
++                &template_inventory,
++                &expected,
++                &expected_terminal,
++            );
++            let equal = map_equal(&expected, &clean.artifacts);
++            let terminal_equal = clean.terminal == expected_terminal;
++            let marker = marker_ok(
++                case,
++                false,
++                &clean.terminal,
++                &format!("{tag}/sample{sample}/clean"),
++            );
++            let context = format!("{tag}\tsample{sample}\tclean-fresh");
++            record_artifacts(&context, &clean.artifacts);
++            append(
++                "samples.tsv",
++                &format!(
++                    "{tag}\t{sample}\t{order}\tclean-fresh\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++                    clean.session_ns,
++                    clean.setup_ns,
++                    clean.run_ns,
++                    clean.commit_ns,
++                    clean.capture_ns + clean.verify_ns + copy_ns,
++                    true,
++                    clean.durable_match,
++                    equal.is_ok(),
++                    terminal_equal,
++                    marker,
++                    clean.session_ns + clean.setup_ns + clean.run_ns + clean.commit_ns
++                ),
++            );
++            append(
++                "exactness-sample.tsv",
++                &format!(
++                    "{tag}\t{sample}\tclean-fresh\t{}\t{}\t{}",
++                    match &equal {
++                        Ok(()) => "artifacts-equal".to_string(),
++                        Err(error) => format!("artifacts-DIFFER: {error}"),
++                    },
++                    if terminal_equal {
++                        "terminal-equal".to_string()
++                    } else {
++                        "terminal-DIFFER".to_string()
++                    },
++                    hex(&sha(&clean.terminal))
++                ),
++            );
++            if measured {
++                clean_fresh_rows.push(clean.clone());
++            }
++            assert!(
++                clean.durable_match && equal.is_ok() && terminal_equal && marker && guard,
++                "{tag} sample {sample}: clean fresh exactness guard failed"
++            );
++            retry_remove(&clean_root);
++        };
++
++        let mut do_clean_persistent = || {
++            if sample > 0 {
++                reset_run(&template_dir, &persistent_root);
++            }
++            write_edit(&persistent_root, &edit1);
++            let guard =
++                verify_run_baseline(&persistent_root, &persistent_run_baseline, &edit1);
++            let clean = persistent_clean_sample(
++                &persistent_session,
++                &persistent_root,
++                &template_inventory,
++                &expected,
++                &expected_terminal,
++            );
++            let equal = map_equal(&expected, &clean.artifacts);
++            let terminal_equal = clean.terminal == expected_terminal;
++            let marker = marker_ok(
++                case,
++                false,
++                &clean.terminal,
++                &format!("{tag}/sample{sample}/persistent"),
++            );
++            let context = format!("{tag}\tsample{sample}\tclean-persistent");
++            record_artifacts(&context, &clean.artifacts);
++            append(
++                "samples.tsv",
++                &format!(
++                    "{tag}\t{sample}\t{order}\tclean-persistent\t0\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++                    clean.setup_ns,
++                    clean.run_ns,
++                    clean.commit_ns,
++                    clean.capture_ns + clean.verify_ns,
++                    true,
++                    clean.durable_match,
++                    equal.is_ok(),
++                    terminal_equal,
++                    marker,
++                    clean.setup_ns + clean.run_ns + clean.commit_ns
++                ),
++            );
++            append(
++                "exactness-sample.tsv",
++                &format!(
++                    "{tag}\t{sample}\tclean-persistent\t{}\t{}\t{}",
++                    match &equal {
++                        Ok(()) => "artifacts-equal".to_string(),
++                        Err(error) => format!("artifacts-DIFFER: {error}"),
++                    },
++                    if terminal_equal {
++                        "terminal-equal".to_string()
++                    } else {
++                        "terminal-DIFFER".to_string()
++                    },
++                    hex(&sha(&clean.terminal))
++                ),
++            );
++            if measured {
++                clean_persistent_rows.push(clean.clone());
++            }
++            assert!(
++                clean.durable_match && equal.is_ok() && terminal_equal && marker && guard,
++                "{tag} sample {sample}: clean persistent exactness guard failed"
++            );
++        };
++
++        if sample % 2 == 0 {
++            do_branch();
++            do_clean_fresh();
++            do_clean_persistent();
++        } else {
++            do_clean_persistent();
++            do_clean_fresh();
++            do_branch();
++        }
++    }
++
++    let mean_u64 = |values: &[u64]| -> u64 {
++        if values.is_empty() {
++            0
++        } else {
++            values.iter().sum::<u64>() / values.len() as u64
++        }
++    };
++    let median_u64 = |values: &[u64]| -> u64 {
++        if values.is_empty() {
++            return 0;
++        }
++        let mut sorted = values.to_vec();
++        sorted.sort();
++        sorted[sorted.len() / 2]
++    };
++    let branch_e2e: Vec<u64> = branch_rows
++        .iter()
++        .map(|row| row.admit_ns + row.instantiate_ns + row.continue_ns + row.commit_ns)
++        .collect();
++    let clean_fresh_total: Vec<u64> = clean_fresh_rows
++        .iter()
++        .map(|row| row.session_ns + row.setup_ns + row.run_ns + row.commit_ns)
++        .collect();
++    let clean_persistent_total: Vec<u64> = clean_persistent_rows
++        .iter()
++        .map(|row| row.setup_ns + row.run_ns + row.commit_ns)
++        .collect();
++    let one_time = session_ns + setup_ns + boundary_ns + capture_ns;
++    append(
++        "summary.tsv",
++        &format!(
++            "{tag}\tbranch-e2e\tmean={}\tmedian={}\tmin={}\tmax={}\tn={}",
++            mean_u64(&branch_e2e),
++            median_u64(&branch_e2e),
++            branch_e2e.iter().min().copied().unwrap_or(0),
++            branch_e2e.iter().max().copied().unwrap_or(0),
++            branch_e2e.len()
++        ),
++    );
++    let phase_values = |f: fn(&BranchRun) -> u64| -> Vec<u64> {
++        branch_rows.iter().map(f).collect()
++    };
++    for (name, values) in [
++        ("branch-admission", phase_values(|row| row.admit_ns)),
++        ("branch-instantiate", phase_values(|row| row.instantiate_ns)),
++        ("branch-continuation", phase_values(|row| row.continue_ns)),
++        ("branch-commit", phase_values(|row| row.commit_ns)),
++    ] {
++        append(
++            "summary.tsv",
++            &format!(
++                "{tag}\t{name}\tmean={}\tmedian={}\tmin={}\tmax={}",
++                mean_u64(&values),
++                median_u64(&values),
++                values.iter().min().copied().unwrap_or(0),
++                values.iter().max().copied().unwrap_or(0)
++            ),
++        );
++    }
++    append(
++        "summary.tsv",
++        &format!(
++            "{tag}\tclean-fresh-total\tmean={}\tmedian={}\tmin={}\tmax={}\tn={}",
++            mean_u64(&clean_fresh_total),
++            median_u64(&clean_fresh_total),
++            clean_fresh_total.iter().min().copied().unwrap_or(0),
++            clean_fresh_total.iter().max().copied().unwrap_or(0),
++            clean_fresh_total.len()
++        ),
++    );
++    append(
++        "summary.tsv",
++        &format!(
++            "{tag}\tclean-persistent-total\tmean={}\tmedian={}\tmin={}\tmax={}\tn={}\tsession_one_time={persistent_session_ns}",
++            mean_u64(&clean_persistent_total),
++            median_u64(&clean_persistent_total),
++            clean_persistent_total.iter().min().copied().unwrap_or(0),
++            clean_persistent_total.iter().max().copied().unwrap_or(0),
++            clean_persistent_total.len()
++        ),
++    );
++    for (name, values) in [
++        (
++            "clean-persistent-setup",
++            clean_persistent_rows.iter().map(|row| row.setup_ns).collect(),
++        ),
++        (
++            "clean-persistent-run",
++            clean_persistent_rows.iter().map(|row| row.run_ns).collect(),
++        ),
++        (
++            "clean-persistent-commit",
++            clean_persistent_rows.iter().map(|row| row.commit_ns).collect(),
++        ),
++    ] {
++        let values: Vec<u64> = values;
++        append(
++            "summary.tsv",
++            &format!(
++                "{tag}\t{name}\tmean={}\tmedian={}\tmin={}\tmax={}",
++                mean_u64(&values),
++                median_u64(&values),
++                values.iter().min().copied().unwrap_or(0),
++                values.iter().max().copied().unwrap_or(0)
++            ),
++        );
++    }
++    append(
++        "summary.tsv",
++        &format!(
++            "{tag}\tone-time-setup-capture\t{one_time}\tsession={session_ns}\tsetup={setup_ns}\tboundary={boundary_ns}\tcapture={capture_ns}\tpersistent_clean_session={persistent_session_ns}"
++        ),
++    );
++    append(
++        "summary.tsv",
++        &format!(
++            "{tag}\treset-mean-median\tmean={}\tmedian={}\tedit-write-mean={}",
++            mean_u64(&reset_rows),
++            median_u64(&reset_rows),
++            mean_u64(&edit_write_rows)
++        ),
++    );
++
++    // Same immutable snapshot, a second distinct actual post-capture edit.
++    let reset_start = Instant::now();
++    reset_run(&template_dir, &run);
++    let second_reset_ns = reset_start.elapsed().as_nanos() as u64;
++    write_edit(&run, &edit2);
++    let second_guard = verify_run_baseline(&run, &run_baseline, &edit2);
++    let second_oracle_dir = root.join("oracle2");
++    copy_tree_preserving(&template_dir, &second_oracle_dir);
++    write_edit(&second_oracle_dir, &edit2);
++    let second_oracle = clean_sample(&second_oracle_dir, false, &template_inventory, &[], &[]);
++    let second_expected = second_oracle.artifacts.clone();
++    let second_expected_terminal = second_oracle.terminal.clone();
++    assert_ne!(
++        second_expected, expected,
++        "{tag}: second edit produced the same artifacts"
++    );
++    let second_branch = branch_sample(
++        &snapshot,
++        &session,
++        &run,
++        &second_expected,
++        &second_expected_terminal,
++        &template_inventory,
++        &run_baseline,
++        &edit2,
++        &format!("{tag}/second-edit"),
++    );
++    let second_equal = map_equal(&second_expected, &second_branch.artifacts);
++    let second_terminal_equal = second_branch.terminal == second_expected_terminal;
++    let second_marker = marker_ok(case, true, &second_branch.terminal, &format!("{tag}/second"));
++    record_artifacts(&format!("{tag}\tsecond-edit\tbranch"), &second_branch.artifacts);
++    append(
++        "second-edit.tsv",
++        &format!(
++            "{tag}\t{second_reset_ns}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tresume_count={}",
++            second_branch.admit_ns,
++            second_branch.instantiate_ns,
++            second_branch.continue_ns,
++            second_branch.commit_ns,
++            second_equal.is_ok(),
++            second_terminal_equal,
++            second_marker,
++            second_branch.resume_count
++        ),
++    );
++    record_taps(&format!("{tag}\tsecond-edit"), &second_branch.taps);
++    if taps_wanted() {
++        assert_eq!(
++            second_branch.resume_count, 1,
++            "{tag}: second-edit pending-token resume must occur exactly once"
++        );
++    }
++    assert!(
++        second_guard
++            && second_equal.is_ok()
++            && second_terminal_equal
++            && second_marker
++            && second_branch.prefix_ok
++            && second_branch.durable_match
++            && second_branch.uncommitted_unchanged,
++        "{tag}: second distinct edit exactness/prefix/publication guard failed"
++    );
++    retain_artifacts(&tag, "second-edit", &second_branch.artifacts);
++
++    if negatives {
++        negative_controls(
++            &tag,
++            &snapshot,
++            &session,
++            &run,
++            &template_dir,
++            &template_inventory,
++            &run_baseline,
++            &edit1,
++        );
++    }
++
++    owner.discard();
++    retry_remove(&root);
++}
++
++fn boundary_label(boundary: SnapshotBoundary) -> String {
++    match boundary {
++        SnapshotBoundary::EndPreamble => "EndPreamble".to_string(),
++        SnapshotBoundary::AfterFirstShipout => "AfterFirstShipout".to_string(),
++        #[cfg(test)]
++        SnapshotBoundary::AfterShipout(pages) => format!("AfterShipout({pages})"),
++    }
++}
++
++#[test]
++fn measure_02010_page1() {
++    row(Case::WarmAux, SnapshotBoundary::AfterShipout(1), "page1", false);
++}
++
++#[test]
++fn measure_02010_page10() {
++    row(Case::WarmAux, SnapshotBoundary::AfterShipout(10), "page10", false);
++}
++
++#[test]
++fn measure_02010_page20() {
++    row(Case::WarmAux, SnapshotBoundary::AfterShipout(20), "page20", true);
++}
++
++#[test]
++fn measure_02010_page25() {
++    row(Case::WarmAux, SnapshotBoundary::AfterShipout(25), "page25", false);
++}
++
++#[test]
++fn measure_hyperref_page1() {
++    row(Case::Hyperref, SnapshotBoundary::AfterFirstShipout, "page1", false);
++}
++
++#[test]
++fn measure_metadata() {
++    let exe = std::env::current_exe().expect("current exe");
++    let exe_bytes = std::fs::read(&exe).expect("exe read");
++    let format = format_path().unwrap_or_else(|| PathBuf::from("<missing>"));
++    let format_bytes = std::fs::read(&format).unwrap_or_default();
++    let free = free_bytes(out_root());
++    append(
++        "meta.tsv",
++        &format!(
++            "start_utc\t{}\tpid\t{}\texe\t{}\texe_sha256\t{}\tformat\t{}\tformat_sha256\t{}\tfree_bytes\t{}\tbuild\t{}\ttaps\t{}\trss_kb\t{}\tloaded\t{}",
++            std::time::SystemTime::now()
++                .duration_since(UNIX_EPOCH)
++                .map(|duration| duration.as_secs())
++                .unwrap_or(0),
++            std::process::id(),
++            exe.display(),
++            hex(&sha(&exe_bytes)),
++            format.display(),
++            hex(&sha(&format_bytes)),
++            free,
++            std::env::var("LRS_MEASURE_BUILD").unwrap_or_else(|_| "local".into()),
++            taps_wanted(),
++            rss_kb(),
++            std::fs::read_to_string("/proc/loadavg").unwrap_or_default().trim(),
++        ),
++    );
++    append(
++        "meta.tsv",
++        &format!(
++            "cpu\t{}\tenv\tSOURCE_DATE_EPOCH={}\tFORCE_SOURCE_DATE={}\tTZ={}\tLC_ALL={}\tTMPDIR={}",
++            std::env::var("LRS_MEASURE_CPU").unwrap_or_else(|_| "unpinned".into()),
++            std::env::var("SOURCE_DATE_EPOCH").unwrap_or_default(),
++            std::env::var("FORCE_SOURCE_DATE").unwrap_or_default(),
++            std::env::var("TZ").unwrap_or_default(),
++            std::env::var("LC_ALL").unwrap_or_default(),
++            std::env::var("TMPDIR").unwrap_or_default()
++        ),
++    );
++}
+diff --git a/crates/lrs-vm/src/session/io.rs b/crates/lrs-vm/src/session/io.rs
+index 08c8750f..ba4ecdc6 100644
+--- a/crates/lrs-vm/src/session/io.rs
++++ b/crates/lrs-vm/src/session/io.rs
+@@ -1888,11 +1888,13 @@ impl FileLayer {
+     /// absent at open uses a same-directory temp + rename.  A mid-commit
+     /// failure is reported with the files already published.
+     pub(crate) fn commit(mut self) -> Result<Committed, CommitError> {
+-        self.flush_outputs();
+-        self.flush_log_buffer();
++        super::taps::time("commit.flush", || {
++            self.flush_outputs();
++            self.flush_log_buffer();
++        });
+         if self.edit_guard.is_some() {
+             let mut guard = self.edit_guard.take().expect("checked");
+-            let result = guard.revalidate(&self);
++            let result = super::taps::time("commit.guard", || guard.revalidate(&self));
+             self.edit_guard = Some(guard);
+             if let Err(mismatch) = result {
+                 let reason = mismatch.to_string();
+@@ -1925,7 +1927,8 @@ impl FileLayer {
+             roles.push((PublishRole::Pdf, pdf.clone()));
+         }
+ 
+-        if let Err(error) = self.preflight_commit(&roles) {
++        let preflight = super::taps::time("commit.preflight", || self.preflight_commit(&roles));
++        if let Err(error) = preflight {
+             if let CommitError::Preflight { role, path, reason } = &error {
+                 self.journal.record(JournalEvent::PublishRefused {
+                     role: *role,
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 5c07cfe1..0ca8b86a 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -29,9 +29,12 @@ mod edit;
+ mod io;
+ mod observation;
+ mod snapshot;
++pub(crate) mod taps;
+ #[cfg(test)]
+ mod edit_admission_tests;
+ #[cfg(test)]
++mod edit_measure_tests;
++#[cfg(test)]
+ mod observation_tests;
+ #[cfg(test)]
+ pub(crate) mod snapshot_tests;
+diff --git a/crates/lrs-vm/src/session/snapshot.rs b/crates/lrs-vm/src/session/snapshot.rs
+index 244eb6a8..0bb79907 100644
+--- a/crates/lrs-vm/src/session/snapshot.rs
++++ b/crates/lrs-vm/src/session/snapshot.rs
+@@ -47,6 +47,11 @@ pub(crate) enum SnapshotBoundary {
+     EndPreamble,
+     /// The first loop top after one page has been counted as shipped.
+     AfterFirstShipout,
++    /// Test-only probe: the first loop top after `pages` pages have been
++    /// counted as shipped.  This variant exists only in test builds and is
++    /// never a production checkpoint profile.
++    #[cfg(test)]
++    AfterShipout(i32),
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Eq)]
+@@ -186,11 +191,16 @@ impl CompileAttempt {
+             ));
+         }
+         let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
+-        let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
++        let mut vm = super::taps::time("capture.deep_clone", || deep_clone_vm(&self.vm))
++            .map_err(SnapshotError::Unsupported)?;
+         // The bounded local baseline is captured once, on the snapshot clone,
+         // so the paused original stays untouched.  Disabled sessions no-op.
+-        vm.host.capture_local_baseline_if_observed();
+-        let edit_baseline = edit::capture_edit_baseline(&vm);
++        super::taps::time("capture.local_baseline", || {
++            vm.host.capture_local_baseline_if_observed()
++        });
++        let edit_baseline = super::taps::time("capture.edit_baseline", || {
++            edit::capture_edit_baseline(&vm)
++        });
+         Ok(SessionSnapshot {
+             identity: SnapshotIdentity {
+                 session: Arc::clone(&self.session_identity()),
+@@ -283,8 +293,9 @@ impl SessionSnapshot {
+         if !Arc::ptr_eq(&self.capture_id, &admission.snapshot_id) {
+             return Err(SnapshotError::AdmissionFromDifferentSnapshot);
+         }
+-        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+-        let vm = edit::derive(self, &admission, vm)
++        let vm = super::taps::time("instantiate.deep_clone", || deep_clone_vm(&self.vm))
++            .map_err(SnapshotError::Unsupported)?;
++        let vm = super::taps::time("instantiate.derive", || edit::derive(self, &admission, vm))
+             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+         let status = AttemptStatus {
+             exit_failure: vm.exit_failure(),
+@@ -328,6 +339,8 @@ impl SessionSnapshot {
+ fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
+     match boundary {
+         SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
++        #[cfg(test)]
++        SnapshotBoundary::AfterShipout(pages) => vm.total_pages >= pages,
+         SnapshotBoundary::EndPreamble => {
+             if vm.job_name.is_empty() || vm.total_pages != 0 {
+                 return false;
+diff --git a/crates/lrs-vm/src/session/taps.rs b/crates/lrs-vm/src/session/taps.rs
+new file mode 100644
+index 00000000..00aed452
+--- /dev/null
++++ b/crates/lrs-vm/src/session/taps.rs
+@@ -0,0 +1,63 @@
++//! TEMPORARY diagnostic timing taps for the edited-suffix measurement.
++//!
++//! This module belongs to the retained measurement patch, not production.
++//! Built without `--cfg lrs_measure_taps`, `time` is a no-op wrapper so the
++//! same call sites can be compared against the instrumented binary.
++
++use std::sync::Mutex;
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::time::Instant;
++
++static ENABLED: AtomicBool = AtomicBool::new(false);
++static TAPS: Mutex<Vec<(&'static str, u64)>> = Mutex::new(Vec::new());
++static RESUMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
++
++pub(crate) fn enable(on: bool) {
++    ENABLED.store(on, Ordering::Relaxed);
++}
++
++pub(crate) fn reset() {
++    if let Ok(mut taps) = TAPS.lock() {
++        taps.clear();
++    }
++}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn note_resume() {
++    RESUMES.fetch_add(1, Ordering::Relaxed);
++}
++
++#[cfg(not(lrs_measure_taps))]
++#[inline(always)]
++pub(crate) fn note_resume() {}
++
++pub(crate) fn resume_count() -> u64 {
++    RESUMES.load(Ordering::Relaxed)
++}
++
++pub(crate) fn take() -> Vec<(&'static str, u64)> {
++    match TAPS.lock() {
++        Ok(mut taps) => std::mem::take(&mut *taps),
++        Err(_) => Vec::new(),
++    }
++}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn time<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
++    if !ENABLED.load(Ordering::Relaxed) {
++        return f();
++    }
++    let start = Instant::now();
++    let value = f();
++    let ns = start.elapsed().as_nanos() as u64;
++    if let Ok(mut taps) = TAPS.lock() {
++        taps.push((name, ns));
++    }
++    value
++}
++
++#[cfg(not(lrs_measure_taps))]
++#[inline(always)]
++pub(crate) fn time<T>(_name: &'static str, f: impl FnOnce() -> T) -> T {
++    f()
++}
