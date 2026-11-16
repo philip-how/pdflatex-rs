@@ -193,11 +193,12 @@ fn assert_snapshot_state(
     );
 }
 
-/// The explicit plain probe: a known token follows the first explicit
-/// `\shipout`, so it is the pending token at the page-one pause.  Command
-/// tracing, a recoverable undefined control sequence and a real injected
-/// `\everyjob` marker make dispatch-once and safe continuation observable
-/// against a clean uninterrupted run.
+/// The explicit plain probe: LaTeX redefines `\shipout` as an L3 wrapper, so
+/// the token actually pending at the page-one pause is an internal `let`
+/// control sequence, not the source marker that follows.  Command tracing, a
+/// recoverable undefined control sequence and a real injected `\everyjob`
+/// marker make dispatch-once and safe continuation observable against a clean
+/// uninterrupted run without claiming a direct marker-token identity.
 #[test]
 fn progressive_pause_plain_dispatch_once_tracing_and_error_recovery() {
     if format_path().is_none() {
