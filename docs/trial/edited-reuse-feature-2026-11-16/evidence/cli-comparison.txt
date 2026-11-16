@@ -1,0 +1,12 @@
+Representative ordinary CLI exactness, explicit environment:
+SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C
+format SHA256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+current debug binary: /var/tmp/hyperref-canonical-role-2026-11-15/target/debug/lrs-vm
+frozen reviewed release: /var/tmp/lrs-session-r1-r5-2026-11-15/helpers/lrs-vm-release
+input: two-page article with label/reference, two ordinary passes in separate dirs
+result: main.pdf, main.log, main.aux byte-identical; no main.out in either run
+PDF SHA256 faa526a4bfd3435c054afd3757c0e967c6cdfa57b3b3f2e0a3b116a314200771
+LOG SHA256 5a8bd91947ac0e69f5b9de2e0c752ca477aa37bf7efc2d1c7a9af5b41b131558
+AUX SHA256 48b9687be6cb63f9fa54343ed9b7ca1494a4ab459b0c08a40e25f520e8401131
+PDF CreationDate: D:20000101000000Z
+No corpus/reference/format-build/timing campaign.
