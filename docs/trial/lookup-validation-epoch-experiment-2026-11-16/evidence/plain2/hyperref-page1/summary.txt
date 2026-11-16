@@ -1,0 +1,12 @@
+case=hyperref-page1
+pages=1
+observations=654
+lookups=124
+source_opens=41
+reads=10
+stats=60
+open_inputs=0
+admit_ns=8572143
+validate_passes=5
+validate_ns=8487416,8428985,8255591,8362679,8437939
+validation_lookup_resolve_ns=0

@@ -1,0 +1,30 @@
+{
+  "actual_utc": "2026-11-16T19:28Z",
+  "base_commit": "deed58be695c31365e98f378e5cfd48b50bf975a",
+  "reviewed_source": "35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff",
+  "crates_tree": "1d04032fdb2a093a0d6be03b6ad27a04de30d49e",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "instrumentation_patch": "instrumentation/instrumentation.patch",
+  "patch_sha256": "7e3998091ea9c4e38e1e074c8f0c51eb4acdf94f69baabab13b897ffa89a5053",
+  "canonical_target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+  "helpers": [
+    {
+      "kind": "taps",
+      "path": "/var/tmp/lrs-lookup-validation-2026-11-16/helpers/lrs_vm-libtest-lookup-taps",
+      "size": 9219408,
+      "sha256": "1f585d42bb5ba0abbd197ab81afee138a8be2772fa1f09c01845ffa513fba0b3"
+    },
+    {
+      "kind": "plain",
+      "path": "/var/tmp/lrs-lookup-validation-2026-11-16/helpers/lrs_vm-libtest-lookup-plain",
+      "size": 9195904,
+      "sha256": "de6f48cd099ac99dd727391b0de4ec215e6cd7020a87c4d0d8842e23942a159b"
+    }
+  ],
+  "runs": {
+    "taps": ["taps1", "taps2", "taps3"],
+    "plain": ["plain1", "plain2", "plain3"],
+    "validation_passes_per_run": 5
+  }
+}

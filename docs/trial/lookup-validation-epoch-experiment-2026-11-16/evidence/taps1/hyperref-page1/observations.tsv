@@ -1,0 +1,654 @@
+0	OutputVersion	0
+1	Lookup	1	6d61696e2e746578	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.tex	false
+2	SourceOpen	2	0	disk	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.tex	1128	29	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.tex
+3	Lookup	3	61727469636c652e636c73	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	false
+4	Stat	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+5	Lookup	5	61727469636c652e636c73	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	false
+6	SourceOpen	6	1	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	20144	644	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls
+7	Lookup	7	73697a6531302e636c6f	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+8	Stat	8	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+9	Lookup	9	73697a6531302e636c6f	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+10	Stat	10	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+11	Lookup	11	73697a6531302e636c6f	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+12	SourceOpen	12	2	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	8448	246	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo
+13	Lookup	13	68797065727265662e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	false
+14	Stat	14	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+15	Lookup	15	68797065727265662e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	false
+16	SourceOpen	16	3	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	223119	8351	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty
+17	Lookup	17	69667465782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+18	Stat	18	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty
+19	Lookup	19	69667465782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+20	SourceOpen	20	4	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	7984	299	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty
+21	Lookup	21	6b657976616c2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+22	Stat	22	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty
+23	Lookup	23	6b657976616c2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+24	SourceOpen	24	5	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	2671	89	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty
+25	Lookup	25	6b767365746b6579732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	false
+26	Stat	26	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+27	Lookup	27	6b767365746b6579732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	false
+28	SourceOpen	28	6	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	13815	572	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+29	Lookup	29	6b76646566696e656b6579732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	false
+30	Stat	30	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+31	Lookup	31	6b76646566696e656b6579732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	false
+32	SourceOpen	32	7	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	5412	197	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+33	Lookup	33	7064666573636170652e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	false
+34	Stat	34	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+35	Lookup	35	7064666573636170652e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	false
+36	SourceOpen	36	8	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	19007	782	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+37	Lookup	37	6c7478636d64732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	false
+38	Stat	38	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+39	Lookup	39	6c7478636d64732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	false
+40	SourceOpen	40	9	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	17865	709	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+41	Lookup	41	706466746578636d64732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	false
+42	Stat	42	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+43	Lookup	43	706466746578636d64732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	false
+44	SourceOpen	44	10	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	20089	746	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+45	Lookup	45	696e667761726572722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	false
+46	Stat	46	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+47	Lookup	47	696e667761726572722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	false
+48	SourceOpen	48	11	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	8356	326	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+49	Lookup	49	6879636f6c6f722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	false
+50	Stat	50	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty
+51	Lookup	51	6879636f6c6f722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	false
+52	SourceOpen	52	12	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	17914	657	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty
+53	Lookup	53	6e616d657265662e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	false
+54	Stat	54	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+55	Lookup	55	6e616d657265662e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	false
+56	SourceOpen	56	13	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	11459	439	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty
+57	Lookup	57	726566636f756e742e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	false
+58	Stat	58	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty
+59	Lookup	59	726566636f756e742e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	false
+60	SourceOpen	60	14	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	9878	403	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty
+61	Lookup	61	6765747469746c65737472696e672e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	false
+62	Stat	62	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+63	Lookup	63	6765747469746c65737472696e672e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	false
+64	SourceOpen	64	15	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	8371	313	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+65	Lookup	65	6b766f7074696f6e732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	false
+66	Stat	66	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+67	Lookup	67	6b766f7074696f6e732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	false
+68	SourceOpen	68	16	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	22555	836	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+69	Lookup	69	6765747469746c65737472696e672e636667	Tex	0		true
+70	Lookup	70	6765747469746c65737472696e672e636667	Tex	0		true
+71	Lookup	71	65746f6f6c626f782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	false
+72	Stat	72	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+73	Lookup	73	65746f6f6c626f782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	false
+74	SourceOpen	74	17	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	46885	1899	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+75	Lookup	75	737472696e67656e632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	false
+76	Stat	76	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty
+77	Lookup	77	737472696e67656e632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	false
+78	SourceOpen	78	18	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	21514	859	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty
+79	Lookup	79	706431656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+80	Stat	80	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def
+81	Lookup	81	706431656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+82	Stat	82	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def
+83	Lookup	83	706431656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+84	SourceOpen	84	19	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	14249	283	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def
+85	Lookup	85	706431656e632e646675	Tex	0		true
+86	Lookup	86	706431656e632e646675	Tex	0		true
+87	Lookup	87	696e7463616c632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	false
+88	Stat	88	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty
+89	Lookup	89	696e7463616c632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	false
+90	SourceOpen	90	20	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	31769	1734	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty
+91	Lookup	91	7075656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+92	Stat	92	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def
+93	Lookup	93	7075656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+94	Stat	94	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def
+95	Lookup	95	7075656e632e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+96	SourceOpen	96	21	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	117118	2013	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def
+97	Lookup	97	7075656e632e646675	Tex	0		true
+98	Lookup	98	7075656e632e646675	Tex	0		true
+99	Lookup	99	68797065727265662e636667	Tex	0		true
+100	Lookup	100	68797065727265662e636667	Tex	0		true
+101	Lookup	101	75726c2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	false
+102	Stat	102	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty
+103	Lookup	103	75726c2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	false
+104	SourceOpen	104	22	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	12796	313	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty
+105	Lookup	105	6269747365742e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	false
+106	Stat	106	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+107	Lookup	107	6269747365742e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	false
+108	SourceOpen	108	23	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	33961	1452	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty
+109	Lookup	109	626967696e7463616c632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	false
+110	Stat	110	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+111	Lookup	111	626967696e7463616c632e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	false
+112	SourceOpen	112	24	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	40635	1831	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+113	Lookup	113	687064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+114	Stat	114	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+115	Lookup	115	687064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+116	Stat	116	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+117	Lookup	117	687064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+118	SourceOpen	118	25	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	48140	1945	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def
+119	Lookup	119	726572756e66696c65636865636b2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	false
+120	Stat	120	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+121	Lookup	121	726572756e66696c65636865636b2e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	false
+122	SourceOpen	122	26	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	9684	357	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+123	Lookup	123	726572756e66696c65636865636b2e636667	Tex	0		true
+124	Lookup	124	726572756e66696c65636865636b2e636667	Tex	0		true
+125	Lookup	125	756e69717565636f756e7465722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	false
+126	Stat	126	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+127	Lookup	127	756e69717565636f756e7465722e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	false
+128	SourceOpen	128	27	disk	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	7008	242	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+129	Lookup	129	67726170686963782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+130	Stat	130	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+131	Lookup	131	67726170686963782e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+132	SourceOpen	132	28	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	8118	254	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty
+133	Lookup	133	67726170686963732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+134	Stat	134	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+135	Lookup	135	67726170686963732e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+136	SourceOpen	136	29	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	18585	617	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty
+137	Lookup	137	747269672e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+138	Stat	138	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty
+139	Lookup	139	747269672e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+140	SourceOpen	140	30	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	4023	119	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty
+141	Lookup	141	67726170686963732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+142	Stat	142	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+143	Lookup	143	67726170686963732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+144	Stat	144	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+145	Lookup	145	67726170686963732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+146	SourceOpen	146	31	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	1224	61	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg
+147	Lookup	147	7064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+148	Stat	148	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def
+149	Lookup	149	7064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+150	Stat	150	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def
+151	Lookup	151	7064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+152	SourceOpen	152	32	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	19626	702	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def
+153	Lookup	153	6c727370726f6f662e737479	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty	false
+154	Stat	154	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty
+155	Lookup	155	6c727370726f6f662e737479	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty	false
+156	SourceOpen	156	33	disk	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty	357	7	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/lrsproof.sty
+157	Lookup	157	67726179382e706e67	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	false
+158	Stat	158	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png
+159	Lookup	159	67726179382e706e67	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	false
+160	Stat	160	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png
+161	Lookup	161	67726179382e706e67	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	false
+162	Stat	162	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png
+163	Lookup	163	67726179382e706e67	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	false
+164	Stat	164	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png
+165	Lookup	165	67726179382e706e67	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	false
+166	Read	166	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/gray8.png
+167	Lookup	167	7267622e6a7067	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	false
+168	Stat	168	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg
+169	Lookup	169	7267622e6a7067	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	false
+170	Stat	170	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg
+171	Lookup	171	7267622e6a7067	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	false
+172	Stat	172	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg
+173	Lookup	173	7267622e6a7067	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	false
+174	Stat	174	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg
+175	Lookup	175	7267622e6a7067	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	false
+176	Read	176	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/rgb.jpg
+177	Lookup	177	696d706f727465642e706466	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf	false
+178	Read	178	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf
+179	Stat	179	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf
+180	Lookup	180	6c336261636b656e642d7064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+181	Stat	181	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+182	Lookup	182	6c336261636b656e642d7064667465782e646566	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+183	SourceOpen	183	34	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	31824	950	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def
+184	Lookup	184	6d61696e2e617578	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	false
+185	Stat	185	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux
+186	Lookup	186	6d61696e2e617578	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	false
+187	Stat	187	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux
+188	Lookup	188	6d61696e2e617578	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	false
+189	SourceOpen	189	35	disk	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux	696	11	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.aux
+190	OutputVersion	190
+191	OutputWrite	191
+192	OutputWrite	192
+193	OutputWrite	193
+194	OutputWrite	194
+195	OutputWrite	195
+196	OutputWrite	196
+197	OutputWrite	197
+198	OutputWrite	198
+199	OutputWrite	199
+200	OutputWrite	200
+201	OutputWrite	201
+202	OutputWrite	202
+203	OutputWrite	203
+204	OutputWrite	204
+205	OutputWrite	205
+206	OutputWrite	206
+207	OutputWrite	207
+208	OutputWrite	208
+209	OutputWrite	209
+210	OutputWrite	210
+211	OutputWrite	211
+212	OutputWrite	212
+213	OutputWrite	213
+214	OutputWrite	214
+215	OutputWrite	215
+216	OutputWrite	216
+217	OutputWrite	217
+218	OutputWrite	218
+219	OutputWrite	219
+220	OutputWrite	220
+221	OutputWrite	221
+222	OutputWrite	222
+223	OutputWrite	223
+224	OutputWrite	224
+225	OutputWrite	225
+226	OutputWrite	226
+227	OutputWrite	227
+228	OutputWrite	228
+229	OutputWrite	229
+230	OutputWrite	230
+231	OutputWrite	231
+232	OutputWrite	232
+233	OutputWrite	233
+234	OutputWrite	234
+235	OutputWrite	235
+236	OutputWrite	236
+237	OutputWrite	237
+238	OutputWrite	238
+239	Lookup	239	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+240	Stat	240	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+241	Lookup	241	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+242	Stat	242	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+243	Lookup	243	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+244	SourceOpen	244	36	disk	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	372	3	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+245	Lookup	245	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+246	SourceOpen	246	37	disk	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	372	3	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+247	Lookup	247	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+248	Read	248	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+249	Lookup	249	6d61696e2e6f7574	Tex	2	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	false
+250	Stat	250	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/main.out
+251	OutputVersion	251
+252	OutputWrite	252
+253	OutputWrite	253
+254	OutputWrite	254
+255	OutputWrite	255
+256	OutputWrite	256
+257	OutputWrite	257
+258	OutputWrite	258
+259	OutputWrite	259
+260	OutputWrite	260
+261	OutputWrite	261
+262	OutputWrite	262
+263	OutputWrite	263
+264	OutputWrite	264
+265	OutputWrite	265
+266	OutputWrite	266
+267	OutputWrite	267
+268	OutputWrite	268
+269	OutputWrite	269
+270	OutputWrite	270
+271	OutputWrite	271
+272	OutputWrite	272
+273	OutputWrite	273
+274	OutputWrite	274
+275	OutputWrite	275
+276	OutputWrite	276
+277	OutputWrite	277
+278	OutputWrite	278
+279	OutputWrite	279
+280	OutputWrite	280
+281	OutputWrite	281
+282	OutputWrite	282
+283	OutputWrite	283
+284	OutputWrite	284
+285	OutputWrite	285
+286	OutputWrite	286
+287	OutputWrite	287
+288	OutputWrite	288
+289	OutputWrite	289
+290	OutputWrite	290
+291	OutputWrite	291
+292	OutputWrite	292
+293	OutputWrite	293
+294	OutputWrite	294
+295	OutputWrite	295
+296	OutputWrite	296
+297	OutputWrite	297
+298	OutputWrite	298
+299	OutputWrite	299
+300	OutputWrite	300
+301	OutputWrite	301
+302	OutputWrite	302
+303	OutputWrite	303
+304	OutputWrite	304
+305	OutputWrite	305
+306	OutputWrite	306
+307	OutputWrite	307
+308	OutputWrite	308
+309	OutputWrite	309
+310	OutputWrite	310
+311	OutputWrite	311
+312	OutputWrite	312
+313	OutputWrite	313
+314	OutputWrite	314
+315	OutputWrite	315
+316	OutputWrite	316
+317	OutputWrite	317
+318	OutputWrite	318
+319	OutputWrite	319
+320	OutputWrite	320
+321	OutputWrite	321
+322	OutputWrite	322
+323	OutputWrite	323
+324	OutputWrite	324
+325	OutputWrite	325
+326	OutputWrite	326
+327	OutputWrite	327
+328	OutputWrite	328
+329	OutputWrite	329
+330	OutputWrite	330
+331	OutputWrite	331
+332	OutputWrite	332
+333	OutputWrite	333
+334	OutputWrite	334
+335	OutputWrite	335
+336	OutputWrite	336
+337	OutputWrite	337
+338	OutputWrite	338
+339	OutputWrite	339
+340	OutputWrite	340
+341	OutputWrite	341
+342	Lookup	342	737570702d7064662e6d6b6969	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+343	Stat	343	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+344	Lookup	344	737570702d7064662e6d6b6969	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+345	Stat	345	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+346	Lookup	346	737570702d7064662e6d6b6969	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+347	SourceOpen	347	38	disk	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	71627	2187	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+348	Lookup	348	657073746f7064662d626173652e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+349	Stat	349	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+350	Lookup	350	657073746f7064662d626173652e737479	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+351	SourceOpen	351	39	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	13886	525	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
+352	Lookup	352	657073746f7064662d7379732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+353	Stat	353	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+354	Lookup	354	657073746f7064662d7379732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+355	Stat	355	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+356	Lookup	356	657073746f7064662d7379732e636667	Tex	4	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+357	SourceOpen	357	40	disk	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	678	23	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg
+358	Lookup	358	657073746f7064662e636667	Tex	0		true
+359	Lookup	359	657073746f7064662e636667	Tex	0		true
+360	Lookup	360	636d7231322e74666d	Tfm	4	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr12.tfm	false
+361	Read	361	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr12.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr12.tfm
+362	Lookup	362	636d627831322e74666d	Tfm	4	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx12.tfm	false
+363	Read	363	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx12.tfm	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx12.tfm
+364	Lookup	364	636d627831322e7666	Vf	0		true
+365	Lookup	365	7064667465782e6d6170	Map	4	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map	false
+366	Read	366	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map
+367	Lookup	367	636d627831322e706662	Type1	4	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb	false
+368	Read	368	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb
+369	OutputWrite	369
+370	OutputWrite	370
+371	OutputWrite	371
+372	OutputWrite	372
+373	OutputWrite	373
+374	OutputWrite	374
+375	OutputWrite	375
+376	OutputWrite	376
+377	OutputWrite	377
+378	OutputWrite	378
+379	OutputWrite	379
+380	OutputWrite	380
+381	OutputWrite	381
+382	OutputWrite	382
+383	OutputWrite	383
+384	OutputWrite	384
+385	OutputWrite	385
+386	OutputWrite	386
+387	OutputWrite	387
+388	OutputWrite	388
+389	OutputWrite	389
+390	OutputWrite	390
+391	OutputWrite	391
+392	OutputWrite	392
+393	OutputWrite	393
+394	OutputWrite	394
+395	OutputWrite	395
+396	OutputWrite	396
+397	OutputWrite	397
+398	OutputWrite	398
+399	OutputWrite	399
+400	OutputWrite	400
+401	OutputWrite	401
+402	OutputWrite	402
+403	OutputWrite	403
+404	OutputWrite	404
+405	OutputWrite	405
+406	OutputWrite	406
+407	OutputWrite	407
+408	OutputWrite	408
+409	OutputWrite	409
+410	OutputWrite	410
+411	OutputWrite	411
+412	OutputWrite	412
+413	OutputWrite	413
+414	OutputWrite	414
+415	OutputWrite	415
+416	OutputWrite	416
+417	OutputWrite	417
+418	OutputWrite	418
+419	OutputWrite	419
+420	OutputWrite	420
+421	OutputWrite	421
+422	OutputWrite	422
+423	OutputWrite	423
+424	OutputWrite	424
+425	OutputWrite	425
+426	OutputWrite	426
+427	OutputWrite	427
+428	OutputWrite	428
+429	OutputWrite	429
+430	OutputWrite	430
+431	OutputWrite	431
+432	OutputWrite	432
+433	OutputWrite	433
+434	OutputWrite	434
+435	OutputWrite	435
+436	OutputWrite	436
+437	OutputWrite	437
+438	OutputWrite	438
+439	OutputWrite	439
+440	OutputWrite	440
+441	OutputWrite	441
+442	OutputWrite	442
+443	OutputWrite	443
+444	OutputWrite	444
+445	OutputWrite	445
+446	OutputWrite	446
+447	OutputWrite	447
+448	OutputWrite	448
+449	OutputWrite	449
+450	OutputWrite	450
+451	OutputWrite	451
+452	OutputWrite	452
+453	OutputWrite	453
+454	OutputWrite	454
+455	OutputWrite	455
+456	OutputWrite	456
+457	OutputWrite	457
+458	OutputWrite	458
+459	OutputWrite	459
+460	OutputWrite	460
+461	OutputWrite	461
+462	OutputWrite	462
+463	OutputWrite	463
+464	OutputWrite	464
+465	OutputWrite	465
+466	OutputWrite	466
+467	OutputWrite	467
+468	OutputWrite	468
+469	OutputWrite	469
+470	OutputWrite	470
+471	OutputWrite	471
+472	OutputWrite	472
+473	OutputWrite	473
+474	OutputWrite	474
+475	OutputWrite	475
+476	OutputWrite	476
+477	OutputWrite	477
+478	OutputWrite	478
+479	OutputWrite	479
+480	OutputWrite	480
+481	OutputWrite	481
+482	OutputWrite	482
+483	OutputWrite	483
+484	OutputWrite	484
+485	OutputWrite	485
+486	OutputWrite	486
+487	OutputWrite	487
+488	OutputWrite	488
+489	OutputWrite	489
+490	OutputWrite	490
+491	OutputWrite	491
+492	OutputWrite	492
+493	OutputWrite	493
+494	OutputWrite	494
+495	OutputWrite	495
+496	OutputWrite	496
+497	OutputWrite	497
+498	OutputWrite	498
+499	OutputWrite	499
+500	OutputWrite	500
+501	OutputWrite	501
+502	OutputWrite	502
+503	OutputWrite	503
+504	OutputWrite	504
+505	OutputWrite	505
+506	OutputWrite	506
+507	OutputWrite	507
+508	OutputWrite	508
+509	OutputWrite	509
+510	OutputWrite	510
+511	OutputWrite	511
+512	OutputWrite	512
+513	OutputWrite	513
+514	OutputWrite	514
+515	OutputWrite	515
+516	OutputWrite	516
+517	OutputWrite	517
+518	OutputWrite	518
+519	OutputWrite	519
+520	OutputWrite	520
+521	OutputWrite	521
+522	OutputWrite	522
+523	OutputWrite	523
+524	OutputWrite	524
+525	OutputWrite	525
+526	OutputWrite	526
+527	OutputWrite	527
+528	OutputWrite	528
+529	OutputWrite	529
+530	OutputWrite	530
+531	OutputWrite	531
+532	OutputWrite	532
+533	OutputWrite	533
+534	OutputWrite	534
+535	OutputWrite	535
+536	OutputWrite	536
+537	OutputWrite	537
+538	OutputWrite	538
+539	OutputWrite	539
+540	OutputWrite	540
+541	OutputWrite	541
+542	OutputWrite	542
+543	OutputWrite	543
+544	OutputWrite	544
+545	OutputWrite	545
+546	OutputWrite	546
+547	OutputWrite	547
+548	OutputWrite	548
+549	OutputWrite	549
+550	OutputWrite	550
+551	OutputWrite	551
+552	OutputWrite	552
+553	OutputWrite	553
+554	OutputWrite	554
+555	OutputWrite	555
+556	OutputWrite	556
+557	OutputWrite	557
+558	OutputWrite	558
+559	OutputWrite	559
+560	OutputWrite	560
+561	OutputWrite	561
+562	OutputWrite	562
+563	OutputWrite	563
+564	OutputWrite	564
+565	OutputWrite	565
+566	OutputWrite	566
+567	OutputWrite	567
+568	OutputWrite	568
+569	OutputWrite	569
+570	OutputWrite	570
+571	OutputWrite	571
+572	OutputWrite	572
+573	OutputWrite	573
+574	OutputWrite	574
+575	OutputWrite	575
+576	OutputWrite	576
+577	OutputWrite	577
+578	OutputWrite	578
+579	OutputWrite	579
+580	OutputWrite	580
+581	OutputWrite	581
+582	OutputWrite	582
+583	OutputWrite	583
+584	OutputWrite	584
+585	OutputWrite	585
+586	OutputWrite	586
+587	OutputWrite	587
+588	OutputWrite	588
+589	OutputWrite	589
+590	OutputWrite	590
+591	OutputWrite	591
+592	OutputWrite	592
+593	OutputWrite	593
+594	OutputWrite	594
+595	OutputWrite	595
+596	OutputWrite	596
+597	OutputWrite	597
+598	OutputWrite	598
+599	OutputWrite	599
+600	OutputWrite	600
+601	OutputWrite	601
+602	OutputWrite	602
+603	OutputWrite	603
+604	OutputWrite	604
+605	OutputWrite	605
+606	OutputWrite	606
+607	OutputWrite	607
+608	OutputWrite	608
+609	OutputWrite	609
+610	OutputWrite	610
+611	OutputWrite	611
+612	OutputWrite	612
+613	OutputWrite	613
+614	OutputWrite	614
+615	OutputWrite	615
+616	OutputWrite	616
+617	OutputWrite	617
+618	OutputWrite	618
+619	OutputWrite	619
+620	OutputWrite	620
+621	OutputWrite	621
+622	OutputWrite	622
+623	OutputWrite	623
+624	OutputWrite	624
+625	OutputWrite	625
+626	OutputWrite	626
+627	OutputWrite	627
+628	OutputWrite	628
+629	OutputWrite	629
+630	OutputWrite	630
+631	OutputWrite	631
+632	OutputWrite	632
+633	OutputWrite	633
+634	OutputWrite	634
+635	OutputWrite	635
+636	OutputWrite	636
+637	OutputWrite	637
+638	OutputWrite	638
+639	OutputWrite	639
+640	OutputWrite	640
+641	OutputWrite	641
+642	OutputWrite	642
+643	OutputWrite	643
+644	OutputWrite	644
+645	OutputWrite	645
+646	OutputWrite	646
+647	Lookup	647	636d7231302e7666	Vf	0		true
+648	Lookup	648	636d7231302e706662	Type1	4	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false
+649	Read	649	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb
+650	Lookup	650	636d7231302e706662	Type1	4	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false
+651	Lookup	651	636d7231302e706662	Type1	4	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false
+652	Read	652	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb
+653	Stat	653	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4117098-1/run/imported.pdf

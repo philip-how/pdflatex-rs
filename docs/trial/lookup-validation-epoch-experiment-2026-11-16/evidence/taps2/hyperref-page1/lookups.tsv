@@ -1,0 +1,124 @@
+0	5053	1	6d61696e2e746578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.tex	false
+1	34646	2	61727469636c652e636c73	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	false
+2	10173	2	61727469636c652e636c73	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/article.cls	false
+3	12124	3	73697a6531302e636c6f	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+4	9737	3	73697a6531302e636c6f	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+5	9472	3	73697a6531302e636c6f	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/size10.clo	false
+6	11010	2	68797065727265662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	false
+7	9781	2	68797065727265662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hyperref.sty	false
+8	16859	2	69667465782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+9	12428	2	69667465782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+10	11399	2	6b657976616c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+11	9970	2	6b657976616c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+12	11991	2	6b767365746b6579732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	false
+13	10649	2	6b767365746b6579732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty	false
+14	13549	2	6b76646566696e656b6579732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	false
+15	12026	2	6b76646566696e656b6579732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty	false
+16	13133	2	7064666573636170652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	false
+17	11780	2	7064666573636170652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdfescape/pdfescape.sty	false
+18	13234	2	6c7478636d64732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	false
+19	11642	2	6c7478636d64732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty	false
+20	13063	2	706466746578636d64732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	false
+21	11535	2	706466746578636d64732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty	false
+22	13547	2	696e667761726572722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	false
+23	11639	2	696e667761726572722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/infwarerr/infwarerr.sty	false
+24	11447	2	6879636f6c6f722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	false
+25	9583	2	6879636f6c6f722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hycolor/hycolor.sty	false
+26	11234	2	6e616d657265662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	false
+27	9595	2	6e616d657265662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/nameref.sty	false
+28	11369	2	726566636f756e742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	false
+29	9514	2	726566636f756e742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/refcount/refcount.sty	false
+30	13229	2	6765747469746c65737472696e672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	false
+31	11600	2	6765747469746c65737472696e672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty	false
+32	11306	2	6b766f7074696f6e732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	false
+33	9933	2	6b766f7074696f6e732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/kvoptions/kvoptions.sty	false
+34	41891	2	6765747469746c65737472696e672e636667	Tex	none		true
+35	18660	2	6765747469746c65737472696e672e636667	Tex	none		true
+36	11260	2	65746f6f6c626f782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	false
+37	9481	2	65746f6f6c626f782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/etoolbox/etoolbox.sty	false
+38	14240	2	737472696e67656e632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	false
+39	12098	2	737472696e67656e632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/stringenc/stringenc.sty	false
+40	11407	3	706431656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+41	9879	3	706431656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+42	9606	3	706431656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/pd1enc.def	false
+43	19639	2	706431656e632e646675	Tex	none		true
+44	18252	2	706431656e632e646675	Tex	none		true
+45	12821	2	696e7463616c632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	false
+46	11556	2	696e7463616c632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/intcalc/intcalc.sty	false
+47	10528	3	7075656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+48	9661	3	7075656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+49	9083	3	7075656e632e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/puenc.def	false
+50	19591	2	7075656e632e646675	Tex	none		true
+51	18335	2	7075656e632e646675	Tex	none		true
+52	18635	2	68797065727265662e636667	Tex	none		true
+53	17576	2	68797065727265662e636667	Tex	none		true
+54	11141	2	75726c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	false
+55	9361	2	75726c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/url/url.sty	false
+56	12777	2	6269747365742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	false
+57	11447	2	6269747365742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/bitset/bitset.sty	false
+58	13345	2	626967696e7463616c632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	false
+59	11752	2	626967696e7463616c632e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty	false
+60	11265	3	687064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+61	9888	3	687064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+62	9461	3	687064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/hyperref/hpdftex.def	false
+63	11747	2	726572756e66696c65636865636b2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	false
+64	10167	2	726572756e66696c65636865636b2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty	false
+65	20060	2	726572756e66696c65636865636b2e636667	Tex	none		true
+66	18688	2	726572756e66696c65636865636b2e636667	Tex	none		true
+67	13119	2	756e69717565636f756e7465722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	false
+68	11559	2	756e69717565636f756e7465722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty	false
+69	11111	2	67726170686963782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+70	9776	2	67726170686963782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+71	10581	2	67726170686963732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+72	9303	2	67726170686963732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+73	10948	2	747269672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+74	9377	2	747269672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+75	12336	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+76	10776	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+77	10390	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+78	11358	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+79	9756	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+80	9445	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+81	4034	2	6c727370726f6f662e737479	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/lrsproof.sty	false
+82	3564	2	6c727370726f6f662e737479	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/lrsproof.sty	false
+83	3663	5	67726179382e706e67	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/gray8.png	false
+84	3366	5	67726179382e706e67	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/gray8.png	false
+85	3448	5	67726179382e706e67	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/gray8.png	false
+86	3370	5	67726179382e706e67	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/gray8.png	false
+87	3281	5	67726179382e706e67	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/gray8.png	false
+88	3767	5	7267622e6a7067	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/rgb.jpg	false
+89	3487	5	7267622e6a7067	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/rgb.jpg	false
+90	3403	5	7267622e6a7067	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/rgb.jpg	false
+91	3365	5	7267622e6a7067	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/rgb.jpg	false
+92	3323	5	7267622e6a7067	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/rgb.jpg	false
+93	3518	1	696d706f727465642e706466	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/imported.pdf	false
+94	11825	2	6c336261636b656e642d7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+95	9599	2	6c336261636b656e642d7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+96	3724	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.aux	false
+97	3430	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.aux	false
+98	3390	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.aux	false
+99	3926	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+100	3303	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+101	3273	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+102	3562	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+103	3482	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+104	3415	6	6d61696e2e6f7574	Tex	local	/var/tmp/lrs-snapshot-measure-attr-hyperref-page1-4123268-1/run/main.out	false
+105	18640	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+106	15849	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+107	15771	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+108	13130	2	657073746f7064662d626173652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+109	10253	2	657073746f7064662d626173652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+110	13791	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+111	11006	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+112	10714	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+113	20828	2	657073746f7064662e636667	Tex	none		true
+114	18027	2	657073746f7064662e636667	Tex	none		true
+115	27166	1	636d7231322e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr12.tfm	false
+116	12032	1	636d627831322e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx12.tfm	false
+117	17837	1	636d627831322e7666	Vf	none		true
+118	31698	1	7064667465782e6d6170	Map	database	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map	false
+119	23881	1	636d627831322e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb	false
+120	8747	1	636d7231302e7666	Vf	none		true
+121	12050	3	636d7231302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false
+122	11174	3	636d7231302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false
+123	10556	3	636d7231302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb	false

@@ -1,0 +1,1115 @@
+diff --git a/crates/lrs-vm/src/session/edit.rs b/crates/lrs-vm/src/session/edit.rs
+index 722561f8..cdecf3f5 100644
+--- a/crates/lrs-vm/src/session/edit.rs
++++ b/crates/lrs-vm/src/session/edit.rs
+@@ -19,6 +19,7 @@ use std::sync::Arc;
+ use lrs_kpse::{Format, Kpse};
+ 
+ use super::io::{FileLayer, LookupVia, ReadMode, Target};
++use super::measure_taps::{Site, span};
+ use super::observation::{
+     env_sha256, translated_lines_sha256, LocalBaselineFingerprint, Observation,
+     ResolverBaselineIdentity, SourceOrigin,
+@@ -719,7 +720,10 @@ pub(crate) fn validate_readset(
+     readset: &EditReadset,
+     main: &MainSourceBaseline,
+ ) -> Result<(), EditMismatch> {
+-    revalidate_resolver(readset)?;
++    {
++        let _span = span(Site::ResolverRevalidate);
++        revalidate_resolver(readset)?;
++    }
+     let view = readset.resolver.fresh_memo_view();
+     let xord: [u8; 256] = std::array::from_fn(|i| i as u8);
+     for event in &readset.observations {
+@@ -733,6 +737,7 @@ pub(crate) fn validate_readset(
+                 line_count,
+                 ..
+             } => {
++                let _span = span(Site::SourceOpenTotal);
+                 if *file_index == 0 {
+                     continue;
+                 }
+@@ -746,25 +751,42 @@ pub(crate) fn validate_readset(
+                     }
+                     SourceOrigin::OutputOverlay => continue,
+                 }
+-                validate_external_identity(target)?;
+-                let raw = std::fs::read(&target.id).map_err(|error| {
+-                    EditMismatch::new(
+-                        "ExternalSourceMissing",
+-                        format!("{}: {error}", target.id.display()),
+-                    )
+-                })?;
+-                if crate::checkpoint::sha256(&raw) != *raw_sha256 {
+-                    return Err(EditMismatch::new(
+-                        "ExternalSourceChanged",
+-                        target.id.display().to_string(),
+-                    ));
++                {
++                    let _span = span(Site::SourceIdentityStat);
++                    validate_external_identity(target)?;
+                 }
+-                let lines = crate::host::split_lines(&raw, true, &xord);
+-                if lines.len() != *line_count || translated_lines_sha256(&lines) != *lines_sha {
+-                    return Err(EditMismatch::new(
+-                        "ExternalSourceLinesChanged",
+-                        target.id.display().to_string(),
+-                    ));
++                let raw = {
++                    let _span = span(Site::SourceRead);
++                    std::fs::read(&target.id).map_err(|error| {
++                        EditMismatch::new(
++                            "ExternalSourceMissing",
++                            format!("{}: {error}", target.id.display()),
++                        )
++                    })?
++                };
++                {
++                    let _span = span(Site::SourceRawHash);
++                    if crate::checkpoint::sha256(&raw) != *raw_sha256 {
++                        return Err(EditMismatch::new(
++                            "ExternalSourceChanged",
++                            target.id.display().to_string(),
++                        ));
++                    }
++                }
++                let lines = {
++                    let _span = span(Site::SourceSplit);
++                    crate::host::split_lines(&raw, true, &xord)
++                };
++                {
++                    let _span = span(Site::SourceLinesHash);
++                    if lines.len() != *line_count
++                        || translated_lines_sha256(&lines) != *lines_sha
++                    {
++                        return Err(EditMismatch::new(
++                            "ExternalSourceLinesChanged",
++                            target.id.display().to_string(),
++                        ));
++                    }
+                 }
+             }
+             Observation::Read {
+@@ -775,19 +797,30 @@ pub(crate) fn validate_readset(
+                 phase: ReadPhase::ExternalInputBaseline,
+                 ..
+             } => {
+-                validate_external_identity(target)?;
+-                let data = std::fs::read(&target.id).map_err(|error| {
+-                    EditMismatch::new(
+-                        "ExternalReadMissing",
+-                        format!("{}: {error}", target.id.display()),
+-                    )
+-                })?;
+-                if crate::checkpoint::sha256(&data) != *whole_sha256 {
+-                    return Err(EditMismatch::new(
+-                        "ExternalInputChanged",
+-                        target.id.display().to_string(),
+-                    ));
++                let _span = span(Site::ReadTotal);
++                {
++                    let _span = span(Site::ReadIdentityStat);
++                    validate_external_identity(target)?;
+                 }
++                let data = {
++                    let _span = span(Site::ReadBytes);
++                    std::fs::read(&target.id).map_err(|error| {
++                        EditMismatch::new(
++                            "ExternalReadMissing",
++                            format!("{}: {error}", target.id.display()),
++                        )
++                    })?
++                };
++                {
++                    let _span = span(Site::ReadWholeHash);
++                    if crate::checkpoint::sha256(&data) != *whole_sha256 {
++                        return Err(EditMismatch::new(
++                            "ExternalInputChanged",
++                            target.id.display().to_string(),
++                        ));
++                    }
++                }
++                let _span = span(Site::ReadResultHash);
+                 let result = match mode {
+                     ReadMode::Range {
+                         offset,
+@@ -822,6 +855,8 @@ pub(crate) fn validate_readset(
+                 phase: ReadPhase::ExternalInputBaseline,
+                 ..
+             } => {
++                let _span = span(Site::StatTotal);
++                let _meta_span = span(Site::StatMetadata);
+                 let meta = std::fs::metadata(&target.id).map_err(|error| {
+                     EditMismatch::new(
+                         "ExternalStatMissing",
+@@ -851,18 +886,28 @@ pub(crate) fn validate_readset(
+                 phase: ReadPhase::ExternalInputBaseline,
+                 ..
+             } => {
+-                validate_external_identity(target)?;
+-                let data = std::fs::read(&target.id).map_err(|error| {
+-                    EditMismatch::new(
+-                        "ExternalInputMissing",
+-                        format!("{}: {error}", target.id.display()),
+-                    )
+-                })?;
+-                if crate::checkpoint::sha256(&data) != *bytes_sha256 {
+-                    return Err(EditMismatch::new(
+-                        "ExternalInputChanged",
+-                        target.id.display().to_string(),
+-                    ));
++                let _span = span(Site::OpenInputTotal);
++                {
++                    let _span = span(Site::OpenInputIdentity);
++                    validate_external_identity(target)?;
++                }
++                let data = {
++                    let _span = span(Site::OpenInputRead);
++                    std::fs::read(&target.id).map_err(|error| {
++                        EditMismatch::new(
++                            "ExternalInputMissing",
++                            format!("{}: {error}", target.id.display()),
++                        )
++                    })?
++                };
++                {
++                    let _span = span(Site::OpenInputHash);
++                    if crate::checkpoint::sha256(&data) != *bytes_sha256 {
++                        return Err(EditMismatch::new(
++                            "ExternalInputChanged",
++                            target.id.display().to_string(),
++                        ));
++                    }
+                 }
+             }
+             Observation::Lookup {
+@@ -873,6 +918,7 @@ pub(crate) fn validate_readset(
+                 absence,
+                 ..
+             } => {
++                let _span = span(Site::LookupTotal);
+                 validate_lookup_observation(
+                     readset,
+                     &view,
+@@ -899,7 +945,10 @@ pub(crate) fn validate_readset(
+             }
+         }
+     }
+-    revalidate_local(readset, main)?;
++    {
++        let _span = span(Site::LocalRevalidate);
++        revalidate_local(readset, main)?;
++    }
+     Ok(())
+ }
+ 
+@@ -943,10 +992,14 @@ fn resolve_external_lookup(
+     let local = readset
+         .cwd
+         .join(Path::new(std::ffi::OsStr::from_bytes(request)));
+-    if crate::host::readable_input(&local) {
+-        return Some((local, LookupVia::Local));
++    {
++        let _span = span(Site::LookupLocalStat);
++        if crate::host::readable_input(&local) {
++            return Some((local, LookupVia::Local));
++        }
+     }
+     if std::str::from_utf8(request).is_err() {
++        let _span = span(Site::LookupVariants);
+         for variant in crate::host::byte_name_variants(request, format) {
+             let path = readset
+                 .cwd
+@@ -957,14 +1010,21 @@ fn resolve_external_lookup(
+         }
+         return None;
+     }
+-    let (path, origin) = view.find_with_origin(request, format)?;
++    let found = {
++        let _span = span(Site::LookupKpse);
++        view.find_with_origin(request, format)
++    };
++    let (path, origin) = found?;
+     let path = if path.is_absolute() {
+         path
+     } else {
+         readset.cwd.join(path)
+     };
+-    if !crate::host::readable_input(&path) {
+-        return None;
++    {
++        let _span = span(Site::LookupFoundStat);
++        if !crate::host::readable_input(&path) {
++            return None;
++        }
+     }
+     let origin = match origin {
+         lrs_kpse::SearchOrigin::Direct => LookupVia::Direct,
+@@ -1003,12 +1063,18 @@ fn validate_lookup_observation(
+             String::from_utf8_lossy(request).into_owned(),
+         ));
+     };
+-    let canonical = std::fs::canonicalize(&entry).unwrap_or_else(|_| entry.clone());
+-    if target.is_some_and(|target| target.id != canonical) || origin != Some(via) {
+-        return Err(EditMismatch::new(
+-            "LookupPathChanged",
+-            String::from_utf8_lossy(request).into_owned(),
+-        ));
++    let canonical = {
++        let _span = span(Site::LookupCanonicalize);
++        std::fs::canonicalize(&entry).unwrap_or_else(|_| entry.clone())
++    };
++    {
++        let _span = span(Site::LookupCompare);
++        if target.is_some_and(|target| target.id != canonical) || origin != Some(via) {
++            return Err(EditMismatch::new(
++                "LookupPathChanged",
++                String::from_utf8_lossy(request).into_owned(),
++            ));
++        }
+     }
+     Ok(Some((entry, via)))
+ }
+diff --git a/crates/lrs-vm/src/session/edit_measure_tests.rs b/crates/lrs-vm/src/session/edit_measure_tests.rs
+new file mode 100644
+index 00000000..9a89cd8e
+--- /dev/null
++++ b/crates/lrs-vm/src/session/edit_measure_tests.rs
+@@ -0,0 +1,589 @@
++//! TEMPORARY measurement harness for the lookup-validation experiment.
++//!
++//! This module is retained only in the measurement patch and is reverted from
++//! the source tree.  It adds no production API, guard or shortcut: it uses the
++//! existing fixtures, snapshot/attempt path, admission and validator.
++//!
++//! Attribution runs:
++//!   LRS_MEASURE_TAPS=1 LRS_MEASURE_OUT=... \
++//!     cargo test -p lrs-vm --release --lib measure_attribution_ -- \
++//!       --nocapture --test-threads=1
++//!
++//! Timing runs (paired baseline/candidate helpers) are described below in
++//! `measure_timing_*`.
++
++#![allow(clippy::type_complexity)]
++
++use std::collections::BTreeMap;
++use std::io::Write as _;
++use std::path::{Path, PathBuf};
++use std::sync::OnceLock;
++use std::time::Instant;
++
++use lrs_kpse::Format;
++
++use super::observation::{Observation, ObservationPolicy, SourceOrigin};
++use super::snapshot::{RunUntil, ShippedPageTarget, SnapshotBoundary};
++use super::snapshot_tests::*;
++use super::*;
++
++const SDE: i64 = 946_684_800;
++
++fn out_root() -> &'static PathBuf {
++    static OUT: OnceLock<PathBuf> = OnceLock::new();
++    OUT.get_or_init(|| {
++        let dir = std::env::var_os("LRS_MEASURE_OUT")
++            .map(PathBuf::from)
++            .expect("LRS_MEASURE_OUT");
++        std::fs::create_dir_all(&dir).expect("measurement evidence dir");
++        dir
++    })
++}
++
++fn append(rel: &str, line: &str) {
++    let path = out_root().join(rel);
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent).expect("evidence parent");
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("evidence file");
++    file.write_all(line.as_bytes()).expect("evidence write");
++    file.write_all(b"\n").expect("evidence newline");
++}
++
++fn write_text(rel: &str, text: &str) {
++    let path = out_root().join(rel);
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent).expect("evidence parent");
++    }
++    std::fs::write(path, text).expect("evidence text");
++}
++
++fn hex(bytes: &[u8]) -> String {
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn tracked_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: SDE,
++            micros: 0,
++        },
++        observation: ObservationPolicy::Enabled,
++        ..SessionProfile::default()
++    }
++}
++
++fn start_disk(session: &Session) -> CompileAttempt {
++    session
++        .start(CompileRequest {
++            source: SourceInput::Disk {
++                path: "main.tex".into(),
++            },
++            job_name: Some("main".into()),
++        })
++        .expect("attempt")
++}
++
++fn apply_edit(dir: &Path, bytes: &[u8]) {
++    std::fs::write(dir.join("main.tex"), bytes).expect("edited source");
++}
++
++fn prepare_template(case: &str, root: &Path) -> PathBuf {
++    match case {
++        "hyperref-page1" => prepare_case_a(root),
++        "02010-page25" => prepare_case_b(root),
++        other => panic!("unknown case {other}"),
++    }
++}
++
++fn case_edit(case: &str) -> Vec<u8> {
++    match case {
++        "hyperref-page1" => super::page_threshold_tests::case_a_edit(),
++        "02010-page25" => super::page_threshold_tests::case_b_edit(false),
++        other => panic!("unknown case {other}"),
++    }
++}
++
++fn boundary_for(case: &str) -> SnapshotBoundary {
++    match case {
++        "hyperref-page1" => SnapshotBoundary::AfterFirstShipout,
++        "02010-page25" => SnapshotBoundary::AfterShippedPages(
++            ShippedPageTarget::new(25).expect("positive page target"),
++        ),
++        other => panic!("unknown case {other}"),
++    }
++}
++
++#[derive(Default)]
++struct Shape {
++    lookup: usize,
++    source_open: usize,
++    read: usize,
++    stat: usize,
++    open_input: usize,
++    output_version: usize,
++    output_write: usize,
++    overflow: usize,
++}
++
++fn shape(observations: &[Observation]) -> Shape {
++    let mut shape = Shape::default();
++    for event in observations {
++        match event {
++            Observation::Lookup { .. } => shape.lookup += 1,
++            Observation::SourceOpen { .. } => shape.source_open += 1,
++            Observation::Read { .. } => shape.read += 1,
++            Observation::Stat { .. } => shape.stat += 1,
++            Observation::OpenInput { .. } => shape.open_input += 1,
++            Observation::OutputVersion { .. } => shape.output_version += 1,
++            Observation::OutputWrite { .. } => shape.output_write += 1,
++            Observation::LedgerOverflow { .. } => shape.overflow += 1,
++        }
++    }
++    shape
++}
++
++fn via_index(via: Option<LookupVia>) -> u8 {
++    match via {
++        None => 0,
++        Some(LookupVia::Overlay) => 1,
++        Some(LookupVia::Local) => 2,
++        Some(LookupVia::Direct) => 3,
++        Some(LookupVia::Database) => 4,
++        Some(LookupVia::Disk) => 5,
++    }
++}
++
++fn origin_name(origin: Option<SourceOrigin>) -> &'static str {
++    match origin {
++        None => "none",
++        Some(SourceOrigin::Disk) => "disk",
++        Some(SourceOrigin::SourceOverlay) => "source-overlay",
++        Some(SourceOrigin::OutputOverlay) => "output-overlay",
++    }
++}
++
++struct LookupRow {
++    position: usize,
++    request: Vec<u8>,
++    format: Format,
++    via: Option<LookupVia>,
++    target: Option<PathBuf>,
++    absence: bool,
++}
++
++fn lookup_rows(observations: &[Observation]) -> Vec<LookupRow> {
++    let mut out = Vec::new();
++    for event in observations {
++        if let Observation::Lookup {
++            request,
++            format,
++            origin,
++            target,
++            absence,
++            ..
++        } = event
++        {
++            out.push(LookupRow {
++                position: out.len(),
++                request: request.clone(),
++                format: *format,
++                via: *origin,
++                target: target.as_ref().map(|target| target.id.clone()),
++                absence: *absence,
++            });
++        }
++    }
++    out
++}
++
++fn lookup_key(row: &LookupRow, full: bool) -> String {
++    let base = format!("{}|{:?}", hex(&row.request), row.format);
++    if !full {
++        return base;
++    }
++    format!(
++        "{}|{}|{}|{}",
++        base,
++        via_index(row.via),
++        row.target
++            .as_ref()
++            .map(|path| path.display().to_string())
++            .unwrap_or_default(),
++        row.absence
++    )
++}
++
++fn duplicate_report(tag: &str, rows: &[LookupRow], nanos: &[u64], all_ns: u64) {
++    assert_eq!(
++        rows.len(),
++        nanos.len(),
++        "{tag}: lookup duration vector is not aligned"
++    );
++    for full in [false, true] {
++        let mut groups: BTreeMap<String, Vec<usize>> = BTreeMap::new();
++        for row in rows {
++            groups
++                .entry(lookup_key(row, full))
++                .or_default()
++                .push(row.position);
++        }
++        let unique = groups.len();
++        let duplicate_events: usize = groups.values().map(|positions| positions.len() - 1).sum();
++        let removable_ns: u64 = groups
++            .values()
++            .flat_map(|positions| positions.iter().skip(1))
++            .map(|index| nanos[*index])
++            .sum();
++        let first_ns: u64 = groups
++            .values()
++            .map(|positions| nanos[positions[0]])
++            .sum();
++        let name = if full { "exact" } else { "request+format" };
++        append(
++            &format!("{tag}/duplicates.tsv"),
++            &format!(
++                "{name}\t{}\t{unique}\t{duplicate_events}\t{all_ns}\t{removable_ns}\t{first_ns}",
++                rows.len()
++            ),
++        );
++        let mut top: Vec<_> = groups.iter().collect();
++        top.sort_by_key(|(_, positions)| std::cmp::Reverse(positions.len()));
++        for (key, positions) in top.iter().take(12) {
++            let mean = positions.iter().map(|index| nanos[*index]).sum::<u64>() / positions.len() as u64;
++            append(
++                &format!("{tag}/duplicate-groups.tsv"),
++                &format!(
++                    "{name}\t{}\t{mean}\t{key}",
++                    positions.len()
++                ),
++            );
++        }
++    }
++}
++
++fn write_site_totals(tag: &str, label: &str, stats: &super::measure_taps::SiteStats, passes: u64) {
++    for site in super::measure_taps::ALL {
++        let index = site as usize;
++        let count = stats.counts[index];
++        let nanos = stats.nanos[index];
++        let mean = if count == 0 { 0.0 } else { nanos as f64 / count as f64 };
++        append(
++            &format!("{tag}/sites.tsv"),
++            &format!(
++                "{label}\t{}\t{count}\t{nanos}\t{:.1}\t{passes}",
++                site.name(),
++                mean
++            ),
++        );
++    }
++}
++
++fn run_attribution(case: &str) {
++    let tapped = std::env::var("LRS_MEASURE_TAPS").ok().as_deref() == Some("1");
++    if !tapped && std::env::var("LRS_MEASURE_PLAIN").ok().as_deref() != Some("1") {
++        eprintln!("skipping attribution: set LRS_MEASURE_TAPS=1 or LRS_MEASURE_PLAIN=1");
++        return;
++    }
++    let Some(format) = format_path() else {
++        eprintln!("skipping attribution: no genuine format");
++        return;
++    };
++    if lrs_kpse::default_selfdir().is_none() {
++        eprintln!("skipping attribution: no TeX installation");
++        return;
++    }
++    let tag = case;
++    let root = scratch(&format!("measure-attr-{tag}"));
++    let template = prepare_template(case, &root);
++    let run = root.join("run");
++    copy_tree_preserving(&template, &run);
++    let session = Session::new(&format, &run, tracked_profile()).expect("tracked session");
++    let mut owner = start_disk(&session);
++    let boundary = boundary_for(case);
++    let started = Instant::now();
++    let pages = match owner.try_run_until(boundary).expect("run to boundary") {
++        RunUntil::Paused(status) => status.pages,
++        RunUntil::Finished(status) => panic!(
++            "{tag}: finished before boundary: pages={} exit={}",
++            status.pages, status.exit_failure
++        ),
++    };
++    let boundary_ns = started.elapsed().as_nanos() as u64;
++    let snapshot = owner.snapshot().expect("snapshot");
++    let ledger = snapshot
++        .observation_ledger()
++        .expect("tracked attempt must expose a ledger");
++    let observations = ledger.entries();
++    let shape = shape(observations);
++    append(
++        &format!("{tag}/shape.tsv"),
++        &format!(
++            "pages\t{pages}\tboundary_ns\t{boundary_ns}\tlookups\t{}\tsource_opens\t{}\treads\t{}\tstats\t{}\topen_inputs\t{}\toutput_versions\t{}\toutput_writes\t{}\toverflow\t{}\thashed_bytes\t{}",
++            shape.lookup,
++            shape.source_open,
++            shape.read,
++            shape.stat,
++            shape.open_input,
++            shape.output_version,
++            shape.output_write,
++            shape.overflow,
++            ledger.hashed_bytes()
++        ),
++    );
++
++    let edit = case_edit(case);
++    apply_edit(&run, &edit);
++    if tapped {
++        super::measure_taps::reset();
++        super::measure_taps::set_enabled(true);
++    }
++    let admit_started = Instant::now();
++    let admission = snapshot
++        .admit_main_suffix_edit(&session, EditedInput::Disk)
++        .expect("admission");
++    let admit_ns = admit_started.elapsed().as_nanos() as u64;
++    if tapped {
++        super::measure_taps::set_enabled(false);
++        let admit_stats = super::measure_taps::take();
++        write_site_totals(tag, "admit", &admit_stats.stats, 1);
++    }
++    append(
++        &format!("{tag}/admission.tsv"),
++        &format!("admit_ns\t{admit_ns}"),
++    );
++
++    // Independent validation passes (read-only) for stable attribution.
++    let passes = 5u64;
++    let mut merged = super::measure_taps::SiteStats::default();
++    let mut per_pass = Vec::new();
++    let mut first_pass_lookup_nanos = Vec::new();
++    let mut first_pass_validate_ns = 0u64;
++    for pass in 0..passes {
++        if tapped {
++            super::measure_taps::reset();
++            super::measure_taps::set_enabled(true);
++        }
++        let started = Instant::now();
++        super::edit::validate_readset(&admission.readset, &admission.source)
++            .expect("validation pass");
++        let total = started.elapsed().as_nanos() as u64;
++        if tapped {
++            super::measure_taps::set_enabled(false);
++            let stats = super::measure_taps::take();
++            if pass == 0 {
++                first_pass_lookup_nanos = stats.lookup_nanos.clone();
++            }
++            for index in 0..super::measure_taps::SITES {
++                merged.counts[index] = merged.counts[index].saturating_add(stats.stats.counts[index]);
++                merged.nanos[index] = merged.nanos[index].saturating_add(stats.stats.nanos[index]);
++            }
++        }
++        per_pass.push(total);
++        if pass == 0 {
++            first_pass_validate_ns = total;
++        }
++    }
++    if tapped {
++        write_site_totals(tag, "validate", &merged, passes);
++    }
++    append(
++        &format!("{tag}/passes.tsv"),
++        &format!(
++            "passes\t{}\tvalidate_ns\t{}\tfirst_validate_ns\t{first_pass_validate_ns}",
++            passes,
++            per_pass.iter().map(|value| value.to_string()).collect::<Vec<_>>().join(",")
++        ),
++    );
++
++    let rows = lookup_rows(observations);
++    let mut source_stats: BTreeMap<PathBuf, (usize, u64)> = BTreeMap::new();
++    for event in observations {
++        if let Observation::SourceOpen {
++            file_index,
++            target,
++            raw_len,
++            origin: SourceOrigin::Disk,
++            ..
++        } = event
++        {
++            if *file_index == 0 {
++                continue;
++            }
++            let entry = source_stats.entry(target.id.clone()).or_insert((0, *raw_len));
++            entry.0 += 1;
++        }
++    }
++    for (path, (count, bytes)) in &source_stats {
++        if *count > 1 {
++            append(
++                &format!("{tag}/source-duplicates.tsv"),
++                &format!("{count}\t{bytes}\t{}", path.display()),
++            );
++        }
++    }
++    let total_lookup_ns = first_pass_lookup_nanos.iter().sum();
++    if tapped {
++        duplicate_report(tag, &rows, &first_pass_lookup_nanos, total_lookup_ns);
++    }
++
++    // Per-lookup detail for the first measured pass.
++    let mut key_counts: BTreeMap<String, usize> = BTreeMap::new();
++    for row in &rows {
++        *key_counts.entry(lookup_key(row, true)).or_default() += 1;
++    }
++    if tapped {
++        for (index, row) in rows.iter().enumerate() {
++            let nanos = first_pass_lookup_nanos.get(index).copied().unwrap_or(0);
++            append(
++                &format!("{tag}/lookups.tsv"),
++                &format!(
++                    "{index}\t{nanos}\t{}\t{}\t{}\t{}\t{}\t{}",
++                    key_counts[&lookup_key(row, true)],
++                    hex(&row.request),
++                    format!("{:?}", row.format),
++                    row.origin_label(),
++                    row.target
++                        .as_ref()
++                        .map(|path| path.display().to_string())
++                        .unwrap_or_default(),
++                    row.absence
++                ),
++            );
++        }
++    }
++
++    // Raw observation inventory (bounded, all events) for later inspection.
++    for (index, event) in observations.iter().enumerate() {
++        let line = match event {
++            Observation::Lookup {
++                seq,
++                request,
++                format,
++                origin,
++                target,
++                absence,
++            } => format!(
++                "{index}\tLookup\t{seq}\t{}\t{}\t{}\t{}\t{}",
++                hex(request),
++                format!("{format:?}"),
++                via_index(*origin),
++                target
++                    .as_ref()
++                    .map(|target| target.id.display().to_string())
++                    .unwrap_or_default(),
++                absence
++            ),
++            Observation::SourceOpen {
++                seq,
++                file_index,
++                target,
++                origin,
++                raw_len,
++                line_count,
++                ..
++            } => format!(
++                "{index}\tSourceOpen\t{seq}\t{file_index}\t{}\t{}\t{raw_len}\t{line_count}\t{}",
++                origin_name(Some(*origin)),
++                target.id.display(),
++                target.entry_path.display()
++            ),
++            Observation::Read { seq, target, .. } => format!(
++                "{index}\tRead\t{seq}\t{}\t{}",
++                target.id.display(),
++                target.entry_path.display()
++            ),
++            Observation::Stat { seq, target, .. } => format!(
++                "{index}\tStat\t{seq}\t{}\t{}",
++                target.id.display(),
++                target.entry_path.display()
++            ),
++            Observation::OpenInput { seq, target, .. } => format!(
++                "{index}\tOpenInput\t{seq}\t{}\t{}",
++                target.id.display(),
++                target.entry_path.display()
++            ),
++            Observation::OutputVersion { seq, .. } => format!("{index}\tOutputVersion\t{seq}"),
++            Observation::OutputWrite { seq, .. } => format!("{index}\tOutputWrite\t{seq}"),
++            Observation::LedgerOverflow { seq } => format!("{index}\tLedgerOverflow\t{seq}"),
++        };
++        append(&format!("{tag}/observations.tsv"), &line);
++    }
++
++    write_text(
++        &format!("{tag}/summary.txt"),
++        &format!(
++            "case={tag}\npages={pages}\nobservations={}\nlookups={}\nsource_opens={}\nreads={}\nstats={}\nopen_inputs={}\nadmit_ns={admit_ns}\nvalidate_passes={passes}\nvalidate_ns={}\nvalidation_lookup_resolve_ns={total_lookup_ns}\n",
++            observations.len(),
++            shape.lookup,
++            shape.source_open,
++            shape.read,
++            shape.stat,
++            shape.open_input,
++            per_pass.iter().map(|value| value.to_string()).collect::<Vec<_>>().join(","),
++        ),
++    );
++
++    owner.discard();
++    let _ = std::fs::remove_dir_all(&root);
++}
++
++impl LookupRow {
++    fn origin_label(&self) -> String {
++        match self.via {
++            None => "none".into(),
++            Some(LookupVia::Overlay) => "overlay".into(),
++            Some(LookupVia::Local) => "local".into(),
++            Some(LookupVia::Direct) => "direct".into(),
++            Some(LookupVia::Database) => "database".into(),
++            Some(LookupVia::Disk) => "disk".into(),
++        }
++    }
++}
++
++#[test]
++fn measure_attribution_hyperref_page1() {
++    run_attribution("hyperref-page1");
++}
++
++#[test]
++fn measure_attribution_02010_page25() {
++    run_attribution("02010-page25");
++}
++
++#[test]
++fn measure_metadata() {
++    let mut build = "unknown";
++    let mut cpu = "unpinned";
++    if std::env::var("LRS_MEASURE_TAPS").ok().as_deref() == Some("1") {
++        build = "taps";
++    }
++    if std::env::var("LRS_MEASURE_PLAIN").ok().as_deref() == Some("1") {
++        build = "plain";
++    }
++    if let Ok(value) = std::env::var("LRS_MEASURE_CPU") {
++        cpu = Box::leak(value.into_boxed_str());
++    }
++    append(
++        "meta.tsv",
++        &format!(
++            "build={build}\tcpu={cpu}\tpid={}\tsde={SDE}\tformat={}\tutc={}",
++            std::process::id(),
++            format_path()
++                .map(|path| path.display().to_string())
++                .unwrap_or_default(),
++            std::time::SystemTime::now()
++                .duration_since(std::time::UNIX_EPOCH)
++                .map(|duration| duration.as_secs())
++                .unwrap_or_default()
++        ),
++    );
++}
+diff --git a/crates/lrs-vm/src/session/measure_taps.rs b/crates/lrs-vm/src/session/measure_taps.rs
+new file mode 100644
+index 00000000..aa9bb82c
+--- /dev/null
++++ b/crates/lrs-vm/src/session/measure_taps.rs
+@@ -0,0 +1,226 @@
++//! TEMPORARY per-site attribution taps for the lookup-validation experiment.
++//!
++//! Never production code.  With `--cfg lrs_measure_taps` this records counts
++//! and elapsed nanoseconds per validation site on the current thread; without
++//! the cfg every `Span` is a no-op so the uninstrumented baseline and
++//! candidate builds execute identical (empty) wrappers.
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub(crate) enum Site {
++    ResolverRevalidate,
++    LocalRevalidate,
++    LookupTotal,
++    LookupLocalStat,
++    LookupVariants,
++    LookupKpse,
++    LookupFoundStat,
++    LookupCanonicalize,
++    LookupCompare,
++    SourceOpenTotal,
++    SourceIdentityStat,
++    SourceRead,
++    SourceRawHash,
++    SourceSplit,
++    SourceLinesHash,
++    ReadTotal,
++    ReadIdentityStat,
++    ReadBytes,
++    ReadWholeHash,
++    ReadResultHash,
++    StatTotal,
++    StatMetadata,
++    OpenInputTotal,
++    OpenInputIdentity,
++    OpenInputRead,
++    OpenInputHash,
++}
++
++pub(crate) const SITES: usize = 26;
++
++pub(crate) const ALL: [Site; SITES] = [
++    Site::ResolverRevalidate,
++    Site::LocalRevalidate,
++    Site::LookupTotal,
++    Site::LookupLocalStat,
++    Site::LookupVariants,
++    Site::LookupKpse,
++    Site::LookupFoundStat,
++    Site::LookupCanonicalize,
++    Site::LookupCompare,
++    Site::SourceOpenTotal,
++    Site::SourceIdentityStat,
++    Site::SourceRead,
++    Site::SourceRawHash,
++    Site::SourceSplit,
++    Site::SourceLinesHash,
++    Site::ReadTotal,
++    Site::ReadIdentityStat,
++    Site::ReadBytes,
++    Site::ReadWholeHash,
++    Site::ReadResultHash,
++    Site::StatTotal,
++    Site::StatMetadata,
++    Site::OpenInputTotal,
++    Site::OpenInputIdentity,
++    Site::OpenInputRead,
++    Site::OpenInputHash,
++];
++
++impl Site {
++    pub(crate) fn name(self) -> &'static str {        match self {
++            Site::ResolverRevalidate => "resolver_revalidate",
++            Site::LocalRevalidate => "local_revalidate",
++            Site::LookupTotal => "lookup_total",
++            Site::LookupLocalStat => "lookup_local_stat",
++            Site::LookupVariants => "lookup_byte_variants",
++            Site::LookupKpse => "lookup_kpse_find",
++            Site::LookupFoundStat => "lookup_found_stat",
++            Site::LookupCanonicalize => "lookup_canonicalize",
++            Site::LookupCompare => "lookup_compare_rest",
++            Site::SourceOpenTotal => "source_open_total",
++            Site::SourceIdentityStat => "source_identity_stat",
++            Site::SourceRead => "source_read",
++            Site::SourceRawHash => "source_raw_hash",
++            Site::SourceSplit => "source_split_lines",
++            Site::SourceLinesHash => "source_lines_hash",
++            Site::ReadTotal => "read_total",
++            Site::ReadIdentityStat => "read_identity_stat",
++            Site::ReadBytes => "read_bytes",
++            Site::ReadWholeHash => "read_whole_hash",
++            Site::ReadResultHash => "read_result_hash",
++            Site::StatTotal => "stat_total",
++            Site::StatMetadata => "stat_metadata",
++            Site::OpenInputTotal => "open_input_total",
++            Site::OpenInputIdentity => "open_input_identity_stat",
++            Site::OpenInputRead => "open_input_read",
++            Site::OpenInputHash => "open_input_hash",
++        }
++    }
++}
++
++#[derive(Clone, Debug, Default)]
++pub(crate) struct SiteStats {
++    pub(crate) counts: [u64; SITES],
++    pub(crate) nanos: [u64; SITES],
++}
++
++#[derive(Clone, Debug, Default)]
++pub(crate) struct Snapshot {
++    pub(crate) stats: SiteStats,
++    /// Elapsed ns of one `LookupTotal` span per lookup event, in ledger order.
++    pub(crate) lookup_nanos: Vec<u64>,
++}
++
++#[cfg(lrs_measure_taps)]
++mod imp {
++    use super::{Site, SiteStats, Snapshot, SITES};
++    use std::cell::RefCell;
++    use std::time::Instant;
++
++    struct State {
++        enabled: bool,
++        stats: SiteStats,
++        lookup_nanos: Vec<u64>,
++    }
++
++    thread_local! {
++        static STATE: RefCell<State> = RefCell::new(State {
++            enabled: false,
++            stats: SiteStats::default(),
++            lookup_nanos: Vec::new(),
++        });
++    }
++
++    pub(crate) fn set_enabled(enabled: bool) {
++        STATE.with(|state| state.borrow_mut().enabled = enabled);
++    }
++
++    pub(crate) fn reset() {
++        STATE.with(|state| {
++            let mut state = state.borrow_mut();
++            state.stats = SiteStats::default();
++            state.lookup_nanos.clear();
++        });
++    }
++
++    pub(crate) fn take() -> Snapshot {
++        STATE.with(|state| {
++            let mut state = state.borrow_mut();
++            Snapshot {
++                stats: std::mem::take(&mut state.stats),
++                lookup_nanos: std::mem::take(&mut state.lookup_nanos),
++            }
++        })
++    }
++
++    pub(crate) struct Span {
++        site: Site,
++        start: Option<Instant>,
++    }
++
++    impl Span {
++        pub(crate) fn new(site: Site) -> Span {
++            let enabled = STATE.with(|state| state.borrow().enabled);
++            Span {
++                site,
++                start: enabled.then(Instant::now),
++            }
++        }
++    }
++
++    impl Drop for Span {
++        fn drop(&mut self) {
++            let Some(start) = self.start else { return };
++            let nanos = start.elapsed().as_nanos() as u64;
++            STATE.with(|state| {
++                let mut state = state.borrow_mut();
++                let index = self.site as usize;
++                debug_assert!(index < SITES);
++                state.stats.counts[index] = state.stats.counts[index].saturating_add(1);
++                state.stats.nanos[index] = state.stats.nanos[index].saturating_add(nanos);
++                if self.site == Site::LookupTotal {
++                    state.lookup_nanos.push(nanos);
++                }
++            });
++        }
++    }
++}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn set_enabled(enabled: bool) {
++    imp::set_enabled(enabled);
++}
++
++#[cfg(not(lrs_measure_taps))]
++pub(crate) fn set_enabled(_enabled: bool) {}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn reset() {
++    imp::reset();
++}
++
++#[cfg(not(lrs_measure_taps))]
++pub(crate) fn reset() {}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn take() -> Snapshot {
++    imp::take()
++}
++
++#[cfg(not(lrs_measure_taps))]
++pub(crate) fn take() -> Snapshot {
++    Snapshot::default()
++}
++
++#[cfg(lrs_measure_taps)]
++pub(crate) fn span(site: Site) -> imp::Span {
++    imp::Span::new(site)
++}
++
++#[cfg(not(lrs_measure_taps))]
++pub(crate) struct NoSpan;
++
++#[cfg(not(lrs_measure_taps))]
++pub(crate) fn span(_site: Site) -> NoSpan {
++    NoSpan
++}
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 00d9c62e..0de4df08 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -32,6 +32,10 @@ mod snapshot;
+ #[cfg(test)]
+ mod edit_admission_tests;
+ #[cfg(test)]
++mod edit_measure_tests;
++#[cfg(test)]
++mod measure_taps;
++#[cfg(test)]
+ mod observation_tests;
+ #[cfg(test)]
+ mod page_threshold_tests;

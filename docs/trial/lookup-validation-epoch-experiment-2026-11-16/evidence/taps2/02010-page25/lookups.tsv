@@ -1,0 +1,294 @@
+0	4937	1	6d61696e2e746578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-02010-page25-4123268-0/run/main.tex	false
+1	32972	2	616d736172742e636c73	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls	false
+2	9872	2	616d736172742e636c73	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls	false
+3	12584	2	616d736d6174682e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty	false
+4	25374	1	636d7231322e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr12.tfm	false
+5	10032	2	616d736d6174682e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty	false
+6	11305	2	616d736f706e2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty	false
+7	10399	2	616d73746578742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty	false
+8	9485	2	616d73746578742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty	false
+9	10542	2	616d7367656e2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty	false
+10	9484	2	616d7367656e2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty	false
+11	10256	2	616d736273792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty	false
+12	9382	2	616d736273792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty	false
+13	10001	2	616d736f706e2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty	false
+14	11824	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+15	9511	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+16	9233	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+17	11149	2	616d73666f6e74732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty	false
+18	9595	2	616d73666f6e74732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty	false
+19	32081	2	616d736172742e636667	Tex	none		true
+20	17882	2	616d736172742e636667	Tex	none		true
+21	10736	2	616d7373796d622e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty	false
+22	9506	2	616d7373796d622e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty	false
+23	11320	1	616d7374686d2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsthm.sty	false
+24	11009	2	616d7363642e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amscd.sty	false
+25	9548	2	616d7363642e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amscd.sty	false
+26	11000	2	74657874636f6d702e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/textcomp.sty	false
+27	9477	2	74657874636f6d702e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/base/textcomp.sty	false
+28	19202	2	74657874636f6d702e636667	Tex	none		true
+29	17146	2	74657874636f6d702e636667	Tex	none		true
+30	10857	2	74696d65732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty	false
+31	9264	2	74696d65732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty	false
+32	11440	2	626f6f6b746162732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty	false
+33	9411	2	626f6f6b746162732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty	false
+34	11199	2	6d617468727366732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty	false
+35	9212	2	6d617468727366732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty	false
+36	10325	2	67726170686963782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+37	9226	2	67726170686963782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty	false
+38	10638	2	6b657976616c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+39	9620	2	6b657976616c2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty	false
+40	10665	2	67726170686963732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+41	9172	2	67726170686963732e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty	false
+42	10408	2	747269672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+43	9499	2	747269672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty	false
+44	13112	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+45	10935	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+46	10648	3	67726170686963732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg	false
+47	11858	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+48	9640	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+49	9373	3	7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def	false
+50	10862	2	6272616b65742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/braket/braket.sty	false
+51	9458	2	6272616b65742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/braket/braket.sty	false
+52	10880	2	746162756c6172782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/tabularx.sty	false
+53	9486	2	746162756c6172782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/tabularx.sty	false
+54	10801	2	61727261792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty	false
+55	9569	2	61727261792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty	false
+56	10729	2	636f6c6f722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty	false
+57	9618	2	636f6c6f722e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty	false
+58	12392	3	636f6c6f722e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg	false
+59	10593	3	636f6c6f722e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg	false
+60	10326	3	636f6c6f722e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg	false
+61	12950	3	6d617468636f6c6f722e6c7478	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx	false
+62	10894	3	6d617468636f6c6f722e6c7478	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx	false
+63	11082	3	6d617468636f6c6f722e6c7478	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx	false
+64	10378	2	666c6f61742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/float/float.sty	false
+65	9345	2	666c6f61742e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/float/float.sty	false
+66	10866	2	626d2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty	false
+67	9512	2	626d2e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty	false
+68	12823	2	78792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xy.sty	false
+69	11244	2	78792e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xy.sty	false
+70	12365	1	78792e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xy.tex	false
+71	15009	1	787972656361742e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyrecat.tex	false
+72	13818	1	78796964696f6d732e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyidioms.tex	false
+73	12387	1	78796461736831302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xydash10.tfm	false
+74	11684	1	78796174697031302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xyatip10.tfm	false
+75	10726	1	78796274697031302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xybtip10.tfm	false
+76	11148	1	78796273716c31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xybsql10.tfm	false
+77	10913	1	78796369726331302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xycirc10.tfm	false
+78	13225	2	69667064662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifpdf.sty	false
+79	11661	2	69667064662e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifpdf.sty	false
+80	12877	2	69667465782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+81	11063	2	69667465782e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty	false
+82	13260	2	7879616c6c2e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyall.tex	false
+83	11462	2	7879616c6c2e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyall.tex	false
+84	12647	2	787963757276652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycurve.tex	false
+85	11803	2	787963757276652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycurve.tex	false
+86	12955	2	78796672616d652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyframe.tex	false
+87	11653	2	78796672616d652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyframe.tex	false
+88	12182	2	7879636d7469702e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycmtip.tex	false
+89	12006	2	7879636d7469702e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycmtip.tex	false
+90	13840	2	7879746970732e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xytips.tex	false
+91	11734	2	7879746970732e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xytips.tex	false
+92	11991	1	7879636d617431302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xycmat10.tfm	false
+93	11266	1	7879636d627431302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xycmbt10.tfm	false
+94	10766	1	78796c75617431302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xyluat10.tfm	false
+95	10816	1	78796c75627431302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/xypic/xylubt10.tfm	false
+96	11803	2	78796c696e652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyline.tex	false
+97	11386	2	78796c696e652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyline.tex	false
+98	12275	2	7879726f746174652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyrotate.tex	false
+99	11594	2	7879726f746174652e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyrotate.tex	false
+100	12500	2	7879636f6c6f722e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycolor.tex	false
+101	11576	2	7879636f6c6f722e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycolor.tex	false
+102	12119	2	78796d61747269782e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xymatrix.tex	false
+103	11706	2	78796d61747269782e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xymatrix.tex	false
+104	12739	2	78796172726f772e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyarrow.tex	false
+105	11787	2	78796172726f772e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyarrow.tex	false
+106	12917	2	787967726170682e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xygraph.tex	false
+107	11408	2	787967726170682e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xygraph.tex	false
+108	13049	2	78797064662e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf.tex	false
+109	11437	2	78797064662e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf.tex	false
+110	12408	1	78797064662d636f2e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-co.tex	false
+111	12395	1	78797064662d63752e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-cu.tex	false
+112	13120	1	78797064662d66722e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-fr.tex	false
+113	12568	1	78797064662d6c692e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-li.tex	false
+114	12687	1	78797064662d726f2e746578	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-ro.tex	false
+115	11598	2	777261706669672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/wrapfig/wrapfig.sty	false
+116	9835	2	777261706669672e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/wrapfig/wrapfig.sty	false
+117	11954	3	6f743170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ot1ptm.fd	false
+118	9745	3	6f743170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ot1ptm.fd	false
+119	9348	3	6f743170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ot1ptm.fd	false
+120	11875	5	70746d7237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr7t.tfm	false
+121	12087	2	6c336261636b656e642d7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+122	10016	2	6c336261636b656e642d7064667465782e646566	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def	false
+123	4063	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-02010-page25-4123268-0/run/main.aux	false
+124	3628	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-02010-page25-4123268-0/run/main.aux	false
+125	3434	3	6d61696e2e617578	Tex	local	/var/tmp/lrs-snapshot-measure-attr-02010-page25-4123268-0/run/main.aux	false
+126	11115	5	70746d7237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr7t.tfm	false
+127	13261	3	636d6578372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex7.tfm	false
+128	11480	3	636d6578372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex7.tfm	false
+129	10369	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+130	9806	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+131	9306	6	756d73612e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd	false
+132	12462	3	6d73616d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm	false
+133	11734	2	6d73616d372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam7.tfm	false
+134	11729	1	6d73616d352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam5.tfm	false
+135	10491	3	756d73622e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd	false
+136	9395	3	756d73622e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd	false
+137	9246	3	756d73622e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd	false
+138	11782	3	6d73626d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm	false
+139	11542	2	6d73626d372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm7.tfm	false
+140	11426	1	6d73626d352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm5.tfm	false
+141	10752	3	75727366732e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/ursfs.fd	false
+142	9660	3	75727366732e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/ursfs.fd	false
+143	9184	3	75727366732e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/ursfs.fd	false
+144	11977	3	7273667331302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs10.tfm	false
+145	10732	1	72736673372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs7.tfm	false
+146	10275	2	72736673352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs5.tfm	false
+147	11308	1	636d627831302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx10.tfm	false
+148	11086	1	636d6278372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx7.tfm	false
+149	12292	1	636d6278352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx5.tfm	false
+150	11470	2	636d6d696231302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmib10.tfm	false
+151	11737	1	636d6d6962372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib7.tfm	false
+152	11817	1	636d6d6962352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib5.tfm	false
+153	11275	2	636d62737931302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbsy10.tfm	false
+154	11602	1	636d627379372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy7.tfm	false
+155	11158	1	636d627379352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy5.tfm	false
+156	18056	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+157	15872	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+158	15592	3	737570702d7064662e6d6b6969	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii	false
+159	12883	2	657073746f7064662d626173652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+160	9979	2	657073746f7064662d626173652e737479	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty	false
+161	13642	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+162	11055	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+163	10801	3	657073746f7064662d7379732e636667	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg	false
+164	18808	2	657073746f7064662e636667	Tex	none		true
+165	17289	2	657073746f7064662e636667	Tex	none		true
+166	11845	1	636d72382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr8.tfm	false
+167	11300	1	636d72362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmr6.tfm	false
+168	11092	1	636d6d6931322e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi12.tfm	false
+169	10932	1	636d6d69382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi8.tfm	false
+170	10772	1	636d6d69362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmi6.tfm	false
+171	11140	1	636d737931302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy10.tfm	false
+172	10702	1	636d7379382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy8.tfm	false
+173	11333	1	636d7379362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmsy6.tfm	false
+174	10905	1	636d657831302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmex10.tfm	false
+175	11767	1	636d6578382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex8.tfm	false
+176	10702	3	636d6578372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex7.tfm	false
+177	11152	3	6d73616d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm	false
+178	10698	3	6d73616d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm	false
+179	10787	2	6d73616d372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam7.tfm	false
+180	10727	3	6d73626d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm	false
+181	10577	3	6d73626d31302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm	false
+182	12567	2	6d73626d372e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm7.tfm	false
+183	10783	3	7273667331302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs10.tfm	false
+184	9908	3	7273667331302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs10.tfm	false
+185	10116	2	72736673352e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/rsfs/rsfs5.tfm	false
+186	10494	1	636d627831322e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx12.tfm	false
+187	11115	1	636d6278382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx8.tfm	false
+188	11009	1	636d6278362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbx6.tfm	false
+189	10360	2	636d6d696231302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmmib10.tfm	false
+190	11110	1	636d6d6962382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib8.tfm	false
+191	11326	1	636d6d6962362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib6.tfm	false
+192	10339	2	636d62737931302e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/cm/cmbsy10.tfm	false
+193	11184	1	636d627379382e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy8.tfm	false
+194	11168	1	636d627379362e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy6.tfm	false
+195	10570	4	70746d726937742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri7t.tfm	false
+196	10923	1	70746d6237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmb7t.tfm	false
+197	10242	4	70746d726937742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri7t.tfm	false
+198	10374	1	70746d726337742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmrc7t.tfm	false
+199	10594	5	70746d7237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr7t.tfm	false
+200	9993	5	70746d7237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr7t.tfm	false
+201	10041	5	70746d7237742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr7t.tfm	false
+202	23876	1	70746d6237742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmb7t.vf	false
+203	10786	1	70746d6238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmb8r.tfm	false
+204	8266	1	70746d6238722e7666	Vf	none		true
+205	33898	1	7064667465782e6d6170	Map	database	/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map	false
+206	23099	1	75746d6238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmb8a.pfb	false
+207	21789	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+208	11852	4	70746d7237742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmr7t.vf	false
+209	10935	5	70746d7238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8r.tfm	false
+210	7909	5	70746d7238722e7666	Vf	none		true
+211	11428	5	75746d7238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb	false
+212	10571	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+213	10387	4	70746d7237742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmr7t.vf	false
+214	10293	5	70746d7238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8r.tfm	false
+215	7619	5	70746d7238722e7666	Vf	none		true
+216	10764	5	75746d7238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb	false
+217	10197	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+218	7303	1	636d6d6931322e7666	Vf	none		true
+219	13466	1	636d6d6931322e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb	false
+220	7925	1	636d737931302e7666	Vf	none		true
+221	11991	1	636d737931302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb	false
+222	7286	2	6d73626d31302e7666	Vf	none		true
+223	11989	2	6d73626d31302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb	false
+224	8424	1	636d6d69382e7666	Vf	none		true
+225	12444	1	636d6d69382e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb	false
+226	7647	1	636d7231322e7666	Vf	none		true
+227	11495	1	636d7231322e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr12.pfb	false
+228	11205	2	70746d726937742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmri7t.vf	false
+229	11220	2	70746d726938722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri8r.tfm	false
+230	7925	2	70746d726938722e7666	Vf	none		true
+231	11146	2	75746d726938612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmri8a.pfb	false
+232	10261	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+233	7694	1	636d6d69362e7666	Vf	none		true
+234	11104	1	636d6d69362e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb	false
+235	10889	1	70746d726337742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmrc7t.vf	false
+236	10115	5	70746d7238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8r.tfm	false
+237	7298	5	70746d7238722e7666	Vf	none		true
+238	9960	5	75746d7238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb	false
+239	10003	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+240	7498	1	636d6d696231302e7666	Vf	none		true
+241	12120	1	636d6d696231302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmib10.pfb	false
+242	8018	1	636d72382e7666	Vf	none		true
+243	13723	1	636d72382e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb	false
+244	8041	2	6d73616d31302e7666	Vf	none		true
+245	13101	2	6d73616d31302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb	false
+246	10196	2	70746d726937742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmri7t.vf	false
+247	10182	2	70746d726938722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri8r.tfm	false
+248	7031	2	70746d726938722e7666	Vf	none		true
+249	10173	2	75746d726938612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmri8a.pfb	false
+250	10130	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+251	8219	1	636d6d6931302e7666	Vf	none		true
+252	12239	1	636d6d6931302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb	false
+253	10729	4	70746d7237742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmr7t.vf	false
+254	10024	5	70746d7238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8r.tfm	false
+255	7137	5	70746d7238722e7666	Vf	none		true
+256	10195	5	75746d7238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb	false
+257	10132	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+258	7508	1	636d7379382e7666	Vf	none		true
+259	13184	1	636d7379382e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb	false
+260	7232	2	6d73626d31302e7666	Vf	none		true
+261	10791	2	6d73626d31302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb	false
+262	7515	1	636d7379362e7666	Vf	none		true
+263	12561	1	636d7379362e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb	false
+264	7545	1	636d72362e7666	Vf	none		true
+265	12513	1	636d72362e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb	false
+266	8255	1	636d6d6962382e7666	Vf	none		true
+267	12099	1	636d6d6962382e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmmib8.pfb	false
+268	7228	1	636d657831302e7666	Vf	none		true
+269	12466	1	636d657831302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb	false
+270	7334	1	636d627831322e7666	Vf	none		true
+271	11685	1	636d627831322e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx12.pfb	false
+272	10791	3	74733170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd	false
+273	9417	3	74733170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd	false
+274	9614	3	74733170746d2e6664	Tex	database	/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd	false
+275	11341	1	70746d7238632e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8c.tfm	false
+276	11408	1	70746d7238632e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmr8c.vf	false
+277	10334	5	70746d7238722e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmr8r.tfm	false
+278	7015	5	70746d7238722e7666	Vf	none		true
+279	10232	5	75746d7238612e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb	false
+280	10787	8	38722e656e63	Enc	database	/home/philip/.TinyTeX/texmf-dist/fonts/enc/dvips/base/8r.enc	false
+281	7291	2	6d73616d31302e7666	Vf	none		true
+282	11419	2	6d73616d31302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/symbols/msam10.pfb	false
+283	11840	4	70746d726937742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri7t.tfm	false
+284	10010	4	70746d726937742e74666d	Tfm	database	/home/philip/.TinyTeX/texmf-dist/fonts/tfm/adobe/times/ptmri7t.tfm	false
+285	7289	1	636d6d6962362e7666	Vf	none		true
+286	11787	1	636d6d6962362e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmmib6.pfb	false
+287	10635	4	70746d7237742e7666	Vf	database	/home/philip/.TinyTeX/texmf-dist/fonts/vf/adobe/times/ptmr7t.vf	false
+288	7345	1	636d6578382e7666	Vf	none		true
+289	12270	1	636d6578382e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cmextra/cmex8.pfb	false
+290	8444	1	78796174697031302e7666	Vf	none		true
+291	12989	1	78796174697031302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/xypic/xyatip10.pfb	false
+292	8474	1	78796274697031302e7666	Vf	none		true
+293	11436	1	78796274697031302e706662	Type1	database	/home/philip/.TinyTeX/texmf-dist/fonts/type1/public/xypic/xybtip10.pfb	false

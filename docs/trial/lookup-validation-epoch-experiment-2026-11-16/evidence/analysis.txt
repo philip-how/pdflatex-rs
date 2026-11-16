@@ -1,0 +1,74 @@
+lookup-validation attribution (release, CPU3, fixed clock/SDE)
+taps runs: taps1 (primary), taps2, taps3; plain runs: plain1..3
+medians are over runs; validate medians are over 5 passes per run
+
+== hyperref-page1 (hyperref AfterFirstShipout)
+admission_ms taps=[8.572, 8.47, 8.624] median=8.572 | plain=[8.571, 8.572, 8.648] median=8.572
+validate_ms taps=[8.394, 8.226, 8.272, 8.441, 8.158, 8.313, 8.95, 8.392, 8.21, 8.906, 8.295, 8.284, 8.093, 8.088, 8.28] median=8.284 | plain=[8.417, 8.272, 8.205, 8.308, 8.293, 8.487, 8.429, 8.256, 8.363, 8.438, 8.398, 8.338, 8.225, 8.228, 8.167] median=8.308
+site (calls/pass, ms/pass, median over 3 tap runs):
+  resolver_revalidate             1.0    0.386  runs=[0.386, 0.404, 0.383]
+  local_revalidate                1.0    0.087  runs=[0.087, 0.094, 0.085]
+  lookup_total                  124.0    1.445  runs=[1.445, 1.483, 1.418]
+  lookup_local_stat             124.0    0.140  runs=[0.14, 0.15, 0.139]
+  lookup_byte_variants            0.0    0.000  runs=[0.0, 0.0, 0.0]
+  lookup_kpse_find              101.0    0.751  runs=[0.751, 0.766, 0.729]
+  lookup_found_stat              87.0    0.138  runs=[0.138, 0.146, 0.138]
+  lookup_canonicalize           110.0    0.383  runs=[0.383, 0.384, 0.378]
+  lookup_compare_rest           110.0    0.004  runs=[0.004, 0.005, 0.004]
+  source_open_total              41.0    5.671  runs=[5.671, 5.849, 5.629]
+  source_identity_stat           40.0    0.030  runs=[0.03, 0.031, 0.03]
+  source_read                    40.0    0.297  runs=[0.297, 0.307, 0.218]
+  source_raw_hash                40.0    0.537  runs=[0.536, 0.559, 0.537]
+  source_split_lines             40.0    3.434  runs=[3.434, 3.486, 3.377]
+  source_lines_hash              40.0    0.945  runs=[0.936, 0.985, 0.945]
+  read_total                     10.0    0.646  runs=[0.646, 0.656, 0.629]
+  read_identity_stat             10.0    0.007  runs=[0.007, 0.007, 0.007]
+  read_bytes                     10.0    0.067  runs=[0.067, 0.077, 0.055]
+  read_whole_hash                10.0    0.286  runs=[0.287, 0.286, 0.284]
+  read_result_hash               10.0    0.284  runs=[0.284, 0.284, 0.281]
+  stat_total                     60.0    0.047  runs=[0.047, 0.051, 0.047]
+  stat_metadata                  60.0    0.045  runs=[0.044, 0.049, 0.045]
+  open_input_total                0.0    0.000  runs=[0.0, 0.0, 0.0]
+  open_input_identity_stat        0.0    0.000  runs=[0.0, 0.0, 0.0]
+  open_input_read                 0.0    0.000  runs=[0.0, 0.0, 0.0]
+  open_input_hash                 0.0    0.000  runs=[0.0, 0.0, 0.0]
+lookups=124 unique_exact=56 duplicate_events=68 (54.8%) total_ms/pass=1.497 gross_duplicate_ms/pass=0.674
+duplicate composition: nonlocal=52 present=62; strict removable (local-stat+kpse+found-stat, canonical retained)=0.562 ms/pass; retained duplicate canonicalize≈0.216 ms/pass
+ceiling vs prior e2e 31.078 ms: gross x2=1.348 ms (4.34%), strict x2=1.123 ms (3.61%)
+lookup shape by origin/absence: ('database', False)=87, ('local', False)=23, ('none', True)=14
+
+== 02010-page25 (02010 AfterShippedPages(25))
+admission_ms taps=[14.536, 14.965, 15.008] median=14.965 | plain=[14.715, 14.59, 16.103] median=14.715
+validate_ms taps=[12.388, 12.134, 11.817, 11.821, 11.824, 12.113, 11.868, 11.735, 11.978, 12.121, 12.162, 12.05, 12.146, 11.949, 11.873] median=11.978 | plain=[12.146, 12.07, 11.829, 11.836, 11.728, 12.18, 12.047, 11.929, 11.824, 11.829, 12.654, 12.354, 12.295, 12.348, 12.024] median=12.047
+site (calls/pass, ms/pass, median over 3 tap runs):
+  resolver_revalidate             1.0    0.405  runs=[0.405, 0.413, 0.404]
+  local_revalidate                1.0    0.086  runs=[0.087, 0.086, 0.086]
+  lookup_total                  294.0    3.293  runs=[3.293, 3.285, 3.3]
+  lookup_local_stat             294.0    0.339  runs=[0.333, 0.339, 0.34]
+  lookup_byte_variants            0.0    0.000  runs=[0.0, 0.0, 0.0]
+  lookup_kpse_find              290.0    1.445  runs=[1.445, 1.432, 1.446]
+  lookup_found_stat             254.0    0.401  runs=[0.4, 0.401, 0.403]
+  lookup_canonicalize           258.0    1.032  runs=[1.034, 1.032, 1.031]
+  lookup_compare_rest           258.0    0.010  runs=[0.01, 0.01, 0.009]
+  source_open_total              63.0    5.227  runs=[5.227, 5.191, 5.241]
+  source_identity_stat           62.0    0.046  runs=[0.046, 0.045, 0.046]
+  source_read                    62.0    0.278  runs=[0.278, 0.271, 0.288]
+  source_raw_hash                62.0    0.508  runs=[0.507, 0.513, 0.508]
+  source_split_lines             62.0    3.193  runs=[3.199, 3.161, 3.193]
+  source_lines_hash              62.0    0.839  runs=[0.839, 0.838, 0.847]
+  read_total                    139.0    2.702  runs=[2.696, 2.702, 2.716]
+  read_identity_stat            139.0    0.107  runs=[0.107, 0.106, 0.108]
+  read_bytes                    139.0    0.480  runs=[0.475, 0.48, 0.496]
+  read_whole_hash               139.0    1.052  runs=[1.052, 1.052, 1.05]
+  read_result_hash              139.0    1.044  runs=[1.044, 1.046, 1.043]
+  stat_total                     56.0    0.044  runs=[0.044, 0.044, 0.045]
+  stat_metadata                  56.0    0.042  runs=[0.042, 0.042, 0.042]
+  open_input_total               12.0    0.173  runs=[0.173, 0.172, 0.175]
+  open_input_identity_stat       12.0    0.011  runs=[0.01, 0.011, 0.011]
+  open_input_read                12.0    0.031  runs=[0.031, 0.03, 0.032]
+  open_input_hash                12.0    0.130  runs=[0.13, 0.13, 0.132]
+lookups=294 unique_exact=173 duplicate_events=121 (41.2%) total_ms/pass=3.470 gross_duplicate_ms/pass=1.291
+duplicate composition: nonlocal=119 present=111; strict removable (local-stat+kpse+found-stat, canonical retained)=0.905 ms/pass; retained duplicate canonicalize≈0.445 ms/pass
+ceiling vs prior e2e 70.459 ms: gross x2=2.581 ms (3.66%), strict x2=1.809 ms (2.57%)
+lookup shape by origin/absence: ('database', False)=254, ('local', False)=4, ('none', True)=36
+

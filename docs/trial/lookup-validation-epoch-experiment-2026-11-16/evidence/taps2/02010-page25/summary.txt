@@ -1,0 +1,12 @@
+case=02010-page25
+pages=25
+observations=8693
+lookups=294
+source_opens=63
+reads=139
+stats=56
+open_inputs=12
+admit_ns=14964636
+validate_passes=5
+validate_ns=12112897,11867829,11734679,11977695,12120528
+validation_lookup_resolve_ns=3298992
