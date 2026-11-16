@@ -1,6 +1,6 @@
 # Report — streaming identity line facts, KEEP
 
-Actual UTC 2026-11-16, experiment window 19:39–20:50Z. Base
+Actual UTC 2026-11-16, experiment window 19:39–20:40Z. Base
 `03e60face2a4ceafb6f4de38ef881b2469d7a988`, reviewed source
 `35b1c2c02cf8bfa34f0382f867d8f12e5fda29ff`, crates tree
 `1d04032fdb2a093a0d6be03b6ad27a04de30d49e`, reviewed accounting
@@ -11,7 +11,8 @@ Actual UTC 2026-11-16, experiment window 19:39–20:50Z. Base
 **KEEP.** The primary paired campaign and the single bounded replica both pass
 all three predeclared legs, with every edited artifact, terminal and durable
 output equal to the clean edited in-memory map. The source/tests commit is
-`37581f62` (`Stream identity line facts during edit readset validation`).
+`37581f62` (`Stream identity line facts during edit readset validation`); the
+evidence/docs commit is `732f85f8`.
 
 | leg | primary | replica | threshold | result |
 |---|---:|---:|---|---|
