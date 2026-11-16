@@ -32,3 +32,7 @@ Next is a docs-only release measurement of actual complete edited reuse: admissi
 ## Measurement assessed — 2026-11-16T16:10Z
 
 The preceding six-row release measurement is complete (e129e4cc, protected source unchanged). Root assessment at edited-suffix-latency-2026-11-16/ROOT-ASSESSMENT.md corrects attribution arithmetic and prioritizes a test-only nearer-page checkpoint experiment for the27-page document. Keep one checkpoint per row, exact original guards, immutable pass inputs and honest read-ahead refusal. No production policy or new API; next engineering choice follows that experiment.
+
+## Later-page proof assessed — 2026-11-16T16:55Z
+
+Research444079da is complete and retained: root verifier/fresharchive49entries pass, protected source unchanged. Next coherent private source slice is the explicitly requested positive shipped-page threshold described in later-page-checkpoint-2026-11-16/ROOT-ASSESSMENT.md. Preserve all old boundaries/guards, safe>=target semantics and actual page status, invalid/beyond/overshoot behavior, immutable single-snapshot branches. DSpre-review/fullfinalsuite/finalSolHIGH before merge. No automatic selection, multi-retention, publicAPI or preview.
