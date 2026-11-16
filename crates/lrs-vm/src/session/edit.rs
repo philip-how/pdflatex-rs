@@ -209,6 +209,19 @@ pub(crate) struct SessionEditAdmission {
 
 const MAX_LATE_RESOURCES: usize = 4096;
 const MAX_LATE_RESOURCE_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_LATE_LOOKUPS: usize = 4096;
+const MAX_LATE_LOOKUP_BYTES: usize = 1024 * 1024;
+
+/// Each external request has its own receipt, even if several spellings
+/// currently resolve to the same resource. A miss describes the whole search.
+#[derive(Clone, Debug)]
+struct LateLookup {
+    request: Vec<u8>,
+    format: Format,
+    origin: Option<LookupVia>,
+    target: Option<TargetIdentity>,
+    absence: bool,
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct LateResource {
@@ -224,6 +237,8 @@ pub(crate) struct EditGuard {
     pub(crate) admitted_raw_len: u64,
     pub(crate) late_resources: Vec<LateResource>,
     pub(crate) late_hashed_bytes: u64,
+    late_lookups: Vec<LateLookup>,
+    late_lookup_bytes: usize,
     pub(crate) poisoned: Option<EditMismatch>,
 }
 
@@ -248,6 +263,8 @@ impl EditGuard {
             admitted_raw_len,
             late_resources: Vec::new(),
             late_hashed_bytes: 0,
+            late_lookups: Vec::new(),
+            late_lookup_bytes: 0,
             poisoned: None,
         }
     }
@@ -328,6 +345,22 @@ impl EditGuard {
         if origin == Some(LookupVia::Overlay) {
             return;
         }
+        let bytes = self.late_lookup_bytes.saturating_add(request.len());
+        if self.late_lookups.len() >= MAX_LATE_LOOKUPS || bytes > MAX_LATE_LOOKUP_BYTES {
+            self.note_poison(EditMismatch::new(
+                "LateLookupOverflow",
+                "late lookup receipt budget exceeded",
+            ));
+            return;
+        }
+        self.late_lookup_bytes = bytes;
+        self.late_lookups.push(LateLookup {
+            request: request.to_vec(),
+            format,
+            origin,
+            target: target.cloned(),
+            absence,
+        });
         if let Some(target) = target {
             if target.id == self.source.canonical {
                 return;
@@ -367,8 +400,8 @@ impl EditGuard {
                 ));
                 return;
             }
-            // A new local absence is covered by the captured local baseline;
-            // a new outside-root absence is still an unreceipted answer.
+            // This provisional miss may search outside cwd. Its receipt must
+            // be re-resolved over the full search policy before publication.
             if self.readset.local_baseline.covers_path(
                 &self
                     .readset
@@ -565,6 +598,10 @@ impl EditGuard {
                     self.source.canonical.display().to_string(),
                 ));
             }
+        }
+        let view = self.readset.resolver.fresh_memo_view();
+        for lookup in &self.late_lookups {
+            validate_late_lookup(&self.readset, &view, lookup)?;
         }
         for resource in &self.late_resources {
             let Some(expected) = resource.whole_sha256 else {
@@ -969,6 +1006,63 @@ fn validate_lookup_observation(
             Ok(())
         }
     }
+}
+
+fn validate_late_lookup(
+    readset: &EditReadset,
+    view: &Kpse,
+    lookup: &LateLookup,
+) -> Result<(), EditMismatch> {
+    validate_lookup_observation(
+        readset,
+        view,
+        &lookup.request,
+        lookup.format,
+        lookup.origin,
+        lookup.target.as_ref(),
+        lookup.absence,
+    )?;
+    let Some(target) = &lookup.target else {
+        return Ok(());
+    };
+    use std::os::unix::ffi::OsStrExt;
+    let local = readset
+        .cwd
+        .join(Path::new(std::ffi::OsStr::from_bytes(&lookup.request)));
+    let (entry, origin) = if crate::host::readable_input(&local) {
+        (local, LookupVia::Local)
+    } else {
+        let (path, origin) = view
+            .find_with_origin(&lookup.request, lookup.format)
+            .ok_or_else(|| {
+                EditMismatch::new(
+                    "LookupBecameAbsent",
+                    target.entry_path.display().to_string(),
+                )
+            })?;
+        let path = if path.is_absolute() {
+            path
+        } else {
+            readset.cwd.join(path)
+        };
+        let origin = match origin {
+            lrs_kpse::SearchOrigin::Direct => LookupVia::Direct,
+            lrs_kpse::SearchOrigin::Database => LookupVia::Database,
+            lrs_kpse::SearchOrigin::Disk => LookupVia::Disk,
+        };
+        (path, origin)
+    };
+    if entry != target.entry_path
+        || Some(origin) != lookup.origin
+        || std::fs::canonicalize(&entry).ok().as_ref() != Some(&target.id)
+        || std::fs::read_link(&entry).ok() != target.symlink
+    {
+        return Err(EditMismatch::new(
+            "LateLookupIdentityChanged",
+            target.entry_path.display().to_string(),
+        ));
+    }
+    validate_external_identity(target)
 }
 
 fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<(), EditMismatch> {

@@ -1263,3 +1263,171 @@ fn edit_negative_branch_openout_alias_cannot_overwrite_main_source() {
     owner.discard();
     cleanup(&root);
 }
+
+// A real tracked snapshot supplies the readset; each layer below exercises the
+// runtime lookup/read/commit seams without needing synthetic font programs.
+fn review_late_lookup_fixture(
+    root: &Path,
+) -> (
+    PathBuf,
+    PathBuf,
+    Session,
+    CompileAttempt,
+    SessionEditAdmission,
+) {
+    let template = prepare_plain(root);
+    let run = root.join("review-run");
+    copy_tree_preserving(&template, &run);
+    let external = root.join("external-search");
+    std::fs::create_dir_all(external.join("first")).unwrap();
+    std::fs::create_dir_all(external.join("second")).unwrap();
+    let search = format!(
+        "{}:{}:",
+        external.join("first").display(),
+        external.join("second").display()
+    );
+    let session = Session::new_with_env_overrides(
+        &PathBuf::from(format_path().unwrap()),
+        &run,
+        enabled_profile(),
+        vec![
+            ("TFMFONTS".into(), search.clone()),
+            ("TEXINPUTS".into(), search),
+        ],
+    )
+    .unwrap();
+    let mut owner = start(&session, "main.tex", "main");
+    assert!(matches!(
+        owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+        RunUntil::Paused(_)
+    ));
+    let snapshot = owner.snapshot().unwrap();
+    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .unwrap();
+    (run, external, session, owner, admission)
+}
+
+fn review_guard_layer(
+    run: &Path,
+    session: &Session,
+    admission: &SessionEditAdmission,
+) -> FileLayer {
+    let mut layer = FileLayer::with_policy(
+        run.to_path_buf(),
+        run.to_path_buf(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::Enabled,
+    );
+    layer.install_edit_guard(EditGuard::new(
+        admission.readset.clone(),
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    ));
+    layer
+}
+
+#[test]
+fn edit_review_late_font_lookup_revalidates_request_and_alias_identity() {
+    if format_path().is_none() {
+        return;
+    }
+    use std::os::unix::fs::symlink;
+    for change in [
+        "stable",
+        "retarget",
+        "same-bytes-retarget",
+        "second-alias",
+        "search-shadow",
+    ] {
+        let root = scratch(&format!("review-font-{change}"));
+        let (run, external, session, owner, admission) = review_late_lookup_fixture(&root);
+        let a = external.join("a.tfm");
+        let b = external.join("b.tfm");
+        std::fs::write(&a, b"first font bytes").unwrap();
+        std::fs::write(
+            &b,
+            if change == "same-bytes-retarget" {
+                b"first font bytes".as_slice()
+            } else {
+                b"other font bytes".as_slice()
+            },
+        )
+        .unwrap();
+        let entry = external.join("second/review.tfm");
+        symlink(&a, &entry).unwrap();
+        let mut layer = review_guard_layer(&run, &session, &admission);
+        let request = if change == "search-shadow" {
+            "review".to_string()
+        } else {
+            entry.to_str().unwrap().to_string()
+        };
+        let (path, _) = layer.find_file(&request, lrs_kpse::Format::Tfm).unwrap();
+        assert_eq!(
+            layer.read_file(&path, super::io::ReadMode::Whole).unwrap(),
+            b"first font bytes"
+        );
+        if change == "second-alias" {
+            let alias = external.join("alias.tfm");
+            symlink(&a, &alias).unwrap();
+            let (path, _) = layer
+                .find_file(alias.to_str().unwrap(), lrs_kpse::Format::Tfm)
+                .unwrap();
+            layer.read_file(&path, super::io::ReadMode::Whole).unwrap();
+            std::fs::remove_file(&alias).unwrap();
+            symlink(&b, &alias).unwrap();
+        } else if change == "search-shadow" {
+            std::fs::write(external.join("first/review.tfm"), b"other font bytes").unwrap();
+        } else if change != "stable" {
+            std::fs::remove_file(&entry).unwrap();
+            symlink(&b, &entry).unwrap();
+        }
+        let before = record_files(&run);
+        let result = layer.commit();
+        if change == "stable" {
+            assert!(result.is_ok(), "{result:?}");
+        } else {
+            assert!(
+                matches!(result, Err(CommitError::EditEpochChanged { .. })),
+                "{change}: {result:?}"
+            );
+        }
+        assert_eq!(before, record_files(&run));
+        owner.discard();
+        cleanup(&root);
+    }
+}
+
+#[test]
+fn edit_review_new_relative_miss_revalidated_across_external_search_roots() {
+    if format_path().is_none() {
+        return;
+    }
+    for appear in [false, true] {
+        let root = scratch("review-new-miss");
+        let (run, external, session, owner, admission) = review_late_lookup_fixture(&root);
+        let mut layer = review_guard_layer(&run, &session, &admission);
+        assert!(layer
+            .find_file("review-new-miss.tex", lrs_kpse::Format::Tex)
+            .is_none());
+        if appear {
+            std::fs::write(external.join("first/review-new-miss.tex"), b"now present").unwrap();
+        }
+        let before = record_files(&run);
+        let result = layer.commit();
+        if appear {
+            assert!(
+                matches!(result, Err(CommitError::EditEpochChanged { .. })),
+                "{result:?}"
+            );
+        } else {
+            assert!(result.is_ok(), "{result:?}");
+        }
+        assert_eq!(before, record_files(&run));
+        owner.discard();
+        cleanup(&root);
+    }
+}
