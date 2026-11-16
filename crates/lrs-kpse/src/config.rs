@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub(crate) type EnvMap = HashMap<String, String>;
 
@@ -112,6 +113,15 @@ pub(crate) fn compile_default(var: &str) -> Option<&'static str> {
     })
 }
 
+/// A `texmf.cnf` file that was actually read while building the resolver.
+/// The bytes are retained only when an opt-in observer asks for source
+/// provenance; ordinary callers keep the historical parse-and-drop behaviour.
+#[derive(Clone, Debug)]
+pub(crate) struct ConfigSource {
+    pub(crate) path: PathBuf,
+    pub(crate) bytes: Option<Arc<[u8]>>,
+}
+
 /// All configuration known to the resolver.  Variables from the
 /// environment override texmf.cnf; earlier texmf.cnf files (and earlier
 /// lines in one file) override later ones.
@@ -122,18 +132,24 @@ pub(crate) struct Config {
     pub env: EnvMap,
     pub cnf: HashMap<String, String>,
     pub cnf_files: Vec<PathBuf>,
+    /// Actual bytes of the files in `cnf_files`, in the same order, when the
+    /// caller requested source provenance.
+    pub(crate) sources: Vec<ConfigSource>,
     pub sel: SelfAuto,
 }
 
 impl Config {
     /// Relative `TEXMFCNF` elements are resolved under `cwd` instead of the
-    /// process working directory.
+    /// process working directory.  With `track_sources`, a copy of each
+    /// loaded configuration file is taken from the same read that is parsed,
+    /// never a later independent re-read.
     pub fn load_in(
         progname: &str,
         engine: &str,
         selfdir: &Path,
         env: EnvMap,
         cwd: Option<&Path>,
+        track_sources: bool,
     ) -> Config {
         let progname = progname.rsplit('/').next().unwrap_or(progname).to_string();
         let mut cfg = Config {
@@ -142,6 +158,7 @@ impl Config {
             env,
             cnf: HashMap::new(),
             cnf_files: Vec::new(),
+            sources: Vec::new(),
             sel: SelfAuto::from_selfdir(selfdir),
         };
 
@@ -159,6 +176,12 @@ impl Config {
             if file.is_file() {
                 if let Ok(data) = std::fs::read(&file) {
                     parse_cnf(&data, &mut cfg.cnf);
+                    if track_sources {
+                        cfg.sources.push(ConfigSource {
+                            path: file.clone(),
+                            bytes: Some(Arc::from(data.as_slice())),
+                        });
+                    }
                     cfg.cnf_files.push(file);
                 }
             }

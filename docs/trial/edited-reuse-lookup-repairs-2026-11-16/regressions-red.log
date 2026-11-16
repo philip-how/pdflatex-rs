@@ -1,0 +1,45 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-6c15f86e/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.89s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 2 tests
+test session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity ... 
+thread 'session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity' (3782904) panicked at crates/lrs-vm/src/session/edit_admission_tests.rs:1328:16:
+retarget: Ok(Committed { log: None, outputs: [], pdf: None, journal: [Lookup { format: Tfm, name: [47, 118, 97, 114, 47, 116, 109, 112, 47, 108, 114, 115, 45, 115, 110, 97, 112, 115, 104, 111, 116, 45, 114, 101, 118, 105, 101, 119, 45, 102, 111, 110, 116, 45, 114, 101, 116, 97, 114, 103, 101, 116, 45, 51, 55, 56, 50, 57, 48, 51, 45, 49, 47, 101, 120, 116, 101, 114, 110, 97, 108, 45, 115, 101, 97, 114, 99, 104, 47, 115, 101, 99, 111, 110, 100, 47, 114, 101, 118, 105, 101, 119, 46, 116, 102, 109], outcome: Present { path: "/var/tmp/lrs-snapshot-review-font-retarget-3782903-1/external-search/second/review.tfm", via: Local } }, Read { target: "/var/tmp/lrs-snapshot-review-font-retarget-3782903-1/external-search/a.tfm", mode: Whole, result_len: 16 }] })
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots ... 
+thread 'session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots' (3782906) panicked at crates/lrs-vm/src/session/edit_admission_tests.rs:1343:21:
+Ok(Committed { log: None, outputs: [], pdf: None, journal: [Lookup { format: Tex, name: [114, 101, 118, 105, 101, 119, 45, 110, 101, 119, 45, 109, 105, 115, 115, 46, 116, 101, 120], outcome: Absent }] })
+FAILED
+
+failures:
+
+failures:
+    session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity
+    session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 390 filtered out; finished in 5.50s
+
+error: test failed, to rerun pass `-p lrs-vm --lib`

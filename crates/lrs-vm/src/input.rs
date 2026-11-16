@@ -214,17 +214,16 @@ impl Vm {
             (self.host.read_file_lines(&path), None)
         };
         let file = self.files.len();
+        if session {
+            let raw = raw_bytes.as_deref().unwrap_or(&[]);
+            self.host.note_source_open(file, &path, raw, &lines);
+        }
         self.files.push(FileData {
             name: fname.name.clone(),
             display: display.clone(),
             lines,
             next: 0,
         });
-        if session {
-            let prefetched = raw_bytes.as_ref().map_or(0, Vec::len);
-            let lines = self.files[file].lines.len();
-            self.host.note_source_open(file, &path, prefetched, lines);
-        }
         if let (Some(canonical), Some(bytes)) = (tracked_aux, raw_bytes) {
             self.note_loaded_input_read(canonical, &display, file, bytes);
         }

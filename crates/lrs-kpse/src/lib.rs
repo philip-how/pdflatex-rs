@@ -46,8 +46,8 @@ pub enum SearchOrigin {
 
 /// A kpathsea-compatible resolver instance.
 pub struct Kpse {
-    pub(crate) cfg: config::Config,
-    pub(crate) dbs: Vec<db::Db>,
+    pub(crate) cfg: Arc<config::Config>,
+    pub(crate) dbs: Arc<Vec<db::Db>>,
     pub(crate) try_std_extension_first: bool,
     pub(crate) casefold: bool,
     /// Bound directory for relative search elements and explicit relative
@@ -56,6 +56,44 @@ pub struct Kpse {
     pub(crate) elements_cache: Mutex<HashMap<Format, Arc<Vec<String>>>>,
     pub(crate) disk_scan_cache: Mutex<HashMap<String, Arc<Vec<PathBuf>>>>,
     pub(crate) listings: Mutex<HashMap<PathBuf, Arc<Vec<DiskEntry>>>>,
+    /// Whether immutable source bytes were retained at load time.
+    pub(crate) tracked_sources: bool,
+    /// Every database root that was considered, and whether `ls-R` loaded.
+    pub(crate) db_candidates: Vec<(PathBuf, bool)>,
+}
+
+/// One configuration file and the exact bytes that were parsed.
+#[derive(Clone, Debug)]
+pub struct KpseSourceFile {
+    pub path: PathBuf,
+    pub bytes: Option<Arc<[u8]>>,
+}
+
+/// One `ls-R` database root and the exact files that were parsed.  `loaded`
+/// is false when the root was searched but had no readable `ls-R`.
+#[derive(Clone, Debug)]
+pub struct KpseDatabaseSource {
+    pub root: PathBuf,
+    pub loaded: bool,
+    /// Whether the exact bytes were retained by a tracked resolver.
+    pub tracked: bool,
+    pub ls_r: Option<Arc<[u8]>>,
+    pub aliases: Option<Arc<[u8]>>,
+}
+
+/// Immutable, byte-backed description of the launch configuration and
+/// database state.  It is produced only by a resolver built for tracking; an
+/// ordinary resolver reports the same paths without retained bytes.
+#[derive(Clone, Debug)]
+pub struct KpseSourceProvenance {
+    pub progname: String,
+    pub engine: String,
+    pub cwd: Option<PathBuf>,
+    pub try_std_extension_first: bool,
+    pub casefold: bool,
+    pub env: Vec<(String, String)>,
+    pub config_files: Vec<KpseSourceFile>,
+    pub databases: Vec<KpseDatabaseSource>,
 }
 
 impl Kpse {
@@ -75,7 +113,7 @@ impl Kpse {
         selfdir: impl AsRef<Path>,
         env: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Kpse, Error> {
-        Self::build(progname, selfdir.as_ref(), env, None)
+        Self::build(progname, selfdir.as_ref(), env, None, false)
     }
 
     /// Build a resolver whose relative search elements and explicit relative
@@ -93,6 +131,26 @@ impl Kpse {
             selfdir.as_ref(),
             env,
             Some(cwd.as_ref().to_path_buf()),
+            false,
+        )
+    }
+
+    /// Same as [`Kpse::with_env_at`] but retains the exact `texmf.cnf`,
+    /// `ls-R` and `aliases` bytes that were parsed, for an opt-in
+    /// observation baseline.  Ordinary callers must use the non-tracked
+    /// constructor so they pay no extra memory or hashing cost.
+    pub fn with_env_at_tracked(
+        progname: &str,
+        selfdir: impl AsRef<Path>,
+        env: impl IntoIterator<Item = (String, String)>,
+        cwd: impl AsRef<Path>,
+    ) -> Result<Kpse, Error> {
+        Self::build(
+            progname,
+            selfdir.as_ref(),
+            env,
+            Some(cwd.as_ref().to_path_buf()),
+            true,
         )
     }
 
@@ -101,10 +159,18 @@ impl Kpse {
         selfdir: &Path,
         env: impl IntoIterator<Item = (String, String)>,
         cwd: Option<PathBuf>,
+        track_sources: bool,
     ) -> Result<Kpse, Error> {
         let env: HashMap<String, String> = env.into_iter().collect();
         let engine = progname.rsplit('/').next().unwrap_or(progname).to_string();
-        let cfg = config::Config::load_in(progname, &engine, selfdir, env, cwd.as_deref());
+        let cfg = config::Config::load_in(
+            progname,
+            &engine,
+            selfdir,
+            env,
+            cwd.as_deref(),
+            track_sources,
+        );
 
         let try_std_extension_first = cfg
             .var_value("try_std_extension_first")
@@ -118,6 +184,7 @@ impl Kpse {
             .unwrap_or(true);
 
         let mut dbs = Vec::new();
+        let mut db_candidates = Vec::new();
         let mut seen = HashSet::new();
         let chain = cfg.var_chain("TEXMFDBS", true);
         if !chain.is_empty() {
@@ -126,22 +193,103 @@ impl Kpse {
                 if dir.is_empty() || !seen.insert(dir.to_string()) {
                     continue;
                 }
-                if let Some(db) = db::Db::load(&self_absolute(cwd.as_deref(), Path::new(dir))) {
+                let root = self_absolute(cwd.as_deref(), Path::new(dir));
+                let loaded = db::Db::load_with(&root, track_sources);
+                db_candidates.push((root, loaded.is_some()));
+                if let Some(db) = loaded {
                     dbs.push(db);
                 }
             }
         }
 
         Ok(Kpse {
-            cfg,
-            dbs,
+            cfg: Arc::new(cfg),
+            dbs: Arc::new(dbs),
             try_std_extension_first,
             casefold,
             cwd,
             elements_cache: Mutex::new(HashMap::new()),
             disk_scan_cache: Mutex::new(HashMap::new()),
             listings: Mutex::new(HashMap::new()),
+            tracked_sources: track_sources,
+            db_candidates,
         })
+    }
+
+    /// A private resolver view with empty volatile memo caches that shares
+    /// only the immutable configuration/database baseline.  A branch must use
+    /// this instead of inheriting another branch's negative listings or
+    /// directory scans.
+    pub fn fresh_memo_view(&self) -> Kpse {
+        Kpse {
+            cfg: Arc::clone(&self.cfg),
+            dbs: Arc::clone(&self.dbs),
+            try_std_extension_first: self.try_std_extension_first,
+            casefold: self.casefold,
+            cwd: self.cwd.clone(),
+            elements_cache: Mutex::new(HashMap::new()),
+            disk_scan_cache: Mutex::new(HashMap::new()),
+            listings: Mutex::new(HashMap::new()),
+            tracked_sources: self.tracked_sources,
+            db_candidates: self.db_candidates.clone(),
+        }
+    }
+
+    /// True when both views share the exact immutable config/database
+    /// baseline (and therefore may differ only in volatile memo state).
+    pub fn shares_immutable_baseline(&self, other: &Kpse) -> bool {
+        Arc::ptr_eq(&self.cfg, &other.cfg) && Arc::ptr_eq(&self.dbs, &other.dbs)
+    }
+
+    /// Immutable launch provenance.  Byte fields are populated only when the
+    /// resolver was built with [`Kpse::with_env_at_tracked`].
+    pub fn source_provenance(&self) -> KpseSourceProvenance {
+        let mut env: Vec<(String, String)> = self
+            .cfg
+            .env
+            .iter()
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        env.sort();
+        let config_files = self
+            .cfg
+            .sources
+            .iter()
+            .map(|source| KpseSourceFile {
+                path: source.path.clone(),
+                bytes: source.bytes.clone(),
+            })
+            .collect();
+        // Keep the actual TEXMFDBS search order; two roots with the same
+        // files but a different precedence are different provenance.
+        let databases: Vec<KpseDatabaseSource> = self
+            .db_candidates
+            .iter()
+            .map(|(root, loaded)| {
+                let source = self
+                    .dbs
+                    .iter()
+                    .find(|db| db.root() == root)
+                    .map(|db| db.source());
+                KpseDatabaseSource {
+                    root: root.clone(),
+                    loaded: *loaded,
+                    tracked: source.is_some_and(|source| source.tracked),
+                    ls_r: source.and_then(|source| source.ls_r.clone()),
+                    aliases: source.and_then(|source| source.aliases.clone()),
+                }
+            })
+            .collect();
+        KpseSourceProvenance {
+            progname: self.cfg.progname.clone(),
+            engine: self.cfg.engine.clone(),
+            cwd: self.cwd.clone(),
+            try_std_extension_first: self.try_std_extension_first,
+            casefold: self.casefold,
+            env,
+            config_files,
+            databases,
+        }
     }
 
     /// Drop the volatile search caches.  The configuration and `ls-R`

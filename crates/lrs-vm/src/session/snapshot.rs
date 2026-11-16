@@ -33,6 +33,9 @@ use std::sync::Arc;
 use crate::ids::TokenList;
 use crate::{InputName, Vm};
 
+use super::edit::{
+    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, SessionEditAdmission,
+};
 use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
 
 /// The stable main-control boundaries this core supports.
@@ -54,6 +57,8 @@ pub(crate) enum SnapshotError {
     Unsupported(String),
     /// Restoring into a different `Session` identity/baseline is forbidden.
     DifferentSession,
+    /// An edit admission token was produced by a different snapshot.
+    AdmissionFromDifferentSnapshot,
 }
 
 impl std::fmt::Display for SnapshotError {
@@ -66,6 +71,9 @@ impl std::fmt::Display for SnapshotError {
                     f,
                     "snapshot belongs to a different session identity/baseline"
                 )
+            }
+            SnapshotError::AdmissionFromDifferentSnapshot => {
+                write!(f, "admission token belongs to a different snapshot")
             }
         }
     }
@@ -86,7 +94,10 @@ pub(crate) struct SessionSnapshot {
     /// Exact command-line source argument retained for diagnostics; resume
     /// never re-runs startup from it.
     source_arg: String,
-    vm: Vm,
+    /// Process-local token binding edit admissions to this exact snapshot.
+    pub(crate) capture_id: Arc<()>,
+    pub(crate) edit_baseline: EditSnapshotBaseline,
+    pub(crate) vm: Vm,
 }
 
 /// Result of running toward a requested boundary.
@@ -175,7 +186,11 @@ impl CompileAttempt {
             ));
         }
         let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
-        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        // The bounded local baseline is captured once, on the snapshot clone,
+        // so the paused original stays untouched.  Disabled sessions no-op.
+        vm.host.capture_local_baseline_if_observed();
+        let edit_baseline = edit::capture_edit_baseline(&vm);
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -184,6 +199,8 @@ impl CompileAttempt {
             },
             boundary,
             source_arg: self.source_arg.clone(),
+            capture_id: Arc::new(()),
+            edit_baseline,
             vm,
         })
     }
@@ -221,13 +238,65 @@ impl SessionSnapshot {
             return Err(SnapshotError::DifferentSession);
         }
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let status = AttemptStatus {
+            exit_failure: vm.exit_failure(),
+            pages: vm.total_pages,
+        };
         Ok(CompileAttempt {
             vm,
             source_arg: self.source_arg.clone(),
             prepared: std::time::Instant::now(),
             setup: std::time::Duration::ZERO,
             run_time: None,
-            status: AttemptStatus::default(),
+            status,
+            phase: AttemptPhase::Paused,
+            paused_at: Some(self.boundary),
+            session_identity: Arc::clone(&self.identity.session),
+            session_cwd: self.identity.cwd.clone(),
+            session_format_sha256: self.identity.format_sha256,
+        })
+    }
+
+    pub(crate) fn same_session(&self, session: &Session) -> bool {
+        Arc::ptr_eq(&self.identity.session, &session.identity)
+            && self.identity.cwd == session.env.cwd
+            && self.identity.format_sha256 == session.format.sha256
+    }
+
+    /// Pure, read-only admission of one main-source unread-suffix edit.
+    /// Failure leaves the snapshot, paused owner and durable outputs
+    /// byte-identical.
+    pub(crate) fn admit_main_suffix_edit(
+        &self,
+        session: &Session,
+        edited: EditedInput<'_>,
+    ) -> Result<SessionEditAdmission, EditAdmissionError> {
+        edit::admit(self, session, edited)
+    }
+
+    /// Derive an independent paused branch from a previously admitted edit.
+    /// Only the main source suffix and a memory source overlay are rewritten.
+    pub(crate) fn instantiate_edited(
+        &self,
+        admission: SessionEditAdmission,
+    ) -> Result<CompileAttempt, SnapshotError> {
+        if !Arc::ptr_eq(&self.capture_id, &admission.snapshot_id) {
+            return Err(SnapshotError::AdmissionFromDifferentSnapshot);
+        }
+        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let vm = edit::derive(self, &admission, vm)
+            .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        let status = AttemptStatus {
+            exit_failure: vm.exit_failure(),
+            pages: vm.total_pages,
+        };
+        Ok(CompileAttempt {
+            vm,
+            source_arg: self.source_arg.clone(),
+            prepared: std::time::Instant::now(),
+            setup: std::time::Duration::ZERO,
+            run_time: None,
+            status,
             phase: AttemptPhase::Paused,
             paused_at: Some(self.boundary),
             session_identity: Arc::clone(&self.identity.session),
@@ -240,6 +309,11 @@ impl SessionSnapshot {
     #[cfg(test)]
     pub(crate) fn captured_vm(&self) -> &Vm {
         &self.vm
+    }
+
+    #[cfg(test)]
+    pub(crate) fn observation_ledger(&self) -> Option<&super::ObservationLedger> {
+        self.vm.host.observation_ledger()
     }
 
     /// Cheap diagnostic digest of the mutable graph.  This is a test aid, not

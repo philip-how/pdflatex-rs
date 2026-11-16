@@ -1,0 +1,28 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /var/tmp/lrs-edit-lookup-repairs-2026-11-16/helpers/lrs_vm-libtest-lookup-repair.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0xb3e391: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 752.
+Breakpoint 2 at 0xb3e6b5: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 758.
+Breakpoint 3 at 0xbc1387: file crates/lrs-vm/src/session/edit.rs, line 551.
+Breakpoint 4 at 0xb3e9e5: file crates/lrs-vm/src/session/edit_admission_tests.rs, line 768.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+running 1 test
+test session::edit_admission_tests::edit_plain_disk_committed_branch_publishes_exact_edited_outputs ... [New Thread 0x7ffff7bff6c0 (LWP 3787270)]
+INJECTED /var/tmp/lrs-snapshot-edit-commit-3787262-0/oracle/main.tex
+INJECTED /var/tmp/lrs-snapshot-edit-commit-3787262-0/run/main.tex
+UNCHANGED font control stable-a
+COMMIT RETURNED SUCCESS; final font entry= a.tfm
+ok
+[Thread 0x7ffff7bff6c0 (LWP 3787270) exited]
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 391 filtered out; finished in 2.41s
+
+[Inferior 1 (process 3787262) exited normally]

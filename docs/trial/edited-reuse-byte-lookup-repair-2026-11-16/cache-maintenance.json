@@ -1,0 +1,1528 @@
+{
+  "utc": "2026-11-16T12:47:10.121427+00:00",
+  "removed": [
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libzerocopy-6a64d24d23791a44.rlib",
+      "bytes": 15776634
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_chacha-6e27750056295644.rlib",
+      "bytes": 210268
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libminiz_oxide-a320b61c205e4d36.rlib",
+      "bytes": 604190
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libencoding_rs-1861faad38dd12cc.rlib",
+      "bytes": 1750592
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libencoding_rs-7653392b07422799.rlib",
+      "bytes": 1749040
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrc32fast-192620638063c3e4.rlib",
+      "bytes": 95486
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libminiz_oxide-da9813ea34801fe4.rlib",
+      "bytes": 613350
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libequivalent-8c403fbaaaf7e8e8.rlib",
+      "bytes": 12778
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libequivalent-61947bcc25d3850f.rlib",
+      "bytes": 12782
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbitflags-61964b4b15928bbb.rlib",
+      "bytes": 267578
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmemchr-d24b3018548f5819.rlib",
+      "bytes": 1494686
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsyn-175dd3a6010876e8.rlib",
+      "bytes": 6261194
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libdigest-dabdcbd9b9dd3235.rlib",
+      "bytes": 204720
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libhashbrown-c5c3c70eb224957b.rlib",
+      "bytes": 1519184
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcore_detect-594afc3c157fa0ba.rlib",
+      "bytes": 363910
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbytecount-71240334b67de9db.rlib",
+      "bytes": 18660
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libhashbrown-bb329a08682f647b.rlib",
+      "bytes": 1531244
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libversion_check-c7704b6f6791e123.rlib",
+      "bytes": 415014
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libttf_parser-e4a8a4ca824c9f9f.rlib",
+      "bytes": 4268290
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde-1ae7eeb41be190f4.rlib",
+      "bytes": 1016528
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmd5-3eab847c46f4ab8e.rlib",
+      "bytes": 86766
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbincode-af14d6f175d4e785.rlib",
+      "bytes": 728424
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_vm-ebdc5f9c16af922c.rlib",
+      "bytes": 19543706
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librangemap-164622950ebe23ef.rlib",
+      "bytes": 541634
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_kpse-563049f05ec47c0d.rlib",
+      "bytes": 626828
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libweezl-c54eb17aece34bae.rlib",
+      "bytes": 438236
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcpufeatures-79eb6d1c224ba639.rlib",
+      "bytes": 43476
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimd_adler32-bed1e234776ba799.rlib",
+      "bytes": 535536
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libinout-f1dd6b3f64dd9386.rlib",
+      "bytes": 93056
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde_core-a2c804713c46a48b.rlib",
+      "bytes": 5567560
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libitoa-4ba3f3916038220c.rlib",
+      "bytes": 91478
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_padding-911a46ae20ce7d2c.rlib",
+      "bytes": 73742
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtypenum-a0341018a23d42cb.rlib",
+      "bytes": 2855948
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libscopeguard-acaf734f00885ef8.rlib",
+      "bytes": 30570
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_ident-8428be34d79ed9c6.rlib",
+      "bytes": 52662
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libzerocopy-e250779dce54a8b3.rlib",
+      "bytes": 15798354
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libaes-4025d66feef220a2.rlib",
+      "bytes": 1422534
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde_core-68f8e5893db5310f.rlib",
+      "bytes": 5216008
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libstringprep-1a7cd24c4dbd628b.rlib",
+      "bytes": 707008
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libecb-6cc8414a26c8e959.rlib",
+      "bytes": 44940
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgeneric_array-954686c9ce457888.rlib",
+      "bytes": 1018640
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbitflags-a5c73fd6eabe49f8.rlib",
+      "bytes": 264498
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimd_adler32-2a904599cbbf5f47.rlib",
+      "bytes": 535592
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblibc-5a68d0c1c4858511.rlib",
+      "bytes": 4500024
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtinyvec-75d0843c37307c7c.rlib",
+      "bytes": 955852
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcfg_if-dd8ee173266f90cc.rlib",
+      "bytes": 10002
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbytecount-359e79bcf03d0ee3.rlib",
+      "bytes": 18660
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_properties-8ccfbc03a780fb21.rlib",
+      "bytes": 563940
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libppv_lite86-973a8e2d67a50110.rlib",
+      "bytes": 1164610
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgetrandom-ca0d8cf54c377d9b.rlib",
+      "bytes": 112892
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_core-d29ea40ceb7463eb.rlib",
+      "bytes": 189352
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_padding-d79554a8a1dc1b5d.rlib",
+      "bytes": 73726
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librangemap-07dcd40c3edf5f76.rlib",
+      "bytes": 538706
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcbc-56908f61e81c34f3.rlib",
+      "bytes": 64844
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblibc-8e68c95a80fd8c44.rlib",
+      "bytes": 4505612
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libindexmap-d8e19c5c04cfd2e9.rlib",
+      "bytes": 1821768
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libindexmap-9962bd18781a94ba.rlib",
+      "bytes": 1832936
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libttf_parser-6398655d0108a257.rlib",
+      "bytes": 4268782
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libthiserror-767f3312396e5456.rlib",
+      "bytes": 37136
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libitoa-0864a7aae5eb3e55.rlib",
+      "bytes": 91254
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom-ea20fed8f23553f6.rlib",
+      "bytes": 4733572
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_chacha-b0fac6fc32def860.rlib",
+      "bytes": 213124
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_normalization-699ba3b848a1f387.rlib",
+      "bytes": 1958534
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libflate2-da7b3f7f60c942dd.rlib",
+      "bytes": 781146
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtinyvec-43146e7e8690abe2.rlib",
+      "bytes": 954692
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libaes-bdc51cf451055b49.rlib",
+      "bytes": 1417098
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_buffer-e55a6352120999d5.rlib",
+      "bytes": 71042
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libscopeguard-a296188c0f518ae1.rlib",
+      "bytes": 30842
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libthiserror-2dea70a3e11107ec.rlib",
+      "bytes": 37136
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom-6d6fc54990c25fba.rlib",
+      "bytes": 4910052
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libinout-a5570efb23f23588.rlib",
+      "bytes": 92904
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgeneric_array-c1dde00c67d57a37.rlib",
+      "bytes": 1016560
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_properties-8c21ad3f94743c0e.rlib",
+      "bytes": 563956
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblopdf-cc8e2cb9fe624009.rlib",
+      "bytes": 6431902
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgetrandom-d7925d8958d41c2e.rlib",
+      "bytes": 112444
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom_locate-3760f7ec1be6867b.rlib",
+      "bytes": 72706
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbincode-dff3e87e14f9ff5e.rlib",
+      "bytes": 717476
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblog-11d6ca63c4bde097.rlib",
+      "bytes": 229180
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand-c305878878b82748.rlib",
+      "bytes": 1216952
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_bidi-51791b8ecf4cfccc.rlib",
+      "bytes": 828684
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcpufeatures-951998e3ba638666.rlib",
+      "bytes": 43480
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde-9b47bfbf8114a660.rlib",
+      "bytes": 993176
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtypenum-1eaeea73f7b580d7.rlib",
+      "bytes": 2847444
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libadler2-e1252be98f914f42.rlib",
+      "bytes": 27532
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimdutf8-a4259229bdaaa905.rlib",
+      "bytes": 261712
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libflate2-a541f0f01d76a270.rlib",
+      "bytes": 777100
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsha2-37dd43a3820a2efa.rlib",
+      "bytes": 721606
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_core-cb91858a7d36a8b4.rlib",
+      "bytes": 190480
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libproc_macro2-c2286b7ebb1c28aa.rlib",
+      "bytes": 1187492
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libecb-71e1a40a2f403efb.rlib",
+      "bytes": 44940
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libquote-dcb819ef6dc74149.rlib",
+      "bytes": 506208
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrypto_common-890fd94de7aaf958.rlib",
+      "bytes": 36418
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_normalization-ee80ac3d460d71eb.rlib",
+      "bytes": 1966870
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcfg_if-350ee23df2ba77c1.rlib",
+      "bytes": 10002
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand-8eeee133d98a5ee5.rlib",
+      "bytes": 1232280
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrypto_common-afea4ca54e0a6953.rlib",
+      "bytes": 36586
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimdutf8-ec13281704aa0674.rlib",
+      "bytes": 261980
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblopdf-3171949302c44f63.rlib",
+      "bytes": 6324460
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_kpse-ac503de86c630c9a.rlib",
+      "bytes": 573564
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcipher-a45c034438dca2ac.rlib",
+      "bytes": 288968
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libadler2-9b3952e30c2e7e34.rlib",
+      "bytes": 27516
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom_locate-4edf96cf87f5e599.rlib",
+      "bytes": 72886
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcipher-77264d29e43b78e1.rlib",
+      "bytes": 289918
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_buffer-c2188fe1142d4603.rlib",
+      "bytes": 70562
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libppv_lite86-53c5143b5ecbaa95.rlib",
+      "bytes": 1164914
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libweezl-12e327da760cd3a1.rlib",
+      "bytes": 436812
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_bidi-6ebb1806e92e82b7.rlib",
+      "bytes": 827360
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libstringprep-f8d53fc264077d39.rlib",
+      "bytes": 704488
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_vm-403ee4053f40d58b.rlib",
+      "bytes": 19823668
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcbc-8b2e21e09d1b80b7.rlib",
+      "bytes": 63964
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libdigest-71d0697cf0e8645d.rlib",
+      "bytes": 201636
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsha2-6a8a8e1f666b5a2e.rlib",
+      "bytes": 721866
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmemchr-cd5d770c14b6e74a.rlib",
+      "bytes": 1509570
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrc32fast-2a912cdb0bb019fc.rlib",
+      "bytes": 95438
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcore_detect-f2f1d3517f335187.rlib",
+      "bytes": 363878
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmd5-0d04c8baacccac08.rlib",
+      "bytes": 86762
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblog-7b780f940cf2b3c8.rlib",
+      "bytes": 229576
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_kpse-563049f05ec47c0d.rmeta",
+      "bytes": 156363
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libhashbrown-c5c3c70eb224957b.rmeta",
+      "bytes": 1505331
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom_locate-4edf96cf87f5e599.rmeta",
+      "bytes": 68738
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgeneric_array-c1dde00c67d57a37.rmeta",
+      "bytes": 1009773
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcipher-77264d29e43b78e1.rmeta",
+      "bytes": 284328
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblog-11d6ca63c4bde097.rmeta",
+      "bytes": 210605
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libequivalent-8c403fbaaaf7e8e8.rmeta",
+      "bytes": 8637
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libitoa-4ba3f3916038220c.rmeta",
+      "bytes": 79456
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libaes-4025d66feef220a2.rmeta",
+      "bytes": 1317644
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libindexmap-d8e19c5c04cfd2e9.rmeta",
+      "bytes": 1814853
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcpufeatures-79eb6d1c224ba639.rmeta",
+      "bytes": 39331
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_vm-ebdc5f9c16af922c.rmeta",
+      "bytes": 9816452
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libscopeguard-a296188c0f518ae1.rmeta",
+      "bytes": 26701
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libzerocopy-6a64d24d23791a44.rmeta",
+      "bytes": 15772497
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libweezl-c54eb17aece34bae.rmeta",
+      "bytes": 284511
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcore_detect-594afc3c157fa0ba.rmeta",
+      "bytes": 357392
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblopdf-cc8e2cb9fe624009.rmeta",
+      "bytes": 2746475
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcbc-56908f61e81c34f3.rmeta",
+      "bytes": 60747
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimdutf8-ec13281704aa0674.rmeta",
+      "bytes": 248055
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom-6d6fc54990c25fba.rmeta",
+      "bytes": 4852429
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde_core-68f8e5893db5310f.rmeta",
+      "bytes": 5134833
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom_locate-3760f7ec1be6867b.rmeta",
+      "bytes": 68566
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libadler2-9b3952e30c2e7e34.rmeta",
+      "bytes": 20308
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libinout-f1dd6b3f64dd9386.rmeta",
+      "bytes": 86306
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libecb-71e1a40a2f403efb.rmeta",
+      "bytes": 40844
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libthiserror-767f3312396e5456.rmeta",
+      "bytes": 32999
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_normalization-699ba3b848a1f387.rmeta",
+      "bytes": 1779741
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libthiserror-2dea70a3e11107ec.rmeta",
+      "bytes": 32998
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsyn-175dd3a6010876e8.rmeta",
+      "bytes": 2294583
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcbc-8b2e21e09d1b80b7.rmeta",
+      "bytes": 59866
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libaes-bdc51cf451055b49.rmeta",
+      "bytes": 1313511
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libquote-dcb819ef6dc74149.rmeta",
+      "bytes": 275610
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_core-cb91858a7d36a8b4.rmeta",
+      "bytes": 182127
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_chacha-b0fac6fc32def860.rmeta",
+      "bytes": 161552
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrc32fast-192620638063c3e4.rmeta",
+      "bytes": 51716
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librangemap-07dcd40c3edf5f76.rmeta",
+      "bytes": 534573
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_padding-911a46ae20ce7d2c.rmeta",
+      "bytes": 68632
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcfg_if-350ee23df2ba77c1.rmeta",
+      "bytes": 5884
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libzerocopy-e250779dce54a8b3.rmeta",
+      "bytes": 15794221
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsha2-6a8a8e1f666b5a2e.rmeta",
+      "bytes": 667207
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgeneric_array-954686c9ce457888.rmeta",
+      "bytes": 1011864
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librangemap-164622950ebe23ef.rmeta",
+      "bytes": 537501
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbincode-dff3e87e14f9ff5e.rmeta",
+      "bytes": 699454
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libppv_lite86-53c5143b5ecbaa95.rmeta",
+      "bytes": 1160776
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libecb-6cc8414a26c8e959.rmeta",
+      "bytes": 40845
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libstringprep-f8d53fc264077d39.rmeta",
+      "bytes": 167981
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_core-d29ea40ceb7463eb.rmeta",
+      "bytes": 180997
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libminiz_oxide-a320b61c205e4d36.rmeta",
+      "bytes": 424259
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcfg_if-dd8ee173266f90cc.rmeta",
+      "bytes": 5883
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libttf_parser-e4a8a4ca824c9f9f.rmeta",
+      "bytes": 3526228
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgetrandom-d7925d8958d41c2e.rmeta",
+      "bytes": 87214
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde-9b47bfbf8114a660.rmeta",
+      "bytes": 964946
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrc32fast-2a912cdb0bb019fc.rmeta",
+      "bytes": 51695
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libscopeguard-acaf734f00885ef8.rmeta",
+      "bytes": 26429
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_buffer-e55a6352120999d5.rmeta",
+      "bytes": 65956
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_ident-8428be34d79ed9c6.rmeta",
+      "bytes": 34658
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtinyvec-43146e7e8690abe2.rmeta",
+      "bytes": 950575
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimdutf8-a4259229bdaaa905.rmeta",
+      "bytes": 247814
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde-1ae7eeb41be190f4.rmeta",
+      "bytes": 981454
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmd5-0d04c8baacccac08.rmeta",
+      "bytes": 80784
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_bidi-6ebb1806e92e82b7.rmeta",
+      "bytes": 637667
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libadler2-e1252be98f914f42.rmeta",
+      "bytes": 20319
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbincode-af14d6f175d4e785.rmeta",
+      "bytes": 708614
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libinout-a5570efb23f23588.rmeta",
+      "bytes": 86141
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtypenum-a0341018a23d42cb.rmeta",
+      "bytes": 2849621
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand-c305878878b82748.rmeta",
+      "bytes": 1184878
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libppv_lite86-973a8e2d67a50110.rmeta",
+      "bytes": 1160471
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libttf_parser-6398655d0108a257.rmeta",
+      "bytes": 3526640
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmemchr-cd5d770c14b6e74a.rmeta",
+      "bytes": 1420111
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtypenum-1eaeea73f7b580d7.rmeta",
+      "bytes": 2841120
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrypto_common-890fd94de7aaf958.rmeta",
+      "bytes": 31298
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand-8eeee133d98a5ee5.rmeta",
+      "bytes": 1193085
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmemchr-d24b3018548f5819.rmeta",
+      "bytes": 1398733
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcrypto_common-afea4ca54e0a6953.rmeta",
+      "bytes": 31485
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsha2-37dd43a3820a2efa.rmeta",
+      "bytes": 666880
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_kpse-ac503de86c630c9a.rmeta",
+      "bytes": 155203
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libencoding_rs-7653392b07422799.rmeta",
+      "bytes": 1116108
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_properties-8ccfbc03a780fb21.rmeta",
+      "bytes": 506440
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libminiz_oxide-da9813ea34801fe4.rmeta",
+      "bytes": 424407
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_buffer-c2188fe1142d4603.rmeta",
+      "bytes": 65461
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_normalization-ee80ac3d460d71eb.rmeta",
+      "bytes": 1788558
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libencoding_rs-1861faad38dd12cc.rmeta",
+      "bytes": 1116097
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblibc-8e68c95a80fd8c44.rmeta",
+      "bytes": 4489913
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblrs_vm-403ee4053f40d58b.rmeta",
+      "bytes": 9998473
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libstringprep-1a7cd24c4dbd628b.rmeta",
+      "bytes": 167982
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librand_chacha-6e27750056295644.rmeta",
+      "bytes": 160249
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimd_adler32-2a904599cbbf5f47.rmeta",
+      "bytes": 400712
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libindexmap-9962bd18781a94ba.rmeta",
+      "bytes": 1826003
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libblock_padding-d79554a8a1dc1b5d.rmeta",
+      "bytes": 68631
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libdigest-dabdcbd9b9dd3235.rmeta",
+      "bytes": 198613
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libgetrandom-ca0d8cf54c377d9b.rmeta",
+      "bytes": 87186
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libflate2-a541f0f01d76a270.rmeta",
+      "bytes": 706384
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libitoa-0864a7aae5eb3e55.rmeta",
+      "bytes": 79230
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbitflags-a5c73fd6eabe49f8.rmeta",
+      "bytes": 246156
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libnom-ea20fed8f23553f6.rmeta",
+      "bytes": 4676195
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbitflags-61964b4b15928bbb.rmeta",
+      "bytes": 249240
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_properties-8c21ad3f94743c0e.rmeta",
+      "bytes": 506441
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblopdf-3171949302c44f63.rmeta",
+      "bytes": 2748529
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libsimd_adler32-bed1e234776ba799.rmeta",
+      "bytes": 400669
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbytecount-71240334b67de9db.rmeta",
+      "bytes": 9862
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libtinyvec-75d0843c37307c7c.rmeta",
+      "bytes": 951733
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libunicode_bidi-51791b8ecf4cfccc.rmeta",
+      "bytes": 635956
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libweezl-12e327da760cd3a1.rmeta",
+      "bytes": 284125
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libhashbrown-bb329a08682f647b.rmeta",
+      "bytes": 1517363
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde_core-a2c804713c46a48b.rmeta",
+      "bytes": 5486446
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcore_detect-f2f1d3517f335187.rmeta",
+      "bytes": 357358
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcpufeatures-951998e3ba638666.rmeta",
+      "bytes": 39330
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libversion_check-c7704b6f6791e123.rmeta",
+      "bytes": 76152
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblog-7b780f940cf2b3c8.rmeta",
+      "bytes": 210804
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libbytecount-359e79bcf03d0ee3.rmeta",
+      "bytes": 9861
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libequivalent-61947bcc25d3850f.rmeta",
+      "bytes": 8636
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libcipher-a45c034438dca2ac.rmeta",
+      "bytes": 283355
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libflate2-da7b3f7f60c942dd.rmeta",
+      "bytes": 713711
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmd5-3eab847c46f4ab8e.rmeta",
+      "bytes": 80776
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libdigest-71d0697cf0e8645d.rmeta",
+      "bytes": 195510
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/liblibc-5a68d0c1c4858511.rmeta",
+      "bytes": 4484400
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libproc_macro2-c2286b7ebb1c28aa.rmeta",
+      "bytes": 351203
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcrc32fast-b11dc137b5cb85fa.rlib",
+      "bytes": 228938
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand_chacha-0bd85485d98918f7.rlib",
+      "bytes": 659088
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libgetrandom-85ae3c309839de07.rlib",
+      "bytes": 239920
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand-103629e7cc2a3764.rlib",
+      "bytes": 1474306
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libquote-b4c4bbbe29cc4c75.rlib",
+      "bytes": 450546
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblog-983fa770d1a41853.rlib",
+      "bytes": 280360
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libscopeguard-6d8b48c466c1bda3.rlib",
+      "bytes": 29666
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libencoding_rs-ed312c8fb968997f.rlib",
+      "bytes": 6196760
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libgeneric_array-9e2280c6ee663c60.rlib",
+      "bytes": 1087876
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcpufeatures-873298edf0e2c262.rlib",
+      "bytes": 41572
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcrypto_common-9cd491c63260ff36.rlib",
+      "bytes": 39194
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblopdf-9598d80ba6aa06bd.rlib",
+      "bytes": 43363412
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcore_detect-a6e9bdca6e1647bc.rlib",
+      "bytes": 392062
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_ident-64f281966200242c.rlib",
+      "bytes": 50376
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libblock_buffer-a498c4c3c1ef8a15.rlib",
+      "bytes": 84838
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_properties-e9d050e7c6ae580b.rlib",
+      "bytes": 595020
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libzerocopy-aa4a9b8f2853564a.rlib",
+      "bytes": 16080182
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libproc_macro2-28781a866234da11.rlib",
+      "bytes": 860170
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblrs_vm-d22a23bce655a2f4.rlib",
+      "bytes": 83333538
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libaes-b46a086e8524a902.rlib",
+      "bytes": 2173662
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libthiserror-b0deb1e30eeae46d.rlib",
+      "bytes": 35366
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libadler2-3a90abe044f82e91.rlib",
+      "bytes": 54732
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libnom-4f62964039034c1f.rlib",
+      "bytes": 5233684
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsha2-437dfafb8978d911.rlib",
+      "bytes": 1810728
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libnom_locate-b90f6cb4b7b458b1.rlib",
+      "bytes": 73666
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblrs_kpse-8cf2cc16686e5ca0.rlib",
+      "bytes": 5425082
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsimdutf8-b038e599e160524d.rlib",
+      "bytes": 318636
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libppv_lite86-a8c0eeafe81bdad4.rlib",
+      "bytes": 1177922
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libserde-3afb3523040a9e69.rlib",
+      "bytes": 1219404
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcipher-94296538e691aa93.rlib",
+      "bytes": 308250
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libtypenum-9f1bbe27043021f1.rlib",
+      "bytes": 2862060
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsyn-334f9f09c832f738.rlib",
+      "bytes": 5592748
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libblock_padding-45ef1addcc65825e.rlib",
+      "bytes": 83910
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcfg_if-787d38d72a8ce80d.rlib",
+      "bytes": 8098
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbytecount-500c21985a5b8159.rlib",
+      "bytes": 90088
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbincode-58e4b6e891187b0d.rlib",
+      "bytes": 825310
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libhashbrown-670b50f9400229c0.rlib",
+      "bytes": 1580380
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsimd_adler32-fec51eefbe63736b.rlib",
+      "bytes": 726496
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libmemchr-74a02e1aaf2474ba.rlib",
+      "bytes": 2279190
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libinout-59aa23a8d2385a9a.rlib",
+      "bytes": 106292
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libserde_core-a4528ab2dd9c9c66.rlib",
+      "bytes": 5826972
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libtinyvec-1d7d9407d220c07d.rlib",
+      "bytes": 893412
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libdigest-d9183124aaea6047.rlib",
+      "bytes": 214520
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libindexmap-14e22d584d791052.rlib",
+      "bytes": 1948448
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libflate2-efa731a2e81218a2.rlib",
+      "bytes": 1154034
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_normalization-fc6d9c6636b12672.rlib",
+      "bytes": 2121210
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_bidi-a16c7cf56ae6311d.rlib",
+      "bytes": 2626922
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libminiz_oxide-33861e04f48f9d40.rlib",
+      "bytes": 1742660
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libversion_check-a62799fbcfc2b2e0.rlib",
+      "bytes": 226480
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libecb-3dcd7e5b969570bd.rlib",
+      "bytes": 43924
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libweezl-8b3af4e84ca580b7.rlib",
+      "bytes": 1662036
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librangemap-d4d2f5a95f940390.rlib",
+      "bytes": 571654
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblibc-72d592d8c947b522.rlib",
+      "bytes": 4541124
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand_core-35737409e70f5010.rlib",
+      "bytes": 255040
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libequivalent-7b4364e23573fa24.rlib",
+      "bytes": 10874
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libstringprep-ddf1baa01cb9e4bb.rlib",
+      "bytes": 2762988
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcbc-934a3e354402f790.rlib",
+      "bytes": 67100
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libmd5-58cec3707a12cf44.rlib",
+      "bytes": 114146
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbitflags-ab45e76516f97ef3.rlib",
+      "bytes": 413362
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libttf_parser-5ca74c03d741f5f4.rlib",
+      "bytes": 11319152
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libitoa-5f660d5fc0c4ec24.rlib",
+      "bytes": 149810
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libmd5-58cec3707a12cf44.rmeta",
+      "bytes": 105057
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblrs_kpse-8cf2cc16686e5ca0.rmeta",
+      "bytes": 133170
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_normalization-fc6d9c6636b12672.rmeta",
+      "bytes": 1787715
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libhashbrown-670b50f9400229c0.rmeta",
+      "bytes": 1519259
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblibc-72d592d8c947b522.rmeta",
+      "bytes": 4487668
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libquote-b4c4bbbe29cc4c75.rmeta",
+      "bytes": 285235
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libtypenum-9f1bbe27043021f1.rmeta",
+      "bytes": 2849203
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libproc_macro2-28781a866234da11.rmeta",
+      "bytes": 394860
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librangemap-d4d2f5a95f940390.rmeta",
+      "bytes": 569428
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbincode-58e4b6e891187b0d.rmeta",
+      "bytes": 731477
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbitflags-ab45e76516f97ef3.rmeta",
+      "bytes": 254589
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libstringprep-ddf1baa01cb9e4bb.rmeta",
+      "bytes": 167998
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsimd_adler32-fec51eefbe63736b.rmeta",
+      "bytes": 401018
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libversion_check-a62799fbcfc2b2e0.rmeta",
+      "bytes": 70719
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libecb-3dcd7e5b969570bd.rmeta",
+      "bytes": 41721
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libequivalent-7b4364e23573fa24.rmeta",
+      "bytes": 8636
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libscopeguard-6d8b48c466c1bda3.rmeta",
+      "bytes": 27426
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libthiserror-b0deb1e30eeae46d.rmeta",
+      "bytes": 33138
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcfg_if-787d38d72a8ce80d.rmeta",
+      "bytes": 5883
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libaes-b46a086e8524a902.rmeta",
+      "bytes": 1338583
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libmemchr-74a02e1aaf2474ba.rmeta",
+      "bytes": 1480758
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libnom-4f62964039034c1f.rmeta",
+      "bytes": 4967302
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libminiz_oxide-33861e04f48f9d40.rmeta",
+      "bytes": 428667
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libserde_core-a4528ab2dd9c9c66.rmeta",
+      "bytes": 5612923
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libzerocopy-aa4a9b8f2853564a.rmeta",
+      "bytes": 16077954
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libgeneric_array-9e2280c6ee663c60.rmeta",
+      "bytes": 1080396
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libadler2-3a90abe044f82e91.rmeta",
+      "bytes": 20987
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libtinyvec-1d7d9407d220c07d.rmeta",
+      "bytes": 891200
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsimdutf8-b038e599e160524d.rmeta",
+      "bytes": 257533
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcore_detect-a6e9bdca6e1647bc.rmeta",
+      "bytes": 359744
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libttf_parser-5ca74c03d741f5f4.rmeta",
+      "bytes": 3650030
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libblock_buffer-a498c4c3c1ef8a15.rmeta",
+      "bytes": 77968
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcipher-94296538e691aa93.rmeta",
+      "bytes": 299469
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libbytecount-500c21985a5b8159.rmeta",
+      "bytes": 9861
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcpufeatures-873298edf0e2c262.rmeta",
+      "bytes": 39330
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand_core-35737409e70f5010.rmeta",
+      "bytes": 188929
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsha2-437dfafb8978d911.rmeta",
+      "bytes": 669326
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libsyn-334f9f09c832f738.rmeta",
+      "bytes": 2463607
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblog-983fa770d1a41853.rmeta",
+      "bytes": 217356
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcrypto_common-9cd491c63260ff36.rmeta",
+      "bytes": 32271
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_properties-e9d050e7c6ae580b.rmeta",
+      "bytes": 507212
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libblock_padding-45ef1addcc65825e.rmeta",
+      "bytes": 77002
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand-103629e7cc2a3764.rmeta",
+      "bytes": 1251272
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libinout-59aa23a8d2385a9a.rmeta",
+      "bytes": 94507
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libencoding_rs-ed312c8fb968997f.rmeta",
+      "bytes": 1138689
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libserde-3afb3523040a9e69.rmeta",
+      "bytes": 992614
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcbc-934a3e354402f790.rmeta",
+      "bytes": 64901
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libdigest-d9183124aaea6047.rmeta",
+      "bytes": 204252
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libgetrandom-85ae3c309839de07.rmeta",
+      "bytes": 91023
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_bidi-a16c7cf56ae6311d.rmeta",
+      "bytes": 668297
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblopdf-9598d80ba6aa06bd.rmeta",
+      "bytes": 2416714
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libunicode_ident-64f281966200242c.rmeta",
+      "bytes": 34639
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libppv_lite86-a8c0eeafe81bdad4.rmeta",
+      "bytes": 1175681
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libcrc32fast-b11dc137b5cb85fa.rmeta",
+      "bytes": 52080
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libindexmap-14e22d584d791052.rmeta",
+      "bytes": 1931287
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libitoa-5f660d5fc0c4ec24.rmeta",
+      "bytes": 72711
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librand_chacha-0bd85485d98918f7.rmeta",
+      "bytes": 160220
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/liblrs_vm-d22a23bce655a2f4.rmeta",
+      "bytes": 8084890
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libweezl-8b3af4e84ca580b7.rmeta",
+      "bytes": 302795
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libflate2-efa731a2e81218a2.rmeta",
+      "bytes": 750077
+    },
+    {
+      "path": "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libnom_locate-b90f6cb4b7b458b1.rmeta",
+      "bytes": 71426
+    }
+  ],
+  "reclaimed_bytes": 633136845,
+  "preserved_hashes": {
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/lrs-vm": "2acac0743f4a797c1e942c196babe2f00aa8c6f4320e9472b45b91fb0e0bd87c",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/display_align-c59ee271b0779ec3": "fa1bbcded0ee9e8342656c8fc7dd6776c2b6461437fed8619c27ae92a8733482",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/lrs_vm-19d0d10153096fa3": "e315323bc5f187bb2bdc1bf0e170de7b748b45eed14e2de06dff830baf40251f",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/lrs_vm-92d9dee36e070c84": "2acac0743f4a797c1e942c196babe2f00aa8c6f4320e9472b45b91fb0e0bd87c",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/trace-0bc4e243bdda3559": "96987aafaf22cbf1a55c305f73cc447c1ff03926325a557622a88d1a59706081",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/article-654635c98bb1bb1a": "6782e0c35dbd93da7fafe996e3f69e941f838fa218338d1da9b4489dcc2b14a1",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/quoted_hyphenation-edb1e5c0a3819a1d": "bbc2733655d0b77ac556127c25aeb435db29e53576783426e364cacfa0fad23e",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/lrs_vm-c57a0177e908e770": "13b5d0d5b7f040b689c3c3d0f9c6b62d88ef7b69128fa9b9559f0205d583a122",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libserde_derive-83e2fae1cf26680e.so": "7db3fa90329c812d9fa6e1a1e3fd558cd68b6a97b29332cc21df29e3bba4d55d",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/glyphtounicode-0e770080459332a9": "5387a594ca980b646d8a7b998612785fa0b97346fe6172b019c71edace53ce95",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/hot-c4b3a00be0a95d66": "8d0011b2ca2cee414b026a5de71f068d2d07e213c363ed3313cb64b2c8a50d9c",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/librustversion-dd7572133bcc7edf.so": "9f55806a8efa04146fc13b5f402b60f57412b62c95d1d01dac0d861a6f3eb716",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libmultiversion_no_op-84c96f9cdf602f11.so": "b5b3feeb899a05880c9f0b69f7918a5d8e12f64ee9f716938288660cac416bad",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/array_rules-6c12e68b664b5c5e": "e3298b5f738ffdfdd5f85671e05f493d0807d207c870d6e40647adbf3a5ae68b",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/driver-a93677c0000aa041": "0db81184490e1ec37f9e2c2f699a23c0ee99a815147e48125fba227823396c1e",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/libthiserror_impl-2acef7a206c2a680.so": "e27ec7db65c4095b6ee5493fe75ab693428769a03156cd6619cbde065382440a",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/format-7dd916140fb6e74f": "77798444298f054cb9734a2d47264a9d20bbaff3d1636169b7af0eda0499e780",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/deps/pdf_shipout-07c743e05c64ab03": "866cfa9c424cdcd8efadbd032ff0f6867888618f6222c99b7e5e37ec4272dc8f",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/crc32fast-6a69859ab096fc52/build_script_build-6a69859ab096fc52": "bb17e73caa5eca85b95874c6ebff4d3a6d20d1c22e9a8fb4a366ceb514ef4761",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/crc32fast-6a69859ab096fc52/build-script-build": "bb17e73caa5eca85b95874c6ebff4d3a6d20d1c22e9a8fb4a366ceb514ef4761",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/libc-58e45073d2261da9/build_script_build-58e45073d2261da9": "dd54863848d6ae626df344ace8ee38abe8b6330ceb191b3b3d6c4aa284d69754",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/libc-58e45073d2261da9/build-script-build": "dd54863848d6ae626df344ace8ee38abe8b6330ceb191b3b3d6c4aa284d69754",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/encoding_rs-4e22bdf6c8372143/build_script_build-4e22bdf6c8372143": "4af0410b425022445686978134203f0f0b7b023e30950cd43db3cd545612f4a7",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/encoding_rs-4e22bdf6c8372143/build-script-build": "4af0410b425022445686978134203f0f0b7b023e30950cd43db3cd545612f4a7",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/serde_core-c08774a49ceea06c/build_script_build-c08774a49ceea06c": "842f67c9a3e205aee21c4340ff80d629273884f2977b005efe7af6b73a323c10",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/serde_core-c08774a49ceea06c/build-script-build": "842f67c9a3e205aee21c4340ff80d629273884f2977b005efe7af6b73a323c10",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/proc-macro2-a83e27e6a878c252/build_script_build-a83e27e6a878c252": "659e5049df9d981bd6e57086074c0299652472b918726dba9bb89f6b6c922d99",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/proc-macro2-a83e27e6a878c252/build-script-build": "659e5049df9d981bd6e57086074c0299652472b918726dba9bb89f6b6c922d99",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/zerocopy-d2c8a51366f290d5/build_script_build-d2c8a51366f290d5": "4509e77918450f7424853ce8a2f6bfe1ac46c131125c5f1fb32d1a0e5debd81d",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/zerocopy-d2c8a51366f290d5/build-script-build": "4509e77918450f7424853ce8a2f6bfe1ac46c131125c5f1fb32d1a0e5debd81d",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/serde-befc681ccca772a8/build-script-build": "f0b6449563f8ee24b7ed7197b411bdcd46ebe1a66fb7f470db1dc8b2c995f974",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/serde-befc681ccca772a8/build_script_build-befc681ccca772a8": "f0b6449563f8ee24b7ed7197b411bdcd46ebe1a66fb7f470db1dc8b2c995f974",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/quote-b5f8d8f80233f640/build_script_build-b5f8d8f80233f640": "089796913795eabb1c97af281fe0a8cb16ea755e8414f32106674dd7311a0e38",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/quote-b5f8d8f80233f640/build-script-build": "089796913795eabb1c97af281fe0a8cb16ea755e8414f32106674dd7311a0e38",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/getrandom-8c1bb932243aa271/build_script_build-8c1bb932243aa271": "e30e17893370b2a2ebc8f2bfd34329a50f21f943bcb6610390fb5c887c954d12",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/getrandom-8c1bb932243aa271/build-script-build": "e30e17893370b2a2ebc8f2bfd34329a50f21f943bcb6610390fb5c887c954d12",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/rustversion-a11b180cda9d4d91/build-script-build": "e433a1f93080cb6650ac1699c3eb385a2f4835def99a07d2de849b6425a4479a",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/rustversion-a11b180cda9d4d91/build_script_build-a11b180cda9d4d91": "e433a1f93080cb6650ac1699c3eb385a2f4835def99a07d2de849b6425a4479a",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/generic-array-37055516aec2aa02/build_script_build-37055516aec2aa02": "def968db4699d6153cde1e61991eb3f4d75972ba46ceaff538e89c2fbaa60175",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/generic-array-37055516aec2aa02/build-script-build": "def968db4699d6153cde1e61991eb3f4d75972ba46ceaff538e89c2fbaa60175",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/thiserror-51214573d6516e24/build_script_build-51214573d6516e24": "8e476aee170b1c61f9d3d6465d6f14f21f7486e906aefc00952c54903f5c420c",
+    "/home/philip/.cache/latex-rs-build-tmp/target-nfss/release/build/thiserror-51214573d6516e24/build-script-build": "8e476aee170b1c61f9d3d6465d6f14f21f7486e906aefc00952c54903f5c420c",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/lrs-vm": "72514fc0a676c81a6e75f0b4ee2c171d0c210bcb18cd3ef35aee1597b50a3fdd",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/array_rules-a63cdb7e286ca25f": "1788bd414f38eedf51d1dad9335cd43d29e6c0f3d454e11b4d2f132714878a43",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/lrs_vm-70549d8e19a3a215": "72514fc0a676c81a6e75f0b4ee2c171d0c210bcb18cd3ef35aee1597b50a3fdd",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/hot-cf25988a587479d7": "3307b5ff22150384ca43266bccf1e1ef1281b19b9a87b2ea36d6cac551155479",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/font6_ligature_known_gap-b449c3fc603c0061": "14c706ff1d4cfdca71a939c005c63b63c379d6778f7e51c2dbec0b2db1ca5365",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/shell_escape-6f02265b183dc70e": "7f73219810484fbed42c0fd7f5e5487e4abaf70c261139f3f1194a7f11d0e25f",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/lrs_vm-6a299b51f6dd4616": "9c3b0629fece1ef9da248d341d75d33499e3d753b0a049aa7ec1b81b2f258d12",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/lrs_kpse-381bf551b2420945": "17609e3e452379c8ba21bb3c7f3c4f9a0e8f0155b49a6f27744a921851482f9e",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/letterspacing-ee508198289f1e5b": "97b9c28c9fa79b96bd0d1931bbfd157686ab92914751086ef995ba0a8bfe8e06",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/librustversion-a8c6388a9a66c457.so": "5e2e3523b568aa3e0b94ada5188a005e6e321858f51d31d882b768beb3a383b0",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/article-032ca0ec29e2d35e": "f597bd07bc8e4209ae059865877889dc38effae5d40c31c2f4879f153b9a6c47",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/lrs_vm-55c9591ae2d1be75": "7283f2da7abbe0815a1e5893034a2936a07b45efa0d3956edc4aff9ea0790920",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/glyphtounicode-08440e1901f8edc6": "f0d87d9a833ca537ca3d3d95e5b86fd0fa20ee00cab75cec5400f4ea08f0eb96",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/format-9475f5052e7b53f2": "36251cdb95d5a2d109f73d6b7e4a8f264e9e582eb77817006eb121a8d109b6ca",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/quoted_hyphenation-5b5aa996cf6451cb": "9c3e137a43462e890242b2cf07ec006380aef7740b68b5f44ce2a9470edb402e",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/beamer-e5a7ba3052d22ce2": "404e60c4974950bd77d8e2082f57d6e5b2aeed4dccc3dcf6bb236a905fcb73ce",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/display_align-6afe7ddda409a82b": "9cea9b1649e97861b1d5b36ddef5f2c5dba0a3713dd5f9d8dd1a1ee911d95762",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/driver-0ae4c1dffc925f5e": "35bf58ac1ea8d1a29744bdb388d8f7862a5392dde54ffb31d0417edfdcff9bc4",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/trace-8494823e8345bfaf": "7b931a6cd464918dcaa9a43f08548d6a9edcc00ce1b5f52774fa0fc2ea1d40bc",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/linebreak_14043-ab064045c8ab8290": "17bcaf8703362d02940160abc16029e50c750fabbc8363658c538bfcf90b467f",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/oracle-32fa8165f7652d7d": "6515bc6523ea13532efa57618ba1982e42ef19e0907f0331ce1a9f6cade5b53e",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libmultiversion_no_op-93fa10e32a607796.so": "73c50a1e8edb1dae75c03c4f34c616fc2730e1990b7a9a2554443bb280e3d25e",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libserde_derive-d949144916e32258.so": "81b6df0f0440cb80083ee72c6ff128df5f5f6dfcf4b82d2def011ab60dfd1f10",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/pdf_shipout-8b5f2b684a05696a": "25ad56017d866060cc50391fa4130b665478f0032561dd36947042c9c949d518",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/lastnodetype-fffdea3b4be2f1b4": "6e024bea469adb8f804b3e96dea67d0e7cae00baa9be9974d1cbe8bf604164e4",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/deps/libthiserror_impl-e3c89a36289d774b.so": "da34fd0828c6851d531bbf0e30358baea5b65dba887165cd20f31809a777cca6",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/examples/bench": "af75d79b9868117c888eff1b8361556198ef36db8f745932c6e70a70e35f14be",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/examples/kpse": "33f0f42d88a7f61930bbc04ad3a232774bc8a7550e1bd79c8efb5f6e64d77a35",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/examples/kpse-20ac6bd97e034f91": "33f0f42d88a7f61930bbc04ad3a232774bc8a7550e1bd79c8efb5f6e64d77a35",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/examples/bench-e990d6262c1aa49e": "af75d79b9868117c888eff1b8361556198ef36db8f745932c6e70a70e35f14be",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/generic-array-afe645a59b91fd47/build_script_build-afe645a59b91fd47": "1d356f7f016e9aa1ada27bc4f7a873982c5ce3e881df77e235d179d67a1b2a75",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/generic-array-afe645a59b91fd47/build-script-build": "1d356f7f016e9aa1ada27bc4f7a873982c5ce3e881df77e235d179d67a1b2a75",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/libc-f85f54fd4c379062/build-script-build": "3c628787081828f050462838ceecae1f2864318c89f53246e02737c5919da3ed",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/libc-f85f54fd4c379062/build_script_build-f85f54fd4c379062": "3c628787081828f050462838ceecae1f2864318c89f53246e02737c5919da3ed",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/serde-51c787987c6b6c2f/build_script_build-51c787987c6b6c2f": "d8a2415de99a4499730cc07a1ec6a3ea66a86eac0b3aab16d38cb26bcbfd17c0",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/serde-51c787987c6b6c2f/build-script-build": "d8a2415de99a4499730cc07a1ec6a3ea66a86eac0b3aab16d38cb26bcbfd17c0",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/serde_core-97b43bc77a49ccb3/build_script_build-97b43bc77a49ccb3": "61355d749b5c7b5f32dfe2b7ad63846fc44bf206ebc5133daf3832be1a29ccb7",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/serde_core-97b43bc77a49ccb3/build-script-build": "61355d749b5c7b5f32dfe2b7ad63846fc44bf206ebc5133daf3832be1a29ccb7",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/zerocopy-09fd018fdd805517/build_script_build-09fd018fdd805517": "6094e2d01f0c62bfec8de789e2fc76d0ba7947933e0cc90e50f3fdcb99a7336f",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/zerocopy-09fd018fdd805517/build-script-build": "6094e2d01f0c62bfec8de789e2fc76d0ba7947933e0cc90e50f3fdcb99a7336f",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/rustversion-eb8f63ec5261efba/build_script_build-eb8f63ec5261efba": "ac1d2a5270a5f92c81cfe6f0377cbaee088ecf02f3d3139514261fe77f3a4545",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/rustversion-eb8f63ec5261efba/build-script-build": "ac1d2a5270a5f92c81cfe6f0377cbaee088ecf02f3d3139514261fe77f3a4545",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/quote-94018c1455a1c30a/build_script_build-94018c1455a1c30a": "62bab9cf34543785815e10a0c5bee16d6c295c46491379d9bc4ab7a752e9528d",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/quote-94018c1455a1c30a/build-script-build": "62bab9cf34543785815e10a0c5bee16d6c295c46491379d9bc4ab7a752e9528d",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/getrandom-906c5e06dc4a578d/build-script-build": "7df034e01afc50d35fe42ab60a19d5d3f7374f246dd49868c4ffdf98a491281a",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/getrandom-906c5e06dc4a578d/build_script_build-906c5e06dc4a578d": "7df034e01afc50d35fe42ab60a19d5d3f7374f246dd49868c4ffdf98a491281a",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/crc32fast-ac29298470db5cc3/build_script_build-ac29298470db5cc3": "ef5fe6195932fefb48c5c4846927e24246f6c668c499b81feb2b4f739343b844",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/crc32fast-ac29298470db5cc3/build-script-build": "ef5fe6195932fefb48c5c4846927e24246f6c668c499b81feb2b4f739343b844",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/thiserror-f5548f8819edc840/build_script_build-f5548f8819edc840": "7b42639885e504070fcd437fd7dd7c1d401da646ebbcc8f99668cedf5d714b64",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/thiserror-f5548f8819edc840/build-script-build": "7b42639885e504070fcd437fd7dd7c1d401da646ebbcc8f99668cedf5d714b64",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/proc-macro2-db25f894a933f1f5/build-script-build": "3c311f6703d1fc6ed7568b779304c3ef503c41d595d5ca7050b9b04487fdcd6d",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/proc-macro2-db25f894a933f1f5/build_script_build-db25f894a933f1f5": "3c311f6703d1fc6ed7568b779304c3ef503c41d595d5ca7050b9b04487fdcd6d",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/encoding_rs-bbc2dbf077ed8e3a/build_script_build-bbc2dbf077ed8e3a": "c51316d693786ea569052871f5feae5036df9143bc010f1148fcc1e4e668220a",
+    "/home/philip/.cache/latex-rs-build-tmp/hpack-fix-target/debug/build/encoding_rs-bbc2dbf077ed8e3a/build-script-build": "c51316d693786ea569052871f5feae5036df9143bc010f1148fcc1e4e668220a"
+  }
+}
