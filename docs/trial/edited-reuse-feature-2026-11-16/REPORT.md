@@ -4,8 +4,8 @@ Date: 2026-11-16 UTC. This continues the P0 producer work at
 `f66f5dd3`/source `a1404249` on the same branch, without redoing P0.
 
 - Branch: `t3/edited-reuse-p0-producers`
-- Source/test head: `0a29873f69074953c89a8753946c456c5bce2b85`
-- Source tree: `3fcfe403ec2097453990f08c47b9a84b3328c41b`
+- Source/test head: `cf3b96f061f39cdf73936b2d8d0c243832b4a98f`
+- Source tree: `b9cf50d7b4f7222c5be5b2fa32346b2a4b970bb6`
 - P0 history preserved at `docs/trial/edited-reuse-p0-producers-2026-11-16/`.
 - Root metadata fix `9e4723b5` remains in ancestry and is not modified.
 - Status: private/crate-only, unreviewed until the independent pre-review and
@@ -85,8 +85,9 @@ admission/derivation; memory sources never publish over disk.
 P0 source origin is now stamped by the actual read and consumed by
 `note_source_open` (not re-inferred later). Owned-output writes additionally
 record chunk-level `OutputWrite` receipts with generation/position/content
-hash; open/close/log/PDF versions remain recorded. The diagnostic journal
-remains diagnostic.
+hash; aux/out open/close and PDF publish versions remain recorded. Log payload
+is not per-write hashed; this is stated as a coverage hole. The diagnostic
+journal remains diagnostic.
 
 ## Positive proofs actually run
 
@@ -132,18 +133,18 @@ Full final command (after repairs):
 cargo test -j1 -p lrs-vm -p lrs-kpse -- --test-threads=1
 ```
 
-Actual result: **677 passed / 0 failed / 66 ignored**. Baseline reviewed trial
-was 635/0/66; the delta is +17 P0 producer tests and +25 P1/P2 edit tests. No
+Actual result: **684 passed / 0 failed / 66 ignored**. Baseline reviewed trial
+was 635/0/66; the delta is +17 P0 producer tests and +32 P1/P2 edit tests. No
 existing test was weakened or removed.
 
-- Focused edit module: **25 passed / 0 failed**.
+- Focused edit module: **32 passed / 0 failed**.
 - P0 observation module: **17 passed / 0 failed**.
 - Genuine snapshot proofs with `LRS_SNAPSHOT_PROOF=1`: **7 passed / 0 failed**
   (all seven actual proof rows, not gated no-ops).
-- Legacy ignored checkpoint controls with `LRS_CHECKPOINT_FORMAT`: a batch of
-  36 passed; the remaining 5 hit only `/tmp` tmpfs `StorageFull` while the host
-  temp filesystem was full. After clearing only this job's new `/tmp` scratch,
-  each of those five was rerun alone and passed 5/0. No assertion failure.
+- Legacy ignored checkpoint controls with `LRS_CHECKPOINT_FORMAT`: the five
+  controls affected by the previous host-temp `StorageFull` incident were
+  rerun after repairs on the final head and passed 5/0. The earlier batch had
+  36/0 before that host-temp incident; no source/test assertion failed.
 - Representative ordinary CLI on a two-page article: current source and frozen
   reviewed release produced byte-identical PDF/log/aux (SHA-256 values and
   CreationDate in `evidence/cli-comparison.txt`); no `.out` in either.
@@ -155,13 +156,43 @@ Raw logs and test names are in `evidence/`; source-file hashes are in
 
 ## Independent pre-review
 
-Exactly one independent DeepSeek read-only pre-review was launched after the
-source/proofs stabilized, isolated worktree, same provider/model/max, no
-children or source edits, budget 20–30 minutes and the same 00:45Z hard stop.
-Findings and owner repairs are recorded below once complete.
+Exactly one independent DeepSeek read-only pre-review reviewed source/test
+commit `0a29873f` (tree `3fcfe403`) in an isolated worktree, same
+provider/model/max, no source edits, no children, within the 20–30 minute/00:45Z
+bound. It did not rerun the suite; the final suite/proofs were re-executed by
+the owner after repairs. Findings and owner disposition:
 
-> STATUS: pending at initial report write; final handoff will include exact
-> head, findings, repairs and revalidation.
+1. **Blocker, fixed:** a branch could `\openout`/log/PDF the admitted disk main
+   source and publish over it. `preflight_output` now rejects a guard-owned
+   main canonical id or old/current main inode for every output/log/PDF open;
+   a direct FileLayer test and a branch-level `\openout=main.tex` test assert
+   the source bytes and durable inventory stay unchanged. Hardlinked main
+   sources are refused at capture/commit.
+2. **Major, fixed:** local new-file guard checks re-read the file instead of
+   binding the bytes actually returned. `check_read` and `check_metadata` now
+   compare the actual `data`/len/mtime/inode/nlink to the captured local entry
+   without an independent reread; a focused guard test feeds wrong and correct
+   actual bytes.
+3. **Major, fixed:** a captured-positive lookup that became absent/unreadable
+   could pass via the local-baseline absence shortcut. Absence now consults the
+   captured lookup answer first; commit re-resolution uses local-first
+   `readable_input` semantics plus resolver fallback. Present→absent and the
+   existing absence→present rows are tested; commit refuses before writes.
+4. **Minor diagnostics, fixed:** raw-utility unavailability now carries a
+   distinct detail (size/moddate metadata, `pdfmdfivesum file`, `pdffiledump`,
+   whole-file read); second main `\openin` reports
+   `SecondMainSourceOccurrence`; unused error variants were removed. The report
+   wording now says log payload is not hashed (PDF publish digest and aux/out
+   chunk receipts are recorded). The P0 report remains a historical P0
+   checkpoint; this feature report is authoritative for P1/P2.
+5. **Minor, documented:** captured owned-output versions are internal captured
+   state, not external-readset proof. The immutable VM clone carries the exact
+   overlay/handles; commit preflight and the guard protect durable publication.
+   Admission does not claim to validate output versions as external inputs.
+
+Owner revalidation after repairs: 684/0/66 full, 32/0 focused edit, 17/0 P0,
+7/0 genuine snapshot proofs, five affected checkpoint controls 5/0. No
+self-GO; root final Sol HIGH remains.
 
 ## Remaining limits / honest holes
 
@@ -177,11 +208,14 @@ Findings and owner repairs are recorded below once complete.
   enumerated; loaded config/DB bytes and policy are bound.
 - Atomic-save rename is accepted only for a single-link source with unchanged
   canonical identity; multi-link/inode aliasing refuses.
+- Captured owned-output versions are internal captured state, not external
+  readset proof; the immutable clone carries the exact overlay/handles.
 - A main raw utility or second `\openin` before capture refuses edit reuse.
   Main disk raw stat after admission is refused; memory overlay stat/read is
   internal.
 - Per-write log payload bytes are not hashed; aux/out writes get chunk
-  receipts and log/PDF content digests are captured on close/publish.
+  receipts while open/close generations are recorded. PDF publish records its
+  content digest; log open records a version without a final payload digest.
 - Local-baseline reads through symlinks need explicit handling; the walk
   records symlinks and does not follow directory symlink trees. Entry/byte caps
   make edit reuse unavailable, never the ordinary compile.

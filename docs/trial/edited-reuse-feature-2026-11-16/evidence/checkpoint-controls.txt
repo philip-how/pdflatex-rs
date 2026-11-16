@@ -6,5 +6,5 @@ loaded_two_output_outline_attr_is_owned_end_to_end
 loaded_unchanged_receipt_resume_is_native_exact_and_mutation_hits_raw_guard
 loaded_utility_receipts_refuse_post_capture_changes_before_append
 ordinary_mode_is_untracked_while_tracked_mode_records_receipts
-After clearing only this job's new /tmp scratch, each of those five was rerun alone: 5 passed / 0 failed.
+After clearing only this job's new /tmp scratch, each of those five was rerun alone: 5 passed / 0 failed. The same five were rerun again on final source cf3b96f0: 5 passed / 0 failed.
 No source/test assertion failed in these controls.
