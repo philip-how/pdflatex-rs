@@ -907,11 +907,14 @@ impl FileLayer {
         self.pending_source_read = if self.ledger.enabled() {
             let origin = match self.entry_for_target(&target) {
                 Some(entry) if entry.origin == EntryOrigin::Source => SourceOrigin::SourceOverlay,
+                Some(entry) if entry.origin == EntryOrigin::Output => SourceOrigin::OutputOverlay,
                 _ => SourceOrigin::Disk,
             };
             let identity = match origin {
-                SourceOrigin::SourceOverlay => TargetIdentity::overlay(&target),
                 SourceOrigin::Disk => TargetIdentity::capture(&target),
+                SourceOrigin::SourceOverlay | SourceOrigin::OutputOverlay => {
+                    TargetIdentity::overlay(&target)
+                }
             };
             Some((identity, origin))
         } else {
@@ -1155,12 +1158,14 @@ impl FileLayer {
                 Some(_) => TargetIdentity::overlay(&target),
                 None => TargetIdentity::capture(&target),
             };
+            let phase = self.read_phase(&target);
             self.ledger.record(|seq| Observation::OpenInput {
                 seq,
                 stream,
                 target: identity,
                 bytes_sha256,
                 lines: lines.len(),
+                phase,
             });
         }
         self.input_streams.insert(stream, (lines, 0, target.id));
@@ -1208,6 +1213,10 @@ impl FileLayer {
                     Some(entry) if entry.origin == EntryOrigin::Source => (
                         TargetIdentity::overlay(&target),
                         SourceOrigin::SourceOverlay,
+                    ),
+                    Some(entry) if entry.origin == EntryOrigin::Output => (
+                        TargetIdentity::overlay(&target),
+                        SourceOrigin::OutputOverlay,
                     ),
                     _ => (TargetIdentity::capture(&target), SourceOrigin::Disk),
                 },
@@ -1268,6 +1277,28 @@ impl FileLayer {
     }
 
     fn preflight_output(&self, target: &Target, stream: u8) -> std::io::Result<()> {
+        // An admitted main source is read-only to the branch even after the
+        // branch opens a new output or log/PDF target with the same canonical
+        // identity or inode.
+        if let Some(guard) = &self.edit_guard {
+            let current_main_inode =
+                std::fs::metadata(&guard.source.canonical)
+                    .ok()
+                    .and_then(|meta| {
+                        use std::os::unix::fs::MetadataExt;
+                        meta.is_file().then(|| (meta.dev(), meta.ino()))
+                    });
+            if target.id == guard.source.canonical
+                || (target.inode.is_some()
+                    && (target.inode == guard.source.inode_at_open
+                        || target.inode == current_main_inode))
+            {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "output target aliases the admitted main source",
+                ));
+            }
+        }
         // A source overlay is read-only even when the output uses its exact
         // name, a symlink spelling, or another hardlink to the same inode.
         if self.aliases_source(target) {

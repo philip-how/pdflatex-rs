@@ -513,7 +513,7 @@ fn edit_negative_main_raw_utility_is_unavailable() {
     assert!(
         matches!(
             error,
-            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceRawUtility)
+            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceRawUtility(_))
         ),
         "{error:?}"
     );
@@ -869,12 +869,12 @@ fn edit_negative_each_main_raw_utility_is_unavailable() {
         return;
     }
     let expressions = [
-        "\\pdffilesize{main.tex}",
-        "\\pdffilemoddate{main.tex}",
-        "\\pdfmdfivesum file {main.tex}",
-        "\\pdffiledump offset 0 length 4 {main.tex}",
+        ("\\pdffilesize{main.tex}", "file metadata utility"),
+        ("\\pdffilemoddate{main.tex}", "file metadata utility"),
+        ("\\pdfmdfivesum file {main.tex}", "pdfmdfivesum file"),
+        ("\\pdffiledump offset 0 length 4 {main.tex}", "pdffiledump"),
     ];
-    for (index, expression) in expressions.iter().enumerate() {
+    for (index, (expression, expected_detail)) in expressions.iter().enumerate() {
         let root = scratch(&format!("edit-raw-{index}"));
         let dir = root.join("run");
         std::fs::create_dir_all(&dir).expect("run dir");
@@ -887,13 +887,12 @@ fn edit_negative_each_main_raw_utility_is_unavailable() {
         edited.extend_from_slice(b"% edited suffix\n");
         std::fs::write(dir.join("main.tex"), &edited).expect("edit");
         let error = admission_err(snapshot.admit_main_suffix_edit(&session, EditedInput::Disk));
-        assert!(
-            matches!(
-                error,
-                EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceRawUtility)
-            ),
-            "{expression}: {error:?}"
-        );
+        match error {
+            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceRawUtility(
+                detail,
+            )) => assert_eq!(detail, *expected_detail, "{expression}"),
+            other => panic!("{expression}: unexpected error {other:?}"),
+        }
         owner.discard();
         cleanup(&root);
     }
@@ -950,7 +949,7 @@ fn edit_negative_second_main_open_input_is_unavailable() {
     assert!(
         matches!(
             error,
-            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceAliased)
+            EditAdmissionError::Unavailable(EditUnavailableReason::SecondMainSourceOccurrence)
         ),
         "{error:?}"
     );
@@ -1001,6 +1000,266 @@ fn edit_negative_post_admission_cached_image_change_poisons_commit() {
         "{error:?}"
     );
     assert_eq!(before, record_files(&run_root), "durable outputs unchanged");
+    owner.discard();
+    cleanup(&root);
+}
+
+fn custom_source_template(root: &Path, source: &[u8]) -> PathBuf {
+    let dir = root.join("baseline");
+    std::fs::create_dir_all(&dir).expect("baseline");
+    std::fs::write(dir.join("main.tex"), source).expect("source");
+    let seed = open_session(&PathBuf::from(format_path().expect("format")), &dir);
+    let mut seed_attempt = start(&seed, "main.tex", "main");
+    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
+    seed_attempt.commit().expect("seed commit");
+    dir
+}
+
+fn assert_custom_raw_suffix_row(tag: &str, source: &[u8], edited: &[u8]) {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch(tag);
+    let template = custom_source_template(&root, source);
+    let oracle_root = root.join("oracle");
+    copy_tree_preserving(&template, &oracle_root);
+    std::fs::write(oracle_root.join("main.tex"), edited).expect("oracle edit");
+    let (expected, expected_terminal) = clean_run(&oracle_root, "main.tex", "main");
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    std::fs::write(run_root.join("main.tex"), edited).expect("post-capture edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .unwrap_or_else(|error| panic!("{tag}: admission failed: {error}"));
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("continue");
+    assert_same_artifacts(&expected, &artifacts(&mut branch), tag);
+    assert_eq!(terminal(&branch), expected_terminal, "{tag} terminal");
+    branch.commit().expect("custom raw suffix commit");
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_crlf_raw_suffix_matches_clean() {
+    let source = b"\\documentclass{article}\r\n\\begin{document}\r\nFirst page text.\r\n\\newpage\r\nSecond page CRLF text.\r\n\\end{document}\r\n";
+    let edited = b"\\documentclass{article}\r\n\\begin{document}\r\nFirst page text.\r\n\\newpage\r\nSecond page edited CRLF text.\r\n\\end{document}\r\n";
+    assert_custom_raw_suffix_row("edit-crlf", source, edited);
+}
+
+#[test]
+fn edit_no_final_newline_raw_suffix_matches_clean() {
+    let source = b"\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\nUnread final line text.\\end{document}";
+    let edited = b"\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\nUnread final line edited text.\\end{document}";
+    assert_custom_raw_suffix_row("edit-no-final-newline", source, edited);
+}
+
+#[test]
+fn edit_negative_branch_output_cannot_alias_admitted_main_source() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-output-alias");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
+    let edited = plain_edit();
+    std::fs::write(run_root.join("main.tex"), &edited).expect("edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let guard = EditGuard::new(
+        admission.readset.clone(),
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    );
+    let mut layer = FileLayer::with_policy(
+        run_root.clone(),
+        run_root.clone(),
+        Arc::clone(session.resolver()),
+        946_684_800,
+        ObservationPolicy::Disabled,
+    );
+    layer.install_edit_guard(guard);
+    assert!(layer.open_output(0, "main.tex").is_err());
+    assert!(layer.open_log("main.tex").is_err());
+    assert!(layer.publish_pdf("main.tex", b"not a pdf").is_err());
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_negative_hardlinked_main_source_is_unavailable() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-main-hardlink");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    std::fs::hard_link(run_root.join("main.tex"), run_root.join("main-alias.tex"))
+        .expect("hardlink source");
+    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
+    let mut edited = plain_source();
+    edited.extend_from_slice(b"% edited suffix\n");
+    std::fs::write(run_root.join("main.tex"), &edited).expect("edit");
+    let error = admission_err(snapshot.admit_main_suffix_edit(&session, EditedInput::Disk));
+    assert!(
+        matches!(
+            error,
+            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceAliased)
+        ),
+        "{error:?}"
+    );
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_guard_local_read_binds_actual_returned_bytes() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-actual-local");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    std::fs::write(run_root.join("local-probe.bin"), b"captured local bytes").expect("probe");
+    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
+    let edited = plain_edit();
+    std::fs::write(run_root.join("main.tex"), &edited).expect("edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut guard = EditGuard::new(
+        admission.readset.clone(),
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    );
+    let probe = run_root.join("local-probe.bin");
+    let id = std::fs::canonicalize(&probe).expect("canonical");
+    let inode = {
+        use std::os::unix::fs::MetadataExt;
+        let meta = std::fs::metadata(&id).expect("metadata");
+        Some((meta.dev(), meta.ino()))
+    };
+    let target = super::io::Target {
+        id: id.clone(),
+        path: id.clone(),
+        entry_path: probe.clone(),
+        symlink: None,
+        inode,
+    };
+    guard.check_read(
+        &target,
+        b"different bytes",
+        ReadPhase::ExternalInputBaseline,
+    );
+    assert!(matches!(
+        guard.poisoned().map(|finding| finding.category),
+        Some("LocalBaselineChanged")
+    ));
+    let mut guard = EditGuard::new(
+        admission.readset.clone(),
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    );
+    guard.check_read(
+        &target,
+        b"captured local bytes",
+        ReadPhase::ExternalInputBaseline,
+    );
+    assert!(guard.poisoned().is_none(), "{:?}", guard.poisoned());
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_negative_present_lookup_became_absent_poisons_commit() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-present-absent");
+    let dir = root.join("baseline");
+    std::fs::create_dir_all(&dir).expect("baseline");
+    let source = b"\\documentclass{article}\n\\IfFileExists{future.tex}{\\typeout{ONE}}{\\typeout{ZERO}}\n\\begin{document}\nFirst page.\\newpage\n\\IfFileExists{future.tex}{\\typeout{TWO}}{\\typeout{THREE}}\n\\end{document}\n";
+    std::fs::write(dir.join("main.tex"), source).expect("source");
+    std::fs::write(dir.join("future.tex"), b"present at capture\n").expect("future");
+    let seed = open_enabled(&dir);
+    let mut seed_attempt = start(&seed, "main.tex", "main");
+    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
+    seed_attempt.commit().expect("seed commit");
+    let run_root = root.join("run");
+    copy_tree_preserving(&dir, &run_root);
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    let mut edited = source.to_vec();
+    edited.extend_from_slice(b"% edited suffix\n");
+    std::fs::write(run_root.join("main.tex"), &edited).expect("edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    std::fs::remove_file(run_root.join("future.tex")).expect("remove future");
+    branch.try_continue().expect("continue");
+    let before = record_files(&run_root);
+    let error = branch
+        .commit()
+        .expect_err("present became absent must refuse");
+    assert!(
+        matches!(error, CommitError::EditEpochChanged { .. }),
+        "{error:?}"
+    );
+    assert_eq!(before, record_files(&run_root), "durable outputs unchanged");
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_negative_branch_openout_alias_cannot_overwrite_main_source() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-openout-main");
+    let dir = root.join("baseline");
+    std::fs::create_dir_all(&dir).expect("baseline");
+    let seed_source = b"\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page suffix text.\n\\end{document}\n";
+    std::fs::write(dir.join("main.tex"), seed_source).expect("seed source");
+    let seed = open_enabled(&dir);
+    let mut seed_attempt = start(&seed, "main.tex", "main");
+    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
+    seed_attempt.commit().expect("seed commit");
+
+    let source = b"\\documentclass{article}\n\\newwrite\\evil\n\\begin{document}\nFirst page text.\n\\newpage\n\\immediate\\openout\\evil=main.tex\n\\immediate\\write\\evil{DESTROY}\n\\immediate\\closeout\\evil\nSecond page suffix text.\n\\end{document}\n";
+    let edited = b"\\documentclass{article}\n\\newwrite\\evil\n\\begin{document}\nFirst page text.\n\\newpage\n\\immediate\\openout\\evil=main.tex\n\\immediate\\write\\evil{DESTROY}\n\\immediate\\closeout\\evil\nSecond page edited suffix text.\n\\end{document}\n";
+    let run_root = root.join("run");
+    copy_tree_preserving(&dir, &run_root);
+    std::fs::write(run_root.join("main.tex"), source).expect("source");
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    std::fs::write(run_root.join("main.tex"), edited).expect("edited source");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("continue");
+    assert_eq!(
+        std::fs::read(run_root.join("main.tex")).expect("source"),
+        edited,
+        "branch openout overwrote the main source"
+    );
+    let _ = branch.commit();
+    assert_eq!(
+        std::fs::read(run_root.join("main.tex")).expect("source"),
+        edited,
+        "branch commit overwrote the main source"
+    );
     owner.discard();
     cleanup(&root);
 }

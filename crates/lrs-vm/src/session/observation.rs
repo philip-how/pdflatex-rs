@@ -121,6 +121,7 @@ impl TargetIdentity {
 pub(crate) enum SourceOrigin {
     Disk,
     SourceOverlay,
+    OutputOverlay,
 }
 
 /// Event-time ownership of a read/stat.  Equal bytes at a different phase
@@ -194,6 +195,7 @@ pub(crate) enum Observation {
         target: TargetIdentity,
         bytes_sha256: [u8; 32],
         lines: usize,
+        phase: ReadPhase,
     },
     OutputWrite {
         seq: u64,

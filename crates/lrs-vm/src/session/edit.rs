@@ -36,10 +36,11 @@ pub(crate) enum EditUnavailableReason {
     MalformedMainPrefix(String),
     NoUnreadSuffix,
     SecondMainSourceOccurrence,
-    MainSourceRawUtility,
+    MainSourceRawUtility(String),
     MainSourceAliased,
     LocalBaselineUnavailable,
     ResolverBaselineUnavailable,
+    ObservationLedgerUnavailable,
     Unsupported(String),
 }
 
@@ -54,8 +55,6 @@ pub(crate) enum EditAdmissionError {
     NoUnreadSuffix,
     MainSourceIdentityChanged(String),
     MainSourceChangedAfterCapture(String),
-    MainSourceObservedByRawUtility,
-    SecondMainSourceOccurrence,
     MainSourceAliased(String),
     MemorySourceRequired,
     DiskSourceRequired,
@@ -84,12 +83,6 @@ impl std::fmt::Display for EditAdmissionError {
             }
             EditAdmissionError::MainSourceChangedAfterCapture(reason) => {
                 write!(f, "main source changed after capture: {reason}")
-            }
-            EditAdmissionError::MainSourceObservedByRawUtility => {
-                write!(f, "main source observed by a raw whole/utility read")
-            }
-            EditAdmissionError::SecondMainSourceOccurrence => {
-                write!(f, "second main-source occurrence")
             }
             EditAdmissionError::MainSourceAliased(reason) => {
                 write!(f, "main source is aliased: {reason}")
@@ -288,9 +281,9 @@ impl EditGuard {
         else {
             return false;
         };
-        let hash = crate::checkpoint::sha256(data);
-        if let Some(expected) = resource.whole_sha256 {
-            if expected != hash {
+        if resource.whole_sha256.is_some() {
+            let hash = crate::checkpoint::sha256(data);
+            if resource.whole_sha256 != Some(hash) {
                 self.note_poison(EditMismatch::new(
                     "LateResourceChanged",
                     target.entry_path.display().to_string(),
@@ -307,7 +300,7 @@ impl EditGuard {
             return true;
         }
         self.late_hashed_bytes = next;
-        resource.whole_sha256 = Some(hash);
+        resource.whole_sha256 = Some(crate::checkpoint::sha256(data));
         true
     }
 
@@ -364,6 +357,16 @@ impl EditGuard {
             return;
         }
         if absence {
+            if let Some(expected) = self.readset.expected_lookup(request, format) {
+                if expected.absent {
+                    return;
+                }
+                self.note_poison(EditMismatch::new(
+                    "LookupBecameAbsent",
+                    format!("{} ({format:?})", String::from_utf8_lossy(request)),
+                ));
+                return;
+            }
             // A new local absence is covered by the captured local baseline;
             // a new outside-root absence is still an unreceipted answer.
             if self.readset.local_baseline.covers_path(
@@ -372,13 +375,6 @@ impl EditGuard {
                     .cwd
                     .join(Path::new(std::str::from_utf8(request).unwrap_or(""))),
             ) {
-                return;
-            }
-            if self
-                .readset
-                .expected_lookup(request, format)
-                .is_some_and(|expected| expected.absent)
-            {
                 return;
             }
             self.note_poison(EditMismatch::new(
@@ -410,19 +406,37 @@ impl EditGuard {
             }
             return;
         }
-        if !self
+        if self.late_resource_read(target, data) {
+            return;
+        }
+        if target.symlink.is_some() {
+            self.note_poison(EditMismatch::new(
+                "UnsupportedLocalSymlinkRead",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        }
+        if let Some(entry) = self
             .readset
             .local_baseline
-            .entry_matches(&target.entry_path)
+            .entry_for_path(&target.entry_path)
         {
-            if self.late_resource_read(target, data) {
+            if entry.kind == super::observation::LocalKind::Regular
+                && entry.len == data.len() as u64
+                && entry.sha256 == Some(crate::checkpoint::sha256(data))
+            {
                 return;
             }
             self.note_poison(EditMismatch::new(
-                "UnreceiptedExternalRead",
+                "LocalBaselineChanged",
                 target.entry_path.display().to_string(),
             ));
+            return;
         }
+        self.note_poison(EditMismatch::new(
+            "UnreceiptedExternalRead",
+            target.entry_path.display().to_string(),
+        ));
     }
 
     pub(crate) fn check_metadata(
@@ -466,16 +480,38 @@ impl EditGuard {
         {
             return;
         }
-        if !self
-            .readset
-            .local_baseline
-            .entry_matches(&target.entry_path)
-        {
+        if target.symlink.is_some() {
             self.note_poison(EditMismatch::new(
-                "UnreceiptedExternalStat",
+                "UnsupportedLocalSymlinkStat",
                 target.entry_path.display().to_string(),
             ));
+            return;
         }
+        if let Some(entry) = self
+            .readset
+            .local_baseline
+            .entry_for_path(&target.entry_path)
+        {
+            if matches!(
+                entry.kind,
+                super::observation::LocalKind::Regular | super::observation::LocalKind::Directory
+            ) && entry.len == len
+                && entry.mtime == mtime
+                && entry.inode == inode
+                && entry.nlink == nlink
+            {
+                return;
+            }
+            self.note_poison(EditMismatch::new(
+                "LocalBaselineChanged",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        }
+        self.note_poison(EditMismatch::new(
+            "UnreceiptedExternalStat",
+            target.entry_path.display().to_string(),
+        ));
     }
 
     pub(crate) fn revalidate(&mut self, layer: &FileLayer) -> Result<(), EditMismatch> {
@@ -499,6 +535,19 @@ impl EditGuard {
                 return Err(EditMismatch::new(
                     "MainSourceChangedAfterAdmission",
                     "edited raw length changed",
+                ));
+            }
+            use std::os::unix::fs::MetadataExt;
+            let meta = std::fs::metadata(&self.source.canonical).map_err(|error| {
+                EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    format!("{}: {error}", self.source.canonical.display()),
+                )
+            })?;
+            if meta.nlink() != 1 {
+                return Err(EditMismatch::new(
+                    "MainSourceChangedAfterAdmission",
+                    "main source gained a hard link after capture",
                 ));
             }
         } else {
@@ -592,6 +641,7 @@ impl EditReadset {
                 Observation::OpenInput {
                     target,
                     bytes_sha256,
+                    phase: ReadPhase::ExternalInputBaseline,
                     ..
                 } if target.id == id => return Some(*bytes_sha256),
                 _ => {}
@@ -649,12 +699,17 @@ pub(crate) fn validate_readset(
                 if *file_index == 0 {
                     continue;
                 }
-                if *origin == SourceOrigin::SourceOverlay {
-                    return Err(EditMismatch::new(
-                        "UnsupportedSourceOverlay",
-                        target.entry_path.display().to_string(),
-                    ));
+                match origin {
+                    SourceOrigin::Disk => {}
+                    SourceOrigin::SourceOverlay => {
+                        return Err(EditMismatch::new(
+                            "UnsupportedSourceOverlay",
+                            target.entry_path.display().to_string(),
+                        ))
+                    }
+                    SourceOrigin::OutputOverlay => continue,
                 }
+                validate_external_identity(target)?;
                 let raw = std::fs::read(&target.id).map_err(|error| {
                     EditMismatch::new(
                         "ExternalSourceMissing",
@@ -683,6 +738,7 @@ pub(crate) fn validate_readset(
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
             } => {
+                validate_external_identity(target)?;
                 let data = std::fs::read(&target.id).map_err(|error| {
                     EditMismatch::new(
                         "ExternalReadMissing",
@@ -752,14 +808,13 @@ pub(crate) fn validate_readset(
                     ));
                 }
             }
-            Observation::Read { .. } | Observation::Stat { .. } => {
-                // Source-overlay and owned-output versions are internal.
-            }
             Observation::OpenInput {
                 target,
                 bytes_sha256,
+                phase: ReadPhase::ExternalInputBaseline,
                 ..
             } => {
+                validate_external_identity(target)?;
                 let data = std::fs::read(&target.id).map_err(|error| {
                     EditMismatch::new(
                         "ExternalInputMissing",
@@ -781,40 +836,15 @@ pub(crate) fn validate_readset(
                 absence,
                 ..
             } => {
-                if *origin == Some(LookupVia::Overlay) {
-                    continue;
-                }
-                let found = view.find_with_origin(request, *format);
-                if *absence {
-                    if found.is_some() {
-                        return Err(EditMismatch::new(
-                            "AbsenceBecamePresent",
-                            String::from_utf8_lossy(request).into_owned(),
-                        ));
-                    }
-                    continue;
-                }
-                let Some(target) = target else {
-                    continue;
-                };
-                let Some((found, _)) = found else {
-                    return Err(EditMismatch::new(
-                        "LookupBecameAbsent",
-                        String::from_utf8_lossy(request).into_owned(),
-                    ));
-                };
-                let absolute = if found.is_absolute() {
-                    found
-                } else {
-                    readset.cwd.join(found)
-                };
-                let current = std::fs::canonicalize(&absolute).unwrap_or(absolute);
-                if current != target.id {
-                    return Err(EditMismatch::new(
-                        "LookupPathChanged",
-                        String::from_utf8_lossy(request).into_owned(),
-                    ));
-                }
+                validate_lookup_observation(
+                    readset,
+                    &view,
+                    request,
+                    *format,
+                    *origin,
+                    target.as_ref(),
+                    *absence,
+                )?;
             }
             Observation::OutputVersion { .. } | Observation::OutputWrite { .. } => {
                 // Attempt-owned outputs are internal versions; they are not
@@ -827,10 +857,118 @@ pub(crate) fn validate_readset(
                     "captured observation ledger overflowed",
                 ));
             }
+            Observation::Read { .. } | Observation::Stat { .. } | Observation::OpenInput { .. } => {
+                // Source-overlay and owned-output versions are internal.
+            }
         }
     }
     revalidate_local(readset, main)?;
     Ok(())
+}
+
+fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatch> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(&target.id).map_err(|error| {
+        EditMismatch::new(
+            "ExternalIdentityMissing",
+            format!("{}: {error}", target.id.display()),
+        )
+    })?;
+    if let Some(expected) = target.inode {
+        if (meta.dev(), meta.ino()) != expected {
+            return Err(EditMismatch::new(
+                "TargetIdentityChanged",
+                target.id.display().to_string(),
+            ));
+        }
+    }
+    if let Some(expected) = target.nlink {
+        if meta.nlink() != expected {
+            return Err(EditMismatch::new(
+                "TargetIdentityChanged",
+                target.id.display().to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_lookup_observation(
+    readset: &EditReadset,
+    view: &Kpse,
+    request: &[u8],
+    format: Format,
+    origin: Option<LookupVia>,
+    target: Option<&TargetIdentity>,
+    absence: bool,
+) -> Result<(), EditMismatch> {
+    if origin == Some(LookupVia::Overlay) {
+        return Ok(());
+    }
+    use std::os::unix::ffi::OsStrExt;
+    let local = readset
+        .cwd
+        .join(Path::new(std::ffi::OsStr::from_bytes(request)));
+    if crate::host::readable_input(&local) {
+        if absence {
+            return Err(EditMismatch::new(
+                "AbsenceBecamePresent",
+                String::from_utf8_lossy(request).into_owned(),
+            ));
+        }
+        let Some(target) = target else {
+            return Ok(());
+        };
+        let canonical = std::fs::canonicalize(&local).unwrap_or(local);
+        if canonical != target.id || origin != Some(LookupVia::Local) {
+            return Err(EditMismatch::new(
+                "LookupPathChanged",
+                String::from_utf8_lossy(request).into_owned(),
+            ));
+        }
+        return Ok(());
+    }
+    if target.is_some() && origin == Some(LookupVia::Local) {
+        return Err(EditMismatch::new(
+            "LookupBecameAbsent",
+            String::from_utf8_lossy(request).into_owned(),
+        ));
+    }
+    let found = view.find_with_origin(request, format);
+    let found = found.filter(|(path, _)| {
+        let absolute = if path.is_absolute() {
+            path.clone()
+        } else {
+            readset.cwd.join(path)
+        };
+        crate::host::readable_input(&absolute)
+    });
+    match (absence, found) {
+        (true, None) => Ok(()),
+        (true, Some(_)) => Err(EditMismatch::new(
+            "AbsenceBecamePresent",
+            String::from_utf8_lossy(request).into_owned(),
+        )),
+        (false, None) => Err(EditMismatch::new(
+            "LookupBecameAbsent",
+            String::from_utf8_lossy(request).into_owned(),
+        )),
+        (false, Some((path, _))) => {
+            let absolute = if path.is_absolute() {
+                path
+            } else {
+                readset.cwd.join(path)
+            };
+            let current = std::fs::canonicalize(&absolute).unwrap_or(absolute);
+            if target.is_none_or(|target| target.id != current) {
+                return Err(EditMismatch::new(
+                    "LookupPathChanged",
+                    String::from_utf8_lossy(request).into_owned(),
+                ));
+            }
+            Ok(())
+        }
+    }
 }
 
 fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<(), EditMismatch> {
@@ -1052,6 +1190,11 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
             EditUnavailableReason::ResolverBaselineUnavailable,
         );
     }
+    if !ledger.edit_admission_available() {
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::ObservationLedgerUnavailable,
+        );
+    }
     let mut receipts = ledger
         .entries()
         .iter()
@@ -1116,6 +1259,9 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
     let origin = match origin {
         SourceOrigin::Disk => MainSourceOrigin::Disk,
         SourceOrigin::SourceOverlay => MainSourceOrigin::SourceOverlay,
+        SourceOrigin::OutputOverlay => {
+            return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased)
+        }
     };
     let actual_bytes = match origin {
         MainSourceOrigin::Disk => match std::fs::read(&target.id) {
@@ -1148,18 +1294,34 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
         } => aliases(observed, &target),
         _ => false,
     }) {
-        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
+        return EditSnapshotBaseline::Unavailable(
+            EditUnavailableReason::SecondMainSourceOccurrence,
+        );
     }
-    if ledger.entries().iter().any(|event| match event {
+    if let Some(detail) = ledger.entries().iter().find_map(|event| match event {
         Observation::Read {
+            target: observed,
+            mode,
+            ..
+        } if aliases(observed, &target) => Some(match mode {
+            ReadMode::Digest => "pdfmdfivesum file".to_string(),
+            ReadMode::Range { .. } => "pdffiledump".to_string(),
+            ReadMode::Whole => "whole-file read".to_string(),
+            ReadMode::Source { .. } => "source read".to_string(),
+        }),
+        Observation::Stat {
             target: observed, ..
-        }
-        | Observation::Stat {
-            target: observed, ..
-        } => aliases(observed, &target),
-        _ => false,
+        } if aliases(observed, &target) => Some("file metadata utility".to_string()),
+        _ => None,
     }) {
-        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceRawUtility);
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceRawUtility(
+            detail,
+        ));
+    }
+    if origin == MainSourceOrigin::Disk && target.nlink != Some(1) {
+        // In-place editing a multiply linked source changes every alias and
+        // cannot be represented by the one captured canonical path.
+        return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
     }
     if vm.host.output_aliases(&target.id) || !main_is_unambiguous(ledger, &target) {
         return EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceAliased);
@@ -1473,6 +1635,11 @@ fn read_disk_edited(source: &MainSourceBaseline) -> Result<Vec<u8>, EditAdmissio
             source.canonical.display()
         ))
     })?;
+    if meta.nlink() != 1 {
+        return Err(EditAdmissionError::MainSourceIdentityChanged(
+            "source gained a hard link after capture".into(),
+        ));
+    }
     let inode = (meta.dev(), meta.ino());
     if Some(inode) != source.inode_at_open {
         // Atomic-save rename is allowed only for a single-link file and a
