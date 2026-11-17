@@ -1,0 +1,11 @@
+
+running 6 tests
+test session::progressive_pause_tests::progressive_pause_02010_owner_sequence_two_snapshots_and_publications ... ok
+test session::progressive_pause_tests::progressive_pause_beyond_end_finishes_without_phantom_pause ... ok
+test session::progressive_pause_tests::progressive_pause_hyperref_pass2_images_import_control ... ok
+test session::progressive_pause_tests::progressive_pause_later_refusals_preserve_owner_and_durables ... ok
+test session::progressive_pause_tests::progressive_pause_plain_dispatch_once_tracing_and_error_recovery ... ok
+test session::progressive_pause_tests::progressive_pause_refuses_nonlater_nonpaused_and_keeps_owner_usable ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 493 filtered out; finished in 5.60s
+

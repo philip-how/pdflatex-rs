@@ -1,0 +1,22 @@
+
+running 17 tests
+test session::retention_tests::retention_affinity_mutations_are_typed_before_any_insertion ... ok
+test session::retention_tests::retention_capacity_is_positive_and_empty_pool_is_typed ... ok
+test session::retention_tests::retention_capacity_one_evicts_fifo_and_keeps_ids_monotonic ... ok
+test session::retention_tests::retention_clear_resets_affinity_but_keeps_monotonic_ids_and_leases ... ok
+test session::retention_tests::retention_continuity_runs_are_original_tokens_and_new_start_is_a_new_run ... ok
+test session::retention_tests::retention_cross_pool_ids_and_id_overflow_are_typed ... ok
+test session::retention_tests::retention_edited_branch_is_flagged_descendant_and_capture_refuses ... ok
+test session::retention_tests::retention_ordinary_path_has_no_run_token_or_continuity ... ok
+test session::retention_tests::retention_refuses_an_edited_descendant_snapshot ... ok
+test session::retention_tests::retention_request_digest_mismatch_is_not_an_epoch_advice ... ok
+test session::retention_tests::retention_retains_original_snapshot_and_refuses_ordinary_snapshot ... ok
+test session::retention_tests::retention_same_bytes_selection_keeps_no_unread_suffix_refusal ... ok
+test session::retention_tests::retention_selected_lease_survives_capacity_eviction ... ok
+test session::retention_tests::retention_selection_request_and_prefix_refusals_are_typed ... ok
+test session::retention_tests::retention_selection_success_uses_full_admission_and_survives_remove ... ok
+test session::retention_tests::retention_wrong_session_and_new_run_are_typed ... ok
+test session::retention_tests::retention_wrong_session_new_run_and_ordinary_selection_are_typed ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 481 filtered out; finished in 25.91s
+
