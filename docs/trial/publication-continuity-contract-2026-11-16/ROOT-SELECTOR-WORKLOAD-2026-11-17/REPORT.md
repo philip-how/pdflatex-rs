@@ -63,8 +63,10 @@ promise of runtime or publication success.
   navigation preserving earlier changes.
 - Every pass: explicit source request, actual `select` (including every
   attempted full admission), instantiate, continue, real commit. Source write
-  and request are timed separately; the full source-to-published boundary is
-  source write + request + select + instantiate + continue + commit.
+  and request are timed separately. `source_to_published` is the SUM of those
+  API phases, not a contiguous observed wall interval: the untimed oracle and
+  diagnostics run between phases. Oracle/inventory checks can warm commit
+  inputs. Primary totals have the same diagnostic-gap qualification.
 - Every pass has an independent ordinary clean full `Session` oracle in a
   separate context copied from that pass's actual pre-input bytes and mtimes.
   Expected outputs were compared in memory; actual committed oracle outputs
@@ -133,7 +135,7 @@ warmups then seven measured samples, n=7, CPU 3, warm cache:
 | ordinary clean oracle total | 382.920 | 379.544 | 389.126 |
 | internal publication timer | 12.362 | 12.336 | 12.493 |
 
-Median ordinary/primary ratio 5.745x. Heads advanced 2→10 and request epochs
+Ordinary/primary ratio of medians 5.745x (not median paired ratio). Heads advanced 2→10 and request epochs
 2→10, one each per pass. Ticket head/epoch matched the live pre-publication
 head and explicit request every time. All nine PDFs are distinct; aux bytes
 were identical to P0 in every pass; published aux/log/PDF inodes, the
@@ -141,8 +143,9 @@ production directory identity and the main-source inode stayed unchanged; each
 commit produced exactly three `WriteThrough` receipts; all captures stayed
 immutable. No pass was refused, skipped, retried or threshold-rescued.
 
-This is effectively the same late-page cost as the prior single-capture
-page25 result (66.28 ms median): with capacity 4, page25 is the first
+The late-page cost is close to the historical single-capture page25 result
+(66.28 ms median), a cross-session observation rather than a controlled
+measurement of pool overhead. With capacity 4, page25 is the first
 prefix-compatible candidate, so the pool adds no second full admission on this
 path. Select is about 12 ms, not the bottleneck; continuation and commit are
 the fixed repeated-publication costs.
@@ -274,7 +277,7 @@ usable, no general real-paper stability claim. Corpus 106 + accepted 14505 bug /
 Actual free at 15:38Z was 4367388672 B; by 16:00:07Z the T3 state/WAL had grown
 and actual free was 4119642112 B (3.84 GiB). The canonical target already held
 the accepted-suite build; this was a later delta release-test rebuild, and the
-plan's later-build floor (3 GiB) plus realistic peak applied. No build ran
+owner treated the later-build floor (3 GiB) plus realistic peak as applicable. No build ran
 below 3 GiB; the hard stop before 1.5 GiB was never approached; no cleanup,
 duplicate target or old proof/helper/format removal occurred. Final free was
 4085927936 B (3.81 GiB); retained evidence tree 37 MiB. The nominal 4 GiB
@@ -301,3 +304,25 @@ compliance.
   untimed recovery row.
 - `COMMANDS.sh`, `provenance.txt`, `helper-pin.json`, `baseline-pin.json`:
   exact commands, pins and build provenance.
+
+## Root disposition
+
+Root independently reran the evidence checker:625checks/0failures; recomputed
+late medians and ratio-of-medians; verified fresh committed packet42/42 and
+external491/491 manifest entries. Protected source exact18e. No broad suite
+rerun or production source gate is implied. Corrected the phase-sum vs wall
+interval label and qualified historical timing comparability.
+
+The task explicitly required4GiB before its first build, which the build-time
+4119642112B did NOT meet. Reclassifying that build was not authorized; this is
+a process deviation, despite substantial headroom above the hard1.5GiB stop.
+No evidence is discarded or remeasured to hide it. Future task-first builds
+require the stated floor or root resolution BEFORE building; no owner-made
+exception. Next design task requires no build.
+
+Historical COMMANDS.sh is a command record, NOT a turnkey safe reproducer:
+patch application/reversal are commented, defaultOUT names the retained run,
+and there is no restoration trap. Do not execute it verbatim. Any future
+reproducer must use a unique nonexistentOUT, clean-source precheck, an actual
+apply/restore trap, and actual storage gates. Original commands/driver/helper
+are preserved for attribution; root did not rerun compilation or timings.
