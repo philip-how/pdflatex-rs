@@ -3,40 +3,25 @@
 Actual2026-11-17~20:45UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## ACTIVE paid design — launch2026-11-17~20:45UTC
+## Repeated design accepted for staged implementation — no active tasks yet
 
-node:delegated-task:command%3Amcp%3Aa30a33ff-d18c-4ae4-aa7e-fdfe1d2fab28%3Adelegate-task%3A4a3e0843-a0e3-4dc4-9726-b5fe4d677338
-Child thread:delegated-task:command%3Amcp%3Aa30a33ff-d18c-4ae4-aa7e-fdfe1d2fab28%3Adelegate-task%3A4a3e0843-a0e3-4dc4-9726-b5fe4d677338
-OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax, budget60–90cap100,
-absoluteSTOP22:45UTC (earliercapwins). ONEactivepaidtask, no builds; prior264f complete.
-Authoritative ROOT-REPEATED-REFRESH-DESIGN-PLAN.md. Docs-only currentactualsource
-provenance/composition/boundedness/guardinheritance/verifiedseal+generation contract,
-two-promotion exactproofplan; NO implementation/build/models/children/Arena/cleanup.
-Base3a1d154b protectedfc4/823/schema33. No sourcegate/policy widening.
-SAME75b3 enabled/boundc5ec exactnext2026-11-18T00:55 VERIFIED20:45beforelaunch.
-Rootmeasurementarchive /var/tmp/lrs-refresh-measure-root-archive-x5_1xcvb
-57currentmanifestentries/patchapplies/hashvalid. Historical56 ownerpacket retained.
-External564 hashes and447checks independentlypass. Research merged4a2c8a10, root
-assessment/reprotrap/plan3a1d154b bothremotes pushed. No fullsuite/timing rerun.
-Latestactualfree3977273344B (~3.70GiB); no build authorizedfor thisdesign.
-Completionwakesroot; no polling. Atbuffer task_cancel latestACTIVEpaidtaskIds
-NEVERthreadinterrupt, notcompletepredecessors. Persistnewboundary/brief thenEND.
-
-## Research complete / next design
-
-264f4d4d research COMPLETE, no active paid tasks/builds until next design ID.
-Integrated docs61de8207, protected source still exactfc4/crates34e/823 supplied.
-Root read full report/actual driver and independently ran447checks/0fail, packet56
-and external564 hashes valid. Continuous walls/oracle order valid. Root correction:
-reported191.137 saving was warmup1/allnine median; measuredpairedmedian191.163143ms,
-difference of marginal medians191.541310ms. Raw unchanged; ROOT-ASSESSMENT records
-units/stack/computedstagedmetadata/storage/reprotrap limits. Shellrestoretrap added.
-No source/fullsuite/timing rerun or public performance/editor/pdfTeX claim.
-Next ROOT-REPEATED-REFRESH-DESIGN-PLAN.md: docs-only smallest bounded disk repeated
-refresh witness across C0->C1->C2, complete inherited guards/budgets, exact sealed
-publication/generation retirement. Do not simply remove g0 restriction or relabel
-Original. Current supported chain remains g0->g1 only. Cadence micro-optimization
-deferred in favor of repeatedediting usefulness. TwoArena reserves unusedthisslice.
+Design4a3e COMPLETE/docsdc26fc27 merged. Accepted enginefc4/823 unchanged.
+Rootread fullcontract/seams/proof and sourceparentreceipt/g0restriction/affinity.
+Choose bounded originalanchor+immediateparent/liveaffinity+verifiedseal witness,
+not historyvector/fakeSourceOpen/Originalrelabel/budgetreset. Rootcorrection:
+EVERYreplacement capturesderivedPREAMBLE immediately then10/20/25 cap4TOTAL;
+ownerproof omittedthat step. Scalarselectedfield semantics remainexact/noinodewaiver.
+Authoritative ROOT-REPEATED-REFRESH-P0-PLAN.md: checkedwitness types/reconstruction,
+admission->attempt/liveaffinity plumbing only; literalg0checks+originalreceipt
+comparison STILL CLOSED for chaining. No newpositive repeatedstage/promotion.
+LaterP1/P2 sameisolatedfeature, 2promotions+thirdboundedness+transitivealiasmatrix,
+realstableaux actualprepassoracles/noresets, coherentDSpre/finalnative/SolHIGH.
+NextP0budget100–120cap140 STOP23:45UTC; no children/review/fullsuite thispartialstage.
+Research447checks/hash564 accepted docs-only, rootassessment corrected statistics,
+units/normalstack/reprotrap/storage/computedstagedfacts; sourcegate unchanged.
+Root21stcleanupNOWRITERS1257171608B/566compilerfiles/303pinsunchanged,
+free4799385600B21:20UTC. Record/var/tmp/latex-rs-cache-maintenance-2026-11-17-twenty-first.json.
+No activebuild. Atbuffer latestnotes activepaidIDs cancel, notcompletepredecessors.
 
 ## ACCEPTED source / scoped review
 
