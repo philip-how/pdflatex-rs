@@ -1,0 +1,65 @@
+This is lrs-vm, Version 0.1.0 (preloaded format=pdflatex 2026.11.14)
+ restricted \write18 enabled.
+entering extended mode
+(./main.tex
+LaTeX2e <2026-06-01>
+L3 programming layer <2026-09-09>
+REFRESH-JOB-ONCE (/home/philip/.TinyTeX/texmf-dist/tex/latex/amscls/amsart.cls
+Document Class: amsart 2020/05/29 v2.20.6
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsmath.sty
+For additional information on amsmath, use the `?' option.
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amstext.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsgen.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsbsy.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amsopn.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amsfonts.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/amssymb.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsmath/amscd.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/base/textcomp.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/times.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/booktabs/booktabs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/mathrsfs.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphicx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/keyval.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/graphics.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/trig.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/graphics.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-def/pdftex.def))) (/home/philip/.TinyTeX/texmf-dist/tex/latex/braket/braket.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/tabularx.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/array.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/color.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics-cfg/color.cfg) (/home/philip/.TinyTeX/texmf-dist/tex/latex/graphics/mathcolor.ltx)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/float/float.sty) (/home/philip/.TinyTeX/texmf-dist/tex/latex/tools/bm.sty) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xy.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xy.tex Bootstrap'ing: catcodes, docmode, (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyrecat.tex) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyidioms.tex)
+
+ Xy-pic version 3.8.9 <2013/10/06>
+ Copyright (c) 1991-2013 by Kristoffer H. Rose <krisrose@tug.org> and others
+ Xy-pic is free software: see the User's Guide for details.
+
+Loading kernel: messages; fonts; allocations: state, direction, utility macros; pictures: \xy, positions, objects, decorations; kernel objects: directionals, circles, text; options; algorithms: directions, edges, connections;  Xy-pic loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/ifpdf.sty (/home/philip/.TinyTeX/texmf-dist/tex/generic/iftex/iftex.sty)) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyall.tex  Xy-pic option: All features v.3.8 (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycurve.tex  Xy-pic option: Curve and Spline extension v.3.12 curve, circles, loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyframe.tex  Xy-pic option: Frame and Bracket extension v.3.14 loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycmtip.tex  Xy-pic option: Computer Modern tip extension v.3.7 (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xytips.tex  Xy-pic option: More Tips extension v.3.11 loaded) loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyline.tex  Xy-pic option: Line styles extension v.3.10 loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyrotate.tex  Xy-pic option: Rotate and Scale extension v.3.8 loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xycolor.tex  Xy-pic option: Colour extension v.3.11 loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xymatrix.tex  Xy-pic option: Matrix feature v.3.14 loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xyarrow.tex  Xy-pic option: Arrow and Path feature v.3.9 path, \ar, loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xygraph.tex  Xy-pic option: Graph feature v.3.11 loaded) loaded) (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf.tex  Xy-pic option: PDF driver v.1.7 Xy-pic pdf driver: `color' extension support (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-co.tex loaded) Xy-pic pdf driver: `curve' extension support (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-cu.tex loaded) Xy-pic pdf driver: `frame' extension support (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-fr.tex loaded) Xy-pic pdf driver: `line' extension support (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-li.tex loaded) Xy-pic pdf driver: `rotate' extension support (/home/philip/.TinyTeX/texmf-dist/tex/generic/xypic/xypdf-ro.tex loaded) loaded)) (/home/philip/.TinyTeX/texmf-dist/tex/latex/wrapfig/wrapfig.sty)
+\bibstyle{plain}
+(/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ot1ptm.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/l3kernel/l3backend-pdftex.def) (./main.aux) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsa.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/amsfonts/umsb.fd) (/home/philip/.TinyTeX/texmf-dist/tex/latex/jknapltx/ursfs.fd) (/home/philip/.TinyTeX/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+) (/home/philip/.TinyTeX/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty (/home/philip/.TinyTeX/texmf-dist/tex/latex/latexconfig/epstopdf-sys.cfg)) [1{/home/philip/.TinyTeX/texmf-var/fonts/map/pdftex/updmap/pdftex.map}] [2] [3] [4]
+Overfull \hbox (5.06416pt too wide) in paragraph at lines 381--384
+[]\OT1/ptm/m/n/12 Let $\OML/cmm/m/it/12 G$ \OT1/ptm/m/n/12 be a com-plex re-duc-tive al-ge-braic group and let $\OT1/cmr/m/n/12 (\OML/cmm/b/it/12 V\OML/cmm/m/it/12 ; \OT1/cmr/m/n/12 )$ \OT1/ptm/m/n/12 be a ra-tio-nal $\OML/cmm/m/it/12 G$\OT1/ptm/m/n/12 -representation
+[5] (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ts1ptm.fd) [6]
+Overfull \hbox (6.28998pt too wide) in paragraph at lines 502--505
+\OT1/ptm/m/n/12 Following no-ta-tions and ter-mi-nolo-gies in [[]], we re-gard $\OML/cmm/m/it/12 X$\OT1/ptm/m/n/12 -discriminants and $\OML/cmm/m/it/12 X$\OT1/ptm/m/n/12 -resultants
+[7] [8] [9] [10]
+
+Package amsmath Warning: Foreign command \atop;
+(amsmath)                \frac or \genfrac should be used instead
+(amsmath)                 on input line 718.
+
+
+Overfull \hbox (6.75877pt too wide) in paragraph at lines 732--733
+[]\OT1/ptm/b/n/12 Theorem 3.4 \OT1/ptm/m/n/12 (Chap-ter $\OT1/cmr/m/n/12 11$\OT1/ptm/m/n/12 , The-o-rem $\OT1/cmr/m/n/12 3\OML/cmm/m/it/12 :\OT1/cmr/m/n/12 2$ \OT1/ptm/m/n/12 in [[]])\OT1/ptm/b/n/12 . []\OT1/ptm/m/it/12 The weight poly-tope $[][]\OT1/cmr/m/n/12 ([])$
+
+Overfull \hbox (4.12466pt too wide) detected at line 762
+[]
+[11] [12] [13] [14]
+
+Package amsmath Warning: Foreign command \atopwithdelims;
+(amsmath)                \frac or \genfrac should be used instead
+(amsmath)                 on input line 926.
+
+[15] [16] [17]
+Overfull \hbox (33.76468pt too wide) in paragraph at lines 1086--1088
+[]\OT1/ptm/m/n/12 Hence, it is im-por-tant to spec-ify the affine hull of $[]\OT1/cmr/m/n/12 (\OML/cmm/m/it/12 P\OT1/cmr/m/n/12 )$ \OT1/ptm/m/n/12 as well as $[] []$.
+[18]
+Overfull \hbox (10.8071pt too wide) detected at line 1110
+[]
+
+Overfull \hbox (1.35953pt too wide) in paragraph at lines 1141--1143
+[]\OT1/ptm/m/n/12 Let $[] \OT1/cmr/m/n/12 = (\OML/cmm/b/it/12 x\OML/cmm/m/it/12 ; \OT1/cmr/bx/n/12 1\OT1/cmr/m/n/12 )$ \OT1/ptm/m/n/12 be the co-or-di-nate func-tion of $\OML/cmm/m/it/12 Q$ \OT1/ptm/m/n/12 with the base co-or-di-nate $\OML/cmm/b/it/12 x \OT1/cmr/m/n/12 = (\OML/cmm/m/it/12 x[]; [] ; x[]\OT1/cmr/m/n/12 )$
+
+Underfull \vbox (badness 2318) has occurred while \output is active
+[19] [20] [21] <xymatrix 5x1 158> [22]
+Overfull \hbox (4.6394pt too wide) in paragraph at lines 1380--1382
+\OT1/ptm/m/n/12 Applying Thereom $\OT1/cmr/m/n/12 1\OML/cmm/m/it/12 :\OT1/cmr/m/n/12 3[]$ \OT1/ptm/m/n/12 into $[]$, we see that the Chow form of $\OT1/cmr/m/n/12 (\OML/cmm/m/it/12 X[]; L[]\OT1/cmr/m/n/12 )$
+
+Overfull \hbox (52.59984pt too wide) detected at line 1386
+[]
+[23] [24] [25] [26] (/home/philip/.TinyTeX/texmf-dist/tex/latex/psnfss/ot1pcr.fd) [27] (./main.aux) )
+(see the transcript file for additional information)
+Output written on main.pdf (27 pages, 389826 bytes).
+Transcript written on main.log.
