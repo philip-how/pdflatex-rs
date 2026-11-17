@@ -39,6 +39,9 @@ mod observation_tests;
 mod page_threshold_tests;
 #[cfg(test)]
 mod progressive_pause_tests;
+mod retention;
+#[cfg(test)]
+mod retention_tests;
 mod snapshot;
 #[cfg(test)]
 pub(crate) mod snapshot_tests;
@@ -704,6 +707,15 @@ impl Session {
             }
             None => None,
         };
+        // Mint the original-run token only after every fallible start step has
+        // succeeded, and only for the opt-in continuity path.  The ordinary
+        // path carries `None` and allocates nothing.
+        let lineage = self
+            .continuity
+            .as_ref()
+            .map(|_| snapshot::SnapshotLineage::Original {
+                run: snapshot::RunToken::new(),
+            });
         Ok(CompileAttempt {
             vm,
             source_arg,
@@ -717,6 +729,7 @@ impl Session {
             session_cwd: self.env.cwd.clone(),
             session_format_sha256: self.format.sha256,
             continuity,
+            lineage,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -773,6 +786,8 @@ pub(crate) struct CompileAttempt {
     session_format_sha256: [u8; 32],
     /// Serial continuity ticket beside the VM.  `None` is the ordinary path.
     continuity: Option<DeferredPublicationTicket>,
+    /// Continuity-only original-run lineage.  `None` on the ordinary path.
+    lineage: Option<snapshot::SnapshotLineage>,
     #[cfg(test)]
     continuity_fail_after: Option<usize>,
     #[cfg(test)]
@@ -810,6 +825,14 @@ impl CompileAttempt {
 
     pub(crate) fn continuity_ticket(&self) -> Option<&DeferredPublicationTicket> {
         self.continuity.as_ref()
+    }
+
+    pub(crate) fn lineage(&self) -> Option<&snapshot::SnapshotLineage> {
+        self.lineage.as_ref()
+    }
+
+    pub(crate) fn run_token(&self) -> Option<&snapshot::RunToken> {
+        self.lineage.as_ref().map(snapshot::SnapshotLineage::run)
     }
 
     #[cfg(test)]

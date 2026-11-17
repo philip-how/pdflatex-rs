@@ -1,0 +1,1 @@
+oracle0	pages=2	exit_failure=false	terminal_sha256=7eb9c7f7df5ff309fdb2afdffeff9bc9168e30a27745b2367777517f0255858f	artifacts_sha256=dc5b5e8358b1434828e801cb58cb8bce3e97596125983598fa99dc18f4128d6f	durable_files=3

@@ -1,0 +1,51 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 23 tests
+test scan::tests::owned_scan_spare_retention_is_bounded ... ok
+test session::continuity_tests::retention_capacity4_later_to_earlier_edits_select_actual_prefix_nearest ... ok
+test session::continuity_tests::retention_changed_aux_needs_clean_and_fresh_session_checkpoint ... ok
+test session::continuity_tests::retention_full_validation_failure_falls_back_but_suffix_guard_refuses_new_input ... ok
+test session::continuity_tests::retention_selected_source_tamper_refuses_before_publication ... ok
+test session::continuity_tests::retention_stale_outstanding_lease_refuses_after_new_request_and_head ... ok
+test session::retention_tests::retention_affinity_mutations_are_typed_before_any_insertion ... ok
+test session::retention_tests::retention_capacity_is_positive_and_empty_pool_is_typed ... ok
+test session::retention_tests::retention_capacity_one_evicts_fifo_and_keeps_ids_monotonic ... ok
+test session::retention_tests::retention_clear_resets_affinity_but_keeps_monotonic_ids_and_leases ... ok
+test session::retention_tests::retention_continuity_runs_are_original_tokens_and_new_start_is_a_new_run ... ok
+test session::retention_tests::retention_cross_pool_ids_and_id_overflow_are_typed ... ok
+test session::retention_tests::retention_edited_branch_is_flagged_descendant_and_capture_refuses ... ok
+test session::retention_tests::retention_ordinary_path_has_no_run_token_or_continuity ... ok
+test session::retention_tests::retention_refuses_an_edited_descendant_snapshot ... ok
+test session::retention_tests::retention_request_digest_mismatch_is_not_an_epoch_advice ... ok
+test session::retention_tests::retention_retains_original_snapshot_and_refuses_ordinary_snapshot ... ok
+test session::retention_tests::retention_same_bytes_selection_keeps_no_unread_suffix_refusal ... ok
+test session::retention_tests::retention_selected_lease_survives_capacity_eviction ... ok
+test session::retention_tests::retention_selection_request_and_prefix_refusals_are_typed ... ok
+test session::retention_tests::retention_selection_success_uses_full_admission_and_survives_remove ... ok
+test session::retention_tests::retention_wrong_session_and_new_run_are_typed ... ok
+test session::retention_tests::retention_wrong_session_new_run_and_ordinary_selection_are_typed ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 43.64s
+

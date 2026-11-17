@@ -1,0 +1,1 @@
+retention-oracle-resource-fallback	pages=3	exit_failure=false	terminal_sha256=26ba3a2719b5a09aca6ae6b89bfd767e5e68bd247d090a5d7301990e18e70413	artifacts_sha256=17090c23b7541da63cf1c9c1b5a62fdf9630fb5d0647fa147b3e883aa6d26824	durable_files=3

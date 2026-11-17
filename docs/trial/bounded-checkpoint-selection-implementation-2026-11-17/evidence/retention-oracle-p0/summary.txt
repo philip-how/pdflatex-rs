@@ -1,0 +1,1 @@
+retention-oracle-p0	pages=27	exit_failure=false	terminal_sha256=8cd0fb0181215791c59e6c47c2ac1b6b8e72d6cb7d30c88ac6facf16de6fb6cf	artifacts_sha256=0a23f243ef14017226f6d867064f0aba17f30b375a9b8671b95a42710475bc8f	durable_files=3

@@ -131,6 +131,61 @@ impl SnapshotBoundary {
     }
 }
 
+/// Opaque process-local identity for one successful original continuity run.
+/// It is group identity only: it never grants publication permission, never
+/// replaces the publication request epoch/head, and is never serialized.
+#[derive(Clone, Debug)]
+pub(crate) struct RunToken(Arc<()>);
+
+impl RunToken {
+    pub(crate) fn new() -> RunToken {
+        RunToken(Arc::new(()))
+    }
+
+    pub(crate) fn same(&self, other: &RunToken) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl PartialEq for RunToken {
+    fn eq(&self, other: &RunToken) -> bool {
+        self.same(other)
+    }
+}
+
+impl Eq for RunToken {}
+
+/// Continuity-only lineage.  The ordinary/untracked path carries `None`, so it
+/// allocates no run token.  An edited branch keeps the parent run token but is
+/// explicitly a descendant and never a retention candidate.
+#[derive(Clone, Debug)]
+pub(crate) enum SnapshotLineage {
+    Original { run: RunToken },
+    EditedDescendant { run: RunToken },
+}
+
+impl SnapshotLineage {
+    pub(crate) fn run(&self) -> &RunToken {
+        match self {
+            SnapshotLineage::Original { run }
+            | SnapshotLineage::EditedDescendant { run } => run,
+        }
+    }
+
+    pub(crate) fn is_original(&self) -> bool {
+        matches!(self, SnapshotLineage::Original { .. })
+    }
+
+    pub(crate) fn into_edited(self) -> SnapshotLineage {
+        match self {
+            SnapshotLineage::Original { run }
+            | SnapshotLineage::EditedDescendant { run } => {
+                SnapshotLineage::EditedDescendant { run }
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SnapshotError {
     /// The owning attempt has not been paused at a supported boundary.
@@ -180,6 +235,8 @@ pub(crate) struct SessionSnapshot {
     pub(crate) capture_id: Arc<()>,
     pub(crate) edit_baseline: EditSnapshotBaseline,
     pub(crate) vm: Vm,
+    /// Continuity-only original-run lineage.  `None` on the ordinary path.
+    pub(crate) lineage: Option<SnapshotLineage>,
     /// Plain-data continuity binding captured with this checkpoint.  The
     /// owner handle itself is deliberately absent.
     pub(crate) continuity: Option<ContinuitySnapshot>,
@@ -388,6 +445,7 @@ impl CompileAttempt {
             capture_id: Arc::new(()),
             edit_baseline,
             vm,
+            lineage: self.lineage.clone(),
             continuity,
         })
     }
@@ -410,6 +468,24 @@ impl CompileAttempt {
 impl SessionSnapshot {
     pub(crate) fn boundary(&self) -> SnapshotBoundary {
         self.boundary
+    }
+
+    pub(crate) fn lineage(&self) -> Option<&SnapshotLineage> {
+        self.lineage.as_ref()
+    }
+
+    pub(crate) fn run_token(&self) -> Option<&RunToken> {
+        self.lineage.as_ref().map(SnapshotLineage::run)
+    }
+
+    pub(crate) fn session_token(&self) -> &Arc<()> {
+        &self.identity.session
+    }
+
+    #[cfg(test)]
+    pub(crate) fn force_edited_descendant_for_test(mut self) -> SessionSnapshot {
+        self.lineage = self.lineage.map(SnapshotLineage::into_edited);
+        self
     }
 
     /// Instantiate an independent paused attempt from this immutable
@@ -446,6 +522,7 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            lineage: self.lineage.clone(),
             continuity: None,
             #[cfg(test)]
             continuity_fail_after: None,
@@ -509,6 +586,7 @@ impl SessionSnapshot {
             session_identity: Arc::clone(&self.identity.session),
             session_cwd: self.identity.cwd.clone(),
             session_format_sha256: self.identity.format_sha256,
+            lineage: self.lineage.clone().map(SnapshotLineage::into_edited),
             continuity,
             #[cfg(test)]
             continuity_fail_after: None,

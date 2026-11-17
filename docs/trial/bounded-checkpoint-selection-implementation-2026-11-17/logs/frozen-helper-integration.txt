@@ -1,0 +1,10 @@
+
+running 5 tests
+test session::continuity_tests::retention_capacity4_later_to_earlier_edits_select_actual_prefix_nearest ... ok
+test session::continuity_tests::retention_changed_aux_needs_clean_and_fresh_session_checkpoint ... ok
+test session::continuity_tests::retention_full_validation_failure_falls_back_but_suffix_guard_refuses_new_input ... ok
+test session::continuity_tests::retention_selected_source_tamper_refuses_before_publication ... ok
+test session::continuity_tests::retention_stale_outstanding_lease_refuses_after_new_request_and_head ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 493 filtered out; finished in 15.53s
+

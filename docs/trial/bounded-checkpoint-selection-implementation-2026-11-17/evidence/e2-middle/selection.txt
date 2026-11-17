@@ -1,0 +1,6 @@
+selected_id=2
+expected_id=2
+prefix_len=641
+next_line=42
+capture_epoch=1
+continuity_head=Some(3)
