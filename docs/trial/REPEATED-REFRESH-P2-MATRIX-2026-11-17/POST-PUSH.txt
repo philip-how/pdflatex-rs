@@ -1,0 +1,18 @@
+Actual 2026-11-17T23:04:28Z
+P2 source/tests commit 41cc4554d22dbd793dc1fecab4f939ceb37da9df
+P1 source 53d2ca51ae04aada6186d50586e941a929bf2657 preserved in history
+P0 source 860e47788dd7bca3933d22ad4c7f4468d4388e25 preserved in history
+Root P2 plan merge 0523422d (73f0723b plan/notes only)
+Docs evidence commit before this addendum 6ab4cec9957d583345e2d1c82640476d71ee14f5
+origin        refs/heads/t3/bounded-g0-refresh-witness 6ab4cec9957d583345e2d1c82640476d71ee14f5
+local-origin  refs/heads/t3/bounded-g0-refresh-witness 6ab4cec9957d583345e2d1c82640476d71ee14f5
+git status --porcelain: clean (empty)
+Focused tests: 35 refresh + 20 retention + 13 preservation = 68 passed / 0 failed
+Evidence verifier: PASS, 909 actual checks, 48 pass sets
+Fresh archives (outside the repository, never overwritten):
+  2c97031c8bbe7f5cc3b7b5b083f245bc89ae44c5ed1c9cbb536a86cc7a63b1f4  /var/tmp/lrs-refresh-p2-final5-2026-11-17/archive/p2-evidence-41cc4554.tar.zst
+  491e9d2dd38a7bb7306d1d6e568e8825e9c44292847e9cb371e676a0c8889672  /var/tmp/lrs-refresh-p2-final5-2026-11-17/archive/p2-docs-packet-41cc4554.tar.zst
+  9b22035b05057690c74f0aa041b9b8416904822a9805e26de7f84641e6c5ea0e  /var/tmp/lrs-refresh-p2-final5-2026-11-17/archive/session-source-41cc4554.tar.zst
+Helper 986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9
+Format a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea unchanged
+No merge, PR, source GO, main/trial/sibling push, history rewrite or format rebuild.
