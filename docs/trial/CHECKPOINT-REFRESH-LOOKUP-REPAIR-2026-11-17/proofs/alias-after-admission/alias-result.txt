@@ -1,0 +1,4 @@
+case=after-admission
+canonical=/var/tmp/lrs-snapshot-refresh-inherited-alias-after-admission-1061487-173/external/a.tfm
+link="../a.tfm"
+result=Err(EditEpochChanged { first: "LateLookupIdentityChanged: /var/tmp/lrs-snapshot-refresh-inherited-alias-after-admission-1061487-173/external/second/review.tfm" })

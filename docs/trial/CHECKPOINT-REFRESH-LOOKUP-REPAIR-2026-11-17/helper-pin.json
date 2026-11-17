@@ -1,0 +1,11 @@
+{
+  "helper": "/var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/helpers/lrs_vm-refresh-repaired-fc4cfa57",
+  "bytes": 108300376,
+  "sha256": "d05407f2a903cb897e0e1e9f8b637802268bd4ae7ff3bce046aff2a10e68270e",
+  "source": "fc4cfa5730a540d51a5e044aef74f7b57255d323",
+  "crates": "34e9563d1e1cfae064061d9ffe2638d34ce18989",
+  "total_test_names": 529,
+  "refresh_names": 27,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+}
