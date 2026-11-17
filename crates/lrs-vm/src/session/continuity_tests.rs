@@ -2696,3 +2696,107 @@ fn continuity_field_sensitive_lookup_absence_became_present_refuses() {
     assert_eq!(session.continuity_head(), Some(1));
     cleanup(&root);
 }
+
+#[test]
+fn continuity_field_sensitive_size_same_result_inode_replacement_passes() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-same-result-inode");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = external.join("scalar-stamp.tex");
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let inode_before = inode_of(&stamp);
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_SIZE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // Same length/bytes, different inode: the size result is unchanged.
+    let replacement = external.join("scalar-stamp.replacement");
+    std::fs::write(&replacement, b"12345678").unwrap();
+    std::fs::rename(&replacement, &stamp).unwrap();
+    assert_ne!(inode_of(&stamp), inode_before);
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("same-result inode replacement is scalar-identical");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("continue");
+    assert!(String::from_utf8_lossy(&terminal(&branch)).contains("SCALAR-SIZE:8"));
+    let committed = branch.commit().expect("edited commit");
+    assert_eq!(committed.continuity_head, Some(2));
+    cleanup(&root);
+}
+
+const SCALAR_READ_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\input{scalar-read.tex}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+
+#[test]
+fn continuity_field_sensitive_real_read_still_binds_inode_identity() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-read-inode");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let read_file = external.join("scalar-read.tex");
+    std::fs::write(&read_file, b"\\typeout{SCALAR-READ-OK}\n").unwrap();
+    let inode_before = inode_of(&read_file);
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_READ_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let replacement = external.join("scalar-read.replacement");
+    std::fs::write(&replacement, b"\\typeout{SCALAR-READ-OK}\n").unwrap();
+    std::fs::rename(&replacement, &read_file).unwrap();
+    assert_ne!(inode_of(&read_file), inode_before);
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("real read must keep inode identity"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => assert!(
+            matches!(
+                mismatch.category,
+                "TargetIdentityChanged" | "ExternalSourceChanged" | "ExternalIdentityMissing"
+            ),
+            "{mismatch:?}"
+        ),
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
