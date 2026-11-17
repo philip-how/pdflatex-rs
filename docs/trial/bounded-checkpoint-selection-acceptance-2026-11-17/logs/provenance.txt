@@ -1,0 +1,10 @@
+HEAD 510b0cd9e3138a98e65906fac6c9830479246f0b
+branch t3/bounded-checkpoint-selection-docs
+crates ae1e1f8efe2ec940529134b48c2d8125b42839c9
+status ''
+origin 510b0cd9e3138a98e65906fac6c9830479246f0b
+local-origin 510b0cd9e3138a98e65906fac6c9830479246f0b
+source tail ''
+fresh in-memory git archive manifest docs/trial/bounded-checkpoint-selection-final-2026-11-17: 148 OK
+fresh in-memory git archive manifest docs/trial/bounded-checkpoint-selection-implementation-2026-11-17: 136 OK
+logs []

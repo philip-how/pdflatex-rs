@@ -151,9 +151,12 @@ and their `capture_id`s remained immutable. Evidence:
   input-kind mismatch, no-prefix/edit-before-earliest, no unread suffix.
 - Source tamper after selection refuses before publication; two outstanding
   leases from the same capture with a later request/head refuse the stale one.
-- Changed auxiliary bytes invalidate the capture; the same continuity Session
-  then refuses `start` with `StaleWorld`; an ordinary fresh pass and a new
-  continuity C2 are the actual recovery. No reseed/automatic clean.
+- The selector aux test proves refusal, actual same-Session `StaleWorld`, and
+  fresh-Session/C2 recovery. Its unchanged-main selection refusal can arise
+  from `NoUnreadSuffix` before aux validation; it does not isolate that check.
+  Changed-aux readset refusal with a prefix-compatible suffix edit is pinned
+  separately by `continuity_field_sensitive_changed_aux_bytes_refuse_and_fresh_c2_recovers`,
+  independently rerun at final review. No reseed/automatic clean.
 - A nearer capture failing full validation falls back to an older capture. Two
   variants were exercised:
   - **external TeX input added later:** the older capture is admission-valid but

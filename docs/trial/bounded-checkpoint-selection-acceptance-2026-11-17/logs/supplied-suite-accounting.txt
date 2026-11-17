@@ -1,0 +1,4 @@
+sections=25 totals=(796, 0, 66)
+test trace_logs ... ok
+test format_reload_equivalence has been running for over 60 seconds
+test format_reload_equivalence ... ok

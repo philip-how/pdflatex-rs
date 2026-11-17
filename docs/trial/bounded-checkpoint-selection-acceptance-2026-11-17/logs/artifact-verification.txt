@@ -1,0 +1,12 @@
+p0 candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+e1-end selected_id=3 expected_id=3 prefix_len=791 next_line=52 capture_epoch=1 continuity_head=Some(2) 
+e1-end candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+e2-middle selected_id=2 expected_id=2 prefix_len=641 next_line=42 capture_epoch=1 continuity_head=Some(3) 
+e2-middle candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+e3-earlier selected_id=1 expected_id=1 prefix_len=341 next_line=22 capture_epoch=1 continuity_head=Some(4) 
+e3-earlier candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+e4-earlybody selected_id=0 expected_id=0 prefix_len=62 next_line=3 capture_epoch=1 continuity_head=Some(5) 
+e4-earlybody candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+e5-repeat-end selected_id=0 expected_id=0 prefix_len=62 next_line=3 capture_epoch=1 continuity_head=Some(6) 
+e5-repeat-end candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical
+resource-fallback candidate/oracle actual artifact + terminal bytes, summary and durable hash/length equality verified; frozen root artifact bytes identical

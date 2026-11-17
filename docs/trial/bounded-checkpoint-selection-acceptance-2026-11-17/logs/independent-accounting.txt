@@ -1,0 +1,11 @@
+continuity_actual_commit_partial_marks_owner_unknown.log: 1 passed, 0 failed/ignored
+continuity_disabled_default_constructs_nothing_and_commits_ordinarily.log: 1 passed, 0 failed/ignored
+continuity_main_source_output_alias_refused.log: 1 passed, 0 failed/ignored
+continuity_one_checkpoint_p0_p1_p2_smoke.log: 1 passed, 0 failed/ignored
+continuity_root_replacement_preserving_children_refuses_at_every_stage.log: 1 passed, 0 failed/ignored
+field-sensitive.log: 30 passed, 0 failed/ignored
+new-integration.log: 6 passed, 0 failed/ignored
+new-unit.log: 20 passed, 0 failed/ignored
+progressive.log: 6 passed, 0 failed/ignored
+snapshot.log: 7 passed, 0 failed/ignored
+74 executions / 74 unique / 0 failed / 0 ignored / no skipping messages

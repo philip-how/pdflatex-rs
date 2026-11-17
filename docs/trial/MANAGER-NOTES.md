@@ -4,43 +4,39 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## Active final bounded-selector review
+## Bounded selector accepted — 2026-11-17 ~15:40UTC
 
-ACTIVE Sol HIGH task:
-`node:delegated-task:command%3Amcp%3Af693edac-9438-48e7-b597-f63fc1e13bf7%3Adelegate-task%3Af6ef9b94-2c4b-44be-8565-df253e7a8c30`
-child `thread:delegated-task:command%3Amcp%3Af693edac-9438-48e7-b597-f63fc1e13bf7%3Adelegate-task%3Af6ef9b94-2c4b-44be-8565-df253e7a8c30`,
-codex/gpt-6.1-sol/reasoningEffort high. NEW independent read-only final review,
-budget60–90/cap120, STOP17:40UTC. Report expected:
+All source/owner/DS/Sol tasks COMPLETE; no active paid tasks/builds until new
+research taskId is recorded. Final Sol f6ef9b94 scoped GO, root read FULL report:
 /var/tmp/review-bounded-selection-final-510b0cd9/REVIEW.md.
-No active PAID DS tasks or local builds. DS pre-review ebf103c7 COMPLETE/PRE-GO;
-implementation8dfd/designfee7/allolder tasks COMPLETE. Do not cancel stale IDs.
-Root next=endturn after metadata; no polling/waiters/extra wakeups.
+Independent74/74/0failed including26new; fresh exact artifact/oracle/manifests.
+No material finding. Optional T1 aux-test specificity addressed by qualifying
+historical implementation REPORT: unchanged-main refusal may be NoUnreadSuffix;
+actual aux readset invalidation pinned separately by existing exact control.
+No source repair/gate rerun needed for evidence wording.
 
-Feature UNMERGED: t3/bounded-checkpoint-selection-docs at
-/home/philip/.t3/worktrees/latex-rs/t3-000b4c9e-387786b4eb5ea748.
-Final source18e582204eb3560b441f59fd089b689de14fdae8;
-final docs510b0cd9e3138a98e65906fac6c9830479246f0b;
-crates ae1e1f8efe2ec940529134b48c2d8125b42839c9.
-Both remotes exact/clean/protected18e→HEAD tail EMPTY. Owner productionb10c2f2d,
-source/test63a2a4b5, historical docs84d06dbe; ancestry preserved.
-Root fixed nonblocking DS N1–N8: removed dead variant/unused diagnostics,
-formatting, tree/count/lease/evidence clarity; added same-prefix doublecapture
-and tie/admission/output agreement, remove-all affinity then clear/new-run
-selection, Unknown-owner no-mutation. No admission/runtime/commit algorithm change.
+Merged1b21112e05b86503bfeaede08042a422db0d52ca preserves full ancestry.
+Accepted source18e582204eb3560b441f59fd089b689de14fdae8,
+cratesae1e1f8efe2ec940529134b48c2d8125b42839c9, final docs510b0cd9.
+Protected source after merge EXACT18e; **796/0/66/25sections/schema33**,
+normal stack/genuine proofs/requiredrealfixture/trace_logs/reload all pass.
+No duplicate code-identical merge suite. Acceptance packet
+bounded-checkpoint-selection-acceptance-2026-11-17 retains review/commands/logs;
+full independent artifacts remain externalreview/evidence-independent.
 
-Final exact-source native genuine suite: **796 passed/0 failed/66 ignored/25
-sections**, accepted770+26new(owner23+root3). LRS_SNAPSHOT_PROOF=1,
-LRS_REQUIRE_REAL_ARTICLE=1, genuine formats, RUST_MIN_STACK explicitly unset;
-trace_logs/format_reload_equivalence passed. Not source acceptance until GO.
 Final helper /var/tmp/lrs-bounded-selection-final-2026-11-17/helpers/lrs_vm-bounded-selection-final-18e58220,
 107102248B SHAea7503ecdb8089e26bfc4f2cee02812adcb9d3d52051ce5b24db5c2b37716c62,
-502 full test names/26new. Full artifacts/oracles retained under same root/evidence.
-Final packet docs/trial/bounded-checkpoint-selection-final-2026-11-17,
-148 manifest entries; corrected historical implementation136 entries. Fresh
-archive /var/tmp/lrs-bounded-final-archive-i6x_zvac verifies both packets.
-DS report /var/tmp/review-bounded-selection-pre-84d06dbe/REVIEW.md read fully;
-independent70executions/68unique/0failed, no material finding. Root delta not
-independently rereviewed yet; current Sol reviews full feature+delta.
+502names/26new. Raw output/oracles same root/evidence. Final packet148 entries;
+historical136 corrected only for explicit T1 wording; original510b preserved.
+Owner b10/63a/root18e source history and all frozen helpers/proofs retained.
+
+NEXT authoritative ROOT-SELECTOR-WORKLOAD-PLAN.md alongsidecontinuitycontracts:
+docs/evidence-only real02010 cap4 EndPreamble/10/20/25 pool measurement, late
+repeated edits and navigation earlier/later, actual selection+full publication
+costs, no resets/waivers. Typed NeedsClean/NewSession is honest result; stop
+sequence, optional explicit cleanfreshSession/C2 correctness recovery. No
+production change/edited-descendant retention/refresh API/cadence/cache.
+Research2–3h/cap4 absoluteSTOP20:00UTC; no children/models/reviews/fullsuite.
 
 ## Scope and acceptance gate
 
@@ -65,14 +61,13 @@ heads2→6. Every pass matches independent actual-prepass ordinary clean oracle,
 no resets/deletes/outputtimestamp rewrites, stable aux/inodes/captures. Final
 suite actually exported E5+resource oracle evidence (no fixture-skip claim).
 No real02010 multi-location pool, speed, memory, editor or public API claim.
-On GO root merge/push trial preserving ancestry, verify exact source and archive;
-no redundant full suite after code-identical merge. On HOLD root fixes small
-findings and starts NEW focused review. No intermediate merge/source gate waiver.
+Source gate passed and merge accepted. Preserve scope; future source changes
+need their coherent pre-review/native/Sol gates. No source gate waived.
 
 ## Accepted source / roadmap
 
-Trial currently accepted c8a03d16 + comment-only381fbb53, mergef1c288ff,
-crates4dd5a417528d96c410dfa7ac3f30318686feaace; **770/0/66/schema33**.
+Trial accepted18e58220/cratesae1e1f8e/merge1b21112e, **796/0/66/schema33**.
+Previous accepted c8a03d16+comment381/crates4dd/770 is historical foundation.
 Private persistent Session, complete in-memory snapshots, unread-suffix admission/
 runtime guards, progressive explicit page pauses, verified publication continuity
 and field-sensitive metadata accepted. Immutable semantic history is separate
@@ -96,7 +91,7 @@ No daemon/preview/COW/fork/automatic cadence/bytebudget/capsule/schema change.
 FIRST actual UTC+these notes before action. SAME scheduled-task:
 75b3d8e5-e3ff-45ee-bf56-ee5278c612be bound manager
 c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47; enabled/next2026-11-18T00:55Z verified
-before current final review. Paid OpenCodeGo DS NEVER weekdays[01,04),[06,10)UTC;
+before completed final review; refresh/verify before next paid launch. Paid OpenCodeGo DS NEVER weekdays[01,04),[06,10)UTC;
 buffers00:55/05:55. At buffer recover LATEST active paid IDs/task_cancel
 immediately NEVER thread interrupt, preserve WIP yourself; no paid checkpoint,
 provider bypass/autofallback. Do not cancel completed predecessor IDs.
