@@ -489,3 +489,821 @@ fn refresh_ordinary_attempt_has_no_branch_or_seal_state() {
     assert!(session.continuity_owner().is_none());
     let _ = std::fs::remove_dir_all(root);
 }
+
+fn multi_page_article(pages: usize) -> Vec<u8> {
+    let mut source = b"\\documentclass{article}\n\\begin{document}\n".to_vec();
+    for page in 1..=pages {
+        source.extend_from_slice(format!("PAGE-{page:02} marker text.\n").as_bytes());
+        if page != pages {
+            source.extend_from_slice(b"\\newpage\n");
+        }
+    }
+    source.extend_from_slice(b"\\end{document}\n");
+    source
+}
+
+fn field_sensitive_continuity_profile() -> SessionProfile {
+    SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        observation: ObservationPolicy::FieldSensitive,
+        continuity: ContinuityPolicy::Enabled,
+        ..SessionProfile::default()
+    }
+}
+
+fn open_field_sensitive_continuity(dir: &Path) -> Session {
+    Session::new(
+        &format_path().expect("genuine format"),
+        dir,
+        field_sensitive_continuity_profile(),
+    )
+    .expect("field-sensitive continuity session")
+}
+
+fn clean_oracle(dir: &Path, label: &str) -> (Vec<(String, Vec<u8>)>, Vec<u8>, AttemptStatus) {
+    let session = open_session(&format_path().expect("format"), dir);
+    let mut attempt = start(&session, "main.tex", "main");
+    let status = attempt.try_run().expect(label);
+    assert!(!status.exit_failure, "{label}: oracle failed");
+    let artifacts = super::snapshot_tests::artifacts(&mut attempt);
+    let terminal = super::snapshot_tests::terminal(&attempt);
+    attempt.commit().expect(label);
+    (artifacts, terminal, status)
+}
+
+fn pause_owner(owner: &mut CompileAttempt, boundary: SnapshotBoundary) {
+    match owner.try_run_until(boundary).expect("pause") {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before {boundary:?}: {status:?}"),
+    }
+}
+
+fn continue_owner(owner: &mut CompileAttempt, pages: i32) {
+    match owner
+        .try_continue_until(ShippedPageTarget::new(pages).expect("positive target"))
+        .expect("continue")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before page {pages}: {status:?}"),
+    }
+}
+
+fn assert_oracle(
+    artifacts: &[(String, Vec<u8>)],
+    terminal: &[u8],
+    status: AttemptStatus,
+    oracle: &(Vec<(String, Vec<u8>)>, Vec<u8>, AttemptStatus),
+    label: &str,
+) {
+    assert_eq!(
+        status.exit_failure, oracle.2.exit_failure,
+        "{label}: status"
+    );
+    assert_eq!(status.pages, oracle.2.pages, "{label}: pages");
+    assert_eq!(terminal, oracle.1, "{label}: terminal");
+    super::snapshot_tests::assert_same_artifacts(&oracle.0, artifacts, label);
+}
+
+fn staged_small_fixture(
+    tag: &str,
+) -> Option<(
+    PathBuf,
+    Session,
+    super::retention::SnapshotRetention,
+    CommittedAttempt,
+)> {
+    let source = multi_page_article(3);
+    let root = scratch(tag);
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("owner start");
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 1);
+    let _page1 = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 2);
+    let _page2 = retain_one(&mut pool, &session, &owner);
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+    let early = String::from_utf8(source)
+        .expect("utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    std::fs::write(run.join("main.tex"), &early).expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = pre
+        .1
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = pre.1.instantiate_edited(admission).expect("edited branch");
+    pool.begin_staged(&session, &branch).expect("begin staged");
+    continue_owner(&mut branch, 1);
+    pool.capture_staged(&branch).expect("stage page1");
+    branch.try_continue().expect("finish edited branch");
+    let committed = branch.commit().expect("edited commit");
+    Some((root, session, pool, committed))
+}
+
+#[test]
+fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
+    if format_path().is_none() {
+        return;
+    }
+    let source = multi_page_article(3);
+    let root = scratch("refresh-late-closure");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("owner");
+    let mut pool = super::retention::SnapshotRetention::new(
+        std::num::NonZeroUsize::new(4).expect("capacity"),
+    );
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    let early = String::from_utf8(source)
+        .expect("utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    std::fs::write(run.join("main.tex"), &early).expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = pre
+        .1
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = pre
+        .1
+        .instantiate_edited(admission)
+        .expect("branch");
+    pool.begin_staged(&session, &branch)
+        .expect("begin staged");
+    let target = TargetIdentity {
+        id: PathBuf::from("/missing/late-font.tfm"),
+        entry_path: PathBuf::from("/missing/late-font.tfm"),
+        symlink: None,
+        inode: None,
+        nlink: None,
+    };
+    {
+        let guard = branch
+            .vm_mut()
+            .host
+            .attempt_layer_mut()
+            .expect("layer")
+            .edit_guard_mut()
+            .expect("guard");
+        guard.late_resources.push(super::edit::LateResource {
+            target: target.clone(),
+            whole_sha256: Some([0; 32]),
+        });
+    }
+    let missing = pool.capture_staged(&branch).expect_err("missing ledger read");
+    assert!(
+        format!("{missing:?}").contains("DerivedObservationClosure"),
+        "{missing:?}"
+    );
+    {
+        let guard = branch
+            .vm_mut()
+            .host
+            .attempt_layer_mut()
+            .expect("layer")
+            .edit_guard_mut()
+            .expect("guard");
+        guard.late_resources.clear();
+        guard.late_resources.push(super::edit::LateResource {
+            target,
+            whole_sha256: None,
+        });
+    }
+    let unread = pool.capture_staged(&branch).expect_err("unread late resource");
+    assert!(
+        format!("{unread:?}").contains("DerivedObservationClosure"),
+        "{unread:?}"
+    );
+    assert_eq!(pool.len(), 1);
+    assert_eq!(pool.staged_len(), 0);
+    branch.discard();
+    owner.discard();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_staged_lifecycle_capacity_cancel_and_single_active() {
+    if format_path().is_none() {
+        return;
+    }
+    let source = multi_page_article(6);
+    let root = scratch("refresh-staged-lifecycle");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("owner start");
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 1);
+    let _page1 = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 2);
+    let _page2 = retain_one(&mut pool, &session, &owner);
+    let early = String::from_utf8(source)
+        .expect("utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    std::fs::write(run.join("main.tex"), &early).expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = pre
+        .1
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = pre.1.instantiate_edited(admission).expect("branch");
+    pool.begin_staged(&session, &branch).expect("begin staged");
+    assert!(matches!(
+        pool.begin_staged(&session, &branch),
+        Err(super::retention::StageError::AlreadyActive)
+    ));
+    for page in 1..=4 {
+        continue_owner(&mut branch, page);
+        pool.capture_staged(&branch).expect("capture staged");
+    }
+    assert_eq!(pool.staged_len(), 4);
+    continue_owner(&mut branch, 5);
+    assert!(matches!(
+        pool.capture_staged(&branch),
+        Err(super::retention::StageError::Capacity)
+    ));
+    assert!(pool.cancel_staged());
+    assert!(!pool.has_staged());
+    assert_eq!(pool.staged_len(), 0);
+    assert_eq!(pool.len(), 3);
+    assert_eq!(session.continuity_generation(), Some(0));
+    branch.discard();
+    owner.discard();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_stale_head_refuses_promotion_and_preserves_pool() {
+    if format_path().is_none() {
+        return;
+    }
+    let Some((root, session, mut pool, committed)) = staged_small_fixture("refresh-stale-head")
+    else {
+        return;
+    };
+    session
+        .continuity_owner()
+        .expect("owner")
+        .borrow_mut()
+        .set_head_for_test(3);
+    let error = pool
+        .promote_staged(&session, &committed)
+        .expect_err("stale head must refuse promotion");
+    assert!(matches!(error, super::retention::PromoteError::StaleHead));
+    assert_eq!(session.continuity_head(), Some(3));
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_stale_source_refuses_promotion_and_preserves_pool() {
+    if format_path().is_none() {
+        return;
+    }
+    let Some((root, session, mut pool, committed)) = staged_small_fixture("refresh-stale-source")
+    else {
+        return;
+    };
+    std::fs::write(root.join("run/main.tex"), b"changed source\n").expect("source change");
+    let error = pool
+        .promote_staged(&session, &committed)
+        .expect_err("changed source must refuse promotion");
+    assert!(matches!(
+        error,
+        super::retention::PromoteError::StaleSource(_)
+    ));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_stale_request_refuses_promotion_and_preserves_pool() {
+    if format_path().is_none() {
+        return;
+    }
+    let Some((root, session, mut pool, committed)) = staged_small_fixture("refresh-stale-request")
+    else {
+        return;
+    };
+    session
+        .request_source_revision(&disk_request())
+        .expect("new request");
+    let error = pool
+        .promote_staged(&session, &committed)
+        .expect_err("new request must refuse promotion");
+    assert!(matches!(
+        error,
+        super::retention::PromoteError::StaleRequest
+    ));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_stale_world_refuses_promotion_and_preserves_pool() {
+    if format_path().is_none() {
+        return;
+    }
+    let Some((root, session, mut pool, committed)) = staged_small_fixture("refresh-stale-world")
+    else {
+        return;
+    };
+    let aux = std::fs::read(root.join("run/main.aux")).expect("aux");
+    std::fs::write(root.join("run/main.aux"), [aux, b"\n".to_vec()].concat()).expect("aux change");
+    let error = pool
+        .promote_staged(&session, &committed)
+        .expect_err("changed world must refuse promotion");
+    assert!(matches!(
+        error,
+        super::retention::PromoteError::StaleWorld(_)
+    ));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_wrong_branch_seal_preserves_old_pool_and_live_head() {
+    if format_path().is_none() {
+        return;
+    }
+    let source = multi_page_article(3);
+    let root = scratch("refresh-wrong-seal");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("owner start");
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 1);
+    let _page1 = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 2);
+    let _page2 = retain_one(&mut pool, &session, &owner);
+    let old_fingerprints = vec![
+        pre.1.fingerprint(),
+        _page1.1.fingerprint(),
+        _page2.1.fingerprint(),
+    ];
+
+    let early = String::from_utf8(source)
+        .expect("utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    std::fs::write(run.join("main.tex"), &early).expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = pre
+        .1
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch_a = pre
+        .1
+        .instantiate_edited(admission.clone())
+        .expect("branch A");
+    let mut branch_b = pre.1.instantiate_edited(admission).expect("branch B");
+    pool.begin_staged(&session, &branch_a)
+        .expect("begin staged");
+    continue_owner(&mut branch_a, 1);
+    pool.capture_staged(&branch_a).expect("stage A page1");
+    assert!(matches!(
+        pool.capture_staged(&branch_b),
+        Err(super::retention::StageError::DifferentBranch)
+    ));
+    branch_b.try_continue().expect("finish branch B");
+    let committed_b = branch_b.commit().expect("branch B commit");
+    assert_eq!(committed_b.continuity_head, Some(1));
+    assert!(committed_b.continuity_seal.is_some());
+    let error = pool
+        .promote_staged(&session, &committed_b)
+        .expect_err("other branch seal must not promote");
+    assert_eq!(error, super::retention::PromoteError::WrongBranchSeal);
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    assert_eq!(
+        old_fingerprints,
+        vec![
+            pre.1.fingerprint(),
+            _page1.1.fingerprint(),
+            _page2.1.fingerprint()
+        ]
+    );
+    assert_eq!(
+        session.continuity_owner().expect("owner").borrow().head(),
+        1
+    );
+    branch_a.discard();
+    owner.discard();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn edit_source_line(source: &str, line: usize, from: &str, to: &str) -> Vec<u8> {
+    let mut lines: Vec<String> = source.lines().map(str::to_string).collect();
+    let target = lines.get_mut(line - 1).expect("source line");
+    let replaced = target.replacen(from, to, 1);
+    assert_ne!(replaced, *target, "line {line} marker must apply");
+    *target = replaced;
+    let mut out = lines.join("\n");
+    if source.ends_with('\n') {
+        out.push('\n');
+    }
+    out.into_bytes()
+}
+
+#[test]
+fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
+    let fixture =
+        Path::new("/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate");
+    if format_path().is_none() || !fixture.join("main.tex").is_file() {
+        eprintln!("skipping real 02010 refresh: fixture/format missing");
+        return;
+    }
+    let source = std::fs::read_to_string(fixture.join("main.tex")).expect("02010 source");
+    let root = scratch("refresh-real-02010");
+    let run = root.join("run");
+    copy_tree_preserving(fixture, &run);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("P0 start");
+    let run_token = owner.run_token().expect("run token").clone();
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 10);
+    let _ten = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 20);
+    let _twenty = retain_one(&mut pool, &session, &owner);
+    continue_owner(&mut owner, 25);
+    let _twentyfive = retain_one(&mut pool, &session, &owner);
+    assert_eq!(pool.len(), 4);
+
+    let p0_oracle_dir = root.join("oracle-p0");
+    copy_tree_preserving(&run, &p0_oracle_dir);
+    let p0_oracle = clean_oracle(&p0_oracle_dir, "02010 P0 oracle");
+    owner.try_continue().expect("finish 02010 P0");
+    let p0_artifacts = super::snapshot_tests::artifacts(&mut owner);
+    let p0_terminal = super::snapshot_tests::terminal(&owner);
+    let p0_status = owner.status();
+    let p0 = owner.commit().expect("02010 P0 commit");
+    assert_oracle(
+        &p0_artifacts,
+        &p0_terminal,
+        p0_status,
+        &p0_oracle,
+        "02010 P0",
+    );
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let early = edit_source_line(&source, 178, "classical", "classic01");
+    std::fs::write(run.join("main.tex"), &early).expect("early 02010 edit");
+    let early_oracle_dir = root.join("oracle-early");
+    copy_tree_preserving(&run, &early_oracle_dir);
+    let early_oracle = clean_oracle(&early_oracle_dir, "02010 early oracle");
+    session
+        .request_source_revision(&disk_request())
+        .expect("early request");
+    let (selected_id, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("02010 early selection failed: {failure:?}")
+        }
+    };
+    assert_eq!(selected_id, pre.0, "02010 early edit must select preamble");
+    let mut branch = selected.instantiate().expect("02010 early branch");
+    pool.begin_staged(&session, &branch)
+        .expect("02010 begin staged");
+    continue_owner(&mut branch, 10);
+    pool.capture_staged(&branch).expect("02010 stage page10");
+    continue_owner(&mut branch, 20);
+    pool.capture_staged(&branch).expect("02010 stage page20");
+    continue_owner(&mut branch, 25);
+    pool.capture_staged(&branch).expect("02010 stage page25");
+    branch.try_continue().expect("finish 02010 early branch");
+    let early_artifacts = super::snapshot_tests::artifacts(&mut branch);
+    let early_terminal = super::snapshot_tests::terminal(&branch);
+    let early_status = branch.status();
+    let early_commit = branch.commit().expect("02010 early commit");
+    assert_oracle(
+        &early_artifacts,
+        &early_terminal,
+        early_status,
+        &early_oracle,
+        "02010 early",
+    );
+    assert_eq!(early_commit.continuity_head, Some(2));
+    assert!(early_commit.continuity_seal.is_some());
+    pool.promote_staged(&session, &early_commit)
+        .expect("02010 promotion");
+    assert_eq!(session.continuity_generation(), Some(1));
+
+    let late = edit_source_line(
+        &std::fs::read_to_string(run.join("main.tex")).expect("early source"),
+        1520,
+        "variety",
+        "varie01",
+    );
+    std::fs::write(run.join("main.tex"), &late).expect("late 02010 edit");
+    let late_oracle_dir = root.join("oracle-late");
+    copy_tree_preserving(&run, &late_oracle_dir);
+    let late_oracle = clean_oracle(&late_oracle_dir, "02010 late oracle");
+    session
+        .request_source_revision(&disk_request())
+        .expect("late request");
+    let (_, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("02010 late selection failed: {failure:?}")
+        }
+    };
+    assert!(selected.snapshot.staged.is_some());
+    let mut late_branch = selected.instantiate().expect("02010 late branch");
+    late_branch
+        .try_continue()
+        .expect("finish 02010 late branch");
+    let late_artifacts = super::snapshot_tests::artifacts(&mut late_branch);
+    let late_terminal = super::snapshot_tests::terminal(&late_branch);
+    let late_status = late_branch.status();
+    let late_commit = late_branch.commit().expect("02010 late commit");
+    assert_oracle(
+        &late_artifacts,
+        &late_terminal,
+        late_status,
+        &late_oracle,
+        "02010 late",
+    );
+    assert_eq!(late_commit.continuity_head, Some(3));
+    assert_eq!(session.continuity_generation(), Some(1));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
+    if format_path().is_none() {
+        eprintln!("skipping refresh green: no genuine format");
+        return;
+    }
+    let source = multi_page_article(27);
+    let root = scratch("refresh-green");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("P0 start");
+    let run_token = owner.run_token().expect("run token").clone();
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    let mut original = Vec::new();
+
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    original.push(retain_one(&mut pool, &session, &owner));
+    continue_owner(&mut owner, 10);
+    original.push(retain_one(&mut pool, &session, &owner));
+    continue_owner(&mut owner, 20);
+    original.push(retain_one(&mut pool, &session, &owner));
+    continue_owner(&mut owner, 25);
+    original.push(retain_one(&mut pool, &session, &owner));
+    assert_eq!(pool.len(), 4);
+    let original_fingerprints: Vec<_> = original
+        .iter()
+        .map(|(_, snapshot)| snapshot.fingerprint())
+        .collect();
+    let old_ids: Vec<_> = original.iter().map(|(id, _)| id.clone()).collect();
+
+    let p0_oracle_dir = root.join("oracle-p0");
+    copy_tree_preserving(&run, &p0_oracle_dir);
+    let p0_oracle = clean_oracle(&p0_oracle_dir, "P0 oracle");
+    owner.try_continue().expect("finish P0");
+    let p0_artifacts = super::snapshot_tests::artifacts(&mut owner);
+    let p0_terminal = super::snapshot_tests::terminal(&owner);
+    let p0_status = owner.status();
+    let p0 = owner.commit().expect("P0 commit");
+    assert_oracle(&p0_artifacts, &p0_terminal, p0_status, &p0_oracle, "P0");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let early = String::from_utf8(source.clone())
+        .expect("source utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    assert_ne!(early.as_bytes(), source);
+    std::fs::write(run.join("main.tex"), &early).expect("early edit");
+    let early_oracle_dir = root.join("oracle-early");
+    copy_tree_preserving(&run, &early_oracle_dir);
+    let early_oracle = clean_oracle(&early_oracle_dir, "early oracle");
+    session
+        .request_source_revision(&disk_request())
+        .expect("early request");
+
+    let (selected_id, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("early selection failed: {failure:?}")
+        }
+    };
+    assert_eq!(
+        selected_id, original[0].0,
+        "early edit must select preamble"
+    );
+    let mut branch = selected.instantiate().expect("early branch");
+    pool.begin_staged(&session, &branch)
+        .expect("begin staged set");
+    continue_owner(&mut branch, 10);
+    pool.capture_staged(&branch).expect("stage page10");
+    continue_owner(&mut branch, 20);
+    pool.capture_staged(&branch).expect("stage page20");
+    continue_owner(&mut branch, 25);
+    pool.capture_staged(&branch).expect("stage page25");
+    assert_eq!(pool.staged_len(), 3);
+    branch.try_continue().expect("finish early branch");
+    let early_artifacts = super::snapshot_tests::artifacts(&mut branch);
+    let early_terminal = super::snapshot_tests::terminal(&branch);
+    let early_status = branch.status();
+    let early_commit = branch.commit().expect("early branch commit");
+    assert_oracle(
+        &early_artifacts,
+        &early_terminal,
+        early_status,
+        &early_oracle,
+        "early",
+    );
+    assert_eq!(early_commit.continuity_head, Some(2));
+    assert!(
+        early_commit.continuity_seal.is_some(),
+        "verified branch commit must mint a seal"
+    );
+    let stale_lease = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => selected,
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("pre-promotion old lease selection failed: {failure:?}")
+        }
+    };
+    let stale_ticket = stale_lease
+        .admission
+        .continuity
+        .as_ref()
+        .expect("old lease continuity admission")
+        .ticket
+        .clone();
+    // Promotion validates the exact seal/branch association; this test asserts
+    // the resulting generation, live head and selectable pool.
+    let generation = pool
+        .promote_staged(&session, &early_commit)
+        .expect("seal-bound promotion");
+    assert_eq!(generation, 1);
+    assert_eq!(session.continuity_generation(), Some(1));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_request_epoch(), Some(2));
+    assert_eq!(pool.generation(), 1);
+    assert!(!pool.has_staged());
+    assert!(matches!(
+        pool.remove(&old_ids[0]),
+        Err(super::retention::RemoveError::WrongPool)
+    ));
+    assert!(matches!(
+        session
+            .continuity_owner()
+            .expect("owner")
+            .borrow()
+            .check_publication(&stale_ticket),
+        Err(ContinuityError::StaleGeneration { .. })
+    ));
+    assert!(matches!(
+        pool.promote_staged(&session, &early_commit),
+        Err(super::retention::PromoteError::NoStaged)
+    ));
+    let after_fingerprints: Vec<_> = original
+        .iter()
+        .map(|(_, snapshot)| snapshot.fingerprint())
+        .collect();
+    assert_eq!(original_fingerprints, after_fingerprints);
+
+    let late = std::fs::read_to_string(run.join("main.tex"))
+        .expect("early source")
+        .replace("PAGE-27 marker text.", "PAGE-27 later text.");
+    std::fs::write(run.join("main.tex"), &late).expect("late edit");
+    let late_oracle_dir = root.join("oracle-late");
+    copy_tree_preserving(&run, &late_oracle_dir);
+    let late_oracle = clean_oracle(&late_oracle_dir, "late oracle");
+    session
+        .request_source_revision(&disk_request())
+        .expect("late request");
+    let (_, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("late selection failed: {failure:?}")
+        }
+    };
+    assert!(
+        selected.snapshot.staged.is_some(),
+        "next late edit must select a promoted staged checkpoint"
+    );
+    assert_eq!(
+        selected
+            .snapshot
+            .continuity
+            .as_ref()
+            .expect("staged continuity")
+            .capture_generation,
+        1
+    );
+    let mut late_branch = selected.instantiate().expect("late branch");
+    assert!(matches!(
+        pool.begin_staged(&session, &late_branch),
+        Err(super::retention::StageError::Unsupported(_))
+    ));
+    late_branch.try_continue().expect("finish late branch");
+    let late_artifacts = super::snapshot_tests::artifacts(&mut late_branch);
+    let late_terminal = super::snapshot_tests::terminal(&late_branch);
+    let late_status = late_branch.status();
+    let late_commit = late_branch.commit().expect("late branch commit");
+    assert_oracle(
+        &late_artifacts,
+        &late_terminal,
+        late_status,
+        &late_oracle,
+        "late",
+    );
+    assert_eq!(late_commit.continuity_head, Some(3));
+    assert_eq!(session.continuity_head(), Some(3));
+    assert_eq!(session.continuity_request_epoch(), Some(3));
+    assert_eq!(session.continuity_generation(), Some(1));
+
+    // The old generation-0 snapshot cannot be admitted through a direct path.
+    let stale = match original[0]
+        .1
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+    {
+        Ok(_) => panic!("old direct snapshot must refuse"),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(
+            stale,
+            EditAdmissionError::Continuity(ContinuityError::StaleGeneration { .. })
+        ),
+        "{stale:?}"
+    );
+    let aux = std::fs::read(run.join("main.aux")).expect("stable aux");
+    std::fs::write(run.join("main.aux"), [aux, b"\n".to_vec()].concat()).expect("change aux");
+    session
+        .request_source_revision(&disk_request())
+        .expect("changed-aux request");
+    match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(_) => {
+            panic!("changed aux must invalidate staged candidate")
+        }
+        super::retention::SelectionOutcome::NotSelected(failure) => assert!(matches!(
+            failure.kind,
+            super::retention::SelectionFailureKind::NeedsClean { .. }
+                | super::retention::SelectionFailureKind::InputMismatch { .. }
+                | super::retention::SelectionFailureKind::NeedsNewSession { .. }
+        )),
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+fn retain_one(
+    pool: &mut super::retention::SnapshotRetention,
+    session: &Session,
+    owner: &CompileAttempt,
+) -> (
+    super::retention::RetentionId,
+    std::sync::Arc<super::snapshot::SessionSnapshot>,
+) {
+    let snapshot = std::sync::Arc::new(owner.snapshot().expect("snapshot"));
+    let id = match pool.retain(session, std::sync::Arc::clone(&snapshot)) {
+        Ok(super::retention::RetainOutcome::Retained { id, .. })
+        | Ok(super::retention::RetainOutcome::AlreadyRetained(id)) => id,
+        Err(error) => panic!("retain failed: {error:?}"),
+    };
+    (id, snapshot)
+}

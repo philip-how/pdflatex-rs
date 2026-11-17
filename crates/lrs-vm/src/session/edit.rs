@@ -49,6 +49,7 @@ pub(crate) enum EditUnavailableReason {
     ContinuityUnavailable,
     DerivedGuardMissing,
     DerivedGuardPoisoned(String),
+    DerivedObservationClosure(String),
     SourceRevisionMismatch,
     SourceLineBankChanged,
     Unsupported(String),
@@ -1880,17 +1881,7 @@ pub(crate) fn capture_derived_edit_baseline(
     if parent.origin == MainSourceOrigin::Disk && parent.nlink_at_open != Some(1) {
         return Err(EditUnavailableReason::MainSourceAliased);
     }
-    if !guard.late_resources.is_empty()
-        || !guard.late_lookups.is_empty()
-        || !guard.late_scalar_probes.is_empty()
-    {
-        // P0 does not yet prove that every guard-only late receipt is fully
-        // represented in the immutable ledger and future admission readset.
-        // Refuse rather than silently dropping a dependency.
-        return Err(EditUnavailableReason::DerivedGuardPoisoned(
-            "guard-only late observations are not admitted at P0".into(),
-        ));
-    }
+    guard_late_observation_closure(guard, ledger)?;
 
     let source = MainSourceBaseline {
         raw_len: actual_bytes.len() as u64,
@@ -2129,6 +2120,93 @@ fn main_is_unambiguous(
         }
     }
     true
+}
+
+fn guard_late_observation_closure(
+    guard: &EditGuard,
+    ledger: &super::observation::ObservationLedger,
+) -> Result<(), EditUnavailableReason> {
+    for resource in &guard.late_resources {
+        let Some(expected) = resource.whole_sha256 else {
+            return Err(EditUnavailableReason::DerivedObservationClosure(
+                "late resource was never read".into(),
+            ));
+        };
+        let found = ledger.entries().iter().any(|event| match event {
+            Observation::Read {
+                target,
+                whole_sha256,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } => target.id == resource.target.id && *whole_sha256 == expected,
+            Observation::SourceOpen {
+                target,
+                raw_sha256,
+                file_index,
+                ..
+            } if *file_index != 0 => {
+                target.id == resource.target.id && *raw_sha256 == expected
+            }
+            Observation::OpenInput {
+                target,
+                bytes_sha256,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } => target.id == resource.target.id && *bytes_sha256 == expected,
+            _ => false,
+        });
+        if !found {
+            return Err(EditUnavailableReason::DerivedObservationClosure(format!(
+                "late resource {} hash has no matching ledger read/open receipt",
+                resource.target.entry_path.display()
+            )));
+        }
+    }
+    for lookup in &guard.late_lookups {
+        let found = ledger.entries().iter().any(|event| match event {
+            Observation::Lookup {
+                request,
+                format,
+                origin,
+                target,
+                absence,
+                ..
+            } => {
+                request == &lookup.request
+                    && *format == lookup.format
+                    && *origin == lookup.origin
+                    && *absence == lookup.absence
+                    && match (&lookup.target, target) {
+                        (Some(expected), Some(actual)) => expected.id == actual.id,
+                        (None, None) => true,
+                        _ => false,
+                    }
+            }
+            _ => false,
+        });
+        if !found {
+            return Err(EditUnavailableReason::DerivedObservationClosure(
+                "late lookup has no matching ledger Lookup".into(),
+            ));
+        }
+    }
+    for (target, probe) in &guard.late_scalar_probes {
+        let found = ledger.entries().iter().any(|event| match event {
+            Observation::MetaProbe {
+                target: observed,
+                probe: recorded,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } => observed.id == target.id && recorded.same_kind(probe),
+            _ => false,
+        });
+        if !found {
+            return Err(EditUnavailableReason::DerivedObservationClosure(
+                "late scalar probe has no matching ledger MetaProbe".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn resource_lookup(format: Format, request: &[u8]) -> bool {

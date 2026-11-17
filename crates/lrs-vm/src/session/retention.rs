@@ -13,12 +13,12 @@ use std::sync::Arc;
 
 use super::CompileAttempt;
 use super::Session;
-use super::continuity::{ContinuityError, DocumentJobKey, PublicationOwnerState};
+use super::continuity::{ContinuityError, DocumentJobKey, MainSourceIdentity, PublicationOwnerState};
 use super::edit::{
     EditAdmissionError, EditMismatch, EditSnapshotBaseline, EditUnavailableReason, EditedInput,
     MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
 };
-use super::snapshot::{RunToken, SessionSnapshot, SnapshotError};
+use super::snapshot::{BranchToken, RunToken, SessionSnapshot, SnapshotError};
 
 /// A lifetime-bound id.  The opaque pool token prevents a raw numeric id from
 /// another pool being accepted by `remove`; ids are also never reused inside
@@ -213,6 +213,36 @@ impl SelectedCheckpoint {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum StageError {
+    EmptyPool,
+    AlreadyActive,
+    NoActive,
+    Capacity,
+    DifferentBranch,
+    Duplicate,
+    Snapshot(String),
+    SourceMismatch,
+    Unsupported(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PromoteError {
+    NoStaged,
+    NoSeal,
+    Empty,
+    WrongBranchSeal,
+    WrongOwner,
+    WrongKey,
+    StaleHead,
+    StaleRequest,
+    StaleGeneration,
+    StaleSource(String),
+    StaleWorld(String),
+    Overflow(String),
+    Owner(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct SourceAffinity {
     canonical: PathBuf,
     entry_path: PathBuf,
@@ -264,13 +294,34 @@ struct RetainedSnapshot {
     prefix: PrefixIndex,
 }
 
+struct StagedEntry {
+    snapshot: Arc<SessionSnapshot>,
+    prefix: PrefixIndex,
+}
+
+struct StagedReplacement {
+    capacity: NonZeroUsize,
+    affinity: RetentionAffinity,
+    branch: BranchToken,
+    source: Option<SourceAffinity>,
+    main: Option<MainSourceIdentity>,
+    request_epoch: u64,
+    head_before: u64,
+    head_after: u64,
+    from_generation: u64,
+    to_generation: u64,
+    entries: Vec<StagedEntry>,
+}
+
 /// Deterministic count-bounded retention set for one original run.
 pub(crate) struct SnapshotRetention {
     capacity: NonZeroUsize,
     pool_id: Arc<()>,
     next_id: u64,
+    generation: u64,
     affinity: Option<RetentionAffinity>,
     entries: Vec<RetainedSnapshot>,
+    staged: Option<StagedReplacement>,
 }
 
 impl SnapshotRetention {
@@ -279,8 +330,10 @@ impl SnapshotRetention {
             capacity,
             pool_id: Arc::new(()),
             next_id: 0,
+            generation: 0,
             affinity: None,
             entries: Vec::new(),
+            staged: None,
         }
     }
 
@@ -300,9 +353,322 @@ impl SnapshotRetention {
         self.affinity.as_ref().map(|affinity| &affinity.run)
     }
 
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(crate) fn staged_len(&self) -> usize {
+        self.staged.as_ref().map_or(0, |staged| staged.entries.len())
+    }
+
+    pub(crate) fn has_staged(&self) -> bool {
+        self.staged.is_some()
+    }
+
     #[cfg(test)]
     pub(crate) fn set_next_id_for_test(&mut self, next_id: u64) {
         self.next_id = next_id;
+    }
+
+    /// Begin the one active staged replacement set for this coordinator.  The
+    /// active pool is not changed.  Only one set may be active.
+    pub(crate) fn begin_staged(
+        &mut self,
+        session: &Session,
+        branch: &CompileAttempt,
+    ) -> Result<(), StageError> {
+        if self.staged.is_some() {
+            return Err(StageError::AlreadyActive);
+        }
+        if self.entries.is_empty() || self.affinity.is_none() {
+            return Err(StageError::EmptyPool);
+        }
+        if self.generation != 0 {
+            return Err(StageError::Unsupported(
+                "chained staged promotion is unsupported in this slice".into(),
+            ));
+        }
+        if branch.phase() != super::AttemptPhase::Paused {
+            return Err(StageError::Unsupported("branch is not paused".into()));
+        }
+        let branch_token = branch
+            .branch_token()
+            .ok_or_else(|| StageError::Unsupported("no edited branch token".into()))?
+            .clone();
+        let Some(lineage) = branch.lineage() else {
+            return Err(StageError::Unsupported("no continuity lineage".into()));
+        };
+        if !lineage.is_edited() {
+            return Err(StageError::DifferentBranch);
+        }
+        let affinity = self.affinity.as_ref().expect("checked").clone();
+        let Some(branch_run) = branch.run_token() else {
+            return Err(StageError::DifferentBranch);
+        };
+        if !affinity.run.same(branch_run) {
+            return Err(StageError::DifferentBranch);
+        }
+        if !self.entries[0].snapshot.same_session(session) {
+            return Err(StageError::Unsupported("different session".into()));
+        }
+        let ticket = branch
+            .continuity_ticket()
+            .ok_or_else(|| StageError::Unsupported("no continuity ticket".into()))?;
+        let handle = session
+            .continuity_owner()
+            .ok_or_else(|| StageError::Unsupported("continuity disabled".into()))?;
+        {
+            let owner = handle.borrow();
+            if owner.generation() != 0 {
+                return Err(StageError::Unsupported(
+                    "chained staged promotion is unsupported in this slice".into(),
+                ));
+            }
+            if owner.key() != Some(&affinity.key) {
+                return Err(StageError::Unsupported("owner scope changed".into()));
+            }
+            if !matches!(owner.state(), PublicationOwnerState::Current(_)) {
+                return Err(StageError::Unsupported(
+                    "owner has no current verified world".into(),
+                ));
+            }
+            if owner.head() != ticket.expected_head()
+                || owner.request_epoch() != ticket.request_epoch()
+                || ticket.generation() != 0
+            {
+                return Err(StageError::Unsupported(
+                    "branch ticket is not current".into(),
+                ));
+            }
+        }
+        self.staged = Some(StagedReplacement {
+            capacity: self.capacity,
+            affinity,
+            branch: branch_token,
+            source: None,
+            main: None,
+            request_epoch: ticket.request_epoch(),
+            head_before: ticket.expected_head(),
+            head_after: ticket
+                .expected_head()
+                .checked_add(1)
+                .ok_or_else(|| StageError::Unsupported("publication head overflow".into()))?,
+            from_generation: 0,
+            to_generation: 1,
+            entries: Vec::new(),
+        });
+        Ok(())
+    }
+
+    /// Capture one actual page-boundary staged snapshot.  No active pool entry
+    /// is changed; the set remains bounded by the pool capacity.
+    pub(crate) fn capture_staged(
+        &mut self,
+        branch: &CompileAttempt,
+    ) -> Result<(), StageError> {
+        let snapshot = branch
+            .snapshot_staged_replacement()
+            .map_err(|error| StageError::Snapshot(error.to_string()))?;
+        let staged = self.staged.as_mut().ok_or(StageError::NoActive)?;
+        let binding = snapshot
+            .staged
+            .as_ref()
+            .ok_or_else(|| StageError::Snapshot("snapshot has no staged binding".into()))?;
+        if !branch
+            .branch_token()
+            .is_some_and(|token| token.same(&staged.branch))
+            || !binding.branch_token.same(&staged.branch)
+        {
+            return Err(StageError::DifferentBranch);
+        }
+        if binding.request_epoch != staged.request_epoch
+            || binding.head_before != staged.head_before
+            || binding.head_after != staged.head_after
+            || binding.from_generation != staged.from_generation
+            || binding.to_generation != staged.to_generation
+        {
+            return Err(StageError::SourceMismatch);
+        }
+        let Some(continuity) = snapshot.continuity.as_ref() else {
+            return Err(StageError::SourceMismatch);
+        };
+        if continuity.capture_request_epoch != staged.request_epoch
+            || continuity.capture_head != staged.head_before
+            || continuity.capture_generation != staged.to_generation
+        {
+            return Err(StageError::SourceMismatch);
+        }
+        if !staged
+            .affinity
+            .run
+            .same(snapshot.run_token().ok_or(StageError::DifferentBranch)?)
+        {
+            return Err(StageError::DifferentBranch);
+        }
+        let source = SourceAffinity::from_baseline(&binding.source);
+        if let Some(existing) = &staged.source {
+            if existing != &source || staged.main.as_ref() != Some(&continuity.main) {
+                return Err(StageError::SourceMismatch);
+            }
+        } else {
+            staged.source = Some(source);
+            staged.main = Some(continuity.main.clone());
+        }
+        let (raw_prefix_len, raw_prefix_sha256, next_line) =
+            match &snapshot.edit_baseline {
+                EditSnapshotBaseline::Available { prefix, .. } => {
+                    (prefix.raw_prefix_len, prefix.raw_prefix_sha256, prefix.next_line)
+                }
+                EditSnapshotBaseline::Unavailable(reason) => {
+                    return Err(StageError::Snapshot(format!(
+                        "derived baseline unavailable: {reason:?}"
+                    )));
+                }
+            };
+        if staged.entries.len() >= staged.capacity.get() {
+            return Err(StageError::Capacity);
+        }
+        if staged.entries.iter().any(|entry| {
+            entry.prefix.raw_prefix_len == raw_prefix_len
+                && entry.prefix.raw_prefix_sha256 == raw_prefix_sha256
+                && entry.prefix.next_line == next_line
+        }) {
+            return Err(StageError::Duplicate);
+        }
+        staged.entries.push(StagedEntry {
+            snapshot: Arc::new(snapshot),
+            prefix: PrefixIndex {
+                raw_prefix_len,
+                raw_prefix_sha256,
+                next_line,
+                capture_request_epoch: staged.request_epoch,
+            },
+        });
+        Ok(())
+    }
+
+    pub(crate) fn cancel_staged(&mut self) -> bool {
+        self.staged.take().is_some()
+    }
+
+    /// Build a complete offside pool, advance the live generation exactly once,
+    /// then swap the active entries.  Any refusal leaves the old pool and live
+    /// pre-promotion state untouched.  The post-commit head is never rolled back.
+    pub(crate) fn promote_staged(
+        &mut self,
+        session: &Session,
+        committed: &super::CommittedAttempt,
+    ) -> Result<u64, PromoteError> {
+        let staged = self.staged.as_ref().ok_or(PromoteError::NoStaged)?;
+        if staged.entries.is_empty() {
+            return Err(PromoteError::Empty);
+        }
+        let seal = committed
+            .continuity_seal
+            .as_ref()
+            .ok_or(PromoteError::NoSeal)?;
+        let source = staged.source.as_ref().ok_or(PromoteError::StaleSource(
+            "staged set has no captured source".into(),
+        ))?;
+        let main = staged.main.as_ref().ok_or(PromoteError::StaleSource(
+            "staged set has no captured main identity".into(),
+        ))?;
+        let handle = session
+            .continuity_owner()
+            .ok_or_else(|| PromoteError::Owner("continuity disabled".into()))?;
+        let (owner_id, owner_key, owner_generation, owner_head, owner_epoch, world) = {
+            let owner = handle.borrow();
+            (
+                Arc::clone(owner.owner_id()),
+                owner.key().cloned(),
+                owner.generation(),
+                owner.head(),
+                owner.request_epoch(),
+                owner.current_world().cloned().ok_or_else(|| {
+                    PromoteError::Owner("owner has no current verified world".into())
+                })?,
+            )
+        };
+        if !seal.same_owner(&owner_id) {
+            return Err(PromoteError::WrongOwner);
+        }
+        if !seal.binds_branch(&staged.branch) {
+            return Err(PromoteError::WrongBranchSeal);
+        }
+        if owner_key.as_ref() != Some(&staged.affinity.key) || seal.key() != &staged.affinity.key {
+            return Err(PromoteError::WrongKey);
+        }
+        if owner_generation != staged.from_generation
+            || seal.generation() != staged.from_generation
+        {
+            return Err(PromoteError::StaleGeneration);
+        }
+        if owner_head != staged.head_after
+            || seal.head_before() != staged.head_before
+            || seal.head_after() != staged.head_after
+            || committed.continuity_head != Some(staged.head_after)
+        {
+            return Err(PromoteError::StaleHead);
+        }
+        if owner_epoch != staged.request_epoch || seal.request_epoch() != staged.request_epoch {
+            return Err(PromoteError::StaleRequest);
+        }
+        if seal.source_sha256() != source.raw_sha256 || seal.main() != main {
+            return Err(PromoteError::StaleSource(
+                "seal source or main identity differs".into(),
+            ));
+        }
+        if seal.world_digest() != world.world_digest() {
+            return Err(PromoteError::StaleWorld(
+                "seal world digest differs".into(),
+            ));
+        }
+        main.verify_current(None)
+            .map_err(|error| PromoteError::StaleSource(error.to_string()))?;
+        world
+            .validate_current(&main.canonical)
+            .map_err(|error| PromoteError::StaleWorld(error.to_string()))?;
+        let new_pool_id = Arc::new(());
+        let mut new_entries = Vec::with_capacity(staged.entries.len());
+        for (value, entry) in staged.entries.iter().enumerate() {
+            new_entries.push(RetainedSnapshot {
+                id: RetentionId {
+                    pool: Arc::clone(&new_pool_id),
+                    value: value as u64,
+                },
+                snapshot: Arc::clone(&entry.snapshot),
+                prefix: entry.prefix.clone(),
+            });
+        }
+        let new_next_id = new_entries.len() as u64;
+        let new_affinity = RetentionAffinity {
+            session: Arc::clone(&staged.affinity.session),
+            run: staged.affinity.run.clone(),
+            key: staged.affinity.key.clone(),
+            job_name: staged.affinity.job_name.clone(),
+            source: source.clone(),
+        };
+        handle
+            .borrow_mut()
+            .advance_generation(
+                staged.from_generation,
+                staged.to_generation,
+                staged.head_after,
+                staged.request_epoch,
+            )
+            .map_err(|error| match error {
+                ContinuityError::GenerationOverflow => {
+                    PromoteError::Overflow("checkpoint generation overflow".into())
+                }
+                other => PromoteError::Owner(other.to_string()),
+            })?;
+        self.pool_id = new_pool_id;
+        self.next_id = new_next_id;
+        self.generation = staged.to_generation;
+        self.affinity = Some(new_affinity);
+        self.entries = new_entries;
+        self.staged = None;
+        Ok(self.generation)
     }
 
     /// Retain one original continuity snapshot.  A duplicate capture returns
@@ -448,6 +814,7 @@ impl SnapshotRetention {
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
         self.affinity = None;
+        self.staged = None;
     }
 
     /// Read-only selection.  Every candidate that reaches admission calls the
@@ -487,10 +854,11 @@ impl SnapshotRetention {
                 },
             ));
         };
-        let (owner_key, request_epoch, owner_unknown, owner_uninitialized) = {
+        let (owner_key, owner_generation, request_epoch, owner_unknown, owner_uninitialized) = {
             let owner = handle.borrow();
             (
                 owner.key().cloned(),
+                owner.generation(),
                 owner.request_epoch(),
                 match owner.state() {
                     PublicationOwnerState::Unknown(reason) => Some(reason.clone()),
@@ -503,6 +871,13 @@ impl SnapshotRetention {
             return SelectionOutcome::NotSelected(SelectionFailure::new(
                 SelectionFailureKind::NeedsNewSession {
                     detail: "owner document/job scope changed".into(),
+                },
+            ));
+        }
+        if owner_generation != self.generation {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::NeedsNewSession {
+                    detail: "checkpoint generation is stale".into(),
                 },
             ));
         }

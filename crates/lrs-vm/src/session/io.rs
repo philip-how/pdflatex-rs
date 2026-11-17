@@ -640,6 +640,11 @@ impl FileLayer {
         self.edit_guard.as_ref()
     }
 
+    #[cfg(test)]
+    pub(crate) fn edit_guard_mut(&mut self) -> Option<&mut EditGuard> {
+        self.edit_guard.as_mut()
+    }
+
     pub(crate) fn output_aliases(&self, id: &Path) -> bool {
         self.overlay
             .values()

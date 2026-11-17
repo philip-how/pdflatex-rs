@@ -591,6 +591,12 @@ impl Session {
         self.continuity.as_ref().map(|owner| owner.borrow().head())
     }
 
+    pub(crate) fn continuity_generation(&self) -> Option<u64> {
+        self.continuity
+            .as_ref()
+            .map(|owner| owner.borrow().generation())
+    }
+
     pub(crate) fn start(&self, request: CompileRequest) -> Result<CompileAttempt, SessionError> {
         let prepared = Instant::now();
         self.resolver.clear_caches();

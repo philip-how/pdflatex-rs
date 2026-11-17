@@ -590,23 +590,28 @@ impl PublicationOwner {
         self.request_epoch = epoch;
     }
 
-    #[cfg(test)]
-    pub(crate) fn set_head_for_test(&mut self, head: u64) {
-        self.head = head;
-    }
-
-    /// Test-only checked generation transition.  Production promotion remains
-    /// closed in P0; this exercises the overflow/staleness plumbing without a
-    /// selectable pool or live generation advance.
-    #[cfg(test)]
-    pub(crate) fn advance_generation_for_test(&mut self, to: u64) -> Result<(), ContinuityError> {
+    /// Checked live generation transition used only by a seal-verified
+    /// promotion after its complete offside pool has been built.  It never
+    /// advances the head or request epoch.
+    pub(crate) fn advance_generation(
+        &mut self,
+        from: u64,
+        to: u64,
+        expected_head: u64,
+        expected_epoch: u64,
+    ) -> Result<(), ContinuityError> {
         if !matches!(self.state, PublicationOwnerState::Current(_)) {
             return Err(ContinuityError::WorldUnavailable(
                 "generation advance requires a current world",
             ));
         }
-        let next = self
-            .generation
+        if self.generation != from {
+            return Err(ContinuityError::StaleGeneration {
+                expected: self.generation,
+                actual: from,
+            });
+        }
+        let next = from
             .checked_add(1)
             .ok_or(ContinuityError::GenerationOverflow)?;
         if to != next {
@@ -615,8 +620,33 @@ impl PublicationOwner {
                 actual: to,
             });
         }
+        if self.head != expected_head {
+            return Err(ContinuityError::StalePublicationHead {
+                expected: self.head,
+                actual: expected_head,
+            });
+        }
+        if self.request_epoch != expected_epoch {
+            return Err(ContinuityError::StaleSourceRequest {
+                expected: self.request_epoch,
+                actual: expected_epoch,
+            });
+        }
         self.generation = to;
         Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_head_for_test(&mut self, head: u64) {
+        self.head = head;
+    }
+
+    /// Test-only wrapper around the checked generation transition.  Production
+    /// callers must go through seal-verified promotion.
+    #[cfg(test)]
+    pub(crate) fn advance_generation_for_test(&mut self, to: u64) -> Result<(), ContinuityError> {
+        let from = self.generation;
+        self.advance_generation(from, to, self.head, self.request_epoch)
     }
 
     #[cfg(test)]
