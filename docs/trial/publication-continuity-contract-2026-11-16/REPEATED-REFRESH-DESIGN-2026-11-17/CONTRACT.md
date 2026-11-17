@@ -194,7 +194,9 @@ Allowed only when all hold; otherwise `StagedCaptureRefused`/`StageError` with
 no staged entry, no durable write, no owner counter change, and the branch
 paused/usable:
 
-1. `CompileAttempt.phase == Paused` at a supported boundary; lineage is
+1. `CompileAttempt.phase == Paused` at a supported boundary; the accepted
+   staged-capture safety preconditions remain: loaded-checkpoint tracking is
+   `Disabled`, and the attempt is not done/fatal/pdf-aborted. Lineage is
    `EditedDescendant`; branch token exists; the attempt came from
    `instantiate_edited`.
 2. The branch has a bound continuity ticket and a **parent revision witness**
@@ -281,6 +283,10 @@ mutates the branch.
 - All entries are immutable, deep-cloned snapshots stamped `g+1`.
 - `lineage = StagedReplacement { run }`, never `Original`.
 - The staged set's parent witness/source/anchor is constant.
+- All entries share the same new revision witness (generation `g+1`, provenance
+  with parent `g`, admitted current raw); the set may cache it from the first
+  entry after checking equality across all entries. Promotion uses that cached
+  witness for the new pool affinity.
 - `retain` still rejects `EditedDescendant`; `retain` also refuses an original
   snapshot into a pool whose generation is not 0, so a promoted pool cannot be
   refilled with an unanchored original. Promotion is the only installer of
@@ -518,6 +524,12 @@ checks, with identical values and refusal categories:
   checks unchanged and use the parent-witness branch only for `g >= 1`. That is
   preferred if it makes the equivalence auditable; the `g0` guard is never
   removed or weakened.
+- The existing `capture_derived_edit_baseline(vm, ticket)` call used by the
+  accepted `g0` test can remain as a wrapper that builds the `OriginalOpen`
+  witness from the guard source; the parent-aware logic is an internal function
+  used by staged capture. The `g0` test keeps its call shape and values; only
+  the additive provenance fields and the `parent_open_seq` ->
+  `original_open_seq` rename are mechanical.
 
 If this equivalence cannot be shown, do not implement the generalization.
 

@@ -106,6 +106,7 @@ snapshot.rs
 retention.rs
   RetentionAffinity.revision: SourceRevisionWitness
   StagedReplacement.parent_revision: SourceRevisionWitness
+  StagedReplacement.revision: Option<SourceRevisionWitness>  // cached from entries
   begin_staged: g == pool == owner == ticket == parent.generation; checked g+1/H+1
   capture_staged: provenance/anchor/parent equality across the set
   promote_staged: staged parent == live pool witness; new affinity revision = g+1
