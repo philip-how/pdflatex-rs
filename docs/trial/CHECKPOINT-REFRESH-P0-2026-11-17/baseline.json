@@ -1,0 +1,22 @@
+{
+  "actual_utc": "2026-11-17T17:10Z-17:44Z",
+  "source_commit": "2773aeac61f0e6a497db3ccb71ad57def19e1048",
+  "source_parent": "0a406429",
+  "protected_source": "18e582204eb3560b441f59fd089b689de14fdae8",
+  "branch": "t3/checkpoint-refresh-design",
+  "helper": "/var/tmp/lrs-refresh-p0-2026-11-17/helpers/lrs_vm-refresh-p0-2773aeac",
+  "helper_size": 107342160,
+  "helper_sha256": "4100e05b51d5cfcafbc077ce29a06695dab7b7c057e4e7b2b72cd3be7fd2be60",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_size": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "free_before_p0_build": 4772499456,
+  "free_after_source_commit": 4642222080,
+  "focused_result": "11 passed / 0 failed / 0 ignored / 502 filtered out",
+  "affected_result": "8 passed / 0 failed / 0 ignored / 505 filtered out",
+  "promotion": "closed",
+  "generation_advance": "test-only closed",
+  "staged_set": "not implemented in P0",
+  "late_observation_closure": "not claimed; any guard-only late state refused",
+  "accepted_suite_rerun": false
+}

@@ -1,0 +1,39 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 11 tests
+test session::refresh_tests::refresh_derived_source_refuses_changed_prefix_cursor ... ok
+test session::refresh_tests::refresh_derived_source_refuses_hardlink_alias ... ok
+test session::refresh_tests::refresh_derived_source_links_original_open_and_admitted_edit ... ok
+test session::refresh_tests::refresh_derived_source_refuses_consumed_cursor ... ok
+test session::refresh_tests::refresh_derived_source_refuses_changed_linebank ... ok
+test session::refresh_tests::refresh_derived_source_refuses_changed_source ... ok
+test session::refresh_tests::refresh_stale_generation_checks_ticket_and_direct_snapshot ... ok
+test session::refresh_tests::refresh_ordinary_attempt_has_no_branch_or_seal_state ... ok
+test session::refresh_tests::refresh_verified_commit_seal_binds_exact_branch ... ok
+test session::refresh_tests::refresh_derived_source_refuses_raw_utility_and_second_open ... ok
+test session::refresh_tests::refresh_failed_commit_mints_no_seal ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 502 filtered out; finished in 5.50s
+
