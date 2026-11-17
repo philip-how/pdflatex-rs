@@ -1,6 +1,14 @@
 # latex-rs current manager handoff
 
-## ACTIVE scalar P1b — 2026-11-17 04:04 UTC
+## Scalar P1b COMPLETE — 2026-11-17 04:28 UTC
+
+**NO ACTIVE PAID delegates**. Task25d94025 completed. SAME feature source1dcae005+test3e2baa4d/docs9f2c862dcd74441b3bd894a83da5ed9acb77da3c, both remotes exact/clean/source tail empty. Root read STATUS, production delta and decisive proof; owner111 focused passes, not a new738 full suite. Root hash-verified canonical helper/format and independently executed exact normal-article real-aux C→P0→E1→E2 test:1/0,467filtered,3.60s,44 retained files at /var/tmp/lrs-field-sensitive-root-p1b-2026-11-17, asserted E2 evidence to exclude format-skip. No nofiles/resets; exact per-pass clean untracked Session oracles. Gates coherently activated on unmerged feature, NOT source GO. No speed/editor/API claim.
+
+Next engineering planned10:00 SAME feature/thread: finish true ModDate Some→Some changed-result negative, unchanged None fallback positive/datepolicy, read/digest/range/import/zero-dump/lookup/local-mtime/root/output regressions and real-paper control, coherent DS pre-review/final nativegenuine/frozenhelper/Sol. ROOT-FIELD-P1B-ASSESSMENT.md beside ROOT-FIELD-P1B-PLAN has root read/execution scope. Current proof lacks explicit everyjob/prefix markers; full equality and existing continuation tests, no new direct marker-count claim. Accepted triala545/738/0/66/schema33 unchanged. No new frozen helper (canonical current0e20c3d8,105785120B; whole inventory468, filtered suites111).
+
+At05:55 SAME scheduled guard remains enabled/boundc5manager; no tasks to cancel unless newer notes show activity, scheduleONE10:00 resume. No extra wakeup/poll/providerfallback. Free~3.3GB/canonicalserial/stopBEFORE1.5GiB. Historical launch record follows; task COMPLETE, do NOT cancel staleID.
+
+## Historical scalar P1b launch — 2026-11-17 04:04 UTC
 
 Actual first UTC 04:02:12 Tuesday: allowed pricing window. FIRST updated SAME guard 75b3d8e5 to **2026-11-17T05:55:00.000Z**, verified enabled=true / bound manager c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 / exact nextRunAt BEFORE paid launch. Guard prompt now carries current task; same next boundary verified again. No cancellation was needed: predecessor P0/P1a complete.
 
