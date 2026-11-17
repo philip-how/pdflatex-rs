@@ -4,38 +4,46 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## ACTIVE staged-refresh P1 — actual2026-11-17T17:52UTC
+## ACTIVE staged-refresh DS pre-review — actual2026-11-17T18:32UTC
 
-ACTIVE PAID continuation task
-`node:delegated-task:command%3Amcp%3A1d7caeff-ca06-4b93-89c0-e49e3bcb67a2%3Athread-send%3A1b5d2ba3-4743-467a-89e0-d4ad4b80f69e`,
-SAME child `thread:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
-runordinal3, opencode/opencode-go/deepseek-v4.1-flash/variantmax retained.
-P0task544e65b2 COMPLETE; onlyNEW1b5d2ba3activeatbuffer. Samefeature/checkoutexisting
-2773+f640/docs5dbede51, mergeforwardrootec760d67 plansbeforework; no newworktree.
-FIRSTactualUTC+compactnotes/threadREAD/SAME75b3updated+VERIFIEDenabled/boundc5/
-next2026-11-18T00:55 BEFOREpaidlaunch. Budget3–4h/cap5 STOP23:15UTC (earlier
-elapsedcapwins); no automaticnextstage/review. PersistthenEND/nopoll.
+ACTIVE PAID review task
+`node:delegated-task:command%3Amcp%3A9c990912-6117-4dc8-9477-3763651d31d4%3Adelegate-task%3A62953944-6e76-4a08-b4a6-ca9f8f398ddb`,
+NEWchild `thread:delegated-task:command%3Amcp%3A9c990912-6117-4dc8-9477-3763651d31d4%3Adelegate-task%3A62953944-6e76-4a08-b4a6-ca9f8f398ddb`,
+opencode/opencode-go/deepseek-v4.1-flash/variantmax VERIFIED. Budget60–90/cap100
+STOP20:15UTC. OwnerP1 1b5d2ba3/P0 544e/design9fe/alloldertasks COMPLETE;
+onlyNEW62953944activeatbuffer. FIRSTactualUTC+notes/SAME75b3updated+VERIFIED
+ enabled/boundc5manager/next2026-11-18T00:55 BEFOREpaidlaunch. Read-only whole
+feature vs18e, no builds/edits/children/models/Arena/fullsuite/corpus/reference/
+format/perf/PR. Rootpersists thenEND/nopoll.
 
-Authoritative ROOT-REFRESH-P1-PLAN.md +ROOT-REFRESH-IMPLEMENTATION-PLAN.md:
-completeactualguardlateledger/readsetclosure, stagedboundedonecoordinator set,
-exactbranchseal-bound &mutoldpooltransactionalpromotion g0→g1, checkedsource/
-world/root/request/head/generation/tickets, oldpool/directsnapshot/leases stale.
-No fakeSourceOpen/EditedDescendantrelabel/ownerreseed/guardwaiver; ordinaryfastpath
-unchanged. Activateonlycompleteguardset+corepositiveANDnegativeproofs; incomplete
-staysNotReady. Controlledearlyedit→stagedpages→commit→promote→newnearlateedit
-fullactualprepassoracleexact/noresets/noduplicateproductioncompile; real02010/
-changedauxfreshC2/negatives +frozenhelper/list/sourcepins/rawfocusedlogs. No
-finalfullsuite/corpus/reference/format/perfcampaign/children/models/Arena/reviews/
-PR/maintrialpush/managerplanedits. RootownscoherentDSpre-review/finalnativegenuine/
-SolHIGH afterfeaturecomplete. UNMERGED/noGO/accepted18e796/schema33unchanged.
+UNMERGEDfeature SAMEt3/checkpoint-refresh-design checkoutt3-3a338072-667cf28564fac7a8,
+P1source1d6e9b5557f0e222839198b7d79d7f61fe181f55, P0 2773+f640 preserved,
+docs5a56b2959071a84e1876b3ea4c64794f5899b8b5; crates70430c60c8ff16a310052d4f6a963b0984cbaa85.
+Bothremotesexact/clean/protected1d6→HEADtailEMPTY. Source8files+2490/-28 vs18e.
+Guardlateclosure actualledger mappings, derivedsource/currentlinebank/cursor,
+stagedoneOptionperpoolcapC, branchseal/witness-bound transactionalpromotion,
+checkedg0→g1/oldpool/directsnapshot/ids/leases stale; no Ordinaryrelabel/reseed.
+Owner20refresh+19affectedpass, NOTnew796suite. FinalsourceP1helper
+/var/tmp/lrs-refresh-p1-2026-11-17/helpers/lrs_vm-refresh-p1-1d6e9b55,
+107892040B SHA8a3aac410dd630c8d5ba77ef9bfb7b258d39d853528c5c474468e46e92ab120c.
+Expected522actualnames(502accepted+20refresh). PacketP1sixmanifest/hashverified
+fresharchive /var/tmp/lrs-refresh-p1-archive-_bz3wtwr. P0helper/formatpreserved.
+Acceptedroot18e/796/0/66/schema33unchanged/noGO/merge.
 
-Storage4523352064B17:50/nootherbuild, P1FIRST>=4GiB+peak/later>=3GiB+peak actual
-eachstage/hardSTOPBEFORE1.5GiB. CanonicalserialONLY preserveALLsourcehistoryproofs/
-helpersformats/nochildcleanup/floorreinterpretation. UnsafeSTOP/handoffroot.
+Rootreadreport, actualstaging/promotion/generation/closure/newsourcecapture and
+controlled+realtests. KnownFINALPROOFgaps disclosedtoprereviewer: testsdelete
+scratchroots so packetLOGSonly/no retainedartifactbytesyet; exactterminal but
+noexplicitreplaymarker/counter; changedauxselectionnegativeunchangedmaincan
+hitNoUnreadSuffix; selected.stagedSome maynotpinlatestpage25. Rootstrengthens
+proofs/artifactretention afterreview, plus smallsourcefindingsrepairs, thenfinal
+nativegenuine/frozenhelper/list+SolHIGH. Don'tclaim these artifacts existnow.
+Reportexpected /var/tmp/review-refresh-pre-5a56b295/REVIEW.md. No source edits
+while independentreview running. No waivedsourcegate/publicAPI/editor/speedclaim.
+Free~4.07GiB/noactivebuild; samefirst>=4GiB/later>=3GiBPLUSpeak, hardfloor1.5GiB.
 
 ## Refresh P0 COMPLETE; P1 next — actual2026-11-17~17:51UTC
 
-544e65b2 COMPLETE; currentP1 above is sole activepaidtask.
+544e65b2 COMPLETE; P1complete too; latest pre-review above is sole activepaidtask.
 SAMEfeature t3/checkpoint-refresh-design /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8,
 source2773aeac61f0e6a497db3ccb71ad57def19e1048 +witnessfixf64056a02c9aa316ded2214edd1ad7710c4f387c,
 docs5dbede51c008dc4dd68bf90b3bcd51397a7e7b85, bothremotesexact/clean/sourcetailEMPTY.
