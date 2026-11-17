@@ -1,5 +1,29 @@
 # latex-rs current manager handoff
 
+## Repeated-publication research COMPLETE — 2026-11-17 ~11:48UTC
+
+All source/review/4fe49592 research tasks COMPLETE; no active paid delegate
+until next attribution task is recorded. Research58d7 +root64fc corrections
+merged **3eb4e774d6fab0329d7cea2ef9ff4ced603da21b**, protectedsource unchanged.
+Root read report/driver/timer scopes, independently reran verifier546/0 and raw
+medians. All3rows P0+9successive edits with stable realaux/actual cleanoracles,
+no production resets, C capture facts fixed while heads/epochs advance1→10.
+Archive56/56 +external716/716verified. Original helper667426ba/10067880B,
+accepted format and helperdd52 unchanged. Original58d7 history preserved.
+
+Data retained under docs/trial/publication-continuity-contract-2026-11-16/
+REPEAT-LATENCY-2026-11-17. Ratio label corrected ordinary/primary (ratio of
+medians), not primary/ordinary. Main interpretation correction: internal
+publication timer INCLUDES EditGuard.revalidate, so own-write/receipt dominance
+NOT established. Outer commit is largest fixed phase, inner cost unattributed.
+Reproducer now uniqueOUT/no rm-rf of old proof/helper.16MiB research-harness
+stack explicit, not new product requirement. No pdfTeX or editor-latency claim.
+Next authoritative **ROOT-COMMIT-ATTRIBUTION-PLAN.md**: SAME research branch/
+thread, split fresh readset replay vs preflight/world/plan/write/receipt/apply,
+no caching/retention/check removal or implementation before attribution.
+Storage~2.13GiB last; actual+peak before builds/stopBEFORE1.5GiB.
+
+
 ## ACTIVE docs-only repeated-edit measurement — 2026-11-17T11:14:27Z
 
 **ACTIVE PAID task `node:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A4fe49592-b471-4a91-92ca-0c52556f29ff`**,
