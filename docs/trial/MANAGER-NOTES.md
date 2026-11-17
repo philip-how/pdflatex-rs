@@ -1,9 +1,30 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~20:45UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~21:22UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## Repeated design accepted for staged implementation — no active tasks yet
+## P0 complete — next same-feature P1
+
+P0task1cff275a COMPLETE, no activepaidtasks/builds untilnewP1taskId. Owner SAME
+branch t3/bounded-g0-refresh-witness/checkoute88632aea-d4049e290b24aeda (actual
+/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda), source860e4778/
+docsccded28d bothremotesexactclean. Rootread fullproductiondiff+focused8passlog,
+fresharchivemanifestvalid. Not independentGO/fullsuite823 notrerun; rootfc4unchanged.
+Fixedsourcewitness originalanchor+immediateparent/currentraw/generation+admittedepoch,
+checkedoriginal/stagedreconstruction->admission->branch/livepoolaffinity. Still
+literalg0begin/snapshot andoriginalreceiptguard; actualg1secondstage refuses.
+Witnessparent isnotrecursive/historyvector; all oldguardbudgets/poison moved.
+NEXTauthoritative ROOT-REPEATED-REFRESH-P1-PLAN.md; SAMEthread/featureafterthreadread,
+budget120cap145 STOP00:35before00:55. Completecheckedparentawareanchor/currentraw
+baseline andallstaging/promotionguards BEFOREactivation, actual2promotioncontrolled
+proof, derivedPREAMBLE immediately+10/20/25cap4EVERYgeneration, inheritedactualTFM
+aliasmatrix/stalelease/parentmismatch/overflow andtransactionalsetmetadata.
+P2real/control/fullnegatives+coherentDSpre/finalnativegenuine/SolHIGH stilllater.
+No sourceintegration/publicspeed/editor/APIclaim. TwoArenareservesnotroutine.
+Actualfree4423905280B21:50, canonicalserialsamefeaturelaterbuild>=3GiBPLUSpeak,
+hard1.5GiBstop, root21stcleanuprecord/pins unchanged, nochildcleanup.
+
+## Repeated design assessment
 
 Design4a3e COMPLETE/docsdc26fc27 merged. Accepted enginefc4/823 unchanged.
 Rootread fullcontract/seams/proof and sourceparentreceipt/g0restriction/affinity.
