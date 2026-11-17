@@ -1603,3 +1603,193 @@ fn refresh_promotion_root_swap_preserving_children_refuses_without_effects() {
     assert_eq!(before, super::snapshot_tests::record_files(&run));
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn refresh_promoted_late_lookup_keeps_external_alias_provenance() {
+    use std::os::unix::fs::{symlink, MetadataExt};
+    if format_path().is_none() {
+        return;
+    }
+    for change in ["stable", "before-admission", "after-admission"] {
+        let root = scratch(&format!("refresh-inherited-alias-{change}"));
+        let source = multi_page_article(4);
+        let run = seed(&source, &root);
+        let session = open_field_sensitive_continuity(&run);
+        let external = root.join("external");
+        std::fs::create_dir_all(external.join("second")).unwrap();
+        let font = session
+            .resolver()
+            .find("cmr10", lrs_kpse::Format::Tfm)
+            .expect("real TFM");
+        let font = PathBuf::from(font);
+        let a = external.join("a.tfm");
+        std::fs::copy(font, &a).unwrap();
+        let a = std::fs::canonicalize(a).unwrap();
+        let alias = external.join("second/review.tfm");
+        symlink(&a, &alias).unwrap();
+        let identity = {
+            let m = std::fs::metadata(&a).unwrap();
+            (m.dev(), m.ino(), m.nlink(), std::fs::read(&a).unwrap())
+        };
+        let mut owner = session.start(disk_request()).unwrap();
+        inject_refresh_job(&mut owner);
+        let run_token = owner.run_token().unwrap().clone();
+        let mut pool =
+            super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(2).unwrap());
+        pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+        let pre = retain_one(&mut pool, &session, &owner);
+        continue_owner(&mut owner, 1);
+        retain_one(&mut pool, &session, &owner);
+        owner.try_continue().unwrap();
+        owner.commit().unwrap();
+        let early = String::from_utf8(source)
+            .unwrap()
+            .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+        std::fs::write(run.join("main.tex"), &early).unwrap();
+        session.request_source_revision(&disk_request()).unwrap();
+        let admission = pre
+            .1
+            .admit_main_suffix_edit(&session, EditedInput::Disk)
+            .unwrap();
+        let mut branch = pre.1.instantiate_edited(admission).unwrap();
+        // Actual lookup/read producers, outside the captured document/output roots.
+        // It is already cached before staging and is not looked up in the next suffix.
+        let layer = branch.vm_mut().host.attempt_layer_mut().unwrap();
+        let (path, _) = layer
+            .find_file(alias.to_str().unwrap(), lrs_kpse::Format::Tfm)
+            .unwrap();
+        assert_eq!(
+            layer.read_file(&path, super::io::ReadMode::Whole).unwrap(),
+            identity.3
+        );
+        pool.begin_staged(&session, &branch).unwrap();
+        continue_owner(&mut branch, 2);
+        pool.capture_staged(&branch).unwrap();
+        branch.try_continue().unwrap();
+        let committed = branch.commit().unwrap();
+        pool.promote_staged(&session, &committed).unwrap();
+        assert_eq!(session.continuity_generation(), Some(1));
+        assert_eq!(session.continuity_head(), Some(2));
+        let late = early.replace("PAGE-04 marker text.", "PAGE-04 later text.");
+        std::fs::write(run.join("main.tex"), late).unwrap();
+        session.request_source_revision(&disk_request()).unwrap();
+        let mutate_alias = || {
+            std::fs::remove_file(&alias).unwrap();
+            symlink("../a.tfm", &alias).unwrap();
+            let m = std::fs::metadata(&a).unwrap();
+            assert_eq!(
+                (m.dev(), m.ino(), m.nlink(), std::fs::read(&a).unwrap()),
+                identity
+            );
+            assert_eq!(std::fs::canonicalize(&alias).unwrap(), a);
+        };
+        if change == "before-admission" {
+            mutate_alias();
+        }
+        let before = super::snapshot_tests::record_files(&run);
+        let selected = match pool.select(&session, &run_token, EditedInput::Disk) {
+            super::retention::SelectionOutcome::Selected(selected) => {
+                assert_ne!(
+                    change, "before-admission",
+                    "inherited alias change must refuse admission"
+                );
+                selected
+            }
+            super::retention::SelectionOutcome::NotSelected(failure) => {
+                assert_eq!(change, "before-admission", "{failure:?}");
+                assert!(failure.candidates.iter().any(|candidate|matches!(&candidate.rejection,
+                    super::retention::CandidateRejection::Admission(EditAdmissionError::ReadsetChanged(m))
+                    if m.category=="LateLookupIdentityChanged")),"{failure:?}");
+                assert_eq!(before, super::snapshot_tests::record_files(&run));
+                assert_eq!(session.continuity_head(), Some(2));
+                std::fs::write(root.join("alias-result.txt"), format!("case={change}\ncanonical={}\nlink={:?}\nhead=2\ngeneration=1\nrefusal={failure:?}\n",a.display(),std::fs::read_link(&alias).unwrap())).unwrap();
+                retain_refresh_proof(&root, &format!("alias-{change}"));
+                let _ = std::fs::remove_dir_all(root);
+                continue;
+            }
+        };
+        let oracle = if change == "stable" {
+            let dir = root.join("oracle-late");
+            copy_tree_preserving(&run, &dir);
+            Some(clean_oracle(&dir, "alias stable oracle"))
+        } else {
+            None
+        };
+        let prior_guard = selected
+            .snapshot
+            .captured_vm()
+            .host
+            .attempt_layer()
+            .unwrap()
+            .edit_guard()
+            .unwrap();
+        let prior_budget = (
+            prior_guard.late_resources.len(),
+            prior_guard.late_hashed_bytes,
+        );
+        let mut next = selected.instantiate().unwrap();
+        let new_guard = next
+            .vm()
+            .host
+            .attempt_layer()
+            .unwrap()
+            .edit_guard()
+            .unwrap();
+        assert_eq!(
+            prior_budget,
+            (new_guard.late_resources.len(), new_guard.late_hashed_bytes)
+        );
+
+        if change == "after-admission" {
+            mutate_alias();
+        }
+        next.try_continue().unwrap();
+        let artifacts = super::snapshot_tests::artifacts(&mut next);
+        let terminal = super::snapshot_tests::terminal(&next);
+        let status = next.status();
+        assert_eq!(
+            next.observation_ledger()
+                .unwrap()
+                .entries()
+                .iter()
+                .filter(|event| matches!(event,
+            Observation::Lookup{target:Some(target),..} if target.entry_path==alias))
+                .count(),
+            1,
+            "the cached alias must not be looked up again in the next suffix"
+        );
+        let result = next.commit();
+        std::fs::write(
+            root.join("alias-result.txt"),
+            format!(
+                "case={change}\ncanonical={}\nlink={:?}\nresult={result:?}\n",
+                a.display(),
+                std::fs::read_link(&alias).unwrap()
+            ),
+        )
+        .unwrap();
+        if change == "after-admission" {
+            assert!(
+                matches!(result,Err(CommitError::EditEpochChanged{ref first})
+                if first.contains("LateLookupIdentityChanged")),
+                "{result:?}"
+            );
+            assert_eq!(before, super::snapshot_tests::record_files(&run));
+            assert_eq!(session.continuity_head(), Some(2));
+        } else {
+            let result = result.expect("stable external alias remains legal");
+            assert_oracle(
+                &artifacts,
+                &terminal,
+                status,
+                oracle.as_ref().unwrap(),
+                "alias stable",
+            );
+            assert_durable_outputs(&run, &artifacts, &result, "alias stable durable");
+            assert_eq!(session.continuity_head(), Some(3));
+        }
+        assert_eq!(session.continuity_generation(), Some(1));
+        retain_refresh_proof(&root, &format!("alias-{change}"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+}

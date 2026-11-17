@@ -233,6 +233,10 @@ pub(crate) struct DerivedSourceBaseline {
 #[derive(Clone)]
 pub(crate) struct EditReadset {
     pub(crate) observations: Vec<Observation>,
+    // A late lookup binds entry spelling/link text as well as canonical target.
+    // Ledger replay alone has weaker semantics; preserve these obligations when
+    // a promoted snapshot becomes a new admission and guard.
+    inherited_late_lookups: Vec<LateLookup>,
     /// Captured observation profile.  FieldSensitive legitimately mixes full
     /// `Stat` (import) with scalar probes; any probe under another profile is
     /// a mismatch and fails closed.
@@ -323,6 +327,18 @@ impl EditGuard {
             late_lookup_bytes: 0,
             poisoned: None,
         }
+    }
+
+    /// Move, rather than reconstruct, every inherited late obligation and its
+    /// budget/poison state. The new readset contains the cumulative ledger, but
+    /// a late lookup's stronger entry/symlink contract must also survive.
+    pub(crate) fn inherit_late_obligations(&mut self, previous: EditGuard) {
+        self.late_resources = previous.late_resources;
+        self.late_hashed_bytes = previous.late_hashed_bytes;
+        self.late_lookups = previous.late_lookups;
+        self.late_scalar_probes = previous.late_scalar_probes;
+        self.late_lookup_bytes = previous.late_lookup_bytes;
+        self.poisoned = previous.poisoned;
     }
 
     fn register_late_resource(&mut self, target: &TargetIdentity) {
@@ -913,6 +929,21 @@ pub(crate) fn validate_readset(
     readset.validate_policy()?;
     revalidate_resolver(readset)?;
     let view = readset.resolver.fresh_memo_view();
+    if readset.inherited_late_lookups.len() > MAX_LATE_LOOKUPS
+        || readset
+            .inherited_late_lookups
+            .iter()
+            .fold(0usize, |n, lookup| n.saturating_add(lookup.request.len()))
+            > MAX_LATE_LOOKUP_BYTES
+    {
+        return Err(EditMismatch::new(
+            "InheritedLateLookupOverflow",
+            "inherited lookup budget exceeded",
+        ));
+    }
+    for lookup in &readset.inherited_late_lookups {
+        validate_late_lookup(readset, &view, lookup)?;
+    }
     for event in &readset.observations {
         match event {
             Observation::SourceOpen {
@@ -2650,6 +2681,13 @@ fn build_readset(
     let resolver = Arc::new(session.resolver().fresh_memo_view());
     Ok(EditReadset {
         observations: ledger.entries().to_vec(),
+        inherited_late_lookups: snapshot
+            .vm
+            .host
+            .attempt_layer()
+            .and_then(FileLayer::edit_guard)
+            .map(|guard| guard.late_lookups.clone())
+            .unwrap_or_default(),
         policy: ledger.policy(),
         local_baseline: local,
         expected_world: None,
@@ -2708,7 +2746,7 @@ pub(crate) fn derive(
         admission.edited_raw_sha256,
         admission.edited_raw.len() as u64,
     );
-    layer.install_edit_guard(guard);
+    layer.install_derived_edit_guard(guard);
     Ok(vm)
 }
 

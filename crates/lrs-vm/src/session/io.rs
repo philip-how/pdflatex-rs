@@ -636,6 +636,13 @@ impl FileLayer {
         self.edit_guard = Some(guard);
     }
 
+    pub(crate) fn install_derived_edit_guard(&mut self, mut guard: EditGuard) {
+        if let Some(previous) = self.edit_guard.take() {
+            guard.inherit_late_obligations(previous);
+        }
+        self.edit_guard = Some(guard);
+    }
+
     pub(crate) fn edit_guard(&self) -> Option<&EditGuard> {
         self.edit_guard.as_ref()
     }
