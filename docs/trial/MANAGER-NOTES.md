@@ -1,5 +1,29 @@
 # latex-rs current manager handoff
 
+## ACTIVE commit attribution research — 2026-11-17T11:50Z
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Athread-send%3A635445b6-ecfc-4b8e-93ce-b116c06a51d9`**,
+SAME research child `thread:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A4fe49592-b471-4a91-92ca-0c52556f29ff`,
+runordinal2, opencode/deepseek-v4.1-flash variantmax retained. Predecessor4fe
+measurement COMPLETE; do not cancel oldID. Samebranch t3/repeated-publication-
+latency/checkoutt3-917c9405-167e1e885a608fd8 starts rootcorrected64fcad55, clean.
+Root FIRST actual11:49:33+notes, updated SAME75b3 and VERIFIEDenabled/bound
+c5manager/next2026-11-18T00:55 BEFOREpaidlaunch; thread read before send.
+Budget90/cap120, ABSOLUTESTOP13:50UTC. No children/models/Arena/review/new
+worktree/productionoptimization/sourcegate/fullsuite/corpus/reference/format.
+
+Authoritative ROOT-COMMIT-ATTRIBUTION-PLAN.md. Temporary test taps only,
+02010page25+normalcontrol, same persistent repeatedpublication without resets/
+outputtimestamp rewrite, actualperpasscleanoracles/exactbytes/head/C/inodes.
+Separate wrapperguard, inner editguard freshdependencyreplay, preflight/world,
+plan/write/postwritehash/directorydelta/receiptapply/drop residual. Raw scopes
+inclusive/exclusive explicit and sumsreconciled. No claim ownwritedominates,
+no cache/retention/checkskip or implementation authorized. Bound tapsoverhead,
+retainallruns, uniqueOUT never deleteoldOUT/helper. Restoreprotectedsource.
+Storageactual2272759808B(~2.12GiB) beforelaunch: checkpeak before EACHbuild,
+stopBEFORE1.5GiB, canonicalserialonly, ifunsafe preserveWIP/handoff notcleanup
+oldproofs. Accepted770/schema33/source4dd unchanged. Endturn/nopoll now.
+
 ## Repeated-publication research COMPLETE — 2026-11-17 ~11:48UTC
 
 All source/review/4fe49592 research tasks COMPLETE; no active paid delegate
