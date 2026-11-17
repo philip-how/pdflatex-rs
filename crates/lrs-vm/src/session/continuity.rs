@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::edit::{MainSourceBaseline, MainSourceOrigin};
-use super::io::PublishRole;
+use super::io::{PublishRole, VerifiedCommitWitness};
 use super::observation::{LocalBaselineCaps, LocalBaselineFingerprint, LocalEntry, LocalKind};
 use super::snapshot::BranchToken;
 
@@ -1309,13 +1309,16 @@ pub(crate) struct ContinuityCommitSeal {
 
 impl ContinuityCommitSeal {
     /// The only constructor.  Returns `None` unless the ticket is fully bound,
-    /// the head advance is exactly one, and the source digest is present.
+    /// the head advance is exactly one, and the source digest is present.  The
+    /// private file-layer witness proves this is called only after a verified
+    /// receipt advanced the live head.
     pub(crate) fn from_verified_commit(
         ticket: &ContinuityTicket,
         branch: BranchToken,
         main: MainSourceIdentity,
         world_digest: [u8; 32],
         head_after: u64,
+        _witness: VerifiedCommitWitness,
     ) -> Option<ContinuityCommitSeal> {
         let source_sha256 = ticket.source_sha256()?;
         let head_before = ticket.expected_head();

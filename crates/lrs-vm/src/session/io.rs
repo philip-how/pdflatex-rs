@@ -385,6 +385,11 @@ enum MetadataProbe {
     ModDate,
 }
 
+/// Private file-layer witness: only `FileLayer::commit` constructs this, after
+/// a verified receipt has applied and advanced the owner head.  It makes the
+/// opaque branch seal non-forgeable by callers or tests.
+pub(crate) struct VerifiedCommitWitness(());
+
 /// One attempt-local file view.
 #[derive(Clone)]
 pub(crate) struct FileLayer {
@@ -2659,6 +2664,7 @@ impl FileLayer {
                                 main,
                                 world_digest,
                                 head,
+                                VerifiedCommitWitness(()),
                             ) else {
                                 return Err(CommitError::ContinuityUnknown {
                                     published,
