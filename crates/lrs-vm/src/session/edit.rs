@@ -28,7 +28,7 @@ use super::observation::{
     LocalBaselineFingerprint, Observation, ResolverBaselineIdentity, SourceOrigin, env_sha256,
     translated_lines_sha256,
 };
-use super::observation::{ReadPhase, TargetIdentity};
+use super::observation::{MetaProbeKind, ReadPhase, TargetIdentity};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EditUnavailableReason {
@@ -481,16 +481,52 @@ impl EditGuard {
         ));
     }
 
-    /// Typed scalar probes are recorded but have no runtime validator yet.
-    /// If one is produced while an edit guard is armed, fail closed.
-    pub(crate) fn refuse_scalar_probe(&mut self, target: &Target) {
-        if self.poisoned.is_some() {
+    /// Typed scalar runtime helper: compare only the selected field/phase and
+    /// path/symlink provenance from the captured probe.  Never call the
+    /// generic inode/nlink metadata check for a scalar receipt.  Activation of
+    /// field-sensitive edited flow remains unavailable in P1a, so an
+    /// unreceipted or mismatched probe fails closed.
+    pub(crate) fn check_scalar_probe(
+        &mut self,
+        target: &Target,
+        probe: &MetaProbeKind,
+        phase: ReadPhase,
+    ) {
+        if self.poisoned.is_some() || !matches!(phase, ReadPhase::ExternalInputBaseline) {
             return;
         }
-        self.note_poison(EditMismatch::new(
-            "ScalarProbeRuntimeValidationNotReady",
-            target.entry_path.display().to_string(),
-        ));
+        if target.id == self.source.canonical {
+            if self.source.origin == MainSourceOrigin::Disk {
+                self.note_poison(EditMismatch::new(
+                    "MainSourceObservedByRawUtility",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            return;
+        }
+        let expected = self
+            .readset
+            .expected_scalar_probe(&target.id, probe);
+        let Some((recorded_target, recorded_probe, recorded_phase)) = expected else {
+            self.note_poison(EditMismatch::new(
+                "UnreceiptedExternalScalarProbe",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        };
+        if !scalar_target_matches(recorded_target, target) {
+            self.note_poison(EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        }
+        if recorded_phase != phase || recorded_probe != probe {
+            self.note_poison(EditMismatch::new(
+                "ExternalMetadataChanged",
+                target.entry_path.display().to_string(),
+            ));
+        }
     }
 
     pub(crate) fn check_metadata(
@@ -671,6 +707,7 @@ impl EditReadset {
             Observation::SourceOpen { target, .. } => target.id == id,
             Observation::Read { target, .. } => target.id == id,
             Observation::Stat { target, .. } => target.id == id,
+            Observation::MetaProbe { target, .. } => target.id == id,
             Observation::OpenInput { target, .. } => target.id == id,
             Observation::Lookup {
                 target: Some(target),
@@ -723,6 +760,24 @@ impl EditReadset {
             }
         }
         None
+    }
+
+    fn expected_scalar_probe(
+        &self,
+        id: &Path,
+        probe: &MetaProbeKind,
+    ) -> Option<(&TargetIdentity, &MetaProbeKind, ReadPhase)> {
+        self.observations.iter().find_map(|event| match event {
+            Observation::MetaProbe {
+                target,
+                probe: recorded,
+                phase,
+                ..
+            } if target.id == id && recorded.same_kind(probe) => {
+                Some((target, recorded, *phase))
+            }
+            _ => None,
+        })
     }
 
     fn expected_stat(
@@ -883,11 +938,17 @@ pub(crate) fn validate_readset(
                     ));
                 }
             }
-            Observation::MetaProbe { target, .. } => {
-                return Err(EditMismatch::new(
-                    "ScalarProbeValidationNotReady",
-                    target.id.display().to_string(),
-                ));
+            Observation::MetaProbe {
+                target,
+                probe,
+                phase,
+                ..
+            } => {
+                if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                    validate_scalar_probe(target, probe)?;
+                }
+                // Source-overlay/owned-output scalar views are internal and
+                // retain their event-time phase/generation; no durable replay.
             }
             Observation::OpenInput {
                 target,
@@ -944,6 +1005,135 @@ pub(crate) fn validate_readset(
         }
     }
     revalidate_local(readset, main)?;
+    Ok(())
+}
+
+fn scalar_target_matches(recorded: &TargetIdentity, current: &Target) -> bool {
+    recorded.id == current.id
+        && recorded.entry_path == current.entry_path
+        && recorded.symlink == current.symlink
+}
+
+/// Selected-field replay for a producer-typed scalar probe.  Only the actual
+/// primitive result is compared; real reads/import/full-stat keep their own
+/// identity checks and the local world is validated separately.
+pub(crate) fn validate_scalar_probe(
+    target: &TargetIdentity,
+    probe: &MetaProbeKind,
+) -> Result<(), EditMismatch> {
+    let entry_meta = std::fs::symlink_metadata(&target.entry_path);
+    if matches!(probe, MetaProbeKind::Unavailable) {
+        if let Ok(entry_meta) = &entry_meta {
+            let current_symlink = if entry_meta.file_type().is_symlink() {
+                Some(std::fs::read_link(&target.entry_path).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalScalarProvenanceChanged",
+                        format!("{}: {error}", target.entry_path.display()),
+                    )
+                })?)
+            } else {
+                None
+            };
+            if current_symlink != target.symlink {
+                return Err(EditMismatch::new(
+                    "ExternalScalarProvenanceChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+        } else if target.symlink.is_some() {
+            return Err(EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                target.entry_path.display().to_string(),
+            ));
+        }
+        if std::fs::metadata(&target.id).is_ok() {
+            return Err(EditMismatch::new(
+                "ExternalScalarMetadataRecovered",
+                target.id.display().to_string(),
+            ));
+        }
+        return Ok(());
+    }
+    let entry_meta = entry_meta.map_err(|error| {
+        EditMismatch::new(
+            "ExternalScalarEntryMissing",
+            format!("{}: {error}", target.entry_path.display()),
+        )
+    })?;
+    let current_symlink = if entry_meta.file_type().is_symlink() {
+        Some(std::fs::read_link(&target.entry_path).map_err(|error| {
+            EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                format!("{}: {error}", target.entry_path.display()),
+            )
+        })?)
+    } else {
+        None
+    };
+    if current_symlink != target.symlink {
+        return Err(EditMismatch::new(
+            "ExternalScalarProvenanceChanged",
+            target.entry_path.display().to_string(),
+        ));
+    }
+    if target.symlink.is_none() {
+        let canonical = std::fs::canonicalize(&target.entry_path).map_err(|error| {
+            EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                format!("{}: {error}", target.entry_path.display()),
+            )
+        })?;
+        if canonical != target.id {
+            return Err(EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                target.entry_path.display().to_string(),
+            ));
+        }
+    }
+    let meta = std::fs::metadata(&target.id);
+    match probe {
+        MetaProbeKind::Size { len } => {
+            let meta = meta.map_err(|error| {
+                EditMismatch::new(
+                    "ExternalScalarMetadataMissing",
+                    format!("{}: {error}", target.id.display()),
+                )
+            })?;
+            if meta.len() != *len {
+                return Err(EditMismatch::new(
+                    "ExternalScalarSizeChanged",
+                    target.id.display().to_string(),
+                ));
+            }
+        }
+        MetaProbeKind::ModDate { mtime } => {
+            let meta = meta.map_err(|error| {
+                EditMismatch::new(
+                    "ExternalScalarMetadataMissing",
+                    format!("{}: {error}", target.id.display()),
+                )
+            })?;
+            let current_mtime = meta
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs() as i64);
+            if current_mtime != *mtime {
+                return Err(EditMismatch::new(
+                    "ExternalScalarDateChanged",
+                    target.id.display().to_string(),
+                ));
+            }
+        }
+        MetaProbeKind::Unavailable => {
+            if meta.is_ok() {
+                return Err(EditMismatch::new(
+                    "ExternalScalarMetadataRecovered",
+                    target.id.display().to_string(),
+                ));
+            }
+        }
+    }
     Ok(())
 }
 

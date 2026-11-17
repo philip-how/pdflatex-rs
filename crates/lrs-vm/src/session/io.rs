@@ -1214,14 +1214,47 @@ impl FileLayer {
             len: result.map(|(len, _)| len),
             modified: result.and_then(|(_, modified)| modified),
         });
+        if result.is_none() {
+            if matches!(kind, MetadataProbe::Generic)
+                || (!self.ledger.enabled() && self.edit_guard.is_none())
+            {
+                return result;
+            }
+            // Resolved target supplied but metadata read failed.  Record the
+            // observed failure shape in FieldSensitive instead of silently
+            // dropping the dependency; the primitive still returns its old
+            // failure/fallback value unchanged.
+            let phase = self.read_phase(&target);
+            if let Some(guard) = self.edit_guard.as_mut() {
+                guard.check_scalar_probe(&target, &MetaProbeKind::Unavailable, phase);
+            }
+            if self.ledger.enabled() {
+                let identity = match self.entry_for_target(&target) {
+                    Some(_) => TargetIdentity::overlay(&target),
+                    None => TargetIdentity::capture(&target),
+                };
+                self.ledger.record(|seq| Observation::MetaProbe {
+                    seq,
+                    target: identity,
+                    probe: MetaProbeKind::Unavailable,
+                    phase,
+                });
+            }
+            return result;
+        }
         if let Some((len, modified)) = result {
             if !self.ledger.enabled() && self.edit_guard.is_none() {
                 return result;
             }
             let phase = self.read_phase(&target);
             let observed = TargetIdentity::capture(&target);
-            match kind {
-                MetadataProbe::Generic => {
+            let probe = match kind {
+                MetadataProbe::Generic => None,
+                MetadataProbe::Size => Some(MetaProbeKind::Size { len }),
+                MetadataProbe::ModDate => Some(MetaProbeKind::ModDate { mtime: modified }),
+            };
+            match &probe {
+                None => {
                     if self.edit_guard.is_some() {
                         self.guard_metadata(
                             &target,
@@ -1233,12 +1266,11 @@ impl FileLayer {
                         );
                     }
                 }
-                MetadataProbe::Size | MetadataProbe::ModDate => {
-                    // P1 has not implemented scalar runtime admission yet.
-                    // Defensive: any scalar probe inside an armed edit guard
-                    // poisons instead of silently reusing the Enabled check.
+                Some(probe) => {
+                    // P1a typed runtime helper: compare the selected scalar
+                    // field only; admission/activation stays unavailable.
                     if let Some(guard) = self.edit_guard.as_mut() {
-                        guard.refuse_scalar_probe(&target);
+                        guard.check_scalar_probe(&target, probe, phase);
                     }
                 }
             }
@@ -1249,8 +1281,8 @@ impl FileLayer {
                 Some(_) => TargetIdentity::overlay(&target),
                 None => observed.clone(),
             };
-            match kind {
-                MetadataProbe::Generic => self.ledger.record(|seq| Observation::Stat {
+            match probe {
+                None => self.ledger.record(|seq| Observation::Stat {
                     seq,
                     target: identity,
                     len,
@@ -1267,16 +1299,10 @@ impl FileLayer {
                     },
                     phase,
                 }),
-                MetadataProbe::Size => self.ledger.record(|seq| Observation::MetaProbe {
+                Some(probe) => self.ledger.record(|seq| Observation::MetaProbe {
                     seq,
                     target: identity,
-                    probe: MetaProbeKind::Size { len },
-                    phase,
-                }),
-                MetadataProbe::ModDate => self.ledger.record(|seq| Observation::MetaProbe {
-                    seq,
-                    target: identity,
-                    probe: MetaProbeKind::ModDate { mtime: modified },
+                    probe,
                     phase,
                 }),
             }

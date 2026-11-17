@@ -179,6 +179,21 @@ pub(crate) enum MetaProbeKind {
     ModDate {
         mtime: Option<i64>,
     },
+    /// The resolved target was supplied but its metadata read failed, so the
+    /// primitive returned its original failure/fallback.  This is an explicit
+    /// observed failure shape, not a TeX result; edited reuse stays closed.
+    Unavailable,
+}
+
+impl MetaProbeKind {
+    pub(crate) fn same_kind(&self, other: &MetaProbeKind) -> bool {
+        matches!(
+            (self, other),
+            (MetaProbeKind::Size { .. }, MetaProbeKind::Size { .. })
+                | (MetaProbeKind::ModDate { .. }, MetaProbeKind::ModDate { .. })
+                | (MetaProbeKind::Unavailable, MetaProbeKind::Unavailable)
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -955,15 +955,47 @@ fn field_sensitive_size_and_date_probes_record_actual_scalar_results() {
 }
 
 #[test]
-fn field_sensitive_missing_target_keeps_probe_absence_honest() {
+fn field_sensitive_missing_target_records_explicit_failure_shape() {
+    use super::observation::MetaProbeKind;
     let dir = scratch("field-sensitive-missing");
     let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    // The pdfutil seam calls this only with a resolved target path.  A stat
+    // failure there is recorded explicitly, never silently dropped.
     assert_eq!(layer.file_size(Path::new("missing.bin")), None);
     assert_eq!(layer.file_mod_date(Path::new("missing.bin")), None);
-    assert!(
-        observations(&layer).is_empty(),
-        "no lookup was issued, so no positive scalar receipt may appear"
+    let probes: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, .. } => Some(*probe),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        probes,
+        vec![MetaProbeKind::Unavailable, MetaProbeKind::Unavailable]
     );
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "failure shape must not become a generic Stat"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_true_lookup_absence_has_only_lookup_receipt() {
+    let dir = scratch("field-sensitive-lookup-absence");
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert!(layer.find_file("absent.bin", Format::Tex).is_none());
+    let events = observations(&layer);
+    assert!(matches!(
+        events,
+        [Observation::Lookup { absence: true, .. }]
+    ));
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, Observation::MetaProbe { .. })));
     cleanup(&dir);
 }
 
@@ -1101,4 +1133,92 @@ fn field_sensitive_scalar_phase_and_single_receipt_for_overlays() {
         "no duplicate generic Stat for a scalar probe"
     );
     cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_metadata_failure_records_explicit_shape_and_replay_fails_closed() {
+    use super::edit::validate_scalar_probe;
+    use super::observation::MetaProbeKind;
+    use std::os::unix::fs::symlink;
+    let dir = scratch("field-sensitive-stat-failure");
+    symlink("absent.bin", dir.join("dangling.bin")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("dangling.bin")), None);
+
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "failure shape must not become a generic Stat"
+    );
+    let (target, probe) = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target, *probe)),
+            _ => None,
+        })
+        .expect("resolved-target metadata failure must be recorded");
+    assert_eq!(probe, MetaProbeKind::Unavailable);
+    assert_eq!(target.symlink.as_deref(), Some(Path::new("absent.bin")));
+    assert!(!layer.ledger().edit_admission_available());
+
+    assert_eq!(validate_scalar_probe(target, &probe), Ok(()));
+    std::fs::write(dir.join("absent.bin"), b"now present").unwrap();
+    let error = validate_scalar_probe(target, &probe).expect_err("recovered metadata must refuse");
+    assert_eq!(error.category, "ExternalScalarMetadataRecovered");
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_scalar_replay_compares_only_actual_selected_field() {
+    use super::edit::validate_scalar_probe;
+    use super::observation::MetaProbeKind;
+    let outside = scratch("field-sensitive-scalar-replay");
+    let dir = scratch("field-sensitive-scalar-cwd");
+    let path = outside.join("stamp.bin");
+    std::fs::write(&path, b"12345678").unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(&path), Some(8));
+    assert!(layer.file_mod_date(&path).is_some());
+    let events: Vec<_> = observations(&layer).to_vec();
+    let size = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe {
+                target,
+                probe: MetaProbeKind::Size { .. },
+                ..
+            } => Some((target, MetaProbeKind::Size { len: 8 })),
+            _ => None,
+        })
+        .expect("size probe");
+    let date = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe {
+                target,
+                probe: MetaProbeKind::ModDate { mtime },
+                ..
+            } => Some((target, MetaProbeKind::ModDate { mtime: *mtime })),
+            _ => None,
+        })
+        .expect("date probe");
+
+    // Same length, changed mtime: the size result is unchanged, the date
+    // result is not.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3);
+    let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    assert_eq!(validate_scalar_probe(size.0, &size.1), Ok(()));
+    let error = validate_scalar_probe(date.0, &date.1).expect_err("date change must refuse");
+    assert_eq!(error.category, "ExternalScalarDateChanged");
+
+    // Length change refuses the size result even if the mtime moves again.
+    std::fs::write(&path, b"1234").unwrap();
+    let error = validate_scalar_probe(size.0, &size.1).expect_err("size change must refuse");
+    assert_eq!(error.category, "ExternalScalarSizeChanged");
+    cleanup(&dir);
+    cleanup(&outside);
 }

@@ -1729,3 +1729,71 @@ fn field_sensitive_edited_reuse_is_typed_unavailable_before_writes() {
     attempt.discard();
     cleanup(&root);
 }
+
+#[test]
+fn field_sensitive_scalar_runtime_guard_uses_actual_selected_field() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("field-sensitive-runtime-scalar");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    std::fs::write(run_root.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("V1 admission for guard fixture");
+
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let target = external.join("stamp.bin");
+    std::fs::write(&target, b"12345678").unwrap();
+    let mut probe_layer = FileLayer::with_policy(
+        external.clone(),
+        external.clone(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::FieldSensitive,
+    );
+    assert_eq!(probe_layer.file_size(Path::new("stamp.bin")), Some(8));
+    let probe_events = probe_layer.ledger().entries().to_vec();
+    assert!(matches!(
+        probe_events.as_slice(),
+        [Observation::MetaProbe {
+            probe: super::observation::MetaProbeKind::Size { len: 8 },
+            ..
+        }]
+    ));
+
+    let mut readset = admission.readset.clone();
+    readset.observations = probe_events;
+    let mut layer = FileLayer::with_policy(
+        run_root.clone(),
+        run_root.clone(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::FieldSensitive,
+    );
+    layer.install_edit_guard(EditGuard::new(
+        readset,
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    ));
+    assert_eq!(layer.file_size(&target), Some(8));
+    assert!(layer
+        .edit_guard()
+        .is_some_and(|guard| guard.poisoned().is_none()));
+
+    std::fs::write(&target, b"1234").unwrap();
+    assert_eq!(layer.file_size(&target), Some(4));
+    let poison = layer
+        .edit_guard()
+        .and_then(|guard| guard.poisoned())
+        .expect("changed scalar length must poison");
+    assert_eq!(poison.category, "ExternalMetadataChanged");
+    owner.discard();
+    cleanup(&root);
+}
