@@ -1,5 +1,16 @@
 # latex-rs current manager handoff
 
+## ACTIVE scalar P1b — 2026-11-17 04:04 UTC
+
+Actual first UTC 04:02:12 Tuesday: allowed pricing window. FIRST updated SAME guard 75b3d8e5 to **2026-11-17T05:55:00.000Z**, verified enabled=true / bound manager c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 / exact nextRunAt BEFORE paid launch. Guard prompt now carries current task; same next boundary verified again. No cancellation was needed: predecessor P0/P1a complete.
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3Ac5566d75-af21-4aa9-9e34-1d99601b768d%3Athread-send%3A25d94025-b649-4996-aa27-d97911375bb4`**, same implementation child `thread:delegated-task:command%3Amcp%3Acd97d4a3-59df-42cc-bb18-41190c2a1f6b%3Adelegate-task%3A824a7065-a2d0-4c5f-ba9a-be0d372aa172`, run ordinal3, opencode / opencode-go/deepseek-v4.1-flash / variant max retained. Thread read before send. Same branch/checkout t3/field-sensitive-metadata, launched clean from source cff0bb8d/docs6629cdaad8abc714aa9ea72116660d0ea438384e. No new worktree/P0 redo. Budget85–95min/cap100, **ABSOLUTE STOP05:45 UTC** before05:55 buffer. No children/models/review/full-suite/corpus/performance/format campaign this stage. Root supplied authoritative ROOT-FIELD-P1B-PLAN and AUX plan plus full activation obligations; preserve gated WIP rather than omit guards. Feature UNMERGED/no GO. At10 finish coherent positive/negative matrix, one DS pre-review and final full genuine/native/Sol gate later.
+
+Root prelaunch storage maintenance: no cargo/rustc or writable selected-root FDs; removed only inactive deps .rlib/.rmeta under ffa3624f/e86a4ffb/ecc8edf9 targets, **1351567150 B**, all **199 executable/format SHA pins unchanged**. JSON /var/tmp/latex-rs-cache-maintenance-2026-11-17-fourteenth.json. Free about3.3GB after maintenance; actual before every build/peak check remains mandatory. Canonical serial target only; stop BEFORE1.5GiB; preserve all source/history/proofs/helpers/formats. No cleanup while child writer active.
+
+At05:55 recover latest active paid IDs and task_cancel this task if still active (NEVER thread interrupt, never stale predecessor ids); preserve WIP yourself; SAME schedule ONE10:00 resume. No paid work in pause/provider bypass/fallback/polls/watchers/extra wakes. Accepted source a545 /738/0/66/schema33 and corpus scope unchanged. Root records then ends turn; no task polling.
+
+
 UpdatedactualUTC2026-11-17T00:21:37Z. Earlierstages/failures/proofsin [historythrough23:40](manager-history/MANAGER-NOTES-THROUGH-2026-11-16T234000Z.md), consultonlyspecificneed. Userpriority near-real-timeincrementaleditingFIRST, ordinarycompilefasterpdfTeXsecond; autonomousambitiousmeasuredwork. ConserveGPT: substantialDSengineering/pre-review thenoneSolHIGH gate, rootownssmallfixes. **2Arena strategic reservesremain**, notroutine. No PR/main/master/historyrewrite; authorizedtrialpushafterGO; Actionsdisabled. AuthorPhilipHoward<161447541+philip-how@users.noreply.github.com>.
 
 ## Accepted source / current root
