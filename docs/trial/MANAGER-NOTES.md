@@ -4,38 +4,41 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## Root refresh repairs / final proof work — actual2026-11-17~19:10UTC
+## Refresh final native running — actual2026-11-17~19:16UTC
 
-DS62953944 pre-review COMPLETE/PRE-GO narrow; no activePAIDdelegates. Report
-/var/tmp/review-refresh-pre-5a56b295/REVIEW.md rootreadFULL: no material defect,
-F1capturetracking/deadstate preconditions missing, F2freeepochaudit, F3oldlease
-instantiatesbutcommitstale, F4format/F5comment. Independent39unique/0fail on
-source1d6e9b55/docs5a56b295, helper8a3aac41/107892040B/522names. Notfinalapproval.
+NO ACTIVE PAID delegates; DS62953944 COMPLETE/PRE-GO, independent39unique/0fail.
+RootFULLreportread and smallrepairs committed SAMEunmergedfeature
+fdfc0610bbddaa858aa062fa01e8e5e04f36d930, crates99a0d184a93f98adbf31b7e621a751fdabdf41a9,
+parent5a56b295/P1 1d6/P0 2773+f640. No roottrialsource merge orsourceGO.
 
-Root is repairing SAMEunmergedfeature t3/checkpoint-refresh-design checkoutt3-
-3a338072-667cf28564fac7a8, no roottrialsource merge. F1samecapturerequirements,
-F2validatedboundticketepoch/source/parentreceiptlink, F3generation refusalBEFORE
-clone, exactlateidentity+scalarVALUE/phase/SourceOpenDiskclosure notsamekind/idonly,
-focusednegativeunits. Strengthencontrolled/real proofs: actualnearpage25assertion,
-realinjectedEveryjob marker +controlledprefixmarker, prefix-compatiblemainedit
-forpreciseauxrefusal, actualpublishedunion/durablebytes +write-throughinodes,
-retainedrawroots/oracles+selectionfacts viaLRS_REFRESH_EVIDENCE_ROOT uniqueOUT.
-Promotionrootreplacement preservingchildinodes test. No finalsourceGO yet.
+F1stagedcapture identicaltrackingdisabled/liveVMpreconditionsbeforeclone;
+F2provenanceepoch fromvalidatedticket+source/job/digest/originalreceiptlinefacts;
+F3oldleasegenerationrefusesBEFOREclone, actuallease+durables test; F4fmt/F5comment.
+Exactlateclosure hash+identity/readDiskorigin, lookupidentity/provenance, scalar
+VALUE/externalphase/path/symlink (NOscalarinode/nlinkovercapture). Added6tests,
+strengthened20. Focused26/0/0/502filtered PASS,51.36s; independentrawproofchecker
+45/0. Controlled+real actualselectedpage25/generation1, injectedEveryjobonce,
+controlledprefixonce, actualdurableoutputunion/bytes/write-throughinodes and
+retainedrawcandidate+oracle+published+terminal/status/cursorfacts. Auxnegative
+nowgenuineprefix-compatiblesuffixedit+aux-specificfailure. Rootreplacementmoves
+allchildrenpreservinginodes, promotionrefusesoldpool/head/generation/durablesintact.
 
-Localfocusedcompile/test running canonicalserial (nootherwriter): rawlogs
-/var/tmp/lrs-refresh-root-final-2026-11-17, initialmissingtestimport compilererror
-preserved; correctedbeforetestexecution. Evidenceonlygenuineformat/normalstack/
-LRS_REQUIRE_REAL_ARTICLE1. Afterfocusedpass commit sourceBEFOREfinalnativegenuine,
-freezeactualhelper/list/pins, retainexactproofpacket, thenNEWfinalSolHIGHreview.
-No repeatedDSpre-reviewneededforroot smallrepairs unlessmaterialnewrisk arises.
-Allbroadsuite/corpus/reference/format/perfclaims deferred; accepted18e796/schema33.
+FullnativeCURRENTLYRUNNING canonicalserial onCOMMITTEDfdf source, normalstack,
+genuineformats/LRS_SNAPSHOT_PROOF1/LRS_REQUIRE_REAL_ARTICLE1, LRS_REFRESH_EVIDENCE_ROOT
+/var/tmp/lrs-refresh-root-final-2026-11-17/full-evidence. Logsame root/full-suite.log.
+Rawfocused-v2-evidence complete; firstfocused25/1failedrootoverscalarcomparison
+andcompilemissingimport logs preserved, fixedwithoutpolicywaiver. No timingretry.
+Rootsourcecommittedbeforebroadrun. Expectedaccepted796+26refresh tests accounting
+mustparseactualresults, don'tclaimpassedbeforecomplete. Finalpacket draft
+CHECKPOINT-REFRESH-FINAL-2026-11-17 notcommittedyet; finalhelper/list/pins/source,
+proofchecker/exportpacket/fresharchive thenNEW SolHIGH finalreview beforemerge.
+No repeatedbroadcampaign withoutfailure/newsource. No paidlaunchuntil guardverify.
 
-Root nineteenthcompiler-onlycleanup NOWRITERS verified,966734014B/490files,
-156 executable/formatpinsunchanged; /var/tmp/latex-rs-cache-maintenance-2026-11-17-nineteenth.json,
-free5055643648Bbeforefocusedbuild. PreserveALLoldsource/history/proofs/helpers/
-formats/oldruns. Taskfirst>=4GiB/later>=3GiBPLUSpeak eachstage/hard1.5GiBstop,
-canonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp. SAMEguard next00:55verified,
-no newpaidlaunch sincepre-review. Atbuffer no staleIDcancellation; latestnotes.
+Root nineteenthcleanup966734014B/490inactivecompilerfiles/156pinsunchanged,
+NOWRITERS verified, recordnineteenth.json. Free5055643648Bbeforefocusedbuild,
+~5.00GBduringfullsuite, hardfloor1.5GiB/first4GiB/later3GiBPLUSpeak eachstage.
+CanonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp, preserveALLoldproofs/helpers/
+formats/history. Acceptedtrial18e796/schema33 unchanged. SAMEguard next00:55.
 
 ## Refresh P0 COMPLETE; P1 next — actual2026-11-17~17:51UTC
 
