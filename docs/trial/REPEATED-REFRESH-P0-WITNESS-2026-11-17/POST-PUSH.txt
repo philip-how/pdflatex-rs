@@ -1,0 +1,10 @@
+Actual 2026-11-17T21:48:40Z
+Source/tests commit 860e47788dd7bca3933d22ad4c7f4468d4388e25
+Docs evidence commit before this addendum 59ed4a87ecfb8c2db7f589e844131f5bfaef85d3
+origin        refs/heads/t3/bounded-g0-refresh-witness 59ed4a87ecfb8c2db7f589e844131f5bfaef85d3
+local-origin  refs/heads/t3/bounded-g0-refresh-witness 59ed4a87ecfb8c2db7f589e844131f5bfaef85d3
+git status --porcelain: clean (empty)
+Fresh archives (outside the repository, never overwritten):
+  20d1810e8071e8edaaacd527560187dfa3b0f8340255cae431a183b192af8aa0  /var/tmp/lrs-refresh-p0-witness-2026-11-17/archive/p0-witness-packet-59ed4a87.tar.zst
+  75222155682016105ea5947e1d8534854c110bbe363032242814bf41bc6e609d  /var/tmp/lrs-refresh-p0-witness-2026-11-17/archive/session-source-860e4778.tar.zst
+No merge, PR, source GO, main/trial/sibling push, history rewrite or format rebuild.
