@@ -4,9 +4,42 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
+## Refresh P0 COMPLETE; P1 next — actual2026-11-17~17:51UTC
+
+544e65b2 COMPLETE; no activepaidtasks/localbuilds until newcontinuationID.
+SAMEfeature t3/checkpoint-refresh-design /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8,
+source2773aeac61f0e6a497db3ccb71ad57def19e1048 +witnessfixf64056a02c9aa316ded2214edd1ad7710c4f387c,
+docs5dbede51c008dc4dd68bf90b3bcd51397a7e7b85, bothremotesexact/clean/sourcetailEMPTY.
+UNMERGED/noGO; rootaccepted18e/796/schema33 unchanged. P0derivedsourceprovenance,
+branchidentity/opaque privateverifiedcommitwitness+seal, checkedgenerationticket/
+directadmission plumbing. NO productionpromotion/generationadvance/stagedpool/
+selectionactivation. GuardANYlateobservations conservativeNotReady/refusal.
+
+Rootreadreport+actualderivedcapture/seal/witness/commit/generation/readset/ledger
+code. Fresharchive6/6 at /var/tmp/lrs-refresh-p0-archive-590e4twj; helperhashverified.
+Root independently11refresh tests/0fail/0ignored/502filtered,17.40s normalstack/
+genuineformat; /var/tmp/lrs-refresh-p0-root-focused.log. Owner11+8affectedcontrols
+supplied, not796fullsuite. Helper /var/tmp/lrs-refresh-p0-2026-11-17/helpers/lrs_vm-refresh-p0-f64056a0,
+107342248B SHA170186b202c23d49db6aaabe70c2036ad1dbd57bb0ada5c0a7c27f6219b7820e.
+
+NEXT ROOT-REFRESH-P1-PLAN.md +ROOT-REFRESH-IMPLEMENTATION-PLAN override design.
+Samefeature/thread P1completeguardset/actualguardlateledgerclosure/boundedone
+stagedset/sealbound transactionalpromotiong0→g1, oldpoolpreservedonErr/direct
+stalelease+snapshotgenerationchecks, originalSourceOpen+derivedproof nofiction.
+Controlledearlyedit→stagedpagecaptures→exactverifiedcommit→promote→nextlateedit
+newnearpagecapture; real02010/genuineclosure/auxfreshC2/negatives. Activateonly
+completeguards+corepositiveANDnegativeproofs; partial staysNotReady. Budget3–4h/
+cap5 STOP23:15UTC(earliercapwins), handoffbefore00:55. No children/review/model/
+Arena/fullsuite/corpus/reference/format/perfcampaign/PR/maintrialpush/managerplan
+edits. Root latercoherentDSpre-review/finalnativegenuine/SolHIGH beforeGO/merge.
+
+Actualfree4523352064B(~4.21GiB), noactivebuild. P1FIRSTbuild>=4GiB+peak,
+later>=3GiB+peak eachstage/hardSTOPBEFORE1.5GiB, canonicalserialONLY. UnsafeSTOP/
+handoffroot/nochildcleanup/floorreinterpretation; preservealloldsourceproofpins.
+
 ## Refresh design COMPLETE; P0 next — 2026-11-17 ~17:10UTC
 
-9feea223 design COMPLETE, no activepaidtasks/builds until newcontinuationID.
+9feea223 design COMPLETE; see latest section for any active continuation.
 Design32bfb2fa merged3396142e; docs-only/protected18e source exact. Rootread
 REPORT/CONTRACT/SOURCEMAP/PROOFPLAN +actualsource, archive4/4 verified at
 /var/tmp/lrs-refresh-design-archive-kwtwgq21. B stagedreplacement direction
