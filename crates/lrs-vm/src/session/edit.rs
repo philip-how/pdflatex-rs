@@ -255,6 +255,7 @@ pub(crate) struct EditGuard {
     pub(crate) late_resources: Vec<LateResource>,
     pub(crate) late_hashed_bytes: u64,
     late_lookups: Vec<LateLookup>,
+    late_scalar_probes: Vec<(TargetIdentity, MetaProbeKind)>,
     late_lookup_bytes: usize,
     pub(crate) poisoned: Option<EditMismatch>,
 }
@@ -281,6 +282,7 @@ impl EditGuard {
             late_resources: Vec::new(),
             late_hashed_bytes: 0,
             late_lookups: Vec::new(),
+            late_scalar_probes: Vec::new(),
             late_lookup_bytes: 0,
             poisoned: None,
         }
@@ -483,9 +485,9 @@ impl EditGuard {
 
     /// Typed scalar runtime helper: compare only the selected field/phase and
     /// path/symlink provenance from the captured probe.  Never call the
-    /// generic inode/nlink metadata check for a scalar receipt.  Activation of
-    /// field-sensitive edited flow remains unavailable in P1a, so an
-    /// unreceipted or mismatched probe fails closed.
+    /// generic inode/nlink metadata check for a scalar receipt. Unreceipted
+    /// or mismatched probes fail closed; bounded late-resource results are
+    /// retained for fresh publication-epoch replay.
     pub(crate) fn check_scalar_probe(
         &mut self,
         target: &Target,
@@ -523,8 +525,20 @@ impl EditGuard {
             .iter()
             .any(|resource| resource.target.id == target.id)
         {
-            // Same bounded late-resource policy as generic metadata: only
-            // already-registered font/resource targets may appear late.
+            // A registered late resource may be probed, but every actual
+            // scalar result must still hold at the publication epoch.
+            if self.late_scalar_probes.len() >= MAX_LATE_LOOKUPS {
+                self.note_poison(EditMismatch::new(
+                    "LateScalarProbeOverflow", "too many late scalar probes"));
+                return;
+            }
+            self.late_scalar_probes.push((TargetIdentity {
+                id: target.id.clone(),
+                entry_path: target.entry_path.clone(),
+                symlink: target.symlink.clone(),
+                inode: target.inode,
+                nlink: None,
+            }, probe.clone()));
             return;
         }
         let expected = self
@@ -701,6 +715,9 @@ impl EditGuard {
                     resource.target.id.display().to_string(),
                 ));
             }
+        }
+        for (target, probe) in &self.late_scalar_probes {
+            validate_scalar_probe(target, probe)?;
         }
         validate_readset(&self.readset, &self.source)
     }

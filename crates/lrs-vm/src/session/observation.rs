@@ -60,8 +60,8 @@ pub(crate) enum ObservationPolicy {
     Enabled,
     /// Opt-in producer-typed scalar metadata slice.  Size/date primitives
     /// record only the value they actually returned; every other producer is
-    /// shared with `Enabled`.  Edited reuse is deliberately unavailable until
-    /// readset/runtime/commit/main-utility validation is complete (P1).
+    /// shared with `Enabled`. Edited reuse validates this profile through
+    /// admission, runtime observations and fresh commit replay.
     FieldSensitive,
 }
 

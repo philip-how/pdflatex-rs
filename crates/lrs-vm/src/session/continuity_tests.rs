@@ -3249,6 +3249,7 @@ fn continuity_field_sensitive_local_mtime_only_late_change_refuses() {
 
 #[test]
 fn continuity_field_sensitive_real_article_02010_control() {
+    let required = std::env::var_os("LRS_REQUIRE_REAL_ARTICLE").is_some();
     let Some(article) = std::env::var_os("LRS_CONTINUITY_REAL_ARTICLE")
         .map(PathBuf::from)
         .or_else(|| {
@@ -3258,10 +3259,12 @@ fn continuity_field_sensitive_real_article_02010_control() {
             path.is_dir().then_some(path)
         })
     else {
+        assert!(!required, "required real-02010 fixture unavailable");
         eprintln!("skipping field-sensitive real-article control: 02010 candidate unavailable");
         return;
     };
     if !article.join("main.tex").is_file() {
+        assert!(!required, "required real-02010 main source unavailable");
         eprintln!("skipping field-sensitive real-article control: main.tex unavailable");
         return;
     }
@@ -3291,6 +3294,7 @@ fn continuity_field_sensitive_real_article_02010_control() {
     assert_eq!(p0.continuity_head, Some(1));
     assert_eq!(std::fs::read(run.join("main.aux")).unwrap(), aux_before);
     save_pass_evidence("field-sensitive-02010-p0", &candidate0, &prepass0);
+    save_pass_evidence("field-sensitive-02010-oracle0", &oracle0, &prepass0);
 
     let source = std::fs::read_to_string(run.join("main.tex")).expect("real source");
     let edited = source.replace(
@@ -3329,8 +3333,10 @@ fn continuity_field_sensitive_real_article_02010_control() {
                 "admitted real edit keeps aux bytes stable"
             );
             save_pass_evidence("field-sensitive-02010-e1", &candidate1, &prepass1);
+            save_pass_evidence("field-sensitive-02010-oracle1", &oracle1, &prepass1);
         }
         Err(error) => {
+            assert!(!required, "required real-02010 edited admission refused: {error:?}");
             eprintln!("field-sensitive 02010: edited admission refused: {error:?}");
             assert!(
                 matches!(

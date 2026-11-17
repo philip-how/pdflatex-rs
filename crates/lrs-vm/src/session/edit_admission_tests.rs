@@ -1703,8 +1703,12 @@ fn field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset() {
     let template = prepare_plain(&root);
     let run_root = root.join("run");
     copy_tree_preserving(&template, &run_root);
+    copy_file_preserving(&fixture_a().join("imported.pdf"), &run_root.join("imported.pdf"));
+    let source = String::from_utf8(plain_source()).unwrap().replace(
+        "\\begin{document}", "\\pdfximage{imported.pdf}\n\\begin{document}");
+    std::fs::write(run_root.join("main.tex"), &source).unwrap();
     let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
-    let edited = plain_edit();
+    let edited = source.replace("Second page text.", "Second page edited text.").into_bytes();
     std::fs::write(run_root.join("main.tex"), &edited).expect("post-capture edit");
     let admission = snapshot
         .admit_main_suffix_edit(&session, EditedInput::Disk)
@@ -1715,6 +1719,8 @@ fn field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset() {
         .observations
         .iter()
         .any(|event| matches!(event, Observation::MetaProbe { .. })));
+    assert!(admission.readset.observations.iter().any(|event|
+        matches!(event, Observation::Stat { .. })), "live import full Stat coexists with scalar probes");
     super::edit::validate_readset(&admission.readset, &admission.source)
         .expect("fresh field-sensitive readset");
     attempt.discard();
@@ -1977,4 +1983,54 @@ fn field_sensitive_main_raw_metadata_utility_stays_unavailable() {
         attempt.discard();
         cleanup(&root);
     }
+}
+
+#[test]
+fn field_sensitive_late_resource_scalar_results_revalidate_without_real_paper() {
+    if format_path().is_none() { return; }
+    let root = scratch("field-sensitive-late-scalar-unit");
+    let template = prepare_plain(&root);
+    let run = root.join("run");
+    copy_tree_preserving(&template, &run);
+    let (session, owner, snapshot) = paused_field_sensitive(&run);
+    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk).unwrap();
+    let path = root.join("external.fd");
+    std::fs::write(&path, b"late resource bytes").unwrap();
+    let mut layer = FileLayer::with_policy(run.clone(), run.clone(),
+        Arc::new(session.resolver().fresh_memo_view()), 946_684_800,
+        ObservationPolicy::FieldSensitive);
+    layer.install_edit_guard(EditGuard::new(admission.readset.clone(), admission.source.clone(),
+        admission.edited_raw_sha256, admission.edited_raw.len() as u64));
+    assert!(layer.find_file(path.to_str().unwrap(), lrs_kpse::Format::Tex).is_some());
+    let before_probe = layer.edit_guard().unwrap().clone();
+    assert_eq!(before_probe.late_resources.len(), 1);
+    assert!(layer.file_mod_date(&path).unwrap().is_some());
+    assert!(layer.read_file(&path, super::io::ReadMode::Whole).is_some());
+    let mut date_guard = layer.edit_guard().unwrap().clone();
+    date_guard.revalidate(&layer).expect("unchanged late date");
+    let old = std::fs::metadata(&path).unwrap().modified().unwrap();
+    let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(old + std::time::Duration::from_secs(86400))).unwrap();
+    assert_eq!(date_guard.revalidate(&layer).unwrap_err().category, "ExternalScalarDateChanged");
+
+    // Size-only late observations still ignore unconsumed mtime changes.
+    layer.install_edit_guard(before_probe);
+    assert_eq!(layer.file_size(&path), Some(19));
+    assert!(layer.read_file(&path, super::io::ReadMode::Whole).is_some());
+    let mut size_guard = layer.edit_guard().unwrap().clone();
+    file.set_times(std::fs::FileTimes::new().set_modified(old + std::time::Duration::from_secs(172800))).unwrap();
+    size_guard.revalidate(&layer).expect("same late size and read bytes");
+    let bounded_guard = layer.edit_guard().unwrap().clone();
+    for _ in 0..4096 { layer.file_size(&path); }
+    assert_eq!(layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "LateScalarProbeOverflow");
+    layer.install_edit_guard(bounded_guard);
+    // A path without an accepted bounded late lookup cannot use the rule.
+    std::fs::write(root.join("unknown.fd"), b"unknown").unwrap();
+    layer.file_size(&root.join("unknown.fd"));
+    assert_eq!(layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "UnreceiptedExternalScalarProbe");
+    owner.discard();
+    cleanup(&root);
 }
