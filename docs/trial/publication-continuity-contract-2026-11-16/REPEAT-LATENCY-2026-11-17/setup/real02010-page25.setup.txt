@@ -1,0 +1,1 @@
+session_new_ns=22630413	start_ns=17208766	run_to_boundary_ns=284759576	capture_ns=6885347	original_continue_ns=38423785	original_commit_ns=6297671	oracle0_total_ns=378241747	oracle0_setup_ns=22525963	oracle0_start_ns=17088718	oracle0_compile_ns=333222857	oracle0_commit_ns=5404209

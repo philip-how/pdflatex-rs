@@ -1,0 +1,15 @@
+{
+  "helper": "/var/tmp/lrs-repeat-latency-2026-11-17/helpers/lrs_vm-repeat-latency-2e9ad020dd81c7a8",
+  "size": 10067880,
+  "sha256": "667426ba3366c048788ad15a2d9615499393047a5a3276da3c84fe149adef493",
+  "source_head": "791074c5",
+  "crates_tree": "4dd5a417528d96c410dfa7ac3f30318686feaace",
+  "driver_patch_sha256": "6aa7d338448a8f86478294e2f5a9984efc7561ead72907ff13bd46e6bbf35f55",
+  "driver_test": "session::repeat_latency_tests::repeat_latency_matrix",
+  "listed_tests": 477,
+  "driver_status": "ok; 1 passed; 0 failed; 476 filtered; 12.93 s",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_size": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "previous_frozen_helper_sha256": "dd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97"
+}

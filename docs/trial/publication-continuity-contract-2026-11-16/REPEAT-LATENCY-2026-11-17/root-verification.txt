@@ -1,0 +1,548 @@
+PASS raw.jsonl has 36 valid records
+PASS normal-firstpage: nine edits retained
+PASS normal-firstpage e1: class retained
+PASS normal-firstpage e1: head 2
+PASS normal-firstpage e1: request epoch 2
+PASS normal-firstpage e1: current-head admission
+PASS normal-firstpage e2: class retained
+PASS normal-firstpage e2: head 3
+PASS normal-firstpage e2: request epoch 3
+PASS normal-firstpage e2: current-head admission
+PASS normal-firstpage e3: class retained
+PASS normal-firstpage e3: head 4
+PASS normal-firstpage e3: request epoch 4
+PASS normal-firstpage e3: current-head admission
+PASS normal-firstpage e4: class retained
+PASS normal-firstpage e4: head 5
+PASS normal-firstpage e4: request epoch 5
+PASS normal-firstpage e4: current-head admission
+PASS normal-firstpage e5: class retained
+PASS normal-firstpage e5: head 6
+PASS normal-firstpage e5: request epoch 6
+PASS normal-firstpage e5: current-head admission
+PASS normal-firstpage e6: class retained
+PASS normal-firstpage e6: head 7
+PASS normal-firstpage e6: request epoch 7
+PASS normal-firstpage e6: current-head admission
+PASS normal-firstpage e7: class retained
+PASS normal-firstpage e7: head 8
+PASS normal-firstpage e7: request epoch 8
+PASS normal-firstpage e7: current-head admission
+PASS normal-firstpage e8: class retained
+PASS normal-firstpage e8: head 9
+PASS normal-firstpage e8: request epoch 9
+PASS normal-firstpage e8: current-head admission
+PASS normal-firstpage e9: class retained
+PASS normal-firstpage e9: head 10
+PASS normal-firstpage e9: request epoch 10
+PASS normal-firstpage e9: current-head admission
+PASS normal-firstpage: C fingerprint/id/head/epoch/world stable
+PASS normal-firstpage: aux bytes stable across all edits
+PASS normal-firstpage: nine distinct PDFs
+PASS normal-firstpage e1: artifact digest matches record
+PASS normal-firstpage e1: artifact name set equals oracle
+PASS normal-firstpage e1: main.aux bytes equal oracle
+PASS normal-firstpage e1: main.log bytes equal oracle
+PASS normal-firstpage e1: main.pdf bytes equal oracle
+PASS normal-firstpage e1: terminal equal oracle
+PASS normal-firstpage e1: terminal digest matches record
+PASS normal-firstpage e1: main.aux digest matches record
+PASS normal-firstpage e1: published main.aux digest matches artifact
+PASS normal-firstpage e1: main.pdf digest matches record
+PASS normal-firstpage e1: published main.pdf digest matches artifact
+PASS normal-firstpage e1: main.log digest matches record
+PASS normal-firstpage e1: published main.log digest matches artifact
+PASS normal-firstpage e2: artifact digest matches record
+PASS normal-firstpage e2: artifact name set equals oracle
+PASS normal-firstpage e2: main.aux bytes equal oracle
+PASS normal-firstpage e2: main.log bytes equal oracle
+PASS normal-firstpage e2: main.pdf bytes equal oracle
+PASS normal-firstpage e2: terminal equal oracle
+PASS normal-firstpage e2: terminal digest matches record
+PASS normal-firstpage e2: main.aux digest matches record
+PASS normal-firstpage e2: published main.aux digest matches artifact
+PASS normal-firstpage e2: main.pdf digest matches record
+PASS normal-firstpage e2: published main.pdf digest matches artifact
+PASS normal-firstpage e2: main.log digest matches record
+PASS normal-firstpage e2: published main.log digest matches artifact
+PASS normal-firstpage e3: artifact digest matches record
+PASS normal-firstpage e3: artifact name set equals oracle
+PASS normal-firstpage e3: main.aux bytes equal oracle
+PASS normal-firstpage e3: main.log bytes equal oracle
+PASS normal-firstpage e3: main.pdf bytes equal oracle
+PASS normal-firstpage e3: terminal equal oracle
+PASS normal-firstpage e3: terminal digest matches record
+PASS normal-firstpage e3: main.aux digest matches record
+PASS normal-firstpage e3: published main.aux digest matches artifact
+PASS normal-firstpage e3: main.pdf digest matches record
+PASS normal-firstpage e3: published main.pdf digest matches artifact
+PASS normal-firstpage e3: main.log digest matches record
+PASS normal-firstpage e3: published main.log digest matches artifact
+PASS normal-firstpage e4: artifact digest matches record
+PASS normal-firstpage e4: artifact name set equals oracle
+PASS normal-firstpage e4: main.aux bytes equal oracle
+PASS normal-firstpage e4: main.log bytes equal oracle
+PASS normal-firstpage e4: main.pdf bytes equal oracle
+PASS normal-firstpage e4: terminal equal oracle
+PASS normal-firstpage e4: terminal digest matches record
+PASS normal-firstpage e4: main.aux digest matches record
+PASS normal-firstpage e4: published main.aux digest matches artifact
+PASS normal-firstpage e4: main.pdf digest matches record
+PASS normal-firstpage e4: published main.pdf digest matches artifact
+PASS normal-firstpage e4: main.log digest matches record
+PASS normal-firstpage e4: published main.log digest matches artifact
+PASS normal-firstpage e5: artifact digest matches record
+PASS normal-firstpage e5: artifact name set equals oracle
+PASS normal-firstpage e5: main.aux bytes equal oracle
+PASS normal-firstpage e5: main.log bytes equal oracle
+PASS normal-firstpage e5: main.pdf bytes equal oracle
+PASS normal-firstpage e5: terminal equal oracle
+PASS normal-firstpage e5: terminal digest matches record
+PASS normal-firstpage e5: main.aux digest matches record
+PASS normal-firstpage e5: published main.aux digest matches artifact
+PASS normal-firstpage e5: main.pdf digest matches record
+PASS normal-firstpage e5: published main.pdf digest matches artifact
+PASS normal-firstpage e5: main.log digest matches record
+PASS normal-firstpage e5: published main.log digest matches artifact
+PASS normal-firstpage e6: artifact digest matches record
+PASS normal-firstpage e6: artifact name set equals oracle
+PASS normal-firstpage e6: main.aux bytes equal oracle
+PASS normal-firstpage e6: main.log bytes equal oracle
+PASS normal-firstpage e6: main.pdf bytes equal oracle
+PASS normal-firstpage e6: terminal equal oracle
+PASS normal-firstpage e6: terminal digest matches record
+PASS normal-firstpage e6: main.aux digest matches record
+PASS normal-firstpage e6: published main.aux digest matches artifact
+PASS normal-firstpage e6: main.pdf digest matches record
+PASS normal-firstpage e6: published main.pdf digest matches artifact
+PASS normal-firstpage e6: main.log digest matches record
+PASS normal-firstpage e6: published main.log digest matches artifact
+PASS normal-firstpage e7: artifact digest matches record
+PASS normal-firstpage e7: artifact name set equals oracle
+PASS normal-firstpage e7: main.aux bytes equal oracle
+PASS normal-firstpage e7: main.log bytes equal oracle
+PASS normal-firstpage e7: main.pdf bytes equal oracle
+PASS normal-firstpage e7: terminal equal oracle
+PASS normal-firstpage e7: terminal digest matches record
+PASS normal-firstpage e7: main.aux digest matches record
+PASS normal-firstpage e7: published main.aux digest matches artifact
+PASS normal-firstpage e7: main.pdf digest matches record
+PASS normal-firstpage e7: published main.pdf digest matches artifact
+PASS normal-firstpage e7: main.log digest matches record
+PASS normal-firstpage e7: published main.log digest matches artifact
+PASS normal-firstpage e8: artifact digest matches record
+PASS normal-firstpage e8: artifact name set equals oracle
+PASS normal-firstpage e8: main.aux bytes equal oracle
+PASS normal-firstpage e8: main.log bytes equal oracle
+PASS normal-firstpage e8: main.pdf bytes equal oracle
+PASS normal-firstpage e8: terminal equal oracle
+PASS normal-firstpage e8: terminal digest matches record
+PASS normal-firstpage e8: main.aux digest matches record
+PASS normal-firstpage e8: published main.aux digest matches artifact
+PASS normal-firstpage e8: main.pdf digest matches record
+PASS normal-firstpage e8: published main.pdf digest matches artifact
+PASS normal-firstpage e8: main.log digest matches record
+PASS normal-firstpage e8: published main.log digest matches artifact
+PASS normal-firstpage e9: artifact digest matches record
+PASS normal-firstpage e9: artifact name set equals oracle
+PASS normal-firstpage e9: main.aux bytes equal oracle
+PASS normal-firstpage e9: main.log bytes equal oracle
+PASS normal-firstpage e9: main.pdf bytes equal oracle
+PASS normal-firstpage e9: terminal equal oracle
+PASS normal-firstpage e9: terminal digest matches record
+PASS normal-firstpage e9: main.aux digest matches record
+PASS normal-firstpage e9: published main.aux digest matches artifact
+PASS normal-firstpage e9: main.pdf digest matches record
+PASS normal-firstpage e9: published main.pdf digest matches artifact
+PASS normal-firstpage e9: main.log digest matches record
+PASS normal-firstpage e9: published main.log digest matches artifact
+PASS normal-firstpage: published inodes retained across p0..e9
+PASS normal-firstpage p0: three write-through receipts
+PASS normal-firstpage p0: receipt roles
+PASS normal-firstpage e1: three write-through receipts
+PASS normal-firstpage e1: receipt roles
+PASS normal-firstpage e2: three write-through receipts
+PASS normal-firstpage e2: receipt roles
+PASS normal-firstpage e3: three write-through receipts
+PASS normal-firstpage e3: receipt roles
+PASS normal-firstpage e4: three write-through receipts
+PASS normal-firstpage e4: receipt roles
+PASS normal-firstpage e5: three write-through receipts
+PASS normal-firstpage e5: receipt roles
+PASS normal-firstpage e6: three write-through receipts
+PASS normal-firstpage e6: receipt roles
+PASS normal-firstpage e7: three write-through receipts
+PASS normal-firstpage e7: receipt roles
+PASS normal-firstpage e8: three write-through receipts
+PASS normal-firstpage e8: receipt roles
+PASS normal-firstpage e9: three write-through receipts
+PASS normal-firstpage e9: receipt roles
+PASS real02010-firstpage: nine edits retained
+PASS real02010-firstpage e1: class retained
+PASS real02010-firstpage e1: head 2
+PASS real02010-firstpage e1: request epoch 2
+PASS real02010-firstpage e1: current-head admission
+PASS real02010-firstpage e2: class retained
+PASS real02010-firstpage e2: head 3
+PASS real02010-firstpage e2: request epoch 3
+PASS real02010-firstpage e2: current-head admission
+PASS real02010-firstpage e3: class retained
+PASS real02010-firstpage e3: head 4
+PASS real02010-firstpage e3: request epoch 4
+PASS real02010-firstpage e3: current-head admission
+PASS real02010-firstpage e4: class retained
+PASS real02010-firstpage e4: head 5
+PASS real02010-firstpage e4: request epoch 5
+PASS real02010-firstpage e4: current-head admission
+PASS real02010-firstpage e5: class retained
+PASS real02010-firstpage e5: head 6
+PASS real02010-firstpage e5: request epoch 6
+PASS real02010-firstpage e5: current-head admission
+PASS real02010-firstpage e6: class retained
+PASS real02010-firstpage e6: head 7
+PASS real02010-firstpage e6: request epoch 7
+PASS real02010-firstpage e6: current-head admission
+PASS real02010-firstpage e7: class retained
+PASS real02010-firstpage e7: head 8
+PASS real02010-firstpage e7: request epoch 8
+PASS real02010-firstpage e7: current-head admission
+PASS real02010-firstpage e8: class retained
+PASS real02010-firstpage e8: head 9
+PASS real02010-firstpage e8: request epoch 9
+PASS real02010-firstpage e8: current-head admission
+PASS real02010-firstpage e9: class retained
+PASS real02010-firstpage e9: head 10
+PASS real02010-firstpage e9: request epoch 10
+PASS real02010-firstpage e9: current-head admission
+PASS real02010-firstpage: C fingerprint/id/head/epoch/world stable
+PASS real02010-firstpage: aux bytes stable across all edits
+PASS real02010-firstpage: nine distinct PDFs
+PASS real02010-firstpage e1: artifact digest matches record
+PASS real02010-firstpage e1: artifact name set equals oracle
+PASS real02010-firstpage e1: main.aux bytes equal oracle
+PASS real02010-firstpage e1: main.log bytes equal oracle
+PASS real02010-firstpage e1: main.pdf bytes equal oracle
+PASS real02010-firstpage e1: terminal equal oracle
+PASS real02010-firstpage e1: terminal digest matches record
+PASS real02010-firstpage e1: main.aux digest matches record
+PASS real02010-firstpage e1: published main.aux digest matches artifact
+PASS real02010-firstpage e1: main.pdf digest matches record
+PASS real02010-firstpage e1: published main.pdf digest matches artifact
+PASS real02010-firstpage e1: main.log digest matches record
+PASS real02010-firstpage e1: published main.log digest matches artifact
+PASS real02010-firstpage e2: artifact digest matches record
+PASS real02010-firstpage e2: artifact name set equals oracle
+PASS real02010-firstpage e2: main.aux bytes equal oracle
+PASS real02010-firstpage e2: main.log bytes equal oracle
+PASS real02010-firstpage e2: main.pdf bytes equal oracle
+PASS real02010-firstpage e2: terminal equal oracle
+PASS real02010-firstpage e2: terminal digest matches record
+PASS real02010-firstpage e2: main.aux digest matches record
+PASS real02010-firstpage e2: published main.aux digest matches artifact
+PASS real02010-firstpage e2: main.pdf digest matches record
+PASS real02010-firstpage e2: published main.pdf digest matches artifact
+PASS real02010-firstpage e2: main.log digest matches record
+PASS real02010-firstpage e2: published main.log digest matches artifact
+PASS real02010-firstpage e3: artifact digest matches record
+PASS real02010-firstpage e3: artifact name set equals oracle
+PASS real02010-firstpage e3: main.aux bytes equal oracle
+PASS real02010-firstpage e3: main.log bytes equal oracle
+PASS real02010-firstpage e3: main.pdf bytes equal oracle
+PASS real02010-firstpage e3: terminal equal oracle
+PASS real02010-firstpage e3: terminal digest matches record
+PASS real02010-firstpage e3: main.aux digest matches record
+PASS real02010-firstpage e3: published main.aux digest matches artifact
+PASS real02010-firstpage e3: main.pdf digest matches record
+PASS real02010-firstpage e3: published main.pdf digest matches artifact
+PASS real02010-firstpage e3: main.log digest matches record
+PASS real02010-firstpage e3: published main.log digest matches artifact
+PASS real02010-firstpage e4: artifact digest matches record
+PASS real02010-firstpage e4: artifact name set equals oracle
+PASS real02010-firstpage e4: main.aux bytes equal oracle
+PASS real02010-firstpage e4: main.log bytes equal oracle
+PASS real02010-firstpage e4: main.pdf bytes equal oracle
+PASS real02010-firstpage e4: terminal equal oracle
+PASS real02010-firstpage e4: terminal digest matches record
+PASS real02010-firstpage e4: main.aux digest matches record
+PASS real02010-firstpage e4: published main.aux digest matches artifact
+PASS real02010-firstpage e4: main.pdf digest matches record
+PASS real02010-firstpage e4: published main.pdf digest matches artifact
+PASS real02010-firstpage e4: main.log digest matches record
+PASS real02010-firstpage e4: published main.log digest matches artifact
+PASS real02010-firstpage e5: artifact digest matches record
+PASS real02010-firstpage e5: artifact name set equals oracle
+PASS real02010-firstpage e5: main.aux bytes equal oracle
+PASS real02010-firstpage e5: main.log bytes equal oracle
+PASS real02010-firstpage e5: main.pdf bytes equal oracle
+PASS real02010-firstpage e5: terminal equal oracle
+PASS real02010-firstpage e5: terminal digest matches record
+PASS real02010-firstpage e5: main.aux digest matches record
+PASS real02010-firstpage e5: published main.aux digest matches artifact
+PASS real02010-firstpage e5: main.pdf digest matches record
+PASS real02010-firstpage e5: published main.pdf digest matches artifact
+PASS real02010-firstpage e5: main.log digest matches record
+PASS real02010-firstpage e5: published main.log digest matches artifact
+PASS real02010-firstpage e6: artifact digest matches record
+PASS real02010-firstpage e6: artifact name set equals oracle
+PASS real02010-firstpage e6: main.aux bytes equal oracle
+PASS real02010-firstpage e6: main.log bytes equal oracle
+PASS real02010-firstpage e6: main.pdf bytes equal oracle
+PASS real02010-firstpage e6: terminal equal oracle
+PASS real02010-firstpage e6: terminal digest matches record
+PASS real02010-firstpage e6: main.aux digest matches record
+PASS real02010-firstpage e6: published main.aux digest matches artifact
+PASS real02010-firstpage e6: main.pdf digest matches record
+PASS real02010-firstpage e6: published main.pdf digest matches artifact
+PASS real02010-firstpage e6: main.log digest matches record
+PASS real02010-firstpage e6: published main.log digest matches artifact
+PASS real02010-firstpage e7: artifact digest matches record
+PASS real02010-firstpage e7: artifact name set equals oracle
+PASS real02010-firstpage e7: main.aux bytes equal oracle
+PASS real02010-firstpage e7: main.log bytes equal oracle
+PASS real02010-firstpage e7: main.pdf bytes equal oracle
+PASS real02010-firstpage e7: terminal equal oracle
+PASS real02010-firstpage e7: terminal digest matches record
+PASS real02010-firstpage e7: main.aux digest matches record
+PASS real02010-firstpage e7: published main.aux digest matches artifact
+PASS real02010-firstpage e7: main.pdf digest matches record
+PASS real02010-firstpage e7: published main.pdf digest matches artifact
+PASS real02010-firstpage e7: main.log digest matches record
+PASS real02010-firstpage e7: published main.log digest matches artifact
+PASS real02010-firstpage e8: artifact digest matches record
+PASS real02010-firstpage e8: artifact name set equals oracle
+PASS real02010-firstpage e8: main.aux bytes equal oracle
+PASS real02010-firstpage e8: main.log bytes equal oracle
+PASS real02010-firstpage e8: main.pdf bytes equal oracle
+PASS real02010-firstpage e8: terminal equal oracle
+PASS real02010-firstpage e8: terminal digest matches record
+PASS real02010-firstpage e8: main.aux digest matches record
+PASS real02010-firstpage e8: published main.aux digest matches artifact
+PASS real02010-firstpage e8: main.pdf digest matches record
+PASS real02010-firstpage e8: published main.pdf digest matches artifact
+PASS real02010-firstpage e8: main.log digest matches record
+PASS real02010-firstpage e8: published main.log digest matches artifact
+PASS real02010-firstpage e9: artifact digest matches record
+PASS real02010-firstpage e9: artifact name set equals oracle
+PASS real02010-firstpage e9: main.aux bytes equal oracle
+PASS real02010-firstpage e9: main.log bytes equal oracle
+PASS real02010-firstpage e9: main.pdf bytes equal oracle
+PASS real02010-firstpage e9: terminal equal oracle
+PASS real02010-firstpage e9: terminal digest matches record
+PASS real02010-firstpage e9: main.aux digest matches record
+PASS real02010-firstpage e9: published main.aux digest matches artifact
+PASS real02010-firstpage e9: main.pdf digest matches record
+PASS real02010-firstpage e9: published main.pdf digest matches artifact
+PASS real02010-firstpage e9: main.log digest matches record
+PASS real02010-firstpage e9: published main.log digest matches artifact
+PASS real02010-firstpage: published inodes retained across p0..e9
+PASS real02010-firstpage p0: three write-through receipts
+PASS real02010-firstpage p0: receipt roles
+PASS real02010-firstpage e1: three write-through receipts
+PASS real02010-firstpage e1: receipt roles
+PASS real02010-firstpage e2: three write-through receipts
+PASS real02010-firstpage e2: receipt roles
+PASS real02010-firstpage e3: three write-through receipts
+PASS real02010-firstpage e3: receipt roles
+PASS real02010-firstpage e4: three write-through receipts
+PASS real02010-firstpage e4: receipt roles
+PASS real02010-firstpage e5: three write-through receipts
+PASS real02010-firstpage e5: receipt roles
+PASS real02010-firstpage e6: three write-through receipts
+PASS real02010-firstpage e6: receipt roles
+PASS real02010-firstpage e7: three write-through receipts
+PASS real02010-firstpage e7: receipt roles
+PASS real02010-firstpage e8: three write-through receipts
+PASS real02010-firstpage e8: receipt roles
+PASS real02010-firstpage e9: three write-through receipts
+PASS real02010-firstpage e9: receipt roles
+PASS real02010-page25: nine edits retained
+PASS real02010-page25 e1: class retained
+PASS real02010-page25 e1: head 2
+PASS real02010-page25 e1: request epoch 2
+PASS real02010-page25 e1: current-head admission
+PASS real02010-page25 e2: class retained
+PASS real02010-page25 e2: head 3
+PASS real02010-page25 e2: request epoch 3
+PASS real02010-page25 e2: current-head admission
+PASS real02010-page25 e3: class retained
+PASS real02010-page25 e3: head 4
+PASS real02010-page25 e3: request epoch 4
+PASS real02010-page25 e3: current-head admission
+PASS real02010-page25 e4: class retained
+PASS real02010-page25 e4: head 5
+PASS real02010-page25 e4: request epoch 5
+PASS real02010-page25 e4: current-head admission
+PASS real02010-page25 e5: class retained
+PASS real02010-page25 e5: head 6
+PASS real02010-page25 e5: request epoch 6
+PASS real02010-page25 e5: current-head admission
+PASS real02010-page25 e6: class retained
+PASS real02010-page25 e6: head 7
+PASS real02010-page25 e6: request epoch 7
+PASS real02010-page25 e6: current-head admission
+PASS real02010-page25 e7: class retained
+PASS real02010-page25 e7: head 8
+PASS real02010-page25 e7: request epoch 8
+PASS real02010-page25 e7: current-head admission
+PASS real02010-page25 e8: class retained
+PASS real02010-page25 e8: head 9
+PASS real02010-page25 e8: request epoch 9
+PASS real02010-page25 e8: current-head admission
+PASS real02010-page25 e9: class retained
+PASS real02010-page25 e9: head 10
+PASS real02010-page25 e9: request epoch 10
+PASS real02010-page25 e9: current-head admission
+PASS real02010-page25: C fingerprint/id/head/epoch/world stable
+PASS real02010-page25: aux bytes stable across all edits
+PASS real02010-page25: nine distinct PDFs
+PASS real02010-page25 e1: artifact digest matches record
+PASS real02010-page25 e1: artifact name set equals oracle
+PASS real02010-page25 e1: main.aux bytes equal oracle
+PASS real02010-page25 e1: main.log bytes equal oracle
+PASS real02010-page25 e1: main.pdf bytes equal oracle
+PASS real02010-page25 e1: terminal equal oracle
+PASS real02010-page25 e1: terminal digest matches record
+PASS real02010-page25 e1: main.aux digest matches record
+PASS real02010-page25 e1: published main.aux digest matches artifact
+PASS real02010-page25 e1: main.pdf digest matches record
+PASS real02010-page25 e1: published main.pdf digest matches artifact
+PASS real02010-page25 e1: main.log digest matches record
+PASS real02010-page25 e1: published main.log digest matches artifact
+PASS real02010-page25 e2: artifact digest matches record
+PASS real02010-page25 e2: artifact name set equals oracle
+PASS real02010-page25 e2: main.aux bytes equal oracle
+PASS real02010-page25 e2: main.log bytes equal oracle
+PASS real02010-page25 e2: main.pdf bytes equal oracle
+PASS real02010-page25 e2: terminal equal oracle
+PASS real02010-page25 e2: terminal digest matches record
+PASS real02010-page25 e2: main.aux digest matches record
+PASS real02010-page25 e2: published main.aux digest matches artifact
+PASS real02010-page25 e2: main.pdf digest matches record
+PASS real02010-page25 e2: published main.pdf digest matches artifact
+PASS real02010-page25 e2: main.log digest matches record
+PASS real02010-page25 e2: published main.log digest matches artifact
+PASS real02010-page25 e3: artifact digest matches record
+PASS real02010-page25 e3: artifact name set equals oracle
+PASS real02010-page25 e3: main.aux bytes equal oracle
+PASS real02010-page25 e3: main.log bytes equal oracle
+PASS real02010-page25 e3: main.pdf bytes equal oracle
+PASS real02010-page25 e3: terminal equal oracle
+PASS real02010-page25 e3: terminal digest matches record
+PASS real02010-page25 e3: main.aux digest matches record
+PASS real02010-page25 e3: published main.aux digest matches artifact
+PASS real02010-page25 e3: main.pdf digest matches record
+PASS real02010-page25 e3: published main.pdf digest matches artifact
+PASS real02010-page25 e3: main.log digest matches record
+PASS real02010-page25 e3: published main.log digest matches artifact
+PASS real02010-page25 e4: artifact digest matches record
+PASS real02010-page25 e4: artifact name set equals oracle
+PASS real02010-page25 e4: main.aux bytes equal oracle
+PASS real02010-page25 e4: main.log bytes equal oracle
+PASS real02010-page25 e4: main.pdf bytes equal oracle
+PASS real02010-page25 e4: terminal equal oracle
+PASS real02010-page25 e4: terminal digest matches record
+PASS real02010-page25 e4: main.aux digest matches record
+PASS real02010-page25 e4: published main.aux digest matches artifact
+PASS real02010-page25 e4: main.pdf digest matches record
+PASS real02010-page25 e4: published main.pdf digest matches artifact
+PASS real02010-page25 e4: main.log digest matches record
+PASS real02010-page25 e4: published main.log digest matches artifact
+PASS real02010-page25 e5: artifact digest matches record
+PASS real02010-page25 e5: artifact name set equals oracle
+PASS real02010-page25 e5: main.aux bytes equal oracle
+PASS real02010-page25 e5: main.log bytes equal oracle
+PASS real02010-page25 e5: main.pdf bytes equal oracle
+PASS real02010-page25 e5: terminal equal oracle
+PASS real02010-page25 e5: terminal digest matches record
+PASS real02010-page25 e5: main.aux digest matches record
+PASS real02010-page25 e5: published main.aux digest matches artifact
+PASS real02010-page25 e5: main.pdf digest matches record
+PASS real02010-page25 e5: published main.pdf digest matches artifact
+PASS real02010-page25 e5: main.log digest matches record
+PASS real02010-page25 e5: published main.log digest matches artifact
+PASS real02010-page25 e6: artifact digest matches record
+PASS real02010-page25 e6: artifact name set equals oracle
+PASS real02010-page25 e6: main.aux bytes equal oracle
+PASS real02010-page25 e6: main.log bytes equal oracle
+PASS real02010-page25 e6: main.pdf bytes equal oracle
+PASS real02010-page25 e6: terminal equal oracle
+PASS real02010-page25 e6: terminal digest matches record
+PASS real02010-page25 e6: main.aux digest matches record
+PASS real02010-page25 e6: published main.aux digest matches artifact
+PASS real02010-page25 e6: main.pdf digest matches record
+PASS real02010-page25 e6: published main.pdf digest matches artifact
+PASS real02010-page25 e6: main.log digest matches record
+PASS real02010-page25 e6: published main.log digest matches artifact
+PASS real02010-page25 e7: artifact digest matches record
+PASS real02010-page25 e7: artifact name set equals oracle
+PASS real02010-page25 e7: main.aux bytes equal oracle
+PASS real02010-page25 e7: main.log bytes equal oracle
+PASS real02010-page25 e7: main.pdf bytes equal oracle
+PASS real02010-page25 e7: terminal equal oracle
+PASS real02010-page25 e7: terminal digest matches record
+PASS real02010-page25 e7: main.aux digest matches record
+PASS real02010-page25 e7: published main.aux digest matches artifact
+PASS real02010-page25 e7: main.pdf digest matches record
+PASS real02010-page25 e7: published main.pdf digest matches artifact
+PASS real02010-page25 e7: main.log digest matches record
+PASS real02010-page25 e7: published main.log digest matches artifact
+PASS real02010-page25 e8: artifact digest matches record
+PASS real02010-page25 e8: artifact name set equals oracle
+PASS real02010-page25 e8: main.aux bytes equal oracle
+PASS real02010-page25 e8: main.log bytes equal oracle
+PASS real02010-page25 e8: main.pdf bytes equal oracle
+PASS real02010-page25 e8: terminal equal oracle
+PASS real02010-page25 e8: terminal digest matches record
+PASS real02010-page25 e8: main.aux digest matches record
+PASS real02010-page25 e8: published main.aux digest matches artifact
+PASS real02010-page25 e8: main.pdf digest matches record
+PASS real02010-page25 e8: published main.pdf digest matches artifact
+PASS real02010-page25 e8: main.log digest matches record
+PASS real02010-page25 e8: published main.log digest matches artifact
+PASS real02010-page25 e9: artifact digest matches record
+PASS real02010-page25 e9: artifact name set equals oracle
+PASS real02010-page25 e9: main.aux bytes equal oracle
+PASS real02010-page25 e9: main.log bytes equal oracle
+PASS real02010-page25 e9: main.pdf bytes equal oracle
+PASS real02010-page25 e9: terminal equal oracle
+PASS real02010-page25 e9: terminal digest matches record
+PASS real02010-page25 e9: main.aux digest matches record
+PASS real02010-page25 e9: published main.aux digest matches artifact
+PASS real02010-page25 e9: main.pdf digest matches record
+PASS real02010-page25 e9: published main.pdf digest matches artifact
+PASS real02010-page25 e9: main.log digest matches record
+PASS real02010-page25 e9: published main.log digest matches artifact
+PASS real02010-page25: published inodes retained across p0..e9
+PASS real02010-page25 p0: three write-through receipts
+PASS real02010-page25 p0: receipt roles
+PASS real02010-page25 e1: three write-through receipts
+PASS real02010-page25 e1: receipt roles
+PASS real02010-page25 e2: three write-through receipts
+PASS real02010-page25 e2: receipt roles
+PASS real02010-page25 e3: three write-through receipts
+PASS real02010-page25 e3: receipt roles
+PASS real02010-page25 e4: three write-through receipts
+PASS real02010-page25 e4: receipt roles
+PASS real02010-page25 e5: three write-through receipts
+PASS real02010-page25 e5: receipt roles
+PASS real02010-page25 e6: three write-through receipts
+PASS real02010-page25 e6: receipt roles
+PASS real02010-page25 e7: three write-through receipts
+PASS real02010-page25 e7: receipt roles
+PASS real02010-page25 e8: three write-through receipts
+PASS real02010-page25 e8: receipt roles
+PASS real02010-page25 e9: three write-through receipts
+PASS real02010-page25 e9: receipt roles
+PASS refusal: changed external source bytes refused
+PASS refusal: expected refusal class
+PASS refusal: publication head preserved
+PASS refusal: explicit request advanced epoch only
+PASS refusal: durable outputs unchanged
+PASS refusal: aux/log/pdf bytes preserved
+PASS refusal: continuity owner still Current
+PASS refusal: C fingerprint preserved
+PASS neutrality: taps-on/off full outputs equal
+PASS neutrality: p0 matches matrix p0
+PASS neutrality: p1 matches matrix e1
+
+546 checks, 0 failures

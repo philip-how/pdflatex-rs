@@ -1,0 +1,1127 @@
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index cbe1f27f..3e68fb0f 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -39,6 +39,8 @@ mod observation_tests;
+ mod page_threshold_tests;
+ #[cfg(test)]
+ mod progressive_pause_tests;
++#[cfg(test)]
++mod repeat_latency_tests;
+ mod snapshot;
+ #[cfg(test)]
+ pub(crate) mod snapshot_tests;
+diff --git a/crates/lrs-vm/src/session/repeat_latency_tests.rs b/crates/lrs-vm/src/session/repeat_latency_tests.rs
+new file mode 100644
+index 00000000..8f01c083
+--- /dev/null
++++ b/crates/lrs-vm/src/session/repeat_latency_tests.rs
+@@ -0,0 +1,1108 @@
++//! TEMPORARY research-only driver for repeated edited publication latency.
++//!
++//! This module is retained as a patch in the research packet and is NOT part
++//! of the accepted source.  It measures the accepted production APIs exactly
++//! as they stand: an opt-in FieldSensitive + continuity tracked persistent
++//! `Session`, one immutable captured `C` (snapshot) per row, the original
++//! publication, then two warmup and seven measured unread-suffix edits in the
++//! same production directory.  Every edit gets its own explicit source
++//! request and a fresh independent ordinary clean oracle copied from the
++//! actual prepass directory (bytes + mtimes).
++//!
++//! The driver adds `Instant` calls only around API calls.  It changes no
++//! production code, API, policy or guard.  A taps-off control runs the same
++//! production path without the timing calls and compares full outputs.
++
++use std::collections::BTreeMap;
++use std::io::Write;
++use std::path::{Path, PathBuf};
++use std::sync::Arc;
++use std::time::Instant;
++
++use super::observation::ObservationPolicy;
++use super::snapshot::{RunUntil, SnapshotBoundary};
++use super::snapshot_tests::{
++    artifacts, assert_same_artifacts, copy_tree_preserving, format_path, mtime_ns, terminal,
++};
++use super::*;
++
++const NORMAL_TWO_PAGE: &[u8] =
++    b"\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
++
++const REAL_02010: &str =
++    "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate";
++
++fn out_root() -> PathBuf {
++    std::env::var_os("LRS_REPEAT_LATENCY_OUT")
++        .map(PathBuf::from)
++        .expect("LRS_REPEAT_LATENCY_OUT must be set")
++}
++
++fn fixed_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn plain_profile() -> SessionProfile {
++    fixed_profile()
++}
++
++fn fs_cont_profile() -> SessionProfile {
++    SessionProfile {
++        continuity: ContinuityPolicy::Enabled,
++        observation: ObservationPolicy::FieldSensitive,
++        ..fixed_profile()
++    }
++}
++
++fn disk_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "main.tex".into(),
++        },
++        job_name: Some("main".into()),
++    }
++}
++
++fn format_file() -> PathBuf {
++    format_path().expect("genuine format")
++}
++
++fn open_fs_cont(dir: &Path) -> Session {
++    Session::new(&format_file(), dir, fs_cont_profile()).expect("field-sensitive continuity session")
++}
++
++fn open_ordinary(dir: &Path) -> Session {
++    Session::new(&format_file(), dir, plain_profile()).expect("ordinary session")
++}
++
++fn hex32(bytes: &[u8; 32]) -> String {
++    let mut out = String::with_capacity(64);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn hex(bytes: &[u8]) -> String {
++    let mut out = String::with_capacity(bytes.len() * 2);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex32(&crate::checkpoint::sha256(bytes))
++}
++
++fn json_escape(value: &str) -> String {
++    value
++        .replace('\\', "\\\\")
++        .replace('"', "\\\"")
++        .replace('\n', "\\n")
++        .replace('\t', "\\t")
++}
++
++fn record(out: &Path, line: &str) {
++    let path = out.join("raw.jsonl");
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("raw.jsonl");
++    writeln!(file, "{line}").expect("raw jsonl write");
++    println!("{line}");
++}
++
++#[derive(Clone, Debug)]
++struct Inv {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    dev: u64,
++    ino: u64,
++    nlink: u64,
++    sha: String,
++}
++
++fn inventory(root: &Path) -> Vec<Inv> {
++    use std::os::unix::fs::MetadataExt;
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<Inv>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let bytes = std::fs::read(&path).expect("read inventory file");
++                let meta = std::fs::metadata(&path).expect("inventory metadata");
++                out.push(Inv {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    dev: meta.dev(),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                    sha: sha(&bytes),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn inv_tsv(rows: &[Inv]) -> String {
++    let mut out = String::new();
++    for entry in rows {
++        out.push_str(&format!(
++            "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
++            entry.rel, entry.len, entry.mtime_ns, entry.dev, entry.ino, entry.nlink, entry.sha
++        ));
++    }
++    out
++}
++
++/// Inventory equality except inode/dev, for verifying that a prepass copy
++/// preserved actual bytes and mtimes.
++fn assert_copy_preserved(source: &[Inv], copied: &[Inv], label: &str) {
++    assert_eq!(source.len(), copied.len(), "{label}: file count");
++    for (a, b) in source.iter().zip(copied) {
++        assert_eq!(a.rel, b.rel, "{label}: name");
++        assert_eq!(a.len, b.len, "{label}: len {}", a.rel);
++        assert_eq!(a.mtime_ns, b.mtime_ns, "{label}: mtime {}", a.rel);
++        assert_eq!(a.sha, b.sha, "{label}: bytes {}", a.rel);
++    }
++}
++
++#[derive(Clone, Copy, Default)]
++struct OrdTimes {
++    setup: u64,
++    start: u64,
++    compile: u64,
++    commit: u64,
++}
++
++impl OrdTimes {
++    fn total(self) -> u64 {
++        self.setup + self.start + self.compile + self.commit
++    }
++}
++
++#[derive(Clone, Copy, Default)]
++struct Phases {
++    source_write: u64,
++    request: u64,
++    admit: u64,
++    instantiate: u64,
++    compile: u64,
++    commit: u64,
++}
++
++impl Phases {
++    fn primary(self) -> u64 {
++        self.admit + self.instantiate + self.compile + self.commit
++    }
++    fn with_request(self) -> u64 {
++        self.request + self.primary()
++    }
++    fn source_to_commit(self) -> u64 {
++        self.source_write + self.with_request()
++    }
++    fn tsv(self) -> String {
++        format!(
++            "source_write_ns={}\trequest_ns={}\tadmit_ns={}\tinstantiate_ns={}\tcompile_ns={}\tcommit_ns={}\tprimary_total_ns={}\tprimary_incl_request_ns={}\tsource_to_commit_ns={}",
++            self.source_write,
++            self.request,
++            self.admit,
++            self.instantiate,
++            self.compile,
++            self.commit,
++            self.primary(),
++            self.with_request(),
++            self.source_to_commit()
++        )
++    }
++}
++
++fn tick(on: bool) -> Option<Instant> {
++    on.then(Instant::now)
++}
++
++fn took(start: Option<Instant>) -> u64 {
++    start.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0)
++}
++
++#[derive(Clone)]
++struct Pass {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++    published: Vec<(String, Vec<u8>)>,
++    published_meta: Vec<(String, u64, i64, u64)>,
++    receipt: Vec<String>,
++    continuity_head: Option<u64>,
++    inventory: Vec<Inv>,
++}
++
++fn published_from(root: &Path, committed: &Committed) -> (Vec<(String, Vec<u8>)>, Vec<(String, u64, i64, u64)>, Vec<String>) {
++    let mut bytes = Vec::new();
++    let mut meta = Vec::new();
++    let mut receipt = Vec::new();
++    for file in committed.published() {
++        let rel = file
++            .path
++            .strip_prefix(root)
++            .unwrap_or(&file.path)
++            .to_string_lossy()
++            .into_owned();
++        let data = std::fs::read(&file.path).expect("published bytes");
++        let md = std::fs::metadata(&file.path).expect("published metadata");
++        use std::os::unix::fs::MetadataExt;
++        meta.push((rel.clone(), data.len() as u64, mtime_ns(&file.path) as i64, md.ino()));
++        bytes.push((rel, data));
++    }
++    bytes.sort_by(|a, b| a.0.cmp(&b.0));
++    meta.sort_by(|a, b| a.0.cmp(&b.0));
++    if let Some(delta) = &committed.own_writes {
++        for write in &delta.writes {
++            let entry = write
++                .entry_path
++                .strip_prefix(root)
++                .unwrap_or(&write.entry_path)
++                .to_string_lossy()
++                .into_owned();
++            let before = write
++                .before
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            let after = write
++                .after
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            receipt.push(format!(
++                "{}\t{:?}\t{:?}\t{}\t{}\t{}",
++                entry, write.role, write.strategy, write.id.display(), before, after
++            ));
++        }
++        receipt.sort();
++    }
++    (bytes, meta, receipt)
++}
++
++fn pass_from(root: &Path, committed: &CommittedAttempt, artifacts: Vec<(String, Vec<u8>)>, terminal: Vec<u8>, status: AttemptStatus) -> Pass {
++    let (published, published_meta, receipt) = published_from(root, &committed.files);
++    Pass {
++        artifacts,
++        terminal,
++        status,
++        published,
++        published_meta,
++        receipt,
++        continuity_head: committed.continuity_head,
++        inventory: inventory(root),
++    }
++}
++
++fn published_map(pass: &Pass) -> BTreeMap<String, Vec<u8>> {
++    pass.published.iter().cloned().collect()
++}
++
++fn inode_map(pass: &Pass) -> BTreeMap<String, u64> {
++    pass.published_meta
++        .iter()
++        .map(|(name, _, _, ino)| (name.clone(), *ino))
++        .collect()
++}
++
++fn dir_ident(path: &Path) -> (u64, u64) {
++    use std::os::unix::fs::MetadataExt;
++    let meta = std::fs::metadata(path).expect("directory identity");
++    (meta.dev(), meta.ino())
++}
++
++fn file_ident(path: &Path) -> (u64, u64) {
++    use std::os::unix::fs::MetadataExt;
++    let meta = std::fs::metadata(path).expect("file identity");
++    (meta.dev(), meta.ino())
++}
++
++fn outputs_only(rows: &[Inv]) -> Vec<Inv> {
++    rows.iter()
++        .filter(|row| row.rel != "main.tex" && row.rel != "repeat-seed.tex")
++        .cloned()
++        .collect()
++}
++
++fn assert_pass_equal(candidate: &Pass, oracle: &Pass, label: &str) {
++    assert_eq!(candidate.status.exit_failure, oracle.status.exit_failure, "{label}: exit");
++    assert_eq!(candidate.status.pages, oracle.status.pages, "{label}: pages");
++    assert_eq!(candidate.terminal, oracle.terminal, "{label}: terminal");
++    assert_same_artifacts(&oracle.artifacts, &candidate.artifacts, label);
++    assert_eq!(published_map(candidate), published_map(oracle), "{label}: published bytes");
++}
++
++fn artifact_named<'a>(artifacts: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
++    &artifacts
++        .iter()
++        .find(|(candidate, _)| candidate == name)
++        .unwrap_or_else(|| panic!("missing artifact {name}"))
++        .1
++}
++
++fn save_pass(out: &Path, label: &str, pass: &Pass, prepass: &[Inv]) {
++    let dir = out.join("evidence").join(label);
++    std::fs::create_dir_all(dir.join("artifacts")).expect("evidence dir");
++    for (name, bytes) in &pass.artifacts {
++        let safe = name.replace(['/', '\\'], "_");
++        std::fs::write(dir.join("artifacts").join(safe), bytes).expect("artifact evidence");
++    }
++    std::fs::write(dir.join("terminal.bin"), &pass.terminal).expect("terminal evidence");
++    std::fs::write(dir.join("prepass.tsv"), inv_tsv(prepass)).expect("prepass tsv");
++    std::fs::write(dir.join("durable.tsv"), inv_tsv(&pass.inventory)).expect("durable tsv");
++    let published: Vec<String> = pass
++        .published_meta
++        .iter()
++        .map(|(name, len, mtime, ino)| format!("{name}\t{len}\t{mtime}\t{ino}"))
++        .collect();
++    std::fs::write(dir.join("published.tsv"), published.join("\n") + "\n").expect("published tsv");
++    std::fs::write(dir.join("receipt.tsv"), pass.receipt.join("\n") + "\n").expect("receipt tsv");
++    std::fs::write(
++        dir.join("summary.txt"),
++        format!(
++            "{label}\tpages={}\texit_failure={}\tterminal_sha256={}\tartifacts_sha256={}\tdurable_files={}\tpublish_head={:?}\n",
++            pass.status.pages,
++            pass.status.exit_failure,
++            sha(&pass.terminal),
++            artifacts_digest(&pass.artifacts),
++            pass.inventory.len(),
++            pass.continuity_head
++        ),
++    )
++    .expect("summary");
++}
++
++fn artifacts_digest(artifacts: &[(String, Vec<u8>)]) -> String {
++    let mut bytes = Vec::new();
++    for (name, data) in artifacts {
++        bytes.extend_from_slice(name.as_bytes());
++        bytes.push(0);
++        bytes.extend_from_slice(&crate::checkpoint::sha256(data));
++    }
++    sha(&bytes)
++}
++
++fn published_hashes(pass: &Pass) -> String {
++    pass.published
++        .iter()
++        .map(|(name, bytes)| format!("{name}={}", sha(bytes)))
++        .collect::<Vec<_>>()
++        .join(",")
++}
++
++fn inv_find<'a>(rows: &'a [Inv], rel: &str) -> Option<&'a Inv> {
++    rows.iter().find(|row| row.rel == rel)
++}
++
++fn ordinary_oracle(dir: &Path, taps: bool) -> (Pass, OrdTimes) {
++    let t = tick(taps);
++    let session = open_ordinary(dir);
++    let setup = took(t);
++    let t = tick(taps);
++    let mut attempt = session.start(disk_request()).expect("oracle start");
++    let start = took(t);
++    let t = tick(taps);
++    let status = attempt.try_run().expect("oracle run");
++    assert!(!status.exit_failure, "oracle failed: {dir:?}");
++    let compile = took(t);
++    let arts = artifacts(&mut attempt);
++    let term = terminal(&attempt);
++    let t = tick(taps);
++    let committed = attempt.commit().expect("oracle commit");
++    let commit = took(t);
++    let pass = pass_from(dir, &committed, arts, term, status);
++    (pass, OrdTimes { setup, start, compile, commit })
++}
++
++fn normal_source(current: &[u8], index: usize) -> Vec<u8> {
++    let source = String::from_utf8(current.to_vec()).expect("normal source utf8");
++    let old = if index == 1 {
++        "Second page text.".to_string()
++    } else {
++        format!("Second page edit {:02} text.", index - 1)
++    };
++    let new = format!("Second page edit {index:02} text.");
++    let edited = source.replace(&old, &new);
++    assert_ne!(edited, source, "normal edit {index} not applied");
++    assert_eq!(edited.matches(&new).count(), 1, "normal edit {index} marker");
++    edited.into_bytes()
++}
++
++fn real_source(current: &[u8], index: usize) -> Vec<u8> {
++    let mut source = String::from_utf8(current.to_vec()).expect("real source utf8");
++    if index == 1 {
++        let marker = b"\\end{document}";
++        let offset = source
++            .as_bytes()
++            .windows(marker.len())
++            .rposition(|window| window == marker)
++            .expect("real end marker");
++        let insertion = "\\par\\noindent LRS repeat edit 01 visible suffix.\\par\n";
++        source.insert_str(offset, insertion);
++    } else {
++        let old = format!("LRS repeat edit {:02} visible suffix.", index - 1);
++        let new = format!("LRS repeat edit {index:02} visible suffix.");
++        let edited = source.replace(&old, &new);
++        assert_ne!(edited, source, "real edit {index} not applied");
++        source = edited;
++    }
++    assert_eq!(source.matches("\\end{document}").count(), 1, "real end marker count");
++    source.into_bytes()
++}
++
++#[derive(Clone, Copy)]
++enum RowKind {
++    Normal,
++    Real,
++}
++
++fn edited(kind: RowKind, current: &[u8], index: usize) -> Vec<u8> {
++    match kind {
++        RowKind::Normal => normal_source(current, index),
++        RowKind::Real => real_source(current, index),
++    }
++}
++
++fn seed_normal(root: &Path) -> PathBuf {
++    let baseline = root.join("seed");
++    std::fs::create_dir_all(&baseline).expect("seed dir");
++    std::fs::write(baseline.join("main.tex"), NORMAL_TWO_PAGE).expect("seed source");
++    let session = open_ordinary(&baseline);
++    let mut attempt = session.start(disk_request()).expect("seed start");
++    assert!(!attempt.try_run().expect("seed run").exit_failure);
++    attempt.commit().expect("seed commit");
++    let run = root.join("run");
++    copy_tree_preserving(&baseline, &run);
++    run
++}
++
++fn copy_real(root: &Path) -> PathBuf {
++    let source = PathBuf::from(REAL_02010);
++    assert!(source.join("main.tex").is_file(), "real02010 fixture missing");
++    let run = root.join("run");
++    copy_tree_preserving(&source, &run);
++    run
++}
++
++struct RowSetup {
++    session_new: u64,
++    start: u64,
++    run_to_boundary: u64,
++    capture: u64,
++    original_continue: u64,
++    original_commit: u64,
++    oracle0: OrdTimes,
++}
++
++/// Measure one continuing publication row.  Returns true when the full
++/// two-warmup + seven-measured sequence completed exactly.
++fn measure_row(
++    out: &Path,
++    row: &str,
++    kind: RowKind,
++    run: &Path,
++    boundary: SnapshotBoundary,
++) -> bool {
++    let row_dir = out.join(row);
++    std::fs::create_dir_all(&row_dir).expect("row dir");
++
++    let t = tick(true);
++    let session = open_fs_cont(run);
++    let session_new = took(t);
++    let t = tick(true);
++    let mut original = session.start(disk_request()).expect("original start");
++    let start = took(t);
++    let t = tick(true);
++    match original.try_run_until(boundary).expect("pause") {
++        RunUntil::Paused(_) => {}
++        RunUntil::Finished(status) => panic!("{row}: finished before boundary: {status:?}"),
++    }
++    let run_to_boundary = took(t);
++    let t = tick(true);
++    let snapshot = original.snapshot().expect("snapshot C");
++    let capture = took(t);
++
++    let cap = snapshot.continuity.clone().expect("continuity snapshot");
++    let capture_fp = snapshot.fingerprint();
++    let capture_id = Arc::as_ptr(&snapshot.capture_id) as usize as u64;
++    let capture_id_arc = Arc::clone(&snapshot.capture_id);
++    let boundary_pages = original.status().pages;
++
++    let prepass0 = inventory(run);
++    let oracle0_dir = row_dir.join("oracle-p0");
++    copy_tree_preserving(run, &oracle0_dir);
++    assert_copy_preserved(&prepass0, &inventory(&oracle0_dir), &format!("{row} prepass p0"));
++    let (oracle0, oracle0_phases) = ordinary_oracle(&oracle0_dir, true);
++
++    let t = tick(true);
++    original.try_continue().expect("original continue");
++    let original_continue = took(t);
++    let p0_artifacts = artifacts(&mut original);
++    let p0_terminal = terminal(&original);
++    let p0_status = original.status();
++    let t = tick(true);
++    let committed0 = original.commit().expect("original commit");
++    let original_commit = took(t);
++    let p0 = pass_from(run, &committed0, p0_artifacts, p0_terminal, p0_status);
++    assert_pass_equal(&p0, &oracle0, &format!("{row} P0"));
++    assert_eq!(p0.continuity_head, Some(1), "{row}: P0 head");
++    assert_eq!(session.continuity_head(), Some(1), "{row}: session head after P0");
++    let aux0 = artifact_named(&p0.artifacts, "main.aux").to_vec();
++    assert!(!aux0.is_empty(), "{row}: real aux empty");
++    let p0_inodes = inode_map(&p0);
++    let run_dir_ident = dir_ident(run);
++    let source_ident = file_ident(&run.join("main.tex"));
++    save_pass(out, &format!("{row}/p0"), &p0, &prepass0);
++
++    record(
++        out,
++        &format!(
++            "{{\"row\":\"{row}\",\"pass\":\"p0\",\"boundary_pages\":{boundary_pages},\"pages\":{},\"exit_failure\":{},\"head\":1,\"request_epoch\":{},\"capture_head\":{},\"capture_epoch\":{},\"capture_fp\":\"{}\",\"capture_id\":\"{capture_id}\",\"world_digest\":\"{}\",\"source_sha\":\"{}\",\"aux_sha\":\"{}\",\"pdf_sha\":\"{}\",\"log_sha\":\"{}\",\"artifacts_sha\":\"{}\",\"terminal_sha\":\"{}\",\"published\":\"{}\",\"session_new_ns\":{session_new},\"start_ns\":{start},\"run_to_boundary_ns\":{run_to_boundary},\"capture_ns\":{capture},\"original_continue_ns\":{original_continue},\"original_commit_ns\":{original_commit},\"oracle0_total_ns\":{},\"oracle0_setup_ns\":{},\"oracle0_start_ns\":{},\"oracle0_compile_ns\":{},\"oracle0_commit_ns\":{}}}",
++            p0.status.pages,
++            p0.status.exit_failure,
++            session.continuity_request_epoch().unwrap_or(0),
++            cap.capture_head,
++            cap.capture_request_epoch,
++            capture_fp,
++            hex32(&cap.world_digest),
++            sha(&std::fs::read(run.join("main.tex")).expect("source")),
++            sha(&aux0),
++            sha(artifact_named(&p0.artifacts, "main.pdf")),
++            sha(artifact_named(&p0.artifacts, "main.log")),
++            artifacts_digest(&p0.artifacts),
++            sha(&p0.terminal),
++            published_hashes(&p0),
++            oracle0_phases.total(),
++            oracle0_phases.setup,
++            oracle0_phases.start,
++            oracle0_phases.compile,
++            oracle0_phases.commit,
++        ),
++    );
++
++    let setup = RowSetup {
++        session_new,
++        start,
++        run_to_boundary,
++        capture,
++        original_continue,
++        original_commit,
++        oracle0: oracle0_phases,
++    };
++    std::fs::write(
++        row_dir.join("setup.txt"),
++        format!(
++            "session_new_ns={}\tstart_ns={}\trun_to_boundary_ns={}\tcapture_ns={}\toriginal_continue_ns={}\toriginal_commit_ns={}\toracle0_total_ns={}\toracle0_setup_ns={}\toracle0_start_ns={}\toracle0_compile_ns={}\toracle0_commit_ns={}\n",
++            setup.session_new,
++            setup.start,
++            setup.run_to_boundary,
++            setup.capture,
++            setup.original_continue,
++            setup.original_commit,
++            setup.oracle0.total(),
++            setup.oracle0.setup,
++            setup.oracle0.start,
++            setup.oracle0.compile,
++            setup.oracle0.commit,
++        ),
++    )
++    .expect("setup txt");
++
++    let mut current_source = std::fs::read(run.join("main.tex")).expect("current source");
++    let mut aux_series = vec![sha(&aux0)];
++    let total_edits = 9usize;
++
++    for index in 1..=total_edits {
++        let new_source = edited(kind, &current_source, index);
++        assert_ne!(new_source, current_source, "{row} edit {index}: unchanged source");
++
++        let t = tick(true);
++        std::fs::write(run.join("main.tex"), &new_source).expect("source write");
++        let source_write = took(t);
++
++        let prepass = inventory(run);
++        let oracle_dir = row_dir.join(format!("oracle-e{index}"));
++        copy_tree_preserving(run, &oracle_dir);
++        assert_copy_preserved(
++            &prepass,
++            &inventory(&oracle_dir),
++            &format!("{row} prepass e{index}"),
++        );
++        let (oracle, oracle_phases) = ordinary_oracle(&oracle_dir, true);
++
++        let t = tick(true);
++        session
++            .request_source_revision(&disk_request())
++            .expect("explicit source request");
++        let request = took(t);
++        let request_epoch = session.continuity_request_epoch().expect("request epoch");
++
++        let t = tick(true);
++        let admission = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
++            Ok(admission) => admission,
++            Err(error) => {
++                let after = inventory(run);
++                let head = session.continuity_head();
++                let state_current = matches!(
++                    session
++                        .continuity_owner()
++                        .expect("owner")
++                        .borrow()
++                        .state(),
++                    PublicationOwnerState::Current(_)
++                );
++                let durable_unchanged = inv_tsv(&prepass) == inv_tsv(&after);
++                let detail = format!("{error:?}");
++                record(
++                    out,
++                    &format!(
++                        "{{\"row\":\"{row}\",\"pass\":\"refusal-e{index}\",\"kind\":\"primary-sequence-refusal\",\"error\":\"{}\",\"display\":\"{}\",\"head\":{:?},\"request_epoch\":{request_epoch},\"durable_unchanged\":{durable_unchanged},\"owner_current\":{state_current},\"capture_fp\":\"{}\",\"capture_id\":\"{capture_id}\",\"source_write_ns\":{source_write},\"request_ns\":{request}}}",
++                        json_escape(&detail),
++                        json_escape(&format!("{error}")),
++                        head,
++                        capture_fp,
++                    ),
++                );
++                save_pass(out, &format!("{row}/refusal-e{index}"), &oracle, &prepass);
++                return false;
++            }
++        };
++        let admit = took(t);
++        let ticket_epoch = admission
++            .continuity
++            .as_ref()
++            .expect("continuity admission")
++            .ticket
++            .request_epoch();
++        let ticket_head = admission
++            .continuity
++            .as_ref()
++            .expect("continuity admission")
++            .ticket
++            .expected_head();
++        assert_eq!(ticket_epoch, request_epoch, "{row} e{index}: ticket epoch");
++        assert_eq!(ticket_head, index as u64, "{row} e{index}: expected head");
++
++        let t = tick(true);
++        let mut branch = snapshot
++            .instantiate_edited(admission)
++            .expect("instantiate edited branch");
++        let instantiate = took(t);
++        let t = tick(true);
++        let status = branch.try_continue().expect("continue edited branch");
++        let compile = took(t);
++        let artifacts_now = artifacts(&mut branch);
++        let terminal_now = terminal(&branch);
++        let t = tick(true);
++        let committed = branch.commit().expect("edited commit");
++        let commit = took(t);
++
++        let pass = pass_from(run, &committed, artifacts_now, terminal_now, status);
++        assert_pass_equal(&pass, &oracle, &format!("{row} E{index}"));
++        assert_eq!(pass.continuity_head, Some(index as u64 + 1), "{row} E{index}: head");
++        assert_eq!(
++            session.continuity_head(),
++            Some(index as u64 + 1),
++            "{row} E{index}: session head"
++        );
++        assert_eq!(
++            session.continuity_request_epoch(),
++            Some(index as u64 + 1),
++            "{row} E{index}: session epoch"
++        );
++        assert_eq!(snapshot.fingerprint(), capture_fp, "{row} E{index}: C fingerprint");
++        assert!(Arc::ptr_eq(&snapshot.capture_id, &capture_id_arc), "{row} E{index}: C id");
++        let cap_now = snapshot.continuity.as_ref().expect("capture continuity");
++        assert_eq!(cap_now.capture_head, cap.capture_head, "{row} E{index}: C head");
++        assert_eq!(
++            cap_now.capture_request_epoch, cap.capture_request_epoch,
++            "{row} E{index}: C epoch"
++        );
++        assert_eq!(cap_now.world_digest, cap.world_digest, "{row} E{index}: C world");
++        assert_eq!(
++            inode_map(&pass),
++            p0_inodes,
++            "{row} E{index}: published inodes not retained"
++        );
++        assert_eq!(
++            dir_ident(run),
++            run_dir_ident,
++            "{row} E{index}: production directory replaced"
++        );
++        assert_eq!(
++            file_ident(&run.join("main.tex")),
++            source_ident,
++            "{row} E{index}: main source inode changed"
++        );
++        let aux = artifact_named(&pass.artifacts, "main.aux").to_vec();
++        aux_series.push(sha(&aux));
++
++        let phases = Phases {
++            source_write,
++            request,
++            admit,
++            instantiate,
++            compile,
++            commit,
++        };
++        assert!(
++            committed.timings.publication.as_nanos() as u64 <= commit,
++            "{row} E{index}: internal publication exceeded outer commit"
++        );
++        let oracle_total = oracle_phases.total();
++        save_pass(out, &format!("{row}/e{index}"), &pass, &prepass);
++        save_pass(out, &format!("{row}/oracle-e{index}"), &oracle, &prepass);
++        std::fs::write(
++            row_dir.join(format!("timing-e{index}.tsv")),
++            format!(
++                "row={row}\tedit={index}\tclass={}\tpages={}\thead={}\trequest_epoch={}\t{}\toracle_ordinary_total_ns={}\toracle_setup_ns={}\toracle_start_ns={}\toracle_compile_ns={}\toracle_commit_ns={}\n",
++                if index <= 2 { "warmup" } else { "measured" },
++                pass.status.pages,
++                index + 1,
++                request_epoch,
++                phases.tsv(),
++                oracle_total,
++                oracle_phases.setup,
++                oracle_phases.start,
++                oracle_phases.compile,
++                oracle_phases.commit,
++            ),
++        )
++        .expect("timing tsv");
++        record(
++            out,
++            &format!(
++                "{{\"row\":\"{row}\",\"pass\":\"e{index}\",\"kind\":\"{}\",\"pages\":{},\"exit_failure\":{},\"head\":{},\"request_epoch\":{},\"expected_head\":{},\"capture_fp\":\"{}\",\"capture_id\":\"{capture_id}\",\"capture_head\":{},\"capture_epoch\":{},\"world_digest\":\"{}\",\"source_sha\":\"{}\",\"aux_sha\":\"{}\",\"pdf_sha\":\"{}\",\"log_sha\":\"{}\",\"artifacts_sha\":\"{}\",\"terminal_sha\":\"{}\",\"published\":\"{}\",\"source_write_ns\":{source_write},\"request_ns\":{request},\"admit_ns\":{admit},\"instantiate_ns\":{instantiate},\"compile_ns\":{compile},\"commit_ns\":{commit},\"primary_total_ns\":{},\"primary_incl_request_ns\":{},\"source_to_commit_ns\":{},\"oracle_ordinary_total_ns\":{oracle_total},\"oracle_setup_ns\":{},\"oracle_start_ns\":{},\"oracle_compile_ns\":{},\"oracle_commit_ns\":{},\"internal_setup_ns\":{},\"internal_compile_ns\":{},\"internal_publication_ns\":{}}}",
++                if index <= 2 { "warmup" } else { "measured" },
++                pass.status.pages,
++                pass.status.exit_failure,
++                index + 1,
++                request_epoch,
++                ticket_head,
++                capture_fp,
++                cap.capture_head,
++                cap.capture_request_epoch,
++                hex32(&cap.world_digest),
++                sha(&std::fs::read(run.join("main.tex")).expect("source")),
++                sha(&aux),
++                sha(artifact_named(&pass.artifacts, "main.pdf")),
++                sha(artifact_named(&pass.artifacts, "main.log")),
++                artifacts_digest(&pass.artifacts),
++                sha(&pass.terminal),
++                published_hashes(&pass),
++                phases.primary(),
++                phases.with_request(),
++                phases.source_to_commit(),
++                oracle_phases.setup,
++                oracle_phases.start,
++                oracle_phases.compile,
++                oracle_phases.commit,
++                committed.timings.setup.as_nanos(),
++                committed.timings.compile.as_nanos(),
++                committed.timings.publication.as_nanos(),
++            ),
++        );
++
++        current_source = new_source;
++    }
++
++    let aux_stable = aux_series.windows(2).all(|pair| pair[0] == pair[1]);
++    std::fs::write(
++        row_dir.join("complete.txt"),
++        format!(
++            "row={row}\tedits={total_edits}\taux_series={}\taux_stable={aux_stable}\tfinal_head={:?}\n",
++            aux_series.join(","),
++            session.continuity_head()
++        ),
++    )
++    .expect("complete txt");
++    record(
++        out,
++        &format!(
++            "{{\"row\":\"{row}\",\"pass\":\"complete\",\"edits\":{total_edits},\"aux_series\":\"{}\",\"aux_stable\":{aux_stable},\"final_head\":{}}}",
++            aux_series.join(","),
++            session.continuity_head().unwrap_or(0),
++        ),
++    );
++    aux_stable
++}
++
++fn refusal_control(out: &Path) -> bool {
++    let root = out.join("refusal");
++    let baseline = root.join("seed");
++    std::fs::create_dir_all(&baseline).expect("refusal seed dir");
++    let source = b"\\documentclass{article}\n\\input{repeat-seed}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
++    std::fs::write(baseline.join("main.tex"), source).expect("refusal source");
++    std::fs::write(
++        baseline.join("repeat-seed.tex"),
++        b"\\newcommand{\\repeatseed}{SEED-1}\n\\typeout{REPEAT-SEED-1}\n",
++    )
++    .expect("refusal seed input");
++    let seed_session = open_ordinary(&baseline);
++    let mut seed = seed_session.start(disk_request()).expect("refusal seed start");
++    assert!(!seed.try_run().expect("refusal seed run").exit_failure);
++    seed.commit().expect("refusal seed commit");
++    let run = root.join("run");
++    copy_tree_preserving(&baseline, &run);
++
++    let session = open_fs_cont(&run);
++    let mut original = session.start(disk_request()).expect("refusal original start");
++    match original
++        .try_run_until(SnapshotBoundary::AfterFirstShipout)
++        .expect("refusal pause")
++    {
++        RunUntil::Paused(_) => {}
++        RunUntil::Finished(status) => panic!("refusal row finished before boundary: {status:?}"),
++    }
++    let snapshot = original.snapshot().expect("refusal C");
++    let capture_fp = snapshot.fingerprint();
++    original.try_continue().expect("refusal original continue");
++    let p0 = original.commit().expect("refusal original commit");
++    assert_eq!(p0.continuity_head, Some(1));
++    let head_before = session.continuity_head();
++    let epoch_before = session.continuity_request_epoch();
++    let before = inventory(&run);
++    let aux_before = std::fs::read(run.join("main.aux")).expect("aux before");
++    let log_before = std::fs::read(run.join("main.log")).expect("log before");
++    let pdf_before = std::fs::read(run.join("main.pdf")).expect("pdf before");
++
++    std::fs::write(
++        run.join("repeat-seed.tex"),
++        b"\\newcommand{\\repeatseed}{SEED-9}\n\\typeout{REPEAT-SEED-9}\n",
++    )
++    .expect("changed semantic input");
++    let current = std::fs::read(run.join("main.tex")).expect("refusal current source");
++    let edited = String::from_utf8(current)
++        .expect("refusal source utf8")
++        .replace("Second page text.", "Second page refusal text.");
++    std::fs::write(run.join("main.tex"), edited).expect("refusal main edit");
++
++    session
++        .request_source_revision(&disk_request())
++        .expect("refusal explicit request");
++    let epoch_after = session.continuity_request_epoch();
++    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
++        Ok(_) => panic!("changed semantic input must refuse admission"),
++        Err(error) => error,
++    };
++    let after = inventory(&run);
++    let outputs_before = outputs_only(&before);
++    let outputs_after = outputs_only(&after);
++    let durable_unchanged = inv_tsv(&outputs_before) == inv_tsv(&outputs_after);
++    let head_after = session.continuity_head();
++    let owner_current = matches!(
++        session.continuity_owner().expect("owner").borrow().state(),
++        PublicationOwnerState::Current(_)
++    );
++    let expected_refusal = match &error {
++        EditAdmissionError::ReadsetChanged(mismatch) => {
++            mismatch.category.contains("Changed")
++                || mismatch.category.contains("Baseline")
++                || mismatch.category.contains("Metadata")
++        }
++        _ => false,
++    };
++    let aux_same = std::fs::read(run.join("main.aux")).expect("aux after") == aux_before;
++    let log_same = std::fs::read(run.join("main.log")).expect("log after") == log_before;
++    let pdf_same = std::fs::read(run.join("main.pdf")).expect("pdf after") == pdf_before;
++    let detail = format!("{error:?}");
++    let display = format!("{error}");
++    record(
++        out,
++        &format!(
++            "{{\"row\":\"refusal\",\"pass\":\"changed-semantic-input\",\"kind\":\"deliberate-refusal\",\"error\":\"{}\",\"display\":\"{}\",\"category\":\"{}\",\"expected_refusal_class\":{expected_refusal},\"head_before\":{},\"head_after\":{},\"epoch_before\":{},\"epoch_after\":{},\"durable_outputs_unchanged\":{durable_unchanged},\"aux_same\":{aux_same},\"log_same\":{log_same},\"pdf_same\":{pdf_same},\"owner_current\":{owner_current},\"capture_fp_before\":\"{}\",\"capture_fp_after\":\"{}\",\"source_sha\":\"{}\"}}",
++            json_escape(&detail),
++            json_escape(&display),
++            match &error {
++                EditAdmissionError::ReadsetChanged(mismatch) => mismatch.category,
++                _ => "other",
++            },
++            head_before.unwrap_or(0),
++            head_after.unwrap_or(0),
++            epoch_before.unwrap_or(0),
++            epoch_after.unwrap_or(0),
++            capture_fp,
++            snapshot.fingerprint(),
++            sha(&std::fs::read(run.join("main.tex")).expect("source")),
++        ),
++    );
++    std::fs::write(
++        root.join("refusal.tsv"),
++        format!(
++            "error={detail}\ncategory={}\nhead_before={head_before:?}\nhead_after={head_after:?}\nepoch_before={epoch_before:?}\nepoch_after={epoch_after:?}\ndurable_outputs_unchanged={durable_unchanged}\naux_same={aux_same}\nlog_same={log_same}\npdf_same={pdf_same}\nowner_current={owner_current}\ncapture_fp_before={capture_fp}\ncapture_fp_after={}\n",
++            match &error {
++                EditAdmissionError::ReadsetChanged(mismatch) => mismatch.category,
++                _ => "other",
++            },
++            snapshot.fingerprint(),
++        ),
++    )
++    .expect("refusal tsv");
++    std::fs::write(root.join("durable-before.tsv"), inv_tsv(&before)).expect("before tsv");
++    std::fs::write(root.join("durable-after.tsv"), inv_tsv(&after)).expect("after tsv");
++
++    expected_refusal
++        && durable_unchanged
++        && aux_same
++        && log_same
++        && pdf_same
++        && head_after == Some(1)
++        && owner_current
++}
++
++/// Same production API path with timing taps on/off; full outputs must match.
++fn neutrality_control(out: &Path) -> bool {
++    let root = out.join("neutrality");
++    let baseline = root.join("seed");
++    std::fs::create_dir_all(&baseline).expect("neutrality seed");
++    std::fs::write(baseline.join("main.tex"), NORMAL_TWO_PAGE).expect("neutrality source");
++    let seed_session = open_ordinary(&baseline);
++    let mut seed = seed_session.start(disk_request()).expect("neutrality seed start");
++    assert!(!seed.try_run().expect("neutrality seed run").exit_failure);
++    seed.commit().expect("neutrality seed commit");
++
++    let run_sequence = |tag: &str, taps: bool| -> Vec<Pass> {
++        let run = root.join(tag);
++        copy_tree_preserving(&baseline, &run);
++        let session = open_fs_cont(&run);
++        let mut original = session.start(disk_request()).expect("neutrality original start");
++        match original
++            .try_run_until(SnapshotBoundary::AfterFirstShipout)
++            .expect("neutrality pause")
++        {
++            RunUntil::Paused(_) => {}
++            RunUntil::Finished(status) => panic!("neutrality finished early: {status:?}"),
++        }
++        let snapshot = original.snapshot().expect("neutrality C");
++        original.try_continue().expect("neutrality original continue");
++        let p0_artifacts = artifacts(&mut original);
++        let p0_terminal = terminal(&original);
++        let p0_status = original.status();
++        let committed0 = original.commit().expect("neutrality original commit");
++        let p0 = pass_from(&run, &committed0, p0_artifacts, p0_terminal, p0_status);
++
++        let current = std::fs::read(run.join("main.tex")).expect("neutrality source");
++        let new_source = normal_source(&current, 1);
++        std::fs::write(run.join("main.tex"), &new_source).expect("neutrality edit");
++        session
++            .request_source_revision(&disk_request())
++            .expect("neutrality request");
++        let _ = tick(taps);
++        let admission = snapshot
++            .admit_main_suffix_edit(&session, EditedInput::Disk)
++            .expect("neutrality admission");
++        let mut branch = snapshot.instantiate_edited(admission).expect("neutrality branch");
++        branch.try_continue().expect("neutrality continue");
++        let artifacts1 = artifacts(&mut branch);
++        let terminal1 = terminal(&branch);
++        let committed1 = branch.commit().expect("neutrality commit");
++        let p1 = pass_from(&run, &committed1, artifacts1, terminal1, committed1.status);
++        vec![p0, p1]
++    };
++
++    let on = run_sequence("taps-on", true);
++    let off = run_sequence("taps-off", false);
++    let mut ok = on.len() == off.len();
++    for (index, (a, b)) in on.iter().zip(&off).enumerate() {
++        assert_pass_equal(a, b, &format!("neutrality pass {index}"));
++        ok &= a.artifacts == b.artifacts;
++    }
++    record(
++        out,
++        &format!(
++            "{{\"row\":\"neutrality\",\"pass\":\"taps\",\"p0_artifacts_sha\":\"{}\",\"p1_artifacts_sha\":\"{}\",\"p0_terminal_sha\":\"{}\",\"p1_terminal_sha\":\"{}\",\"equal\":{ok}}}",
++            artifacts_digest(&on[0].artifacts),
++            artifacts_digest(&on[1].artifacts),
++            sha(&on[0].terminal),
++            sha(&on[1].terminal),
++        ),
++    );
++    ok
++}
++
++#[test]
++fn repeat_latency_matrix() {
++    if std::env::var_os("LRS_REPEAT_LATENCY_RUN").is_none() {
++        eprintln!("skipping repeat latency driver: set LRS_REPEAT_LATENCY_RUN=1");
++        return;
++    }
++    if format_path().is_none() {
++        eprintln!("skipping repeat latency driver: genuine format missing");
++        return;
++    }
++    if lrs_kpse::default_selfdir().is_none() {
++        eprintln!("skipping repeat latency driver: TeX installation missing");
++        return;
++    }
++    let out = out_root();
++    std::fs::create_dir_all(&out).expect("output root");
++    let mut all_ok = true;
++
++    {
++        let root = out.join("normal-firstpage");
++        std::fs::create_dir_all(&root).expect("normal root");
++        let run = seed_normal(&root);
++        all_ok &= measure_row(&out, "normal-firstpage", RowKind::Normal, &run, SnapshotBoundary::AfterFirstShipout);
++    }
++    {
++        let root = out.join("real02010-firstpage");
++        std::fs::create_dir_all(&root).expect("real firstpage root");
++        let run = copy_real(&root);
++        all_ok &= measure_row(&out, "real02010-firstpage", RowKind::Real, &run, SnapshotBoundary::AfterFirstShipout);
++    }
++    {
++        let root = out.join("real02010-page25");
++        std::fs::create_dir_all(&root).expect("real page25 root");
++        let run = copy_real(&root);
++        let boundary = SnapshotBoundary::after_shipped_pages(25).expect("page target");
++        all_ok &= measure_row(&out, "real02010-page25", RowKind::Real, &run, boundary);
++    }
++
++    let refusal = refusal_control(&out);
++    let neutrality = neutrality_control(&out);
++    all_ok &= refusal;
++    all_ok &= neutrality;
++    std::fs::write(
++        out.join("result.txt"),
++        format!("all_ok={all_ok}\trefusal={refusal}\tneutrality={neutrality}\n"),
++    )
++    .expect("result");
++    record(
++        &out,
++        &format!("{{\"row\":\"summary\",\"all_ok\":{all_ok},\"refusal\":{refusal},\"neutrality\":{neutrality}}}"),
++    );
++    assert!(all_ok, "repeat latency matrix incomplete or inexact");
++}
