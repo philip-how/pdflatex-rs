@@ -4,9 +4,31 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
+## ACTIVE refresh design — actual2026-11-17T16:32UTC
+
+ACTIVE PAID DS task
+`node:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
+child `thread:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
+opencode/opencode-go/deepseek-v4.1-flash/variantmax VERIFIED, isolateddocsfrom
+24aa681b. Budget60–90min/cap120 STOP18:45UTC. Allpreviousresearch/source/reviews
+COMPLETE, b3849fc5 no longeractive. FIRSTactualUTC+compactnotes thenSAME75b3
+updated/VERIFIEDenabled/boundc5manager/next2026-11-18T00:55 beforelaunch.
+
+Authoritative ROOT-CHECKPOINT-REFRESH-DESIGN.md: source-backed docs ONLY comparing
+freshSessioncapture-run(no unnecessaryextra cleanpass) with stagedsnapshots
+in existingeditedcontinuation/promoteafterverifiedcommit. Evaluate NEWgeneration/
+logicalmainreceipt derivation/original+newobservations/late-resourceledger/
+semanticaux/fullStat/source/rawutility/lookup/root/currentworld/request/head/
+staletickets/Unknown/leases/countcap/atomicpromotion. No flipdescendant/owner
+reseed/observationfiction/guardwaiver. Choose minimaluseful contract orONEfuture
+settlingprobe ifinvariantunproven; no codeGO. No builds/tests/timings/children/
+models/Arena/reviews/PR/maintrialpush/managerplanedits. Rootreads before source
+feature authorization. Free~4.06GB noactivebuild; preservealloldproofs/pins.
+Rootpersists thenEND/nopoll; completion wakes manager.
+
 ## Real-paper measurement COMPLETE — 2026-11-17 ~16:35UTC
 
-b3849fc5 COMPLETE; no active paid tasks/local builds until next design ID.
+b3849fc5 COMPLETE; current sole active paid task is the design above; no builds.
 Research1733/2bb +root0d51201e corrections merged7cb0501ad8092208df771a1ca6db6f55a5ff10ea.
 Protectedsourceexact18e/796baseline unchanged. Root read fullreport, key driver
 oracle/timing/drop/inventory paths and predeclaration, independently reran625/0
