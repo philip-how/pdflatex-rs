@@ -1,154 +1,119 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~19:23UTC. This supersedes ALL older ACTIVE labels. Full previous
-handoff archived manager-history/MANAGER-NOTES-THROUGH-2026-11-17T192300Z.md;
-read history only for specific questions. Roottrial acceptedfc4/823/schema33 after scopedGO integration.
+Actual2026-11-17~20:08UTC. Supersedes older ACTIVE labels. Previous full handoff:
+manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## Staged refresh ACCEPTED — actual2026-11-17~19:55UTC
+## ACTIVE paid research
 
-Allowner/DS/Soltasks COMPLETE; noactivepaidtasks/builds untilnewmeasurementID.
-Rootread FULLwholefeature HOLDreport and FULL NEWfocusedGOreport
-/var/tmp/review-refresh-lookup-recheck-149f0756/REVIEW.md. F1closed/nofurther
-materialfinding. Independent50unique/0fail, heldengineREDactualreproduced,
-53freshproofchecks(45+8),35fresh-v-supplied comparisons match. No reviewbuild.
-Wholevalidreview conclusions+focusedF1closure clear private sourcegate.
+ONE active paid OpenCodeGo DeepSeek task:
+node:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A264f4d4d-fa3f-482d-95bb-a0fa0ff53c2d
+Child thread:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A264f4d4d-fa3f-482d-95bb-a0fa0ff53c2d
+Model opencode-go/deepseek-v4.1-flash variantmax. Launch~20:08UTC, budget90–120min/cap150,
+absoluteSTOP22:45UTC2026-11-17 (earlier cap wins). No children/models/Arena/reviews.
+No root build/competing timing. All prior owner/DS/Sol tasks COMPLETE, don't cancel stale IDs.
+Completion wakes root; no polling. At pricing buffer cancel ALL latest ACTIVE paid taskIds
+via task_cancel immediately, NEVERthreadinterrupt; preserve unverified WIP.
 
-Merged88f709b56846347195c65c2504b99370c079d5ed preservingancestry, protectedsource
-EXACTfc4cfa5730a540d51a5e044aef74f7b57255d323,
-crates34e9563d1e1cfae064061d9ffe2638d34ce18989. Accepted **823/0/66/25sections/
-schema33**, genuineformats/proofs/requiredrealfixture/normalstack/trace+reload
-pass. NO redundantcode-identicalmerge suite. Prioraccepted18e796historical.
-DocsreviewHEAD149f0756; acceptancepacket CHECKPOINT-REFRESH-ACCEPTANCE-2026-11-17
-retains scopedGO/commands50testlogs/53proofchecks/REDlog. Oldheldsourcefdf822/
-135packet andnewrepair36packet/history/helpers/proofs retained, notrewrittenGO.
+Authoritative docs/trial/publication-continuity-contract-2026-11-16/ROOT-REFRESH-LATENCY-PLAN.md.
+Docs/evidence-only accepted-source measurement, requiredbase68f853c1. Real02010 warmaux,
+matched persistent A no-refresh/B refresh, original cap4 preamble/10/20/25 +P0;
+one early classical→classic01, then 2warmup+7measured late variety→varie01...09.
+B stages DERIVEDPREAMBLE immediately while paused +10/20/25 cap4TOTAL, commit+promote.
+A same diagnostic page1pause then finish/commit. No strongoldleases delayingpooldrop.
+Optional one second early edit: promotedpreamblefallback allowed, chainedstagingrefuses.
 
-FeatureDISKoriginalparentg0→g1only, typedphysicalSourceOpen+admittedderivation,
-actualrawlinebank/cursor, oneactiveCstagedsetpercoordinator +Cactive excluding
-leases/extracoordinators/transientclones/globalbytebound. Exactbranchopaque
-verifiedcommitseal, transactionaloffsidepromotion/checkedgeneration/oldpool
-preservedonErr/currentworld/root/request/head/main/receipt guards. Olddirect
-admissions/leasesretired. InheritedlateLookupstrongentry/symlink/identitychecks
-survive NEWreadset admission and NEWguardcommit; allpriorlate resources/lookups/
-scalars/budgets/poison MOVED, neverreset. Ordinarydisabledfastpathunchanged.
-Memory/chainingunsupported; lateeditsfrompromotedcaptureswork, furtherstaging
-requiresfuturecontract/freshSession. Changedsemanticaux needsfreshpass/C2.
-No publiceditor/API/cadence/daemon/COW/fork/capsule/schema/perf/race/crash/authclaim.
+CRITICAL continuous walltimer sourcewrite→request→select→instantiate→continue/stage→
+commit→promote. PREPASSoraclecopy beforetimer; ordinaryoraclecompile AFTERtimer.
+Copy ONLY actual admitted main source+metadata into saved PREPASSoracle; allotheroracle
+files remainPREpublication. No outputadoption/reset/deletion/mtime repair/reseed/retry.
+No inventory/hashdump/evidencewrite/oracle gaps insidewall. Artifact/terminal gettercost
+included bothpaths and separatelydiagnosed. Page1shipped-in-VM NOT preview/editor latency.
+Stop context atfirst unexpectedrefusal/mismatch; no guard/source change to fit experiment.
+Actualprepasscleanoracle completeoutputs/terminal/status/pages perpass, selectedpage/prefix,
+heads/requests/generation/inodes/captureimmutability. Sourceprotected restored via trap;
+one frozen releasehelper/sourcepins/list, compactraw/proofs/commands+fresharchive manifest.
+No fullsuite/corpus/reference/formatbuild/productionoptimization/API/PR/maintrialpush/
+manager-or-rootplan edits. Root checks actual driver/timer/oracles/results before accepting.
 
-NEXT ROOT-REFRESH-LATENCY-PLAN.md alongsidecontinuitycontracts: docs/evidenceonly
-real02010 matchedpersistent no-refresh vsrefresh earlyedit +2warmup7lateedits.
-BstagesderivedpreambleIMMEDIATELYthen10/20/25 cap4 toretainfuturefallback.
-PrepassoraclecopyBEFOREtimer, ordinaryoraclecompileAFTERtimedpublication with
-onlyactualadmittedsourcecopiedintoOLDprepassinputs; no postoutputadoption.
-ActualCONTIGUOUSsourcewrite→publication/promotionwall, nodiagnostic/oraclegaps,
-anyartifactcopycostincluded. Requestedpage1shipped VMoffsetnotpreviewlatency.
-OptionalsecondEarly row provesg1preamblefallback/chainedstagingrefusal, no
-refreshimplementation/cachedguards/cadence. Budget90–120/cap150 STOP22:45UTC.
+## ACCEPTED source / scoped review
 
-Root twentiethcleanupNOWRITERS960896269B/490inactivecompilerfiles/157executable+
-formatpinsunchanged, free4975468544B(~4.63GiB). Recordtwentieth.json. Firsttask
-build>=4GiBPLUSpeak/later>=3GiBPLUSallowance actualeachstage/hard1.5GiBstop,
-canonicalserialONLY preserveALLoldsource/history/proofs/helpers/formats. Unsafe
-STOP/handoffroot; nochildcleanup/floorreinterpretation. TwoArena reservesremain.
+Roottrial merge88f709b56846347195c65c2504b99370c079d5ed, acceptance/docs68f853c1
+pushed BOTHremotes exact/clean before research launch. Protectedsource EXACT
+fc4cfa5730a540d51a5e044aef74f7b57255d323; crates34e9563d1e1cfae064061d9ffe2638d34ce18989.
+Accepted823passed/0failed/66ignored/25sections/schema33, COMMITTEDsource genuine
+formats/proofs/requiredrealfixture/normalstack/trace_logs+reloadpass. No redundant
+code-identicalmerge suite. Feature docs149f07567bceac00f5c29d5f4a6c93aeb64912e9.
 
-## Final evidence / repairs
+Wholefeature SolHOLD on historical332b66e8/fdf822 had ONE F1strong inheritedlateLookup
+entry/symlink validation lost replacingguard. Root repaired exact inherited validator
+in readset admission and MOVESalllate resources/lookups/scalars/budgets/poison intoNEWguard.
+Actual oldengine+newregression RED; samecanonical TFM alias absolute→relative BEFORE
+admission and AFTERadmission commit both now refuse before effects. Stablelegalneighbor
+publishes exactoracle. Newfocused27/0 +full823/0/66 +proofs45+8.
+NEW focusedSol GO F1closed/no newmaterialfinding, FULLrootread:
+/var/tmp/review-refresh-lookup-recheck-149f0756/REVIEW.md
+Independent50unique/0fail, heldREDactualreproduced,53freshproofchecks,35comparisonsmatch.
+Wholevalidreview conclusions+focusedclosure clear scopedprivategate. No sourcechangesafter.
+Acceptancepacket CHECKPOINT-REFRESH-ACCEPTANCE-2026-11-17 (7manifestentries);
+repairpacket CHECKPOINT-REFRESH-LOOKUP-REPAIR-2026-11-17 (36);
+historicalheld CHECKPOINT-REFRESH-FINAL-2026-11-17 (135) preserved, notrelabeledGO.
+Fresharchive hashes/source exact verified before68f push.
 
-ExactCOMMITTED finalsource native genuine **822passed/0failed/66ignored/25sections**,
-exit0. Accepted796+26new active refresh tests(owner20+root6). Genuine formats,
-LRS_SNAPSHOT_PROOF1/LRS_REQUIRE_REAL_ARTICLE1, RUST_MIN_STACKunset; trace_logs+
-format_reload_equivalence pass. No sourcechangeafterfullsuite. Focused26/0
-and independentrawproofchecker45/0 too. No redundantbroad rerun necessary on
-code-identical merge. Corpus/reference/format/performance campaigns NOT run.
-Finalfrozenhelper /var/tmp/lrs-refresh-root-final-2026-11-17/helpers/lrs_vm-refresh-final-fdfc0610,
-108149936B SHA100cc358bd716d5330e2a32c66d6de455221ffe31362699a4a7d513837fb4e90,
-528actualnames/26refresh. OldP0/P1/acceptedhelpers andformat unchanged.
+Acceptedhelper /var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/helpers/lrs_vm-refresh-repaired-fc4cfa57
+108300376B SHAd05407f2a903cb897e0e1e9f8b637802268bd4ae7ff3bce046aff2a10e68270e,
+529actualnames/27refresh. All oldhelpers/RED/raw/heldreports/history preserved.
+Rawnewproofs /var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/full-evidence.
 
-Packet docs/trial/CHECKPOINT-REFRESH-FINAL-2026-11-17 holds selfcontainedactual
-candidate/oracle/publishedartifactbytes/terminal/status/source-revisions/commit/
-inode/selectedpage25prefixfacts, helperpins/list/fullsuite/focusedlogs/rootdelta/
-repairs/fullprereview.135selfexcludedmanifest fresharchiveverified at
-/var/tmp/lrs-refresh-final-archive-edjnv1iy, verify_proofs.py proofs45/0.
-Fullraw/development logs/scratch retained /var/tmp/lrs-refresh-root-final-2026-11-17,
-full-evidence distinctfocused-v2-evidence. No source/history/proof deletion.
+## Scope / priorities
 
-DSpre-review62953944 source1d6/docs5a56 narrowPRE-GO, independent39unique/0fail,
-report /var/tmp/review-refresh-pre-5a56b295/REVIEW.md FULLrootread. RootF1same
-trackingdisabled/liveVM stagedcapture guards, F2epoch fromvalidatedticket+
-source/job/digest/originalreceiptfacts, F3oldleasegenerationrefusesBEFOREclone/
-actuallease+unchangeddurables. F4fmt/F5testdocfixed. Exactlate resource/readhash+
-identity/Diskorigin, lookupidentity+request/provenance/absence, scalarVALUE+
-externalphase/path/symlink (NOscalarinode/nlink overcapture). Sixnew units cover
-captureflags/ticket/rootreplace andclosurewrongvalue/alias/phase/hash/origin/
-absence/overflow withlegalneighbors. Rootfirstfocused25/1caughtoverscalarfull
-identity, corrected to acceptedscalarsemantics; initialmissingimportcompilelog
-also preserved. No timingretry/discard. Finalfocused/fullgreen afterrepairs.
+Userpriority near-real-timeeditingfirst, ordinaryfasterthanpdfTeXsecond; autonomous
+measuredambitiouswork. TWOArena strategicreservesremain/notroutine. Rootsmallrepairs,
+substantialDSwork/coherentindependentpre-review+finalSolHIGH before sourceintegration.
+Private serialSession/document/job; complete typed snapshot+transactionalHost I/O,
+immutable semantic history separate verifiedphysical publicationworld, exacteventreadset/
+freshresolver/runtimeguard/commitpoison/request/head/root/verifiedreceipt rules.
+Explicitpages/progressiveowner/countboundedretention/pureindex+FULLadmission unchanged.
+Refresh DISKoriginalparentg0→g1ONLY, physicalSourceOpen+admittedderivation/rawlinebank/
+cursor, NO fakeSourceOpen/Originalrelabel/ownerreseed/guardwaiver. Exactbranchsealed
+verifiedcommit→transactionaloffsidepromotion+checkedgeneration+poolreplace; failure
+preservesoldpool/postcommithead/world. Oldpool/directsnapshot/leases retired.
+OneactiveCstagedset percoordinator+Cactive excludingcallerleases/extracoordinators/
+transientclones; NO globalbyte/RSSbound. Promotednormalfurtherlateeditsallowed;
+memory/chainedrefresh unsupported, freshSession explicitfallback. Changedsemanticaux
+requiresfreshpass/C2, no settlingpromise. Ordinarydisabledfastpathunchanged.
+No publicAPI/editor/daemon/cadence/COW/fork/capsule/schema/performance/racefree/crashatomic/
+authclaim. V12parked/unimported. NoPR/main/master/historyrewrite; reviewedtrialpush
+authorized, Actionsdisabled, authorPhilipHoward.
+Corpus106verified+accepted14505referencebug(strictFAIL)/08149budgetNOVERDICTof108/
+font-sixignoredREDdeferral/schema33 unchanged, no paritywaiver.
 
-Controlled27page+real02010: P0poolpublish →earlyeditpreamblebranchstagesactual
-10/20/25→exactoracle+commit→sealpromote→nextlateeditactualnewPAGE25/generation1
-→exactoracle+commit. No resets/deletes/mtime repair/extraproductioncleanpass.
-Actualeditedpre-attempt source/auxoracles; fullpublishedunion/durablebytes,
-write-throughinodes/head/request/source/cursorfacts, injectedEveryjobONCE,
-controlledprefixONCE. Auxnegativeactualprefix-compatiblesuffixedit+aux-specific
-validator, notNoUnreadSuffix. Promotionrootreplacementpreserveschildinodes and
-refuseswithoutoldpool/head/generation/durableeffects. Oldcapturesimmutable.
+## Paid guard
 
-## Contract / next gate
-
-Authoritative ROOT-REFRESH-IMPLEMENTATION-PLAN.md +ROOT-REFRESH-P1-PLAN.md under
-publication-continuity-contract-2026-11-16. Diskmain/originalparent/g0→g1ONLY.
-ExplicitphysicalSourceOpen+admittedderivation/currentrawlinebank+cursorproof,
-no fakeopen/relabelOriginal. Lateobservations retainedasactualledgerreceipts,
-no inheritedguarddependencydrop/overflowwaiver. Oneactiveboundedstagedset PER
-SnapshotRetentioncoordinator capacityC+activeC; callerleases/extracoordinators/
-transientclones NOTglobalcount/bytes/RSSbound. Exactbranch opaqueverifiedcommit
-seal mintedONLYafterprivatewitness+receiptheadadvance; notcallerheadH+1alone.
-Promotion validatesowner/key/branch/source/request/generation/H→H+1/main/world/
-roots, builds offside, checkedadvanceONCE+atomic &mutpoolswap. Failure preserves
-oldpool/stagedset/currentPOSTcommithead/world; no rollback/adoptdisk/reseed/
-newdurablewrites. Oldpool/id/directsnapshot/leases retired. Everypromotededit
-usesfulladmission/runtimeguard/commit. Ordinarydisabledno newArcalloc/owner/hash/
-walk. No memory/chainedrefresh, cadence/daemon/COW/fork/capsule/schema/publicAPI/
-editor/performance claim. Promotedsnapshots canserve normalfurtherlateedits,
-justcannotstageanothergenerationyet; freshSession remains explicitfallback.
-Changedsemanticaux needsfreshpass/C2, no settlingpromise.
-
-OnfinalSolGO rootreadFULLreport, retainreview/evidence, merge/pushtrial preserving
-ancestry and verifyexactsource+fresharchive; no redundantcode-identicalfullsuite.
-OnHOLD rootsmallrepairs +appropriatefocusedchecks/NEWreviewrecheck. Nevermerge
-sourcebeforeGO. Nextresearchdirection afteracceptance: measure/prove refresh
-recovery benefit and design boundedrepeatgeneration support ifwarranted; no
-automatic codeauthorization/cadence/oldprofilewidening fromtimings.
-
-## Paid guard / autonomy
-
-FIRSTactualUTC+compactnotes. SAMEscheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
-SAMEboundmanagerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47 enabled/next2026-11-18T00:55Z
-VERIFIEDbeforefinalreview. PaidOpenCodeGoDS NEVERweekday[01:00,04:00),[06:00,10:00)
-UTC; buffers00:55/05:55. Atbuffer recoverLATESTactivepaidDSIDs/task_cancel
-immediately NEVERthreadinterrupt, preserveWIPyourself; don'tcancelcompleteIDs.
-ONEsame task nextallowed04/10resume; allowedresume FIRSTupdate SAMEfuturebuffer+
-VERIFYenabled/boundThreadId/nextRunAt BEFOREpaidlaunch. Chain00:55→04→05:55→10→
-nextweekday00:55;Friday10→Monday00:55. Recalculatelate; no paidcheckpoint/provider
-bypass/autofallback/polls/watchers/extra wakes. Newreview/recheck NEWdelegate_task;
-implementationcontinuation onlyafterthread_read. Delegate next=endturnaftermetadata.
-
-Userprioritynear-real-timeeditingfirst, ordinaryfasterthanpdfTeXsecond. Ambitious
-autonomousmeasuredwork; conserveGPT withsubstantialDSwork/coherentpre-review+
-finalSolHIGH, rootownssmallfixes. TWOArena strategicreservesremain/notroutine.
-NoPR/main/master/historyrewrite; reviewedtrialpushesauthorized; Actionsdisabled,
-authorPhilipHoward. V12parked/unimported. Corpus106verified+accepted14505reference
-bug(strictFAIL)/08149budgetNOVERDICTof108/font-sixignoredREDdeferral/schema33
-unchanged; no paritywaiver. No racefree/crashatomic/authguarantee.
+SAMEscheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be
+SAMEboundmanagerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47
+Enabled/bound/exactnext2026-11-18T00:55:00.000Z VERIFIED20:05UTC BEFOREpaidlaunch.
+PaidOpenCodeGoDS NEVERweekday[01:00,04:00),[06:00,10:00)UTC; buffers00:55/05:55.
+FIRSTactualUTC+compactnotes, recalculate late. Atbuffer recoverLATESTALLACTIVEpaidDSIDs/
+task_cancel immediately NEVERthreadinterrupt; don'tcancelcompletepredecessors.
+ONEsame task nextallowed04/10resume. Allowedresume FIRSTupdate SAMEfuturebuffer+
+VERIFYenabled/boundThreadId/exactnextRunAt BEFOREpaidlaunch.
+Chain00:55→04→05:55→10→nextweekday00:55;Friday10→Monday00:55.
+No paidcheckpoint/providerbypass/autofallback/polls/watchers/extrawakeups.
+Newreview/recheck NEWdelegate_task; implementationcontinuation onlyafterthread_read.
+Afterdelegate next persistmetadata/push/ENDturn.
 
 ## Storage
 
-Actualfree~4.85GB afterfinalsuite/helper/evidence. BeforeEACHbuild/run/evidencestage
-actualfree+realisticpeak; taskfirst>=4GiB/later>=3GiBPLUSallowance, hardSTOPBEFORE
-1.5GiB. Solecanonicaltarget /var/tmp/hyperref-canonical-role-2026-11-15/target
-serialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp, no duplicates. PreserveALLsource/history/
-proofs/helpers/formats/oldruns. Userauthorizedinactivecompiler.rlib/.rmetaONLY
-cleanup rootowned NOWRITERS+retainedexecutable/formathashunchanged; nochildcleanup/
-floorreinterpretation. Latestnineteenthrecord /var/tmp/latex-rs-cache-maintenance-2026-11-17-nineteenth.json:
-966734014B/490files/156pinsunchanged, NOWRITERSverified/free5055643648Bbeforebuild.
+Actual4958040064B (~4.62GiB)20:05BEFORElaunch, mustrecheck. Firsttaskbuild>=4GiB PLUS
+realisticpeak/artifacts, later>=3GiB PLUSallowance actualbeforeEACHbuild/run/evidencestage.
+HardSTOPBEFORE1.5GiB. Solecanonical /var/tmp/hyperref-canonical-role-2026-11-15/target
+serialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp, no competingbuild/duplicatetarget.
+UnsafeSTOP preserveWIP/handoffroot; nochildcleanup/floorreinterpretation.
+Root twentiethmaintenance /var/tmp/latex-rs-cache-maintenance-2026-11-17-twentieth.json:
+NOWRITERS960896269B/490inactivecompilerfiles/157executable+formatpinsunchanged.
+Userauthorized rootcarefulinactivecompiler.rlib/.rmetaONLYcleanup afterNOWRITERS+
+retainedexecutables/formats SHAunchanged. PreserveALLsource/history/proofs/helpers/
+formats/oldruns. No oldproofdeletion.
 Genuineformat /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
 11326570B SHAa527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea;
-NEVERrebuild/overwrite. Olderheap/RSSobservationsnotpersnapshotbyteproof.
+NEVERrebuild/overwrite. No per-snapshotbytes inferred from allocator-sensitiveRSS.
