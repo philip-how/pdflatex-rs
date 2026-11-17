@@ -134,7 +134,11 @@ fn retained_id(outcome: RetainOutcome) -> RetentionId {
     }
 }
 
-fn select(pool: &super::retention::SnapshotRetention, session: &Session, run: &super::snapshot::RunToken) -> (RetentionId, super::retention::SelectedCheckpoint) {
+fn select(
+    pool: &super::retention::SnapshotRetention,
+    session: &Session,
+    run: &super::snapshot::RunToken,
+) -> (RetentionId, super::retention::SelectedCheckpoint) {
     match pool.select(session, run, EditedInput::Disk) {
         SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
         SelectionOutcome::NotSelected(failure) => panic!(

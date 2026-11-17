@@ -853,3 +853,151 @@ fn retention_affinity_mutations_are_typed_before_any_insertion() {
     let _ = (saved_job, saved_origin, saved_hash);
     cleanup(&root);
 }
+
+#[test]
+fn retention_same_prefix_double_capture_prefers_newer_id_and_agrees() {
+    let Some(format) = format_path() else {
+        return;
+    };
+    let root = scratch("retention-double-capture-root");
+    let run = seeded_run(&format, &root, THREE_PAGE);
+    let session = open_continuity(&format, &run);
+    let mut owner = session.start(disk_request()).unwrap();
+    let run_token = owner.run_token().unwrap().clone();
+    pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
+    let first = capture(&owner);
+    let second = capture(&owner);
+    assert!(!Arc::ptr_eq(&first.capture_id, &second.capture_id));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let first_id = match pool.retain(&session, Arc::clone(&first)).unwrap() {
+        RetainOutcome::Retained { id, .. } => id,
+        _ => panic!("first capture"),
+    };
+    let second_id = match pool.retain(&session, Arc::clone(&second)).unwrap() {
+        RetainOutcome::Retained { id, .. } => id,
+        _ => panic!("second capture"),
+    };
+    assert!(second_id.value() > first_id.value());
+    owner.try_continue().unwrap();
+    owner.commit().unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("PAGE-3 text.", "PAGE-3 changed."),
+    )
+    .unwrap();
+    session.request_source_revision(&disk_request()).unwrap();
+    let earlier = first
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .unwrap();
+    let later = second
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .unwrap();
+    assert_eq!(earlier.prefix.raw_prefix_len, later.prefix.raw_prefix_len);
+    assert_eq!(earlier.prefix.next_line, later.prefix.next_line);
+    assert_eq!(earlier.edited_raw, later.edited_raw);
+    assert_eq!(earlier.replacement_lines, later.replacement_lines);
+    let (chosen, lease) = selected(pool.select(&session, &run_token, EditedInput::Disk));
+    assert_eq!(chosen, second_id);
+    assert_ne!(chosen, first_id);
+    let mut old_branch = first.instantiate_edited(earlier).unwrap();
+    let mut chosen_branch = lease.instantiate().unwrap();
+    assert!(!old_branch.try_continue().unwrap().exit_failure);
+    assert!(!chosen_branch.try_continue().unwrap().exit_failure);
+    assert_eq!(
+        super::snapshot_tests::artifacts(&mut old_branch),
+        super::snapshot_tests::artifacts(&mut chosen_branch)
+    );
+    assert_eq!(
+        super::snapshot_tests::terminal(&old_branch),
+        super::snapshot_tests::terminal(&chosen_branch)
+    );
+    cleanup(&root);
+}
+
+#[test]
+fn retention_remove_all_keeps_run_affinity_until_clear_then_new_run_selects() {
+    let Some(format) = format_path() else {
+        return;
+    };
+    let root = scratch("retention-clear-new-run-root");
+    let run = seeded_run(&format, &root, THREE_PAGE);
+    let session = open_continuity(&format, &run);
+    let mut old_owner = session.start(disk_request()).unwrap();
+    pause(&mut old_owner, SnapshotBoundary::AfterFirstShipout);
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let old_id = match pool.retain(&session, capture(&old_owner)).unwrap() {
+        RetainOutcome::Retained { id, .. } => id,
+        _ => panic!("old capture"),
+    };
+    assert!(pool.remove(&old_id).unwrap().is_some());
+    assert!(pool.is_empty());
+    assert!(pool.run_token().is_some());
+    let mut new_owner = session.start(disk_request()).unwrap();
+    let new_run = new_owner.run_token().unwrap().clone();
+    pause(&mut new_owner, SnapshotBoundary::AfterFirstShipout);
+    let new_snapshot = capture(&new_owner);
+    assert!(matches!(
+        pool.retain(&session, Arc::clone(&new_snapshot)),
+        Err(RetainError::DifferentRun)
+    ));
+    assert!(pool.is_empty());
+    pool.clear();
+    let new_id = match pool.retain(&session, new_snapshot).unwrap() {
+        RetainOutcome::Retained { id, .. } => id,
+        _ => panic!("new capture"),
+    };
+    assert!(new_id.value() > old_id.value());
+    assert!(pool.remove(&old_id).unwrap().is_none());
+    assert_eq!(pool.len(), 1);
+    new_owner.try_continue().unwrap();
+    new_owner.commit().unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("PAGE-3 text.", "PAGE-3 changed."),
+    )
+    .unwrap();
+    session.request_source_revision(&disk_request()).unwrap();
+    let (chosen, lease) = selected(pool.select(&session, &new_run, EditedInput::Disk));
+    assert_eq!(chosen, new_id);
+    let mut branch = lease.instantiate().unwrap();
+    assert!(!branch.try_continue().unwrap().exit_failure);
+    branch.commit().unwrap();
+    assert_eq!(session.continuity_head(), Some(2));
+    cleanup(&root);
+}
+
+#[test]
+fn retention_unknown_owner_refuses_without_mutating_pool_or_counters() {
+    let Some(format) = format_path() else {
+        return;
+    };
+    let root = scratch("retention-unknown-owner-root");
+    let run = seeded_run(&format, &root, THREE_PAGE);
+    let session = open_continuity(&format, &run);
+    let mut owner = session.start(disk_request()).unwrap();
+    let run_token = owner.run_token().unwrap().clone();
+    pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
+    let snap = capture(&owner);
+    let fingerprint = snap.fingerprint();
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
+    pool.retain(&session, Arc::clone(&snap)).unwrap();
+    let head = session.continuity_head();
+    let epoch = session.continuity_request_epoch();
+    session
+        .continuity_owner()
+        .unwrap()
+        .borrow_mut()
+        .mark_unknown("test partial publication");
+    let failure = selected_failure(pool.select(&session, &run_token, EditedInput::Disk));
+    assert!(matches!(
+        failure.kind,
+        SelectionFailureKind::NeedsNewSession { .. }
+    ));
+    assert_eq!(session.continuity_head(), head);
+    assert_eq!(session.continuity_request_epoch(), epoch);
+    assert_eq!(pool.len(), 1);
+    assert_eq!(snap.fingerprint(), fingerprint);
+    cleanup(&root);
+}

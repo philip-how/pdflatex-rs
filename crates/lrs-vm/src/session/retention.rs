@@ -11,14 +11,14 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::CompileAttempt;
+use super::Session;
 use super::continuity::{ContinuityError, DocumentJobKey, PublicationOwnerState};
 use super::edit::{
     EditAdmissionError, EditMismatch, EditSnapshotBaseline, EditUnavailableReason, EditedInput,
     MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
 };
-use super::snapshot::{RunToken, SessionSnapshot, SnapshotBoundary, SnapshotError};
-use super::CompileAttempt;
-use super::Session;
+use super::snapshot::{RunToken, SessionSnapshot, SnapshotError};
 
 /// A lifetime-bound id.  The opaque pool token prevents a raw numeric id from
 /// another pool being accepted by `remove`; ids are also never reused inside
@@ -69,7 +69,6 @@ pub(crate) enum RetainError {
     ContinuityRequired,
     EditedDescendant,
     NotSelectable(EditUnavailableReason),
-    Unsupported(String),
     IdSpaceExhausted,
 }
 
@@ -95,7 +94,6 @@ impl std::fmt::Display for RetainError {
             RetainError::NotSelectable(reason) => {
                 write!(f, "snapshot edit baseline is not selectable: {reason:?}")
             }
-            RetainError::Unsupported(reason) => write!(f, "retention unsupported: {reason}"),
             RetainError::IdSpaceExhausted => write!(f, "retention id space exhausted"),
         }
     }
@@ -257,7 +255,6 @@ struct PrefixIndex {
     raw_prefix_len: u64,
     raw_prefix_sha256: [u8; 32],
     next_line: usize,
-    line_count: usize,
     capture_request_epoch: u64,
 }
 
@@ -265,9 +262,8 @@ struct RetainedSnapshot {
     id: RetentionId,
     snapshot: Arc<SessionSnapshot>,
     prefix: PrefixIndex,
-    boundary: SnapshotBoundary,
-    pages: i32,
 }
+
 /// Deterministic count-bounded retention set for one original run.
 pub(crate) struct SnapshotRetention {
     capacity: NonZeroUsize,
@@ -413,21 +409,16 @@ impl SnapshotRetention {
         if self.affinity.is_none() {
             self.affinity = Some(candidate);
         }
-        let boundary = snapshot.boundary();
-        let pages = snapshot.vm.total_pages;
         let prefix = PrefixIndex {
             raw_prefix_len: prefix.raw_prefix_len,
             raw_prefix_sha256: prefix.raw_prefix_sha256,
             next_line: prefix.next_line,
-            line_count: prefix.line_count,
             capture_request_epoch: continuity.capture_request_epoch,
         };
         self.entries.push(RetainedSnapshot {
             id: id.clone(),
             snapshot,
             prefix,
-            boundary,
-            pages,
         });
         Ok(RetainOutcome::Retained { id, evicted })
     }
