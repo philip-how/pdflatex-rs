@@ -1680,17 +1680,8 @@ fn open_field_sensitive(dir: &Path) -> Session {
     .expect("field-sensitive session")
 }
 
-#[test]
-fn field_sensitive_edited_reuse_is_typed_unavailable_before_writes() {
-    if format_path().is_none() {
-        eprintln!("skipping field-sensitive admission: format missing");
-        return;
-    }
-    let root = scratch("field-sensitive-edit-unavailable");
-    let template = prepare_plain(&root);
-    let run_root = root.join("run");
-    copy_tree_preserving(&template, &run_root);
-    let session = open_field_sensitive(&run_root);
+fn paused_field_sensitive(dir: &Path) -> (Session, CompileAttempt, SessionSnapshot) {
+    let session = open_field_sensitive(dir);
     let mut attempt = start(&session, "main.tex", "main");
     match attempt
         .try_run_until(SnapshotBoundary::AfterFirstShipout)
@@ -1700,32 +1691,97 @@ fn field_sensitive_edited_reuse_is_typed_unavailable_before_writes() {
         RunUntil::Finished(status) => panic!("finished before snapshot: {status:?}"),
     }
     let snapshot = attempt.snapshot().expect("field-sensitive snapshot");
-    // Ordinary snapshot continuation is allowed; only edited reuse is
-    // explicitly unavailable in this staging slice.
+    (session, attempt, snapshot)
+}
+
+#[test]
+fn field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("field-sensitive-edit-admission");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
     let edited = plain_edit();
     std::fs::write(run_root.join("main.tex"), &edited).expect("post-capture edit");
-    let inventory_before: Vec<PathBuf> = std::fs::read_dir(&run_root)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into())
-        .collect();
-    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
-        Ok(_) => panic!("field-sensitive edited reuse must stay unavailable"),
-        Err(error) => error,
-    };
-    assert_eq!(
-        error,
-        EditAdmissionError::Unavailable(EditUnavailableReason::FieldSensitiveEditNotReady),
-        "{error:?}"
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("field-sensitive admission");
+    assert_eq!(admission.readset.policy, ObservationPolicy::FieldSensitive);
+    assert!(admission
+        .readset
+        .observations
+        .iter()
+        .any(|event| matches!(event, Observation::MetaProbe { .. })));
+    super::edit::validate_readset(&admission.readset, &admission.source)
+        .expect("fresh field-sensitive readset");
+    attempt.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn field_sensitive_captured_unavailable_probe_refuses_edited_reuse() {
+    if format_path().is_none() {
+        return;
+    }
+    use std::os::unix::fs::symlink;
+    let root = scratch("field-sensitive-edit-unavailable-probe");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
+    std::fs::write(run_root.join("main.tex"), plain_edit()).expect("post-capture edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("plain field-sensitive admission");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    symlink("absent.bin", external.join("dangling.bin")).unwrap();
+    let mut probe_layer = FileLayer::with_policy(
+        external.clone(),
+        external.clone(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::FieldSensitive,
     );
-    let mut inventory_after: Vec<PathBuf> = std::fs::read_dir(&run_root)
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().into())
-        .collect();
-    let mut inventory_before = inventory_before;
-    inventory_before.sort();
-    inventory_after.sort();
-    assert_eq!(inventory_before, inventory_after);
-    assert_eq!(std::fs::read(run_root.join("main.tex")).unwrap(), edited);
+    assert_eq!(probe_layer.file_size(Path::new("dangling.bin")), None);
+    let unavailable = probe_layer
+        .ledger()
+        .entries()
+        .iter()
+        .find(|event| matches!(event, Observation::MetaProbe { .. }))
+        .expect("explicit failure probe")
+        .clone();
+    let mut forged = admission.readset.clone();
+    forged.observations.push(unavailable);
+    let error = super::edit::validate_readset(&forged, &admission.source)
+        .expect_err("captured metadata failure must keep reuse unavailable");
+    assert_eq!(error.category, "ExternalScalarMetadataUnavailable");
+    attempt.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn field_sensitive_scalar_profile_mismatch_refuses() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("field-sensitive-profile-mismatch");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
+    std::fs::write(run_root.join("main.tex"), plain_edit()).expect("post-capture edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("field-sensitive admission");
+    let mut forged = admission.readset.clone();
+    forged.policy = ObservationPolicy::Enabled;
+    let error = super::edit::validate_readset(&forged, &admission.source)
+        .expect_err("scalar probe under Enabled profile must fail closed");
+    assert_eq!(error.category, "ObservationPolicyMismatch");
     attempt.discard();
     cleanup(&root);
 }
@@ -1768,6 +1824,7 @@ fn field_sensitive_scalar_runtime_guard_uses_actual_selected_field() {
     ));
 
     let mut readset = admission.readset.clone();
+    readset.policy = ObservationPolicy::FieldSensitive;
     readset.observations = probe_events;
     let mut layer = FileLayer::with_policy(
         run_root.clone(),
@@ -1796,4 +1853,128 @@ fn field_sensitive_scalar_runtime_guard_uses_actual_selected_field() {
     assert_eq!(poison.category, "ExternalMetadataChanged");
     owner.discard();
     cleanup(&root);
+}
+
+#[test]
+fn field_sensitive_scalar_runtime_does_not_use_overlay_receipt_as_external() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("field-sensitive-runtime-phase");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) =
+        paused_snapshot(&run_root, SnapshotBoundary::AfterFirstShipout);
+    std::fs::write(run_root.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("V1 admission for phase fixture");
+
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let mut probe_layer = FileLayer::with_policy(
+        external.clone(),
+        external.clone(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::FieldSensitive,
+    );
+    probe_layer.install_source(Path::new("stamp.bin"), b"12345678".to_vec());
+    assert_eq!(probe_layer.file_size(Path::new("stamp.bin")), Some(8));
+    let overlay_events = probe_layer.ledger().entries().to_vec();
+    assert!(matches!(
+        overlay_events.as_slice(),
+        [Observation::MetaProbe {
+            phase: ReadPhase::SourceOverlay,
+            probe: super::observation::MetaProbeKind::Size { len: 8 },
+            ..
+        }]
+    ));
+    // The same canonical path now exists externally with the same length.
+    std::fs::write(external.join("stamp.bin"), b"12345678").unwrap();
+
+    let mut readset = admission.readset.clone();
+    readset.policy = ObservationPolicy::FieldSensitive;
+    readset.observations = overlay_events;
+    let mut layer = FileLayer::with_policy(
+        run_root.clone(),
+        run_root.clone(),
+        Arc::new(session.resolver().fresh_memo_view()),
+        946_684_800,
+        ObservationPolicy::FieldSensitive,
+    );
+    layer.install_edit_guard(EditGuard::new(
+        readset,
+        admission.source.clone(),
+        admission.edited_raw_sha256,
+        admission.edited_raw.len() as u64,
+    ));
+    assert_eq!(layer.file_size(&external.join("stamp.bin")), Some(8));
+    let poison = layer
+        .edit_guard()
+        .and_then(|guard| guard.poisoned())
+        .expect("overlay receipt must not validate an external probe");
+    assert_eq!(poison.category, "UnreceiptedExternalScalarProbe");
+    owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn field_sensitive_main_raw_metadata_utility_stays_unavailable() {
+    if format_path().is_none() {
+        return;
+    }
+    let sources: [(&str, &[u8]); 2] = [
+        (
+            "size",
+            b"\\documentclass{article}\n\\typeout{MAIN-SIZE:\\pdffilesize{main.tex}}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n",
+        ),
+        (
+            "date",
+            b"\\documentclass{article}\n\\typeout{MAIN-DATE:\\pdffilemoddate{main.tex}}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n",
+        ),
+    ];
+    for (tag, source) in sources {
+        let root = scratch(&format!("field-sensitive-main-util-{tag}"));
+        let template = prepare_plain(&root);
+        let run_root = root.join("run");
+        copy_tree_preserving(&template, &run_root);
+        std::fs::write(run_root.join("main.tex"), source).unwrap();
+        let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
+        match &snapshot.edit_baseline {
+            EditSnapshotBaseline::Unavailable(EditUnavailableReason::MainSourceRawUtility(
+                detail,
+            )) => assert!(detail.contains("metadata"), "{tag}: {detail}"),
+            other => panic!("{tag}: unexpected baseline {other:?}"),
+        }
+        std::fs::write(
+            run_root.join("main.tex"),
+            source
+                .windows(b"Second page text.".len())
+                .position(|w| w == b"Second page text.")
+                .map(|offset| {
+                    let mut bytes = source.to_vec();
+                    bytes.splice(
+                        offset..offset + b"Second page text.".len(),
+                        b"Second page edited text.".iter().copied(),
+                    );
+                    bytes
+                })
+                .expect("marker"),
+        )
+        .unwrap();
+        let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+            Ok(_) => panic!("{tag}: main raw utility must stay unavailable"),
+            Err(error) => error,
+        };
+        match error {
+            EditAdmissionError::Unavailable(EditUnavailableReason::MainSourceRawUtility(
+                detail,
+            )) => assert!(detail.contains("metadata"), "{tag}: {detail}"),
+            other => panic!("{tag}: unexpected admission error {other:?}"),
+        }
+        attempt.discard();
+        cleanup(&root);
+    }
 }

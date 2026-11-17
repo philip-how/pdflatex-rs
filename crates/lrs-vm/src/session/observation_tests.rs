@@ -950,7 +950,7 @@ fn field_sensitive_size_and_date_probes_record_actual_scalar_results() {
         ]
     );
     assert!(layer.ledger().enabled());
-    assert!(!layer.ledger().edit_admission_available());
+    assert!(layer.ledger().edit_admission_available());
     cleanup(&dir);
 }
 
@@ -1161,7 +1161,7 @@ fn field_sensitive_metadata_failure_records_explicit_shape_and_replay_fails_clos
         .expect("resolved-target metadata failure must be recorded");
     assert_eq!(probe, MetaProbeKind::Unavailable);
     assert_eq!(target.symlink.as_deref(), Some(Path::new("absent.bin")));
-    assert!(!layer.ledger().edit_admission_available());
+    assert!(layer.ledger().edit_admission_available());
 
     assert_eq!(validate_scalar_probe(target, &probe), Ok(()));
     std::fs::write(dir.join("absent.bin"), b"now present").unwrap();
@@ -1221,4 +1221,55 @@ fn field_sensitive_scalar_replay_compares_only_actual_selected_field() {
     assert_eq!(error.category, "ExternalScalarSizeChanged");
     cleanup(&dir);
     cleanup(&outside);
+}
+
+#[test]
+fn field_sensitive_scalar_provenance_binds_ancestor_and_leaf_symlinks() {
+    use super::edit::validate_scalar_probe;
+    use std::os::unix::fs::symlink;
+    let dir = scratch("field-sensitive-provenance");
+    std::fs::create_dir_all(dir.join("a")).unwrap();
+    std::fs::create_dir_all(dir.join("b")).unwrap();
+    std::fs::write(dir.join("a/stamp.bin"), b"A").unwrap();
+    std::fs::write(dir.join("b/stamp.bin"), b"A").unwrap();
+    symlink("a", dir.join("anc")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("anc/stamp.bin")), Some(1));
+    let (target, probe) = observations(&layer)
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target.clone(), *probe)),
+            _ => None,
+        })
+        .expect("ancestor-symlink probe");
+    assert!(target.symlink.is_none(), "leaf itself is regular");
+    assert_eq!(validate_scalar_probe(&target, &probe), Ok(()));
+
+    // Unchanged leaf spelling, retargeted ancestor: same read_link text is
+    // absent here, so only fresh canonical resolution can catch this.
+    std::fs::remove_file(dir.join("anc")).unwrap();
+    symlink("b", dir.join("anc")).unwrap();
+    let error =
+        validate_scalar_probe(&target, &probe).expect_err("ancestor retarget must refuse");
+    assert_eq!(error.category, "ExternalScalarProvenanceChanged");
+
+    // Leaf symlink text change also refuses even with identical bytes/len.
+    symlink("a/stamp.bin", dir.join("leaf.bin")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("leaf.bin")), Some(1));
+    let (leaf_target, leaf_probe) = observations(&layer)
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target.clone(), *probe)),
+            _ => None,
+        })
+        .expect("leaf-symlink probe");
+    assert_eq!(leaf_target.symlink.as_deref(), Some(Path::new("a/stamp.bin")));
+    assert_eq!(validate_scalar_probe(&leaf_target, &leaf_probe), Ok(()));
+    std::fs::remove_file(dir.join("leaf.bin")).unwrap();
+    symlink("b/stamp.bin", dir.join("leaf.bin")).unwrap();
+    let error = validate_scalar_probe(&leaf_target, &leaf_probe)
+        .expect_err("leaf symlink retarget must refuse");
+    assert_eq!(error.category, "ExternalScalarProvenanceChanged");
+    cleanup(&dir);
 }

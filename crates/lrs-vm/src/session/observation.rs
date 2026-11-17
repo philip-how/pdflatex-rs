@@ -748,13 +748,11 @@ impl ObservationLedger {
         self.local_baseline.as_ref()
     }
 
-    /// Future edit admission requires the reviewed V1 profile.  The
-    /// field-sensitive profile records probes but exposes no edited reuse
-    /// until its full validator set exists; this flag stays false for it.
+    /// Future edit admission requires an opt-in, non-overflowed ledger.  The
+    /// field-sensitive profile is admitted only together with its full
+    /// validator set; unknown/mixed receipts still fail closed there.
     pub(crate) fn edit_admission_available(&self) -> bool {
-        matches!(self.policy, ObservationPolicy::Enabled)
-            && self.unavailable.is_none()
-            && !self.overflowed
+        self.enabled() && self.unavailable.is_none() && !self.overflowed
     }
 
     pub(crate) fn mark_unavailable(&mut self, reason: ObservationUnavailable) {

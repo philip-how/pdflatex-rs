@@ -25,18 +25,14 @@ use super::continuity::{
 };
 use super::io::{FileLayer, LookupVia, ReadMode, Target};
 use super::observation::{
-    LocalBaselineFingerprint, Observation, ResolverBaselineIdentity, SourceOrigin, env_sha256,
-    translated_lines_sha256,
+    LocalBaselineFingerprint, Observation, ObservationPolicy, ResolverBaselineIdentity,
+    SourceOrigin, env_sha256, translated_lines_sha256,
 };
 use super::observation::{MetaProbeKind, ReadPhase, TargetIdentity};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EditUnavailableReason {
     ObservationDisabled,
-    /// Field-sensitive probes are recorded, but edited reuse needs the P1
-    /// readset/runtime/commit/main-utility/profile validators that do not
-    /// exist yet.  Typed fail-closed, not a silent Enabled fallback.
-    FieldSensitiveEditNotReady,
     NoSourceReceipt,
     MultipleSourceReceipts,
     SourceChangedBeforeCapture,
@@ -200,6 +196,10 @@ pub(crate) enum EditSnapshotBaseline {
 #[derive(Clone)]
 pub(crate) struct EditReadset {
     pub(crate) observations: Vec<Observation>,
+    /// Captured observation profile.  FieldSensitive legitimately mixes full
+    /// `Stat` (import) with scalar probes; any probe under another profile is
+    /// a mismatch and fails closed.
+    pub(crate) policy: ObservationPolicy,
     pub(crate) local_baseline: LocalBaselineFingerprint,
     /// Derived verified current world when continuity is enabled.  Captured
     /// observations/local baseline remain immutable history.
@@ -495,6 +495,20 @@ impl EditGuard {
         if self.poisoned.is_some() || !matches!(phase, ReadPhase::ExternalInputBaseline) {
             return;
         }
+        if !self.readset.policy.is_field_sensitive() {
+            self.note_poison(EditMismatch::new(
+                "ScalarProbeProfileMismatch",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        }
+        if matches!(probe, MetaProbeKind::Unavailable) {
+            self.note_poison(EditMismatch::new(
+                "ExternalScalarMetadataUnavailable",
+                target.entry_path.display().to_string(),
+            ));
+            return;
+        }
         if target.id == self.source.canonical {
             if self.source.origin == MainSourceOrigin::Disk {
                 self.note_poison(EditMismatch::new(
@@ -506,7 +520,7 @@ impl EditGuard {
         }
         let expected = self
             .readset
-            .expected_scalar_probe(&target.id, probe);
+            .expected_scalar_probe(&target.id, probe, phase);
         let Some((recorded_target, recorded_probe, recorded_phase)) = expected else {
             self.note_poison(EditMismatch::new(
                 "UnreceiptedExternalScalarProbe",
@@ -521,7 +535,10 @@ impl EditGuard {
             ));
             return;
         }
-        if recorded_phase != phase || recorded_probe != probe {
+        if matches!(recorded_probe, MetaProbeKind::Unavailable)
+            || recorded_phase != phase
+            || recorded_probe != probe
+        {
             self.note_poison(EditMismatch::new(
                 "ExternalMetadataChanged",
                 target.entry_path.display().to_string(),
@@ -766,18 +783,36 @@ impl EditReadset {
         &self,
         id: &Path,
         probe: &MetaProbeKind,
+        phase: ReadPhase,
     ) -> Option<(&TargetIdentity, &MetaProbeKind, ReadPhase)> {
         self.observations.iter().find_map(|event| match event {
             Observation::MetaProbe {
                 target,
                 probe: recorded,
-                phase,
+                phase: recorded_phase,
                 ..
-            } if target.id == id && recorded.same_kind(probe) => {
-                Some((target, recorded, *phase))
+            } if target.id == id
+                && *recorded_phase == phase
+                && recorded.same_kind(probe) =>
+            {
+                Some((target, recorded, *recorded_phase))
             }
             _ => None,
         })
+    }
+
+    fn validate_policy(&self) -> Result<(), EditMismatch> {
+        let has_probe = self
+            .observations
+            .iter()
+            .any(|event| matches!(event, Observation::MetaProbe { .. }));
+        if has_probe && !self.policy.is_field_sensitive() {
+            return Err(EditMismatch::new(
+                "ObservationPolicyMismatch",
+                "scalar probe captured under a non-field-sensitive profile",
+            ));
+        }
+        Ok(())
     }
 
     fn expected_stat(
@@ -812,6 +847,7 @@ pub(crate) fn validate_readset(
     readset: &EditReadset,
     main: &MainSourceBaseline,
 ) -> Result<(), EditMismatch> {
+    readset.validate_policy()?;
     revalidate_resolver(readset)?;
     let view = readset.resolver.fresh_memo_view();
     for event in &readset.observations {
@@ -944,6 +980,12 @@ pub(crate) fn validate_readset(
                 phase,
                 ..
             } => {
+                if matches!(probe, MetaProbeKind::Unavailable) {
+                    return Err(EditMismatch::new(
+                        "ExternalScalarMetadataUnavailable",
+                        target.entry_path.display().to_string(),
+                    ));
+                }
                 if matches!(phase, ReadPhase::ExternalInputBaseline) {
                     validate_scalar_probe(target, probe)?;
                 }
@@ -1076,7 +1118,10 @@ pub(crate) fn validate_scalar_probe(
             target.entry_path.display().to_string(),
         ));
     }
-    if target.symlink.is_none() {
+    // Fresh full canonical resolution binds ancestor and leaf symlinks, even
+    // when the final entry itself is a symlink.  read_link text alone is not
+    // enough.
+    {
         let canonical = std::fs::canonicalize(&target.entry_path).map_err(|error| {
             EditMismatch::new(
                 "ExternalScalarProvenanceChanged",
@@ -1501,9 +1546,6 @@ pub(crate) fn capture_main_source_baseline(
     if !ledger.enabled() {
         return Err(EditUnavailableReason::ObservationDisabled);
     }
-    if ledger.policy().is_field_sensitive() {
-        return Err(EditUnavailableReason::FieldSensitiveEditNotReady);
-    }
     let mut receipts = ledger.entries().iter().filter_map(|event| match event {
         Observation::SourceOpen {
             file_index,
@@ -1591,11 +1633,6 @@ pub(crate) fn capture_edit_baseline(vm: &crate::Vm) -> EditSnapshotBaseline {
     };
     if !ledger.enabled() {
         return EditSnapshotBaseline::Unavailable(EditUnavailableReason::ObservationDisabled);
-    }
-    if ledger.policy().is_field_sensitive() {
-        return EditSnapshotBaseline::Unavailable(
-            EditUnavailableReason::FieldSensitiveEditNotReady,
-        );
     }
     if !ledger
         .local_baseline()
@@ -2196,6 +2233,7 @@ fn build_readset(
     let resolver = Arc::new(session.resolver().fresh_memo_view());
     Ok(EditReadset {
         observations: ledger.entries().to_vec(),
+        policy: ledger.policy(),
         local_baseline: local,
         expected_world: None,
         resolver_baseline,
