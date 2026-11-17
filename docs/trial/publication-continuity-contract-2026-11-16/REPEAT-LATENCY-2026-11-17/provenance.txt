@@ -1,0 +1,77 @@
+REPEATED EDITED PUBLICATION LATENCY - PROVENANCE
+actual UTC: start 2026-11-17T11:14Z; retained run ~11:33Z; packet 11:40Z
+
+Source / accepted input
+  branch: t3/repeated-publication-latency
+  HEAD at research commit: 791074c53b2987af267a382ef4423427478554af
+  crates tree: 4dd5a417528d96c410dfa7ac3f30318686feaace
+  reviewed source: c8a03d1695760c2ed06b732cded00d88c80b543f
+  comment-only acceptance: 381fbb53 (one obsolete two-line source comment)
+  merge: f1c288fffefa2d010911cd1f64691f746585494f
+  accepted full suite (input, not re-run): 770 passed / 0 failed / 66 ignored,
+    25 sections, schema33; final Sol HIGH GO exact source+docs 123b10a5.
+  temporary driver patch changes only:
+    crates/lrs-vm/src/session/mod.rs (+2, test module declaration)
+    crates/lrs-vm/src/session/repeat_latency_tests.rs (new, test-only)
+  protected source diff after restore: EMPTY (crates tree unchanged).
+
+Host
+  Linux philip-lenovo 6.17.0-41-generic #41-Ubuntu SMP PREEMPT_DYNAMIC
+  x86_64; Intel i5-1135G7, 4 cores / 8 logical CPUs; CPU 3 pinned for run;
+  fixed profile clock 946684800 s; serial one-job execution.
+  No competing cargo/rustc/pdflatex/lualatex/xelatex process at run start.
+  No profiler or counter build was used for the reported samples.
+
+Toolchain
+  rustc 1.99.1 (58cf8f9c3 2026-10-13)
+  cargo 1.99.1 (5f94df478 2026-08-27)
+  CARGO_INCREMENTAL=0, -j1, CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target,
+  TMPDIR=/var/tmp. No duplicate target was created.
+
+Format (genuine, unchanged, never rebuilt)
+  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+  11326570 bytes
+  SHA256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+
+Frozen helper (only executable frozen)
+  /var/tmp/lrs-repeat-latency-2026-11-17/helpers/lrs_vm-repeat-latency-2e9ad020dd81c7a8
+  10067880 bytes
+  SHA256 667426ba3366c048788ad15a2d9615499393047a5a3276da3c84fe149adef493
+  477 listed tests = accepted 476 + temporary driver test
+  driver test: session::repeat_latency_tests::repeat_latency_matrix
+  retained driver run: ok, 1 passed, 0 failed, 476 filtered, 12.93 s
+  source build output:
+  /var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+  (same bytes copied to the frozen path)
+
+Driver patch
+  /var/tmp/lrs-repeat-latency-2026-11-17/driver.patch
+  44887 bytes, 1108 added lines
+  SHA256 6aa7d338448a8f86478294e2f5a9984efc7561ead72907ff13bd46e6bbf35f55
+
+Retained measurement
+  OUT=/var/tmp/lrs-repeat-latency-2026-11-17
+  command: taskset -c 3 env LRS_REPEAT_LATENCY_RUN=1 \
+    LRS_REPEAT_LATENCY_OUT=$OUT \
+    LRS_SESSION_FORMAT=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt \
+    RUST_MIN_STACK=16777216 $HELPER \
+    --exact session::repeat_latency_tests::repeat_latency_matrix --nocapture
+  result: all_ok=true refusal=true neutrality=true; 546 independent checks,
+  0 failures.
+
+Prior frozen assets (untouched)
+  /var/tmp/lrs-field-sensitive-final-2026-11-17/helpers/lrs_vm-field-sensitive-final
+  105994648 bytes SHA256 dd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97
+  unchanged. All prior proofs/history/helpers/formats retained.
+  No cache cleanup was performed during the writer/measurement run.
+
+Storage
+  last free before/after build and retained run: ~2.6 GiB.
+  Stopped well above the 1.5 GiB floor; no target duplication or deletion.
+
+Retention note
+  Two earlier development executions of the driver used pre-final control
+  predicates/JSON quoting, not different timing code. They were not retained
+  and are not used. The retained run is the single execution of the frozen
+  helper above; all nine edits per row and all seven measured samples are
+  present, with no dropped, retried or threshold-rescued sample.
