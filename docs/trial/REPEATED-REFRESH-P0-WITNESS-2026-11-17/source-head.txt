@@ -1,0 +1,5 @@
+commit 860e47788dd7bca3933d22ad4c7f4468d4388e25
+Author: Philip Howard <161447541+philip-how@users.noreply.github.com>
+Date:   Wed Nov 18 08:44:59 2026 +1100
+
+    feat(vm): carry checked repeated-refresh revision witness

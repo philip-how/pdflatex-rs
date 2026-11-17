@@ -1,0 +1,13 @@
+{
+  "source_tests": "41cc4554d22dbd793dc1fecab4f939ceb37da9df",
+  "crates_tree": "475c6a7c95fa465717e14f961f71ddf933defe3e",
+  "helper": "/var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554",
+  "size": 108792672,
+  "sha256": "986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9",
+  "test_names": 540,
+  "refresh_names": 35,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_size": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "matches_owner_p2_helper_bytes": true
+}

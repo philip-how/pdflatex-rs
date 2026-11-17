@@ -201,23 +201,319 @@ pub(crate) enum EditSnapshotBaseline {
 
 /// Provenance of the source revision represented by a baseline.  The original
 /// variant names the actual captured `SourceOpen`; the derived variant records
-/// the original open plus one admitted edit.  It is audit data, not a receipt
-/// and never a replacement for the immutable ledger event.
+/// the immutable original anchor, the immediately selected parent revision and
+/// this admitted edit.  It is audit data, not a receipt and never a replacement
+/// for the immutable ledger event.  It is fixed-size: no history vector, parent
+/// Arc chain, cumulative digest or live owner handle is retained.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SourceRevisionProvenance {
     OriginalOpen {
         open_seq: u64,
         raw_len: u64,
         raw_sha256: [u8; 32],
+        translated_lines_sha256: [u8; 32],
+        line_count: usize,
+        xord_sha256: [u8; 32],
     },
     DerivedFromEdit {
-        parent_open_seq: u64,
+        // The one physical open this revision descends from.
+        original_open_seq: u64,
+        original_raw_len: u64,
+        original_raw_sha256: [u8; 32],
+        original_translated_lines_sha256: [u8; 32],
+        original_line_count: usize,
+        original_xord_sha256: [u8; 32],
+        // The immediately selected revision, not the whole history.
+        parent_generation: u64,
         parent_raw_len: u64,
         parent_raw_sha256: [u8; 32],
+        // This admitted edit.
         request_epoch: u64,
         admitted_raw_len: u64,
         admitted_raw_sha256: [u8; 32],
+        admitted_translated_lines_sha256: [u8; 32],
+        admitted_line_count: usize,
     },
+}
+
+/// One checked revision identity: generation plus the fixed-size provenance
+/// above.  This is plain data and never contains a live owner or a disk read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SourceRevisionWitness {
+    pub(crate) generation: u64,
+    pub(crate) provenance: SourceRevisionProvenance,
+}
+
+/// Typed refusal from the additive revision-witness shape/coherence checks.
+/// It is crate-private and does not replace any existing refusal category.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RevisionWitnessError {
+    OriginalGeneration,
+    ParentGeneration,
+    GenerationOverflow,
+    AnchorMismatch,
+    ParentRawMismatch,
+    AdmittedRawMismatch,
+    RequestEpochMismatch,
+}
+
+impl SourceRevisionWitness {
+    /// Build the `g0` original witness from an actual captured original
+    /// baseline.  Generation 0 is the only legal original generation.
+    pub(crate) fn original(source: &MainSourceBaseline) -> SourceRevisionWitness {
+        SourceRevisionWitness {
+            generation: 0,
+            provenance: SourceRevisionProvenance::OriginalOpen {
+                open_seq: source.open_seq,
+                raw_len: source.raw_len,
+                raw_sha256: source.raw_sha256,
+                translated_lines_sha256: source.translated_lines_sha256,
+                line_count: source.line_count,
+                xord_sha256: source.xord_sha256,
+            },
+        }
+    }
+
+    /// Current raw facts of this revision: the original open for `OriginalOpen`
+    /// and the admitted raw for `DerivedFromEdit`.
+    pub(crate) fn current_raw(&self) -> (u64, [u8; 32]) {
+        match &self.provenance {
+            SourceRevisionProvenance::OriginalOpen {
+                raw_len,
+                raw_sha256,
+                ..
+            } => (*raw_len, *raw_sha256),
+            SourceRevisionProvenance::DerivedFromEdit {
+                admitted_raw_len,
+                admitted_raw_sha256,
+                ..
+            } => (*admitted_raw_len, *admitted_raw_sha256),
+        }
+    }
+
+    /// Current full translated-line facts of this revision.
+    pub(crate) fn current_line_facts(&self) -> ([u8; 32], usize) {
+        match &self.provenance {
+            SourceRevisionProvenance::OriginalOpen {
+                translated_lines_sha256,
+                line_count,
+                ..
+            } => (*translated_lines_sha256, *line_count),
+            SourceRevisionProvenance::DerivedFromEdit {
+                admitted_translated_lines_sha256,
+                admitted_line_count,
+                ..
+            } => (*admitted_translated_lines_sha256, *admitted_line_count),
+        }
+    }
+
+    /// Immutable original-anchor facts: open sequence, original raw, original
+    /// full line bank/count and xord.
+    pub(crate) fn anchor(&self) -> (u64, u64, [u8; 32], [u8; 32], usize, [u8; 32]) {
+        match &self.provenance {
+            SourceRevisionProvenance::OriginalOpen {
+                open_seq,
+                raw_len,
+                raw_sha256,
+                translated_lines_sha256,
+                line_count,
+                xord_sha256,
+            } => (
+                *open_seq,
+                *raw_len,
+                *raw_sha256,
+                *translated_lines_sha256,
+                *line_count,
+                *xord_sha256,
+            ),
+            SourceRevisionProvenance::DerivedFromEdit {
+                original_open_seq,
+                original_raw_len,
+                original_raw_sha256,
+                original_translated_lines_sha256,
+                original_line_count,
+                original_xord_sha256,
+                ..
+            } => (
+                *original_open_seq,
+                *original_raw_len,
+                *original_raw_sha256,
+                *original_translated_lines_sha256,
+                *original_line_count,
+                *original_xord_sha256,
+            ),
+        }
+    }
+
+    /// Shape coherence only: an original revision is generation 0 and a derived
+    /// revision is exactly one checked step above its parent generation.
+    pub(crate) fn validate(&self) -> Result<(), RevisionWitnessError> {
+        match &self.provenance {
+            SourceRevisionProvenance::OriginalOpen { .. } => {
+                if self.generation == 0 {
+                    Ok(())
+                } else {
+                    Err(RevisionWitnessError::OriginalGeneration)
+                }
+            }
+            SourceRevisionProvenance::DerivedFromEdit {
+                parent_generation, ..
+            } => match parent_generation.checked_add(1) {
+                Some(expected) if expected == self.generation => Ok(()),
+                Some(_) => Err(RevisionWitnessError::ParentGeneration),
+                None => Err(RevisionWitnessError::GenerationOverflow),
+            },
+        }
+    }
+
+    /// Compare the witness's current revision facts against a selected source
+    /// baseline.  `open_seq` and xord are the immutable anchor facts every
+    /// baseline copies unchanged; current raw and full translated-line facts
+    /// must match the selected revision, never the original raw after `g0`.
+    pub(crate) fn matches_source(&self, source: &MainSourceBaseline) -> bool {
+        self.current_raw() == (source.raw_len, source.raw_sha256)
+            && self.current_line_facts() == (source.translated_lines_sha256, source.line_count)
+            && self.anchor().0 == source.open_seq
+            && self.anchor().5 == source.xord_sha256
+    }
+}
+
+/// Check that a derived provenance is exactly one checked child of `parent`:
+/// parent generation/current raw equality, unchanged original anchor, the exact
+/// admitted raw of the binding and the request epoch that authorized it.
+pub(crate) fn check_revision_child(
+    child: &SourceRevisionProvenance,
+    parent: &SourceRevisionWitness,
+    request_epoch: u64,
+    admitted: (u64, [u8; 32], [u8; 32], usize),
+) -> Result<(), RevisionWitnessError> {
+    parent.validate()?;
+    let SourceRevisionProvenance::DerivedFromEdit {
+        original_open_seq,
+        original_raw_len,
+        original_raw_sha256,
+        original_translated_lines_sha256,
+        original_line_count,
+        original_xord_sha256,
+        parent_generation,
+        parent_raw_len,
+        parent_raw_sha256,
+        request_epoch: child_epoch,
+        admitted_raw_len,
+        admitted_raw_sha256,
+        admitted_translated_lines_sha256,
+        admitted_line_count,
+    } = child
+    else {
+        return Err(RevisionWitnessError::ParentGeneration);
+    };
+    let (open_seq, raw_len, raw_sha256, lines, count, xord) = parent.anchor();
+    if (*original_open_seq, *original_raw_len, *original_raw_sha256, *original_translated_lines_sha256, *original_line_count, *original_xord_sha256)
+        != (open_seq, raw_len, raw_sha256, lines, count, xord)
+    {
+        return Err(RevisionWitnessError::AnchorMismatch);
+    }
+    if *parent_generation != parent.generation {
+        return Err(RevisionWitnessError::ParentGeneration);
+    }
+    if (*parent_raw_len, *parent_raw_sha256) != parent.current_raw() {
+        return Err(RevisionWitnessError::ParentRawMismatch);
+    }
+    if (*admitted_raw_len, *admitted_raw_sha256, *admitted_translated_lines_sha256, *admitted_line_count)
+        != admitted
+    {
+        return Err(RevisionWitnessError::AdmittedRawMismatch);
+    }
+    if *child_epoch != request_epoch {
+        return Err(RevisionWitnessError::RequestEpochMismatch);
+    }
+    Ok(())
+}
+
+/// Rebuild the checked revision witness of a selected immutable snapshot.  An
+/// original snapshot supplies its actual original baseline anchor at generation
+/// 0; a staged snapshot supplies the checked binding's `to_generation` and
+/// provenance.  The snapshot's continuity main identity and edit baseline must
+/// agree with the witness; no disk bytes or caller hash are consulted.
+pub(crate) fn revision_from_snapshot(
+    snapshot: &super::snapshot::SessionSnapshot,
+) -> Result<SourceRevisionWitness, EditUnavailableReason> {
+    let continuity = snapshot
+        .continuity
+        .as_ref()
+        .ok_or(EditUnavailableReason::ContinuityUnavailable)?;
+    let source = match &snapshot.edit_baseline {
+        EditSnapshotBaseline::Available { source, .. } => source,
+        EditSnapshotBaseline::Unavailable(reason) => return Err(reason.clone()),
+    };
+    if continuity.main.raw_len != source.raw_len
+        || continuity.main.raw_sha256 != source.raw_sha256
+    {
+        return Err(EditUnavailableReason::SourceRevisionMismatch);
+    }
+    if let Some(staged) = &snapshot.staged {
+        if staged.to_generation != continuity.capture_generation
+            || staged.request_epoch != continuity.capture_request_epoch
+            || staged.head_before != continuity.capture_head
+            || staged.from_generation.checked_add(1) != Some(staged.to_generation)
+            || staged.source.raw_len != source.raw_len
+            || staged.source.raw_sha256 != source.raw_sha256
+            || staged.source.translated_lines_sha256 != source.translated_lines_sha256
+            || staged.source.line_count != source.line_count
+            || staged.source.open_seq != source.open_seq
+        {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+        if staged.parent_revision.generation != staged.from_generation
+            || staged
+                .parent_revision
+                .generation
+                .checked_add(1)
+                != Some(staged.to_generation)
+        {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+        staged
+            .parent_revision
+            .validate()
+            .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+        check_revision_child(
+            &staged.provenance,
+            &staged.parent_revision,
+            staged.request_epoch,
+            (
+                source.raw_len,
+                source.raw_sha256,
+                source.translated_lines_sha256,
+                source.line_count,
+            ),
+        )
+        .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+        let witness = SourceRevisionWitness {
+            generation: staged.to_generation,
+            provenance: staged.provenance.clone(),
+        };
+        witness
+            .validate()
+            .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+        if !witness.matches_source(source) {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+        Ok(witness)
+    } else {
+        if !snapshot
+            .lineage
+            .as_ref()
+            .is_some_and(|lineage| lineage.is_original())
+        {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+        let witness = SourceRevisionWitness::original(source);
+        if !witness.matches_source(source) {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+        Ok(witness)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -263,6 +559,10 @@ pub(crate) struct SessionEditAdmission {
     /// Present only for an opt-in continuity admission; carries the Bound
     /// ticket and exact expected world used by runtime/rebind/commit guards.
     pub(crate) continuity: Option<ContinuityAdmission>,
+    /// Checked revision witness of the selected parent snapshot, built from its
+    /// immutable binding/baseline.  `None` on the ordinary path and never a
+    /// caller-supplied value.
+    pub(crate) parent_revision: Option<SourceRevisionWitness>,
 }
 
 const MAX_LATE_RESOURCES: usize = 4096;
@@ -1727,6 +2027,27 @@ pub(crate) fn capture_derived_edit_baseline(
     vm: &crate::Vm,
     ticket: &ContinuityTicket,
 ) -> Result<DerivedSourceBaseline, EditUnavailableReason> {
+    // The accepted g0 test keeps its two-argument call shape.  The witness is
+    // rebuilt from the actual guard source and then rechecked below against the
+    // one original receipt and the ticket generation.
+    let witness = {
+        let layer = vm
+            .host
+            .attempt_layer()
+            .ok_or(EditUnavailableReason::DerivedGuardMissing)?;
+        let guard = layer
+            .edit_guard()
+            .ok_or(EditUnavailableReason::DerivedGuardMissing)?;
+        SourceRevisionWitness::original(&guard.source)
+    };
+    capture_derived_edit_baseline_with_parent(vm, ticket, &witness)
+}
+
+pub(crate) fn capture_derived_edit_baseline_with_parent(
+    vm: &crate::Vm,
+    ticket: &ContinuityTicket,
+    parent_revision: &SourceRevisionWitness,
+) -> Result<DerivedSourceBaseline, EditUnavailableReason> {
     let layer = vm
         .host
         .attempt_layer()
@@ -1739,6 +2060,14 @@ pub(crate) fn capture_derived_edit_baseline(
             "{}: {}",
             mismatch.category, mismatch.detail
         )));
+    }
+    parent_revision
+        .validate()
+        .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+    if ticket.generation() != parent_revision.generation
+        || !parent_revision.matches_source(&guard.source)
+    {
+        return Err(EditUnavailableReason::SourceRevisionMismatch);
     }
     ticket
         .handle()
@@ -1825,16 +2154,47 @@ pub(crate) fn capture_derived_edit_baseline(
             return Err(EditUnavailableReason::MainSourceAliased);
         }
     };
-    if parent.open_seq != open_seq
-        || parent.canonical != target.id
-        || parent.raw_len != receipt_raw_len
-        || parent.raw_sha256 != receipt_raw_sha256
-        || parent.xord_sha256 != receipt_xord_sha256
-        || parent.origin != receipt_origin
-        || parent.translated_lines_sha256 != receipt_lines_sha256
-        || parent.line_count != receipt_line_count
-    {
-        return Err(EditUnavailableReason::SourceRevisionMismatch);
+    if parent_revision.generation == 0 {
+        // Accepted g0 equivalence: the guard source is the original baseline
+        // and every receipt value/refusal stays exactly as before.
+        if !matches!(
+            parent_revision.provenance,
+            SourceRevisionProvenance::OriginalOpen { .. }
+        ) || parent.open_seq != open_seq
+            || parent.canonical != target.id
+            || parent.raw_len != receipt_raw_len
+            || parent.raw_sha256 != receipt_raw_sha256
+            || parent.xord_sha256 != receipt_xord_sha256
+            || parent.origin != receipt_origin
+            || parent.translated_lines_sha256 != receipt_lines_sha256
+            || parent.line_count != receipt_line_count
+        {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
+    } else {
+        // At g>=1 the physical receipt is still the immutable original open,
+        // while the selected parent's current raw/line facts come from the
+        // checked revision witness, not from the original raw.
+        let (anchor_open, anchor_raw_len, anchor_raw_sha, anchor_lines, anchor_count, anchor_xord) =
+            parent_revision.anchor();
+        if !matches!(
+            parent_revision.provenance,
+            SourceRevisionProvenance::DerivedFromEdit { .. }
+        ) || parent.canonical != target.id
+            || parent.origin != receipt_origin
+            || parent.open_seq != open_seq
+            || anchor_open != open_seq
+            || anchor_raw_len != receipt_raw_len
+            || anchor_raw_sha != receipt_raw_sha256
+            || anchor_lines != receipt_lines_sha256
+            || anchor_count != receipt_line_count
+            || anchor_xord != receipt_xord_sha256
+            || parent_revision.current_raw() != (parent.raw_len, parent.raw_sha256)
+            || parent_revision.current_line_facts()
+                != (parent.translated_lines_sha256, parent.line_count)
+        {
+            return Err(EditUnavailableReason::SourceRevisionMismatch);
+        }
     }
 
     if parent.origin != MainSourceOrigin::Disk {
@@ -1940,13 +2300,28 @@ pub(crate) fn capture_derived_edit_baseline(
         line_count: lines.len(),
         ..parent.clone()
     };
+    // The original anchor is copied unchanged from the checked selected-parent
+    // witness; the immediate parent current facts are that witness's current
+    // raw/line facts; the admitted facts are this branch's guard bytes and the
+    // actual full translated line bank proven above.
+    let (original_open_seq, original_raw_len, original_raw_sha256, original_lines, original_count, original_xord) =
+        parent_revision.anchor();
+    let admitted_lines = translated_lines_sha256(&lines);
     let provenance = SourceRevisionProvenance::DerivedFromEdit {
-        parent_open_seq: parent.open_seq,
-        parent_raw_len: parent.raw_len,
-        parent_raw_sha256: parent.raw_sha256,
+        original_open_seq,
+        original_raw_len,
+        original_raw_sha256,
+        original_translated_lines_sha256: original_lines,
+        original_line_count: original_count,
+        original_xord_sha256: original_xord,
+        parent_generation: parent_revision.generation,
+        parent_raw_len: parent_revision.current_raw().0,
+        parent_raw_sha256: parent_revision.current_raw().1,
         request_epoch,
         admitted_raw_len: guard.admitted_raw_len,
         admitted_raw_sha256: guard.admitted_raw_sha256,
+        admitted_translated_lines_sha256: admitted_lines,
+        admitted_line_count: lines.len(),
     };
     Ok(DerivedSourceBaseline {
         source,
@@ -2507,6 +2882,10 @@ pub(crate) fn admit(
             "captured environment digest changed".into(),
         ));
     }
+    let parent_revision = match &continuity {
+        Some(_) => Some(revision_from_snapshot(snapshot).map_err(EditAdmissionError::Unavailable)?),
+        None => None,
+    };
     let next_line = prefix.next_line;
     Ok(SessionEditAdmission {
         snapshot_id: Arc::clone(&snapshot.capture_id),
@@ -2517,6 +2896,7 @@ pub(crate) fn admit(
         edited_raw,
         readset,
         continuity,
+        parent_revision,
     })
 }
 

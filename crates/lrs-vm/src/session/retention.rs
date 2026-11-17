@@ -15,8 +15,9 @@ use super::CompileAttempt;
 use super::Session;
 use super::continuity::{ContinuityError, DocumentJobKey, MainSourceIdentity, PublicationOwnerState};
 use super::edit::{
-    EditAdmissionError, EditMismatch, EditSnapshotBaseline, EditUnavailableReason, EditedInput,
-    MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
+    check_revision_child, revision_from_snapshot, EditAdmissionError, EditMismatch,
+    EditSnapshotBaseline, EditUnavailableReason, EditedInput, MainSourceBaseline, MainSourceOrigin,
+    SessionEditAdmission, SourceRevisionWitness,
 };
 use super::snapshot::{BranchToken, RunToken, SessionSnapshot, SnapshotError};
 
@@ -68,6 +69,8 @@ pub(crate) enum RetainError {
     DifferentSourceVersion,
     ContinuityRequired,
     EditedDescendant,
+    /// A promoted pool accepts only promotion-installed staged revisions.
+    PromotedPool,
     NotSelectable(EditUnavailableReason),
     IdSpaceExhausted,
 }
@@ -90,6 +93,9 @@ impl std::fmt::Display for RetainError {
             }
             RetainError::EditedDescendant => {
                 write!(f, "an edited descendant is not an original checkpoint")
+            }
+            RetainError::PromotedPool => {
+                write!(f, "a promoted pool accepts only promotion-installed revisions")
             }
             RetainError::NotSelectable(reason) => {
                 write!(f, "snapshot edit baseline is not selectable: {reason:?}")
@@ -248,6 +254,7 @@ struct SourceAffinity {
     entry_path: PathBuf,
     symlink: Option<PathBuf>,
     origin: MainSourceOrigin,
+    open_seq: u64,
     raw_len: u64,
     raw_sha256: [u8; 32],
     translated_lines_sha256: [u8; 32],
@@ -262,6 +269,7 @@ impl SourceAffinity {
             entry_path: source.entry_path.clone(),
             symlink: source.symlink.clone(),
             origin: source.origin,
+            open_seq: source.open_seq,
             raw_len: source.raw_len,
             raw_sha256: source.raw_sha256,
             translated_lines_sha256: source.translated_lines_sha256,
@@ -271,6 +279,27 @@ impl SourceAffinity {
     }
 }
 
+fn revision_matches_affinity(witness: &SourceRevisionWitness, source: &SourceAffinity) -> bool {
+    witness.validate().is_ok()
+        && witness.current_raw() == (source.raw_len, source.raw_sha256)
+        && witness.current_line_facts() == (source.translated_lines_sha256, source.line_count)
+        && witness.anchor().0 == source.open_seq
+        && witness.anchor().5 == source.xord_sha256
+}
+
+fn source_matches_affinity(source: &MainSourceBaseline, affinity: &SourceAffinity) -> bool {
+    source.canonical == affinity.canonical
+        && source.entry_path == affinity.entry_path
+        && source.symlink == affinity.symlink
+        && source.origin == affinity.origin
+        && source.open_seq == affinity.open_seq
+        && source.raw_len == affinity.raw_len
+        && source.raw_sha256 == affinity.raw_sha256
+        && source.translated_lines_sha256 == affinity.translated_lines_sha256
+        && source.line_count == affinity.line_count
+        && source.xord_sha256 == affinity.xord_sha256
+}
+
 #[derive(Clone, Debug)]
 struct RetentionAffinity {
     session: Arc<()>,
@@ -278,6 +307,10 @@ struct RetentionAffinity {
     key: DocumentJobKey,
     job_name: String,
     source: SourceAffinity,
+    /// Checked source-revision witness of this pool generation.  Built from the
+    /// original baseline at `g0` and from the accepted staged revision on
+    /// promotion.
+    revision: SourceRevisionWitness,
 }
 
 #[derive(Clone, Debug)]
@@ -310,6 +343,11 @@ struct StagedReplacement {
     head_after: u64,
     from_generation: u64,
     to_generation: u64,
+    /// Checked witness of the live pool revision the branch selected.
+    parent_revision: SourceRevisionWitness,
+    /// Checked revision witness installed by the first captured entry, cached
+    /// only after exact equality with every later entry.
+    revision: Option<SourceRevisionWitness>,
     entries: Vec<StagedEntry>,
 }
 
@@ -370,6 +408,21 @@ impl SnapshotRetention {
         self.next_id = next_id;
     }
 
+    #[cfg(test)]
+    pub(crate) fn affinity_revision_for_test(&self) -> Option<&SourceRevisionWitness> {
+        self.affinity.as_ref().map(|affinity| &affinity.revision)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn staged_parent_revision_for_test(&self) -> Option<&SourceRevisionWitness> {
+        self.staged.as_ref().map(|staged| &staged.parent_revision)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn staged_revision_for_test(&self) -> Option<&SourceRevisionWitness> {
+        self.staged.as_ref().and_then(|staged| staged.revision.as_ref())
+    }
+
     /// Begin the one active staged replacement set for this coordinator.  The
     /// active pool is not changed.  Only one set may be active.
     pub(crate) fn begin_staged(
@@ -382,11 +435,6 @@ impl SnapshotRetention {
         }
         if self.entries.is_empty() || self.affinity.is_none() {
             return Err(StageError::EmptyPool);
-        }
-        if self.generation != 0 {
-            return Err(StageError::Unsupported(
-                "chained staged promotion is unsupported in this slice".into(),
-            ));
         }
         if branch.phase() != super::AttemptPhase::Paused {
             return Err(StageError::Unsupported("branch is not paused".into()));
@@ -419,11 +467,6 @@ impl SnapshotRetention {
             .ok_or_else(|| StageError::Unsupported("continuity disabled".into()))?;
         {
             let owner = handle.borrow();
-            if owner.generation() != 0 {
-                return Err(StageError::Unsupported(
-                    "chained staged promotion is unsupported in this slice".into(),
-                ));
-            }
             if owner.key() != Some(&affinity.key) {
                 return Err(StageError::Unsupported("owner scope changed".into()));
             }
@@ -432,15 +475,42 @@ impl SnapshotRetention {
                     "owner has no current verified world".into(),
                 ));
             }
-            if owner.head() != ticket.expected_head()
+            if owner.generation() != self.generation
+                || ticket.generation() != self.generation
+                || affinity.revision.generation != self.generation
+                || owner.head() != ticket.expected_head()
                 || owner.request_epoch() != ticket.request_epoch()
-                || ticket.generation() != 0
             {
                 return Err(StageError::Unsupported(
-                    "branch ticket is not current".into(),
+                    "branch ticket generation is not current".into(),
                 ));
             }
         }
+        // Positive parentage: the branch's checked admission witness, its guard
+        // source and the live pool revision must describe the same selected
+        // revision.  Zero is only the special case, never a bypass.
+        let parent_revision = branch.parent_revision().ok_or_else(|| {
+            StageError::Unsupported("branch has no checked parent revision witness".into())
+        })?;
+        let Some(branch_source) = branch.edit_source_baseline() else {
+            return Err(StageError::Unsupported(
+                "branch has no selected source baseline".into(),
+            ));
+        };
+        if parent_revision.generation != self.generation
+            || !revision_matches_affinity(parent_revision, &affinity.source)
+            || &affinity.revision != parent_revision
+            || !source_matches_affinity(branch_source, &affinity.source)
+            || !parent_revision.matches_source(branch_source)
+        {
+            return Err(StageError::Unsupported(
+                "branch parent revision does not match the live pool revision".into(),
+            ));
+        }
+        let to_generation = self
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| StageError::Unsupported("checkpoint generation overflow".into()))?;
         self.staged = Some(StagedReplacement {
             capacity: self.capacity,
             affinity,
@@ -453,8 +523,10 @@ impl SnapshotRetention {
                 .expected_head()
                 .checked_add(1)
                 .ok_or_else(|| StageError::Unsupported("publication head overflow".into()))?,
-            from_generation: 0,
-            to_generation: 1,
+            from_generation: self.generation,
+            to_generation,
+            parent_revision: parent_revision.clone(),
+            revision: None,
             entries: Vec::new(),
         });
         Ok(())
@@ -489,6 +561,28 @@ impl SnapshotRetention {
         {
             return Err(StageError::SourceMismatch);
         }
+        let revision = SourceRevisionWitness {
+            generation: binding.to_generation,
+            provenance: binding.provenance.clone(),
+        };
+        check_revision_child(
+            &binding.provenance,
+            &staged.parent_revision,
+            binding.request_epoch,
+            (
+                binding.source.raw_len,
+                binding.source.raw_sha256,
+                binding.source.translated_lines_sha256,
+                binding.source.line_count,
+            ),
+        )
+        .map_err(|_| StageError::SourceMismatch)?;
+        let Some(child_generation) = staged.parent_revision.generation.checked_add(1) else {
+            return Err(StageError::SourceMismatch);
+        };
+        if revision.generation != staged.to_generation || revision.generation != child_generation {
+            return Err(StageError::SourceMismatch);
+        }
         let Some(continuity) = snapshot.continuity.as_ref() else {
             return Err(StageError::SourceMismatch);
         };
@@ -510,9 +604,11 @@ impl SnapshotRetention {
             if existing != &source || staged.main.as_ref() != Some(&continuity.main) {
                 return Err(StageError::SourceMismatch);
             }
-        } else {
-            staged.source = Some(source);
-            staged.main = Some(continuity.main.clone());
+        }
+        if let Some(existing) = &staged.revision {
+            if existing != &revision {
+                return Err(StageError::SourceMismatch);
+            }
         }
         let (raw_prefix_len, raw_prefix_sha256, next_line) =
             match &snapshot.edit_baseline {
@@ -534,6 +630,15 @@ impl SnapshotRetention {
                 && entry.prefix.next_line == next_line
         }) {
             return Err(StageError::Duplicate);
+        }
+        // Every fallible check passed: publish set metadata and the entry
+        // together.  No earlier error may have mutated the set.
+        if staged.source.is_none() {
+            staged.source = Some(source);
+            staged.main = Some(continuity.main.clone());
+        }
+        if staged.revision.is_none() {
+            staged.revision = Some(revision);
         }
         staged.entries.push(StagedEntry {
             snapshot: Arc::new(snapshot),
@@ -573,6 +678,49 @@ impl SnapshotRetention {
         let main = staged.main.as_ref().ok_or(PromoteError::StaleSource(
             "staged set has no captured main identity".into(),
         ))?;
+        let live_affinity = self.affinity.as_ref().ok_or(PromoteError::StaleSource(
+            "live pool has no captured affinity".into(),
+        ))?;
+        if staged.parent_revision != live_affinity.revision
+            || self.generation != live_affinity.revision.generation
+            || self.generation != staged.from_generation
+            || staged.parent_revision.generation != self.generation
+            || staged.to_generation
+                != self
+                    .generation
+                    .checked_add(1)
+                    .ok_or_else(|| {
+                        PromoteError::Overflow("checkpoint generation overflow".into())
+                    })?
+            || staged.affinity.source != live_affinity.source
+            || !revision_matches_affinity(&staged.parent_revision, &live_affinity.source)
+        {
+            return Err(PromoteError::StaleGeneration);
+        }
+        let revision = staged.revision.as_ref().ok_or(PromoteError::StaleSource(
+            "staged set has no checked revision witness".into(),
+        ))?;
+        if revision.generation != staged.to_generation
+            || check_revision_child(
+                &revision.provenance,
+                &staged.parent_revision,
+                staged.request_epoch,
+                (
+                    source.raw_len,
+                    source.raw_sha256,
+                    source.translated_lines_sha256,
+                    source.line_count,
+                ),
+            )
+            .is_err()
+            || revision.current_raw() != (source.raw_len, source.raw_sha256)
+            || revision.current_line_facts()
+                != (source.translated_lines_sha256, source.line_count)
+        {
+            return Err(PromoteError::StaleSource(
+                "staged revision witness is incoherent".into(),
+            ));
+        }
         let handle = session
             .continuity_owner()
             .ok_or_else(|| PromoteError::Owner("continuity disabled".into()))?;
@@ -647,6 +795,7 @@ impl SnapshotRetention {
             key: staged.affinity.key.clone(),
             job_name: staged.affinity.job_name.clone(),
             source: source.clone(),
+            revision: revision.clone(),
         };
         handle
             .borrow_mut()
@@ -688,6 +837,9 @@ impl SnapshotRetention {
         if !lineage.is_original() {
             return Err(RetainError::EditedDescendant);
         }
+        if self.generation != 0 {
+            return Err(RetainError::PromotedPool);
+        }
         let run = lineage.run().clone();
         let Some(continuity) = snapshot.continuity.as_ref() else {
             return Err(RetainError::ContinuityRequired);
@@ -702,42 +854,55 @@ impl SnapshotRetention {
             return Err(RetainError::DifferentJob);
         }
         let source_affinity = SourceAffinity::from_baseline(source);
+        // Preserve the accepted affinity/refusal categories before the additive
+        // checked revision reconstruction.
+        if let Some(affinity) = &self.affinity {
+            if !Arc::ptr_eq(&affinity.session, snapshot.session_token()) {
+                return Err(RetainError::DifferentSession);
+            }
+            if !affinity.run.same(&run) {
+                return Err(RetainError::DifferentRun);
+            }
+            if affinity.job_name != snapshot.vm.job_name
+                || affinity.key.job != continuity.key.job
+            {
+                return Err(RetainError::DifferentJob);
+            }
+            if affinity.key != continuity.key {
+                return Err(RetainError::DifferentSource);
+            }
+            if affinity.source.origin != source_affinity.origin {
+                return Err(RetainError::DifferentSourceOrigin);
+            }
+            if affinity.source.canonical != source_affinity.canonical
+                || affinity.source.entry_path != source_affinity.entry_path
+                || affinity.source.symlink != source_affinity.symlink
+            {
+                return Err(RetainError::DifferentSource);
+            }
+            if affinity.source.raw_len != source_affinity.raw_len
+                || affinity.source.raw_sha256 != source_affinity.raw_sha256
+                || affinity.source.translated_lines_sha256
+                    != source_affinity.translated_lines_sha256
+                || affinity.source.line_count != source_affinity.line_count
+                || affinity.source.xord_sha256 != source_affinity.xord_sha256
+                || affinity.source.open_seq != source_affinity.open_seq
+            {
+                return Err(RetainError::DifferentSourceVersion);
+            }
+        }
+        let revision =
+            revision_from_snapshot(&snapshot).map_err(RetainError::NotSelectable)?;
         let candidate = RetentionAffinity {
             session: Arc::clone(snapshot.session_token()),
             run,
             key: continuity.key.clone(),
             job_name: snapshot.vm.job_name.clone(),
             source: source_affinity,
+            revision,
         };
         if let Some(affinity) = &self.affinity {
-            if !Arc::ptr_eq(&affinity.session, &candidate.session) {
-                return Err(RetainError::DifferentSession);
-            }
-            if !affinity.run.same(&candidate.run) {
-                return Err(RetainError::DifferentRun);
-            }
-            if affinity.job_name != candidate.job_name || affinity.key.job != candidate.key.job {
-                return Err(RetainError::DifferentJob);
-            }
-            if affinity.key != candidate.key {
-                return Err(RetainError::DifferentSource);
-            }
-            if affinity.source.origin != candidate.source.origin {
-                return Err(RetainError::DifferentSourceOrigin);
-            }
-            if affinity.source.canonical != candidate.source.canonical
-                || affinity.source.entry_path != candidate.source.entry_path
-                || affinity.source.symlink != candidate.source.symlink
-            {
-                return Err(RetainError::DifferentSource);
-            }
-            if affinity.source.raw_len != candidate.source.raw_len
-                || affinity.source.raw_sha256 != candidate.source.raw_sha256
-                || affinity.source.translated_lines_sha256
-                    != candidate.source.translated_lines_sha256
-                || affinity.source.line_count != candidate.source.line_count
-                || affinity.source.xord_sha256 != candidate.source.xord_sha256
-            {
+            if affinity.revision != candidate.revision {
                 return Err(RetainError::DifferentSourceVersion);
             }
         }
