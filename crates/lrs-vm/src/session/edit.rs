@@ -518,6 +518,15 @@ impl EditGuard {
             }
             return;
         }
+        if self
+            .late_resources
+            .iter()
+            .any(|resource| resource.target.id == target.id)
+        {
+            // Same bounded late-resource policy as generic metadata: only
+            // already-registered font/resource targets may appear late.
+            return;
+        }
         let expected = self
             .readset
             .expected_scalar_probe(&target.id, probe, phase);
