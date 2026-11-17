@@ -4,31 +4,38 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## ACTIVE refresh design — actual2026-11-17T16:32UTC
+## Refresh design COMPLETE; P0 next — 2026-11-17 ~17:10UTC
 
-ACTIVE PAID DS task
-`node:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
-child `thread:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
-opencode/opencode-go/deepseek-v4.1-flash/variantmax VERIFIED, isolateddocsfrom
-24aa681b. Budget60–90min/cap120 STOP18:45UTC. Allpreviousresearch/source/reviews
-COMPLETE, b3849fc5 no longeractive. FIRSTactualUTC+compactnotes thenSAME75b3
-updated/VERIFIEDenabled/boundc5manager/next2026-11-18T00:55 beforelaunch.
+9feea223 design COMPLETE, no activepaidtasks/builds until newcontinuationID.
+Design32bfb2fa merged3396142e; docs-only/protected18e source exact. Rootread
+REPORT/CONTRACT/SOURCEMAP/PROOFPLAN +actualsource, archive4/4 verified at
+/var/tmp/lrs-refresh-design-archive-kwtwgq21. B stagedreplacement direction
+accepted, NOTsourceGO. A freshcapture-run canpublish directly no extra preceding
+ordinarypass unless actualchangedsemanticaux requires it, no settlingclaim.
 
-Authoritative ROOT-CHECKPOINT-REFRESH-DESIGN.md: source-backed docs ONLY comparing
-freshSessioncapture-run(no unnecessaryextra cleanpass) with stagedsnapshots
-in existingeditedcontinuation/promoteafterverifiedcommit. Evaluate NEWgeneration/
-logicalmainreceipt derivation/original+newobservations/late-resourceledger/
-semanticaux/fullStat/source/rawutility/lookup/root/currentworld/request/head/
-staletickets/Unknown/leases/countcap/atomicpromotion. No flipdescendant/owner
-reseed/observationfiction/guardwaiver. Choose minimaluseful contract orONEfuture
-settlingprobe ifinvariantunproven; no codeGO. No builds/tests/timings/children/
-models/Arena/reviews/PR/maintrialpush/managerplanedits. Rootreads before source
-feature authorization. Free~4.06GB noactivebuild; preservealloldproofs/pins.
-Rootpersists thenEND/nopoll; completion wakes manager.
+Authoritative ROOT-REFRESH-IMPLEMENTATION-PLAN.md overrides design details:
+OPAQUE exactbranch-bound successfulcommitseal (headH+1alone insufficient),
+failedpromotion preservescalleroldpool, explicitderivedSourceOpen+editproof
+withoutreceiptfiction, old/newactualsemanticreadset+guardlateclosure, oneactive
+stagedsetorhonestper-setcount, liveownercheckedgeneration/noordinaryallocation,
+diskoriginalparentg0→g1only/no flipEditedDescendant. Source baselineprovenance,
+generationticketchecks, staleoldpool/directlease allrequired. P0 now2–3h/cap3.5
+STOP21:00UTC: coherentfail-closed internals/ownership/negativecontrols ONLY,
+all promotedselection/generationadvance/activation remainsNotReady. Laterfull
+stagingclosure/seal-bound promotion/generation retirement +controlledgreen+
+real02010/negatives/pre-review/nativegenuine/SolHIGH beforeGO/merge. No guards
+omittedforwindow. SAMEfeaturebranch/designcheckout continuation; no newworktree.
+
+Root eighteenthcleanupNOWRITERS verified removed1027925124B/491compilerfiles,
+155 executable/formatpins unchanged. Recordeighteenth.json, free4791984128B.
+No oldsource/history/proof/helper/formatdeletion, canonicaltargetpreserved.
+FIRSTtaskbuild>=4GiB/later>=3GiBPLUSpeak actualcheckevery stage/hardfloor1.5GiB;
+unsafeSTOP/handoffroot, no ownerreinterpretation/childcleanup. Canonicalserial
+CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp. Accepted18e/796/schema33unchanged.
 
 ## Real-paper measurement COMPLETE — 2026-11-17 ~16:35UTC
 
-b3849fc5 COMPLETE; current sole active paid task is the design above; no builds.
+b3849fc5 COMPLETE; see latest section for active task; no legacy task active.
 Research1733/2bb +root0d51201e corrections merged7cb0501ad8092208df771a1ca6db6f55a5ff10ea.
 Protectedsourceexact18e/796baseline unchanged. Root read fullreport, key driver
 oracle/timing/drop/inventory paths and predeclaration, independently reran625/0
