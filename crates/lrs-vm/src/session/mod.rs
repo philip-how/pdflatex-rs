@@ -861,6 +861,16 @@ impl CompileAttempt {
         self.parent_revision.as_ref()
     }
 
+    /// The branch guard's selected parent source baseline.  Plain data read
+    /// only; staging compares its path/origin/raw/line facts to the live pool.
+    pub(crate) fn edit_source_baseline(&self) -> Option<&MainSourceBaseline> {
+        self.vm
+            .host
+            .attempt_layer()
+            .and_then(FileLayer::edit_guard)
+            .map(|guard| &guard.source)
+    }
+
     #[cfg(test)]
     pub(crate) fn set_parent_revision_for_test(
         &mut self,

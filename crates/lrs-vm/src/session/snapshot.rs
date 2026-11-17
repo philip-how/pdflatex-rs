@@ -558,24 +558,22 @@ impl CompileAttempt {
                 world,
             )
         };
-        if generation != 0 {
-            return Err(SnapshotError::Unsupported(
-                "chained staged promotion is unsupported in this slice".into(),
-            ));
-        }
         let parent_revision = self.parent_revision.as_ref().ok_or_else(|| {
             SnapshotError::Unsupported(
                 "staged capture needs a checked parent revision witness".into(),
             )
         })?;
-        if parent_revision.generation != generation {
+        parent_revision.validate().map_err(|error| {
+            SnapshotError::Unsupported(format!("invalid parent revision witness: {error:?}"))
+        })?;
+        if parent_revision.generation != generation
+            || ticket.generation() != generation
+            || generation.checked_add(1).is_none()
+        {
             return Err(SnapshotError::Unsupported(
                 "branch parent revision generation does not match the live checkpoint".into(),
             ));
         }
-        parent_revision.validate().map_err(|error| {
-            SnapshotError::Unsupported(format!("invalid parent revision witness: {error:?}"))
-        })?;
         let to_generation = generation
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("checkpoint generation overflow".into()))?;
@@ -583,13 +581,18 @@ impl CompileAttempt {
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("publication head overflow".into()))?;
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
-        let derived = edit::capture_derived_edit_baseline(&vm, ticket)
+        let derived = edit::capture_derived_edit_baseline_with_parent(&vm, ticket, parent_revision)
             .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
         check_revision_child(
             &derived.provenance,
             parent_revision,
             request_epoch,
-            (derived.source.raw_len, derived.source.raw_sha256),
+            (
+                derived.source.raw_len,
+                derived.source.raw_sha256,
+                derived.source.translated_lines_sha256,
+                derived.source.line_count,
+            ),
         )
         .map_err(|error| {
             SnapshotError::Unsupported(format!("derived revision is not a checked child: {error:?}"))
