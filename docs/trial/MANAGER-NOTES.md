@@ -3,37 +3,21 @@
 Actual2026-11-17~20:08UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## ACTIVE paid research
+## Research complete / next design
 
-ONE active paid OpenCodeGo DeepSeek task:
-node:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A264f4d4d-fa3f-482d-95bb-a0fa0ff53c2d
-Child thread:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A264f4d4d-fa3f-482d-95bb-a0fa0ff53c2d
-Model opencode-go/deepseek-v4.1-flash variantmax. Launch~20:08UTC, budget90–120min/cap150,
-absoluteSTOP22:45UTC2026-11-17 (earlier cap wins). No children/models/Arena/reviews.
-No root build/competing timing. All prior owner/DS/Sol tasks COMPLETE, don't cancel stale IDs.
-Completion wakes root; no polling. At pricing buffer cancel ALL latest ACTIVE paid taskIds
-via task_cancel immediately, NEVERthreadinterrupt; preserve unverified WIP.
-
-Authoritative docs/trial/publication-continuity-contract-2026-11-16/ROOT-REFRESH-LATENCY-PLAN.md.
-Docs/evidence-only accepted-source measurement, requiredbase68f853c1. Real02010 warmaux,
-matched persistent A no-refresh/B refresh, original cap4 preamble/10/20/25 +P0;
-one early classical→classic01, then 2warmup+7measured late variety→varie01...09.
-B stages DERIVEDPREAMBLE immediately while paused +10/20/25 cap4TOTAL, commit+promote.
-A same diagnostic page1pause then finish/commit. No strongoldleases delayingpooldrop.
-Optional one second early edit: promotedpreamblefallback allowed, chainedstagingrefuses.
-
-CRITICAL continuous walltimer sourcewrite→request→select→instantiate→continue/stage→
-commit→promote. PREPASSoraclecopy beforetimer; ordinaryoraclecompile AFTERtimer.
-Copy ONLY actual admitted main source+metadata into saved PREPASSoracle; allotheroracle
-files remainPREpublication. No outputadoption/reset/deletion/mtime repair/reseed/retry.
-No inventory/hashdump/evidencewrite/oracle gaps insidewall. Artifact/terminal gettercost
-included bothpaths and separatelydiagnosed. Page1shipped-in-VM NOT preview/editor latency.
-Stop context atfirst unexpectedrefusal/mismatch; no guard/source change to fit experiment.
-Actualprepasscleanoracle completeoutputs/terminal/status/pages perpass, selectedpage/prefix,
-heads/requests/generation/inodes/captureimmutability. Sourceprotected restored via trap;
-one frozen releasehelper/sourcepins/list, compactraw/proofs/commands+fresharchive manifest.
-No fullsuite/corpus/reference/formatbuild/productionoptimization/API/PR/maintrialpush/
-manager-or-rootplan edits. Root checks actual driver/timer/oracles/results before accepting.
+264f4d4d research COMPLETE, no active paid tasks/builds until next design ID.
+Integrated docs61de8207, protected source still exactfc4/crates34e/823 supplied.
+Root read full report/actual driver and independently ran447checks/0fail, packet56
+and external564 hashes valid. Continuous walls/oracle order valid. Root correction:
+reported191.137 saving was warmup1/allnine median; measuredpairedmedian191.163143ms,
+difference of marginal medians191.541310ms. Raw unchanged; ROOT-ASSESSMENT records
+units/stack/computedstagedmetadata/storage/reprotrap limits. Shellrestoretrap added.
+No source/fullsuite/timing rerun or public performance/editor/pdfTeX claim.
+Next ROOT-REPEATED-REFRESH-DESIGN-PLAN.md: docs-only smallest bounded disk repeated
+refresh witness across C0->C1->C2, complete inherited guards/budgets, exact sealed
+publication/generation retirement. Do not simply remove g0 restriction or relabel
+Original. Current supported chain remains g0->g1 only. Cadence micro-optimization
+deferred in favor of repeatedediting usefulness. TwoArena reserves unusedthisslice.
 
 ## ACCEPTED source / scoped review
 

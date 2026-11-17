@@ -13,9 +13,25 @@ export OUT=/var/tmp/lrs-refresh-latency-replay-$(date -u +%Y%m%dT%H%M%SZ)-$$
 git diff --quiet -- crates
 test "$(git rev-parse HEAD:crates)" = "34e9563d1e1cfae064061d9ffe2638d34ce18989"
 
+# Always restore this exact temporary patch on failure or interruption.
+PATCH=docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-2026-11-17/driver.patch
+applied=0
+restore_driver() {
+  if [ "$applied" = 1 ]; then
+    git apply -R "$PATCH" || { echo "Driver restore failed; preserve WIP" >&2; exit 1; }
+    applied=0
+  fi
+}
+trap restore_driver EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+# Manual preflight also requires no competing writer and realistic peak allowance.
+available=$(df -B1 --output=avail /var/tmp | tail -n1)
+test "$available" -ge 4294967296
 # 1. Apply the research-only driver patch and build the release lib test binary
 #    in the one canonical target (serial, no incremental).
-git apply docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-2026-11-17/driver.patch
+git apply "$PATCH"
+applied=1
 cargo test --release -p lrs-vm --lib --no-run --offline -j1
 
 # 2. Run the single driver test pinned to CPU 3. Refuse an existing destination;
@@ -34,6 +50,6 @@ python3 docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-20
 python3 docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-2026-11-17/summarize.py "$OUT" docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-2026-11-17
 
 # 4. Restore protected source before any docs commit.
-git apply -R docs/trial/publication-continuity-contract-2026-11-16/REFRESH-LATENCY-2026-11-17/driver.patch
+restore_driver
 git diff --quiet -- crates
 test "$(git rev-parse HEAD:crates)" = "34e9563d1e1cfae064061d9ffe2638d34ce18989"
