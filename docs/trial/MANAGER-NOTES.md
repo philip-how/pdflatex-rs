@@ -1,5 +1,44 @@
 # latex-rs current manager handoff
 
+## ACTIVE bounded selector DS pre-review — 2026-11-17 ~14:28UTC
+
+Implementation8dfd9fc8 COMPLETE, UNMERGED/noGO. SAMEfeature t3/bounded-checkpoint-
+selection-docs/checkoutt3-000b4c9e-387786b4eb5ea748 now productionb10c2f2d6d04f1f921d9be9663cbaf3d682e80e1,
+source/test63a2a4b5419c3dffdc22c3b4c07d3b1518a21f4c/docsHEAD84d06dbe2ecc18a17dda5d4f57b45ddd643d7b78,
+clean/bothremotesexact/source63→HEADprotectedtailEMPTY. Newcrates9542ff62b77bc5fde04af27f80bd25f65ce38f46.
+Root readFULLreport/EVIDENCE, core756line retention module +mod/snapshot delta;
+only5fileschangedvsd530 (+2480/-1), oldadmission/owner/runtime/commit untouched.
+LineageNoneordinary/noArcalloc, strongArc lease, poolboundcheckedids, prefix/
+epochscreen +unchangedfullvalidator onecandidatecall, liveownerhead/world.
+
+Owner23newtests(17unit+6integration),70executions/68unique/0fail, NOTnewfullsuite.
+Controlled realaux27page capacity4preamble/10/20/25 P0+5later→earlier edits select
+3→2→1→0→0, actualprefix791/641/341/62/62, exactactualprepassordinaryoracles,
+no resets/deletes/timestamprewrite, C/inodesstable/headadvances. Fullvalidation
+olderfallbackboundedmapresource exactpositive; externalTeXinput variant
+admission-valid then runtimeUnreceiptedExternalLookup refusespublication,
+explicitlimitation/no waiver. Source/aux/stalerequest/head/lease negatives,
+sameSessionStaleWorld +actualfreshSession/C2 recovery proven. No real02010
+multi-location pool/performance claim. AcceptedbaselineSTILL770/schema33/4dd.
+
+Frozen /var/tmp/lrs-bounded-selection-2026-11-17/helpers/lrs_vm-bounded-selection-final-63a2a4b5,
+107067864B SHAbd5e45b8b5873aaa133e07342bcf6d1d3bdcc9e01e98e62100e277e0a8b83909.
+Pin23testnames refersNEWtests, notwholehelper. Packet docs/trial/bounded-
+checkpoint-selection-implementation-2026-11-17 includesproofs/oracles/rawlogs/
+verify.sh/selfexcludingmanifest; rootreadnotyetindependentlyexecutedgenuine.
+
+**ACTIVE PAID PRE-REVIEW `node:delegated-task:command%3Amcp%3A0309ccab-b3d5-4345-8c4f-ec4f95d0d66c%3Adelegate-task%3Aebf103c7-4b0e-4a6f-bb0e-50e04cee58d7`**,
+NEWchild `thread:delegated-task:command%3Amcp%3A0309ccab-b3d5-4345-8c4f-ec4f95d0d66c%3Adelegate-task%3Aebf103c7-4b0e-4a6f-bb0e-50e04cee58d7`,
+opencode/deepseek-v4.1-flash variantmax VERIFIED, isolatedread-only source
+review fullfeature vsd530, exactcandidatepath+frozenhelper, no build/edit/children/
+model/Arena/fullsuite/corpus/reference/format/perf. Budget60–75/cap90,
+STOP16:10UTC. Report /var/tmp/review-bounded-selection-pre-84d06dbe/REVIEW.md.
+Root FIRST actual14:24:44+notes, updated SAME75b3 and VERIFIEDenabled/boundc5/
+next2026-11-18T00:55 BEFORElaunch. AllpreviousDS/owner/reviewtasksCOMPLETE.
+Afterpre-review rootrepairs, finalnativegenuine/frozenhelper/list, thenSolHIGH
+before anysourceGO/merge. Currentfree~4.4GB; no active build, preserveallpins.
+Rootpersists/pushes thenEND/nopoll. TwoArena reservesnotroutine.
+
 ## ACTIVE private retention implementation — 2026-11-17 ~13:20UTC
 
 **ACTIVE PAID task `node:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Athread-send%3A8dfd9fc8-ab67-420c-8fea-9dec8eec6edc`**,
