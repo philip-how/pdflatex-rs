@@ -27,8 +27,8 @@ use super::continuity::{
 };
 use super::edit::EditGuard;
 use super::observation::{
-    Observation, ObservationLedger, ObservationPolicy, OutputEvent, OutputRole, ReadPhase,
-    ResolverBaselineIdentity, SourceOrigin, TargetIdentity, translated_lines_sha256,
+    MetaProbeKind, Observation, ObservationLedger, ObservationPolicy, OutputEvent, OutputRole,
+    ReadPhase, ResolverBaselineIdentity, SourceOrigin, TargetIdentity, translated_lines_sha256,
 };
 
 /// Bound on runtime journal events.  The journal is evidence, not a capsule:
@@ -373,6 +373,13 @@ pub(crate) enum CommitError {
         path: PathBuf,
         reason: String,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MetadataProbe {
+    Generic,
+    Size,
+    ModDate,
 }
 
 /// One attempt-local file view.
@@ -1169,6 +1176,34 @@ impl FileLayer {
     }
 
     pub(crate) fn file_metadata(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
+        self.observe_metadata(path, MetadataProbe::Generic)
+    }
+
+    /// `\pdffilesize` seam: returns the actual length and records one
+    /// observation.  The field-sensitive profile records only a typed scalar
+    /// `Size` probe; V1 `Enabled` keeps the unchanged generic full `Stat`.
+    pub(crate) fn file_size(&mut self, path: &Path) -> Option<u64> {
+        let kind = if self.ledger.policy().records_scalar_metadata() {
+            MetadataProbe::Size
+        } else {
+            MetadataProbe::Generic
+        };
+        self.observe_metadata(path, kind).map(|(len, _)| len)
+    }
+
+    /// `\pdffilemoddate` seam: returns the actual mtime (`None` means the
+    /// caller falls back to its captured epoch) and records one observation.
+    pub(crate) fn file_mod_date(&mut self, path: &Path) -> Option<Option<i64>> {
+        let kind = if self.ledger.policy().records_scalar_metadata() {
+            MetadataProbe::ModDate
+        } else {
+            MetadataProbe::Generic
+        };
+        self.observe_metadata(path, kind)
+            .map(|(_, modified)| modified)
+    }
+
+    fn observe_metadata(&mut self, path: &Path, kind: MetadataProbe) -> Option<(u64, Option<i64>)> {
         let target = self.resolve(path);
         let result = match self.entry_for_target(&target) {
             Some(entry) => Some((entry.bytes.len() as u64, Some(entry.mtime))),
@@ -1179,21 +1214,65 @@ impl FileLayer {
             len: result.map(|(len, _)| len),
             modified: result.and_then(|(_, modified)| modified),
         });
+        if result.is_none() {
+            if matches!(kind, MetadataProbe::Generic)
+                || (!self.ledger.enabled() && self.edit_guard.is_none())
+            {
+                return result;
+            }
+            // Resolved target supplied but metadata read failed.  Record the
+            // observed failure shape in FieldSensitive instead of silently
+            // dropping the dependency; the primitive still returns its old
+            // failure/fallback value unchanged.
+            let phase = self.read_phase(&target);
+            if let Some(guard) = self.edit_guard.as_mut() {
+                guard.check_scalar_probe(&target, &MetaProbeKind::Unavailable, phase);
+            }
+            if self.ledger.enabled() {
+                let identity = match self.entry_for_target(&target) {
+                    Some(_) => TargetIdentity::overlay(&target),
+                    None => TargetIdentity::capture(&target),
+                };
+                self.ledger.record(|seq| Observation::MetaProbe {
+                    seq,
+                    target: identity,
+                    probe: MetaProbeKind::Unavailable,
+                    phase,
+                });
+            }
+            return result;
+        }
         if let Some((len, modified)) = result {
             if !self.ledger.enabled() && self.edit_guard.is_none() {
                 return result;
             }
             let phase = self.read_phase(&target);
             let observed = TargetIdentity::capture(&target);
-            if self.edit_guard.is_some() {
-                self.guard_metadata(
-                    &target,
-                    len,
-                    modified,
-                    observed.inode,
-                    observed.nlink,
-                    phase,
-                );
+            let probe = match kind {
+                MetadataProbe::Generic => None,
+                MetadataProbe::Size => Some(MetaProbeKind::Size { len }),
+                MetadataProbe::ModDate => Some(MetaProbeKind::ModDate { mtime: modified }),
+            };
+            match &probe {
+                None => {
+                    if self.edit_guard.is_some() {
+                        self.guard_metadata(
+                            &target,
+                            len,
+                            modified,
+                            observed.inode,
+                            observed.nlink,
+                            phase,
+                        );
+                    }
+                }
+                Some(probe) => {
+                    // Typed scalar runtime helper: validate the selected scalar
+                    // result and provenance under the captured profile.
+                    if let Some(guard) = self.edit_guard.as_mut() {
+                        guard.check_scalar_probe(&target, probe, phase);
+                    }
+                }
             }
             if !self.ledger.enabled() {
                 return result;
@@ -1202,23 +1281,31 @@ impl FileLayer {
                 Some(_) => TargetIdentity::overlay(&target),
                 None => observed.clone(),
             };
-            self.ledger.record(|seq| Observation::Stat {
-                seq,
-                target: identity,
-                len,
-                mtime: modified,
-                inode: if matches!(phase, ReadPhase::ExternalInputBaseline) {
-                    observed.inode
-                } else {
-                    None
-                },
-                nlink: if matches!(phase, ReadPhase::ExternalInputBaseline) {
-                    observed.nlink
-                } else {
-                    None
-                },
-                phase,
-            });
+            match probe {
+                None => self.ledger.record(|seq| Observation::Stat {
+                    seq,
+                    target: identity,
+                    len,
+                    mtime: modified,
+                    inode: if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                        observed.inode
+                    } else {
+                        None
+                    },
+                    nlink: if matches!(phase, ReadPhase::ExternalInputBaseline) {
+                        observed.nlink
+                    } else {
+                        None
+                    },
+                    phase,
+                }),
+                Some(probe) => self.ledger.record(|seq| Observation::MetaProbe {
+                    seq,
+                    target: identity,
+                    probe,
+                    phase,
+                }),
+            }
         }
         result
     }

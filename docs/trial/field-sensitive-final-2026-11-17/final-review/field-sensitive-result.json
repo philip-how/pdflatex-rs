@@ -1,0 +1,10 @@
+{
+  "exit": 0,
+  "env": {
+    "TMPDIR": "/var/tmp/review-field-sensitive-final-123b10a5/tmp",
+    "LRS_SESSION_FORMAT": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "LRS_REQUIRE_REAL_ARTICLE": "1",
+    "LRS_SNAPSHOT_PROOF": "1",
+    "LRS_CONTINUITY_P2_EVIDENCE": "/var/tmp/review-field-sensitive-final-123b10a5/evidence"
+  }
+}

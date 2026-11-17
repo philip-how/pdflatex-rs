@@ -1,0 +1,219 @@
+diff --git a/crates/lrs-vm/src/session/continuity_tests.rs b/crates/lrs-vm/src/session/continuity_tests.rs
+index 794453f7..fab428f1 100644
+--- a/crates/lrs-vm/src/session/continuity_tests.rs
++++ b/crates/lrs-vm/src/session/continuity_tests.rs
+@@ -3249,6 +3249,7 @@ fn continuity_field_sensitive_local_mtime_only_late_change_refuses() {
+ 
+ #[test]
+ fn continuity_field_sensitive_real_article_02010_control() {
++    let required = std::env::var_os("LRS_REQUIRE_REAL_ARTICLE").is_some();
+     let Some(article) = std::env::var_os("LRS_CONTINUITY_REAL_ARTICLE")
+         .map(PathBuf::from)
+         .or_else(|| {
+@@ -3258,10 +3259,12 @@ fn continuity_field_sensitive_real_article_02010_control() {
+             path.is_dir().then_some(path)
+         })
+     else {
++        assert!(!required, "required real-02010 fixture unavailable");
+         eprintln!("skipping field-sensitive real-article control: 02010 candidate unavailable");
+         return;
+     };
+     if !article.join("main.tex").is_file() {
++        assert!(!required, "required real-02010 main source unavailable");
+         eprintln!("skipping field-sensitive real-article control: main.tex unavailable");
+         return;
+     }
+@@ -3291,6 +3294,7 @@ fn continuity_field_sensitive_real_article_02010_control() {
+     assert_eq!(p0.continuity_head, Some(1));
+     assert_eq!(std::fs::read(run.join("main.aux")).unwrap(), aux_before);
+     save_pass_evidence("field-sensitive-02010-p0", &candidate0, &prepass0);
++    save_pass_evidence("field-sensitive-02010-oracle0", &oracle0, &prepass0);
+ 
+     let source = std::fs::read_to_string(run.join("main.tex")).expect("real source");
+     let edited = source.replace(
+@@ -3329,8 +3333,10 @@ fn continuity_field_sensitive_real_article_02010_control() {
+                 "admitted real edit keeps aux bytes stable"
+             );
+             save_pass_evidence("field-sensitive-02010-e1", &candidate1, &prepass1);
++            save_pass_evidence("field-sensitive-02010-oracle1", &oracle1, &prepass1);
+         }
+         Err(error) => {
++            assert!(!required, "required real-02010 edited admission refused: {error:?}");
+             eprintln!("field-sensitive 02010: edited admission refused: {error:?}");
+             assert!(
+                 matches!(
+diff --git a/crates/lrs-vm/src/session/edit.rs b/crates/lrs-vm/src/session/edit.rs
+index effc3374..3a897bde 100644
+--- a/crates/lrs-vm/src/session/edit.rs
++++ b/crates/lrs-vm/src/session/edit.rs
+@@ -255,6 +255,7 @@ pub(crate) struct EditGuard {
+     pub(crate) late_resources: Vec<LateResource>,
+     pub(crate) late_hashed_bytes: u64,
+     late_lookups: Vec<LateLookup>,
++    late_scalar_probes: Vec<(TargetIdentity, MetaProbeKind)>,
+     late_lookup_bytes: usize,
+     pub(crate) poisoned: Option<EditMismatch>,
+ }
+@@ -281,6 +282,7 @@ impl EditGuard {
+             late_resources: Vec::new(),
+             late_hashed_bytes: 0,
+             late_lookups: Vec::new(),
++            late_scalar_probes: Vec::new(),
+             late_lookup_bytes: 0,
+             poisoned: None,
+         }
+@@ -483,9 +485,9 @@ impl EditGuard {
+ 
+     /// Typed scalar runtime helper: compare only the selected field/phase and
+     /// path/symlink provenance from the captured probe.  Never call the
+-    /// generic inode/nlink metadata check for a scalar receipt.  Activation of
+-    /// field-sensitive edited flow remains unavailable in P1a, so an
+-    /// unreceipted or mismatched probe fails closed.
++    /// generic inode/nlink metadata check for a scalar receipt. Unreceipted
++    /// or mismatched probes fail closed; bounded late-resource results are
++    /// retained for fresh publication-epoch replay.
+     pub(crate) fn check_scalar_probe(
+         &mut self,
+         target: &Target,
+@@ -523,8 +525,20 @@ impl EditGuard {
+             .iter()
+             .any(|resource| resource.target.id == target.id)
+         {
+-            // Same bounded late-resource policy as generic metadata: only
+-            // already-registered font/resource targets may appear late.
++            // A registered late resource may be probed, but every actual
++            // scalar result must still hold at the publication epoch.
++            if self.late_scalar_probes.len() >= MAX_LATE_LOOKUPS {
++                self.note_poison(EditMismatch::new(
++                    "LateScalarProbeOverflow", "too many late scalar probes"));
++                return;
++            }
++            self.late_scalar_probes.push((TargetIdentity {
++                id: target.id.clone(),
++                entry_path: target.entry_path.clone(),
++                symlink: target.symlink.clone(),
++                inode: target.inode,
++                nlink: None,
++            }, probe.clone()));
+             return;
+         }
+         let expected = self
+@@ -702,6 +716,9 @@ impl EditGuard {
+                 ));
+             }
+         }
++        for (target, probe) in &self.late_scalar_probes {
++            validate_scalar_probe(target, probe)?;
++        }
+         validate_readset(&self.readset, &self.source)
+     }
+ }
+diff --git a/crates/lrs-vm/src/session/edit_admission_tests.rs b/crates/lrs-vm/src/session/edit_admission_tests.rs
+index 8a4ab20b..a7d49d74 100644
+--- a/crates/lrs-vm/src/session/edit_admission_tests.rs
++++ b/crates/lrs-vm/src/session/edit_admission_tests.rs
+@@ -1703,8 +1703,12 @@ fn field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset() {
+     let template = prepare_plain(&root);
+     let run_root = root.join("run");
+     copy_tree_preserving(&template, &run_root);
++    copy_file_preserving(&fixture_a().join("imported.pdf"), &run_root.join("imported.pdf"));
++    let source = String::from_utf8(plain_source()).unwrap().replace(
++        "\\begin{document}", "\\pdfximage{imported.pdf}\n\\begin{document}");
++    std::fs::write(run_root.join("main.tex"), &source).unwrap();
+     let (session, attempt, snapshot) = paused_field_sensitive(&run_root);
+-    let edited = plain_edit();
++    let edited = source.replace("Second page text.", "Second page edited text.").into_bytes();
+     std::fs::write(run_root.join("main.tex"), &edited).expect("post-capture edit");
+     let admission = snapshot
+         .admit_main_suffix_edit(&session, EditedInput::Disk)
+@@ -1715,6 +1719,8 @@ fn field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset() {
+         .observations
+         .iter()
+         .any(|event| matches!(event, Observation::MetaProbe { .. })));
++    assert!(admission.readset.observations.iter().any(|event|
++        matches!(event, Observation::Stat { .. })), "live import full Stat coexists with scalar probes");
+     super::edit::validate_readset(&admission.readset, &admission.source)
+         .expect("fresh field-sensitive readset");
+     attempt.discard();
+@@ -1978,3 +1984,53 @@ fn field_sensitive_main_raw_metadata_utility_stays_unavailable() {
+         cleanup(&root);
+     }
+ }
++
++#[test]
++fn field_sensitive_late_resource_scalar_results_revalidate_without_real_paper() {
++    if format_path().is_none() { return; }
++    let root = scratch("field-sensitive-late-scalar-unit");
++    let template = prepare_plain(&root);
++    let run = root.join("run");
++    copy_tree_preserving(&template, &run);
++    let (session, owner, snapshot) = paused_field_sensitive(&run);
++    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
++    let admission = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk).unwrap();
++    let path = root.join("external.fd");
++    std::fs::write(&path, b"late resource bytes").unwrap();
++    let mut layer = FileLayer::with_policy(run.clone(), run.clone(),
++        Arc::new(session.resolver().fresh_memo_view()), 946_684_800,
++        ObservationPolicy::FieldSensitive);
++    layer.install_edit_guard(EditGuard::new(admission.readset.clone(), admission.source.clone(),
++        admission.edited_raw_sha256, admission.edited_raw.len() as u64));
++    assert!(layer.find_file(path.to_str().unwrap(), lrs_kpse::Format::Tex).is_some());
++    let before_probe = layer.edit_guard().unwrap().clone();
++    assert_eq!(before_probe.late_resources.len(), 1);
++    assert!(layer.file_mod_date(&path).unwrap().is_some());
++    assert!(layer.read_file(&path, super::io::ReadMode::Whole).is_some());
++    let mut date_guard = layer.edit_guard().unwrap().clone();
++    date_guard.revalidate(&layer).expect("unchanged late date");
++    let old = std::fs::metadata(&path).unwrap().modified().unwrap();
++    let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
++    file.set_times(std::fs::FileTimes::new().set_modified(old + std::time::Duration::from_secs(86400))).unwrap();
++    assert_eq!(date_guard.revalidate(&layer).unwrap_err().category, "ExternalScalarDateChanged");
++
++    // Size-only late observations still ignore unconsumed mtime changes.
++    layer.install_edit_guard(before_probe);
++    assert_eq!(layer.file_size(&path), Some(19));
++    assert!(layer.read_file(&path, super::io::ReadMode::Whole).is_some());
++    let mut size_guard = layer.edit_guard().unwrap().clone();
++    file.set_times(std::fs::FileTimes::new().set_modified(old + std::time::Duration::from_secs(172800))).unwrap();
++    size_guard.revalidate(&layer).expect("same late size and read bytes");
++    let bounded_guard = layer.edit_guard().unwrap().clone();
++    for _ in 0..4096 { layer.file_size(&path); }
++    assert_eq!(layer.edit_guard().unwrap().poisoned().unwrap().category,
++        "LateScalarProbeOverflow");
++    layer.install_edit_guard(bounded_guard);
++    // A path without an accepted bounded late lookup cannot use the rule.
++    std::fs::write(root.join("unknown.fd"), b"unknown").unwrap();
++    layer.file_size(&root.join("unknown.fd"));
++    assert_eq!(layer.edit_guard().unwrap().poisoned().unwrap().category,
++        "UnreceiptedExternalScalarProbe");
++    owner.discard();
++    cleanup(&root);
++}
+diff --git a/crates/lrs-vm/src/session/io.rs b/crates/lrs-vm/src/session/io.rs
+index aa0e8e77..e158c43b 100644
+--- a/crates/lrs-vm/src/session/io.rs
++++ b/crates/lrs-vm/src/session/io.rs
+@@ -1267,7 +1267,7 @@ impl FileLayer {
+                     }
+                 }
+                 Some(probe) => {
+-                    // P1a typed runtime helper: compare the selected scalar
++                    // typed scalar runtime helper: compare the selected scalar
+                     // field only; admission/activation stays unavailable.
+                     if let Some(guard) = self.edit_guard.as_mut() {
+                         guard.check_scalar_probe(&target, probe, phase);
+diff --git a/crates/lrs-vm/src/session/observation.rs b/crates/lrs-vm/src/session/observation.rs
+index 5526597c..38b0bbe4 100644
+--- a/crates/lrs-vm/src/session/observation.rs
++++ b/crates/lrs-vm/src/session/observation.rs
+@@ -60,8 +60,8 @@ pub(crate) enum ObservationPolicy {
+     Enabled,
+     /// Opt-in producer-typed scalar metadata slice.  Size/date primitives
+     /// record only the value they actually returned; every other producer is
+-    /// shared with `Enabled`.  Edited reuse is deliberately unavailable until
+-    /// readset/runtime/commit/main-utility validation is complete (P1).
++    /// shared with `Enabled`. Edited reuse validates this profile through
++    /// admission, runtime observations and fresh commit replay.
+     FieldSensitive,
+ }
+ 

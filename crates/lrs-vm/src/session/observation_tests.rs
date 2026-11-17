@@ -899,3 +899,377 @@ fn snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline() {
     attempt.discard();
     cleanup(&dir);
 }
+
+#[test]
+fn field_sensitive_size_and_date_probes_record_actual_scalar_results() {
+    use super::observation::MetaProbeKind;
+    let dir = scratch("field-sensitive-scalar");
+    let bytes = b"scalar probe bytes\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    let actual_mtime = std::fs::metadata(dir.join("data.bin"))
+        .unwrap()
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    assert_eq!(
+        layer.file_mod_date(Path::new("data.bin")),
+        Some(Some(actual_mtime))
+    );
+
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "field-sensitive seam must not add a generic Stat: {events:?}"
+    );
+    let probes: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, .. } => Some(*probe),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        probes,
+        vec![
+            MetaProbeKind::Size {
+                len: bytes.len() as u64
+            },
+            MetaProbeKind::ModDate {
+                mtime: Some(actual_mtime)
+            },
+        ]
+    );
+    assert!(layer.ledger().enabled());
+    assert!(layer.ledger().edit_admission_available());
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_missing_target_records_explicit_failure_shape() {
+    use super::observation::MetaProbeKind;
+    let dir = scratch("field-sensitive-missing");
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    // The pdfutil seam calls this only with a resolved target path.  A stat
+    // failure there is recorded explicitly, never silently dropped.
+    assert_eq!(layer.file_size(Path::new("missing.bin")), None);
+    assert_eq!(layer.file_mod_date(Path::new("missing.bin")), None);
+    let probes: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, .. } => Some(*probe),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        probes,
+        vec![MetaProbeKind::Unavailable, MetaProbeKind::Unavailable]
+    );
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "failure shape must not become a generic Stat"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_true_lookup_absence_has_only_lookup_receipt() {
+    let dir = scratch("field-sensitive-lookup-absence");
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert!(layer.find_file("absent.bin", Format::Tex).is_none());
+    let events = observations(&layer);
+    assert!(matches!(
+        events,
+        [Observation::Lookup { absence: true, .. }]
+    ));
+    assert!(!events
+        .iter()
+        .any(|event| matches!(event, Observation::MetaProbe { .. })));
+    cleanup(&dir);
+}
+
+#[test]
+fn enabled_size_and_date_seams_keep_full_stat_unchanged() {
+    let dir = scratch("enabled-stat-unchanged");
+    let bytes = b"legacy stat bytes\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::Enabled);
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    assert!(layer.file_mod_date(Path::new("data.bin")).is_some());
+    let stats: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::Stat {
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase,
+                ..
+            } => Some((*len, *mtime, *inode, *nlink, *phase)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stats.len(), 2);
+    assert_eq!(stats[0].0, bytes.len() as u64);
+    assert!(stats[0].1.is_some());
+    assert!(stats[0].2.is_some());
+    assert_eq!(stats[0].3, Some(1));
+    assert_eq!(stats[0].4, ReadPhase::ExternalInputBaseline);
+    assert_eq!(stats[1].0, bytes.len() as u64);
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::MetaProbe { .. })),
+        "Enabled must keep generic Stat receipts"
+    );
+    assert!(layer.ledger().edit_admission_available());
+    cleanup(&dir);
+}
+
+#[test]
+fn disabled_size_and_date_seams_record_no_probe_maintenance() {
+    let dir = scratch("disabled-scalar");
+    let bytes = b"off\n";
+    std::fs::write(dir.join("data.bin"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::Disabled);
+    assert_eq!(
+        layer.file_size(Path::new("data.bin")),
+        Some(bytes.len() as u64)
+    );
+    assert!(layer.file_mod_date(Path::new("data.bin")).is_some());
+    assert!(observations(&layer).is_empty());
+    assert_eq!(layer.ledger().hashed_bytes(), 0);
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_pdf_import_identity_keeps_full_stat() {
+    let dir = scratch("field-sensitive-import-stat");
+    let bytes = b"%PDF-1.5\nimport identity\n";
+    std::fs::write(dir.join("doc.pdf"), bytes).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    let identity = layer
+        .stat_identity(Path::new("doc.pdf"))
+        .expect("import identity");
+    assert_eq!(identity.0, bytes.len() as u64);
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::MetaProbe { .. })),
+        "import identity must keep generic Stat"
+    );
+    let stat = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::Stat {
+                len,
+                mtime,
+                inode,
+                nlink,
+                phase,
+                ..
+            } => Some((*len, *mtime, *inode, *nlink, *phase)),
+            _ => None,
+        })
+        .expect("full import stat");
+    assert_eq!(stat.0, bytes.len() as u64);
+    assert!(stat.1.is_some());
+    assert!(stat.2.is_some(), "import keeps inode identity");
+    assert_eq!(stat.3, Some(1));
+    assert_eq!(stat.4, ReadPhase::ExternalInputBaseline);
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_scalar_phase_and_single_receipt_for_overlays() {
+    use super::observation::MetaProbeKind;
+    let dir = scratch("field-sensitive-phase");
+    std::fs::write(dir.join("job.aux"), b"disk bytes").unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    layer.install_source(Path::new("mem.tex"), b"overlay".to_vec());
+    assert_eq!(layer.file_size(Path::new("mem.tex")), Some(7));
+    layer.open_output(0, "job.aux").unwrap();
+    layer.write_output(0, b"owned bytes");
+    layer.close_output(0);
+    assert_eq!(layer.file_size(Path::new("job.aux")), Some(11));
+
+    let probes: Vec<_> = observations(&layer)
+        .iter()
+        .filter_map(|event| match event {
+            Observation::MetaProbe { probe, phase, .. } => Some((*probe, *phase)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(probes.len(), 2, "exactly one receipt per scalar probe");
+    assert_eq!(
+        probes[0],
+        (MetaProbeKind::Size { len: 7 }, ReadPhase::SourceOverlay)
+    );
+    assert_eq!(probes[1].0, MetaProbeKind::Size { len: 11 });
+    assert!(matches!(
+        probes[1].1,
+        ReadPhase::OwnedOutput { generation } if generation >= 2
+    ));
+    assert!(
+        !observations(&layer)
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "no duplicate generic Stat for a scalar probe"
+    );
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_metadata_failure_records_explicit_shape_and_replay_fails_closed() {
+    use super::edit::validate_scalar_probe;
+    use super::observation::MetaProbeKind;
+    use std::os::unix::fs::symlink;
+    let dir = scratch("field-sensitive-stat-failure");
+    symlink("absent.bin", dir.join("dangling.bin")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("dangling.bin")), None);
+
+    let events = observations(&layer);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Observation::Stat { .. })),
+        "failure shape must not become a generic Stat"
+    );
+    let (target, probe) = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target, *probe)),
+            _ => None,
+        })
+        .expect("resolved-target metadata failure must be recorded");
+    assert_eq!(probe, MetaProbeKind::Unavailable);
+    assert_eq!(target.symlink.as_deref(), Some(Path::new("absent.bin")));
+    assert!(layer.ledger().edit_admission_available());
+
+    assert_eq!(validate_scalar_probe(target, &probe), Ok(()));
+    std::fs::write(dir.join("absent.bin"), b"now present").unwrap();
+    let error = validate_scalar_probe(target, &probe).expect_err("recovered metadata must refuse");
+    assert_eq!(error.category, "ExternalScalarMetadataRecovered");
+    cleanup(&dir);
+}
+
+#[test]
+fn field_sensitive_scalar_replay_compares_only_actual_selected_field() {
+    use super::edit::validate_scalar_probe;
+    use super::observation::MetaProbeKind;
+    let outside = scratch("field-sensitive-scalar-replay");
+    let dir = scratch("field-sensitive-scalar-cwd");
+    let path = outside.join("stamp.bin");
+    std::fs::write(&path, b"12345678").unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(&path), Some(8));
+    assert!(layer.file_mod_date(&path).is_some());
+    let events: Vec<_> = observations(&layer).to_vec();
+    let size = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe {
+                target,
+                probe: MetaProbeKind::Size { .. },
+                ..
+            } => Some((target, MetaProbeKind::Size { len: 8 })),
+            _ => None,
+        })
+        .expect("size probe");
+    let date = events
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe {
+                target,
+                probe: MetaProbeKind::ModDate { mtime },
+                ..
+            } => Some((target, MetaProbeKind::ModDate { mtime: *mtime })),
+            _ => None,
+        })
+        .expect("date probe");
+
+    // Same length, changed mtime: the size result is unchanged, the date
+    // result is not.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3);
+    let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    assert_eq!(validate_scalar_probe(size.0, &size.1), Ok(()));
+    let error = validate_scalar_probe(date.0, &date.1).expect_err("date change must refuse");
+    assert_eq!(error.category, "ExternalScalarDateChanged");
+
+    // Length change refuses the size result even if the mtime moves again.
+    std::fs::write(&path, b"1234").unwrap();
+    let error = validate_scalar_probe(size.0, &size.1).expect_err("size change must refuse");
+    assert_eq!(error.category, "ExternalScalarSizeChanged");
+    cleanup(&dir);
+    cleanup(&outside);
+}
+
+#[test]
+fn field_sensitive_scalar_provenance_binds_ancestor_and_leaf_symlinks() {
+    use super::edit::validate_scalar_probe;
+    use std::os::unix::fs::symlink;
+    let dir = scratch("field-sensitive-provenance");
+    std::fs::create_dir_all(dir.join("a")).unwrap();
+    std::fs::create_dir_all(dir.join("b")).unwrap();
+    std::fs::write(dir.join("a/stamp.bin"), b"A").unwrap();
+    std::fs::write(dir.join("b/stamp.bin"), b"A").unwrap();
+    symlink("a", dir.join("anc")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("anc/stamp.bin")), Some(1));
+    let (target, probe) = observations(&layer)
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target.clone(), *probe)),
+            _ => None,
+        })
+        .expect("ancestor-symlink probe");
+    assert!(target.symlink.is_none(), "leaf itself is regular");
+    assert_eq!(validate_scalar_probe(&target, &probe), Ok(()));
+
+    // Unchanged leaf spelling, retargeted ancestor: same read_link text is
+    // absent here, so only fresh canonical resolution can catch this.
+    std::fs::remove_file(dir.join("anc")).unwrap();
+    symlink("b", dir.join("anc")).unwrap();
+    let error =
+        validate_scalar_probe(&target, &probe).expect_err("ancestor retarget must refuse");
+    assert_eq!(error.category, "ExternalScalarProvenanceChanged");
+
+    // Leaf symlink text change also refuses even with identical bytes/len.
+    symlink("a/stamp.bin", dir.join("leaf.bin")).unwrap();
+    let (mut layer, _resolver) = layer_at(&dir, ObservationPolicy::FieldSensitive);
+    assert_eq!(layer.file_size(Path::new("leaf.bin")), Some(1));
+    let (leaf_target, leaf_probe) = observations(&layer)
+        .iter()
+        .find_map(|event| match event {
+            Observation::MetaProbe { target, probe, .. } => Some((target.clone(), *probe)),
+            _ => None,
+        })
+        .expect("leaf-symlink probe");
+    assert_eq!(leaf_target.symlink.as_deref(), Some(Path::new("a/stamp.bin")));
+    assert_eq!(validate_scalar_probe(&leaf_target, &leaf_probe), Ok(()));
+    std::fs::remove_file(dir.join("leaf.bin")).unwrap();
+    symlink("b/stamp.bin", dir.join("leaf.bin")).unwrap();
+    let error = validate_scalar_probe(&leaf_target, &leaf_probe)
+        .expect_err("leaf symlink retarget must refuse");
+    assert_eq!(error.category, "ExternalScalarProvenanceChanged");
+    cleanup(&dir);
+}

@@ -1,0 +1,16 @@
+{
+  "helper": "/var/tmp/lrs-field-sensitive-final-2026-11-17/helpers/lrs_vm-field-sensitive-final",
+  "size": 105994648,
+  "sha256": "dd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97",
+  "source_head": "c8a03d16",
+  "full_list_names": 476,
+  "suite_passed_failed_ignored": [
+    770,
+    0,
+    66
+  ],
+  "suite_sections": 25,
+  "suite_exit": 0,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+}

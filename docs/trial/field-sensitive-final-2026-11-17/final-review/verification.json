@@ -1,0 +1,52 @@
+{
+  "field-sensitive-final-2026-11-17_git_blob_manifest_entries": 85,
+  "field-sensitive-observation-p2-2026-11-17_git_blob_manifest_entries": 43,
+  "helper_test_names": 476,
+  "frozen_test_list_matches": true,
+  "root_delta_patch_matches": true,
+  "supplied_full_suite_sections": 25,
+  "supplied_full_suite_totals": [
+    770,
+    0,
+    66
+  ],
+  "independent_exact_pairs": [
+    {
+      "candidate": "field-sensitive-p0",
+      "oracle": "field-sensitive-oracle0",
+      "artifact_count": 3,
+      "summary": "field-sensitive-p0\tpages=2\texit_failure=false\tterminal_sha256=b1daeb4c9ce50e6ebae2a807f085670eedc93592c4dbd142e69abe42e59a171a\tartifacts_sha256=4593b32ac2715a14980b59c3e7515ef1197655a9bfae7e7a0c57fe3fdc2b945a\tdurable_files=3"
+    },
+    {
+      "candidate": "field-sensitive-e1",
+      "oracle": "field-sensitive-oracle1",
+      "artifact_count": 3,
+      "summary": "field-sensitive-e1\tpages=2\texit_failure=false\tterminal_sha256=5518fdcc2348c1c75dc6c1f13652e7077c4c664cf48da9084c238743df0d6031\tartifacts_sha256=419c9a26268e78f8482ab76eb1b52121eced9837a2d733f4569790b96d2e0ff9\tdurable_files=3"
+    },
+    {
+      "candidate": "field-sensitive-e2",
+      "oracle": "field-sensitive-oracle2",
+      "artifact_count": 3,
+      "summary": "field-sensitive-e2\tpages=2\texit_failure=false\tterminal_sha256=7f905076a1270dcf5f2b5cb9ffe42d626d7734f322901fe68dd0787fee176829\tartifacts_sha256=6eb61ab94aba07acd4c0ae173cddbada81d1b00861652ec418ec806f6b46948e\tdurable_files=3"
+    },
+    {
+      "candidate": "field-sensitive-02010-p0",
+      "oracle": "field-sensitive-02010-oracle0",
+      "artifact_count": 3,
+      "summary": "field-sensitive-02010-p0\tpages=27\texit_failure=false\tterminal_sha256=9e6fdd23bd42921492b71645595273041164885c6caf769b0f4e70bf88fba5b8\tartifacts_sha256=dfb11697c71c43df1913b33ba605fd74d403b287a08e54770eb6f6c3c29be005\tdurable_files=3"
+    },
+    {
+      "candidate": "field-sensitive-02010-e1",
+      "oracle": "field-sensitive-02010-oracle1",
+      "artifact_count": 3,
+      "summary": "field-sensitive-02010-e1\tpages=27\texit_failure=false\tterminal_sha256=dbbe2156a6960869e75538caf9ddff93827495e96ab26326aef02ada55a1e2d8\tartifacts_sha256=01ab96bcea3f904d709125b4d8d4269573aa9a23a0cd1a3b44a46ac441d8c226\tdurable_files=3"
+    }
+  ],
+  "packet_evidence_files": 72,
+  "packet_summary_count": 18,
+  "source_tail_empty": true,
+  "remote_refs": {
+    "origin": "123b10a59889afa35059adc2d23c3b32c4332aa9",
+    "local-origin": "123b10a59889afa35059adc2d23c3b32c4332aa9"
+  }
+}

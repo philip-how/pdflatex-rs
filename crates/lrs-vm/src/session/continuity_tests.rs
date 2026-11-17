@@ -90,6 +90,23 @@ fn plain_profile() -> SessionProfile {
     }
 }
 
+fn field_sensitive_continuity_profile() -> SessionProfile {
+    SessionProfile {
+        continuity: ContinuityPolicy::Enabled,
+        observation: ObservationPolicy::FieldSensitive,
+        ..plain_profile()
+    }
+}
+
+fn open_field_sensitive_continuity(dir: &Path) -> Session {
+    Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        dir,
+        field_sensitive_continuity_profile(),
+    )
+    .expect("field-sensitive continuity session")
+}
+
 fn open_continuity(dir: &Path) -> Session {
     Session::new(
         &PathBuf::from(format_path().expect("format")),
@@ -2154,6 +2171,1270 @@ fn continuity_root_replacement_preserving_children_refuses_at_every_stage() {
         assert_eq!(session.continuity_request_epoch(), Some(2));
         assert!(!matches!(session.continuity_owner().unwrap().borrow().state(),
             PublicationOwnerState::Unknown(_)));
+        cleanup(&root);
+    }
+}
+
+#[test]
+fn continuity_field_sensitive_normal_aux_c_p0_e1_e2() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-aux");
+    let run = seeded_run(&root, NORMAL_TWO_PAGE);
+    let session = open_field_sensitive_continuity(&run);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    let capture_id = Arc::clone(&snapshot.capture_id);
+    let continuity = snapshot.continuity.as_ref().expect("continuity binding");
+    assert_eq!(continuity.capture_request_epoch, 1);
+    assert_eq!(continuity.capture_head, 0);
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("snapshot ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(event, Observation::MetaProbe { .. })));
+
+    // P0: actual prepass directory copied to a clean ordinary oracle.
+    let prepass0 = inventory(&run);
+    let oracle0_dir = root.join("oracle0");
+    copy_tree_preserving(&run, &oracle0_dir);
+    let oracle0 = run_clean_oracle(&oracle0_dir);
+    original.try_continue().expect("continue P0");
+    let artifacts0 = artifacts(&mut original);
+    let terminal0 = terminal(&original);
+    let p0 = original.commit().expect("P0 commit");
+    let candidate0 = PassEvidence {
+        artifacts: artifacts0,
+        terminal: terminal0,
+        status: p0.status,
+        durable: durable_from_commit(&run, &p0.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate0, &oracle0, "field-sensitive P0");
+    assert_eq!(p0.continuity_head, Some(1));
+    let aux0 = artifact_named(&candidate0.artifacts, "main.aux").to_vec();
+    assert!(!aux0.is_empty());
+    save_pass_evidence("field-sensitive-p0", &candidate0, &prepass0);
+    save_pass_evidence("field-sensitive-oracle0", &oracle0, &prepass0);
+
+    let mut candidate_aux = vec![aux0];
+    let mut pdfs = vec![artifact_named(&candidate0.artifacts, "main.pdf").to_vec()];
+    for (index, (old, new, head, epoch)) in [
+        (
+            "Second page text.",
+            "Second page edited text.",
+            2,
+            2,
+        ),
+        (
+            "Second page edited text.",
+            "Second page alternate text.",
+            3,
+            3,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+        std::fs::write(run.join("main.tex"), source.replace(old, new)).expect("edit");
+        let prepass = inventory(&run);
+        let oracle_dir = root.join(format!("oracle{}", index + 1));
+        copy_tree_preserving(&run, &oracle_dir);
+        let oracle = run_clean_oracle(&oracle_dir);
+        session
+            .request_source_revision(&disk_request())
+            .expect("explicit request");
+        assert_eq!(session.continuity_request_epoch(), Some(epoch));
+        let admission = snapshot
+            .admit_main_suffix_edit(&session, EditedInput::Disk)
+            .expect("field-sensitive continuity admission");
+        assert!(Arc::ptr_eq(&admission.snapshot_id, &capture_id));
+        let ticket = admission
+            .continuity
+            .as_ref()
+            .expect("bound ticket")
+            .ticket
+            .clone();
+        assert_eq!(ticket.request_epoch(), epoch);
+        assert_eq!(ticket.expected_head(), head - 1);
+        let mut branch = snapshot
+            .instantiate_edited(admission)
+            .expect("instantiate edited branch");
+        branch.try_continue().expect("continue edited branch");
+        let artifacts = artifacts(&mut branch);
+        let terminal_bytes = terminal(&branch);
+        let committed = branch.commit().expect("edited commit");
+        let candidate = PassEvidence {
+            artifacts,
+            terminal: terminal_bytes,
+            status: committed.status,
+            durable: durable_from_commit(&run, &committed.files),
+            inventory: inventory(&run),
+        };
+        let label = format!("field-sensitive E{}", index + 1);
+        assert_same_pass(&candidate, &oracle, &label);
+        assert_eq!(committed.continuity_head, Some(head));
+        assert_eq!(session.continuity_head(), Some(head));
+        let aux = artifact_named(&candidate.artifacts, "main.aux").to_vec();
+        candidate_aux.push(aux);
+        pdfs.push(artifact_named(&candidate.artifacts, "main.pdf").to_vec());
+        save_pass_evidence(&format!("field-sensitive-e{}", index + 1), &candidate, &prepass);
+        save_pass_evidence(&format!("field-sensitive-oracle{}", index + 1), &oracle, &prepass);
+    }
+    assert!(candidate_aux.windows(2).all(|pair| pair[0] == pair[1]));
+    assert!(run.join("main.aux").is_file());
+    assert_eq!(std::fs::read(run.join("main.aux")).unwrap(), candidate_aux[0]);
+    assert_ne!(pdfs[0], pdfs[1]);
+    assert_ne!(pdfs[1], pdfs[2]);
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    assert!(Arc::ptr_eq(&snapshot.capture_id, &capture_id));
+    cleanup(&root);
+}
+
+const SCALAR_SIZE_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\typeout{SCALAR-SIZE:\\pdffilesize{scalar-stamp.tex}}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+const SCALAR_DATE_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\typeout{SCALAR-DATE:\\pdffilemoddate{scalar-stamp.tex}}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+
+fn seeded_run_env(root: &Path, source: &[u8], env: &[(String, String)]) -> PathBuf {
+    let baseline = root.join("baseline");
+    std::fs::create_dir_all(&baseline).expect("baseline");
+    std::fs::write(baseline.join("main.tex"), source).expect("source");
+    let session = Session::new_with_env_overrides(
+        &PathBuf::from(format_path().expect("format")),
+        &baseline,
+        plain_profile(),
+        env.to_vec(),
+    )
+    .expect("seed session");
+    let mut seed = session.start(disk_request()).expect("seed start");
+    seed.try_run().expect("seed run");
+    seed.commit().expect("seed commit");
+    let run = root.join("run");
+    copy_tree_preserving(&baseline, &run);
+    run
+}
+
+fn open_field_sensitive_continuity_env(
+    dir: &Path,
+    env: &[(String, String)],
+) -> Session {
+    Session::new_with_env_overrides(
+        &PathBuf::from(format_path().expect("format")),
+        dir,
+        field_sensitive_continuity_profile(),
+        env.to_vec(),
+    )
+    .expect("field-sensitive continuity env session")
+}
+
+#[test]
+fn continuity_field_sensitive_size_ignores_mtime_but_refuses_length_change() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-size");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = external.join("scalar-stamp.tex");
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_SIZE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(
+            event,
+            Observation::MetaProbe {
+                probe: super::observation::MetaProbeKind::Size { len: 8 },
+                ..
+            }
+        )));
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // Same length, changed mtime: the scalar size result is unchanged.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    let file = std::fs::OpenOptions::new().write(true).open(&stamp).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("E1 request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("same-length mtime change must pass scalar admission");
+    let mut branch = snapshot.instantiate_edited(admission).expect("E1 branch");
+    branch.try_continue().expect("E1 continue");
+    assert!(String::from_utf8_lossy(&terminal(&branch)).contains("SCALAR-SIZE:8"));
+    let p1 = branch.commit().expect("E1 commit");
+    assert_eq!(p1.continuity_head, Some(2));
+
+    // Changed length refuses the actual scalar result; no durable write.
+    std::fs::write(&stamp, b"1234").unwrap();
+    let pdf_before = std::fs::read(run.join("main.pdf")).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page edited text.", "Second page alternate text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("E2 request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("changed length must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalScalarSizeChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(std::fs::read(run.join("main.pdf")).unwrap(), pdf_before);
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_moddate_none_fallback_refuses_mtime_transition() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-date");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = external.join("scalar-stamp.tex");
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let pre_epoch =
+        std::time::UNIX_EPOCH - std::time::Duration::from_secs(10);
+    let file = std::fs::OpenOptions::new().write(true).open(&stamp).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(pre_epoch))
+        .unwrap();
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_DATE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(
+            event,
+            Observation::MetaProbe {
+                probe: super::observation::MetaProbeKind::ModDate { mtime: None },
+                ..
+            }
+        )));
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // None means the primitive used its captured epoch; a now-usable mtime
+    // changes the actual date result and must refuse.
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    let file = std::fs::OpenOptions::new().write(true).open(&stamp).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(later))
+        .unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("explicit request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("None->Some date transition must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalScalarDateChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_late_size_change_refuses_at_commit() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-late");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = external.join("scalar-stamp.tex");
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_SIZE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+    let pdf_before = std::fs::read(run.join("main.pdf")).unwrap();
+
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admission");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("finish compile");
+    // Change the scalar result after admission but before durable publication.
+    std::fs::write(&stamp, b"1234").unwrap();
+    let error = branch.commit().expect_err("late scalar change must refuse");
+    match error {
+        CommitError::EditEpochChanged { first } => {
+            assert!(first.contains("ExternalScalarSizeChanged"), "{first}")
+        }
+        other => panic!("unexpected commit error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(std::fs::read(run.join("main.pdf")).unwrap(), pdf_before);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_changed_aux_bytes_refuse_and_fresh_c2_recovers() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-changed-aux");
+    let run = seeded_run(&root, NORMAL_TWO_PAGE);
+    let session = open_field_sensitive_continuity(&run);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // Same length, different valid aux bytes: the Read/SourceOpen hashes, not
+    // the scalar size probe, must refuse old C.
+    let aux_path = run.join("main.aux");
+    let aux_text = std::fs::read_to_string(&aux_path).unwrap();
+    let replaced = aux_text.replacen("@abspage@last{2}", "@abspage@last{3}", 1);
+    let changed = if replaced == aux_text {
+        format!("{aux_text}\\relax\n")
+    } else {
+        replaced
+    };
+    assert_ne!(changed, aux_text);
+    std::fs::write(&aux_path, changed).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("changed aux bytes must refuse old C"),
+        Err(error) => error,
+    };
+    let mismatch = match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => mismatch,
+        other => panic!("unexpected admission error {other:?}"),
+    };
+    assert!(
+        matches!(
+            mismatch.category,
+            "ExternalInputChanged"
+                | "ExternalReadResultChanged"
+                | "ExternalSourceChanged"
+                | "ExternalSourceLinesChanged"
+        ),
+        "unexpected category {mismatch:?}"
+    );
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+
+    // Fresh ordinary pass over the actual current inputs, then a fresh C2.
+    let fresh = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &run,
+        plain_profile(),
+    )
+    .expect("fresh ordinary session");
+    let mut attempt = start(&fresh, "main.tex", "main");
+    assert!(!attempt.try_run().expect("fresh ordinary run").exit_failure);
+    attempt.commit().expect("fresh ordinary commit");
+    assert!(run.join("main.aux").is_file());
+
+    let fresh_continuity = open_field_sensitive_continuity(&run);
+    let (fresh_attempt, fresh_snapshot) =
+        paused_continuity(&fresh_continuity, disk_request());
+    assert!(fresh_snapshot.continuity.is_some());
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page edited text.", "Second page recovered text."),
+    )
+    .unwrap();
+    fresh_continuity
+        .request_source_revision(&disk_request())
+        .expect("C2 request");
+    let c2_admission = fresh_snapshot
+        .admit_main_suffix_edit(&fresh_continuity, EditedInput::Disk)
+        .expect("fresh C2 admission");
+    assert!(c2_admission.continuity.is_some());
+    drop(fresh_attempt);
+    cleanup(&root);
+}
+
+const SCALAR_ABSENCE_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\IfFileExists{scalar-gone.tex}{\\typeout{SCALAR-ABSENT-FILE-PRESENT}}{\\typeout{SCALAR-ABSENT-FILE-ABSENT}}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+
+#[test]
+fn continuity_field_sensitive_lookup_absence_became_present_refuses() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-absence");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_ABSENCE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(
+            event,
+            Observation::Lookup {
+                request,
+                absence: true,
+                ..
+            } if request == b"scalar-gone.tex"
+        )));
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    std::fs::write(external.join("scalar-gone.tex"), b"now present").unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("absence became present must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert!(
+                matches!(mismatch.category, "AbsenceBecamePresent" | "LookupBecamePresent"),
+                "{mismatch:?}"
+            )
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_size_same_result_inode_replacement_passes() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-same-result-inode");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = external.join("scalar-stamp.tex");
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let inode_before = inode_of(&stamp);
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_SIZE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // Same length/bytes, different inode: the size result is unchanged.
+    let replacement = external.join("scalar-stamp.replacement");
+    std::fs::write(&replacement, b"12345678").unwrap();
+    std::fs::rename(&replacement, &stamp).unwrap();
+    assert_ne!(inode_of(&stamp), inode_before);
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("same-result inode replacement is scalar-identical");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("continue");
+    assert!(String::from_utf8_lossy(&terminal(&branch)).contains("SCALAR-SIZE:8"));
+    let committed = branch.commit().expect("edited commit");
+    assert_eq!(committed.continuity_head, Some(2));
+    cleanup(&root);
+}
+
+const SCALAR_READ_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\input{scalar-read.tex}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+
+#[test]
+fn continuity_field_sensitive_real_read_still_binds_inode_identity() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-read-inode");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let read_file = external.join("scalar-read.tex");
+    std::fs::write(&read_file, b"\\typeout{SCALAR-READ-OK}\n").unwrap();
+    let inode_before = inode_of(&read_file);
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_READ_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let replacement = external.join("scalar-read.replacement");
+    std::fs::write(&replacement, b"\\typeout{SCALAR-READ-OK}\n").unwrap();
+    std::fs::rename(&replacement, &read_file).unwrap();
+    assert_ne!(inode_of(&read_file), inode_before);
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("real read must keep inode identity"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => assert!(
+            matches!(
+                mismatch.category,
+                "TargetIdentityChanged" | "ExternalSourceChanged" | "ExternalIdentityMissing"
+            ),
+            "{mismatch:?}"
+        ),
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+fn run_clean_oracle_env(dir: &Path, env: &[(String, String)]) -> PassEvidence {
+    let session = Session::new_with_env_overrides(
+        &PathBuf::from(format_path().expect("format")),
+        dir,
+        plain_profile(),
+        env.to_vec(),
+    )
+    .expect("oracle env session");
+    let mut attempt = start(&session, "main.tex", "main");
+    let status = attempt.try_run().expect("oracle env run");
+    assert!(!status.exit_failure, "oracle env run failed");
+    let artifacts = artifacts(&mut attempt);
+    let terminal = terminal(&attempt);
+    let committed = attempt.commit().expect("oracle env commit");
+    let durable = durable_from_commit(dir, &committed.files);
+    PassEvidence {
+        artifacts,
+        terminal,
+        status,
+        durable,
+        inventory: inventory(dir),
+    }
+}
+
+fn terminal_value(terminal: &[u8], prefix: &[u8]) -> Vec<u8> {
+    let start = terminal
+        .windows(prefix.len())
+        .position(|window| window == prefix)
+        .unwrap_or_else(|| panic!("missing terminal prefix {:?}", String::from_utf8_lossy(prefix)));
+    let rest = &terminal[start..];
+    let end = rest
+        .iter()
+        .position(|byte| *byte == b'\n')
+        .unwrap_or(rest.len());
+    rest[..end].to_vec()
+}
+
+fn date_stamp(external: &Path) -> PathBuf {
+    external.join("scalar-stamp.tex")
+}
+
+fn set_file_mtime(path: &Path, time: std::time::SystemTime) {
+    let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+    file.set_times(std::fs::FileTimes::new().set_modified(time))
+        .unwrap();
+}
+
+#[test]
+fn continuity_field_sensitive_moddate_some_to_some_result_refuses() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-date-some");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = date_stamp(&external);
+    std::fs::write(&stamp, b"12345678").unwrap();
+    let first = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+    set_file_mtime(&stamp, first);
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_DATE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(
+            event,
+            Observation::MetaProbe {
+                probe: super::observation::MetaProbeKind::ModDate { mtime: Some(_) },
+                ..
+            }
+        )));
+    original.try_continue().expect("continue P0");
+    let terminal0 = terminal(&original);
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+    let stamp_before = terminal_value(&terminal0, b"SCALAR-DATE:");
+
+    // A change large enough to alter the actual formatted date under the
+    // effective policy, not merely the unused metadata field.
+    let later = first + std::time::Duration::from_secs(86_400);
+    set_file_mtime(&stamp, later);
+    let oracle_dir = root.join("oracle-date-changed");
+    copy_tree_preserving(&run, &oracle_dir);
+    let oracle = run_clean_oracle_env(&oracle_dir, &env);
+    let stamp_after = terminal_value(&oracle.terminal, b"SCALAR-DATE:");
+    assert_ne!(stamp_before, stamp_after, "primitive result must differ");
+
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("changed date result must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalScalarDateChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_moddate_some_to_none_refuses() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-date-to-none");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = date_stamp(&external);
+    std::fs::write(&stamp, b"12345678").unwrap();
+    set_file_mtime(
+        &stamp,
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000),
+    );
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_DATE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    set_file_mtime(
+        &stamp,
+        std::time::UNIX_EPOCH - std::time::Duration::from_secs(10),
+    );
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("Some->None date transition must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalScalarDateChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_moddate_none_fallback_positive_matches_oracle() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-date-none-positive");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let stamp = date_stamp(&external);
+    std::fs::write(&stamp, b"12345678").unwrap();
+    set_file_mtime(
+        &stamp,
+        std::time::UNIX_EPOCH - std::time::Duration::from_secs(10),
+    );
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_DATE_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    assert!(snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries()
+        .iter()
+        .any(|event| matches!(
+            event,
+            Observation::MetaProbe {
+                probe: super::observation::MetaProbeKind::ModDate { mtime: None },
+                ..
+            }
+        )));
+    let prepass0 = inventory(&run);
+    let oracle0_dir = root.join("oracle-none-0");
+    copy_tree_preserving(&run, &oracle0_dir);
+    let oracle0 = run_clean_oracle_env(&oracle0_dir, &env);
+    original.try_continue().expect("continue P0");
+    let artifacts0 = artifacts(&mut original);
+    let terminal0 = terminal(&original);
+    let p0 = original.commit().expect("P0 commit");
+    let candidate0 = PassEvidence {
+        artifacts: artifacts0,
+        terminal: terminal0,
+        status: p0.status,
+        durable: durable_from_commit(&run, &p0.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate0, &oracle0, "date-none P0");
+    assert_eq!(p0.continuity_head, Some(1));
+    let fallback0 = terminal_value(&candidate0.terminal, b"SCALAR-DATE:");
+    assert_eq!(fallback0, terminal_value(&oracle0.terminal, b"SCALAR-DATE:"));
+
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    let prepass1 = inventory(&run);
+    let oracle1_dir = root.join("oracle-none-1");
+    copy_tree_preserving(&run, &oracle1_dir);
+    let oracle1 = run_clean_oracle_env(&oracle1_dir, &env);
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("None fallback remains a valid scalar result");
+    let mut branch = snapshot.instantiate_edited(admission).expect("branch");
+    branch.try_continue().expect("continue E1");
+    let artifacts1 = artifacts(&mut branch);
+    let terminal1 = terminal(&branch);
+    let p1 = branch.commit().expect("E1 commit");
+    let candidate1 = PassEvidence {
+        artifacts: artifacts1,
+        terminal: terminal1,
+        status: p1.status,
+        durable: durable_from_commit(&run, &p1.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate1, &oracle1, "date-none E1");
+    assert_eq!(p1.continuity_head, Some(2));
+    assert_eq!(
+        fallback0,
+        terminal_value(&candidate1.terminal, b"SCALAR-DATE:")
+    );
+    save_pass_evidence("date-none-p0", &candidate0, &prepass0);
+    save_pass_evidence("date-none-e1", &candidate1, &prepass1);
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    cleanup(&root);
+}
+
+const SCALAR_RAW_SOURCE: &[u8] = b"\\documentclass{article}\n\
+\\typeout{DIGEST:\\pdfmdfivesum file {scalar-bytes.dat}}\n\
+\\typeout{RANGE:\\pdffiledump offset 2 length 4 {scalar-bytes.dat}}\n\
+\\typeout{ZERO:[\\pdffiledump length 0 {absent-bytes.dat}]}\n\
+\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
+
+#[test]
+fn continuity_field_sensitive_digest_range_and_zero_length_stay_exact() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-digest-range");
+    let external = root.join("external");
+    std::fs::create_dir_all(&external).unwrap();
+    let data = external.join("scalar-bytes.dat");
+    let original_bytes = b"0123456789abcdef";
+    std::fs::write(&data, original_bytes).unwrap();
+    let env = vec![(
+        "TEXINPUTS".to_string(),
+        format!("{}:", external.display()),
+    )];
+    let run = seeded_run_env(&root, SCALAR_RAW_SOURCE, &env);
+    let session = open_field_sensitive_continuity_env(&run, &env);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let capture_fingerprint = snapshot.fingerprint();
+    let entries = snapshot
+        .vm
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .entries();
+    assert!(entries.iter().any(|event| matches!(
+        event,
+        Observation::Read {
+            mode: ReadMode::Digest,
+            ..
+        }
+    )));
+    assert!(entries.iter().any(|event| matches!(
+        event,
+        Observation::Read {
+            mode: ReadMode::Range {
+                offset: 2,
+                requested: 4,
+                returned: 4
+            },
+            ..
+        }
+    )));
+    assert!(
+        !entries.iter().any(|event| matches!(
+            event,
+            Observation::Lookup { request, .. }
+                if request == b"absent-bytes.dat"
+        )),
+        "zero-length dump must not issue a lookup/receipt"
+    );
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    // A change outside the requested range still changes the whole-file
+    // binding and refuses; scalar size is unchanged.
+    let mut outside = original_bytes.to_vec();
+    outside[10] = b'Z';
+    std::fs::write(&data, &outside).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("out-of-range change must refuse whole binding"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalInputChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+
+    // Restore: the same range/digest results admit again.
+    std::fs::write(&data, original_bytes).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page edited text.", "Second page alternate text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let _admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("restored bytes admit");
+
+    // A change inside the range also refuses.
+    let mut inside = original_bytes.to_vec();
+    inside[3] = b'Q';
+    std::fs::write(&data, &inside).unwrap();
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page alternate text.", "Second page final text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("in-range change must refuse"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert_eq!(mismatch.category, "ExternalInputChanged")
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(snapshot.fingerprint(), capture_fingerprint);
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_local_mtime_only_late_change_refuses() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-local-mtime");
+    let run = seeded_run(&root, NORMAL_TWO_PAGE);
+    let session = open_field_sensitive_continuity(&run);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    original.try_continue().expect("continue P0");
+    let p0 = original.commit().expect("P0 commit");
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let local = run.join("main.log");
+    set_file_mtime(
+        &local,
+        std::time::SystemTime::now() + std::time::Duration::from_secs(7),
+    );
+    let source = std::fs::read_to_string(run.join("main.tex")).unwrap();
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("Second page text.", "Second page edited text."),
+    )
+    .unwrap();
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let error = match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("local mtime-only change must refuse through world"),
+        Err(error) => error,
+    };
+    match error {
+        EditAdmissionError::LocalBaselineChanged(_) => {}
+        EditAdmissionError::ReadsetChanged(mismatch) => {
+            assert!(
+                matches!(
+                    mismatch.category,
+                    "LocalBaselineChanged" | "ExternalMetadataChanged"
+                ),
+                "{mismatch:?}"
+            )
+        }
+        other => panic!("unexpected admission error {other:?}"),
+    }
+    assert_eq!(session.continuity_head(), Some(1));
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_real_article_02010_control() {
+    let required = std::env::var_os("LRS_REQUIRE_REAL_ARTICLE").is_some();
+    let Some(article) = std::env::var_os("LRS_CONTINUITY_REAL_ARTICLE")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let path = PathBuf::from(
+                "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate",
+            );
+            path.is_dir().then_some(path)
+        })
+    else {
+        assert!(!required, "required real-02010 fixture unavailable");
+        eprintln!("skipping field-sensitive real-article control: 02010 candidate unavailable");
+        return;
+    };
+    if !article.join("main.tex").is_file() {
+        assert!(!required, "required real-02010 main source unavailable");
+        eprintln!("skipping field-sensitive real-article control: main.tex unavailable");
+        return;
+    }
+    let root = scratch("continuity-field-sensitive-real-02010");
+    let run = root.join("run");
+    copy_tree_preserving(&article, &run);
+    let aux_before = std::fs::read(run.join("main.aux")).expect("warm aux");
+    let session = open_field_sensitive_continuity(&run);
+    let (mut original, snapshot) = paused_continuity(&session, disk_request());
+    let fingerprint = snapshot.fingerprint();
+    let prepass0 = inventory(&run);
+    let oracle0_dir = root.join("oracle0");
+    copy_tree_preserving(&run, &oracle0_dir);
+    let oracle0 = run_clean_oracle(&oracle0_dir);
+    original.try_continue().expect("continue real article");
+    let artifacts0 = artifacts(&mut original);
+    let terminal0 = terminal(&original);
+    let p0 = original.commit().expect("real P0 commit");
+    let candidate0 = PassEvidence {
+        artifacts: artifacts0,
+        terminal: terminal0,
+        status: p0.status,
+        durable: durable_from_commit(&run, &p0.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate0, &oracle0, "field-sensitive 02010 P0");
+    assert_eq!(p0.continuity_head, Some(1));
+    assert_eq!(std::fs::read(run.join("main.aux")).unwrap(), aux_before);
+    save_pass_evidence("field-sensitive-02010-p0", &candidate0, &prepass0);
+    save_pass_evidence("field-sensitive-02010-oracle0", &oracle0, &prepass0);
+
+    let source = std::fs::read_to_string(run.join("main.tex")).expect("real source");
+    let edited = source.replace(
+        "\\end{document}",
+        "\\medskip\nContinuity field-sensitive real-article edited text.\n\\end{document}",
+    );
+    assert_ne!(edited, source, "real-article edit must be applied");
+    std::fs::write(run.join("main.tex"), edited).expect("edited real source");
+    let prepass1 = inventory(&run);
+    let oracle1_dir = root.join("oracle1");
+    copy_tree_preserving(&run, &oracle1_dir);
+    let oracle1 = run_clean_oracle(&oracle1_dir);
+    session
+        .request_source_revision(&disk_request())
+        .expect("real edit request");
+    match snapshot.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(admission) => {
+            eprintln!("field-sensitive 02010: edited admission succeeded");
+            let mut branch = snapshot.instantiate_edited(admission).expect("real branch");
+            branch.try_continue().expect("continue real edit");
+            let artifacts1 = artifacts(&mut branch);
+            let terminal1 = terminal(&branch);
+            let p1 = branch.commit().expect("real edited commit");
+            let candidate1 = PassEvidence {
+                artifacts: artifacts1,
+                terminal: terminal1,
+                status: p1.status,
+                durable: durable_from_commit(&run, &p1.files),
+                inventory: inventory(&run),
+            };
+            assert_same_pass(&candidate1, &oracle1, "field-sensitive 02010 E1");
+            assert_eq!(p1.continuity_head, Some(2));
+            assert_eq!(
+                std::fs::read(run.join("main.aux")).unwrap(),
+                aux_before,
+                "admitted real edit keeps aux bytes stable"
+            );
+            save_pass_evidence("field-sensitive-02010-e1", &candidate1, &prepass1);
+            save_pass_evidence("field-sensitive-02010-oracle1", &oracle1, &prepass1);
+        }
+        Err(error) => {
+            assert!(!required, "required real-02010 edited admission refused: {error:?}");
+            eprintln!("field-sensitive 02010: edited admission refused: {error:?}");
+            assert!(
+                matches!(
+                    error,
+                    EditAdmissionError::ReadsetChanged(_) | EditAdmissionError::Continuity(_)
+                ),
+                "unexpected real-article refusal {error:?}"
+            );
+            assert_eq!(session.continuity_head(), Some(1));
+            assert_eq!(snapshot.fingerprint(), fingerprint);
+            // Recovery: ordinary fresh pass plus a new continuity checkpoint.
+            let fresh = Session::new(
+                &PathBuf::from(format_path().expect("format")),
+                &run,
+                plain_profile(),
+            )
+            .expect("fresh ordinary session");
+            let mut attempt = start(&fresh, "main.tex", "main");
+            attempt.try_run().expect("fresh real run");
+            attempt.commit().expect("fresh real commit");
+            let fresh_continuity = open_field_sensitive_continuity(&run);
+            let (fresh_attempt, fresh_snapshot) =
+                paused_continuity(&fresh_continuity, disk_request());
+            assert!(fresh_snapshot.continuity.is_some());
+            drop(fresh_attempt);
+        }
+    }
+    cleanup(&root);
+}
+
+#[test]
+fn continuity_field_sensitive_root_replacement_refuses_at_every_stage() {
+    if format_path().is_none() {
+        return;
+    }
+    for stage in ["before-admission", "before-rebind", "before-commit"] {
+        let root = scratch(&format!("field-sensitive-root-{stage}"));
+        let run = seeded_run(&root, NORMAL_TWO_PAGE);
+        let session = open_field_sensitive_continuity(&run);
+        let (mut original, snapshot) = paused_continuity(&session, disk_request());
+        original.try_continue().unwrap();
+        original.commit().expect("original publication");
+        let edited = String::from_utf8(NORMAL_TWO_PAGE.to_vec())
+            .unwrap()
+            .replace("Second page text.", "Root replacement edit.");
+        std::fs::write(run.join("main.tex"), &edited).unwrap();
+        session.request_source_revision(&disk_request()).unwrap();
+        let replace = || {
+            let before = inventory(&run);
+            let identity = inode_of(&run);
+            let old = root.join("old-root");
+            std::fs::rename(&run, &old).unwrap();
+            std::fs::create_dir(&run).unwrap();
+            for entry in std::fs::read_dir(&old).unwrap() {
+                let entry = entry.unwrap();
+                std::fs::rename(entry.path(), run.join(entry.file_name())).unwrap();
+            }
+            assert_ne!(inode_of(&run), identity);
+            assert_eq!(inventory(&run), before, "all child facts preserved");
+            before
+        };
+        let before;
+        if stage == "before-admission" {
+            before = replace();
+            let error = snapshot
+                .admit_main_suffix_edit(&session, EditedInput::Disk)
+                .err()
+                .expect("replacement must refuse admission");
+            assert!(format!("{error:?}").contains("root identity"), "{error:?}");
+        } else {
+            let admission = snapshot
+                .admit_main_suffix_edit(&session, EditedInput::Disk)
+                .unwrap();
+            if stage == "before-rebind" {
+                before = replace();
+                let error = snapshot
+                    .instantiate_edited(admission)
+                    .err()
+                    .expect("replacement must refuse rebinding");
+                assert!(format!("{error:?}").contains("root identity"), "{error:?}");
+            } else {
+                let mut branch = snapshot.instantiate_edited(admission).unwrap();
+                branch.try_continue().unwrap();
+                before = replace();
+                let error = branch.commit().expect_err("replacement must refuse commit");
+                assert!(
+                    matches!(
+                        error,
+                        CommitError::EditEpochChanged { .. }
+                            | CommitError::ContinuityRefused { .. }
+                    ),
+                    "{error:?}"
+                );
+            }
+        }
+        assert_eq!(inventory(&run), before, "no publication or repair");
+        assert_eq!(session.continuity_head(), Some(1));
+        assert_eq!(session.continuity_request_epoch(), Some(2));
         cleanup(&root);
     }
 }

@@ -747,11 +747,30 @@ impl Host {
         Some(data[start..end].to_vec())
     }
 
+    /// Generic V1 metadata route, retained for full-`Stat` consumers.  The
+    /// scalar size/date seams use `file_size_io`/`file_mod_date_io`.
+    #[allow(dead_code)]
     pub(crate) fn file_metadata_io(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
         if let Some(attempt) = self.attempt.as_mut() {
             return attempt.layer.file_metadata(path);
         }
         Self::file_metadata(path)
+    }
+
+    /// Scalar size seam for `\pdffilesize`.
+    pub(crate) fn file_size_io(&mut self, path: &Path) -> Option<u64> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.file_size(path);
+        }
+        Self::file_metadata(path).map(|(len, _)| len)
+    }
+
+    /// Scalar date seam for `\pdffilemoddate`.
+    pub(crate) fn file_mod_date_io(&mut self, path: &Path) -> Option<Option<i64>> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.file_mod_date(path);
+        }
+        Self::file_metadata(path).map(|(_, modified)| modified)
     }
 
     pub(crate) fn publish_pdf(&mut self, name: &str, bytes: &[u8]) -> std::io::Result<()> {

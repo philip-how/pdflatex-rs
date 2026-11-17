@@ -58,11 +58,28 @@ pub(crate) enum ObservationPolicy {
     #[default]
     Disabled,
     Enabled,
+    /// Opt-in producer-typed scalar metadata slice.  Size/date primitives
+    /// record only the value they actually returned; every other producer is
+    /// shared with `Enabled`. Edited reuse validates this profile through
+    /// admission, runtime observations and fresh commit replay.
+    FieldSensitive,
 }
 
 impl ObservationPolicy {
+    /// Observation and ordinary snapshot continuation use this gate.  The
+    /// field-sensitive profile must satisfy it explicitly.
     pub(crate) fn is_enabled(self) -> bool {
-        matches!(self, ObservationPolicy::Enabled)
+        !matches!(self, ObservationPolicy::Disabled)
+    }
+
+    /// Only this profile switches the two pdfutil scalar seams from generic
+    /// full `Stat` receipts to typed `MetaProbe` receipts.
+    pub(crate) fn records_scalar_metadata(self) -> bool {
+        matches!(self, ObservationPolicy::FieldSensitive)
+    }
+
+    pub(crate) fn is_field_sensitive(self) -> bool {
+        matches!(self, ObservationPolicy::FieldSensitive)
     }
 }
 
@@ -152,6 +169,33 @@ pub(crate) enum OutputEvent {
     Published,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MetaProbeKind {
+    Size {
+        len: u64,
+    },
+    /// `None` is the actual observable fallback: the primitive found a
+    /// positive target but no usable mtime, so it used its captured epoch.
+    ModDate {
+        mtime: Option<i64>,
+    },
+    /// The resolved target was supplied but its metadata read failed, so the
+    /// primitive returned its original failure/fallback.  This is an explicit
+    /// observed failure shape, not a TeX result; edited reuse stays closed.
+    Unavailable,
+}
+
+impl MetaProbeKind {
+    pub(crate) fn same_kind(&self, other: &MetaProbeKind) -> bool {
+        matches!(
+            (self, other),
+            (MetaProbeKind::Size { .. }, MetaProbeKind::Size { .. })
+                | (MetaProbeKind::ModDate { .. }, MetaProbeKind::ModDate { .. })
+                | (MetaProbeKind::Unavailable, MetaProbeKind::Unavailable)
+        )
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Observation {
     Lookup {
@@ -188,6 +232,17 @@ pub(crate) enum Observation {
         mtime: Option<i64>,
         inode: Option<(u64, u64)>,
         nlink: Option<u64>,
+        phase: ReadPhase,
+    },
+    /// Producer-typed scalar metadata from the size/date seams only.  The
+    /// recorded value is the actual primitive result: `Size` binds the length
+    /// returned, `ModDate` binds the mtime (or `None` when the primitive fell
+    /// back to its captured epoch).  Lookup/target/absence stay separate
+    /// exact observations.
+    MetaProbe {
+        seq: u64,
+        target: TargetIdentity,
+        probe: MetaProbeKind,
         phase: ReadPhase,
     },
     OpenInput {
@@ -432,7 +487,8 @@ impl LocalBaselineFingerprint {
                 }
                 _ => {
                     overflow = Some(LocalBaselineOverflow::Io(format!(
-                        "local root identity unavailable: {}", root.display()
+                        "local root identity unavailable: {}",
+                        root.display()
                     )));
                     queue.clear();
                     break;
@@ -664,6 +720,10 @@ impl ObservationLedger {
         self.policy.is_enabled()
     }
 
+    pub(crate) fn policy(&self) -> ObservationPolicy {
+        self.policy
+    }
+
     pub(crate) fn entries(&self) -> &[Observation] {
         &self.entries
     }
@@ -688,8 +748,9 @@ impl ObservationLedger {
         self.local_baseline.as_ref()
     }
 
-    /// Future edit admission requires an opt-in, non-overflowed ledger.  This
-    /// is an availability flag only; P0 exposes no admission operation.
+    /// Future edit admission requires an opt-in, non-overflowed ledger.  The
+    /// field-sensitive profile is admitted only together with its full
+    /// validator set; unknown/mixed receipts still fail closed there.
     pub(crate) fn edit_admission_available(&self) -> bool {
         self.enabled() && self.unavailable.is_none() && !self.overflowed
     }
@@ -848,12 +909,16 @@ mod tests {
     #[test]
     fn coverage_holes_are_explicit() {
         assert!(!OBSERVATION_COVERAGE_HOLES.is_empty());
-        assert!(OBSERVATION_COVERAGE_HOLES
-            .iter()
-            .any(|hole| hole.contains("Host::read_file")));
-        assert!(OBSERVATION_COVERAGE_HOLES
-            .iter()
-            .any(|hole| hole.contains("distribution")));
+        assert!(
+            OBSERVATION_COVERAGE_HOLES
+                .iter()
+                .any(|hole| hole.contains("Host::read_file"))
+        );
+        assert!(
+            OBSERVATION_COVERAGE_HOLES
+                .iter()
+                .any(|hole| hole.contains("distribution"))
+        );
     }
 
     #[test]
@@ -946,10 +1011,12 @@ mod tests {
             .expect("symlink entry");
         assert_eq!(link.kind, LocalKind::Symlink);
         assert_eq!(link.symlink.as_deref(), Some(outside.as_path()));
-        assert!(!baseline
-            .entries
-            .iter()
-            .any(|entry| entry.rel_path.to_string_lossy().contains("hidden.tex")));
+        assert!(
+            !baseline
+                .entries
+                .iter()
+                .any(|entry| entry.rel_path.to_string_lossy().contains("hidden.tex"))
+        );
         std::fs::remove_dir_all(&outside).unwrap();
 
         let entries_capped = LocalBaselineFingerprint::capture(

@@ -1,0 +1,9 @@
+{
+  "helper": "/var/tmp/lrs-field-sensitive-p0-2026-11-16/helpers/lrs_vm-field-sensitive-p0",
+  "sha256": "41baf00561a816b9c8fd10e9b17a7a8f3f9eaea1b483634eb0c30759271438b3",
+  "size": 105440256,
+  "source_head": "58035ee0c736e321c5c84a2a9b4bd2842d9e8676",
+  "built_at_utc": "2026-11-16T23:57:26Z",
+  "test_count_listed": 94,
+  "note": "Focused P0 helper only; not a 738-test full-suite helper."
+}

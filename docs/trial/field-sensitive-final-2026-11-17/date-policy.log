@@ -1,0 +1,9 @@
+
+running 4 tests
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_refuses_mtime_transition ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_none_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_some_result_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_positive_matches_oracle ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 472 filtered out; finished in 3.04s
+

@@ -1,0 +1,1 @@
+field-sensitive-p0	pages=2	exit_failure=false	terminal_sha256=b1daeb4c9ce50e6ebae2a807f085670eedc93592c4dbd142e69abe42e59a171a	artifacts_sha256=4593b32ac2715a14980b59c3e7515ef1197655a9bfae7e7a0c57fe3fdc2b945a	durable_files=3
