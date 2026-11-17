@@ -741,6 +741,7 @@ impl Session {
             continuity,
             lineage,
             branch_token: None,
+            parent_revision: None,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -802,6 +803,9 @@ pub(crate) struct CompileAttempt {
     /// Opaque branch identity for an edited continuity attempt.  `None` for
     /// ordinary and unedited attempts.
     branch_token: Option<snapshot::BranchToken>,
+    /// Checked parent revision witness captured at admission.  Plain data only;
+    /// `None` for ordinary and unedited attempts.
+    parent_revision: Option<edit::SourceRevisionWitness>,
     #[cfg(test)]
     continuity_fail_after: Option<usize>,
     #[cfg(test)]
@@ -851,6 +855,18 @@ impl CompileAttempt {
 
     pub(crate) fn branch_token(&self) -> Option<&snapshot::BranchToken> {
         self.branch_token.as_ref()
+    }
+
+    pub(crate) fn parent_revision(&self) -> Option<&edit::SourceRevisionWitness> {
+        self.parent_revision.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_parent_revision_for_test(
+        &mut self,
+        parent: Option<edit::SourceRevisionWitness>,
+    ) {
+        self.parent_revision = parent;
     }
 
     #[cfg(test)]

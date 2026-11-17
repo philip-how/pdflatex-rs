@@ -35,8 +35,9 @@ use crate::{InputName, Vm};
 
 use super::continuity::ContinuitySnapshot;
 use super::edit::{
-    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, MainSourceBaseline,
-    MainSourceOrigin, SessionEditAdmission, SourceRevisionProvenance,
+    self, check_revision_child, EditAdmissionError, EditSnapshotBaseline, EditedInput,
+    MainSourceBaseline, MainSourceOrigin, SessionEditAdmission, SourceRevisionProvenance,
+    SourceRevisionWitness,
 };
 use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
 
@@ -229,6 +230,10 @@ pub(crate) struct StagedBinding {
     pub(crate) head_after: u64,
     pub(crate) source: MainSourceBaseline,
     pub(crate) provenance: SourceRevisionProvenance,
+    /// Checked witness of the selected parent revision, carried so a later
+    /// admission can rebuild this revision's provenance without trusting a
+    /// caller hash or the current disk bytes.
+    pub(crate) parent_revision: SourceRevisionWitness,
     pub(crate) current_inode: Option<(u64, u64)>,
 }
 
@@ -558,6 +563,19 @@ impl CompileAttempt {
                 "chained staged promotion is unsupported in this slice".into(),
             ));
         }
+        let parent_revision = self.parent_revision.as_ref().ok_or_else(|| {
+            SnapshotError::Unsupported(
+                "staged capture needs a checked parent revision witness".into(),
+            )
+        })?;
+        if parent_revision.generation != generation {
+            return Err(SnapshotError::Unsupported(
+                "branch parent revision generation does not match the live checkpoint".into(),
+            ));
+        }
+        parent_revision.validate().map_err(|error| {
+            SnapshotError::Unsupported(format!("invalid parent revision witness: {error:?}"))
+        })?;
         let to_generation = generation
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("checkpoint generation overflow".into()))?;
@@ -567,6 +585,23 @@ impl CompileAttempt {
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let derived = edit::capture_derived_edit_baseline(&vm, ticket)
             .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
+        check_revision_child(
+            &derived.provenance,
+            parent_revision,
+            request_epoch,
+            (derived.source.raw_len, derived.source.raw_sha256),
+        )
+        .map_err(|error| {
+            SnapshotError::Unsupported(format!("derived revision is not a checked child: {error:?}"))
+        })?;
+        SourceRevisionWitness {
+            generation: to_generation,
+            provenance: derived.provenance.clone(),
+        }
+        .validate()
+        .map_err(|error| {
+            SnapshotError::Unsupported(format!("invalid derived revision witness: {error:?}"))
+        })?;
         let main = super::continuity::MainSourceIdentity::from_admitted(
             &derived.source,
             derived.source.raw_len,
@@ -594,6 +629,7 @@ impl CompileAttempt {
             head_after,
             source: derived.source.clone(),
             provenance: derived.provenance,
+            parent_revision: parent_revision.clone(),
             current_inode: derived.current_inode,
         };
         let continuity = super::continuity::ContinuitySnapshot {
@@ -699,6 +735,7 @@ impl SessionSnapshot {
             lineage: self.lineage.clone(),
             continuity: None,
             branch_token: None,
+            parent_revision: None,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -740,6 +777,14 @@ impl SessionSnapshot {
                 ));
             }
         }
+        let parent_revision = match &admission.continuity {
+            Some(_) => Some(admission.parent_revision.clone().ok_or_else(|| {
+                SnapshotError::Unsupported(
+                    "continuity branch has no checked parent revision witness".into(),
+                )
+            })?),
+            None => None,
+        };
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let mut vm = edit::derive(self, &admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
@@ -773,6 +818,7 @@ impl SessionSnapshot {
             lineage: self.lineage.clone().map(SnapshotLineage::into_edited),
             continuity,
             branch_token,
+            parent_revision,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]

@@ -3,7 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use super::edit::{capture_derived_edit_baseline, SourceRevisionProvenance};
+use super::edit::{
+    capture_derived_edit_baseline, check_revision_child, revision_from_snapshot,
+    MainSourceBaseline, MainSourceOrigin, RevisionWitnessError, SourceRevisionProvenance,
+    SourceRevisionWitness,
+};
 use super::snapshot::{
     RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary, SnapshotError,
 };
@@ -115,6 +119,415 @@ impl Fixture {
     }
 }
 
+fn witness_baseline() -> MainSourceBaseline {
+    MainSourceBaseline {
+        file_index: 0,
+        canonical: "main.tex".into(),
+        entry_path: "main.tex".into(),
+        symlink: None,
+        inode_at_open: Some((1, 2)),
+        nlink_at_open: Some(1),
+        open_seq: 9,
+        origin: MainSourceOrigin::Disk,
+        raw_len: 120,
+        raw_sha256: [1; 32],
+        translated_lines_sha256: [2; 32],
+        line_count: 5,
+        xord_sha256: [3; 32],
+    }
+}
+
+fn derived_child_provenance(
+    parent: &SourceRevisionWitness,
+    parent_generation: u64,
+    admitted: (u64, [u8; 32]),
+) -> SourceRevisionProvenance {
+    let (open_seq, raw_len, raw_sha256, lines, count, xord) = parent.anchor();
+    SourceRevisionProvenance::DerivedFromEdit {
+        original_open_seq: open_seq,
+        original_raw_len: raw_len,
+        original_raw_sha256: raw_sha256,
+        original_translated_lines_sha256: lines,
+        original_line_count: count,
+        original_xord_sha256: xord,
+        parent_generation,
+        parent_raw_len: parent.current_raw().0,
+        parent_raw_sha256: parent.current_raw().1,
+        request_epoch: 7,
+        admitted_raw_len: admitted.0,
+        admitted_raw_sha256: admitted.1,
+    }
+}
+
+#[test]
+fn refresh_revision_witness_legal_shape_anchor_current_raw_and_overflow() {
+    let baseline = witness_baseline();
+    let original = SourceRevisionWitness::original(&baseline);
+    assert_eq!(original.generation, 0);
+    assert_eq!(original.validate(), Ok(()));
+    assert!(original.matches_source(&baseline));
+    assert_eq!(original.current_raw(), (120, [1; 32]));
+    assert_eq!(
+        original.anchor(),
+        (9, 120, [1; 32], [2; 32], 5, [3; 32])
+    );
+
+    let admitted = (99, [9; 32]);
+    let child = derived_child_provenance(&original, 0, admitted);
+    assert_eq!(check_revision_child(&child, &original, 7, admitted), Ok(()));
+    let child_witness = SourceRevisionWitness {
+        generation: 1,
+        provenance: child.clone(),
+    };
+    assert_eq!(child_witness.validate(), Ok(()));
+    assert_eq!(child_witness.current_raw(), admitted);
+    assert_eq!(child_witness.anchor(), original.anchor());
+
+    // An original revision is generation 0 only.
+    assert_eq!(
+        SourceRevisionWitness {
+            generation: 1,
+            provenance: original.provenance.clone(),
+        }
+        .validate(),
+        Err(RevisionWitnessError::OriginalGeneration)
+    );
+    // No generation skipping: a child witness stamped 2 over parent 0.
+    assert_eq!(
+        SourceRevisionWitness {
+            generation: 2,
+            provenance: child.clone(),
+        }
+        .validate(),
+        Err(RevisionWitnessError::ParentGeneration)
+    );
+    // Parent generation must be the immediate parent.
+    let wrong_parent = derived_child_provenance(&original, 1, admitted);
+    assert_eq!(
+        check_revision_child(&wrong_parent, &original, 7, admitted),
+        Err(RevisionWitnessError::ParentGeneration)
+    );
+    // Anchor tampering is refused even when raw/current facts are unchanged.
+    let mut bad_anchor = child.clone();
+    let SourceRevisionProvenance::DerivedFromEdit {
+        original_open_seq, ..
+    } = &mut bad_anchor
+    else {
+        unreachable!()
+    };
+    *original_open_seq = 10;
+    assert_eq!(
+        check_revision_child(&bad_anchor, &original, 7, admitted),
+        Err(RevisionWitnessError::AnchorMismatch)
+    );
+    // Current/admitted raw and request epoch are bound.
+    assert_eq!(
+        check_revision_child(&child, &original, 7, (100, [9; 32])),
+        Err(RevisionWitnessError::AdmittedRawMismatch)
+    );
+    assert_eq!(
+        check_revision_child(&child, &original, 8, admitted),
+        Err(RevisionWitnessError::RequestEpochMismatch)
+    );
+    let mut changed_source = baseline.clone();
+    changed_source.raw_sha256 = [8; 32];
+    assert!(!original.matches_source(&changed_source));
+    // Checked generation overflow is a refusal, never a wrap.
+    let overflow = SourceRevisionProvenance::DerivedFromEdit {
+        original_open_seq: 9,
+        original_raw_len: 120,
+        original_raw_sha256: [1; 32],
+        original_translated_lines_sha256: [2; 32],
+        original_line_count: 5,
+        original_xord_sha256: [3; 32],
+        parent_generation: u64::MAX,
+        parent_raw_len: 120,
+        parent_raw_sha256: [1; 32],
+        request_epoch: 7,
+        admitted_raw_len: 1,
+        admitted_raw_sha256: [4; 32],
+    };
+    assert_eq!(
+        SourceRevisionWitness {
+            generation: u64::MAX,
+            provenance: overflow,
+        }
+        .validate(),
+        Err(RevisionWitnessError::GenerationOverflow)
+    );
+}
+
+#[test]
+fn refresh_ordinary_admission_carries_no_revision_witness() {
+    let Some(format) = format_path() else {
+        eprintln!("skipping ordinary witness: no genuine format");
+        return;
+    };
+    let source = super::snapshot_tests::plain_source();
+    let root = scratch("refresh-ordinary-witness");
+    let run = seed(&source, &root);
+    let session = Session::new(
+        &format,
+        &run,
+        SessionProfile {
+            clock: ClockProfile::Fixed {
+                secs: 946_684_800,
+                micros: 0,
+            },
+            observation: ObservationPolicy::Enabled,
+            ..SessionProfile::default()
+        },
+    )
+    .expect("ordinary observed session");
+    assert!(session.continuity_owner().is_none());
+    let mut owner = start(&session, "main.tex", "main");
+    pause(&mut owner, SnapshotBoundary::EndPreamble);
+    let snapshot = owner.snapshot().expect("ordinary snapshot");
+    std::fs::write(run.join("main.tex"), edited(&source)).expect("edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("ordinary admission");
+    assert!(admission.continuity.is_none());
+    assert!(admission.parent_revision.is_none());
+    let branch = snapshot
+        .instantiate_edited(admission)
+        .expect("ordinary edited branch");
+    assert!(branch.branch_token().is_none());
+    assert!(branch.parent_revision().is_none());
+    branch.discard();
+    owner.discard();
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn refresh_promoted_preamble_parentage_and_second_stage_refusal() {
+    if format_path().is_none() {
+        eprintln!("skipping promoted preamble refusal: no genuine format");
+        return;
+    }
+    let source = multi_page_article(3);
+    let root = scratch("refresh-promoted-preamble");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("P0 start");
+    inject_refresh_job(&mut owner);
+    let run_token = owner.run_token().expect("run token").clone();
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &owner);
+    let original_witness = pool
+        .affinity_revision_for_test()
+        .expect("g0 pool revision")
+        .clone();
+    assert_eq!(original_witness.generation, 0);
+    assert!(matches!(
+        original_witness.provenance,
+        SourceRevisionProvenance::OriginalOpen { .. }
+    ));
+    let original_source = match &pre.1.edit_baseline {
+        EditSnapshotBaseline::Available { source, .. } => source.clone(),
+        other => panic!("original baseline: {other:?}"),
+    };
+    assert_eq!(
+        revision_from_snapshot(&pre.1).expect("checked original witness"),
+        original_witness
+    );
+    assert_eq!(
+        original_witness.current_raw(),
+        (original_source.raw_len, original_source.raw_sha256)
+    );
+    assert_eq!(original_witness.anchor().0, original_source.open_seq);
+
+    let p0_oracle_dir = root.join("oracle-p0");
+    copy_tree_preserving(&run, &p0_oracle_dir);
+    let p0_oracle = clean_oracle(&p0_oracle_dir, "preamble P0 oracle");
+    owner.try_continue().expect("finish P0");
+    let p0_artifacts = super::snapshot_tests::artifacts(&mut owner);
+    let p0_terminal = super::snapshot_tests::terminal(&owner);
+    let p0_status = owner.status();
+    let p0 = owner.commit().expect("P0 commit");
+    assert_oracle(
+        &p0_artifacts,
+        &p0_terminal,
+        p0_status,
+        &p0_oracle,
+        "preamble P0",
+    );
+    assert_eq!(p0.continuity_head, Some(1));
+
+    let early = String::from_utf8(source.clone())
+        .expect("source utf8")
+        .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
+    std::fs::write(run.join("main.tex"), &early).expect("early edit");
+    let early_oracle_dir = root.join("oracle-early");
+    copy_tree_preserving(&run, &early_oracle_dir);
+    let early_oracle = clean_oracle(&early_oracle_dir, "preamble early oracle");
+    session
+        .request_source_revision(&disk_request())
+        .expect("early request");
+    let (selected_id, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("preamble early selection failed: {failure:?}")
+        }
+    };
+    assert_eq!(selected_id, pre.0, "early edit must select the preamble");
+
+    // A synthetic malformed/missing witness and a branch from another
+    // admission are refused before any staged entry exists.
+    let mut negative = selected
+        .snapshot
+        .instantiate_edited(selected.admission.clone())
+        .expect("negative branch");
+    assert_eq!(
+        negative.parent_revision(),
+        Some(&original_witness),
+        "admission must carry the checked g0 parent"
+    );
+    negative.set_parent_revision_for_test(None);
+    assert!(matches!(
+        pool.begin_staged(&session, &negative),
+        Err(super::retention::StageError::Unsupported(_))
+    ));
+    assert!(!pool.has_staged());
+    let mut bad_witness = original_witness.clone();
+    let SourceRevisionProvenance::OriginalOpen { raw_len, .. } = &mut bad_witness.provenance else {
+        unreachable!()
+    };
+    *raw_len = raw_len.saturating_add(1);
+    negative.set_parent_revision_for_test(Some(bad_witness));
+    assert!(matches!(
+        pool.begin_staged(&session, &negative),
+        Err(super::retention::StageError::Unsupported(_))
+    ));
+    assert!(!pool.has_staged());
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(session.continuity_generation(), Some(0));
+    negative.set_parent_revision_for_test(Some(original_witness.clone()));
+
+    let mut branch = selected.instantiate().expect("early branch");
+    pool.begin_staged(&session, &branch)
+        .expect("begin staged set");
+    assert_eq!(
+        pool.staged_parent_revision_for_test(),
+        Some(&original_witness)
+    );
+    assert!(matches!(
+        pool.capture_staged(&negative),
+        Err(super::retention::StageError::DifferentBranch)
+    ));
+    negative.discard();
+    // Root correction: stage the DERIVED PREAMBLE immediately while the
+    // branch is still paused at its selected preamble.
+    pool.capture_staged(&branch)
+        .expect("stage derived preamble immediately");
+    let preamble_entry = pool
+        .staged_revision_for_test()
+        .expect("checked preamble revision")
+        .clone();
+    assert_eq!(preamble_entry.generation, 1);
+    match &preamble_entry.provenance {
+        SourceRevisionProvenance::DerivedFromEdit {
+            parent_generation,
+            admitted_raw_sha256,
+            ..
+        } => {
+            assert_eq!(*parent_generation, 0);
+            assert_eq!(
+                *admitted_raw_sha256,
+                crate::checkpoint::sha256(early.as_bytes())
+            );
+        }
+        other => panic!("derived preamble provenance: {other:?}"),
+    }
+    continue_owner(&mut branch, 1);
+    pool.capture_staged(&branch).expect("stage page1");
+    assert_eq!(
+        pool.staged_revision_for_test(),
+        Some(&preamble_entry),
+        "all staged entries must share the exact new revision witness"
+    );
+    assert_eq!(pool.staged_len(), 2);
+
+    branch.try_continue().expect("finish early branch");
+    let early_artifacts = super::snapshot_tests::artifacts(&mut branch);
+    let early_terminal = super::snapshot_tests::terminal(&branch);
+    let early_status = branch.status();
+    let early_commit = branch.commit().expect("early commit");
+    assert_oracle(
+        &early_artifacts,
+        &early_terminal,
+        early_status,
+        &early_oracle,
+        "preamble early",
+    );
+    assert_eq!(early_commit.continuity_head, Some(2));
+    pool.promote_staged(&session, &early_commit)
+        .expect("g0 promotion");
+    assert_eq!(session.continuity_generation(), Some(1));
+    assert_eq!(pool.generation(), 1);
+    let installed = pool
+        .affinity_revision_for_test()
+        .expect("g1 pool revision")
+        .clone();
+    assert_eq!(installed.generation, 1);
+    assert_eq!(installed, preamble_entry);
+    assert_eq!(
+        installed.anchor(),
+        original_witness.anchor(),
+        "the original anchor must survive promotion unchanged"
+    );
+    assert!(matches!(
+        pool.retain(&session, std::sync::Arc::clone(&pre.1)),
+        Err(super::retention::RetainError::PromotedPool)
+    ));
+
+    // Actual generation-1 second stage: full admission and instantiation
+    // succeed from the promoted derived preamble, but the literal g0-only
+    // staging seams still refuse before any staged entry or durable effect.
+    let early2 = std::fs::read_to_string(run.join("main.tex"))
+        .expect("early source")
+        .replacen("\\newpage\n", "\\newpage%stage2\n", 1);
+    std::fs::write(run.join("main.tex"), &early2).expect("second early edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("second early request");
+    let (_, selected) = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            panic!("second early selection failed: {failure:?}")
+        }
+    };
+    assert_eq!(
+        selected.snapshot.captured_vm().total_pages, 0,
+        "second early edit must select the promoted preamble, not page1"
+    );
+    let staged_binding = selected.snapshot.staged.as_ref().expect("staged snapshot");
+    assert_eq!(staged_binding.to_generation, 1);
+    assert_eq!(staged_binding.parent_revision, original_witness);
+    assert_eq!(
+        revision_from_snapshot(&selected.snapshot).expect("checked staged witness"),
+        installed
+    );
+    let durable_before = super::snapshot_tests::record_files(&run);
+    let second = selected.instantiate().expect("second early branch");
+    assert_eq!(second.parent_revision(), Some(&installed));
+    assert!(matches!(
+        pool.begin_staged(&session, &second),
+        Err(super::retention::StageError::Unsupported(message))
+        if message.contains("chained staged promotion")
+    ));
+    assert!(!pool.has_staged());
+    assert_eq!(pool.generation(), 1);
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(1));
+    assert_eq!(session.continuity_request_epoch(), Some(3));
+    assert_eq!(durable_before, super::snapshot_tests::record_files(&run));
+    second.discard();
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn refresh_derived_source_links_original_open_and_admitted_edit() {
     let source = super::snapshot_tests::plain_source();
@@ -145,14 +558,29 @@ fn refresh_derived_source_links_original_open_and_admitted_edit() {
     assert!(derived.prefix.raw_prefix_len > 0);
     match &derived.provenance {
         SourceRevisionProvenance::DerivedFromEdit {
-            parent_open_seq,
+            original_open_seq,
+            original_raw_len,
+            original_raw_sha256,
+            original_translated_lines_sha256,
+            original_line_count,
+            original_xord_sha256,
+            parent_generation,
             parent_raw_len,
             parent_raw_sha256,
             request_epoch: provenance_epoch,
             admitted_raw_len,
             admitted_raw_sha256,
         } => {
-            assert_eq!(*parent_open_seq, original_source.open_seq);
+            assert_eq!(*original_open_seq, original_source.open_seq);
+            assert_eq!(*original_raw_len, original_source.raw_len);
+            assert_eq!(*original_raw_sha256, original_source.raw_sha256);
+            assert_eq!(
+                *original_translated_lines_sha256,
+                original_source.translated_lines_sha256
+            );
+            assert_eq!(*original_line_count, original_source.line_count);
+            assert_eq!(*original_xord_sha256, original_source.xord_sha256);
+            assert_eq!(*parent_generation, 0);
             assert_eq!(*parent_raw_len, original_source.raw_len);
             assert_eq!(*parent_raw_sha256, original_source.raw_sha256);
             assert_eq!(*provenance_epoch, request_epoch);
@@ -164,6 +592,15 @@ fn refresh_derived_source_links_original_open_and_admitted_edit() {
         }
         other => panic!("unexpected provenance: {other:?}"),
     }
+    // The branch carries the checked original parent witness from admission.
+    let parent_witness = branch
+        .parent_revision()
+        .expect("continuity branch has an admission witness");
+    assert_eq!(
+        parent_witness,
+        &super::edit::SourceRevisionWitness::original(original_source)
+    );
+    assert!(parent_witness.matches_source(original_source));
     let receipts: Vec<_> = branch
         .observation_ledger()
         .expect("ledger")
