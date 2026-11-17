@@ -113,12 +113,16 @@ The prior "commit guard remainder" was not guard time: the guard wrapper is
 | ——— local world | 0.385 | 2.3% |
 | — preflight | 0.031 | 0.2% |
 | — continuity beforewrite | 0.418 | 2.5% |
+| —— beforewrite.guard | 0.001 | 0.006% |
+| —— beforewrite.world | 0.350 | 2.1% |
+| —— beforewrite.main | 0.067 | 0.4% |
 | — own plan | 0.281 | 1.7% |
 | — actual writes | 0.246 | 1.5% |
 | — post-write capture/hash | 0.319 | 1.9% |
 | — directory delta | 0.014 | 0.08% |
 | — receipt build | 0.001 | 0.006% |
 | — receipt apply | 0.013 | 0.08% |
+| — flush outputs+log, roles, finalize | <0.001 each | <0.01% |
 | FileLayer self drop | 0.997 | 5.9% |
 | VM drop | 3.679 | 21.8% |
 | own publish+verify (plan+writes+post+delta+receipt) | 0.882 | 5.2% |
@@ -138,10 +142,14 @@ The prior "commit guard remainder" was not guard time: the guard wrapper is
 | ——— sourceopen disk | 0.163 | 4.1% |
 | ——— metaprobe external | 0.029 | 0.7% |
 | — beforewrite | 0.040 | 1.0% |
+| —— beforewrite.guard | 0.001 | 0.01% |
+| —— beforewrite.world | 0.032 | 0.8% |
+| —— beforewrite.main | 0.007 | 0.2% |
 | — actual writes | 0.108 | 2.7% |
 | — post-write capture/hash | 0.038 | 1.0% |
 | — own plan | 0.037 | 0.9% |
 | — receipt apply | 0.013 | 0.3% |
+| — flush outputs+log, roles, finalize | <0.001 each | <0.01% |
 | FileLayer self drop | 0.008 | 0.2% |
 | VM drop | 2.233 | 56.2% |
 | own publish+verify | 0.209 | 5.3% |
