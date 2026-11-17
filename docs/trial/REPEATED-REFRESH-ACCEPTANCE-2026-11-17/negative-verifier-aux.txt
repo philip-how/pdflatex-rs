@@ -1,0 +1,2 @@
+FAIL: aux changed during P0
+1 failures / 967 checks

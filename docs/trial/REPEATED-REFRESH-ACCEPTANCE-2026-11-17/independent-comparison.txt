@@ -1,0 +1,6 @@
+All 432 pass-bytes files equal /var/tmp/lrs-repeat-root-final-2026-11-17/proofs
+All 432 pass-bytes files equal /var/tmp/lrs-refresh-p2-final5-2026-11-17
+All 432 pass-bytes files equal /var/tmp/review-repeated-refresh-pre-3fdb998c/evidence
+144 artifact pairs, 48 terminal pairs, 48 status pairs exactly equal
+85 published named artifact sets exactly equal corresponding pass sets
+Required real two-promotion fixture executed and retained, not skipped
