@@ -1,7 +1,26 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~20:08UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~20:45UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
+
+## ACTIVE paid design — launch2026-11-17~20:45UTC
+
+node:delegated-task:command%3Amcp%3Aa30a33ff-d18c-4ae4-aa7e-fdfe1d2fab28%3Adelegate-task%3A4a3e0843-a0e3-4dc4-9726-b5fe4d677338
+Child thread:delegated-task:command%3Amcp%3Aa30a33ff-d18c-4ae4-aa7e-fdfe1d2fab28%3Adelegate-task%3A4a3e0843-a0e3-4dc4-9726-b5fe4d677338
+OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax, budget60–90cap100,
+absoluteSTOP22:45UTC (earliercapwins). ONEactivepaidtask, no builds; prior264f complete.
+Authoritative ROOT-REPEATED-REFRESH-DESIGN-PLAN.md. Docs-only currentactualsource
+provenance/composition/boundedness/guardinheritance/verifiedseal+generation contract,
+two-promotion exactproofplan; NO implementation/build/models/children/Arena/cleanup.
+Base3a1d154b protectedfc4/823/schema33. No sourcegate/policy widening.
+SAME75b3 enabled/boundc5ec exactnext2026-11-18T00:55 VERIFIED20:45beforelaunch.
+Rootmeasurementarchive /var/tmp/lrs-refresh-measure-root-archive-x5_1xcvb
+57currentmanifestentries/patchapplies/hashvalid. Historical56 ownerpacket retained.
+External564 hashes and447checks independentlypass. Research merged4a2c8a10, root
+assessment/reprotrap/plan3a1d154b bothremotes pushed. No fullsuite/timing rerun.
+Latestactualfree3977273344B (~3.70GiB); no build authorizedfor thisdesign.
+Completionwakesroot; no polling. Atbuffer task_cancel latestACTIVEpaidtaskIds
+NEVERthreadinterrupt, notcompletepredecessors. Persistnewboundary/brief thenEND.
 
 ## Research complete / next design
 
