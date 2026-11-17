@@ -31,8 +31,9 @@ Session/document/job. The minimum sound representation is:
   checks.
 
 This is **not** a new `SourceOpen`, not an `Original` relabel, not a guard waiver,
-not removal of the `g0` check. At `g0` every new check reduces exactly to the
-accepted check, and the current `g0 -> g1` tests/negatives remain unchanged.
+not removal of the `g0` check. The design requires that at `g0` every new check
+reduces exactly to the accepted check, and the current `g0 -> g1` tests/negatives
+must remain unchanged.
 
 Do **not** retain the full edit-chain vector (unbounded), use a cumulative
 digest as authority (no extra soundness without the per-edge checks), use a

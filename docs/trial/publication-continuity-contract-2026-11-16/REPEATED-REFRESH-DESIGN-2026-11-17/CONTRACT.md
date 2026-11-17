@@ -177,11 +177,12 @@ the witness is O(1) per revision.
 | C2 promotion | verified commit seal + owner | staged set | same as C1 promotion, `g1 -> g2`, `H3 -> H4`, source A3 |
 | late2 admission | C2 snapshot | inherited late obligations/anchor | full `admit`; generation 2; prefix/actual A4 |
 
-The chain is sound by induction over **verified commits and promotions**, not by
-retaining every edit: each edge rechecks its immediate parent and the immutable
-anchor; the previous promotion's seal/owner/head/world checks attest the earlier
-edge. The design does not claim to re-prove the entire byte history at `gN`, and
-it does not let a caller-supplied generation/head stand in for the witness.
+The design's soundness argument is an induction over **verified commits and
+promotions**, not a retained edit history: each edge rechecks its immediate
+parent and the immutable anchor; the previous promotion's
+seal/owner/head/world checks attest the earlier edge. The design does not claim
+to re-prove the entire byte history at `gN`, and it does not let a
+caller-supplied generation/head stand in for the witness.
 
 ## 3. Staging at generation `g` (generalizes the accepted `g0` path)
 
@@ -205,8 +206,9 @@ paused/usable:
 3. Owner state is `Current(_)`; key/source/run/session match the pool affinity.
 4. The pool has an affinity and at least one entry; its generation is `g`; the
    branch parent witness equals the pool affinity's source-revision witness
-   (generation, current raw hash/len, anchor). At `g0` this is exactly the
-   accepted original-parent check.
+   (generation, current raw hash/len, anchor), and the guard source's
+   canonical/entry/symlink/origin match the pool affinity's `SourceAffinity`.
+   At `g0` this is exactly the accepted original-parent check.
 5. `g.checked_add(1)` succeeds; `H.checked_add(1)` succeeds.
 6. The guard exists, is unpoisoned, and carries the parent readset, original
    baseline, admitted raw hash/len, late resources/lookups/scalar probes and
