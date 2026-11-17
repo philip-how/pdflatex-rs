@@ -1,5 +1,27 @@
 # latex-rs current manager handoff
 
+## Retention design COMPLETE; implementation next — 2026-11-17 ~13:15UTC
+
+fee7e8af design task COMPLETE, no activepaid task until newcontinuationID.
+Design d530aa082b0365e8bf6017efe8a7f11921bad8c4 merged 16f7d343d4e89eff355e418c1cd9b0857daad858, docs-only/source
+unchanged; root read FULLreport+seammap/repro and actual source, archive3/3pass.
+Authoritative **ROOT-RETENTION-IMPLEMENTATION-PLAN.md** root clarifications:
+continuity-only RunToken/lineage no ordinaryuntracked allocation, stronglocal
+lease/crosspoolid binding, read-only index +UNCHANGED fulladmission/liveverified
+world, no current capturedhead equality; source/job/digest errorsprecise.
+Stickyworld freshSession fallback source-verified, not dynamicallyreproducedyet;
+no ownerreseed/automatic clean. Primary capacity4preamble/10/20/25 manualoriginal
+captures; later→earlier persistent edits selectactualrawprefix nearestvalid,
+perpassactualcleanoracles/noresets. No codeGO/merge before prereview/finalnative/
+SolHIGH. Owner budget5–7h/cap8 STOP22:00 (before00:55); no children/reviews.
+
+Root storage prerequisite recovered further: sixteenth.json, no cargo/rustc or
+writable selectedtargetFDs; compiler-only1513810453B/903files removed,231
+executable/formatpinsunchanged, free4637003776B. Firstbuild>=4GiB/later>=3GiB +
+realisticpeak/artifacts, per-stagechecks/hardfloor1.5GiB. Preservealloldproofs.
+Acceptedsource770/schema33/crates4dd unchanged. TWOArena reservesnotroutine.
+
+
 ## ACTIVE bounded-selection design update — 2026-11-17T12:48:03Z
 
 **ACTIVE PAID task `node:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Adelegate-task%3Afee7e8af-53a7-43b0-97f2-c0a8c57b1e74`**,
