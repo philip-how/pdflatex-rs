@@ -1,5 +1,52 @@
 # latex-rs current manager handoff
 
+## ACTIVE final Sol HIGH scalar review — 2026-11-17T11:03Z
+
+DS pre-review7dcea47f COMPLETE/PRE-GO, independently120focused+4date-policy,
+no blockers. Root read FULLreport /var/tmp/review-field-sensitive-pre-9499eb6e/REVIEW.md.
+NO ACTIVE paid DeepSeek tasks. Root personally repaired nonblocking evidence/
+tests/comments and strengthened one late-date edge the pre-review scoped out:
+bounded per-event late scalar values now freshly validated at commit. Synthetic
+RED actuallyfailed oldbeed3 code after date-only change; newGREEN30focused
+passed. Added overflow/unknown/size-only legal checks, true live mixed import
+Stat+MetaProbe admission, required-real-fixture campaign flag, actual oracle
+saving. Exact source **c8a03d16**, no delegate for tiny repairs.
+
+Final feature HEAD **123b10a59889afa35059adc2d23c3b32c4332aa9**, SAMEbranch
+t3/field-sensitive-metadata/checkoutt3-280bfabf-c090f48dd579d931, clean/both
+remotesexact/sourcec8→HEADprotectedtailEMPTY. UNMERGED/noGO. Candidate final
+native **770passed/0failed/66ignored/25sections/exit0**, exactly738+32; genuine
+LRS_SNAPSHOT_PROOF1/LRS_REQUIRE_REAL_ARTICLE1/formatpaths, trace and reloadpass.
+Final-helper4date-policytests also pass with SOURCE_DATE_EPOCH1600000000 /
+FORCE_SOURCE_DATE1. Acceptedtrial STILL a545/738/schema33 until finalGO/merge.
+
+Frozen /var/tmp/lrs-field-sensitive-final-2026-11-17/helpers/lrs_vm-field-sensitive-final,
+105994648B SHAdd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97,
+476actualtestnames. Packet docs/trial/field-sensitive-final-2026-11-17,
+85self-excludingmanifest/18summaries plus terminal/durable/prepass; raw full
+artifacts /var/tmp/lrs-field-sensitive-final-2026-11-17/evidence. Fresh archive
+/var/tmp/lrs-field-sensitive-final-archive-123b10a5 PASS85/85 + correctedP2 43/43.
+OriginalP2logs were ignored/untracked despitemanifest; force-added actualsame
+logs, no invented artifacts. P2helper475names/477lines corrected; original
+32evidencefiles/8summaries, realoraclesoriginallyabsent honestlylabelled.
+Historicalsource/helpers/proofs preserved. No performance/editor/corpus claim.
+
+**ACTIVE FINAL REVIEW `node:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A6d95c27a-a686-4b2a-8653-a8d1516eb574`**,
+child `thread:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A6d95c27a-a686-4b2a-8653-a8d1516eb574`,
+Codex/gpt-6.1-sol reasoningEffortHIGH VERIFIEDreturned. New isolated read-only
+review, wholefeature acceptedbasea545→candidate123b including rootdelta, frozen
+helper selected executions only/no builds/broad reruns/children/models/edits.
+Budget60/cap90 STOP12:40UTC. Report /var/tmp/review-field-sensitive-final-123b10a5/REVIEW.md.
+User-required Sol gate, not paidDS fallback/bypass. Capabilities refreshed for
+requested provider change DS→Sol; correct provider/optionsverified.
+
+SAME guard75b3 enabled/boundc5manager/next2026-11-18T00:55 VERIFIED before
+launch; completion wakes root, no polling. Pricingtask will recoverlatestIDs,
+cancel any activepaidDS atbuffer and scheduleONE04; allDSpredecessorsCOMPLETE.
+No active local build now. Free~3.2GB aftersuite/helper, actualbeforefuturebuild
+canonicalserial/stopBEFORE1.5GiB/preserveALLhistoryproofshelpersformats. Root
+persists/pushes thenEND; no merge or furtherengineering until finalreview.
+
 ## ACTIVE independent scalar pre-review — 2026-11-17T10:15Z
 
 P2 implementation e77f6e30 COMPLETE. SAME feature now sourcebeed3fc5/docs
