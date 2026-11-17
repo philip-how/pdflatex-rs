@@ -1,9 +1,41 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~22:30UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~22:31UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## P1 COMPLETE — same-feature P2 next, no activepaidtasks yet
+## ACTIVE paid P2 — launch2026-11-17T22:30UTC
+
+CURRENTtaskId node:delegated-task:command%3Amcp%3Ad9d7cf9f-9fb8-4fc6-977c-a4cc5cbbc34e%3Athread-send%3Ac49764cc-4ef6-4892-a0ac-46a6c49294ad
+SAMEimplementationthread thread:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Adelegate-task%3A1cff275a-095c-4e6e-8d05-206966e44b84
+OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax, SAMEfeature
+t3/bounded-g0-refresh-witness/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda.
+Budget90–105cap115 STOP2026-11-18T00:35UTCearliercapwins before00:55buffer.
+PriorP1task298ff/P0task1cff/design/research COMPLETE don'tcancelstaleIDs.
+No rootbuild/competingwriters. SAME75b3 enabled/boundc5ec exactnext18Nov00:55
+VERIFIED22:30BEFOREpaidcontinuation. Nopolls/checkpoints/providerbypass.
+
+Authoritative ROOT-REPEATED-REFRESH-P2-PLAN.md root73f0723b mergedforward SAMEfeature.
+Real02010 TWO promotions/actualstableaux, fulltransitiveONLYearly1TFMaliasedges/
+g>=1stalestate/rootaftercommit/partialUnknown/latebudget+scalarpoison/retiredlease
+matrix+standaloneactualevidenceverifier. EVERYreplacementderivedPREAMBLEimmediate
+then10/20/25cap4; no productionresets/deletes/mtime repair/extrapass/oracleadoption.
+ActualPREPASSordinaryoracle/fullcandidateoraclePUBLISHEDbytes/terminal/status/
+pages/head/request/gen/witness/sourceprefix/cursor/seal/inodes/markeronce retained.
+Unexpectedauxchange/refusal STOPrealcontrol/reporttypedreason norescueedit/normalizing.
+Preserveallfullguards/inheritedstrongLookup/resources/scalars/budgets/poison/seal/
+currentworld/root/request/head/verifiedreceipts. Nochildren/models/Arena/review/
+fullsuite/corpus/reference/format/performance. Smallinvariantsourcefixonlyifactual
+failurewithRED/legalneighbor; otherwiseprimarilytests/evidence. No selfGO/merge/PR.
+Owner ownsamebranchbothremotesexactclean/source/test/docsseparate/fresharchivepins.
+P2complete -> ROOTNEWcoherentDSpre-review thenownerrepairs/finalnativegenuine/
+frozenhelper/list/SolHIGH. No intermediateGO. At04 SAMEfeatureafterthreadread
+ifremaining, noP0/P1redo/newworktree. Acceptedrootfc4/823/schema33 unchanged.
+Actual4195139584B22:28, SAMEfeaturelaterbuild>=3GiBPLUSpeak/hardBEFORE1.5GiB.
+SolecanonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp/preserveALLoldproofs/
+helpers/formats/source/history. Nochildcleanup/floorreinterpretation. Root21stpins
+unchanged. TwoArena strategicreservesnotroutine/corpusunchanged.
+
+## P1 completion assessment
 
 CurrentownerP1task298ff21d COMPLETE, priorP0/design/researchCOMPLETE. SAMEfeature
 /home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda branch
