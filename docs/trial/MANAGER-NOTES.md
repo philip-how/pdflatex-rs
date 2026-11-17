@@ -1,9 +1,31 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~20:45UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~21:22UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## Repeated design accepted for staged implementation — no active tasks yet
+## ACTIVE paid P0 implementation — 2026-11-17T21:22UTC
+
+Task node:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Adelegate-task%3A1cff275a-095c-4e6e-8d05-206966e44b84
+Child thread:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Adelegate-task%3A1cff275a-095c-4e6e-8d05-206966e44b84
+ONE OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax; budget100–120min/
+cap140, STOP23:45UTC earliercapwins. Prior design4a3e/research264f COMPLETE;
+don'tcancelstaleIDs. Base9f08e3ae newisolatedfeature forfuturecontinuations.
+Authoritative ROOT-REPEATED-REFRESH-P0-PLAN.md. Checked O(1) physicalSourceOpenanchor/
+selectedparent witness +admission->attempt/livepoolaffinity plumbing ONLY.
+LITERALg0checks AND originalreceiptcomparison STAYCLOSED to secondstage/promotion.
+No newpositive chainAPI/guardwaiver/lineageOriginalrelabel/historyvector/budgetreset.
+Meaningfulfocusedwitnessmismatch/overflow/ordinaryNone +actualg0legalneighbors+
+g1stillrefused. Nochildren/models/review/Arena/fullsuite/corpus/format/perf/cleanup.
+Ownerseparatesource/docs/frozenfocusedhelper/list+actualcommands/pins, ownbranchpush
+bothremotesonly/unmerged/noGO. Future P1/P2 SAMEfeature requireswholeproofset.
+Acceptedrootfc4/823/schema33 unchanged; designarchive4/4freshvalid root1tzv7nnv.
+Root21stcleanup actualNOWRITERS1257171608B/566compilerfiles/303pinsunchanged,
+free4799385600B21:20UTC; actualpeak/floors beforeeverybuild. Solecanonicalserial.
+SAME75b3 enabled/boundc5ec next2026-11-18T00:55:00Z VERIFIED21:21 BEFOREpaidlaunch.
+Atbuffer task_cancelALLLATESTACTIVEpaidIDs NEVERthreadinterrupt; preserveWIP.
+Completionwakesroot/next=endturn, no polling.
+
+## Repeated design assessment
 
 Design4a3e COMPLETE/docsdc26fc27 merged. Accepted enginefc4/823 unchanged.
 Rootread fullcontract/seams/proof and sourceparentreceipt/g0restriction/affinity.
