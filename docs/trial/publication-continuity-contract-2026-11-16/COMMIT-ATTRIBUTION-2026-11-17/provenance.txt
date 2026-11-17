@@ -1,0 +1,87 @@
+COMMIT SUBPHASE ATTRIBUTION - PROVENANCE
+actual UTC: start 2026-11-17T11:51Z; retained final3 execution 12:27Z;
+packet 12:35Z. Absolute stop 13:50Z.
+
+Source / accepted input
+  branch: t3/repeated-publication-latency
+  base HEAD: 64fcad55bf15337c75c5b1304951c13df2cd797f
+  crates tree: 4dd5a417528d96c410dfa7ac3f30318686feaace
+  reviewed source: c8a03d1695760c2ed06b732cded00d88c80b543f
+  comment-only acceptance: 381fbb53
+  merge: f1c288fffefa2d010911cd1f64691f746585494f
+  accepted suite (input, not re-run): 770 passed / 0 failed / 66 ignored,
+  25 sections, schema33.
+  temporary instrumentation diff:
+    crates/lrs-vm/src/session/commit_taps.rs      (new, test-only)
+    crates/lrs-vm/src/session/repeat_attribution_tests.rs (new, test-only)
+    crates/lrs-vm/src/session/mod.rs              (cfg(test) taps + module)
+    crates/lrs-vm/src/session/io.rs               (cfg(test) taps)
+    crates/lrs-vm/src/session/edit.rs             (cfg(test) taps)
+  protected source after restore: EMPTY diff vs 64fcad55, 381fbb53,
+  f1c288ff and c8a03d16+comment.
+
+Host / toolchain
+  Linux philip-lenovo 6.17.0-41-generic x86_64; Intel i5-1135G7,
+  4 cores / 8 logical CPUs; CPU 3 pinned; fixed profile clock 946684800 s;
+  serial one-job execution; no competing cargo/rustc/pdfTeX at retained run.
+  rustc 1.99.1 (58cf8f9c3 2026-10-13), cargo 1.99.1 (5f94df478 2026-08-27).
+  CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target,
+  CARGO_INCREMENTAL=0, -j1, TMPDIR=/var/tmp.
+  RUST_MIN_STACK=16777216 is an explicit research-harness setting used by the
+  test driver; it is not a new product requirement or a claim about accepted
+  normal-stack proofs.
+
+Format (genuine, unchanged)
+  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+  11326570 bytes
+  SHA256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+
+Frozen helper (only necessary executable)
+  /var/tmp/lrs-repeat-attribution-final3-2026-11-17-helper/lrs_vm-attribution-139a93d0
+  10110624 bytes
+  SHA256 139a93d0e2f0bf96d4b405185d3c554ba410dd990e5efe21972017bd07b06d8b
+  477 listed tests = accepted 476 + temporary attribution driver
+  driver test: session::repeat_attribution_tests::repeat_attribution_matrix
+  retained status: ok, 1 passed, 0 failed, 476 filtered, 7.63 s
+
+Temporary patch
+  /var/tmp/lrs-repeat-attribution-final3-2026-11-17/driver-and-taps.patch
+  1945 lines / 74 KB
+  SHA256 5cb73f644a3aed087136691f3eeab03f79a1f7e443c4f37b2c86ae30e82225fd
+  applies cleanly to base 64fcad55 (verified with git apply --check).
+
+Retained result root
+  /var/tmp/lrs-repeat-attribution-final3-2026-11-17
+  unique new root; never the old 2026-11-17 OUT or any frozen helper.
+  final3 driver command:
+    taskset -c 3 env LRS_ATTRIBUTION_RUN=1 \
+      LRS_ATTRIBUTION_OUT=/var/tmp/lrs-repeat-attribution-final3-2026-11-17 \
+      LRS_SESSION_FORMAT=<genuine format> RUST_MIN_STACK=16777216 \
+      <frozen helper> --exact \
+      session::repeat_attribution_tests::repeat_attribution_matrix --nocapture
+  result: all_ok=true refusal=true overhead=true
+  independent verifier: 413 checks, 0 failures (this packet's count; not the
+  earlier 546-check measurement verifier, not a unit/full suite).
+  This is a check count, not a claim that the accepted 770-test suite ran.
+
+Other retained runs
+  Earlier instrumentation-development executions dev1..dev6 and final1/final2
+  remain under /var/tmp and were not used for the reported medians. The
+  retained final3 execution is the single reported one; all its edits and
+  all seven measured samples remain. No sample was dropped, retried or
+  threshold-rescued.
+
+Preserved assets
+  /var/tmp/lrs-repeat-latency-2026-11-17 (original measurement, helper) retained.
+  /var/tmp/lrs-repeat-latency-2026-11-17/helpers/lrs_vm-repeat-latency-2e9ad020dd81c7a8
+  10067880 bytes SHA256 667426ba3366c048788ad15a2d9615499393047a5a3276da3c84fe149adef493
+  /var/tmp/lrs-field-sensitive-final-2026-11-17/helpers/lrs_vm-field-sensitive-final
+  105994648 bytes SHA256 dd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97
+  Format unchanged. No cleanup or old-proof/helper deletion was performed.
+
+Storage
+  ~2.12 GiB free at launch. Final handoff/root check found ~1.47GB free,
+  BELOW the1.5GiB floor; the earlier never-below claim was incorrect.
+  Root stopped builds and restored headroom with authorized inactive compiler-
+  only cleanup, preserving311 executable/format pins. See REPORT root correction.
+  Canonical target only; no duplicate target.

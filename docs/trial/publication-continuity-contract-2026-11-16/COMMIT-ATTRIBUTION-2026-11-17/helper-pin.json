@@ -1,0 +1,18 @@
+{
+  "helper": "/var/tmp/lrs-repeat-attribution-final3-2026-11-17-helper/lrs_vm-attribution-139a93d0",
+  "size": 10110624,
+  "sha256": "139a93d0e2f0bf96d4b405185d3c554ba410dd990e5efe21972017bd07b06d8b",
+  "source_base": "64fcad55",
+  "crates_tree": "4dd5a417528d96c410dfa7ac3f30318686feaace",
+  "patch": "driver-and-taps.patch",
+  "patch_sha256": "5cb73f644a3aed087136691f3eeab03f79a1f7e443c4f37b2c86ae30e82225fd",
+  "driver_test": "session::repeat_attribution_tests::repeat_attribution_matrix",
+  "listed_tests": 477,
+  "driver_status": "ok; 1 passed; 0 failed; 476 filtered; 7.63 s",
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_size": 11326570,
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "previous_measurement_helper_sha256": "667426ba3366c048788ad15a2d9615499393047a5a3276da3c84fe149adef493",
+  "accepted_helper_sha256": "dd52a250c8d819a9b72d50bf5872ba42a511890d57e909b84579f99e1eb10e97",
+  "verifier_checks": 413
+}

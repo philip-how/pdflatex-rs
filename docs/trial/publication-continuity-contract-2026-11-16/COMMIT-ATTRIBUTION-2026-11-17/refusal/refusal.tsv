@@ -1,0 +1,13 @@
+error=ReadsetChanged(EditMismatch { category: "ExternalSourceChanged", detail: "/var/tmp/lrs-repeat-attribution-final3-2026-11-17/refusal/run/repeat-seed.tex" })
+category=ExternalSourceChanged
+head_before=Some(1)
+head_after=Some(1)
+epoch_before=Some(1)
+epoch_after=Some(2)
+durable_outputs_unchanged=true
+aux_same=true
+log_same=true
+pdf_same=true
+owner_current=true
+capture_fp_before=28c3fb94dd139aff
+capture_fp_after=28c3fb94dd139aff
