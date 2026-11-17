@@ -72,6 +72,10 @@ All runs are against source `beed3fc5`; module logs beside this file.
 
 ## Remaining unknowns / not claimed
 
+- The normal-aux fixture has no explicit everyjob/prefix replay marker; the
+  exact per-pass equality, distinct edits and existing continuation tests
+  cover continuation semantics, but this is not a new direct marker-count
+  claim.
 - No final broad native suite, genuine full-suite helper, corpus, reference,
   performance or format campaign; root-owned DS pre-review and any repairs are
   still pending.
