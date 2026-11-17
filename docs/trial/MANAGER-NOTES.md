@@ -1,5 +1,32 @@
 # latex-rs current manager handoff
 
+## ACTIVE scalar P2 proof matrix — 2026-11-17T10:01Z
+
+FIRST actualUTC10:00:11 Tuesday + latest handoff. Allowed window. FIRST updated
+SAME guard75b3 to **2026-11-18T00:55:00.000Z**, verified enabled=true/bound
+managerc5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47/exact next before paid launch.
+No cancellation needed, predecessors complete. Existing implementation thread
+read before continuation; same feature clean at9f2c862d, no redo/new worktree.
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3A4881fe03-b942-4e3f-9b58-aa6e24fc21d7%3Athread-send%3Ae77f6e30-e13f-428c-9148-d88460ea8adc`**,
+SAME child `thread:delegated-task:command%3Amcp%3Acd97d4a3-59df-42cc-bb18-41190c2a1f6b%3Adelegate-task%3A824a7065-a2d0-4c5f-ba9a-be0d372aa172`, runordinal4,
+provideropencode/modelopencode-go/deepseek-v4.1-flash/variantmax retained.
+Budget100–120min/cap150, ABSOLUTE stageSTOP12:35UTC. Full exact launch brief
+**ROOT-FIELD-P2-BRIEF.md** beside ROOT-FIELD-P1B-ASSESSMENT; finish actual
+dateSome→Some/Nonepositive/datepolicy/read-digest-range-import/zero-dump/
+lookup-world-root-output negatives + real02010 control, coherent artifacts.
+No children/review/model/Arena/fullsuite/perf/corpus/format campaign. Root owns
+ONE coherent DS pre-review after handoff, final genuine native/frozenhelper
+after repairs, then SolHIGH. No intermediate GO/merge/source waiver.
+
+Actual free3733147648B before launch; canonicaltarget serial CARGO_INCREMENTAL0
+-j1 TMPDIRvar/tmp ONLY, actual peak/headroom before each build and stopBEFORE
+1.5GiB. Preserve all source/history/proofs/helpers/formats, no writer cleanup.
+Acceptedtriala545/738/0/66/schema33 and corpus unchanged; featureUNMERGED.
+At00:55 recover latest active IDs/task_cancel if active, never stale IDs or
+threadinterrupt; preserveWIP and scheduleONE04resume SAME guard. Persist then
+END/nopoll, completion wakes root. TwoArena reserves remain, not routine.
+
 ## Paid pause enforced — 2026-11-17T05:55:13Z
 
 FIRST actual UTC and latest compact handoff read at Tuesday05:55 buffer.
