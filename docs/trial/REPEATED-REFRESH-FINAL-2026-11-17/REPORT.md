@@ -12,9 +12,11 @@ formats, LRS_SNAPSHOT_PROOF1/LRS_REQUIRE_REAL_ARTICLE1, RUST_MIN_STACKunset;
 trace_logs andformat_reload_equivalence pass. No corpus/reference/format build,
 timingcampaign or source widening. No redundant suite after code-identical merge.
 
-Newlycompiled/frozen libraryhelper matches independently reviewed P2 bytes986bb74c,
+Native-suite/frozen libraryhelper matches independently reviewed P2 bytes986bb74c,
 108792672B/540names/35refresh. Commands/stdout/sourcepins/list and copied FULL
 independent pre-review retained here. Format unchanged a527f09a/11326570B.
+Cargo validated the existing canonical build artifacts against unchanged source;
+this is an actual native test execution, not a separate clean-room rebuild.
 Root strengthenedchecker on NATIVEFRESHproofs:967checks/48sets PASS; on independent
 pre-reviewfreshproofs same967/48 PASS. No overwrite of previous roots/proofs.
 
