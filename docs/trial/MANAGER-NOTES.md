@@ -4,40 +4,48 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## ACTIVE real-paper selector measurement — 2026-11-17 ~15:39UTC
+## Real-paper measurement COMPLETE — 2026-11-17 ~16:35UTC
 
-ACTIVE PAID DS task:
-`node:delegated-task:command%3Amcp%3Af693edac-9438-48e7-b597-f63fc1e13bf7%3Adelegate-task%3Ab3849fc5-3c9e-4216-87b9-00f2f36d7f47`
-child `thread:delegated-task:command%3Amcp%3Af693edac-9438-48e7-b597-f63fc1e13bf7%3Adelegate-task%3Ab3849fc5-3c9e-4216-87b9-00f2f36d7f47`,
-opencode/opencode-go/deepseek-v4.1-flash/variantmax VERIFIED. New isolated
-research checkout from accepted32fb4981. All previoussource/DS/Sol tasksCOMPLETE.
-Root FIRSTactualUTC+compactnotes, SAME75b3updated+VERIFIEDenabled/boundc5manager/
-next2026-11-18T00:55 BEFOREpaidlaunch. Budget2–3h/cap4 STOP20:00UTC.
-No children/models/Arena/reviews/PR/maintrialpush/productionoptimization/newAPI/
-fullsuite/corpus/reference/formatbuild. Root next=endturn aftermetadata/nopoll.
+b3849fc5 COMPLETE; no active paid tasks/local builds until next design ID.
+Research1733/2bb +root0d51201e corrections merged7cb0501ad8092208df771a1ca6db6f55a5ff10ea.
+Protectedsourceexact18e/796baseline unchanged. Root read fullreport, key driver
+oracle/timing/drop/inventory paths and predeclaration, independently reran625/0
+checker/recomputed medians/verified freshpacket42 and external491hashes. Archive
+/var/tmp/lrs-selector-research-accepted-fngdkcng. Full artifactroot
+/var/tmp/lrs-root-selector-workload-2026-11-17/evidence retained. Releasehelper
+10482440B SHA4977b2e6e1bf8932090115f2cfbf899e41b382848c6f26104b58b3e942a18a65.
+No suite/corpus/reference/format campaign. No production optimization.
 
-Authoritative ROOT-SELECTOR-WORKLOAD-PLAN.md: retainedreal02010 warmauxcap4
-EndPreamble/10/20/25 original progressiveowner+P0, repeatedlate2warmup+7samples,
-separate navigationlate→middle→early→late withpersistentpriorchanges. Deterministic
-sourceeditspredeclaredbeforeexecution; no tweakingafterrefusals. Fullselect+
-instantiate/continue/commit includingalladmissions/drops; actualperpassordinary
-cleanoracles/durables/terminal/head/C/inodesexact, no resets/deletions/mtime
-rewrites. TypedNeedsClean/NewSession/runtime/auxrefusal: STOPsequence, record,
-no waiver; optionalexplicitordinaryfreshSession/C2 correctnessrow only.
-Temporarycfgtestdriverpatch restoredprotectedsource; docs/evidence-only result.
-No globalmemory/editor/pdfTeX/perfclaim. New sourcepath recheckpoint/refresh
-contract onlyproposal ifevidence warrants, notimplementation.
+Actualreal02010 cap4 originalpreamble/10/20/25 repeatedlate publications all
+page25; navigationlate/middle/early/late selects25/20/preamble/preamble. All
+perpassoracles/artifacts/terminal/durables exact, semanticauxstable. Persistent
+earlyedit invalidateslaterprefixes, continuationbecomesdominant; guards notthe
+problem. Repeatedlate path needs no newmechanism; next design is refresh.
+Numbers in report are phase SUMS with untimed oracle/inventory gaps, not
+contiguous editor walllatency. Historicalsinglecheckpoint comparability qualified,
+ratio-of-medians labeled; drivernegativeaggregate included deliberatelychanged
+externalinput, rootchecker actualoutputs unchanged. Commands historical only,
+notturnkey: commentedapply/restore/retainedOUT; future requiresuniqueOUT+trap.
 
-Storagebeforelaunch4367388672B(~4.07GiB); first>=4GiB/later>=3GiB PLUSpeak,
-perstagechecks/hardSTOPBEFORE1.5GiB; solecanonicalserialtarget/preserveallproofs.
-No activeotherwriter/build; rootcompiler-onlycleanup ifunsafe, no childcleanup.
-Acceptedarchive /var/tmp/lrs-bounded-accepted-archive-qyjh2xg_ acceptance18/final148/
-historical136 allhashvalid, protectedsourceexact18e. Trial32fb4981bothremotespushed.
+Storage explicitfirstbuild4GiB floor was MISSED(4119642112B atbuild). Root DOES
+NOTauthorize owner's laterbuildreinterpretation; recordedprocessdeviation,
+no hiding/discard/retry. Future obeyfloor or roothandlesBEFOREbuild. Hard1.5GiB
+neverapproached, no oldproofs/helpers/formatsdeleted; free~4.06GBnow.
+
+NEXT authoritative ROOT-CHECKPOINT-REFRESH-DESIGN.md: docs-only source-backed
+compare freshSessioncapture-run without unnecessaryextra cleanpass versus
+staged snapshots during admitted editedcontinuation, usable onlyafterverified
+commit. No flipEditedDescendant/ownerreseed/newreceiptfiction/readsetwaiver.
+Specify generation/provenance/main SourceOpen derivation/late-resource history/
+physicalworld/aux/root/request/head/tickets/partialUnknown/cap+leases/atomic
+promotion/redgreen proofs and real02010 milestone. No code/build/child/model/
+Arena/review. Budget60–90/cap120 STOP18:45UTC. Source feature only afterroot
+reads design, no automatic implementation or newpubliceditor/perfclaim.
 
 ## Bounded selector accepted — 2026-11-17 ~15:40UTC
 
-All bounded-selector source/owner/DS/Sol tasks COMPLETE; current research above
-is the sole active paid task. Final Sol f6ef9b94 scoped GO, root read FULL report:
+All bounded-selector source/owner/DS/Sol tasks COMPLETE; see latest section
+above for any new active task. Final Sol f6ef9b94 scoped GO, root read FULL report:
 /var/tmp/review-bounded-selection-final-510b0cd9/REVIEW.md.
 Independent74/74/0failed including26new; fresh exact artifact/oracle/manifests.
 No material finding. Optional T1 aux-test specificity addressed by qualifying
