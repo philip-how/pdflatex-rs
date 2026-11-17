@@ -1,0 +1,15 @@
+{
+  "helper": "/var/tmp/lrs-field-sensitive-p2-2026-11-17/helpers/lrs_vm-field-sensitive-p2",
+  "sha256": "5accaa49dab92c96bde6a4635772752c70b9675e470a7888d09d0d9ad075e3dc",
+  "size": 105880952,
+  "feature_source_head": "beed3fc5",
+  "source_provenance": "built from the exact pre-commit working tree content committed as beed3fc5; no source edit after build",
+  "built_at_utc": "2026-11-17T10:10Z",
+  "full_list_names": 477,
+  "three_filter_names": 118,
+  "executed_focused_names": 120,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea",
+  "format_size": 11326570,
+  "note": "Frozen focused debug helper, not a 738-test full-suite helper. root-owned DS prereview may execute without recompilation."
+}
