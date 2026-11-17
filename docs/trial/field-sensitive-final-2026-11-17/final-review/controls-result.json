@@ -1,0 +1,90 @@
+[
+  {
+    "test": "session::observation_tests::enabled_size_and_date_seams_keep_full_stat_unchanged",
+    "exit": 0
+  },
+  {
+    "test": "session::observation_tests::disabled_size_and_date_seams_record_no_probe_maintenance",
+    "exit": 0
+  },
+  {
+    "test": "session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges",
+    "exit": 0
+  },
+  {
+    "test": "session::tests::imported_pdf_stat_and_reread_between_attempts",
+    "exit": 0
+  },
+  {
+    "test": "session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_actual_commit_partial_marks_owner_unknown",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_actual_commit_unexpected_entry_marks_unknown",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_disabled_default_constructs_nothing_and_commits_ordinarily",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_hardlink_output_to_main_refused",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_main_source_output_alias_refused",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_normal_aux_old_c_refuses_and_fresh_c2_captures",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_output_hardlink_refuses_before_write",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_post_admission_owned_tamper_refuses_before_write",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_pre_admission_owned_tamper_refuses",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_receipt_apply_is_exact_and_replay_is_unknown",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_replaced_output_parent_refuses_before_write",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_root_replacement_preserving_children_refuses_at_every_stage",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_same_byte_memory_request_revokes_admitted_ticket",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_second_start_same_memory_bytes_revokes_first_ticket",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_stale_head_after_admission_refuses_without_writes",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_stat_mtime_only_change_refuses_old_c",
+    "exit": 0
+  },
+  {
+    "test": "session::continuity_tests::continuity_uncovered_outputs_refuse_before_any_publication",
+    "exit": 0
+  }
+]

@@ -1,3 +1,4 @@
+f3c0a234bd5ef10767cf85bd1f6967c669db7ac935ab7b59d8a3ba4e4b6ad501  docs/trial/field-sensitive-final-2026-11-17/ACCEPTANCE.md
 e5d386edabab030ae0e419895083546c6b7de28e931ad3fbc0e25c5938bc5441  docs/trial/field-sensitive-final-2026-11-17/COMMANDS.sh
 1ee05863029aa463187151dcb383b976c4c5f72ea27306d8a66d16438a9532b3  docs/trial/field-sensitive-final-2026-11-17/PRE-REVIEW.md
 715aea9e47ff3b5d07b4a54b3c3c11ded7ce89981ec4c5e89e12e2c0beb75900  docs/trial/field-sensitive-final-2026-11-17/REPORT.md
@@ -75,6 +76,18 @@ b7f36275002fa80f2009b6a3c615637ceddea1a33f664f18307452585ffb3605  docs/trial/fie
 df67fef26750e56a64cc6be16216219697dc4f5e3c40cdf7e92f8d072e9c8e10  docs/trial/field-sensitive-final-2026-11-17/evidence/p0/prepass.tsv
 d480f48944b8f3bc6f63f46618b98741748a9fbb5895a7ba8bedf0a1bfed42ea  docs/trial/field-sensitive-final-2026-11-17/evidence/p0/summary.txt
 7eb9c7f7df5ff309fdb2afdffeff9bc9168e30a27745b2367777517f0255858f  docs/trial/field-sensitive-final-2026-11-17/evidence/p0/terminal.bin
+b2460d1ebc676e1c6b123f740976d4eaf74178c2de12faa30e8fb185db7af931  docs/trial/field-sensitive-final-2026-11-17/final-review/REVIEW.md
+224163481bc2b28d15acf77855d53204e0c63a7bbe1481ef604ac048a498793e  docs/trial/field-sensitive-final-2026-11-17/final-review/controls-result.json
+72f3bf89542e0fd4bc718e518afc354339dcf010908b22efd335cccd1440723e  docs/trial/field-sensitive-final-2026-11-17/final-review/controls.log
+bfdedf06596faa2042b0fedd9653ec1023d2e96ed56dc40b607985bc8438c1d5  docs/trial/field-sensitive-final-2026-11-17/final-review/date-policy-result.json
+fc453b68b410cfd8af5cbed60aed4341ea9616c745b596c35b76705df6188069  docs/trial/field-sensitive-final-2026-11-17/final-review/date-policy.log
+02c23fe7eaa1b9affb2b31de80629a153064c58f78da4ddcd9535729035d7bd7  docs/trial/field-sensitive-final-2026-11-17/final-review/field-sensitive-result.json
+a1ee3aa0c8bf728fb3028ec19ccf8ea9fb8dbb2d7f71ba1ac169e7cd9cfc3e21  docs/trial/field-sensitive-final-2026-11-17/final-review/field-sensitive.log
+6d1ee1464c4e8791034394835da67deda34b0fff0b087facc5a18df7c008768f  docs/trial/field-sensitive-final-2026-11-17/final-review/manifest-final.log
+634bd5ffff484f4d1dd511b113f6551ba1b4d761618efae1b625c56e5b6370f1  docs/trial/field-sensitive-final-2026-11-17/final-review/manifest-p2.log
+19b27402c3365719115bcf5f0926b5d62879e9ab771a8b2e85140184b0f149b0  docs/trial/field-sensitive-final-2026-11-17/final-review/run-controls.py
+76dc2e88b01a29ab5a76a4bee0891541301c91297520e63859f1558b31cefe3c  docs/trial/field-sensitive-final-2026-11-17/final-review/verification.json
+6075d0d7feb9f1d2290e881eb9cbd96c1903d10a9b270689020733d67d2f810a  docs/trial/field-sensitive-final-2026-11-17/final-review/verify-review.py
 57f0e2e0bcafd1ef5cac2a51a977f2a371194e74b9b56d155176667b29bf54d1  docs/trial/field-sensitive-final-2026-11-17/full-suite.log
 33bb7c54bd8c705ad0663bee04ecacdc1c250bc3a3afc5254b90de431c03e6d5  docs/trial/field-sensitive-final-2026-11-17/full-test-list.txt
 57395b089e6a9087446d40821968bd9a75d155961df923176f09caa641978b62  docs/trial/field-sensitive-final-2026-11-17/helper-pin.json

@@ -1,0 +1,176 @@
+
+COMMAND: session::observation_tests::enabled_size_and_date_seams_keep_full_stat_unchanged --exact --nocapture --test-threads=1
+
+running 1 test
+test session::observation_tests::enabled_size_and_date_seams_keep_full_stat_unchanged ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.00s
+
+
+COMMAND: session::observation_tests::disabled_size_and_date_seams_record_no_probe_maintenance --exact --nocapture --test-threads=1
+
+running 1 test
+test session::observation_tests::disabled_size_and_date_seams_record_no_probe_maintenance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.00s
+
+
+COMMAND: session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges --exact --nocapture --test-threads=1
+
+running 1 test
+test session::tests::raw_utilities_cover_missing_zero_length_source_and_ranges ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.68s
+
+
+COMMAND: session::tests::imported_pdf_stat_and_reread_between_attempts --exact --nocapture --test-threads=1
+
+running 1 test
+test session::tests::imported_pdf_stat_and_reread_between_attempts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 3.13s
+
+
+COMMAND: session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity --exact --nocapture --test-threads=1
+
+running 1 test
+test session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 6.88s
+
+
+COMMAND: session::continuity_tests::continuity_actual_commit_partial_marks_owner_unknown --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_actual_commit_partial_marks_owner_unknown ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.71s
+
+
+COMMAND: session::continuity_tests::continuity_actual_commit_unexpected_entry_marks_unknown --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_actual_commit_unexpected_entry_marks_unknown ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.72s
+
+
+COMMAND: session::continuity_tests::continuity_disabled_default_constructs_nothing_and_commits_ordinarily --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_disabled_default_constructs_nothing_and_commits_ordinarily ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.71s
+
+
+COMMAND: session::continuity_tests::continuity_hardlink_output_to_main_refused --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_hardlink_output_to_main_refused ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.69s
+
+
+COMMAND: session::continuity_tests::continuity_main_source_output_alias_refused --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_main_source_output_alias_refused ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.70s
+
+
+COMMAND: session::continuity_tests::continuity_normal_aux_old_c_refuses_and_fresh_c2_captures --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_normal_aux_old_c_refuses_and_fresh_c2_captures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 3.92s
+
+
+COMMAND: session::continuity_tests::continuity_output_hardlink_refuses_before_write --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_output_hardlink_refuses_before_write ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.71s
+
+
+COMMAND: session::continuity_tests::continuity_post_admission_owned_tamper_refuses_before_write --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_post_admission_owned_tamper_refuses_before_write ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 1.45s
+
+
+COMMAND: session::continuity_tests::continuity_pre_admission_owned_tamper_refuses --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_pre_admission_owned_tamper_refuses ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 1.44s
+
+
+COMMAND: session::continuity_tests::continuity_receipt_apply_is_exact_and_replay_is_unknown --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_receipt_apply_is_exact_and_replay_is_unknown ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.72s
+
+
+COMMAND: session::continuity_tests::continuity_replaced_output_parent_refuses_before_write --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_replaced_output_parent_refuses_before_write ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.76s
+
+
+COMMAND: session::continuity_tests::continuity_root_replacement_preserving_children_refuses_at_every_stage --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_root_replacement_preserving_children_refuses_at_every_stage ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 2.19s
+
+
+COMMAND: session::continuity_tests::continuity_same_byte_memory_request_revokes_admitted_ticket --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_same_byte_memory_request_revokes_admitted_ticket ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 1.45s
+
+
+COMMAND: session::continuity_tests::continuity_second_start_same_memory_bytes_revokes_first_ticket --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_second_start_same_memory_bytes_revokes_first_ticket ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 1.00s
+
+
+COMMAND: session::continuity_tests::continuity_stale_head_after_admission_refuses_without_writes --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_stale_head_after_admission_refuses_without_writes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 1.49s
+
+
+COMMAND: session::continuity_tests::continuity_stat_mtime_only_change_refuses_old_c --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_stat_mtime_only_change_refuses_old_c ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.74s
+
+
+COMMAND: session::continuity_tests::continuity_uncovered_outputs_refuse_before_any_publication --exact --nocapture --test-threads=1
+
+running 1 test
+test session::continuity_tests::continuity_uncovered_outputs_refuse_before_any_publication ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 2.09s
+

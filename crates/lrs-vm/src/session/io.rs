@@ -1267,8 +1267,8 @@ impl FileLayer {
                     }
                 }
                 Some(probe) => {
-                    // typed scalar runtime helper: compare the selected scalar
-                    // field only; admission/activation stays unavailable.
+                    // Typed scalar runtime helper: validate the selected scalar
+                    // result and provenance under the captured profile.
                     if let Some(guard) = self.edit_guard.as_mut() {
                         guard.check_scalar_probe(&target, probe, phase);
                     }
