@@ -53,7 +53,11 @@ for label in sorted(labels):
         == (entry / "oracle-terminal.bin").read_bytes(),
         f"{label}: terminal mismatch",
     )
-    req((entry / "status.txt").is_file(), f"{label}: missing status")
+    status = entry / "status.txt"
+    req(status.is_file(), f"{label}: missing status")
+    if status.is_file():
+        pair = status.read_text().splitlines()
+        req(len(pair) == 2 and pair[0] == pair[1], f"{label}: status pair mismatch")
 
 real_fixture = Path(
     "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/"
@@ -178,6 +182,12 @@ if aux.is_file():
     text = aux.read_text()
     for phase in ("P0", "early1", "late1", "early2", "late2"):
         req(f"{phase} before" in text and f"{phase} after" in text, f"aux facts missing {phase}")
+        before = [line.split(" before ", 1)[1] for line in text.splitlines() if line.startswith(phase + " before ")]
+        after = [line.split(" after ", 1)[1] for line in text.splitlines() if line.startswith(phase + " after ")]
+        req(len(before) == 1 and len(after) == 1 and before == after, f"aux changed during {phase}")
+        if len(before) == 1:
+            tokens = before[0].strip("[]").split(",")
+            req(len(tokens) == 32 and all(0 <= int(v.strip(), 16) <= 255 for v in tokens), f"aux digest malformed {phase}")
 
 test_list = Path(__file__).with_name("test-list.txt")
 if test_list.is_file():
