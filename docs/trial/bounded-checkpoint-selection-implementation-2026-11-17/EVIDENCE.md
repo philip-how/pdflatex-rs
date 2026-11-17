@@ -61,7 +61,7 @@ The primary evidence run:
 
 ```sh
 LRS_CONTINUITY_P2_EVIDENCE=/var/tmp/lrs-bounded-selection-2026-11-17/evidence-primary \
-  <frozen-helper> retention_capacity4_later_to_earlier_edits_select_actual_prefix_nearest \
+  /var/tmp/lrs-bounded-selection-2026-11-17/helpers/lrs_vm-bounded-selection-final-63a2a4b5 retention_capacity4_later_to_earlier_edits_select_actual_prefix_nearest \
   --test-threads=1
 ```
 
@@ -69,7 +69,7 @@ The resource-fallback evidence run:
 
 ```sh
 LRS_CONTINUITY_P2_EVIDENCE=/var/tmp/lrs-bounded-selection-2026-11-17/evidence-resource \
-  <frozen-helper> retention_full_validation_failure_falls_back_to_older_resource_capture \
+  /var/tmp/lrs-bounded-selection-2026-11-17/helpers/lrs_vm-bounded-selection-final-63a2a4b5 retention_full_validation_failure_falls_back_to_older_resource_capture \
   --test-threads=1
 ```
 
@@ -116,3 +116,8 @@ rm -rf "$tmp"
 
 Expected: every listed file `OK`, no duplicate path. The packet does not claim
 a source test from this archive check.
+
+Root correction: original metadata tree9542 describes productionb10, while
+final source/test63 tree is3fcbac63. See REPORT root dispositions for historical
+log labels and count/lease scope. Final root archive execution is separately
+recorded in the final packet; commands in this original document are recipes.

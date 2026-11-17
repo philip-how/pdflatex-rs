@@ -15,7 +15,8 @@ DS pre-review, final native/genuine suite and Sol HIGH review remain pending.
 | Branch | `t3/bounded-checkpoint-selection-docs` (existing checkout; no new worktree) |
 | Accepted executable source | `c8a03d1695760c2ed06b732cded00d88c80b543f` + comment `381fbb53` |
 | Accepted crates tree | `4dd5a417528d96c410dfa7ac3f30318686feaace` |
-| New crates tree | `9542ff62b77bc5fde04af27f80bd25f65ce38f46` |
+| Production crates tree (`b10c2f2d`) | `9542ff62b77bc5fde04af27f80bd25f65ce38f46` |
+| Source/test crates tree (`63a2a4b5`) | `3fcbac63c71ff58955dde3bf8a8e0e465c852578` |
 | Genuine format | 11,326,570 B, SHA `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea` |
 | Frozen helper | `/var/tmp/lrs-bounded-selection-2026-11-17/helpers/lrs_vm-bounded-selection-final-63a2a4b5`, 107,067,864 B, SHA `bd5e45b8b5873aaa133e07342bcf6d1d3bdcc9e01e98e62100e277e0a8b83909` |
 
@@ -52,7 +53,9 @@ New `session/retention.rs` (crate-private; no re-export or public API):
 - Later retains are typed refusals for `DifferentSession`, `DifferentRun`,
   `DifferentJob`, `DifferentSource`, `DifferentSourceOrigin`,
   `DifferentSourceVersion`, `ContinuityRequired`, `EditedDescendant`,
-  `NotSelectable(reason)`, `Unsupported`, and `IdSpaceExhausted`.
+  `NotSelectable(reason)` and `IdSpaceExhausted`. Some refusals are defensive
+  for malformed/internal snapshots: normal continuity capture already rejects
+  an unavailable edit baseline before it reaches retention.
 - A duplicate `capture_id` returns the existing `AlreadyRetained(id)` without
   eviction or renumbering. A full pool evicts the smallest id (FIFO) and returns
   it for diagnostics.
@@ -202,3 +205,36 @@ and their `capture_id`s remained immutable. Evidence:
   `git archive` check is recorded in `EVIDENCE.md`.
 - No full suite, corpus, reference, format, performance or timing campaign was
   run. No manager/PLAN/source GO edit; no children/models/Arena/review launch.
+
+## Root pre-review dispositions (historical packet, source63)
+
+Independent DS PRE-GO: no material finding; complete report is retained in the
+final root packet. This original23-test/70-execution packet remains historical.
+Root subsequently added3 tests (same-prefix ties/agreement, remove-all affinity
+and clear/new-run selection, Unknown owner no mutation), removed the unused
+RetainError::Unsupported and inaccessible stored diagnostics, and formatted
+touched module/tests with the installed rustfmt. Final suite/helper are in the
+separate bounded-checkpoint-selection-final-2026-11-17 packet.
+
+The count bounds entries in this pool only. Outstanding selection leases and
+caller-held ids are additional strong references outside the count; evicted
+snapshots held by leases may remain live. There is no RSS/byte/global snapshot
+count guarantee, and clear is not revocation of an existing admission ticket.
+
+Negative mapping to unchanged accepted controls (all in final native suite):
+raw-main utility→field_sensitive_main_raw_metadata_utility_stays_unavailable;
+source aliases→edit_negative_branch_output_cannot_alias_admitted_main_source /
+continuity_main_source_output_alias_refused; lookup changes→
+edit_negative_lookup_absence_became_present /
+edit_review_late_font_lookup_revalidates_request_and_alias_identity; roots→
+continuity_root_replacement_preserving_children_refuses_at_every_stage;
+partial/Unknown→continuity_actual_commit_partial_marks_owner_unknown plus the
+new direct retention_unknown_owner_refuses_without_mutating_pool_or_counters.
+These accepted guard-path controls are not all retention-specific test cases;
+the pool forwards the same unmodified admission and branch commit paths.
+
+Authoritative originalfocused logs are frozen-final-unit17 +frozen-final-
+integration6. frozen-helper-integration is an earlier5-test run;
+retention-all-final2 includes an unrelated scanner test and is exploratory.
+Neither changes the23 new-name pin. No source/default-path/runtime guarantee
+is inferred from historical mixed log names.

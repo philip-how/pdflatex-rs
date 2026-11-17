@@ -1,0 +1,18 @@
+{
+  "helper": "/var/tmp/lrs-bounded-selection-final-2026-11-17/helpers/lrs_vm-bounded-selection-final-18e58220",
+  "size": 107102248,
+  "sha256": "ea7503ecdb8089e26bfc4f2cee02812adcb9d3d52051ce5b24db5c2b37716c62",
+  "source_head": "18e582204eb3560b441f59fd089b689de14fdae8",
+  "crates_tree": "ae1e1f8efe2ec940529134b48c2d8125b42839c9",
+  "full_test_names": 502,
+  "new_retention_test_names": 26,
+  "suite_passed_failed_ignored": [
+    796,
+    0,
+    66
+  ],
+  "sections": 25,
+  "suite_exit": 0,
+  "format": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+  "format_sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+}

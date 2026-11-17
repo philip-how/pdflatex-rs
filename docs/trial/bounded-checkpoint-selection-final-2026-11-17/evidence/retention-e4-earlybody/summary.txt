@@ -1,0 +1,1 @@
+retention-e4-earlybody	pages=27	exit_failure=false	terminal_sha256=b2fa0230a7554a95fa66abe16dbcd7d3e1a2121edcfafa99669fa33a0b1e0871	artifacts_sha256=382d69511a7624b785641195c987585de50e55e12843c1c9c9c5dda97dd539b2	durable_files=3

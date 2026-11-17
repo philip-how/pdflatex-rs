@@ -4,7 +4,6 @@
   "accepted_source": "c8a03d1695760c2ed06b732cded00d88c80b543f",
   "accepted_comment": "381fbb53",
   "base_worktree_commit": "d530aa082b0365e8bf6017efe8a7f11921bad8c4",
-  "crates_tree": "9542ff62b77bc5fde04af27f80bd25f65ce38f46",
   "format": {
     "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
     "size": 11326570,
@@ -23,5 +22,7 @@
     "new_integration_tests": 6,
     "focused_existing_test_executions": 70,
     "accepted_full_suite_rerun": false
-  }
+  },
+  "production_crates_tree": "9542ff62b77bc5fde04af27f80bd25f65ce38f46",
+  "final_test_crates_tree": "3fcbac63c71ff58955dde3bf8a8e0e465c852578"
 }
