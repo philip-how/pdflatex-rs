@@ -1,7 +1,7 @@
 # Staged-refresh P0: fail-closed source provenance, branch identity and commit seal
 
 Status: **P0 implementation stage only; no selectable promotion, no generation
-advance, no source GO.** Actual UTC 2026-11-17 17:10–17:44Z. Feature branch
+advance, no source GO.** Actual UTC 2026-11-17 17:10–17:48Z. Feature branch
 `t3/checkpoint-refresh-design`; source commit
 `2773aeac61f0e6a497db3ccb71ad57def19e1048` plus witness fix
 `f64056a02c9aa316ded2214edd1ad7710c4f387c`; parent root constraint commit
