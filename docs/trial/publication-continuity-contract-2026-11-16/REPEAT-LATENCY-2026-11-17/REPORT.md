@@ -117,7 +117,7 @@ reported separately and never counted as edit time.
 | **primary total** | **10.892** | **246.124** | **66.283** |
 | primary incl. request | 10.895 | 246.128 | 66.286 |
 | ordinary clean total | 65.764 | 382.543 | 383.473 |
-| primary / ordinary | 6.04x | 1.55x | 5.78x |
+| ordinary clean / primary (ratio of medians) | 6.04x | 1.55x | 5.78x |
 | internal publication timing | 1.693 | 11.970 | 12.403 |
 | commit guard remainder | 2.216 | 3.813 | 3.741 |
 
@@ -146,17 +146,19 @@ match the matrix P0/E1 hashes exactly. Record in `neutrality.jsonl`.
 
 ## Ranked next bottleneck / experiment (one actionable ranking)
 
-1. **Own-write publication + receipt verification (commit) is the largest
-   fixed repeated-publication cost**: 16.14 ms page25, 15.78 ms real-firstpage,
-   3.91 ms normal. Of that, the internal publication timer is 12.40 / 11.97 /
-   1.69 ms; the remaining ~3.7 / 3.8 / 2.2 ms is commit guard/preparation. This
+1. **The outer commit call is the largest fixed repeated-publication cost**: 16.14 ms page25, 15.78 ms real-firstpage,
+   3.91 ms normal. Of that, the internal layer.commit timer is 12.40 / 11.97 /
+   1.69 ms; the remaining ~3.7 / 3.8 / 2.2 ms is wrapper work. The inner
+   timer includes EditGuard::revalidate (fresh dependency replay) BEFORE
+   preflight, verified-world checks, actual writes and receipt processing.
+   It does not isolate own-write or receipt cost. This
    is larger than admission validation (11.87 / 10.07 / 1.73 ms) and
    instantiation copy (6.61 / 4.84 / 3.02 ms) on the two real rows.
-   Next experiment: test-only sub-phase instrumentation of the internal
-   own-write publication/receipt path (planning, write-through, post-write
-   verification hashing, directory delta/receipt application) on the same
-   page25 row; then decide whether a bounded per-session retention of verified
-   output facts is justified. No selector/pool/COW/fork/daemon/preview/editor
+   Next experiment: test-only sub-phase instrumentation separating fresh edit-guard
+   dependency replay, preflight/current-world checks, planning, writes,
+   post-write verification and directory/receipt application on the same
+   page25 row. Only after attribution decide whether an output-fact retention
+   experiment, readset work or another seam is justified. No selector/pool/COW/fork/daemon/preview/editor
    API or retention implementation is proposed or implemented here.
 2. Admission readset validation is the second fixed cost on the real rows
    (11.87 / 10.07 ms); a follow-up could split observation replay, local world
@@ -214,3 +216,19 @@ deferral and schema33 are unchanged. Root owns final interpretation.
 - Full per-pass artifacts, prepass/durable inventories and receipts remain at
   `/var/tmp/lrs-repeat-latency-2026-11-17/evidence/`; their hashes are in
   `EVIDENCE-MANIFEST.sha256`.
+
+## Root assessment corrections
+
+Root independently ran evidence-check.py:546 checks,0 failures, and recomputed
+all raw median phase totals. Ratio direction corrected above: ordinary/primary,
+not primary/ordinary; ratios are ratios of medians, not median paired ratios.
+The wrapper remainder is not a pure guard time; inner layer.commit includes
+fresh EditGuard::revalidate. Own-write dominance was not established by these
+timers. Next attribution must include dependency replay; no cache/retention
+implementation or skipped check is authorized from this result.
+
+Reproducer changed to a unique new OUT directory and refuses collision; it
+never deletes the existing measured OUT (which contains frozen proof/helper).
+Original58d7 report/script remain in git history. RUST_MIN_STACK=16777216 was
+used for this test-driver harness as COMMANDS shows; this is not a new product
+stack requirement or claim that the accepted normal-stack proofs changed.

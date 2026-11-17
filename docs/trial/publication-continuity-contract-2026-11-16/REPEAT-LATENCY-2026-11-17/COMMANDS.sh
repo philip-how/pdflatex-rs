@@ -7,7 +7,7 @@ export CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target
 export CARGO_INCREMENTAL=0
 export TMPDIR=/var/tmp
 export LRS_SESSION_FORMAT=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
-export OUT=/var/tmp/lrs-repeat-latency-2026-11-17
+export OUT=/var/tmp/lrs-repeat-latency-replay-$(date -u +%Y%m%dT%H%M%SZ)-$$
 
 # 1. Apply the research-only driver patch to source HEAD 791074c5, then build
 #    the counter-free release lib test binary in the canonical target.
@@ -16,8 +16,8 @@ cargo test --release -p lrs-vm --lib --no-run --offline -j1
 
 # 2. Run the single driver test pinned to CPU 3.  The build output path is the
 #    same lrs_vm-2e9ad020dd81c7a8 used for the frozen helper.
-rm -rf "$OUT"
-mkdir -p "$OUT"
+# Refuse an existing destination; never remove retained proof/helper data.
+mkdir "$OUT"
 taskset -c 3 env \
   LRS_REPEAT_LATENCY_RUN=1 \
   LRS_REPEAT_LATENCY_OUT="$OUT" \
