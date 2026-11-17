@@ -1,0 +1,46 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 19 tests
+test session::continuity_tests::continuity_scope_change_and_epoch_overflow_fail_closed ... ok
+test session::continuity_tests::continuity_receipt_head_overflow_marks_unknown ... ok
+test session::continuity_tests::continuity_source_request_scope_and_digest_mismatch_refuse ... ok
+test session::continuity_tests::continuity_field_sensitive_lookup_absence_became_present_refuses ... ok
+test session::continuity_tests::continuity_stale_head_after_admission_refuses_without_writes ... ok
+test session::continuity_tests::continuity_one_checkpoint_p0_p1_p2_smoke ... ok
+test session::continuity_tests::continuity_root_replacement_preserving_children_refuses_at_every_stage ... ok
+test session::continuity_tests::continuity_field_sensitive_changed_aux_bytes_refuse_and_fresh_c2_recovers ... ok
+test session::edit_admission_tests::edit_negative_each_main_raw_utility_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_hardlinked_main_source_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_lookup_absence_became_present ... ok
+test session::continuity_tests::continuity_normal_aux_old_c_refuses_and_fresh_c2_captures ... ok
+test session::edit_admission_tests::edit_negative_post_admission_external_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_second_main_open_input_is_unavailable ... ok
+test session::edit_admission_tests::edit_negative_present_lookup_became_absent_poisons_commit ... ok
+test session::continuity_tests::continuity_field_sensitive_root_replacement_refuses_at_every_stage ... ok
+test session::retention_tests::retention_edited_branch_is_flagged_descendant_and_capture_refuses ... ok
+test session::retention_tests::retention_selected_lease_survives_capacity_eviction ... ok
+test session::edit_admission_tests::edit_plain_disk_endpreamble_matches_clean ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 503 filtered out; finished in 15.08s

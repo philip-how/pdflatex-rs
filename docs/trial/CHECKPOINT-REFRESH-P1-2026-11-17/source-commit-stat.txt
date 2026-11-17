@@ -1,0 +1,9 @@
+1d6e9b55 session: implement seal-bound staged checkpoint promotion
+ crates/lrs-vm/src/session/continuity.rs    |  54 +-
+ crates/lrs-vm/src/session/edit.rs          | 100 +++-
+ crates/lrs-vm/src/session/io.rs            |   5 +
+ crates/lrs-vm/src/session/mod.rs           |   6 +
+ crates/lrs-vm/src/session/refresh_tests.rs | 818 +++++++++++++++++++++++++++++
+ crates/lrs-vm/src/session/retention.rs     | 381 +++++++++++++-
+ crates/lrs-vm/src/session/snapshot.rs      | 150 +++++-
+ 7 files changed, 1482 insertions(+), 32 deletions(-)
