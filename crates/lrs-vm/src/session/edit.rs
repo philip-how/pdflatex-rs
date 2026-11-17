@@ -18,17 +18,17 @@ use std::sync::Arc;
 
 use lrs_kpse::{Format, Kpse};
 
-use super::Session;
 use super::continuity::{
-    ContinuityAdmission, ContinuityTicket, ExpectedLocalWorld, MainSourceIdentity,
-    verify_source_request,
+    verify_source_request, ContinuityAdmission, ContinuityTicket, ExpectedLocalWorld,
+    MainSourceIdentity,
 };
 use super::io::{FileLayer, LookupVia, ReadMode, Target};
 use super::observation::{
-    LocalBaselineFingerprint, Observation, ObservationPolicy, ResolverBaselineIdentity,
-    SourceOrigin, env_sha256, translated_lines_sha256,
+    env_sha256, translated_lines_sha256, LocalBaselineFingerprint, Observation, ObservationPolicy,
+    ResolverBaselineIdentity, SourceOrigin,
 };
 use super::observation::{MetaProbeKind, ReadPhase, TargetIdentity};
+use super::Session;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EditUnavailableReason {
@@ -566,21 +566,24 @@ impl EditGuard {
             // scalar result must still hold at the publication epoch.
             if self.late_scalar_probes.len() >= MAX_LATE_LOOKUPS {
                 self.note_poison(EditMismatch::new(
-                    "LateScalarProbeOverflow", "too many late scalar probes"));
+                    "LateScalarProbeOverflow",
+                    "too many late scalar probes",
+                ));
                 return;
             }
-            self.late_scalar_probes.push((TargetIdentity {
-                id: target.id.clone(),
-                entry_path: target.entry_path.clone(),
-                symlink: target.symlink.clone(),
-                inode: target.inode,
-                nlink: None,
-            }, probe.clone()));
+            self.late_scalar_probes.push((
+                TargetIdentity {
+                    id: target.id.clone(),
+                    entry_path: target.entry_path.clone(),
+                    symlink: target.symlink.clone(),
+                    inode: target.inode,
+                    nlink: None,
+                },
+                probe.clone(),
+            ));
             return;
         }
-        let expected = self
-            .readset
-            .expected_scalar_probe(&target.id, probe, phase);
+        let expected = self.readset.expected_scalar_probe(&target.id, probe, phase);
         let Some((recorded_target, recorded_probe, recorded_phase)) = expected else {
             self.note_poison(EditMismatch::new(
                 "UnreceiptedExternalScalarProbe",
@@ -854,10 +857,7 @@ impl EditReadset {
                 probe: recorded,
                 phase: recorded_phase,
                 ..
-            } if target.id == id
-                && *recorded_phase == phase
-                && recorded.same_kind(probe) =>
-            {
+            } if target.id == id && *recorded_phase == phase && recorded.same_kind(probe) => {
                 Some((target, recorded, *recorded_phase))
             }
             _ => None,
@@ -1694,7 +1694,7 @@ pub(crate) fn capture_main_source_baseline(
 /// `SourceOpen`, rewrites the parent baseline or adopts arbitrary disk bytes.
 pub(crate) fn capture_derived_edit_baseline(
     vm: &crate::Vm,
-    request_epoch: u64,
+    ticket: &ContinuityTicket,
 ) -> Result<DerivedSourceBaseline, EditUnavailableReason> {
     let layer = vm
         .host
@@ -1709,6 +1709,23 @@ pub(crate) fn capture_derived_edit_baseline(
             mismatch.category, mismatch.detail
         )));
     }
+    ticket
+        .handle()
+        .borrow()
+        .check_publication(ticket)
+        .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+    if ticket.source_sha256() != Some(guard.admitted_raw_sha256) {
+        return Err(EditUnavailableReason::SourceRevisionMismatch);
+    }
+    verify_source_request(
+        ticket.key(),
+        ticket.requested_source(),
+        &guard.source,
+        &vm.job_name,
+        guard.admitted_raw_sha256,
+    )
+    .map_err(|_| EditUnavailableReason::SourceRevisionMismatch)?;
+    let request_epoch = ticket.request_epoch();
     let ledger = vm
         .host
         .observation_ledger()
@@ -1759,8 +1776,8 @@ pub(crate) fn capture_derived_edit_baseline(
         receipt_raw_len,
         receipt_raw_sha256,
         receipt_xord_sha256,
-        _receipt_lines_sha256,
-        _receipt_line_count,
+        receipt_lines_sha256,
+        receipt_line_count,
     )) = receipts.next()
     else {
         return Err(EditUnavailableReason::NoSourceReceipt);
@@ -1783,6 +1800,8 @@ pub(crate) fn capture_derived_edit_baseline(
         || parent.raw_sha256 != receipt_raw_sha256
         || parent.xord_sha256 != receipt_xord_sha256
         || parent.origin != receipt_origin
+        || parent.translated_lines_sha256 != receipt_lines_sha256
+        || parent.line_count != receipt_line_count
     {
         return Err(EditUnavailableReason::SourceRevisionMismatch);
     }
@@ -2126,7 +2145,24 @@ fn guard_late_observation_closure(
     guard: &EditGuard,
     ledger: &super::observation::ObservationLedger,
 ) -> Result<(), EditUnavailableReason> {
-    for resource in &guard.late_resources {
+    late_receipts_match(
+        &guard.late_resources,
+        &guard.late_lookups,
+        &guard.late_scalar_probes,
+        ledger,
+    )
+}
+
+fn late_receipts_match(
+    resources: &[LateResource],
+    lookups: &[LateLookup],
+    scalars: &[(TargetIdentity, MetaProbeKind)],
+    ledger: &super::observation::ObservationLedger,
+) -> Result<(), EditUnavailableReason> {
+    if ledger.overflowed() || ledger.unavailable().is_some() {
+        return Err(EditUnavailableReason::ObservationLedgerUnavailable);
+    }
+    for resource in resources {
         let Some(expected) = resource.whole_sha256 else {
             return Err(EditUnavailableReason::DerivedObservationClosure(
                 "late resource was never read".into(),
@@ -2138,21 +2174,20 @@ fn guard_late_observation_closure(
                 whole_sha256,
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
-            } => target.id == resource.target.id && *whole_sha256 == expected,
+            } => target == &resource.target && *whole_sha256 == expected,
             Observation::SourceOpen {
                 target,
                 raw_sha256,
                 file_index,
+                origin: SourceOrigin::Disk,
                 ..
-            } if *file_index != 0 => {
-                target.id == resource.target.id && *raw_sha256 == expected
-            }
+            } if *file_index != 0 => target == &resource.target && *raw_sha256 == expected,
             Observation::OpenInput {
                 target,
                 bytes_sha256,
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
-            } => target.id == resource.target.id && *bytes_sha256 == expected,
+            } => target == &resource.target && *bytes_sha256 == expected,
             _ => false,
         });
         if !found {
@@ -2162,7 +2197,7 @@ fn guard_late_observation_closure(
             )));
         }
     }
-    for lookup in &guard.late_lookups {
+    for lookup in lookups {
         let found = ledger.entries().iter().any(|event| match event {
             Observation::Lookup {
                 request,
@@ -2177,7 +2212,7 @@ fn guard_late_observation_closure(
                     && *origin == lookup.origin
                     && *absence == lookup.absence
                     && match (&lookup.target, target) {
-                        (Some(expected), Some(actual)) => expected.id == actual.id,
+                        (Some(expected), Some(actual)) => expected == actual,
                         (None, None) => true,
                         _ => false,
                     }
@@ -2190,14 +2225,19 @@ fn guard_late_observation_closure(
             ));
         }
     }
-    for (target, probe) in &guard.late_scalar_probes {
+    for (target, probe) in scalars {
         let found = ledger.entries().iter().any(|event| match event {
             Observation::MetaProbe {
                 target: observed,
                 probe: recorded,
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
-            } => observed.id == target.id && recorded.same_kind(probe),
+            } => {
+                observed.id == target.id
+                    && observed.entry_path == target.entry_path
+                    && observed.symlink == target.symlink
+                    && recorded == probe
+            }
             _ => false,
         });
         if !found {
@@ -2670,4 +2710,140 @@ pub(crate) fn derive(
     );
     layer.install_edit_guard(guard);
     Ok(vm)
+}
+
+#[cfg(test)]
+mod refresh_closure_tests {
+    use super::super::observation::ObservationLedger;
+    use super::*;
+
+    fn target() -> TargetIdentity {
+        TargetIdentity {
+            id: "/font.tfm".into(),
+            entry_path: "/font.tfm".into(),
+            symlink: None,
+            inode: Some((1, 2)),
+            nlink: Some(1),
+        }
+    }
+
+    #[test]
+    fn refresh_scalar_closure_binds_value_provenance_and_phase() {
+        let target = target();
+        let probe = MetaProbeKind::Size { len: 7 };
+        for variant in 0..5 {
+            let mut ledger = ObservationLedger::new(ObservationPolicy::FieldSensitive);
+            let mut observed = target.clone();
+            if variant == 2 {
+                observed.entry_path = "/different.tfm".into()
+            }
+            if variant == 4 {
+                observed.inode = Some((1, 3))
+            }
+            ledger.record(|seq| Observation::MetaProbe {
+                seq,
+                target: observed,
+                probe: if variant == 1 {
+                    MetaProbeKind::Size { len: 8 }
+                } else {
+                    probe
+                },
+                phase: if variant == 3 {
+                    ReadPhase::OwnedOutput { generation: 1 }
+                } else {
+                    ReadPhase::ExternalInputBaseline
+                },
+            });
+            assert_eq!(
+                late_receipts_match(&[], &[], &[(target.clone(), probe)], &ledger).is_ok(),
+                variant == 0 || variant == 4
+            );
+        }
+    }
+
+    #[test]
+    fn refresh_resource_closure_binds_target_hash_and_disk_origin() {
+        let target = target();
+        let resources = [LateResource {
+            target: target.clone(),
+            whole_sha256: Some([7; 32]),
+        }];
+        for variant in 0..5 {
+            let mut ledger = ObservationLedger::new(ObservationPolicy::FieldSensitive);
+            let mut observed = target.clone();
+            if variant == 2 {
+                observed.symlink = Some("other".into())
+            }
+            ledger.record(|seq| Observation::SourceOpen {
+                seq,
+                file_index: if variant == 4 { 0 } else { 1 },
+                target: observed,
+                origin: if variant == 3 {
+                    SourceOrigin::OutputOverlay
+                } else {
+                    SourceOrigin::Disk
+                },
+                raw_len: 1,
+                raw_sha256: if variant == 1 { [8; 32] } else { [7; 32] },
+                xord_sha256: [0; 32],
+                translated_lines_sha256: [0; 32],
+                line_count: 1,
+            });
+            assert_eq!(
+                late_receipts_match(&resources, &[], &[], &ledger).is_ok(),
+                variant == 0
+            );
+        }
+        let mut overflow = ObservationLedger::new(ObservationPolicy::FieldSensitive);
+        assert!(!overflow.reserve_hash(usize::MAX));
+        assert!(late_receipts_match(&[], &[], &[], &overflow).is_err());
+    }
+
+    #[test]
+    fn refresh_lookup_closure_binds_alias_identity_and_absence() {
+        let target = target();
+        let lookup = LateLookup {
+            request: b"font".to_vec(),
+            format: Format::Tfm,
+            origin: Some(LookupVia::Database),
+            target: Some(target.clone()),
+            absence: false,
+        };
+        for variant in 0..4 {
+            let mut ledger = ObservationLedger::new(ObservationPolicy::FieldSensitive);
+            let mut observed = target.clone();
+            if variant == 1 {
+                observed.entry_path = "/alias.tfm".into()
+            }
+            ledger.record(|seq| Observation::Lookup {
+                seq,
+                request: if variant == 2 {
+                    b"other".to_vec()
+                } else {
+                    b"font".to_vec()
+                },
+                format: Format::Tfm,
+                origin: Some(LookupVia::Database),
+                target: Some(observed),
+                absence: variant == 3,
+            });
+            assert_eq!(
+                late_receipts_match(
+                    std::slice::from_ref(&LateResource {
+                        target: target.clone(),
+                        whole_sha256: None
+                    }),
+                    &[],
+                    &[],
+                    &ledger
+                )
+                .is_err(),
+                true
+            );
+            assert_eq!(
+                late_receipts_match(&[], std::slice::from_ref(&lookup), &[], &ledger).is_ok(),
+                variant == 0
+            );
+        }
+    }
 }

@@ -412,7 +412,8 @@ impl CompileAttempt {
     pub(crate) fn snapshot(&self) -> Result<SessionSnapshot, SnapshotError> {
         if self.phase != AttemptPhase::Paused {
             return Err(SnapshotError::NotPaused);
-        }        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
+        }
+        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
             return Err(SnapshotError::Unsupported(
                 "active loaded-checkpoint tracking guards are not snapshotable".into(),
             ));
@@ -507,25 +508,35 @@ impl CompileAttempt {
         if self.phase != AttemptPhase::Paused {
             return Err(SnapshotError::NotPaused);
         }
+        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
+            return Err(SnapshotError::Unsupported(
+                "active loaded-checkpoint tracking guards are not snapshotable".into(),
+            ));
+        }
+        if self.vm.done || self.vm.fatal || self.vm.pdf_aborted {
+            return Err(SnapshotError::Unsupported(
+                "attempt is not a live paused state".into(),
+            ));
+        }
         let branch_token = self
             .branch_token
             .as_ref()
-            .ok_or_else(|| SnapshotError::Unsupported("staged capture needs an edited branch".into()))?
+            .ok_or_else(|| {
+                SnapshotError::Unsupported("staged capture needs an edited branch".into())
+            })?
             .clone();
-        let lineage = self
-            .lineage
-            .as_ref()
-            .ok_or_else(|| SnapshotError::Unsupported("staged capture needs continuity lineage".into()))?;
+        let lineage = self.lineage.as_ref().ok_or_else(|| {
+            SnapshotError::Unsupported("staged capture needs continuity lineage".into())
+        })?;
         if !lineage.is_edited() {
             return Err(SnapshotError::Unsupported(
                 "staged capture needs an edited continuity branch".into(),
             ));
         }
         let run = lineage.run().clone();
-        let ticket = self
-            .continuity
-            .as_ref()
-            .ok_or_else(|| SnapshotError::Unsupported("staged capture needs a continuity ticket".into()))?;
+        let ticket = self.continuity.as_ref().ok_or_else(|| {
+            SnapshotError::Unsupported("staged capture needs a continuity ticket".into())
+        })?;
         let (key, request_epoch, generation, head, world) = {
             let owner = ticket.handle().borrow();
             owner
@@ -554,7 +565,7 @@ impl CompileAttempt {
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("publication head overflow".into()))?;
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
-        let derived = edit::capture_derived_edit_baseline(&vm, request_epoch)
+        let derived = edit::capture_derived_edit_baseline(&vm, ticket)
             .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
         let main = super::continuity::MainSourceIdentity::from_admitted(
             &derived.source,
@@ -721,13 +732,18 @@ impl SessionSnapshot {
         if !Arc::ptr_eq(&self.capture_id, &admission.snapshot_id) {
             return Err(SnapshotError::AdmissionFromDifferentSnapshot);
         }
+        if let Some(continuity) = &admission.continuity {
+            let ticket = &continuity.ticket;
+            if ticket.generation() != ticket.handle().borrow().generation() {
+                return Err(SnapshotError::Unsupported(
+                    "stale checkpoint generation".into(),
+                ));
+            }
+        }
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let mut vm = edit::derive(self, &admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
-        let branch_token = admission
-            .continuity
-            .as_ref()
-            .map(|_| BranchToken::new());
+        let branch_token = admission.continuity.as_ref().map(|_| BranchToken::new());
         if let Some(continuity) = &admission.continuity {
             let layer = vm
                 .host

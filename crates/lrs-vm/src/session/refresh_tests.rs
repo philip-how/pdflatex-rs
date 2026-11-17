@@ -1,11 +1,12 @@
-//! P0 focused tests for staged-refresh provenance, branch identity and the
-//! verified commit seal.  Promotion/selection is deliberately absent: these
-//! tests exercise internal fail-closed facts only.
+//! Focused staged-refresh provenance, publication and generation proofs.
+//! Ordinary and derived paths use independent exact-output oracles.
 
 use std::path::{Path, PathBuf};
 
 use super::edit::{capture_derived_edit_baseline, SourceRevisionProvenance};
-use super::snapshot::{RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary};
+use super::snapshot::{
+    RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary, SnapshotError,
+};
 use super::snapshot_tests::{copy_tree_preserving, format_path, open_session, scratch, start};
 use super::*;
 
@@ -127,7 +128,8 @@ fn refresh_derived_source_links_original_open_and_admitted_edit() {
         .expect("branch ticket")
         .request_epoch();
     let derived =
-        capture_derived_edit_baseline(branch.vm(), request_epoch).expect("derived source baseline");
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket"))
+            .expect("derived source baseline");
 
     let original_source = match &fixture.snapshot.edit_baseline {
         EditSnapshotBaseline::Available { source, .. } => source,
@@ -228,9 +230,9 @@ Third page text.
             RunUntil::Paused(_) => {}
             RunUntil::Finished(status) => panic!("{tag}: finished early: {status:?}"),
         }
-        let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
-        let error = capture_derived_edit_baseline(branch.vm(), epoch)
-            .expect_err("late main receipt must refuse");
+        let error =
+            capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket"))
+                .expect_err("late main receipt must refuse");
         if expect_second_open {
             assert!(
                 matches!(error, EditUnavailableReason::SecondMainSourceOccurrence),
@@ -260,9 +262,8 @@ fn refresh_derived_source_refuses_changed_source() {
     };
     let branch = fixture.branch();
     std::fs::write(fixture.run.join("main.tex"), b"changed source\n").expect("change");
-    let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
     assert!(matches!(
-        capture_derived_edit_baseline(branch.vm(), epoch),
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket")),
         Err(EditUnavailableReason::SourceChangedBeforeCapture)
     ));
     branch.discard();
@@ -277,9 +278,8 @@ fn refresh_derived_source_refuses_changed_linebank() {
     };
     let mut branch = fixture.branch();
     branch.vm_mut().files[0].lines[0].push(b'!');
-    let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
     assert!(matches!(
-        capture_derived_edit_baseline(branch.vm(), epoch),
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket")),
         Err(EditUnavailableReason::SourceLineBankChanged)
     ));
     branch.discard();
@@ -295,9 +295,8 @@ fn refresh_derived_source_refuses_consumed_cursor() {
     let mut branch = fixture.branch();
     let end = branch.vm().files[0].lines.len();
     branch.vm_mut().files[0].next = end;
-    let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
     assert!(matches!(
-        capture_derived_edit_baseline(branch.vm(), epoch),
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket")),
         Err(EditUnavailableReason::NoUnreadSuffix)
     ));
     branch.discard();
@@ -313,9 +312,8 @@ fn refresh_derived_source_refuses_changed_prefix_cursor() {
     let mut branch = fixture.branch();
     let first = branch.vm().first;
     branch.vm_mut().first = first.saturating_add(1);
-    let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
     assert!(matches!(
-        capture_derived_edit_baseline(branch.vm(), epoch),
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket")),
         Err(EditUnavailableReason::MalformedMainPrefix(_))
     ));
     branch.discard();
@@ -334,9 +332,8 @@ fn refresh_derived_source_refuses_hardlink_alias() {
         fixture.run.join("main-alias.tex"),
     )
     .expect("hardlink");
-    let epoch = branch.continuity_ticket().expect("ticket").request_epoch();
     assert!(matches!(
-        capture_derived_edit_baseline(branch.vm(), epoch),
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().expect("ticket")),
         Err(EditUnavailableReason::MainSourceAliased)
     ));
     branch.discard();
@@ -491,7 +488,8 @@ fn refresh_ordinary_attempt_has_no_branch_or_seal_state() {
 }
 
 fn multi_page_article(pages: usize) -> Vec<u8> {
-    let mut source = b"\\documentclass{article}\n\\begin{document}\n".to_vec();
+    let mut source =
+        b"\\documentclass{article}\n\\typeout{REFRESH-PREFIX-ONCE}\n\\begin{document}\n".to_vec();
     for page in 1..=pages {
         source.extend_from_slice(format!("PAGE-{page:02} marker text.\n").as_bytes());
         if page != pages {
@@ -526,11 +524,13 @@ fn open_field_sensitive_continuity(dir: &Path) -> Session {
 fn clean_oracle(dir: &Path, label: &str) -> (Vec<(String, Vec<u8>)>, Vec<u8>, AttemptStatus) {
     let session = open_session(&format_path().expect("format"), dir);
     let mut attempt = start(&session, "main.tex", "main");
+    inject_refresh_job(&mut attempt);
     let status = attempt.try_run().expect(label);
     assert!(!status.exit_failure, "{label}: oracle failed");
     let artifacts = super::snapshot_tests::artifacts(&mut attempt);
     let terminal = super::snapshot_tests::terminal(&attempt);
-    attempt.commit().expect(label);
+    let committed = attempt.commit().expect(label);
+    assert_durable_outputs(dir, &artifacts, &committed, label);
     (artifacts, terminal, status)
 }
 
@@ -565,6 +565,48 @@ fn assert_oracle(
     assert_eq!(status.pages, oracle.2.pages, "{label}: pages");
     assert_eq!(terminal, oracle.1, "{label}: terminal");
     super::snapshot_tests::assert_same_artifacts(&oracle.0, artifacts, label);
+    if let Some(out) = std::env::var_os("LRS_REFRESH_EVIDENCE_ROOT") {
+        let dir = PathBuf::from(out)
+            .join("pass-bytes")
+            .join(label.replace(' ', "-"));
+        assert!(!dir.exists(), "never overwrite retained pass bytes");
+        std::fs::create_dir_all(dir.join("candidate")).unwrap();
+        std::fs::create_dir_all(dir.join("oracle")).unwrap();
+        for (name, bytes) in artifacts {
+            std::fs::write(dir.join("candidate").join(name), bytes).unwrap();
+        }
+        for (name, bytes) in &oracle.0 {
+            std::fs::write(dir.join("oracle").join(name), bytes).unwrap();
+        }
+        std::fs::write(dir.join("candidate-terminal.bin"), terminal).unwrap();
+        std::fs::write(dir.join("oracle-terminal.bin"), &oracle.1).unwrap();
+        std::fs::write(
+            dir.join("status.txt"),
+            format!("{status:?}\n{:?}\n", oracle.2),
+        )
+        .unwrap();
+    }
+
+    let log = artifacts
+        .iter()
+        .find(|(name, _)| name.ends_with(".log"))
+        .expect("log");
+    assert_eq!(
+        count_refresh_marker(&log.1, "REFRESH-JOB-ONCE"),
+        1,
+        "{label}: everyjob replay"
+    );
+    if log
+        .1
+        .windows(b"REFRESH-PREFIX-ONCE".len())
+        .any(|s| s == b"REFRESH-PREFIX-ONCE")
+    {
+        assert_eq!(
+            count_refresh_marker(&log.1, "REFRESH-PREFIX-ONCE"),
+            1,
+            "{label}: prefix replay"
+        );
+    }
 }
 
 fn staged_small_fixture(
@@ -620,9 +662,8 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
     let run = seed(&source, &root);
     let session = open_field_sensitive_continuity(&run);
     let mut owner = session.start(disk_request()).expect("owner");
-    let mut pool = super::retention::SnapshotRetention::new(
-        std::num::NonZeroUsize::new(4).expect("capacity"),
-    );
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
     let pre = retain_one(&mut pool, &session, &owner);
     let early = String::from_utf8(source)
@@ -636,12 +677,8 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
         .1
         .admit_main_suffix_edit(&session, EditedInput::Disk)
         .expect("admission");
-    let mut branch = pre
-        .1
-        .instantiate_edited(admission)
-        .expect("branch");
-    pool.begin_staged(&session, &branch)
-        .expect("begin staged");
+    let mut branch = pre.1.instantiate_edited(admission).expect("branch");
+    pool.begin_staged(&session, &branch).expect("begin staged");
     let target = TargetIdentity {
         id: PathBuf::from("/missing/late-font.tfm"),
         entry_path: PathBuf::from("/missing/late-font.tfm"),
@@ -662,7 +699,9 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
             whole_sha256: Some([0; 32]),
         });
     }
-    let missing = pool.capture_staged(&branch).expect_err("missing ledger read");
+    let missing = pool
+        .capture_staged(&branch)
+        .expect_err("missing ledger read");
     assert!(
         format!("{missing:?}").contains("DerivedObservationClosure"),
         "{missing:?}"
@@ -681,7 +720,9 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
             whole_sha256: None,
         });
     }
-    let unread = pool.capture_staged(&branch).expect_err("unread late resource");
+    let unread = pool
+        .capture_staged(&branch)
+        .expect_err("unread late resource");
     assert!(
         format!("{unread:?}").contains("DerivedObservationClosure"),
         "{unread:?}"
@@ -957,6 +998,7 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
     copy_tree_preserving(fixture, &run);
     let session = open_field_sensitive_continuity(&run);
     let mut owner = session.start(disk_request()).expect("P0 start");
+    inject_refresh_job(&mut owner);
     let run_token = owner.run_token().expect("run token").clone();
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
@@ -985,6 +1027,8 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
         &p0_oracle,
         "02010 P0",
     );
+    assert_durable_outputs(&run, &p0_artifacts, &p0, "P0 durable");
+    let p0_inodes = output_inodes(&run, &p0_artifacts);
     assert_eq!(p0.continuity_head, Some(1));
 
     let early = edit_source_line(&source, 178, "classical", "classic01");
@@ -1023,6 +1067,8 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
         &early_oracle,
         "02010 early",
     );
+    assert_durable_outputs(&run, &early_artifacts, &early_commit, "early durable");
+    assert_eq!(p0_inodes, output_inodes(&run, &early_artifacts));
     assert_eq!(early_commit.continuity_head, Some(2));
     assert!(early_commit.continuity_seal.is_some());
     pool.promote_staged(&session, &early_commit)
@@ -1048,6 +1094,7 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
             panic!("02010 late selection failed: {failure:?}")
         }
     };
+    save_late_selection(&root, &selected.snapshot);
     assert!(selected.snapshot.staged.is_some());
     let mut late_branch = selected.instantiate().expect("02010 late branch");
     late_branch
@@ -1064,8 +1111,11 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
         &late_oracle,
         "02010 late",
     );
+    assert_durable_outputs(&run, &late_artifacts, &late_commit, "late durable");
+    assert_eq!(p0_inodes, output_inodes(&run, &late_artifacts));
     assert_eq!(late_commit.continuity_head, Some(3));
     assert_eq!(session.continuity_generation(), Some(1));
+    retain_refresh_proof(&root, "real-02010");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -1080,6 +1130,7 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
     let run = seed(&source, &root);
     let session = open_field_sensitive_continuity(&run);
     let mut owner = session.start(disk_request()).expect("P0 start");
+    inject_refresh_job(&mut owner);
     let run_token = owner.run_token().expect("run token").clone();
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
@@ -1109,6 +1160,8 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
     let p0_status = owner.status();
     let p0 = owner.commit().expect("P0 commit");
     assert_oracle(&p0_artifacts, &p0_terminal, p0_status, &p0_oracle, "P0");
+    assert_durable_outputs(&run, &p0_artifacts, &p0, "P0 durable");
+    let p0_inodes = output_inodes(&run, &p0_artifacts);
     assert_eq!(p0.continuity_head, Some(1));
 
     let early = String::from_utf8(source.clone())
@@ -1155,6 +1208,8 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         &early_oracle,
         "early",
     );
+    assert_durable_outputs(&run, &early_artifacts, &early_commit, "early durable");
+    assert_eq!(p0_inodes, output_inodes(&run, &early_artifacts));
     assert_eq!(early_commit.continuity_head, Some(2));
     assert!(
         early_commit.continuity_seal.is_some(),
@@ -1196,6 +1251,15 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
             .check_publication(&stale_ticket),
         Err(ContinuityError::StaleGeneration { .. })
     ));
+    let durable_before_stale_lease = super::snapshot_tests::record_files(&run);
+    assert!(
+        matches!(stale_lease.instantiate(), Err(SnapshotError::Unsupported(ref message))
+        if message.contains("stale checkpoint generation"))
+    );
+    assert_eq!(
+        durable_before_stale_lease,
+        super::snapshot_tests::record_files(&run)
+    );
     assert!(matches!(
         pool.promote_staged(&session, &early_commit),
         Err(super::retention::PromoteError::NoStaged)
@@ -1222,6 +1286,7 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
             panic!("late selection failed: {failure:?}")
         }
     };
+    save_late_selection(&root, &selected.snapshot);
     assert!(
         selected.snapshot.staged.is_some(),
         "next late edit must select a promoted staged checkpoint"
@@ -1252,6 +1317,8 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         &late_oracle,
         "late",
     );
+    assert_durable_outputs(&run, &late_artifacts, &late_commit, "late durable");
+    assert_eq!(p0_inodes, output_inodes(&run, &late_artifacts));
     assert_eq!(late_commit.continuity_head, Some(3));
     assert_eq!(session.continuity_head(), Some(3));
     assert_eq!(session.continuity_request_epoch(), Some(3));
@@ -1272,6 +1339,14 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         ),
         "{stale:?}"
     );
+    let next_source = std::fs::read_to_string(run.join("main.tex"))
+        .expect("late source")
+        .replace("PAGE-27 later text.", "PAGE-27 final text.");
+    assert_ne!(
+        next_source.as_bytes(),
+        std::fs::read(run.join("main.tex")).unwrap()
+    );
+    std::fs::write(run.join("main.tex"), next_source).expect("prefix compatible next edit");
     let aux = std::fs::read(run.join("main.aux")).expect("stable aux");
     std::fs::write(run.join("main.aux"), [aux, b"\n".to_vec()].concat()).expect("change aux");
     session
@@ -1281,13 +1356,25 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         super::retention::SelectionOutcome::Selected(_) => {
             panic!("changed aux must invalidate staged candidate")
         }
-        super::retention::SelectionOutcome::NotSelected(failure) => assert!(matches!(
-            failure.kind,
-            super::retention::SelectionFailureKind::NeedsClean { .. }
-                | super::retention::SelectionFailureKind::InputMismatch { .. }
-                | super::retention::SelectionFailureKind::NeedsNewSession { .. }
-        )),
+        super::retention::SelectionOutcome::NotSelected(failure) => {
+            assert!(
+                failure
+                    .candidates
+                    .iter()
+                    .any(|candidate| match &candidate.rejection {
+                        super::retention::CandidateRejection::Admission(
+                            EditAdmissionError::ReadsetChanged(m),
+                        ) => m.detail.contains("main.aux"),
+                        super::retention::CandidateRejection::Admission(
+                            EditAdmissionError::Continuity(ContinuityError::StaleWorld(detail)),
+                        ) => detail.contains("main.aux"),
+                        _ => false,
+                    }),
+                "must reach an aux-related validator, not NoUnreadSuffix: {failure:?}"
+            );
+        }
     }
+    retain_refresh_proof(&root, "controlled");
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -1306,4 +1393,213 @@ fn retain_one(
         Err(error) => panic!("retain failed: {error:?}"),
     };
     (id, snapshot)
+}
+
+fn inject_refresh_job(attempt: &mut CompileAttempt) {
+    use crate::{eqtb::EVERY_JOB_LOC, ids::TokenList, token::Token};
+    let message = attempt.vm().eqtb.lookup(b"message").expect("message");
+    let mut tokens = attempt
+        .vm()
+        .eqtb
+        .toks_par(EVERY_JOB_LOC)
+        .as_slice()
+        .to_vec();
+    tokens.push(Token::cs(message));
+    tokens.push(Token::left_brace());
+    tokens.extend(b"REFRESH-JOB-ONCE".iter().copied().map(Token::other));
+    tokens.push(Token::right_brace());
+    attempt
+        .vm_mut()
+        .eqtb
+        .assign_toks_par(EVERY_JOB_LOC, TokenList::new(tokens), true);
+}
+
+fn count_refresh_marker(bytes: &[u8], marker: &str) -> usize {
+    bytes
+        .windows(marker.len())
+        .filter(|window| *window == marker.as_bytes())
+        .count()
+}
+
+fn assert_durable_outputs(
+    run: &Path,
+    artifacts: &[(String, Vec<u8>)],
+    committed: &CommittedAttempt,
+    label: &str,
+) {
+    let mut published: Vec<_> = committed
+        .files
+        .published()
+        .into_iter()
+        .map(|file| {
+            file.path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    let mut expected: Vec<_> = artifacts.iter().map(|(name, _)| name.clone()).collect();
+    published.sort();
+    expected.sort();
+    assert_eq!(published, expected, "{label}: full published union");
+    for (name, bytes) in artifacts {
+        assert_eq!(
+            &std::fs::read(run.join(name)).expect("durable output"),
+            bytes,
+            "{label}: {name}"
+        );
+    }
+    if std::env::var_os("LRS_REFRESH_EVIDENCE_ROOT").is_some() {
+        let dir = run
+            .parent()
+            .unwrap()
+            .join("published-passes")
+            .join(label.replace(' ', "-"));
+        assert!(!dir.exists(), "never overwrite retained published bytes");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, _) in artifacts {
+            std::fs::write(dir.join(name), std::fs::read(run.join(name)).unwrap()).unwrap();
+        }
+        std::fs::write(dir.join("commit.txt"), format!("{committed:#?}")).unwrap();
+        std::fs::write(
+            dir.join("inodes.txt"),
+            format!("{:?}", output_inodes(run, artifacts)),
+        )
+        .unwrap();
+    }
+}
+
+fn output_inodes(run: &Path, artifacts: &[(String, Vec<u8>)]) -> Vec<(String, u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    artifacts
+        .iter()
+        .map(|(name, _)| {
+            let m = std::fs::metadata(run.join(name)).expect("output metadata");
+            (name.clone(), m.dev(), m.ino())
+        })
+        .collect()
+}
+
+fn save_late_selection(root: &Path, snapshot: &SessionSnapshot) {
+    assert_eq!(
+        snapshot.captured_vm().total_pages,
+        25,
+        "must select latest page25 capture"
+    );
+    assert_eq!(snapshot.continuity.as_ref().unwrap().capture_generation, 1);
+    let EditSnapshotBaseline::Available { prefix, source } = &snapshot.edit_baseline else {
+        panic!("derived baseline")
+    };
+    std::fs::write(
+        root.join("late-selection.txt"),
+        format!(
+            "pages=25\ngeneration=1\nnext_line={}\nraw_prefix_len={}\nsource_sha256={:x?}\n",
+            prefix.next_line, prefix.raw_prefix_len, source.raw_sha256
+        ),
+    )
+    .unwrap();
+}
+
+fn retain_refresh_proof(root: &Path, tag: &str) {
+    if let Some(out) = std::env::var_os("LRS_REFRESH_EVIDENCE_ROOT") {
+        let dest = PathBuf::from(out).join(tag);
+        assert!(
+            !dest.exists(),
+            "never overwrite retained proof {}",
+            dest.display()
+        );
+        copy_tree_preserving(root, &dest);
+    }
+}
+
+#[test]
+fn refresh_staged_capture_rejects_tracking_and_dead_states_before_clone() {
+    let Some(fixture) = Fixture::new(
+        "refresh-capture-profile",
+        &super::snapshot_tests::plain_source(),
+    ) else {
+        return;
+    };
+    let mut branch = fixture.branch();
+    for flag in 0..4 {
+        branch.vm_mut().loaded_checkpoint_tracking = if flag == 0 {
+            crate::LoadedCheckpointTracking::Enabled
+        } else {
+            crate::LoadedCheckpointTracking::Disabled
+        };
+        branch.vm_mut().done = flag == 1;
+        branch.vm_mut().fatal = flag == 2;
+        branch.vm_mut().pdf_aborted = flag == 3;
+        assert!(matches!(
+            branch.snapshot_staged_replacement(),
+            Err(SnapshotError::Unsupported(_))
+        ));
+        assert_eq!(branch.phase(), AttemptPhase::Paused);
+    }
+    branch.vm_mut().loaded_checkpoint_tracking = crate::LoadedCheckpointTracking::Disabled;
+    branch.vm_mut().done = false;
+    branch.vm_mut().fatal = false;
+    branch.vm_mut().pdf_aborted = false;
+    branch
+        .snapshot_staged_replacement()
+        .expect("refused captures leave valid branch usable");
+    branch.discard();
+    fixture.cleanup();
+}
+
+#[test]
+fn refresh_derived_provenance_refuses_retired_request_ticket() {
+    let Some(fixture) = Fixture::new(
+        "refresh-derived-epoch",
+        &super::snapshot_tests::plain_source(),
+    ) else {
+        return;
+    };
+    let branch = fixture.branch();
+    fixture
+        .session
+        .request_source_revision(&disk_request())
+        .expect("new same-byte revision");
+    assert!(matches!(
+        capture_derived_edit_baseline(branch.vm(), branch.continuity_ticket().unwrap()),
+        Err(EditUnavailableReason::SourceRevisionMismatch)
+    ));
+    branch.discard();
+    fixture.cleanup();
+}
+
+#[test]
+fn refresh_promotion_root_swap_preserving_children_refuses_without_effects() {
+    if format_path().is_none() {
+        return;
+    }
+    let Some((root, session, mut pool, committed)) = staged_small_fixture("refresh-promotion-root")
+    else {
+        return;
+    };
+    let run = root.join("run");
+    let displaced = root.join("displaced");
+    let before = super::snapshot_tests::record_files(&run);
+    std::fs::rename(&run, &displaced).unwrap();
+    std::fs::create_dir(&run).unwrap();
+    for entry in std::fs::read_dir(&displaced).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::rename(entry.path(), run.join(entry.file_name())).unwrap();
+    }
+    assert_eq!(before, super::snapshot_tests::record_files(&run));
+    let error = pool
+        .promote_staged(&session, &committed)
+        .expect_err("replacement root must refuse");
+    assert!(
+        matches!(error, super::retention::PromoteError::StaleWorld(_)),
+        "{error:?}"
+    );
+    assert_eq!(pool.len(), 3);
+    assert!(pool.has_staged());
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(session.continuity_generation(), Some(0));
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(before, super::snapshot_tests::record_files(&run));
+    let _ = std::fs::remove_dir_all(root);
 }
