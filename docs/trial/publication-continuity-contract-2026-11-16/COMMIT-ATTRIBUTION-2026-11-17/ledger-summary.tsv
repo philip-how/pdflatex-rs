@@ -1,0 +1,16 @@
+row	events	unique_targets	kind	count
+normal-firstpage	37	8	total	37
+normal-firstpage	37	8	lookup	14
+normal-firstpage	37	8	metaprobe	6
+normal-firstpage	37	8	output_version	2
+normal-firstpage	37	8	output_write	8
+normal-firstpage	37	8	read	2
+normal-firstpage	37	8	sourceopen	5
+real02010-page25	8693	148	total	8693
+real02010-page25	8693	148	lookup	294
+real02010-page25	8693	148	metaprobe	56
+real02010-page25	8693	148	openinput	12
+real02010-page25	8693	148	output_version	2
+real02010-page25	8693	148	output_write	8127
+real02010-page25	8693	148	read	139
+real02010-page25	8693	148	sourceopen	63

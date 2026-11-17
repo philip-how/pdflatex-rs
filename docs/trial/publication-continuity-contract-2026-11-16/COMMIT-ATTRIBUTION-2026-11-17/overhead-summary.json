@@ -1,0 +1,8 @@
+{
+  "pairs": 5,
+  "on_median_ms": 17.390824,
+  "off_median_ms": 17.082388,
+  "median_abs_diff_ms": 0.29040099999999924,
+  "max_abs_diff_ms": 0.9642129999999973,
+  "min_abs_diff_ms": 0.01828000000000074
+}
