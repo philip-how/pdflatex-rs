@@ -1,5 +1,42 @@
 # latex-rs current manager handoff
 
+## ACTIVE private retention implementation — 2026-11-17 ~13:20UTC
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Athread-send%3A8dfd9fc8-ab67-420c-8fea-9dec8eec6edc`**,
+SAME design child `thread:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Adelegate-task%3Afee7e8af-53a7-43b0-97f2-c0a8c57b1e74`,
+runordinal2, opencode/deepseek-v4.1-flash variantmax retained. Completedfee7
+design ID is stale; cancel NEW8dfd9fc8 ID if stillactiveatbuffer. Same existing
+feature t3/bounded-checkpoint-selection-docs/checkoutt3-000b4c9e-387786b4eb5ea748
+fromd530aa08; no newworktree. Sourcefeature nowauthorized, NOTcodeGO/unmerged.
+Root FIRST actual13:18:55+notes, updated SAME75b3 and VERIFIEDenabled/bound
+c5manager/next2026-11-18T00:55 BEFOREpaidlaunch; thread read before send.
+
+Authoritative ROOT-RETENTION-IMPLEMENTATION-PLAN.md root decisions overdesign:
+continuity-only RunToken/lineage OUTSIDEVm/wire, no new ordinaryuntrackedArcalloc;
+countcap/originalrun/Session/job/mainversion affinity, pool-bound ids/checked
+monotoniccounter/FIFO/ties/clear and stronglocalleases. IndexONLYorders/screens,
+EVERYselectedcandidate unchanged fulladmission/liveworld/latestrequest/head;
+no VMclone duringselection/no guard or bytes/phase/path waiver. FreshSession
+cleanfallback explicit, no ownerreseed/autocompile/reset. Differentpositions
+proofcapacity4preamble/10/20/25 LATER→EARLIER edits preservinglaterchanges,
+actualrawcursors/perpasscleanoracles/no resets, notpage-label assumptions.
+Allidentity/lineage/cap/lease/overflow/retarget/aux/root/stale-ticket negatives.
+No selectorpositive-only staging; incompleteWIP staysclosed/unverified.
+
+Budget5–7h/cap8fromactualstart, absoluteSTOP22:00UTC (earliercapapplies),
+before00:55buffer. NOchildren/models/Arena/review/finalfullsuiteyet/corpus/
+reference/format/performancecampaign/PR/maintrialpush. Rootowns coherentDS
+pre-review, final nativegenuine/frozenhelper afterrepairs, thenSolHIGH before
+merge. Owner focused tests/integration +one actual coherenthelper/list/raw
+proofs, normalstack (notresearch16MiB). Samefeaturepushsource/docsseparate,
+bothremotesexact/cleantail. Accepted770/schema33/crates4dd remainsbaseline.
+
+Root storagefree4633624576B beforelaunch, sixteenthcleanup1513810453B/903files,
+231 executable/formatpinsunchanged/no writers. Firstbuild>=4GiB/later>=3GiB AND
+peak/artifactallowance/per-stagechecks; hardSTOPBEFORE1.5GiB. Canonicalserial
+ONLY, preserveALLoldsource/history/proofs/helpers/formats; unsafe→commituntested
+WIP/handoff root, no improvisedcleanup. Rootpersists/pushes thenEND/nopoll.
+
 ## Retention design COMPLETE; implementation next — 2026-11-17 ~13:15UTC
 
 fee7e8af design task COMPLETE, no activepaid task until newcontinuationID.
