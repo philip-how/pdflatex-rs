@@ -1,5 +1,22 @@
 # latex-rs current manager handoff
 
+## Paid pause enforced — 2026-11-17T05:55:13Z
+
+FIRST actual UTC and latest compact handoff read at Tuesday05:55 buffer.
+Latest notes show NO ACTIVE PAID tasks; P1b25d94025 and predecessors complete,
+so no task_cancel needed and no stale task cancelled. No engineering/build/
+cleanup/provider fallback launched. Unverified feature WIP already preserved:
+same checkout CLEAN at9f2c862dcd74441b3bd894a83da5ed9acb77da3c; accepted
+trial remainsa5450f42/738/0/66/schema33. No source edits or tests this pause.
+
+SAME scheduled-task75b3d8e5 now ONE **2026-11-17T10:00:00.000Z** resume;
+returned enabled=true/boundThreadId=c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47/
+nextRunAt10:00 VERIFIED. At allowed resume FIRST schedule next future buffer
+2026-11-18T00:55Z (recalculate actual delivery) and VERIFY before paid launch.
+Then read/continue SAME implementation thread/feature per ROOT-FIELD-P1B-
+ASSESSMENT and remaining matrix below. No P0 redo, new checkout, intermediate
+GO or waived gates. No polls/watchers/extra wakeups; root metadata only and end.
+
 ## Scalar P1b COMPLETE — 2026-11-17 04:28 UTC
 
 **NO ACTIVE PAID delegates**. Task25d94025 completed. SAME feature source1dcae005+test3e2baa4d/docs9f2c862dcd74441b3bd894a83da5ed9acb77da3c, both remotes exact/clean/source tail empty. Root read STATUS, production delta and decisive proof; owner111 focused passes, not a new738 full suite. Root hash-verified canonical helper/format and independently executed exact normal-article real-aux C→P0→E1→E2 test:1/0,467filtered,3.60s,44 retained files at /var/tmp/lrs-field-sensitive-root-p1b-2026-11-17, asserted E2 evidence to exclude format-skip. No nofiles/resets; exact per-pass clean untracked Session oracles. Gates coherently activated on unmerged feature, NOT source GO. No speed/editor/API claim.
