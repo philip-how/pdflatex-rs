@@ -1,5 +1,37 @@
 # latex-rs current manager handoff
 
+## ACTIVE independent scalar pre-review — 2026-11-17T10:15Z
+
+P2 implementation e77f6e30 COMPLETE. SAME feature now sourcebeed3fc5/docs
+9499eb6e2e997e4e74bc9edd0e7945967db691ef, clean; source tail docs-only.
+Root read full P2-STATUS and final production delta: bounded late-resource
+scalar consistency early return for registered target.id, exposed by real02010.
+Owner120focusedpasses (27+43+48+2), NOT accepted738 full suite. Real02010
+unchanged P0 and ONE edited old-C pass exact vs actual-prepass clean oracle,
+aux stable; no repeated-paper/allpapers claim. Normalarticle realaux C→P0→E1→E2
+still green. P2 helper frozen /var/tmp/lrs-field-sensitive-p2-2026-11-17/helpers/
+lrs_vm-field-sensitive-p2,105880952B SHA5accaa49dab92c96bde6a4635772752c70b9675e470a7888d09d0d9ad075e3dc,
+477names; packet docs/trial/field-sensitive-observation-p2-2026-11-17 with
+43manifest entries/32summaries, owner verified. No new root test campaign.
+
+**ACTIVE PAID PRE-REVIEW `node:delegated-task:command%3Amcp%3A4881fe03-b942-4e3f-9b58-aa6e24fc21d7%3Adelegate-task%3A7dcea47f-fed6-4c5a-b9d5-58943ac5874d`**,
+child `thread:delegated-task:command%3Amcp%3A4881fe03-b942-4e3f-9b58-aa6e24fc21d7%3Adelegate-task%3A7dcea47f-fed6-4c5a-b9d5-58943ac5874d`,
+opencode/deepseek-v4.1-flash variantmax, NEW isolated reviewer, no prior history.
+Root FIRST updated SAME75b3 guard and VERIFIED enabled/boundc5manager/next
+2026-11-18T00:55:00Z BEFORE launch. Actual10:14 Tuesday allowed. Budget60/cap90,
+stageSTOP11:50UTC. Read-only exact full feature basea545→9499, actual candidate
+path and frozen helper, no edits/builds/children/models/broad/perf/corpus/format.
+Special check final late_resources scalar early return id/phase/result/provenance
+and commit replay, plus producer/policy/datefallback/import/localworld/root/
+request/head/receipt invariants. Report /var/tmp/review-field-sensitive-pre-9499eb6e/REVIEW.md.
+Root owns repairs, final full native genuine/frozenhelper, then ONE SolHIGH.
+No intermediate GO/merge/support; accepteda545/738/0/66/schema33 unchanged.
+
+Free~3.59GB atlaunch; no build/cleanup, preserve all sources/history/helpers/
+proofs/formats. TwoArena reserves notroutine. At00:55 latestactive task_cancel
+if needed, neverthreadinterrupt or stale completed P2ID; SAMEguardONE04resume.
+Delegate next=endturn; root saves/pushes and ends without polling.
+
 ## ACTIVE scalar P2 proof matrix — 2026-11-17T10:01Z
 
 FIRST actualUTC10:00:11 Tuesday + latest handoff. Allowed window. FIRST updated
