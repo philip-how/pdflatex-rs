@@ -1,5 +1,5 @@
 9aa2ae52d176e98a7b2cd6b69139003ba0f3821fae8dd394683a38e89c6be019  docs/trial/field-sensitive-observation-p2-2026-11-17/COMMANDS.sh
-3a7153c50b7cf6c8eee0080a0fd4042ccacea854cbbc25e915644147a2203996  docs/trial/field-sensitive-observation-p2-2026-11-17/P2-STATUS.md
+2edeab095706eccb75c5fabd1db0f23fdd57ef7b2b49ff5dd2f05c1b0ad40183  docs/trial/field-sensitive-observation-p2-2026-11-17/P2-STATUS.md
 803794bf1583f6a7d5feae2c00ba397e76161692f6018b7f1530ccb27d741f96  docs/trial/field-sensitive-observation-p2-2026-11-17/continuity-tests.log
 8d4f9fbf169fd28eb0b78a911e46639c122b8d142b6c2304e9fbb51538a7f994  docs/trial/field-sensitive-observation-p2-2026-11-17/edit-admission-tests.log
 be92111e7a1f5d088c9d77a15cb371e99747c735cd289fec69d962c40a0f31ae  docs/trial/field-sensitive-observation-p2-2026-11-17/evidence/normal-aux/field-sensitive-e1/durable.tsv
@@ -37,7 +37,7 @@ ac022376b5f5a7dc1bc099dbc2a3fc10aae55f44679d2a631ef09304d40b56fa  docs/trial/fie
 851d18042a4b7b97c072c5eae56c156e0d86aac9dbabcf650f74937d3f1f6ac8  docs/trial/field-sensitive-observation-p2-2026-11-17/frozen-normal-aux.log
 90d22247e59b11ee420da9223b26e66f3d63d581111b27c9f0ef2dd1c638862b  docs/trial/field-sensitive-observation-p2-2026-11-17/frozen-real-02010.log
 19169cfb90be22089fd76ea1d502118efa74c8e09922979743eb33d2cb8ee0e7  docs/trial/field-sensitive-observation-p2-2026-11-17/full-test-list.txt
-c4b36b958d5b89b285973801e58babee3d0f5a6b38a61c1e1354a7e84606f234  docs/trial/field-sensitive-observation-p2-2026-11-17/helper-pin.json
+8cc0ac1d769197cf3fee7e98e227c83e7cb2e4803292f50aa043e61bc9c6cd8a  docs/trial/field-sensitive-observation-p2-2026-11-17/helper-pin.json
 7dc0bff9bd26b83bc531a7f8a8aa7bcc59404506b3948c28446e6c9ca764e465  docs/trial/field-sensitive-observation-p2-2026-11-17/import-stat.log
 23c7d8179c5e03bb34a447e804399f3317a0f593878927fdc41c22084a465158  docs/trial/field-sensitive-observation-p2-2026-11-17/observation-tests.log
 1267ffae62b41ef5d9c1a59b2030fad0973e0d9e68a804a021d97d73646979da  docs/trial/field-sensitive-observation-p2-2026-11-17/raw-utilities.log

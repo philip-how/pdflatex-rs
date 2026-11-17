@@ -1,0 +1,60 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-280bfabf-c090f48dd579d931/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.44s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 30 tests
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_none_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_refuses_mtime_transition ... ok
+test session::continuity_tests::continuity_field_sensitive_digest_range_and_zero_length_stay_exact ... ok
+test session::continuity_tests::continuity_field_sensitive_local_mtime_only_late_change_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_lookup_absence_became_present_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_late_size_change_refuses_at_commit ... ok
+test session::continuity_tests::continuity_field_sensitive_real_read_still_binds_inode_identity ... ok
+test session::continuity_tests::continuity_field_sensitive_changed_aux_bytes_refuse_and_fresh_c2_recovers ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_positive_matches_oracle ... ok
+test session::continuity_tests::continuity_field_sensitive_size_ignores_mtime_but_refuses_length_change ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_some_result_refuses ... ok
+test session::edit_admission_tests::field_sensitive_captured_unavailable_probe_refuses_edited_reuse ... ok
+test session::continuity_tests::continuity_field_sensitive_size_same_result_inode_replacement_passes ... ok
+test session::edit_admission_tests::field_sensitive_late_resource_scalar_results_revalidate_without_real_paper ... ok
+test session::edit_admission_tests::field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset ... ok
+test session::observation_tests::field_sensitive_metadata_failure_records_explicit_shape_and_replay_fails_closed ... ok
+test session::observation_tests::field_sensitive_missing_target_records_explicit_failure_shape ... ok
+test session::observation_tests::field_sensitive_pdf_import_identity_keeps_full_stat ... ok
+test session::observation_tests::field_sensitive_scalar_phase_and_single_receipt_for_overlays ... ok
+test session::observation_tests::field_sensitive_scalar_provenance_binds_ancestor_and_leaf_symlinks ... ok
+test session::observation_tests::field_sensitive_scalar_replay_compares_only_actual_selected_field ... ok
+test session::observation_tests::field_sensitive_size_and_date_probes_record_actual_scalar_results ... ok
+test session::observation_tests::field_sensitive_true_lookup_absence_has_only_lookup_receipt ... ok
+test session::continuity_tests::continuity_field_sensitive_normal_aux_c_p0_e1_e2 ... ok
+test session::edit_admission_tests::field_sensitive_scalar_runtime_guard_uses_actual_selected_field ... ok
+test session::edit_admission_tests::field_sensitive_scalar_runtime_does_not_use_overlay_receipt_as_external ... ok
+test session::edit_admission_tests::field_sensitive_main_raw_metadata_utility_stays_unavailable ... ok
+test session::edit_admission_tests::field_sensitive_scalar_profile_mismatch_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_root_replacement_refuses_at_every_stage ... ok
+field-sensitive 02010: edited admission succeeded
+test session::continuity_tests::continuity_field_sensitive_real_article_02010_control ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 446 filtered out; finished in 19.99s
+

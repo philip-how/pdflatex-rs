@@ -61,13 +61,15 @@ All runs are against source `beed3fc5`; module logs beside this file.
   at `/var/tmp/lrs-field-sensitive-p2-2026-11-17/helpers/lrs_vm-field-sensitive-p2`,
   105880952 B, SHA-256
   `5accaa49dab92c96bde6a4635772752c70b9675e470a7888d09d0d9ad075e3dc`,
-  full `--list` 477 names, built from the exact content committed as
+  full `--list` 475 test names (477 list lines), built from the exact content committed as
   `beed3fc5`. Frozen-helper executions of the normal-aux and real-02010
   proofs are in the retained logs and evidence below; format SHA
   `a527f09a…eaea`, size 11326570, unchanged.
 - `evidence/normal-aux/*` retains summary/terminal/durable/prepass for P0,
   E1, E2 and three clean oracles; `evidence/real-02010/*` retains the same
-  for P0, E1 and both oracles. Full artifacts remain in
+  for P0 and E1 only. Original test asserted the two clean oracles in memory
+  but did not retain their artifacts; the final root packet adds oracle saving.
+  Original full candidate artifacts remain in
   `/var/tmp/lrs-field-sensitive-p2-2026-11-17/evidence`.
 
 ## Remaining unknowns / not claimed
@@ -86,3 +88,7 @@ All runs are against source `beed3fc5`; module logs beside this file.
 - No support/GO/merge/public API/editor/speed/schema/corpus claim.
 - Storage after runs/helper freeze: 3602853888 B free, above the 1.5 GiB
   floor; no duplicate target or cleanup.
+
+Root evidence correction after PRE-review: this packet has 32 evidence files /
+8 summaries, not 32 summaries. Frozen helper and original git history remain
+unchanged; missing original real-oracle artifacts are not reconstructed.
