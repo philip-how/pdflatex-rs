@@ -1,59 +1,31 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~21:52UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~22:30UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## ACTIVE paid P1 — 2026-11-17T21:52UTC
+## P1 COMPLETE — same-feature P2 next, no activepaidtasks yet
 
-CURRENTtaskId node:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Athread-send%3A298ff21d-c108-46c9-9b2e-fa7dc5a271c8
-SAMEimplementationthread thread:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Adelegate-task%3A1cff275a-095c-4e6e-8d05-206966e44b84
-Modelopencode-go/deepseek-v4.1-flash variantmax, same t3/bounded-g0-refresh-witness/
-checkout/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda.
-PriorP0task1cff COMPLETE; cancelCURRENTthread-sendtaskId atbuffer ifstillactive,
-notoldcompletedID. No rootbuild/competingwriters. Budget120cap145 STOP00:35UTC
-2026-11-18 earliercapwins before00:55. SAME75b3 enabled/boundc5ec exactnext18Nov
-00:55 VERIFIED21:52 beforepaidcontinuation. No polls/checkpoints/providerbypass.
-
-Authoritative ROOT-REPEATED-REFRESH-P1-PLAN.md root19a62cd2 mergedforwardintoSAME
-feature preservinghistory, no newworktree/P0redo. Completeparentawareanchor/current
-baseline andALLpositiveguardchecks thencontrolled2promotions+thirdtinyifpossible.
-Everyreplacement stagesDERIVEDPREAMBLE immediatelywhilepaused then10/20/25cap4.
-ActualordinaryPREPASSoracles/artifacts+terminal/status/head/gen/source/witness/
-inodes/markeronce; no productionresets/deletes/mtime repair/extrapass/oracleadoption.
-InheritedTFMaliasactualONLYearly1 lookup acrossBOTHpromotions exactstrongchecks/
-budgets/poison preserve; stable+before/afteradmission refusal proofs. Allparent/
-source/head/request/world/root/seal/overflow/stalelease-beforeclone guards.
-Fixstagedcachemetadata earlymutation onlybyacceptedfinalinsertion. No halfguarded
-positivepath justtomeetdeadline; incompletepreserveWIP/failclosed.
-Nochildren/model/Arena/review/fullsuite/corpus/reference/format/performance this
-stage; P2fullmatrix/real02010/DSpre/finalnativegenuine/SolHIGH later. Unmerged/noGO.
-Currentrootfc4/823/schema33 unchanged, notrerun. P0source860e/docsccdedclean/remotes/
-focused8pass/fresharchive9entries t4e4t782 valid, notindependentapproval.
-Actualfree4423905280B21:50, SAMEfeaturelaterbuild>=3GiBPLUSpeak/hardBEFORE1.5GiB.
-SolecanonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp, nochildcleanup/duplicates.
-Alloldsource/history/proofs/helpers/formats preserved. At04continueSAMEfeature
-P2afterthreadread ifP1complete; do not redoP0 or waivegates.
-
-## P0 completion assessment
-
-P0task1cff275a COMPLETE, no activepaidtasks/builds untilnewP1taskId. Owner SAME
-branch t3/bounded-g0-refresh-witness/checkoutt3-88632aea-d4049e290b24aeda (actual
-/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda), source860e4778/
-docsccded28d bothremotesexactclean. Rootread fullproductiondiff+focused8passlog,
-fresharchivemanifestvalid. Not independentGO/fullsuite823 notrerun; rootfc4unchanged.
-Fixedsourcewitness originalanchor+immediateparent/currentraw/generation+admittedepoch,
-checkedoriginal/stagedreconstruction->admission->branch/livepoolaffinity. Still
-literalg0begin/snapshot andoriginalreceiptguard; actualg1secondstage refuses.
-Witnessparent isnotrecursive/historyvector; all oldguardbudgets/poison moved.
-NEXTauthoritative ROOT-REPEATED-REFRESH-P1-PLAN.md; SAMEthread/featureafterthreadread,
-budget120cap145 STOP00:35before00:55. Completecheckedparentawareanchor/currentraw
-baseline andallstaging/promotionguards BEFOREactivation, actual2promotioncontrolled
-proof, derivedPREAMBLE immediately+10/20/25cap4EVERYgeneration, inheritedactualTFM
-aliasmatrix/stalelease/parentmismatch/overflow andtransactionalsetmetadata.
-P2real/control/fullnegatives+coherentDSpre/finalnativegenuine/SolHIGH stilllater.
-No sourceintegration/publicspeed/editor/APIclaim. TwoArenareservesnotroutine.
-Actualfree4423905280B21:50, canonicalserialsamefeaturelaterbuild>=3GiBPLUSpeak,
-hard1.5GiBstop, root21stcleanuprecord/pins unchanged, nochildcleanup.
+CurrentownerP1task298ff21d COMPLETE, priorP0/design/researchCOMPLETE. SAMEfeature
+/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda branch
+t3/bounded-g0-refresh-witness, P0source860e4778/P1source53d2ca51ae04aada6186d50586e941a929bf2657/
+docs5dea850e1535e8b5f56d5c5ea552acb67b01f288, bothremotesexact/clean.
+Rootacceptedfc4/823/schema33unchanged. Owner49focusedpasses(29refresh+20retention),
+no fullsuite. Rootread fullP1productiondiff/report, independently135actualartifact/
+terminal/statuschecks across27sets; fresharchive13manifestentriesallvalid at
+/var/tmp/lrs-repeat-p1-root-archive-lgh4ab5i. Not independentapproval/sourceGO.
+P1controlled27page2promotions+tinynthirdg3, stable+twoaliasg2edges pass. Everynew
+poolincludesderivedPREAMBLEimmediately+10/20/25cap4; actualearly2promotedpreamble/
+late2NEWpage25. Parentawareanchor/currentraw+linefacts, positiveallguardgeneration,
+atomicstagedmetadata finalinsert, inheritedLookup/resources/scalarbudgets/poison
+moves unchanged. OrdinaryNonefastpath; noSourceOpenfabrication/Originalrelabel.
+NEXTauthoritative ROOT-REPEATED-REFRESH-P2-PLAN.md SAMEthread/feature: real02010
+TWO promotions actualstableaux/PREPASSoracles, fulltransitivealiasedges/stalestate/
+rootaftercommit/budget/poison/late/retiredlease matrix andactualevidenceverifier.
+CorrectownerP1claimcontrolled-g2-labelledpasssets: actualsetsP0/early/late/early2/
+late2. No sourcemerge untilcoherentDSpre-review+finalnativegenuine/SolHIGH.
+P2budget90–105cap115 STOP00:35UTCbefore00:55, nochildren/review/fullsuite thisstage.
+Actualfree4195139584B22:28, SAMEfeaturelaterbuild>=3GiBPLUSpeak/hardBEFORE1.5GiB;
+canonicalserial/nochildcleanup/proofdeletion/formatsrebuild. TwoArena reserves.
 
 ## Repeated design assessment
 
