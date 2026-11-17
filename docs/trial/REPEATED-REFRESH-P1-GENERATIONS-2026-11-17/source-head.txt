@@ -1,0 +1,4 @@
+53d2ca51ae04aada6186d50586e941a929bf2657
+Philip Howard
+Wed Nov 18 09:21:58 2026 +1100
+feat(vm): enable checked repeated-refresh generations
