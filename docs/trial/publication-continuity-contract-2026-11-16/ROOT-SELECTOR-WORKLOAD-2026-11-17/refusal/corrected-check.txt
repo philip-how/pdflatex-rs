@@ -1,0 +1,3 @@
+changed_inputs=main.tex,repeat-seed.tex
+durable_outputs_excluding_changed_inputs_unchanged=true
+driver_aggregate_false_reason=driver outputs_only excluded main.tex only; the deliberate repeat-seed.tex change is an input, not an output

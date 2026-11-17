@@ -1,0 +1,8 @@
+{
+  "fixture": "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate",
+  "main.tex": {"size": 101568, "sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375", "lines": 1737},
+  "main.aux": {"size": 9160, "sha256": "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca"},
+  "main.log": {"size": 18251, "sha256": "8d295c540cd91983cbbb85146162d06f8e85e3ff6e1f2617d2cd0c2e4da17633"},
+  "main.pdf": {"size": 389815, "sha256": "f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139"},
+  "pages": 27
+}

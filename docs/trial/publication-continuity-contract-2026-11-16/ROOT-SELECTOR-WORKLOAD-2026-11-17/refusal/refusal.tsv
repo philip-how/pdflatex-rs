@@ -1,0 +1,15 @@
+kind=NeedsClean { detail: "no retained checkpoint passed full admission; a fresh pass and fresh checkpoint are required (a fresh Session may be needed if the current owner world cannot be reinitialized)" }
+expected_kind=true
+expected_candidate=true
+candidates=id=0 rejection=Admission(ReadsetChanged(EditMismatch { category: "ExternalSourceChanged", detail: "/var/tmp/lrs-root-selector-workload-2026-11-17/refusal/run/repeat-seed.tex" }))
+head_before=Some(1)
+head_after=Some(1)
+epoch_before=Some(1)
+epoch_after=Some(2)
+outputs_unchanged=false
+aux_same=true
+log_same=true
+pdf_same=true
+owner_state=Current
+capture_fp_before=28c3fb94dd139aff
+capture_fp_after=28c3fb94dd139aff

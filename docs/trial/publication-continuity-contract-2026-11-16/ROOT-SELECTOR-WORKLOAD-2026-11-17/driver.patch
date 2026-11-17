@@ -1,0 +1,2731 @@
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index b6886232..ae34221d 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -42,6 +42,8 @@ mod progressive_pause_tests;
+ mod retention;
+ #[cfg(test)]
+ mod retention_tests;
++#[cfg(test)]
++mod root_selector_workload_tests;
+ mod snapshot;
+ #[cfg(test)]
+ pub(crate) mod snapshot_tests;
+diff --git a/crates/lrs-vm/src/session/root_selector_workload_tests.rs b/crates/lrs-vm/src/session/root_selector_workload_tests.rs
+new file mode 100644
+index 00000000..6be6d6d9
+--- /dev/null
++++ b/crates/lrs-vm/src/session/root_selector_workload_tests.rs
+@@ -0,0 +1,2712 @@
++//! TEMPORARY research-only driver for the real-02010 root-selector workload.
++//!
++//! Retained as a patch in the research packet; NOT part of accepted source.
++//! It uses the accepted production Session/retention/admission/runtime/commit
++//! APIs unchanged.  One original progressive continuity owner captures a
++//! caller-capacity-4 manual EndPreamble/page10/page20/page25 set, publishes
++//! P0, then a predeclared set of small visible prose edits is selected from
++//! that immutable original pool.  Every pass is compared with an independent
++//! ordinary clean Session oracle copied from the actual pre-pass bytes.
++//!
++//! The driver adds `Instant` calls around API calls only and records raw facts.
++
++use std::collections::BTreeMap;
++use std::io::Write;
++use std::num::NonZeroUsize;
++use std::os::unix::fs::MetadataExt;
++use std::path::{Path, PathBuf};
++use std::sync::Arc;
++use std::time::Instant;
++
++use super::observation::ObservationPolicy;
++use super::retention::{
++    RetainOutcome, RetentionId, SelectionFailureKind, SelectionOutcome,
++};
++use super::snapshot::{RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary};
++use super::snapshot_tests::{
++    artifacts, copy_tree_preserving, format_path, mtime_ns, terminal,
++};
++use super::*;
++
++const REAL_02010: &str =
++    "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate";
++
++const NORMAL_TWO_PAGE: &[u8] =
++    b"\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
++
++fn enabled() -> bool {
++    std::env::var_os("LRS_ROOT_SELECTOR_RUN").is_some()
++}
++
++fn out_root() -> PathBuf {
++    std::env::var_os("LRS_ROOT_SELECTOR_OUT")
++        .map(PathBuf::from)
++        .expect("LRS_ROOT_SELECTOR_OUT must be set")
++}
++
++fn fixed_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn plain_profile() -> SessionProfile {
++    fixed_profile()
++}
++
++fn fs_cont_profile() -> SessionProfile {
++    SessionProfile {
++        continuity: ContinuityPolicy::Enabled,
++        observation: ObservationPolicy::FieldSensitive,
++        ..fixed_profile()
++    }
++}
++
++fn disk_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "main.tex".into(),
++        },
++        job_name: Some("main".into()),
++    }
++}
++
++fn normal_request() -> CompileRequest {
++    disk_request()
++}
++
++fn open_fs_cont(dir: &Path) -> Session {
++    Session::new(
++        &format_path().expect("genuine format"),
++        dir,
++        fs_cont_profile(),
++    )
++    .expect("field-sensitive continuity session")
++}
++
++fn open_plain(dir: &Path) -> Session {
++    Session::new(&format_path().expect("genuine format"), dir, plain_profile())
++        .expect("ordinary session")
++}
++
++fn hex32(bytes: &[u8; 32]) -> String {
++    let mut out = String::with_capacity(64);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex32(&crate::checkpoint::sha256(bytes))
++}
++
++fn json_escape(value: &str) -> String {
++    value
++        .replace('\\', "\\\\")
++        .replace('"', "\\\"")
++        .replace('\n', "\\n")
++        .replace('\t', "\\t")
++}
++
++fn jstr(name: &str, value: &str) -> String {
++    format!("\"{}\":\"{}\"", name, json_escape(value))
++}
++
++fn jnum<T: std::fmt::Display>(name: &str, value: T) -> String {
++    format!("\"{}\":{}", name, value)
++}
++
++fn jbool(name: &str, value: bool) -> String {
++    format!("\"{}\":{}", name, value)
++}
++
++fn jobj(fields: &[String]) -> String {
++    format!("{{{}}}", fields.join(","))
++}
++
++fn record(out: &Path, line: &str) {
++    let path = out.join("raw.jsonl");
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("raw.jsonl");
++    writeln!(file, "{line}").expect("raw jsonl write");
++    println!("{line}");
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++struct Inv {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    dev: u64,
++    ino: u64,
++    nlink: u64,
++    sha: String,
++}
++
++fn inventory(root: &Path) -> Vec<Inv> {
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<Inv>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let bytes = std::fs::read(&path).expect("read inventory file");
++                let meta = std::fs::metadata(&path).expect("inventory metadata");
++                out.push(Inv {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    dev: meta.dev(),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                    sha: sha(&bytes),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn inv_tsv(rows: &[Inv]) -> String {
++    let mut out = String::new();
++    for entry in rows {
++        out.push_str(&format!(
++            "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
++            entry.rel, entry.len, entry.mtime_ns, entry.dev, entry.ino, entry.nlink, entry.sha
++        ));
++    }
++    out
++}
++
++fn outputs_only(rows: &[Inv]) -> Vec<Inv> {
++    rows.iter()
++        .filter(|row| row.rel != "main.tex")
++        .cloned()
++        .collect()
++}
++
++fn outputs_unchanged(before: &[Inv], after: &[Inv]) -> bool {
++    inv_tsv(&outputs_only(before)) == inv_tsv(&outputs_only(after))
++}
++
++fn names(rows: &[Inv]) -> Vec<String> {
++    rows.iter().map(|row| row.rel.clone()).collect()
++}
++
++fn assert_copy_preserved(source: &[Inv], copied: &[Inv], label: &str) {
++    assert_eq!(source.len(), copied.len(), "{label}: file count");
++    for (a, b) in source.iter().zip(copied) {
++        assert_eq!(a.rel, b.rel, "{label}: name");
++        assert_eq!(a.len, b.len, "{label}: len {}", a.rel);
++        assert_eq!(a.mtime_ns, b.mtime_ns, "{label}: mtime {}", a.rel);
++        assert_eq!(a.sha, b.sha, "{label}: bytes {}", a.rel);
++    }
++}
++
++fn dir_ident(path: &Path) -> (u64, u64) {
++    let meta = std::fs::metadata(path).expect("directory identity");
++    (meta.dev(), meta.ino())
++}
++
++fn file_ident(path: &Path) -> (u64, u64) {
++    let meta = std::fs::metadata(path).expect("file identity");
++    (meta.dev(), meta.ino())
++}
++
++#[derive(Clone, Copy, Default)]
++struct OrdTimes {
++    setup: u64,
++    start: u64,
++    compile: u64,
++    commit: u64,
++}
++
++impl OrdTimes {
++    fn total(self) -> u64 {
++        self.setup + self.start + self.compile + self.commit
++    }
++}
++
++#[derive(Clone)]
++struct Pass {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++    published: Vec<(String, Vec<u8>)>,
++    published_meta: Vec<(String, u64, u64, u64, u64, i64)>,
++    receipt: Vec<String>,
++    continuity_head: Option<u64>,
++    inventory: Vec<Inv>,
++}
++
++fn published_from(
++    root: &Path,
++    committed: &Committed,
++) -> (
++    Vec<(String, Vec<u8>)>,
++    Vec<(String, u64, u64, u64, u64, i64)>,
++    Vec<String>,
++) {
++    let mut bytes = Vec::new();
++    let mut meta = Vec::new();
++    let mut receipt = Vec::new();
++    for file in committed.published() {
++        let rel = file
++            .path
++            .strip_prefix(root)
++            .unwrap_or(&file.path)
++            .to_string_lossy()
++            .into_owned();
++        let data = std::fs::read(&file.path).expect("published bytes");
++        let md = std::fs::metadata(&file.path).expect("published metadata");
++        meta.push((
++            rel.clone(),
++            data.len() as u64,
++            md.dev(),
++            md.ino(),
++            md.nlink(),
++            mtime_ns(&file.path) as i64,
++        ));
++        bytes.push((rel, data));
++    }
++    bytes.sort_by(|a, b| a.0.cmp(&b.0));
++    meta.sort_by(|a, b| a.0.cmp(&b.0));
++    if let Some(delta) = &committed.own_writes {
++        for write in &delta.writes {
++            let entry = write
++                .entry_path
++                .strip_prefix(root)
++                .unwrap_or(&write.entry_path)
++                .to_string_lossy()
++                .into_owned();
++            let before = write
++                .before
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            let after = write
++                .after
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            receipt.push(format!(
++                "{}\t{:?}\t{:?}\t{}\t{}\t{}",
++                entry,
++                write.role,
++                write.strategy,
++                write.id.display(),
++                before,
++                after
++            ));
++        }
++        receipt.sort();
++    }
++    (bytes, meta, receipt)
++}
++
++fn pass_from(
++    root: &Path,
++    committed: &CommittedAttempt,
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++) -> Pass {
++    let (published, published_meta, receipt) = published_from(root, &committed.files);
++    Pass {
++        artifacts,
++        terminal,
++        status,
++        published,
++        published_meta,
++        receipt,
++        continuity_head: committed.continuity_head,
++        inventory: inventory(root),
++    }
++}
++
++fn published_map(pass: &Pass) -> BTreeMap<String, Vec<u8>> {
++    pass.published.iter().cloned().collect()
++}
++
++fn inode_map(pass: &Pass) -> BTreeMap<String, (u64, u64)> {
++    pass.published_meta
++        .iter()
++        .map(|(name, _, dev, ino, _, _)| (name.clone(), (*dev, *ino)))
++        .collect()
++}
++
++fn artifacts_digest(artifacts: &[(String, Vec<u8>)]) -> String {
++    let mut bytes = Vec::new();
++    for (name, data) in artifacts {
++        bytes.extend_from_slice(name.as_bytes());
++        bytes.push(0);
++        bytes.extend_from_slice(&crate::checkpoint::sha256(data));
++    }
++    sha(&bytes)
++}
++
++fn published_hashes(pass: &Pass) -> String {
++    pass.published
++        .iter()
++        .map(|(name, bytes)| format!("{name}={}", sha(bytes)))
++        .collect::<Vec<_>>()
++        .join(",")
++}
++
++fn artifact_named<'a>(artifacts: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
++    &artifacts
++        .iter()
++        .find(|(candidate, _)| candidate == name)
++        .unwrap_or_else(|| panic!("missing artifact {name}"))
++        .1
++}
++
++fn compare_pass(candidate: &Pass, oracle: &Pass, label: &str) -> Vec<String> {
++    let mut diffs = Vec::new();
++    if candidate.status.exit_failure != oracle.status.exit_failure {
++        diffs.push(format!(
++            "{label}: exit status {} vs {}",
++            candidate.status.exit_failure, oracle.status.exit_failure
++        ));
++    }
++    if candidate.status.pages != oracle.status.pages {
++        diffs.push(format!(
++            "{label}: pages {} vs {}",
++            candidate.status.pages, oracle.status.pages
++        ));
++    }
++    if candidate.terminal != oracle.terminal {
++        diffs.push(format!("{label}: terminal bytes differ"));
++    }
++    let cand_art: BTreeMap<String, Vec<u8>> = candidate.artifacts.iter().cloned().collect();
++    let orac_art: BTreeMap<String, Vec<u8>> = oracle.artifacts.iter().cloned().collect();
++    if cand_art.keys().collect::<Vec<_>>() != orac_art.keys().collect::<Vec<_>>() {
++        diffs.push(format!(
++            "{label}: artifact name set {:?} vs {:?}",
++            cand_art.keys().collect::<Vec<_>>(),
++            orac_art.keys().collect::<Vec<_>>()
++        ));
++    }
++    for (name, bytes) in &orac_art {
++        match cand_art.get(name) {
++            Some(actual) if actual == bytes => {}
++            Some(actual) => diffs.push(format!(
++                "{label}: artifact {name} differs ({} vs {} bytes)",
++                actual.len(),
++                bytes.len()
++            )),
++            None => diffs.push(format!("{label}: missing artifact {name}")),
++        }
++    }
++    if published_map(candidate) != published_map(oracle) {
++        diffs.push(format!("{label}: published bytes differ"));
++    }
++    let cand_durable: BTreeMap<String, String> = candidate
++        .inventory
++        .iter()
++        .map(|row| (row.rel.clone(), row.sha.clone()))
++        .collect();
++    let orac_durable: BTreeMap<String, String> = oracle
++        .inventory
++        .iter()
++        .map(|row| (row.rel.clone(), row.sha.clone()))
++        .collect();
++    if cand_durable != orac_durable {
++        diffs.push(format!(
++            "{label}: durable file union/bytes differ {:?} vs {:?}",
++            cand_durable.keys().collect::<Vec<_>>(),
++            orac_durable.keys().collect::<Vec<_>>()
++        ));
++    }
++    diffs
++}
++
++fn save_pass(out: &Path, label: &str, pass: &Pass, prepass: &[Inv]) {
++    let dir = out.join("evidence").join(label);
++    std::fs::create_dir_all(dir.join("artifacts")).expect("evidence dir");
++    for (name, bytes) in &pass.artifacts {
++        let safe = name.replace(['/', '\\'], "_");
++        std::fs::write(dir.join("artifacts").join(safe), bytes).expect("artifact evidence");
++    }
++    std::fs::write(dir.join("terminal.bin"), &pass.terminal).expect("terminal evidence");
++    std::fs::write(dir.join("prepass.tsv"), inv_tsv(prepass)).expect("prepass tsv");
++    std::fs::write(dir.join("durable.tsv"), inv_tsv(&pass.inventory)).expect("durable tsv");
++    let published: Vec<String> = pass
++        .published_meta
++        .iter()
++        .map(|(name, len, dev, ino, nlink, mtime)| {
++            format!("{name}\t{len}\t{dev}\t{ino}\t{nlink}\t{mtime}")
++        })
++        .collect();
++    std::fs::write(dir.join("published.tsv"), published.join("\n") + "\n").expect("published tsv");
++    std::fs::write(dir.join("receipt.tsv"), pass.receipt.join("\n") + "\n").expect("receipt tsv");
++    std::fs::write(
++        dir.join("summary.txt"),
++        format!(
++            "{label}\tpages={}\texit_failure={}\tterminal_sha256={}\tartifacts_sha256={}\tdurable_files={}\tpublish_head={:?}\n",
++            pass.status.pages,
++            pass.status.exit_failure,
++            sha(&pass.terminal),
++            artifacts_digest(&pass.artifacts),
++            pass.inventory.len(),
++            pass.continuity_head
++        ),
++    )
++    .expect("summary");
++}
++
++fn save_refusal_dir(
++    out: &Path,
++    label: &str,
++    prepass: &[Inv],
++    durable: &[Inv],
++    error: &str,
++) {
++    let dir = out.join("evidence").join(label);
++    std::fs::create_dir_all(&dir).expect("refusal dir");
++    std::fs::write(dir.join("prepass.tsv"), inv_tsv(prepass)).expect("prepass tsv");
++    std::fs::write(dir.join("durable.tsv"), inv_tsv(durable)).expect("durable tsv");
++    std::fs::write(dir.join("error.txt"), format!("{error}\n")).expect("error txt");
++}
++
++fn save_refusal_artifacts(
++    out: &Path,
++    label: &str,
++    artifacts: &[(String, Vec<u8>)],
++    terminal: &[u8],
++    prepass: &[Inv],
++    durable: &[Inv],
++    error: &str,
++) {
++    let dir = out.join("evidence").join(label);
++    std::fs::create_dir_all(dir.join("artifacts")).expect("refusal artifacts dir");
++    for (name, bytes) in artifacts {
++        let safe = name.replace(['/', '\\'], "_");
++        std::fs::write(dir.join("artifacts").join(safe), bytes).expect("refusal artifact");
++    }
++    std::fs::write(dir.join("terminal.bin"), terminal).expect("refusal terminal");
++    std::fs::write(dir.join("prepass.tsv"), inv_tsv(prepass)).expect("prepass tsv");
++    std::fs::write(dir.join("durable.tsv"), inv_tsv(durable)).expect("durable tsv");
++    std::fs::write(dir.join("error.txt"), format!("{error}\n")).expect("error txt");
++}
++
++#[derive(Clone)]
++struct EditSpec {
++    seq: u32,
++    label: String,
++    kind: String,
++    expected: String,
++    old: String,
++    new: String,
++}
++
++fn parse_edits(path: &Path) -> Vec<EditSpec> {
++    let text = std::fs::read_to_string(path).expect("edits.tsv");
++    let mut out = Vec::new();
++    for (number, line) in text.lines().enumerate() {
++        if line.trim().is_empty() || line.starts_with('#') {
++            continue;
++        }
++        let parts: Vec<&str> = line.split('\t').collect();
++        assert_eq!(parts.len(), 6, "edits.tsv line {} has 6 columns", number + 1);
++        let seq: u32 = parts[0].parse().expect("edit sequence");
++        out.push(EditSpec {
++            seq,
++            label: parts[1].to_string(),
++            kind: parts[2].to_string(),
++            expected: parts[3].to_string(),
++            old: parts[4].to_string(),
++            new: parts[5].to_string(),
++        });
++    }
++    out
++}
++
++#[derive(Clone)]
++struct Capture {
++    name: &'static str,
++    snapshot: Arc<SessionSnapshot>,
++    id: RetentionId,
++    pages: i32,
++    prefix_len: u64,
++    next_line: usize,
++    prefix_sha: String,
++    translated_sha: String,
++    capture_epoch: u64,
++    capture_head: u64,
++    world_digest: String,
++    fingerprint: String,
++    capture_id: u64,
++    source_sha: String,
++    cursor: String,
++}
++
++fn captured_prefix(snapshot: &SessionSnapshot) -> (u64, usize, u64) {
++    match &snapshot.edit_baseline {
++        EditSnapshotBaseline::Available { prefix, .. } => (
++            prefix.raw_prefix_len,
++            prefix.next_line,
++            match &snapshot.continuity {
++                Some(continuity) => continuity.capture_request_epoch,
++                None => 0,
++            },
++        ),
++        EditSnapshotBaseline::Unavailable(reason) => {
++            panic!("retained snapshot has unavailable edit baseline: {reason:?}")
++        }
++    }
++}
++
++fn capture_facts(
++    name: &'static str,
++    snapshot: Arc<SessionSnapshot>,
++    id: RetentionId,
++    pages: i32,
++    source_sha: &str,
++) -> Capture {
++    let (prefix_len, next_line, capture_epoch) = captured_prefix(&snapshot);
++    let prefix = match &snapshot.edit_baseline {
++        EditSnapshotBaseline::Available { prefix, .. } => prefix,
++        EditSnapshotBaseline::Unavailable(_) => unreachable!(),
++    };
++    let continuity = snapshot.continuity.as_ref().expect("continuity snapshot");
++    Capture {
++        name,
++        pages,
++        prefix_len,
++        next_line,
++        prefix_sha: hex32(&prefix.raw_prefix_sha256),
++        translated_sha: hex32(&prefix.translated_prefix_sha256),
++        capture_epoch,
++        capture_head: continuity.capture_head,
++        world_digest: hex32(&continuity.world_digest),
++        fingerprint: snapshot.fingerprint(),
++        capture_id: Arc::as_ptr(&snapshot.capture_id) as usize as u64,
++        source_sha: source_sha.to_string(),
++        cursor: format!(
++            "line_count={} buffer_start={} buffer_loc={} buffer_limit={} buffer_first={} cur_cmd={} cur_chr={} in_open={} input_stack_len={} file_level_state={:?} after_token={:?} reswitch={}",
++            prefix.line_count,
++            prefix.buffer_start,
++            prefix.buffer_loc,
++            prefix.buffer_limit,
++            prefix.buffer_first,
++            prefix.cur_cmd,
++            prefix.cur_chr,
++            prefix.in_open,
++            prefix.input_stack_len,
++            prefix.file_level_state,
++            prefix.after_token,
++            prefix.reswitch
++        ),
++        snapshot,
++        id,
++    }
++}
++
++fn tick(on: bool) -> Option<Instant> {
++    on.then(Instant::now)
++}
++
++fn took(start: Option<Instant>) -> u64 {
++    start.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0)
++}
++
++fn expected_selection(
++    retained: &[(String, RetentionId, Arc<SessionSnapshot>)],
++    edited: &[u8],
++) -> Option<(String, RetentionId)> {
++    let mut best: Option<(u64, usize, u64, String, RetentionId)> = None;
++    for (name, id, snapshot) in retained {
++        let (prefix_len, next_line, _) = captured_prefix(snapshot);
++        if edited.len() < prefix_len as usize {
++            continue;
++        }
++        let prefix = match &snapshot.edit_baseline {
++            EditSnapshotBaseline::Available { prefix, .. } => prefix,
++            _ => continue,
++        };
++        if crate::checkpoint::sha256(&edited[..prefix_len as usize]) != prefix.raw_prefix_sha256 {
++            continue;
++        }
++        let rank = (prefix_len, next_line, id.value());
++        if best
++            .as_ref()
++            .map(|(len, line, value, _, _)| rank > (*len, *line, *value))
++            .unwrap_or(true)
++        {
++            best = Some((prefix_len, next_line, id.value(), name.clone(), id.clone()));
++        }
++    }
++    best.map(|(_, _, _, name, id)| (name, id))
++}
++
++fn ordinary_oracle(dir: &Path, taps: bool) -> (Pass, OrdTimes) {
++    let t = taps.then(Instant::now);
++    let session = open_plain(dir);
++    let setup = t.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
++    let t = taps.then(Instant::now);
++    let mut attempt = session.start(normal_request()).expect("oracle start");
++    let start = t.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
++    let t = taps.then(Instant::now);
++    let status = attempt.try_run().expect("oracle run");
++    let compile = t.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
++    let arts = artifacts(&mut attempt);
++    let term = terminal(&attempt);
++    let t = taps.then(Instant::now);
++    let committed = attempt.commit().expect("oracle commit");
++    let commit = t.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0);
++    let pass = pass_from(dir, &committed, arts, term, status);
++    (
++        pass,
++        OrdTimes {
++            setup,
++            start,
++            compile,
++            commit,
++        },
++    )
++}
++
++fn copy_baseline(dest: &Path) {
++    assert!(!dest.exists(), "refusing existing destination {}", dest.display());
++    let source = PathBuf::from(REAL_02010);
++    for name in ["main.tex", "main.aux", "main.log", "main.pdf"] {
++        assert!(source.join(name).is_file(), "real02010 baseline missing {name}");
++    }
++    copy_tree_preserving(&source, dest);
++}
++
++fn count_occurrences(haystack: &[u8], needle: &[u8]) -> usize {
++    if needle.is_empty() {
++        return 0;
++    }
++    haystack
++        .windows(needle.len())
++        .filter(|window| *window == needle)
++        .count()
++}
++
++fn offset_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
++    if needle.is_empty() {
++        return None;
++    }
++    haystack
++        .windows(needle.len())
++        .position(|window| window == needle)
++}
++
++fn splice(source: &[u8], offset: usize, old_len: usize, new: &[u8]) -> Vec<u8> {
++    let mut out = Vec::with_capacity(source.len() - old_len + new.len());
++    out.extend_from_slice(&source[..offset]);
++    out.extend_from_slice(new);
++    out.extend_from_slice(&source[offset + old_len..]);
++    out
++}
++
++fn line_index(raw: &[u8]) -> Vec<(usize, usize, String)> {
++    let mut out = Vec::new();
++    let mut start = 0usize;
++    for (index, byte) in raw.iter().enumerate() {
++        if *byte == b'\n' {
++            out.push((
++                out.len() + 1,
++                start,
++                String::from_utf8_lossy(&raw[start..index]).into_owned(),
++            ));
++            start = index + 1;
++        }
++    }
++    if start < raw.len() {
++        out.push((
++            out.len() + 1,
++            start,
++            String::from_utf8_lossy(&raw[start..]).into_owned(),
++        ));
++    }
++    out
++}
++
++fn source_lines_tsv(raw: &[u8]) -> String {
++    let mut out = String::new();
++    for (line, offset, text) in line_index(raw) {
++        let text = text.replace('\t', " ");
++        out.push_str(&format!("{line}\t{offset}\t{}\t{}\n", text.len(), text));
++    }
++    out
++}
++
++fn prefix_context(raw: &[u8], next_line: usize) -> String {
++    let lines = line_index(raw);
++    let mut out = String::new();
++    let start = next_line.saturating_sub(3);
++    let end = (next_line + 3).min(lines.len());
++    for index in start..end {
++        let (number, offset, text) = &lines[index];
++        let marker = if *number == next_line { ">>" } else { "  " };
++        out.push_str(&format!("{marker} {number:5} @{offset:7} {text}\n"));
++    }
++    out
++}
++
++fn owner_state(session: &Session) -> String {
++    match session.continuity_owner().map(|handle| handle.borrow().state().clone()) {
++        Some(PublicationOwnerState::Current(_)) => "Current".into(),
++        Some(PublicationOwnerState::Unknown(reason)) => format!("Unknown: {reason}"),
++        Some(PublicationOwnerState::Uninitialized) => "Uninitialized".into(),
++        None => "disabled".into(),
++    }
++}
++
++fn stop_sequence(
++    out: &Path,
++    state: &mut SeqState,
++    run: &Path,
++    before: &[Inv],
++    session: Option<&Session>,
++    phase: &str,
++    detail: &str,
++    driver_error: bool,
++) -> SeqOutcome {
++    let after = inventory(run);
++    let unchanged = outputs_unchanged(before, &after);
++    let head = session.and_then(Session::continuity_head);
++    let epoch = session.and_then(Session::continuity_request_epoch);
++    let owner = session.map(owner_state).unwrap_or_else(|| "none".into());
++    record(
++        out,
++        &jobj(&[
++            jstr("row", if state.seq == 0 { "sequence-stop" } else { "sequence-stop" }),
++            jnum("seq", state.seq),
++            jstr("sequence", &state.name),
++            jstr("phase", phase),
++            jstr("detail", detail),
++            jbool("driver_error", driver_error),
++            jnum("passes", state.passes),
++            jnum("head", head.unwrap_or(0)),
++            jnum("request_epoch", epoch.unwrap_or(0)),
++            jstr("owner_state", &owner),
++            jbool("outputs_unchanged", unchanged),
++            jstr("prepass", &sha(inv_tsv(before).as_bytes())),
++            jstr("durable", &sha(inv_tsv(&after).as_bytes())),
++        ]),
++    );
++    state.stop = Some(format!("{phase}: {detail}"));
++    state.driver_error = driver_error;
++    state.complete = false;
++    state.head = head;
++    state.epoch = epoch;
++    write_sequence_summary(out, state);
++    SeqOutcome {
++        complete: false,
++        driver_error,
++        stop: state.stop.clone(),
++    }
++}
++
++#[derive(Clone)]
++struct SeqState {
++    seq: u32,
++    name: String,
++    passes: usize,
++    head: Option<u64>,
++    epoch: Option<u64>,
++    aux_series: Vec<String>,
++    pdf_series: Vec<String>,
++    stop: Option<String>,
++    driver_error: bool,
++    complete: bool,
++}
++
++struct SeqOutcome {
++    complete: bool,
++    driver_error: bool,
++    stop: Option<String>,
++}
++
++fn write_sequence_summary(out: &Path, state: &SeqState) {
++    let dir = out.join(&state.name);
++    std::fs::create_dir_all(&dir).expect("sequence dir");
++    std::fs::write(
++        dir.join("complete.txt"),
++        format!(
++            "sequence={}\tcomplete={}\tpasses={}\thead={:?}\trequest_epoch={:?}\taux_series={}\tpdf_series={}\tstop={:?}\tdriver_error={}\n",
++            state.name,
++            state.complete,
++            state.passes,
++            state.head,
++            state.epoch,
++            state.aux_series.join(","),
++            state.pdf_series.join(","),
++            state.stop,
++            state.driver_error
++        ),
++    )
++    .expect("sequence complete.txt");
++    std::fs::write(
++        dir.join("sequence.txt"),
++        format!(
++            "sequence={}\ncomplete={}\npasses={}\nhead={:?}\nrequest_epoch={:?}\nstop={:?}\ndriver_error={}\naux_series={}\npdf_series={}\n",
++            state.name,
++            state.complete,
++            state.passes,
++            state.head,
++            state.epoch,
++            state.stop,
++            state.driver_error,
++            state.aux_series.join(","),
++            state.pdf_series.join(",")
++        ),
++    )
++    .expect("sequence.txt");
++}
++
++fn write_capture_record(out: &Path, sequence: &str, capture: &Capture, capture_ns: u64) {
++    record(
++        out,
++        &jobj(&[
++            jstr("row", sequence),
++            jstr("pass", "capture"),
++            jstr("capture", capture.name),
++            jstr("boundary", &format!("{:?}", capture.snapshot.boundary())),
++            jnum("pages", capture.pages),
++            jnum("prefix_len", capture.prefix_len),
++            jnum("next_line", capture.next_line),
++            jstr("prefix_sha", &capture.prefix_sha),
++            jstr("translated_prefix_sha", &capture.translated_sha),
++            jnum("capture_epoch", capture.capture_epoch),
++            jnum("capture_head", capture.capture_head),
++            jstr("world_digest", &capture.world_digest),
++            jstr("fingerprint", &capture.fingerprint),
++            jnum("capture_id", capture.capture_id),
++            jnum("retention_id", capture.id.value()),
++            jstr("source_sha", &capture.source_sha),
++            jstr("cursor", &capture.cursor),
++            jnum("capture_ns", capture_ns),
++        ]),
++    );
++}
++
++fn capture_summary_tsv(sequence: &str, captures: &[Capture]) -> String {
++    let mut out = String::new();
++    out.push_str("sequence\tcapture\tboundary\tpages\tprefix_len\tnext_line\tprefix_sha\tcapture_epoch\tcapture_head\tworld_digest\tfingerprint\tcapture_id\tretention_id\tsource_sha\tcursor\n");
++    for capture in captures {
++        out.push_str(&format!(
++            "{}\t{}\t{:?}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
++            sequence,
++            capture.name,
++            capture.snapshot.boundary(),
++            capture.pages,
++            capture.prefix_len,
++            capture.next_line,
++            capture.prefix_sha,
++            capture.capture_epoch,
++            capture.capture_head,
++            capture.world_digest,
++            capture.fingerprint,
++            capture.capture_id,
++            capture.id.value(),
++            capture.source_sha,
++            capture.cursor.replace('\t', " ")
++        ));
++    }
++    out
++}
++
++fn pause_owner(owner: &mut CompileAttempt, boundary: SnapshotBoundary) -> Result<AttemptStatus, String> {
++    match owner.try_run_until(boundary) {
++        Ok(RunUntil::Paused(status)) => Ok(status),
++        Ok(RunUntil::Finished(status)) => Err(format!(
++            "finished before boundary {:?} at pages {}",
++            boundary, status.pages
++        )),
++        Err(error) => Err(format!("run_until {:?}: {error:?}", boundary)),
++    }
++}
++
++fn continue_owner(owner: &mut CompileAttempt, pages: i32) -> Result<AttemptStatus, String> {
++    let target = ShippedPageTarget::new(pages).map_err(|error| format!("page target: {error:?}"))?;
++    match owner.try_continue_until(target) {
++        Ok(RunUntil::Paused(status)) => Ok(status),
++        Ok(RunUntil::Finished(status)) => Err(format!(
++            "finished before page target {pages} at pages {}",
++            status.pages
++        )),
++        Err(error) => Err(format!("continue_until {pages}: {error:?}")),
++    }
++}
++
++#[test]
++fn root_selector_capture_probe() {
++    if !enabled() {
++        eprintln!("skipping root selector probe: set LRS_ROOT_SELECTOR_RUN=1");
++        return;
++    }
++    let out = out_root();
++    let setup = out.join("setup");
++    let run = setup.join("run");
++    std::fs::create_dir_all(&setup).expect("setup dir");
++    copy_baseline(&run);
++    let source = std::fs::read(run.join("main.tex")).expect("source");
++    let source_sha = sha(&source);
++    std::fs::write(setup.join("baseline.tsv"), inv_tsv(&inventory(&run))).expect("baseline tsv");
++    std::fs::write(setup.join("source-lines.tsv"), source_lines_tsv(&source))
++        .expect("source lines");
++    let session = open_fs_cont(&run);
++    let mut owner = match session.start(disk_request()) {
++        Ok(owner) => owner,
++        Err(error) => {
++            record(
++                &out,
++                &jobj(&[
++                    jstr("row", "setup"),
++                    jstr("pass", "error"),
++                    jstr("phase", "start"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            std::fs::write(setup.join("result.txt"), "setup_ok=false\n").expect("result");
++            return;
++        }
++    };
++    let mut captures = Vec::new();
++    let t = Instant::now();
++    if let Err(detail) = pause_owner(&mut owner, SnapshotBoundary::EndPreamble) {
++        record(
++            &out,
++            &jobj(&[
++                jstr("row", "setup"),
++                jstr("pass", "error"),
++                jstr("phase", "pause-preamble"),
++                jstr("detail", &detail),
++            ]),
++        );
++        std::fs::write(setup.join("result.txt"), "setup_ok=false\n").expect("result");
++        return;
++    }
++    let pause_ns = t.elapsed().as_nanos() as u64;
++    let t = Instant::now();
++    let snapshot = match owner.snapshot() {
++        Ok(snapshot) => Arc::new(snapshot),
++        Err(error) => {
++            record(
++                &out,
++                &jobj(&[
++                    jstr("row", "setup"),
++                    jstr("pass", "error"),
++                    jstr("phase", "snapshot-preamble"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            std::fs::write(setup.join("result.txt"), "setup_ok=false\n").expect("result");
++            return;
++        }
++    };
++    let capture_ns = t.elapsed().as_nanos() as u64;
++    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
++    let id = match pool.retain(&session, Arc::clone(&snapshot)) {
++        Ok(RetainOutcome::Retained { id, evicted }) => {
++            assert!(evicted.is_none(), "setup preamble unexpectedly evicted");
++            id
++        }
++        Ok(RetainOutcome::AlreadyRetained(id)) => id,
++        Err(error) => {
++            record(
++                &out,
++                &jobj(&[
++                    jstr("row", "setup"),
++                    jstr("pass", "error"),
++                    jstr("phase", "retain-preamble"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            std::fs::write(setup.join("result.txt"), "setup_ok=false\n").expect("result");
++            return;
++        }
++    };
++    let mut capture = capture_facts("preamble", snapshot, id, 0, &source_sha);
++    capture.cursor.push_str(&format!(" pause_ns={pause_ns} capture_ns={capture_ns}"));
++    write_capture_record(&out, "setup", &capture, capture_ns);
++    captures.push(capture);
++    for (name, pages) in [("page10", 10), ("page20", 20), ("page25", 25)] {
++        let t = Instant::now();
++        let status = match continue_owner(&mut owner, pages) {
++            Ok(status) => status,
++            Err(detail) => {
++                record(
++                    &out,
++                    &jobj(&[
++                        jstr("row", "setup"),
++                        jstr("pass", "error"),
++                        jstr("phase", &format!("continue-{name}")),
++                        jstr("detail", &detail),
++                    ]),
++                );
++                break;
++            }
++        };
++        let continue_ns = t.elapsed().as_nanos() as u64;
++        let t = Instant::now();
++        let snapshot = match owner.snapshot() {
++            Ok(snapshot) => Arc::new(snapshot),
++            Err(error) => {
++                record(
++                    &out,
++                    &jobj(&[
++                        jstr("row", "setup"),
++                        jstr("pass", "error"),
++                        jstr("phase", &format!("snapshot-{name}")),
++                        jstr("detail", &format!("{error:?}")),
++                    ]),
++                );
++                break;
++            }
++        };
++        let capture_ns = t.elapsed().as_nanos() as u64;
++        let id = match pool.retain(&session, Arc::clone(&snapshot)) {
++            Ok(RetainOutcome::Retained { id, evicted }) => {
++                assert!(evicted.is_none(), "setup {name} unexpectedly evicted");
++                id
++            }
++            Ok(RetainOutcome::AlreadyRetained(id)) => id,
++            Err(error) => {
++                record(
++                    &out,
++                    &jobj(&[
++                        jstr("row", "setup"),
++                        jstr("pass", "error"),
++                        jstr("phase", &format!("retain-{name}")),
++                        jstr("detail", &format!("{error:?}")),
++                    ]),
++                );
++                break;
++            }
++        };
++        let mut capture = capture_facts(name, snapshot, id, status.pages, &source_sha);
++        capture
++            .cursor
++            .push_str(&format!(" continue_ns={continue_ns} capture_ns={capture_ns}"));
++        write_capture_record(&out, "setup", &capture, capture_ns);
++        captures.push(capture);
++    }
++    let mut context = String::new();
++    for capture in &captures {
++        context.push_str(&format!(
++            "\n== {} pages={} prefix_len={} next_line={} ==\n",
++            capture.name, capture.pages, capture.prefix_len, capture.next_line
++        ));
++        context.push_str(&prefix_context(&source, capture.next_line));
++    }
++    std::fs::write(setup.join("prefix-context.txt"), context).expect("prefix context");
++    std::fs::write(
++        setup.join("captures.tsv"),
++        capture_summary_tsv("setup", &captures),
++    )
++    .expect("captures tsv");
++    let ok = captures.len() == 4;
++    std::fs::write(
++        setup.join("result.txt"),
++        format!("setup_ok={ok}\tcaptures={}\n", captures.len()),
++    )
++    .expect("result");
++    record(
++        &out,
++        &jobj(&[
++            jstr("row", "setup"),
++            jstr("pass", "complete"),
++            jbool("setup_ok", ok),
++            jnum("captures", captures.len()),
++            jstr("source_sha", &source_sha),
++        ]),
++    );
++}
++
++fn run_sequence(out: &Path, seq: u32, name: &str, edits: &[EditSpec]) -> SeqOutcome {
++    let seq_dir = out.join(name);
++    let run = seq_dir.join("run");
++    std::fs::create_dir_all(&seq_dir).expect("sequence dir");
++    copy_baseline(&run);
++    let baseline = inventory(&run);
++    std::fs::write(seq_dir.join("baseline.tsv"), inv_tsv(&baseline)).expect("baseline tsv");
++    let source = std::fs::read(run.join("main.tex")).expect("source");
++    let source_sha = sha(&source);
++    let dbefore = dir_ident(&run);
++    let sident = file_ident(&run.join("main.tex"));
++    let mut state = SeqState {
++        seq,
++        name: name.to_string(),
++        passes: 0,
++        head: None,
++        epoch: None,
++        aux_series: Vec::new(),
++        pdf_series: Vec::new(),
++        stop: None,
++        driver_error: false,
++        complete: false,
++    };
++    let session = match Session::new(
++        &format_path().expect("genuine format"),
++        &run,
++        fs_cont_profile(),
++    ) {
++        Ok(session) => session,
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &inventory(&run),
++                None,
++                "session-new",
++                &format!("{error:?}"),
++                true,
++            );
++        }
++    };
++    let mut owner = match session.start(disk_request()) {
++        Ok(owner) => owner,
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &inventory(&run),
++                Some(&session),
++                "start",
++                &format!("{error:?}"),
++                true,
++            );
++        }
++    };
++    let run_token = owner.run_token().expect("original run token").clone();
++    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
++    let mut retained: Vec<(String, RetentionId, Arc<SessionSnapshot>)> = Vec::new();
++    let mut captures: Vec<Capture> = Vec::new();
++
++    let t = Instant::now();
++    if let Err(detail) = pause_owner(&mut owner, SnapshotBoundary::EndPreamble) {
++        return stop_sequence(
++            out,
++            &mut state,
++            &run,
++            &inventory(&run),
++            Some(&session),
++            "pause-preamble",
++            &detail,
++            false,
++        );
++    }
++    let pause_ns = t.elapsed().as_nanos() as u64;
++    let t = Instant::now();
++    let snapshot = match owner.snapshot() {
++        Ok(snapshot) => Arc::new(snapshot),
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &inventory(&run),
++                Some(&session),
++                "snapshot-preamble",
++                &format!("{error:?}"),
++                false,
++            );
++        }
++    };
++    let capture_ns = t.elapsed().as_nanos() as u64;
++    let (retain_out, retain_ns) = {
++        let t = Instant::now();
++        let outcome = pool.retain(&session, Arc::clone(&snapshot));
++        (outcome, t.elapsed().as_nanos() as u64)
++    };
++    let id = match retain_out {
++        Ok(RetainOutcome::Retained { id, evicted }) => {
++            assert!(evicted.is_none(), "preamble unexpectedly evicted");
++            id
++        }
++        Ok(RetainOutcome::AlreadyRetained(id)) => id,
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &inventory(&run),
++                Some(&session),
++                "retain-preamble",
++                &format!("{error:?}"),
++                false,
++            );
++        }
++    };
++    let mut capture = capture_facts("preamble", Arc::clone(&snapshot), id.clone(), 0, &source_sha);
++    capture.cursor.push_str(&format!(
++        " pause_ns={pause_ns} capture_ns={capture_ns} retain_ns={retain_ns}"
++    ));
++    write_capture_record(out, name, &capture, capture_ns);
++    retained.push(("preamble".into(), id, snapshot));
++    captures.push(capture);
++
++    for (capture_name, pages) in [("page10", 10), ("page20", 20), ("page25", 25)] {
++        let t = Instant::now();
++        let status = match continue_owner(&mut owner, pages) {
++            Ok(status) => status,
++            Err(detail) => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &inventory(&run),
++                    Some(&session),
++                    &format!("continue-{capture_name}"),
++                    &detail,
++                    false,
++                );
++            }
++        };
++        let continue_ns = t.elapsed().as_nanos() as u64;
++        let t = Instant::now();
++        let snapshot = match owner.snapshot() {
++            Ok(snapshot) => Arc::new(snapshot),
++            Err(error) => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &inventory(&run),
++                    Some(&session),
++                    &format!("snapshot-{capture_name}"),
++                    &format!("{error:?}"),
++                    false,
++                );
++            }
++        };
++        let capture_ns = t.elapsed().as_nanos() as u64;
++        let (retain_out, retain_ns) = {
++            let t = Instant::now();
++            let outcome = pool.retain(&session, Arc::clone(&snapshot));
++            (outcome, t.elapsed().as_nanos() as u64)
++        };
++        let id = match retain_out {
++            Ok(RetainOutcome::Retained { id, evicted }) => {
++                assert!(evicted.is_none(), "{capture_name} unexpectedly evicted");
++                id
++            }
++            Ok(RetainOutcome::AlreadyRetained(id)) => id,
++            Err(error) => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &inventory(&run),
++                    Some(&session),
++                    &format!("retain-{capture_name}"),
++                    &format!("{error:?}"),
++                    false,
++                );
++            }
++        };
++        let mut capture = capture_facts(
++            capture_name,
++            Arc::clone(&snapshot),
++            id.clone(),
++            status.pages,
++            &source_sha,
++        );
++        capture.cursor.push_str(&format!(
++            " continue_ns={continue_ns} capture_ns={capture_ns} retain_ns={retain_ns}"
++        ));
++        write_capture_record(out, name, &capture, capture_ns);
++        retained.push((capture_name.into(), id, snapshot));
++        captures.push(capture);
++    }
++    if captures.len() != 4 {
++        return stop_sequence(
++            out,
++            &mut state,
++            &run,
++            &inventory(&run),
++            Some(&session),
++            "captures",
++            "expected four captures",
++            false,
++        );
++    }
++    std::fs::write(
++        seq_dir.join("captures.tsv"),
++        capture_summary_tsv(name, &captures),
++    )
++    .expect("captures tsv");
++    let capture_fps: Vec<String> = captures.iter().map(|c| c.fingerprint.clone()).collect();
++    let capture_ids: Vec<u64> = captures.iter().map(|c| c.capture_id).collect();
++
++    let prepass0 = inventory(&run);
++    let oracle0_dir = seq_dir.join("oracle-p0");
++    copy_tree_preserving(&run, &oracle0_dir);
++    assert_copy_preserved(&prepass0, &inventory(&oracle0_dir), &format!("{name} prepass p0"));
++    let (oracle0, ord0) = ordinary_oracle(&oracle0_dir, true);
++    let t = Instant::now();
++    let status0 = match owner.try_continue() {
++        Ok(status) => status,
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass0,
++                Some(&session),
++                "p0-continue",
++                &format!("{error:?}"),
++                false,
++            );
++        }
++    };
++    let p0_continue_ns = t.elapsed().as_nanos() as u64;
++    let p0_artifacts = artifacts(&mut owner);
++    let p0_terminal = terminal(&owner);
++    let t = Instant::now();
++    let committed0 = match owner.commit() {
++        Ok(committed) => committed,
++        Err(error) => {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass0,
++                Some(&session),
++                "p0-commit",
++                &format!("{error:?}"),
++                false,
++            );
++        }
++    };
++    let p0_commit_ns = t.elapsed().as_nanos() as u64;
++    let p0 = pass_from(&run, &committed0, p0_artifacts, p0_terminal, status0);
++    let p0_diffs = compare_pass(&p0, &oracle0, &format!("{name} P0"));
++    let p0_ok = p0_diffs.is_empty();
++    let aux0 = artifact_named(&p0.artifacts, "main.aux").to_vec();
++    let pdf0 = artifact_named(&p0.artifacts, "main.pdf").to_vec();
++    let p0_inodes = inode_map(&p0);
++    save_pass(out, &format!("{name}/p0"), &p0, &prepass0);
++    save_pass(out, &format!("{name}/oracle-p0"), &oracle0, &prepass0);
++    record(
++        out,
++        &jobj(&[
++            jstr("row", name),
++            jstr("pass", "p0"),
++            jnum("seq", seq),
++            jnum("pages", p0.status.pages),
++            jbool("exit_failure", p0.status.exit_failure),
++            jnum("head", p0.continuity_head.unwrap_or(0)),
++            jnum("request_epoch", session.continuity_request_epoch().unwrap_or(0)),
++            jstr("source_sha", &sha(&std::fs::read(run.join("main.tex")).expect("source"))),
++            jstr("aux_sha", &sha(&aux0)),
++            jstr("pdf_sha", &sha(&pdf0)),
++            jstr("log_sha", &sha(artifact_named(&p0.artifacts, "main.log"))),
++            jstr("artifacts_sha", &artifacts_digest(&p0.artifacts)),
++            jstr("terminal_sha", &sha(&p0.terminal)),
++            jstr("published", &published_hashes(&p0)),
++            jstr("capture_fps", &capture_fps.join(",")),
++            jstr("capture_ids", &capture_ids.iter().map(u64::to_string).collect::<Vec<_>>().join(",")),
++            jnum("p0_continue_ns", p0_continue_ns),
++            jnum("p0_commit_ns", p0_commit_ns),
++            jnum("oracle_total_ns", ord0.total()),
++            jnum("oracle_setup_ns", ord0.setup),
++            jnum("oracle_start_ns", ord0.start),
++            jnum("oracle_compile_ns", ord0.compile),
++            jnum("oracle_commit_ns", ord0.commit),
++            jbool("oracle_equal", p0_ok),
++            jstr("oracle_diffs", &p0_diffs.join(" | ")),
++            jnum("aux_len", aux0.len()),
++        ]),
++    );
++    if !p0_ok {
++        state.head = session.continuity_head();
++        state.epoch = session.continuity_request_epoch();
++        state.aux_series.push(sha(&aux0));
++        state.pdf_series.push(sha(&pdf0));
++        return stop_sequence(
++            out,
++            &mut state,
++            &run,
++            &prepass0,
++            Some(&session),
++            "p0-oracle-mismatch",
++            &p0_diffs.join(" | "),
++            false,
++        );
++    }
++    if p0.continuity_head != Some(1) || session.continuity_head() != Some(1) {
++        return stop_sequence(
++            out,
++            &mut state,
++            &run,
++            &prepass0,
++            Some(&session),
++            "p0-head",
++            "original publication head is not 1",
++            false,
++        );
++    }
++    state.head = Some(1);
++    state.epoch = session.continuity_request_epoch();
++    state.aux_series.push(sha(&aux0));
++    state.pdf_series.push(sha(&pdf0));
++    let mut last_inventory = p0.inventory.clone();
++    let mut last_pdf = sha(&pdf0);
++
++    let seq_edits: Vec<&EditSpec> = edits.iter().filter(|edit| edit.seq == seq).collect();
++    for (index, edit) in seq_edits.iter().enumerate() {
++        let pass_no = index + 1;
++        let current = std::fs::read(run.join("main.tex")).expect("current source");
++        let old = edit.old.as_bytes();
++        let new = edit.new.as_bytes();
++        let occurrences = count_occurrences(&current, old);
++        if occurrences != 1 {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &last_inventory,
++                Some(&session),
++                &format!("{}-predeclare", edit.label),
++                &format!(
++                    "old text occurs {occurrences} times (must be exactly one); edit not applied"
++                ),
++                true,
++            );
++        }
++        let offset = offset_of(&current, old).expect("edit offset");
++        let offset_ok = match edit.kind.as_str() {
++            "late" => offset as u64 >= captures[3].prefix_len,
++            "middle" => {
++                offset as u64 >= captures[2].prefix_len
++                    && offset as u64 + old.len() as u64 <= captures[3].prefix_len
++            }
++            "early" => {
++                offset as u64 >= captures[0].prefix_len
++                    && offset as u64 + old.len() as u64 <= captures[1].prefix_len
++            }
++            other => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &last_inventory,
++                    Some(&session),
++                    &format!("{}-kind", edit.label),
++                    &format!("unknown edit kind {other}"),
++                    true,
++                );
++            }
++        };
++        if !offset_ok {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &last_inventory,
++                Some(&session),
++                &format!("{}-location", edit.label),
++                &format!(
++                    "predeclared {} edit at byte {} len {} is outside captured prefix interval",
++                    edit.kind,
++                    offset,
++                    old.len()
++                ),
++                true,
++            );
++        }
++        let source_before = sha(&current);
++        let next_source = splice(&current, offset, old.len(), new);
++        let t = Instant::now();
++        std::fs::write(run.join("main.tex"), &next_source).expect("source write");
++        let source_write_ns = t.elapsed().as_nanos() as u64;
++        if file_ident(&run.join("main.tex")) != sident {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &last_inventory,
++                Some(&session),
++                &format!("{}-source-inode", edit.label),
++                "main source inode changed",
++                false,
++            );
++        }
++        let prepass = inventory(&run);
++        let oracle_dir = seq_dir.join(format!("oracle-{}", edit.label));
++        copy_tree_preserving(&run, &oracle_dir);
++        assert_copy_preserved(
++            &prepass,
++            &inventory(&oracle_dir),
++            &format!("{name} prepass {}", edit.label),
++        );
++        let (oracle, ord) = ordinary_oracle(&oracle_dir, true);
++        if oracle.status.exit_failure {
++            save_pass(out, &format!("{name}/oracle-{}", edit.label), &oracle, &prepass);
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-oracle-exit", edit.label),
++                "ordinary clean oracle failed",
++                false,
++            );
++        }
++        let t = Instant::now();
++        if let Err(error) = session.request_source_revision(&disk_request()) {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-request", edit.label),
++                &format!("{error:?}"),
++                false,
++            );
++        }
++        let request_ns = t.elapsed().as_nanos() as u64;
++        let request_epoch = session.continuity_request_epoch().unwrap_or(0);
++        let t = Instant::now();
++        let outcome = pool.select(&session, &run_token, EditedInput::Disk);
++        let select_ns = t.elapsed().as_nanos() as u64;
++        let expected = expected_selection(&retained, &next_source);
++        let (
++            selected_id,
++            selected_snapshot,
++            selected_admission,
++            ticket_epoch,
++            ticket_head,
++            selected_name,
++        ) = match outcome {
++            SelectionOutcome::NotSelected(failure) => {
++                let durable = inventory(&run);
++                let detail = format!("{:?}", failure.kind);
++                let candidates: Vec<String> = failure
++                    .candidates
++                    .iter()
++                    .map(|candidate| {
++                        format!("id={} rejection={:?}", candidate.id.value(), candidate.rejection)
++                    })
++                    .collect();
++                let unchanged = outputs_unchanged(&prepass, &durable);
++                save_pass(
++                    out,
++                    &format!("{name}/oracle-{}", edit.label),
++                    &oracle,
++                    &prepass,
++                );
++                save_refusal_dir(
++                    out,
++                    &format!("{name}/refusal-{}", edit.label),
++                    &prepass,
++                    &durable,
++                    &format!(
++                        "phase=select\nkind={detail}\ncandidates={}\noutputs_unchanged={unchanged}\nhead={:?}\nrequest_epoch={request_epoch}\nowner={}\n",
++                        candidates.join(" || "),
++                        session.continuity_head(),
++                        owner_state(&session)
++                    ),
++                );
++                record(
++                    out,
++                    &jobj(&[
++                        jstr("row", name),
++                        jstr("pass", &edit.label),
++                        jstr("kind", "selection-refusal"),
++                        jnum("seq", seq),
++                        jnum("pass_no", pass_no),
++                        jstr("failure_kind", &detail),
++                        jstr("candidates", &candidates.join(" || ")),
++                        jbool("outputs_unchanged", unchanged),
++                        jnum("head", session.continuity_head().unwrap_or(0)),
++                        jnum("request_epoch", request_epoch),
++                        jstr("owner_state", &owner_state(&session)),
++                        jnum("source_write_ns", source_write_ns),
++                        jnum("request_ns", request_ns),
++                        jnum("select_ns", select_ns),
++                        jnum("oracle_total_ns", ord.total()),
++                        jstr("source_sha_before", &source_before),
++                        jstr("source_sha_after", &sha(&next_source)),
++                        jnum("edit_offset", offset),
++                        jstr("expected_capture", &edit.expected),
++                        jstr("actual_capture", &expected.as_ref().map(|(n, _)| n.clone()).unwrap_or_else(|| "none".into())),
++                    ]),
++                );
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &prepass,
++                    Some(&session),
++                    &format!("{}-select", edit.label),
++                    &detail,
++                    false,
++                );
++            }
++            SelectionOutcome::Selected(selected) => {
++                let actual = expected.as_ref().map(|(name, _)| name.clone());
++                let id = selected.id;
++                let snapshot = selected.snapshot;
++                let admission = selected.admission;
++                let (epoch, head) = {
++                    let cont = admission
++                        .continuity
++                        .as_ref()
++                        .expect("continuity admission");
++                    (cont.ticket.request_epoch(), cont.ticket.expected_head())
++                };
++                (id, snapshot, admission, epoch, head, actual)
++            }
++        };
++        let selected_matches = match &expected {
++            Some((_, expected_id)) => expected_id == &selected_id,
++            None => false,
++        };
++        let selected_is_declared = selected_name.as_deref() == Some(edit.expected.as_str());
++        record(
++            out,
++            &jobj(&[
++                jstr("row", name),
++                jstr("pass", &edit.label),
++                jstr("kind", "selection"),
++                jnum("seq", seq),
++                jnum("pass_no", pass_no),
++                jnum("selected_id", selected_id.value()),
++                jnum("selected_capture_id", Arc::as_ptr(&selected_snapshot.capture_id) as usize as u64),
++                jstr("selected_capture", selected_name.as_deref().unwrap_or("none")),
++                jstr("expected_capture", &edit.expected),
++                jbool("declared_capture_matches", selected_is_declared),
++                jbool("prefix_expectation_matches", selected_matches),
++                jnum("ticket_epoch", ticket_epoch),
++                jnum("ticket_head", ticket_head),
++                jnum("request_epoch", request_epoch),
++                jnum("head", session.continuity_head().unwrap_or(0)),
++                jnum("source_write_ns", source_write_ns),
++                jnum("request_ns", request_ns),
++                jnum("select_ns", select_ns),
++                jnum("edit_offset", offset),
++                jstr("source_sha_before", &source_before),
++                jstr("source_sha_after", &sha(&next_source)),
++            ]),
++        );
++        let t = Instant::now();
++        let mut branch = match selected_snapshot.instantiate_edited(selected_admission) {
++            Ok(branch) => branch,
++            Err(error) => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &prepass,
++                    Some(&session),
++                    &format!("{}-instantiate", edit.label),
++                    &format!("{error:?}"),
++                    false,
++                );
++            }
++        };
++        let instantiate_ns = t.elapsed().as_nanos() as u64;
++        let t = Instant::now();
++        let status = match branch.try_continue() {
++            Ok(status) => status,
++            Err(error) => {
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &prepass,
++                    Some(&session),
++                    &format!("{}-continue", edit.label),
++                    &format!("{error:?}"),
++                    false,
++                );
++            }
++        };
++        let continue_ns = t.elapsed().as_nanos() as u64;
++        let artifacts_now = artifacts(&mut branch);
++        let terminal_now = terminal(&branch);
++        if status.exit_failure {
++            let durable = inventory(&run);
++            save_refusal_artifacts(
++                out,
++                &format!("{name}/refusal-{}", edit.label),
++                &artifacts_now,
++                &terminal_now,
++                &prepass,
++                &durable,
++                "edited continuation exited with failure; not committed",
++            );
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-continue-exit", edit.label),
++                "edited continuation exited with failure",
++                false,
++            );
++        }
++        let t = Instant::now();
++        let committed = match branch.commit() {
++            Ok(committed) => committed,
++            Err(error) => {
++                let durable = inventory(&run);
++                save_refusal_artifacts(
++                    out,
++                    &format!("{name}/refusal-{}", edit.label),
++                    &artifacts_now,
++                    &terminal_now,
++                    &prepass,
++                    &durable,
++                    &format!("commit refused: {error:?}"),
++                );
++                return stop_sequence(
++                    out,
++                    &mut state,
++                    &run,
++                    &prepass,
++                    Some(&session),
++                    &format!("{}-commit", edit.label),
++                    &format!("{error:?}"),
++                    false,
++                );
++            }
++        };
++        let commit_ns = t.elapsed().as_nanos() as u64;
++        let pass = pass_from(&run, &committed, artifacts_now, terminal_now, status);
++        let diffs = compare_pass(&pass, &oracle, &format!("{name} {}", edit.label));
++        let oracle_equal = diffs.is_empty();
++        let aux = artifact_named(&pass.artifacts, "main.aux").to_vec();
++        let pdf = artifact_named(&pass.artifacts, "main.pdf").to_vec();
++        let aux_sha = sha(&aux);
++        let pdf_sha = sha(&pdf);
++        let aux_stable = state
++            .aux_series
++            .first()
++            .map(|first| first == &aux_sha)
++            .unwrap_or(false);
++        let pdf_distinct = pdf_sha != last_pdf;
++        let inode_stable = inode_map(&pass) == p0_inodes;
++        let durable_names_stable = names(&pass.inventory) == names(&last_inventory);
++        let dir_stable = dir_ident(&run) == dbefore;
++        let source_inode_stable = file_ident(&run.join("main.tex")) == sident;
++        let capture_stable = captures.iter().all(|capture| {
++            Arc::as_ptr(&capture.snapshot.capture_id) as usize as u64 == capture.capture_id
++                && capture.snapshot.fingerprint() == capture.fingerprint
++                && capture
++                    .snapshot
++                    .continuity
++                    .as_ref()
++                    .map(|continuity| {
++                        (
++                            continuity.capture_head,
++                            continuity.capture_request_epoch,
++                            hex32(&continuity.world_digest),
++                        )
++                    })
++                    == Some((
++                        capture.capture_head,
++                        capture.capture_epoch,
++                        capture.world_digest.clone(),
++                    ))
++        });
++        let receipt_write_through = pass
++            .receipt
++            .iter()
++            .filter(|receipt| receipt.contains("WriteThrough"))
++            .count();
++        let receipt_all_write_through = !pass.receipt.is_empty()
++            && pass.receipt.iter().all(|receipt| receipt.contains("WriteThrough"));
++        let selected_continuity = selected_snapshot.continuity.as_ref().expect("selected continuity");
++        let selected_capture_id = Arc::as_ptr(&selected_snapshot.capture_id) as usize as u64;
++        let actual_selected_capture = retained
++            .iter()
++            .find(|(_, id, _)| id == &selected_id)
++            .map(|(name, _, _)| name.clone())
++            .unwrap_or_else(|| "none".into());
++        let class = if seq == 1 {
++            if pass_no <= 2 {
++                "warmup"
++            } else {
++                "measured"
++            }
++        } else {
++            "navigation"
++        };
++        let primary_total_ns = select_ns + instantiate_ns + continue_ns + commit_ns;
++        let source_to_published_ns = source_write_ns + request_ns + primary_total_ns;
++        save_pass(out, &format!("{name}/{}", edit.label), &pass, &prepass);
++        save_pass(
++            out,
++            &format!("{name}/oracle-{}", edit.label),
++            &oracle,
++            &prepass,
++        );
++        record(
++            out,
++            &jobj(&[
++                jstr("row", name),
++                jstr("pass", &edit.label),
++                jstr("kind", "edit"),
++                jnum("seq", seq),
++                jnum("pass_no", pass_no),
++                jstr("class", class),
++                jstr("declared_kind", &edit.kind),
++                jstr("expected_capture", &edit.expected),
++                jstr("actual_selected_capture", &actual_selected_capture),
++                jbool(
++                    "declared_capture_matches",
++                    actual_selected_capture == edit.expected,
++                ),
++                jbool("prefix_expectation_matches", selected_matches),
++                jnum("selected_id", selected_id.value()),
++                jnum("selected_capture_id", selected_capture_id),
++                jstr("selected_fingerprint", &selected_snapshot.fingerprint()),
++                jnum("selected_capture_head", selected_continuity.capture_head),
++                jnum(
++                    "selected_capture_epoch",
++                    selected_continuity.capture_request_epoch,
++                ),
++                jstr(
++                    "selected_world_digest",
++                    &hex32(&selected_continuity.world_digest),
++                ),
++                jnum("ticket_epoch", ticket_epoch),
++                jnum("ticket_head", ticket_head),
++                jnum("pages", pass.status.pages),
++                jbool("exit_failure", pass.status.exit_failure),
++                jnum("head", pass.continuity_head.unwrap_or(0)),
++                jnum("request_epoch", request_epoch),
++                jnum("edit_offset", offset),
++                jnum("old_len", old.len()),
++                jnum("new_len", new.len()),
++                jstr("source_sha_before", &source_before),
++                jstr("source_sha_after", &sha(&next_source)),
++                jstr("aux_sha", &aux_sha),
++                jstr("pdf_sha", &pdf_sha),
++                jstr("log_sha", &sha(artifact_named(&pass.artifacts, "main.log"))),
++                jstr("artifacts_sha", &artifacts_digest(&pass.artifacts)),
++                jstr("terminal_sha", &sha(&pass.terminal)),
++                jstr("published", &published_hashes(&pass)),
++                jnum("source_write_ns", source_write_ns),
++                jnum("request_ns", request_ns),
++                jnum("select_ns", select_ns),
++                jnum("instantiate_ns", instantiate_ns),
++                jnum("continue_ns", continue_ns),
++                jnum("commit_ns", commit_ns),
++                jnum("primary_total_ns", primary_total_ns),
++                jnum("source_to_published_ns", source_to_published_ns),
++                jnum("oracle_total_ns", ord.total()),
++                jnum("oracle_setup_ns", ord.setup),
++                jnum("oracle_start_ns", ord.start),
++                jnum("oracle_compile_ns", ord.compile),
++                jnum("oracle_commit_ns", ord.commit),
++                jnum("internal_setup_ns", committed.timings.setup.as_nanos()),
++                jnum("internal_compile_ns", committed.timings.compile.as_nanos()),
++                jnum(
++                    "internal_publication_ns",
++                    committed.timings.publication.as_nanos()
++                ),
++                jnum("receipt_count", pass.receipt.len()),
++                jnum("receipt_write_through", receipt_write_through),
++                jbool("receipt_all_write_through", receipt_all_write_through),
++                jbool("oracle_equal", oracle_equal),
++                jstr("oracle_diffs", &diffs.join(" | ")),
++                jbool("aux_stable_vs_p0", aux_stable),
++                jbool("pdf_distinct", pdf_distinct),
++                jbool("inode_stable", inode_stable),
++                jbool("durable_names_stable", durable_names_stable),
++                jbool("dir_stable", dir_stable),
++                jbool("source_inode_stable", source_inode_stable),
++                jbool("capture_stable", capture_stable),
++            ]),
++        );
++        state.passes += 1;
++        state.head = session.continuity_head();
++        state.epoch = session.continuity_request_epoch();
++        state.aux_series.push(aux_sha);
++        state.pdf_series.push(pdf_sha);
++        write_sequence_summary(out, &state);
++        if !oracle_equal {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-oracle-mismatch", edit.label),
++                &diffs.join(" | "),
++                false,
++            );
++        }
++        if pass.continuity_head != Some(pass_no as u64 + 1)
++            || session.continuity_head() != Some(pass_no as u64 + 1)
++        {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-head", edit.label),
++                "publication head did not advance exactly once",
++                false,
++            );
++        }
++        if request_epoch != pass_no as u64 + 1 || ticket_epoch != request_epoch {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-epoch", edit.label),
++                "request epoch/ticket mismatch",
++                false,
++            );
++        }
++        if ticket_head != pass_no as u64 {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-ticket-head", edit.label),
++                "admission ticket did not bind the pre-publication head",
++                false,
++            );
++        }
++        if !inode_stable {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-inode", edit.label),
++                "published write-through inodes changed",
++                false,
++            );
++        }
++        if !durable_names_stable {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-durable-names", edit.label),
++                "durable output file set changed",
++                false,
++            );
++        }
++        if !dir_stable || !source_inode_stable {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-identity", edit.label),
++                "production directory or main source inode changed",
++                false,
++            );
++        }
++        if !capture_stable {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-capture", edit.label),
++                "a retained capture changed",
++                false,
++            );
++        }
++        if !receipt_all_write_through {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-receipt", edit.label),
++                "commit did not produce only write-through receipts",
++                false,
++            );
++        }
++        if !pdf_distinct {
++            return stop_sequence(
++                out,
++                &mut state,
++                &run,
++                &prepass,
++                Some(&session),
++                &format!("{}-pdf", edit.label),
++                "edit did not visibly change the PDF",
++                false,
++            );
++        }
++        last_inventory = pass.inventory.clone();
++        last_pdf = sha(&pdf);
++    }
++    state.complete = true;
++    write_sequence_summary(out, &state);
++    SeqOutcome {
++        complete: true,
++        driver_error: false,
++        stop: None,
++    }
++}
++
++fn run_external_refusal(out: &Path) -> bool {
++    let root = out.join("refusal");
++    let seed = root.join("seed");
++    std::fs::create_dir_all(&seed).expect("refusal seed dir");
++    let source = b"\\documentclass{article}\n\\input{repeat-seed}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\end{document}\n";
++    std::fs::write(seed.join("main.tex"), source).expect("refusal source");
++    std::fs::write(
++        seed.join("repeat-seed.tex"),
++        b"\\newcommand{\\repeatseed}{SEED-1}\n\\typeout{REPEAT-SEED-1}\n",
++    )
++    .expect("refusal seed input");
++    let seed_session = open_plain(&seed);
++    let mut seed_attempt = seed_session.start(disk_request()).expect("refusal seed start");
++    assert!(
++        !seed_attempt.try_run().expect("refusal seed run").exit_failure,
++        "refusal seed failed"
++    );
++    seed_attempt.commit().expect("refusal seed commit");
++    let run = root.join("run");
++    copy_tree_preserving(&seed, &run);
++    let session = open_fs_cont(&run);
++    let mut owner = match session.start(disk_request()) {
++        Ok(owner) => owner,
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "refusal"),
++                    jstr("pass", "error"),
++                    jstr("phase", "start"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    if let Err(detail) = pause_owner(&mut owner, SnapshotBoundary::AfterFirstShipout) {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "refusal"),
++                jstr("pass", "error"),
++                jstr("phase", "pause"),
++                jstr("detail", &detail),
++            ]),
++        );
++        return false;
++    }
++    let snapshot = match owner.snapshot() {
++        Ok(snapshot) => Arc::new(snapshot),
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "refusal"),
++                    jstr("pass", "error"),
++                    jstr("phase", "snapshot"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
++    if let Err(error) = pool.retain(&session, Arc::clone(&snapshot)) {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "refusal"),
++                jstr("pass", "error"),
++                jstr("phase", "retain"),
++                jstr("detail", &format!("{error:?}")),
++            ]),
++        );
++        return false;
++    }
++    if let Err(error) = owner.try_continue() {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "refusal"),
++                jstr("pass", "error"),
++                jstr("phase", "p0-continue"),
++                jstr("detail", &format!("{error:?}")),
++            ]),
++        );
++        return false;
++    }
++    if let Err(error) = owner.commit() {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "refusal"),
++                jstr("pass", "error"),
++                jstr("phase", "p0-commit"),
++                jstr("detail", &format!("{error:?}")),
++            ]),
++        );
++        return false;
++    }
++    let head_before = session.continuity_head();
++    let epoch_before = session.continuity_request_epoch();
++    let capture_fp = snapshot.fingerprint();
++    let before = inventory(&run);
++    let aux_before = std::fs::read(run.join("main.aux")).expect("aux before");
++    let log_before = std::fs::read(run.join("main.log")).expect("log before");
++    let pdf_before = std::fs::read(run.join("main.pdf")).expect("pdf before");
++    std::fs::write(
++        run.join("repeat-seed.tex"),
++        b"\\newcommand{\\repeatseed}{SEED-9}\n\\typeout{REPEAT-SEED-9}\n",
++    )
++    .expect("changed semantic input");
++    let current = std::fs::read(run.join("main.tex")).expect("refusal current source");
++    let edited = String::from_utf8(current)
++        .expect("refusal source utf8")
++        .replace("Second page text.", "Second page refusal text.");
++    std::fs::write(run.join("main.tex"), edited).expect("refusal main edit");
++    if let Err(error) = session.request_source_revision(&disk_request()) {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "refusal"),
++                jstr("pass", "error"),
++                jstr("phase", "request"),
++                jstr("detail", &format!("{error:?}")),
++            ]),
++        );
++        return false;
++    }
++    let epoch_after = session.continuity_request_epoch();
++    let outcome = pool.select(&session, &run_token_for(&snapshot), EditedInput::Disk);
++    let after = inventory(&run);
++    let outputs_same = outputs_unchanged(&before, &after);
++    let aux_same = std::fs::read(run.join("main.aux")).expect("aux after") == aux_before;
++    let log_same = std::fs::read(run.join("main.log")).expect("log after") == log_before;
++    let pdf_same = std::fs::read(run.join("main.pdf")).expect("pdf after") == pdf_before;
++    let head_after = session.continuity_head();
++    let owner_current = matches!(
++        session
++            .continuity_owner()
++            .expect("owner")
++            .borrow()
++            .state(),
++        PublicationOwnerState::Current(_)
++    );
++    std::fs::write(root.join("durable-before.tsv"), inv_tsv(&before)).expect("before tsv");
++    std::fs::write(root.join("durable-after.tsv"), inv_tsv(&after)).expect("after tsv");
++    match outcome {
++        SelectionOutcome::Selected(selected) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "refusal"),
++                    jstr("pass", "changed-semantic-input"),
++                    jstr("kind", "unexpected-selection"),
++                    jnum("selected_id", selected.id.value()),
++                    jbool("head_preserved", head_after == Some(1)),
++                ]),
++            );
++            false
++        }
++        SelectionOutcome::NotSelected(failure) => {
++            let detail = format!("{:?}", failure.kind);
++            let candidates: Vec<String> = failure
++                .candidates
++                .iter()
++                .map(|candidate| {
++                    format!("id={} rejection={:?}", candidate.id.value(), candidate.rejection)
++                })
++                .collect();
++            let expected_kind = matches!(
++                failure.kind,
++                SelectionFailureKind::NeedsClean { .. }
++                    | SelectionFailureKind::NeedsNewSession { .. }
++            );
++            let expected_candidate = candidates.iter().any(|candidate| {
++                candidate.contains("ReadsetChanged")
++                    || candidate.contains("ExternalSourceChanged")
++                    || candidate.contains("Changed")
++            });
++            let owner = owner_state(&session);
++            std::fs::write(
++                root.join("refusal.tsv"),
++                format!(
++                    "kind={detail}\nexpected_kind={expected_kind}\nexpected_candidate={expected_candidate}\ncandidates={}\nhead_before={head_before:?}\nhead_after={head_after:?}\nepoch_before={epoch_before:?}\nepoch_after={epoch_after:?}\noutputs_unchanged={outputs_same}\naux_same={aux_same}\nlog_same={log_same}\npdf_same={pdf_same}\nowner_state={owner}\ncapture_fp_before={capture_fp}\ncapture_fp_after={}\n",
++                    candidates.join(" || "),
++                    snapshot.fingerprint(),
++                ),
++            )
++            .expect("refusal tsv");
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "refusal"),
++                    jstr("pass", "changed-semantic-input"),
++                    jstr("kind", "selection-refusal"),
++                    jstr("failure_kind", &detail),
++                    jstr("candidates", &candidates.join(" || ")),
++                    jbool("expected_kind", expected_kind),
++                    jbool("expected_candidate", expected_candidate),
++                    jnum("head_before", head_before.unwrap_or(0)),
++                    jnum("head_after", head_after.unwrap_or(0)),
++                    jnum("epoch_before", epoch_before.unwrap_or(0)),
++                    jnum("epoch_after", epoch_after.unwrap_or(0)),
++                    jbool("durable_outputs_unchanged", outputs_same),
++                    jbool("aux_same", aux_same),
++                    jbool("log_same", log_same),
++                    jbool("pdf_same", pdf_same),
++                    jbool("owner_current", owner_current),
++                    jstr("owner_state", &owner),
++                    jstr("capture_fp_before", &capture_fp),
++                    jstr("capture_fp_after", &snapshot.fingerprint()),
++                ]),
++            );
++            expected_kind
++                && expected_candidate
++                && outputs_same
++                && aux_same
++                && log_same
++                && pdf_same
++                && head_after == Some(1)
++                && aux_same
++                && owner_current
++                && snapshot.fingerprint() == capture_fp
++        }
++    }
++}
++
++fn run_token_for(snapshot: &SessionSnapshot) -> super::snapshot::RunToken {
++    snapshot
++        .run_token()
++        .expect("snapshot run token")
++        .clone()
++}
++
++fn neutrality_variant(
++    root: &Path,
++    tag: &str,
++    taps: bool,
++) -> Result<(Pass, Pass), String> {
++    let run = root.join(tag);
++    copy_tree_preserving(&root.join("seed"), &run);
++    let t = tick(taps);
++    let session = Session::new(
++        &format_path().expect("genuine format"),
++        &run,
++        fs_cont_profile(),
++    )
++    .map_err(|error| format!("neutrality session: {error:?}"))?;
++    let _session_new = took(t);
++    let t = tick(taps);
++    let mut owner = session
++        .start(disk_request())
++        .map_err(|error| format!("neutrality start: {error:?}"))?;
++    let _start = took(t);
++    let t = tick(taps);
++    pause_owner(&mut owner, SnapshotBoundary::AfterFirstShipout)?;
++    let _pause = took(t);
++    let t = tick(taps);
++    let snapshot = Arc::new(
++        owner
++            .snapshot()
++            .map_err(|error| format!("neutrality capture: {error:?}"))?,
++    );
++    let _capture = took(t);
++    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
++    let t = tick(taps);
++    pool.retain(&session, Arc::clone(&snapshot))
++        .map_err(|error| format!("neutrality retain: {error:?}"))?;
++    let _retain = took(t);
++    let prepass0 = inventory(&run);
++    let t = tick(taps);
++    owner
++        .try_continue()
++        .map_err(|error| format!("neutrality p0 continue: {error:?}"))?;
++    let _p0_continue = took(t);
++    let p0_artifacts = artifacts(&mut owner);
++    let p0_terminal = terminal(&owner);
++    let t = tick(taps);
++    let committed0 = owner
++        .commit()
++        .map_err(|error| format!("neutrality p0 commit: {error:?}"))?;
++    let _p0_commit = took(t);
++    let p0 = pass_from(&run, &committed0, p0_artifacts, p0_terminal, committed0.status);
++    save_pass(root, &format!("neutrality/{tag}/p0"), &p0, &prepass0);
++    let current = std::fs::read_to_string(run.join("main.tex"))
++        .map_err(|error| format!("neutrality source: {error}"))?;
++    let edited = current.replace("Second page text.", "Second page neutral edit.");
++    if edited == current {
++        return Err("neutrality edit did not apply".into());
++    }
++    let t = tick(taps);
++    std::fs::write(run.join("main.tex"), edited.as_bytes())
++        .map_err(|error| format!("neutrality write: {error}"))?;
++    let _write = took(t);
++    let prepass1 = inventory(&run);
++    let t = tick(taps);
++    session
++        .request_source_revision(&disk_request())
++        .map_err(|error| format!("neutrality request: {error:?}"))?;
++    let _request = took(t);
++    let t = tick(taps);
++    let selected = match pool.select(&session, &run_token_for(&snapshot), EditedInput::Disk) {
++        SelectionOutcome::Selected(selected) => selected,
++        SelectionOutcome::NotSelected(failure) => {
++            return Err(format!("neutrality selection refused: {:?}", failure.kind));
++        }
++    };
++    let _select = took(t);
++    let t = tick(taps);
++    let mut branch = selected
++        .instantiate()
++        .map_err(|error| format!("neutrality instantiate: {error:?}"))?;
++    let _instantiate = took(t);
++    let t = tick(taps);
++    let status = branch
++        .try_continue()
++        .map_err(|error| format!("neutrality continue: {error:?}"))?;
++    let _continue = took(t);
++    let artifacts1 = artifacts(&mut branch);
++    let terminal1 = terminal(&branch);
++    let t = tick(taps);
++    let committed1 = branch
++        .commit()
++        .map_err(|error| format!("neutrality commit: {error:?}"))?;
++    let _commit = took(t);
++    let p1 = pass_from(&run, &committed1, artifacts1, terminal1, status);
++    save_pass(root, &format!("neutrality/{tag}/e1"), &p1, &prepass1);
++    Ok((p0, p1))
++}
++
++fn run_neutrality(out: &Path) -> bool {
++    let root = out.join("neutrality");
++    let seed = root.join("seed");
++    std::fs::create_dir_all(&seed).expect("neutrality seed dir");
++    std::fs::write(seed.join("main.tex"), NORMAL_TWO_PAGE).expect("neutrality source");
++    let seed_session = open_plain(&seed);
++    let mut seed_attempt = seed_session.start(disk_request()).expect("neutrality seed start");
++    assert!(
++        !seed_attempt.try_run().expect("neutrality seed run").exit_failure,
++        "neutrality seed failed"
++    );
++    seed_attempt.commit().expect("neutrality seed commit");
++    let on = neutrality_variant(&root, "taps-on", true);
++    let off = neutrality_variant(&root, "taps-off", false);
++    match (on, off) {
++        (Ok((on_p0, on_p1)), Ok((off_p0, off_p1))) => {
++            let mut diffs = Vec::new();
++            diffs.extend(compare_pass(&on_p0, &off_p0, "neutrality P0"));
++            diffs.extend(compare_pass(&on_p1, &off_p1, "neutrality E1"));
++            let equal = diffs.is_empty();
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "neutrality"),
++                    jstr("pass", "taps"),
++                    jbool("equal", equal),
++                    jstr("diffs", &diffs.join(" | ")),
++                    jstr("p0_artifacts_sha", &artifacts_digest(&on_p0.artifacts)),
++                    jstr("p1_artifacts_sha", &artifacts_digest(&on_p1.artifacts)),
++                    jstr("p0_terminal_sha", &sha(&on_p0.terminal)),
++                    jstr("p1_terminal_sha", &sha(&on_p1.terminal)),
++                    jstr("p0_published", &published_hashes(&on_p0)),
++                    jstr("p1_published", &published_hashes(&on_p1)),
++                ]),
++            );
++            equal
++        }
++        (on, off) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "neutrality"),
++                    jstr("pass", "taps"),
++                    jbool("equal", false),
++                    jstr(
++                        "diffs",
++                        &format!(
++                            "on_err={:?} off_err={:?}",
++                            on.err(),
++                            off.err()
++                        ),
++                    ),
++                ]),
++            );
++            false
++        }
++    }
++}
++
++fn run_recovery(out: &Path, source_seq: &str) -> bool {
++    let root = out.join("recovery");
++    let run = root.join("run");
++    let source_run = out.join(source_seq).join("run");
++    if !source_run.is_dir() {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "recovery"),
++                jstr("pass", "error"),
++                jstr("phase", "source"),
++                jstr("detail", "source sequence run missing"),
++            ]),
++        );
++        return false;
++    }
++    std::fs::create_dir_all(&root).expect("recovery dir");
++    copy_tree_preserving(&source_run, &run);
++    let prepass = inventory(&source_run);
++    assert_copy_preserved(&prepass, &inventory(&run), "recovery prepass");
++    let clean_oracle_dir = root.join("clean-oracle");
++    copy_tree_preserving(&run, &clean_oracle_dir);
++    let (clean_oracle, clean_ord) = ordinary_oracle(&clean_oracle_dir, true);
++    let clean_session = open_plain(&run);
++    let mut clean_attempt = clean_session.start(disk_request()).expect("recovery clean start");
++    let status = clean_attempt.try_run().expect("recovery clean run");
++    let artifacts_clean = artifacts(&mut clean_attempt);
++    let terminal_clean = terminal(&clean_attempt);
++    let committed_clean = match clean_attempt.commit() {
++        Ok(committed) => committed,
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "recovery"),
++                    jstr("pass", "error"),
++                    jstr("phase", "clean-commit"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    let clean = pass_from(&run, &committed_clean, artifacts_clean, terminal_clean, status);
++    let clean_diffs = compare_pass(&clean, &clean_oracle, "recovery clean");
++    save_pass(out, "recovery/clean", &clean, &prepass);
++    save_pass(out, "recovery/clean-oracle", &clean_oracle, &prepass);
++    record(
++        out,
++        &jobj(&[
++            jstr("row", "recovery"),
++            jstr("pass", "clean"),
++            jnum("pages", clean.status.pages),
++            jbool("exit_failure", clean.status.exit_failure),
++            jbool("oracle_equal", clean_diffs.is_empty()),
++            jstr("diffs", &clean_diffs.join(" | ")),
++            jstr("pdf_sha", &sha(artifact_named(&clean.artifacts, "main.pdf"))),
++            jstr("aux_sha", &sha(artifact_named(&clean.artifacts, "main.aux"))),
++            jnum("oracle_total_ns", clean_ord.total()),
++        ]),
++    );
++    if !clean_diffs.is_empty() {
++        return false;
++    }
++    let session = open_fs_cont(&run);
++    let mut owner = match session.start(disk_request()) {
++        Ok(owner) => owner,
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "recovery"),
++                    jstr("pass", "error"),
++                    jstr("phase", "c2-start"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    if let Err(detail) = pause_owner(&mut owner, SnapshotBoundary::AfterFirstShipout) {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "recovery"),
++                jstr("pass", "error"),
++                jstr("phase", "c2-pause"),
++                jstr("detail", &detail),
++            ]),
++        );
++        return false;
++    }
++    let snapshot = match owner.snapshot() {
++        Ok(snapshot) => Arc::new(snapshot),
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "recovery"),
++                    jstr("pass", "error"),
++                    jstr("phase", "c2-snapshot"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
++    let id = match pool.retain(&session, Arc::clone(&snapshot)) {
++        Ok(RetainOutcome::Retained { id, .. }) => id,
++        Ok(RetainOutcome::AlreadyRetained(id)) => id,
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "recovery"),
++                    jstr("pass", "error"),
++                    jstr("phase", "c2-retain"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    let capture = capture_facts("c2", Arc::clone(&snapshot), id, 1, &sha(&std::fs::read(run.join("main.tex")).expect("recovery source")));
++    write_capture_record(out, "recovery", &capture, 0);
++    let prepass0 = inventory(&run);
++    let oracle_dir = root.join("oracle-p0");
++    copy_tree_preserving(&run, &oracle_dir);
++    assert_copy_preserved(&prepass0, &inventory(&oracle_dir), "recovery c2 prepass");
++    let (oracle, ord) = ordinary_oracle(&oracle_dir, true);
++    if let Err(error) = owner.try_continue() {
++        record(
++            out,
++            &jobj(&[
++                jstr("row", "recovery"),
++                jstr("pass", "error"),
++                jstr("phase", "c2-continue"),
++                jstr("detail", &format!("{error:?}")),
++            ]),
++        );
++        return false;
++    }
++    let artifacts0 = artifacts(&mut owner);
++    let terminal0 = terminal(&owner);
++    let committed = match owner.commit() {
++        Ok(committed) => committed,
++        Err(error) => {
++            record(
++                out,
++                &jobj(&[
++                    jstr("row", "recovery"),
++                    jstr("pass", "error"),
++                    jstr("phase", "c2-commit"),
++                    jstr("detail", &format!("{error:?}")),
++                ]),
++            );
++            return false;
++        }
++    };
++    let p0 = pass_from(&run, &committed, artifacts0, terminal0, committed.status);
++    let diffs = compare_pass(&p0, &oracle, "recovery c2 p0");
++    save_pass(out, "recovery/c2-p0", &p0, &prepass0);
++    save_pass(out, "recovery/c2-oracle", &oracle, &prepass0);
++    record(
++        out,
++        &jobj(&[
++            jstr("row", "recovery"),
++            jstr("pass", "c2-p0"),
++            jnum("pages", p0.status.pages),
++            jnum("head", p0.continuity_head.unwrap_or(0)),
++            jbool("oracle_equal", diffs.is_empty()),
++            jstr("diffs", &diffs.join(" | ")),
++            jstr("capture_fp", &capture.fingerprint),
++            jnum("prefix_len", capture.prefix_len),
++            jstr("pdf_sha", &sha(artifact_named(&p0.artifacts, "main.pdf"))),
++            jstr("aux_sha", &sha(artifact_named(&p0.artifacts, "main.aux"))),
++            jnum("oracle_total_ns", ord.total()),
++        ]),
++    );
++    diffs.is_empty() && p0.continuity_head == Some(1)
++}
++
++#[test]
++fn root_selector_measure() {
++    if !enabled() {
++        eprintln!("skipping root selector measurement: set LRS_ROOT_SELECTOR_RUN=1");
++        return;
++    }
++    let out = out_root();
++    std::fs::create_dir_all(&out).expect("output root");
++    let edits_path = out.join("edits.tsv");
++    let edits = parse_edits(&edits_path);
++    let seq1 = run_sequence(&out, 1, "sequence1", &edits);
++    let seq2 = run_sequence(&out, 2, "sequence2", &edits);
++    let refusal_ok = run_external_refusal(&out);
++    let neutrality_ok = run_neutrality(&out);
++    let recovery_source = if out.join("sequence2").join("run").is_dir() {
++        "sequence2"
++    } else {
++        "sequence1"
++    };
++    let recovery_ok = run_recovery(&out, recovery_source);
++    record(
++        &out,
++        &jobj(&[
++            jstr("row", "summary"),
++            jstr("pass", "sequences"),
++            jbool("seq1_complete", seq1.complete),
++            jbool("seq2_complete", seq2.complete),
++            jstr("seq1_stop", seq1.stop.as_deref().unwrap_or("")),
++            jstr("seq2_stop", seq2.stop.as_deref().unwrap_or("")),
++            jbool("seq1_driver_error", seq1.driver_error),
++            jbool("seq2_driver_error", seq2.driver_error),
++            jbool("external_refusal_ok", refusal_ok),
++            jbool("neutrality_ok", neutrality_ok),
++            jbool("recovery_ok", recovery_ok),
++            jstr("recovery_source", recovery_source),
++        ]),
++    );
++    std::fs::write(
++        out.join("result.txt"),
++        format!(
++            "seq1_complete={}\tseq2_complete={}\tseq1_driver_error={}\tseq2_driver_error={}\texternal_refusal_ok={refusal_ok}\tneutrality_ok={neutrality_ok}\trecovery_ok={recovery_ok}\n",
++            seq1.complete, seq2.complete, seq1.driver_error, seq2.driver_error
++        ),
++    )
++    .expect("result");
++    assert!(!seq1.driver_error && !seq2.driver_error, "driver/predeclare error");
++}

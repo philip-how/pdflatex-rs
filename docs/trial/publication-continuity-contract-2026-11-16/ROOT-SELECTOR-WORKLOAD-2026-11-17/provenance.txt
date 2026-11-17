@@ -1,0 +1,76 @@
+# Provenance — real-02010 root-selector workload
+
+Actual UTC 2026-11-17:
+- research start 15:39Z; capture scout completed 16:03:25Z; predeclaration
+  frozen 16:05Z; retained measurement 16:11:04–16:11:14Z; independent check
+  completed 16:20Z.
+
+## Accepted inputs (not re-run)
+
+- Base/docs head 32fb49817a312621b6089f83372e909e62630605.
+- Accepted source 18e582204eb3560b441f59fd089b689de14fdae8.
+- Accepted crates tree ae1e1f8efe2ec940529134b48c2d8125b42839c9.
+- Accepted merge 1b21112e (full ancestry).
+- Accepted suite 796 passed / 0 failed / 66 ignored / 25 sections / schema33;
+  final scoped Sol HIGH GO 74 independent / 26 new. No source delta after merge.
+- Accepted frozen debug helper
+  /var/tmp/lrs-bounded-selection-final-2026-11-17/helpers/lrs_vm-bounded-selection-final-18e58220
+  107102248 B SHA256 ea7503ecdb8089e26bfc4f2cee02812adcb9d3d52051ce5b24db5c2b37716c62;
+  retained and not rebuilt by this run.
+
+## Measurement driver
+
+- Temporary cfg(test) driver added to
+  `crates/lrs-vm/src/session/root_selector_workload_tests.rs` and registered in
+  `crates/lrs-vm/src/session/mod.rs`; full patch in `driver.patch`.
+- Release lib test build:
+  `cargo test --release -p lrs-vm --lib --no-run --offline -j1`,
+  CARGO_INCREMENTAL=0, TMPDIR=/var/tmp, canonical target
+  /var/tmp/hyperref-canonical-role-2026-11-15/target, serial.
+- Frozen measurement helper
+  `helpers/lrs_vm-root-selector-measure-18e58220`
+  10482440 B SHA256 4977b2e6e1bf8932090115f2cfbf899e41b382848c6f26104b58b3e942a18a65.
+  504 total test names (accepted 502 + 2 temporary driver tests).
+- Build toolchain rustc 1.99.1 / cargo 1.99.1. Host Linux
+  philip-lenovo 6.17.0-41-generic x86_64, 8 logical CPUs, pinned CPU 3,
+  serial one-job, fixed clock 946684800, warm cache, normal stack
+  (RUST_MIN_STACK explicitly unset; the old 16 MiB research setting was not
+  inherited).
+- The target path `release/deps/lrs_vm-2e9ad020dd81c7a8` is a stable Cargo
+  output name and was rebuilt in place for this source. The earlier
+  repeat-latency frozen helper copy at
+  /var/tmp/lrs-repeat-latency-2026-11-17/helpers/ is a separate retained file
+  and was not touched.
+
+## Fixture and format pins
+
+- Fixture `/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate`
+- main.tex 101568 B SHA256 8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+- main.aux 9160 B SHA256 d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca (warm aux)
+- main.log 18251 B SHA256 8d295c540cd91983cbbb85146162d06f8e85e3ff6e1f2617d2cd0c2e4da17633
+- main.pdf 389815 B SHA256 f929b9a3f7d1a75a9ad36977a8d9bcb733802f012825cc66fa5d2ce0a1113139
+- Genuine format 11326570 B
+  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+  SHA256 a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea;
+  never rebuilt or overwritten.
+- Predeclared `edits.tsv` SHA256
+  032a2a75ab343f38cfcd92aeaafba4fa1ec49f14fc743f5a4b9ea40c106318a9;
+  `predeclaration.json` SHA256
+  5ce13cc9756de539862625da501f24d7abcaedd6bd35cb204e5e356687ef96c9;
+  scout `setup/captures.tsv` SHA256
+  9094e3be15b4d8f8592563b496db13acdb529dd95420a954e8ab71a2527335da.
+
+## Storage
+
+- 15:38Z reported 4367388672 B free; 16:00:07Z actual before the first build
+  command 4119642112 B (3.84 GiB). The drop was external T3 state/WAL growth,
+  not this work.
+- Canonical target 3.1 GiB; no duplicate target, no cleanup, no old
+  proof/helper/format removal.
+- Retained evidence tree 37 MiB; final actual free 4085927936 B (3.81 GiB);
+  hard stop 1.5 GiB never approached.
+- Process note: the first-build nominal 4 GiB floor was not met at the moment
+  of build because of the external state growth. The canonical target already
+  contained the accepted-suite build; this was a later delta release-test
+  rebuild (the plan's later-build floor is 3 GiB) with a measured peak far
+  below the remaining 3.8 GiB. Disclosed for root disposition.
