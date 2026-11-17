@@ -1,5 +1,31 @@
 # latex-rs current manager handoff
 
+## ACTIVE bounded-selection design update — 2026-11-17T12:48:03Z
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Adelegate-task%3Afee7e8af-53a7-43b0-97f2-c0a8c57b1e74`**,
+child `thread:delegated-task:command%3Amcp%3A995ee9c8-16fe-4cc5-be79-669d2bc5c4d4%3Adelegate-task%3Afee7e8af-53a7-43b0-97f2-c0a8c57b1e74`,
+opencode/deepseek-v4.1-flash variantmax VERIFIED, new isolated docs-only design
+froma278c6c4/accepted770/crates4dd. All older research/source/review tasksCOMPLETE.
+Root FIRST actualtime+notes then updated SAME75b3 and VERIFIEDenabled/bound
+c5manager/next2026-11-18T00:55 BEFOREpaidlaunch. Budget30–45/cap60,
+STOP13:50UTC. NO BUILDS/tests/timings/source edits/children/models/Arena/reviews/
+extra worktree/PR/maintrialpush. Source-reading+own docs feature only.
+
+Authoritative ROOT-RETENTION-UPDATE-BRIEF.md: update old699 proposal usingactual
+770 Session/snapshot/admission/PublicationOwner seams, countbounded sameoriginal
+run selection with indexordering ONLY +unchanged fulladmission/latest verified
+head/world; no semantic-input waiver or diskadoption. Define missing RunToken/
+lineage versuscaptureid, rank/tie/eviction/cap/lease, NeedsClean/NewSession,
+wrongrun/job/source/session/descendant/overflow/stalehead/aux/root/read-ahead
+proof plan. Repeatedpublication solved oldsingle-publication blocker; no
+productionimplementation/sourceGO/selector/pool/COW/daemon/UI/API/speed claim.
+Root decides implementation after reading. No cachework authorized now.
+
+Freeafterrootcleanup~3.45GB/311pinsunchanged; this taskNO BUILD. Futurebuild
+minimum3GiB+realisticpeak/artifactallowance and per-stagechecks, hardfloor1.5GiB.
+PreserveALLsource/history/proofs/helpers/formats. No paidproviderfallback or
+poll/watchers/extra wakes. Persist thenEND, completion wakes root.
+
 ## Commit attribution COMPLETE; storage restored — 2026-11-17 ~12:42UTC
 
 635445b6 attribution task COMPLETE; no active paid tasks until next design ID
