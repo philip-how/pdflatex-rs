@@ -35,8 +35,8 @@ use crate::{InputName, Vm};
 
 use super::continuity::ContinuitySnapshot;
 use super::edit::{
-    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, MainSourceOrigin,
-    SessionEditAdmission,
+    self, EditAdmissionError, EditSnapshotBaseline, EditedInput, MainSourceBaseline,
+    MainSourceOrigin, SessionEditAdmission, SourceRevisionProvenance,
 };
 use super::{AttemptError, AttemptPhase, AttemptStatus, CompileAttempt, Session};
 
@@ -155,6 +155,30 @@ impl PartialEq for RunToken {
 
 impl Eq for RunToken {}
 
+/// Opaque process-local identity for one independently instantiated edited
+/// branch.  It is not a publication ticket, is never serialized and is minted
+/// only for a continuity branch.
+#[derive(Clone, Debug)]
+pub(crate) struct BranchToken(Arc<()>);
+
+impl BranchToken {
+    pub(crate) fn new() -> BranchToken {
+        BranchToken(Arc::new(()))
+    }
+
+    pub(crate) fn same(&self, other: &BranchToken) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl PartialEq for BranchToken {
+    fn eq(&self, other: &BranchToken) -> bool {
+        self.same(other)
+    }
+}
+
+impl Eq for BranchToken {}
+
 /// Continuity-only lineage.  The ordinary/untracked path carries `None`, so it
 /// allocates no run token.  An edited branch keeps the parent run token but is
 /// explicitly a descendant and never a retention candidate.
@@ -162,13 +186,15 @@ impl Eq for RunToken {}
 pub(crate) enum SnapshotLineage {
     Original { run: RunToken },
     EditedDescendant { run: RunToken },
+    StagedReplacement { run: RunToken },
 }
 
 impl SnapshotLineage {
     pub(crate) fn run(&self) -> &RunToken {
         match self {
             SnapshotLineage::Original { run }
-            | SnapshotLineage::EditedDescendant { run } => run,
+            | SnapshotLineage::EditedDescendant { run }
+            | SnapshotLineage::StagedReplacement { run } => run,
         }
     }
 
@@ -176,14 +202,34 @@ impl SnapshotLineage {
         matches!(self, SnapshotLineage::Original { .. })
     }
 
+    pub(crate) fn is_edited(&self) -> bool {
+        matches!(self, SnapshotLineage::EditedDescendant { .. })
+    }
+
     pub(crate) fn into_edited(self) -> SnapshotLineage {
         match self {
             SnapshotLineage::Original { run }
-            | SnapshotLineage::EditedDescendant { run } => {
+            | SnapshotLineage::EditedDescendant { run }
+            | SnapshotLineage::StagedReplacement { run } => {
                 SnapshotLineage::EditedDescendant { run }
             }
         }
     }
+}
+
+/// Plain-data binding for one staged replacement snapshot.  It is not a
+/// publication ticket and carries no live owner handle.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StagedBinding {
+    pub(crate) branch_token: BranchToken,
+    pub(crate) from_generation: u64,
+    pub(crate) to_generation: u64,
+    pub(crate) request_epoch: u64,
+    pub(crate) head_before: u64,
+    pub(crate) head_after: u64,
+    pub(crate) source: MainSourceBaseline,
+    pub(crate) provenance: SourceRevisionProvenance,
+    pub(crate) current_inode: Option<(u64, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -240,6 +286,9 @@ pub(crate) struct SessionSnapshot {
     /// Plain-data continuity binding captured with this checkpoint.  The
     /// owner handle itself is deliberately absent.
     pub(crate) continuity: Option<ContinuitySnapshot>,
+    /// Present only for a staged replacement snapshot; never for an original or
+    /// ordinary snapshot.
+    pub(crate) staged: Option<StagedBinding>,
 }
 
 /// Result of running toward a requested boundary.
@@ -428,6 +477,7 @@ impl CompileAttempt {
                     key: ticket.key().clone(),
                     capture_request_epoch: owner.request_epoch(),
                     capture_head: owner.head(),
+                    capture_generation: owner.generation(),
                     world_digest: world.world_digest(),
                     main,
                 })
@@ -447,6 +497,130 @@ impl CompileAttempt {
             vm,
             lineage: self.lineage.clone(),
             continuity,
+            staged: None,
+        })
+    }
+
+    /// Capture one immutable staged replacement from a paused edited branch.
+    /// All source/guard/world/owner checks happen on a clone; failure leaves
+    /// the branch untouched.
+    pub(crate) fn snapshot_staged_replacement(&self) -> Result<SessionSnapshot, SnapshotError> {
+        if self.phase != AttemptPhase::Paused {
+            return Err(SnapshotError::NotPaused);
+        }
+        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
+            return Err(SnapshotError::Unsupported(
+                "active loaded-checkpoint tracking guards are not snapshotable".into(),
+            ));
+        }
+        if self.vm.done || self.vm.fatal || self.vm.pdf_aborted {
+            return Err(SnapshotError::Unsupported(
+                "attempt is not a live paused state".into(),
+            ));
+        }
+        let branch_token = self
+            .branch_token
+            .as_ref()
+            .ok_or_else(|| {
+                SnapshotError::Unsupported("staged capture needs an edited branch".into())
+            })?
+            .clone();
+        let lineage = self.lineage.as_ref().ok_or_else(|| {
+            SnapshotError::Unsupported("staged capture needs continuity lineage".into())
+        })?;
+        if !lineage.is_edited() {
+            return Err(SnapshotError::Unsupported(
+                "staged capture needs an edited continuity branch".into(),
+            ));
+        }
+        let run = lineage.run().clone();
+        let ticket = self.continuity.as_ref().ok_or_else(|| {
+            SnapshotError::Unsupported("staged capture needs a continuity ticket".into())
+        })?;
+        let (key, request_epoch, generation, head, world) = {
+            let owner = ticket.handle().borrow();
+            owner
+                .check_publication(ticket)
+                .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+            let world = owner.current_world().cloned().ok_or_else(|| {
+                SnapshotError::Unsupported("continuity owner has no verified current world".into())
+            })?;
+            (
+                ticket.key().clone(),
+                ticket.request_epoch(),
+                owner.generation(),
+                owner.head(),
+                world,
+            )
+        };
+        if generation != 0 {
+            return Err(SnapshotError::Unsupported(
+                "chained staged promotion is unsupported in this slice".into(),
+            ));
+        }
+        let to_generation = generation
+            .checked_add(1)
+            .ok_or_else(|| SnapshotError::Unsupported("checkpoint generation overflow".into()))?;
+        let head_after = head
+            .checked_add(1)
+            .ok_or_else(|| SnapshotError::Unsupported("publication head overflow".into()))?;
+        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let derived = edit::capture_derived_edit_baseline(&vm, ticket)
+            .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
+        let main = super::continuity::MainSourceIdentity::from_admitted(
+            &derived.source,
+            derived.source.raw_len,
+            derived.source.raw_sha256,
+            derived.current_inode,
+            &vm.job_name,
+        );
+        super::continuity::verify_source_request(
+            &key,
+            ticket.requested_source(),
+            &derived.source,
+            &vm.job_name,
+            derived.source.raw_sha256,
+        )
+        .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        world
+            .validate_current(&main.canonical)
+            .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        let staged = StagedBinding {
+            branch_token,
+            from_generation: generation,
+            to_generation,
+            request_epoch,
+            head_before: head,
+            head_after,
+            source: derived.source.clone(),
+            provenance: derived.provenance,
+            current_inode: derived.current_inode,
+        };
+        let continuity = super::continuity::ContinuitySnapshot {
+            key,
+            capture_request_epoch: request_epoch,
+            capture_head: head,
+            capture_generation: to_generation,
+            world_digest: world.world_digest(),
+            main,
+        };
+        Ok(SessionSnapshot {
+            identity: SnapshotIdentity {
+                session: Arc::clone(&self.session_identity()),
+                cwd: self.session_cwd(),
+                format_sha256: self.session_format_sha256(),
+            },
+            boundary: self.paused_at.ok_or(SnapshotError::NotPaused)?,
+            source_arg: self.source_arg.clone(),
+            capture_id: Arc::new(()),
+            edit_baseline: EditSnapshotBaseline::Available {
+                source: derived.source,
+                prefix: derived.prefix,
+            },
+            vm,
+            lineage: Some(SnapshotLineage::StagedReplacement { run }),
+            continuity: Some(continuity),
+            staged: Some(staged),
         })
     }
 
@@ -524,6 +698,7 @@ impl SessionSnapshot {
             session_format_sha256: self.identity.format_sha256,
             lineage: self.lineage.clone(),
             continuity: None,
+            branch_token: None,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -557,9 +732,18 @@ impl SessionSnapshot {
         if !Arc::ptr_eq(&self.capture_id, &admission.snapshot_id) {
             return Err(SnapshotError::AdmissionFromDifferentSnapshot);
         }
+        if let Some(continuity) = &admission.continuity {
+            let ticket = &continuity.ticket;
+            if ticket.generation() != ticket.handle().borrow().generation() {
+                return Err(SnapshotError::Unsupported(
+                    "stale checkpoint generation".into(),
+                ));
+            }
+        }
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let mut vm = edit::derive(self, &admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        let branch_token = admission.continuity.as_ref().map(|_| BranchToken::new());
         if let Some(continuity) = &admission.continuity {
             let layer = vm
                 .host
@@ -588,6 +772,7 @@ impl SessionSnapshot {
             session_format_sha256: self.identity.format_sha256,
             lineage: self.lineage.clone().map(SnapshotLineage::into_edited),
             continuity,
+            branch_token,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]

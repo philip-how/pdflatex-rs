@@ -21,9 +21,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use lrs_kpse::{Format, Kpse, SearchOrigin};
 
 use super::continuity::{
-    ContinuityCommitGuard, DirectoryDelta, DirectoryEntryFacts, DirectoryIdentity,
-    ExpectedLocalWorld, KnownFileState, MainSourceIdentity, OwnWriteDelta, PublicationReceipt,
-    PublishedFileReceipt, WriteStrategy,
+    ContinuityCommitGuard, ContinuityCommitSeal, DirectoryDelta, DirectoryEntryFacts,
+    DirectoryIdentity, ExpectedLocalWorld, KnownFileState, MainSourceIdentity, OwnWriteDelta,
+    PublicationReceipt, PublishedFileReceipt, WriteStrategy,
 };
 use super::edit::EditGuard;
 use super::observation::{
@@ -311,6 +311,9 @@ pub(crate) struct Committed {
     pub(crate) own_writes: Option<OwnWriteDelta>,
     /// Publication head reached by a fully verified continuity commit.
     pub(crate) continuity_head: Option<u64>,
+    /// Opaque branch-bound proof minted only for a verified continuity branch
+    /// commit.  `None` for ordinary and unedited commits.
+    pub(crate) continuity_seal: Option<ContinuityCommitSeal>,
 }
 
 impl Committed {
@@ -381,6 +384,11 @@ enum MetadataProbe {
     Size,
     ModDate,
 }
+
+/// Private file-layer witness: only `FileLayer::commit` constructs this, after
+/// a verified receipt has applied and advanced the owner head.  It makes the
+/// opaque branch seal non-forgeable by callers or tests.
+pub(crate) struct VerifiedCommitWitness(());
 
 /// One attempt-local file view.
 #[derive(Clone)]
@@ -628,8 +636,20 @@ impl FileLayer {
         self.edit_guard = Some(guard);
     }
 
+    pub(crate) fn install_derived_edit_guard(&mut self, mut guard: EditGuard) {
+        if let Some(previous) = self.edit_guard.take() {
+            guard.inherit_late_obligations(previous);
+        }
+        self.edit_guard = Some(guard);
+    }
+
     pub(crate) fn edit_guard(&self) -> Option<&EditGuard> {
         self.edit_guard.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn edit_guard_mut(&mut self) -> Option<&mut EditGuard> {
+        self.edit_guard.as_mut()
     }
 
     pub(crate) fn output_aliases(&self, id: &Path) -> bool {
@@ -2625,6 +2645,7 @@ impl FileLayer {
             }
             let delta = Self::finish_own_writes(plan, own_receipts, &published)?;
             if let Some(guard) = self.continuity.take() {
+                let path = guard.main.entry_path.clone();
                 let receipt = PublicationReceipt::from_verified_delta(
                     guard.ticket.expected_head(),
                     guard.ticket.request_epoch(),
@@ -2632,24 +2653,54 @@ impl FileLayer {
                     Some(guard.main.entry_path.clone()),
                     delta.clone(),
                 );
-                let handle = guard.ticket.handle();
+                let ticket = guard.ticket.clone();
+                let main = guard.main.clone();
+                let branch_token = guard.branch_token.clone();
+                let handle = ticket.handle();
                 let result = {
                     let mut owner = handle.borrow_mut();
-                    owner
-                        .apply_verified_receipt(&receipt)
-                        .map(|()| owner.head())
+                    owner.apply_verified_receipt(&receipt).map(|()| {
+                        (
+                            owner.head(),
+                            owner.current_world().map(ExpectedLocalWorld::world_digest),
+                        )
+                    })
                 };
                 match result {
-                    Ok(head) => committed.continuity_head = Some(head),
+                    Ok((head, Some(world_digest))) => {
+                        committed.continuity_head = Some(head);
+                        if let Some(branch) = branch_token {
+                            let Some(seal) = ContinuityCommitSeal::from_verified_commit(
+                                &ticket,
+                                branch,
+                                main,
+                                world_digest,
+                                head,
+                                VerifiedCommitWitness(()),
+                            ) else {
+                                return Err(CommitError::ContinuityUnknown {
+                                    published,
+                                    role: PublishRole::Output,
+                                    path,
+                                    reason: "verified commit could not mint its branch seal".into(),
+                                });
+                            };
+                            committed.continuity_seal = Some(seal);
+                        }
+                    }
+                    Ok((_, None)) => {
+                        return Err(CommitError::ContinuityUnknown {
+                            published,
+                            role: PublishRole::Output,
+                            path,
+                            reason: "verified commit left no current world".into(),
+                        });
+                    }
                     Err(error) => {
                         return Err(CommitError::ContinuityUnknown {
                             published,
                             role: PublishRole::Output,
-                            path: receipt
-                                .writes
-                                .last()
-                                .map(|write| write.entry_path.clone())
-                                .unwrap_or_default(),
+                            path,
                             reason: format!("verified publication receipt failed: {error}"),
                         });
                     }

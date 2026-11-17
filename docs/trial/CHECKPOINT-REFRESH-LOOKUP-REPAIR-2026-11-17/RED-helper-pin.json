@@ -1,0 +1,7 @@
+{
+  "path": "/var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/helpers/held-fdfc0610-engine-new-regression",
+  "bytes": 108230696,
+  "sha256": "f8e43dc4c2183d66436115c713d8c4a6287cdc53e7d9a587582170193bbb472b",
+  "production_source": "fdfc0610bbddaa858aa062fa01e8e5e04f36d930",
+  "test_patch": "red-test-only.patch"
+}

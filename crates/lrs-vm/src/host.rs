@@ -353,6 +353,10 @@ impl Host {
             .is_some_and(|attempt| attempt.layer.output_aliases(id))
     }
 
+    pub(crate) fn attempt_layer(&self) -> Option<&FileLayer> {
+        self.attempt.as_ref().map(|attempt| &attempt.layer)
+    }
+
     pub(crate) fn attempt_layer_mut(&mut self) -> Option<&mut FileLayer> {
         self.attempt.as_mut().map(|attempt| &mut attempt.layer)
     }

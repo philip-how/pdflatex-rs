@@ -1,0 +1,6 @@
+case=before-admission
+canonical=/var/tmp/lrs-snapshot-refresh-inherited-alias-before-admission-1061487-168/external/a.tfm
+link="../a.tfm"
+head=2
+generation=1
+refusal=SelectionFailure { kind: NeedsClean { detail: "no retained checkpoint passed full admission; a fresh pass and fresh checkpoint are required (a fresh Session may be needed if the current owner world cannot be reinitialized)" }, candidates: [CandidateFailure { id: RetentionId(0), rejection: Admission(ReadsetChanged(EditMismatch { category: "LateLookupIdentityChanged", detail: "/var/tmp/lrs-snapshot-refresh-inherited-alias-before-admission-1061487-168/external/second/review.tfm" })) }] }

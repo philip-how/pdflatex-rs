@@ -1,0 +1,7 @@
+commit fdfc0610bbddaa858aa062fa01e8e5e04f36d930
+Author:     Philip Howard <161447541+philip-how@users.noreply.github.com>
+AuthorDate: Wed Nov 18 06:14:36 2026 +1100
+Commit:     Philip Howard <161447541+philip-how@users.noreply.github.com>
+CommitDate: Wed Nov 18 06:14:36 2026 +1100
+
+    fix(vm): bind refresh provenance and strengthen staged continuation proofs
