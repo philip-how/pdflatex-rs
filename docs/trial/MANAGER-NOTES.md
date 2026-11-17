@@ -4,46 +4,42 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## ACTIVE staged-refresh DS pre-review — actual2026-11-17T18:32UTC
+## Root refresh repairs / final proof work — actual2026-11-17~19:10UTC
 
-ACTIVE PAID review task
-`node:delegated-task:command%3Amcp%3A9c990912-6117-4dc8-9477-3763651d31d4%3Adelegate-task%3A62953944-6e76-4a08-b4a6-ca9f8f398ddb`,
-NEWchild `thread:delegated-task:command%3Amcp%3A9c990912-6117-4dc8-9477-3763651d31d4%3Adelegate-task%3A62953944-6e76-4a08-b4a6-ca9f8f398ddb`,
-opencode/opencode-go/deepseek-v4.1-flash/variantmax VERIFIED. Budget60–90/cap100
-STOP20:15UTC. OwnerP1 1b5d2ba3/P0 544e/design9fe/alloldertasks COMPLETE;
-onlyNEW62953944activeatbuffer. FIRSTactualUTC+notes/SAME75b3updated+VERIFIED
- enabled/boundc5manager/next2026-11-18T00:55 BEFOREpaidlaunch. Read-only whole
-feature vs18e, no builds/edits/children/models/Arena/fullsuite/corpus/reference/
-format/perf/PR. Rootpersists thenEND/nopoll.
+DS62953944 pre-review COMPLETE/PRE-GO narrow; no activePAIDdelegates. Report
+/var/tmp/review-refresh-pre-5a56b295/REVIEW.md rootreadFULL: no material defect,
+F1capturetracking/deadstate preconditions missing, F2freeepochaudit, F3oldlease
+instantiatesbutcommitstale, F4format/F5comment. Independent39unique/0fail on
+source1d6e9b55/docs5a56b295, helper8a3aac41/107892040B/522names. Notfinalapproval.
 
-UNMERGEDfeature SAMEt3/checkpoint-refresh-design checkoutt3-3a338072-667cf28564fac7a8,
-P1source1d6e9b5557f0e222839198b7d79d7f61fe181f55, P0 2773+f640 preserved,
-docs5a56b2959071a84e1876b3ea4c64794f5899b8b5; crates70430c60c8ff16a310052d4f6a963b0984cbaa85.
-Bothremotesexact/clean/protected1d6→HEADtailEMPTY. Source8files+2490/-28 vs18e.
-Guardlateclosure actualledger mappings, derivedsource/currentlinebank/cursor,
-stagedoneOptionperpoolcapC, branchseal/witness-bound transactionalpromotion,
-checkedg0→g1/oldpool/directsnapshot/ids/leases stale; no Ordinaryrelabel/reseed.
-Owner20refresh+19affectedpass, NOTnew796suite. FinalsourceP1helper
-/var/tmp/lrs-refresh-p1-2026-11-17/helpers/lrs_vm-refresh-p1-1d6e9b55,
-107892040B SHA8a3aac410dd630c8d5ba77ef9bfb7b258d39d853528c5c474468e46e92ab120c.
-Expected522actualnames(502accepted+20refresh). PacketP1sixmanifest/hashverified
-fresharchive /var/tmp/lrs-refresh-p1-archive-_bz3wtwr. P0helper/formatpreserved.
-Acceptedroot18e/796/0/66/schema33unchanged/noGO/merge.
+Root is repairing SAMEunmergedfeature t3/checkpoint-refresh-design checkoutt3-
+3a338072-667cf28564fac7a8, no roottrialsource merge. F1samecapturerequirements,
+F2validatedboundticketepoch/source/parentreceiptlink, F3generation refusalBEFORE
+clone, exactlateidentity+scalarVALUE/phase/SourceOpenDiskclosure notsamekind/idonly,
+focusednegativeunits. Strengthencontrolled/real proofs: actualnearpage25assertion,
+realinjectedEveryjob marker +controlledprefixmarker, prefix-compatiblemainedit
+forpreciseauxrefusal, actualpublishedunion/durablebytes +write-throughinodes,
+retainedrawroots/oracles+selectionfacts viaLRS_REFRESH_EVIDENCE_ROOT uniqueOUT.
+Promotionrootreplacement preservingchildinodes test. No finalsourceGO yet.
 
-Rootreadreport, actualstaging/promotion/generation/closure/newsourcecapture and
-controlled+realtests. KnownFINALPROOFgaps disclosedtoprereviewer: testsdelete
-scratchroots so packetLOGSonly/no retainedartifactbytesyet; exactterminal but
-noexplicitreplaymarker/counter; changedauxselectionnegativeunchangedmaincan
-hitNoUnreadSuffix; selected.stagedSome maynotpinlatestpage25. Rootstrengthens
-proofs/artifactretention afterreview, plus smallsourcefindingsrepairs, thenfinal
-nativegenuine/frozenhelper/list+SolHIGH. Don'tclaim these artifacts existnow.
-Reportexpected /var/tmp/review-refresh-pre-5a56b295/REVIEW.md. No source edits
-while independentreview running. No waivedsourcegate/publicAPI/editor/speedclaim.
-Free~4.07GiB/noactivebuild; samefirst>=4GiB/later>=3GiBPLUSpeak, hardfloor1.5GiB.
+Localfocusedcompile/test running canonicalserial (nootherwriter): rawlogs
+/var/tmp/lrs-refresh-root-final-2026-11-17, initialmissingtestimport compilererror
+preserved; correctedbeforetestexecution. Evidenceonlygenuineformat/normalstack/
+LRS_REQUIRE_REAL_ARTICLE1. Afterfocusedpass commit sourceBEFOREfinalnativegenuine,
+freezeactualhelper/list/pins, retainexactproofpacket, thenNEWfinalSolHIGHreview.
+No repeatedDSpre-reviewneededforroot smallrepairs unlessmaterialnewrisk arises.
+Allbroadsuite/corpus/reference/format/perfclaims deferred; accepted18e796/schema33.
+
+Root nineteenthcompiler-onlycleanup NOWRITERS verified,966734014B/490files,
+156 executable/formatpinsunchanged; /var/tmp/latex-rs-cache-maintenance-2026-11-17-nineteenth.json,
+free5055643648Bbeforefocusedbuild. PreserveALLoldsource/history/proofs/helpers/
+formats/oldruns. Taskfirst>=4GiB/later>=3GiBPLUSpeak eachstage/hard1.5GiBstop,
+canonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp. SAMEguard next00:55verified,
+no newpaidlaunch sincepre-review. Atbuffer no staleIDcancellation; latestnotes.
 
 ## Refresh P0 COMPLETE; P1 next — actual2026-11-17~17:51UTC
 
-544e65b2 COMPLETE; P1complete too; latest pre-review above is sole activepaidtask.
+544e65b2/P1/pre-review COMPLETE; no active paid tasks at latest root repair update.
 SAMEfeature t3/checkpoint-refresh-design /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8,
 source2773aeac61f0e6a497db3ccb71ad57def19e1048 +witnessfixf64056a02c9aa316ded2214edd1ad7710c4f387c,
 docs5dbede51c008dc4dd68bf90b3bcd51397a7e7b85, bothremotesexact/clean/sourcetailEMPTY.
