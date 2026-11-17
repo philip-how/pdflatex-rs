@@ -4,26 +4,53 @@ Actual2026-11-17~19:23UTC. This supersedes ALL older ACTIVE labels. Full previou
 handoff archived manager-history/MANAGER-NOTES-THROUGH-2026-11-17T192300Z.md;
 read history only for specific questions. Roottrial source still18e/796/schema33.
 
-## Active final staged-refresh Sol HIGH review
+## HOLD repaired; revised native running — actual2026-11-17~19:36UTC
 
-ACTIVE Codex/Sol task
-`node:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A1b51be22-a48d-4304-a0cb-33e4d844e667`,
-NEWchild `thread:delegated-task:command%3Amcp%3Aeecb1f1d-f6e0-4867-9a84-8c750040ebc5%3Adelegate-task%3A1b51be22-a48d-4304-a0cb-33e4d844e667`,
-provider codex/modelgpt-6.1-sol/reasoningEffortHIGH. Independentwholefeaturefinal
-read-only review, budget75–100/cap120 STOP21:30UTC. Reportexpected
-/var/tmp/review-refresh-final-332b66e8/REVIEW.md. No builds/edits/children/models/
-Arena/broadcampaign. Rootpersists thenEND/nopoll; completion wakesroot.
-NO ACTIVE PAID DS delegates or local builds. DS62953944 COMPLETE/PRE-GO,
-ownerP1 1b5d2ba3/P0 544e/design9fe/alloldertasks COMPLETE; don'tcancelstale IDs.
+FinalSol1b51be22 COMPLETE/HOLD, report /var/tmp/review-refresh-final-332b66e8/REVIEW.md
+rootreadFULL. Independent60tests/0fail +45freshproofchecks +30fresh-v-supplied
+comparisons valid; F1material inheritedlateLookups strongerentry/symlink checks
+lost when newreadset/guard replacedcapturedguard. GDBproductionvalidatormismatch
+shown, notfullpromotionscenario. No activePAIDDS/Codexdelegates now.
 
-Candidate UNMERGED SAMEfeature t3/checkpoint-refresh-design at
-/home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8.
-Finalsourcefdfc0610bbddaa858aa062fa01e8e5e04f36d930;
-docs332b66e8ebf8d40abc374d63630fbfa738611187;
-crates99a0d184a93f98adbf31b7e621a751fdabdf41a9.
-P02773aeac/f64056a0 +P11d6e9b55/docs5a56b295/rootmerge823715a0 preserved.
-Bothremotesexact/clean/protectedfdf→HEADtailEMPTY. Whole18e→fdf source8files
-+2996/-46. Currentroottrialaccepted796, candidate822NOTaccepteduntilfinalGO.
+Rootreproduced FULLactualstage→commit→promote→compatiblelateedit falseadmission
+onheldengine fdfc0610 withNEWendtoendregression. ActualexternalTFMalias outside
+roots changes ONLYabsolute→relative linktext, SAMEcanonicaltarget/bytes/inode/
+nlink; no suffixlookup. RED0passed/1failed expectedassertion (stablelegalneighbor
+ranfirst). New testbuildheldhelper
+/var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/helpers/held-fdfc0610-engine-new-regression,
+SHAf8e43dc4c2183d66436115c713d8c4a6287cdc53e7d9a587582170193bbb472b;
+red-test-only.patch/rawRED.log/initialresolvermethodcompileerror preserved.
+Originalfdfhelper100cc/822fullsuite/135manifest remain historical HELDobjects,
+notnewacceptedsource. No oldproofs/history/helper deletion.
+
+Repair committed SAMEunmergedbranch fc4cfa5730a540d51a5e044aef74f7b57255d323,
+crates34e9563d1e1cfae064061d9ffe2638d34ce18989. Source3files+236/-1, mostly
+endtoendtest. Readset retains inheritedlate lookups and replaysequivalent
+validate_late_lookup duringadmission (inclentry/link/physicalidentity), with
+count/bytebounds. Derivedguardinstallation MOVESallpreviouslate resources/
+lookups/scalars/hash+requestbudgets/poison, notreset/drop. Ordinaryguardinstall
+unchanged, cumulativeledger retained, no broadgenericlookup/scalarpolicychange.
+
+Focused27/0/0/502filtered GREEN57.94s. New regression stablealiaspublishesexact
+ordinaryoracle, samecanonlink changeBEFOREadmission refusesprecise
+LateLookupIdentityChanged; AFTERadmission actualcommit refusesfirsteffects,
+head/gen/durables unchanged. Assertsaliaslookupnotrepeated and inheritedresource
+budgetpreserved. Typedrefusals/rawfacts retained GREEN-evidence/alias-*;
+controlled+real finalproofs still45/0. Genuineformat/normalstack used.
+
+RevisedfullnativeCURRENTLYRUNNING canonicalserial onCOMMITTEDfc4 source, genuine
+formats/LRS_SNAPSHOT_PROOF1/LRS_REQUIRE_REAL_ARTICLE1/normalstack, unique
+LRS_REFRESH_EVIDENCE_ROOT=/var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/full-evidence,
+logsame root/full-suite.log. Expectedaccepted796+27 accountingMUSTparseactual
+results (don'tclaimpassbeforecomplete). Afterpassfreezeactualnewhelper/list,
+newrepairpacket/fresharchive/exactsource, NEWfocusedSolHIGHrecheckF1andneighbors;
+no sourceGO/merge untilGO. RecheckNEWdelegate_task NEVERoldreviewthreadsend.
+
+Storage~4.48GBbeforefullbuild; taskfirstRED4.588GB>=4GiB, no cleanupneeded;
+canonicalserial CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp ONLY. Preservealloldproofs/
+helpers/formats/history; hardSTOPBEFORE1.5GiB/actual+peakchecks eachstage. SAME
+pricingguardnext2026-11-18T00:55verified; no newpaidDSlaunch. Acceptedtrial18e796/
+schema33 stillunchanged. Fullhistoricalhandoff below ispreviousheldcandidate.
 
 ## Final evidence / repairs
 
