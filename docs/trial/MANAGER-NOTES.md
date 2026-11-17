@@ -1,44 +1,72 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~23:35UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~23:43UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## Root final native execution — actual2026-11-17~23:35UTC
+## ACTIVE final Sol HIGH review — actual2026-11-17~23:43UTC
 
-ALLPAIDdelegate tasks COMPLETE, noactivepaidDS. Pre-review73c147c4 COMPLETE:
-PRE-GOsource/HOLDpacketonly. RootFULLreportread /var/tmp/review-repeated-refresh-pre-3fdb998c/REVIEW.md.
-Independent68/68/fresh909checks48sets/432filesmatch/statuspairs+auxstable.
-No production/testrepairrequested; coveragegaps g>=1scalar/poison/budget/capacity/
-twocoordinator/ancestor variants explicitlynonblocking, notclaimednewexecutions.
-RootsmallDOCSrepairs on SAMEfeature t3/bounded-g0-refresh-witness:
-source41cc4554/crates475c6a7c95fa465717e14f961f71ddf933defe3e UNCHANGED,
-docs0ab66e36f9635ebc112cb3678e65cb896bf4c2c6. Forceaddedignoredverify-p2.log,
-verifierstatuspairs+actualbeforeafterauxequality/digestsyntax967/48PASS, limitations
-negativeinventories explained notinvented. Completefresharchive21/21verified
-/var/tmp/lrs-repeat-p2-repaired-archive-tcztufqc includesPOST-PUSH+log, oldexternal
-pre-addendumarchive retainedhistorical, notrelabeledfinal. No independentrecheck
-required fordocs-onlydelta; finalSolHIGHstillrequired.
+ALLPAIDDS/owner/design/research/pre-review tasks COMPLETE. No activepaidDS/builds.
+ACTIVE CodexSolHIGH node:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Ab1a9ac16-28dd-4232-a36a-7098bca11b41
+NEWreviewthread thread:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Ab1a9ac16-28dd-4232-a36a-7098bca11b41
+Codexgpt-6.1-sol/reasoningEfforthigh, budget45–60cap65 STOP18Nov00:45UTCearliercapwins.
+NOTpaidOpenCodeGoDS; don'tcancelcompleteDSpre73c147c4/ownerIDs atbuffer.
+SAME75b3 enabled/boundc5ec exactnext18Nov00:55 VERIFIED23:42 beforelaunch.
+Expected /var/tmp/review-repeated-refresh-final-198903dc/REVIEW.md. No polling.
+Read-onlycompletefc4..41ccfeature, sameexplicitcandidatepath notassumedpreparedHEAD.
+CandidateUNMERGEDt3/bounded-g0-refresh-witness checkout/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda
+source/tests41cc4554d22dbd793dc1fecab4f939ceb37da9df/crates475c6a7c95fa465717e14f961f71ddf933defe3e,
+docsHEAD198903dc41f733e15f811786991086a1d030b849 BOTHremotesexact/clean. Nocode/config
+tailafter41cc. ProductionP1 53d2ca51/P0 860e4778, P2testsonly. Roottrialfc4/823 unchanged.
 
-ACTIVELOCALnativebuild/test session76403, command onfeaturecheckout
-/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda, sourceexact41cc.
-Raw /var/tmp/lrs-repeat-root-final-2026-11-17/full-suite.log, proofsfreshsubdir.
-Env RUST_MIN_STACKunset/CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp/LRS_SNAPSHOT_PROOF1/
-LRS_REQUIRE_REAL_ARTICLE1/LRS_SESSION_FORMAT+LRS_CHECKPOINT_FORMAT=genuine retained.
-One final cargo test --offline -j1 -p lrs-vm -p lrs-kpse, no redundantbroadcampaign.
-Checklocalcompletion/headroom, finalhelperfreeze/list/sourcepins/proofsverifier,
-retainpre-review/docrepairs+fullsuite inpacket, exactremotes+fresharchive THEN
-NEWrootSolHIGH via NEWdelegate_task. No sourcemergebeforeGO/no API/editor/speedclaim.
-Rootacceptedfc4/823/schema33 remainsunchanged untilGO, 823NOTnewrerun.
+Finalactualnative source41cc **834passed/0failed/66ignored/25sections**, exit0,
+exactbaseline823+11newactive tests, genuineformats/LRS_SNAPSHOT_PROOF1/requiredreal/
+normalstack/trace_logs+format_reload_equivalence pass. Rawroot native session76403
+FINISHED0. Cargo validatedreusedcanonicalartifacts; notcleanroomrebuild. Finalfrozen
+helper /var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554
+108792672B SHA986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9,
+540names35refresh, identicalP2helper; retainedformatSHAa527unchanged. Finalpacket
+docs/trial/REPEATED-REFRESH-FINAL-2026-11-17 containsactualfullstdout/sourcepins/
+commands/helper/list/FULLpre-review/967checks logs/external1190fileproofmanifest.
+Raw/proofs /var/tmp/lrs-repeat-root-final-2026-11-17, alloldroots preserved.
 
-Root22ndcleanupNOWRITERS1219016638B/540inactivecompilerfiles/444executable+format
-pinsunchanged, /var/tmp/latex-rs-cache-maintenance-2026-11-17-twenty-second.json.
-Prebuildfree4665835520B>=3GiBPLUS1.2GBallowance, hardSTOPBEFORE1.5GiB. Solecanonical
-serial target, no duplicate/competingwriters; preserveALLsource/history/proofs/
-helpers/formats/oldruns. Nochildcleanup/floorreinterpretation. Rootnativebefore
-00:35; pricingSAME75b3 enabled/boundnext18Nov00:55 frompriorverified. Atbuffer
-noPAIDcancelsneededunlesslatestnotesnewtasks; doNOTcancelcompleteDSIDs.
-At04rootplan/remainingreview nextstagefromLATESTnotes notP0redo/newworktree.
-TwoArena strategicreservesnotroutine/corpus106+14505bug/08149NOVERDICT/font6/schema33 unchanged.
+RootFULLDSreportread /var/tmp/review-repeated-refresh-pre-3fdb998c/REVIEW.md:
+PRE-GOsource/HOLDarchiveonly independent68/68/fresh909/48sets/432filesmatch. No
+production/testrepairrequested. RootDOCSrepair0ab66e36 forceaddedverify-p2.log+
+statuspair/actualauxbeforeafterequal/digestsyntax verifier now967/48PASS onowner/
+NATIVEFRESHproofs/independentpre-freshproofs. Completefreshgitarchive21P2+10final
+entriesvalid /var/tmp/lrs-repeat-final-root-archive-y1yyhvfs includesPOST-PUSH+log;
+historicalpre-addendumexternal archive unchanged correctlyhistorical. No independent
+recheckneededfordocs-onlydelta; finalSolmustassessallsource+knowncoveragegaps.
+No newdedicatedg>=1scalar/poison/budget/cap/coordinator/ancestor variants claimed.
+Negative inventories actualruntimeassertionsnotstandalonepre/postartifacts;
+fingerprintdiagnosticnotcompleteVmhash; beginvscloneearlyrefusal gapnonblockingpre.
+
+Wholefeature2promotionscontrolled+real02010/tinynthird/actualONLYearly1TFMaliastransitive
+strongentrysymlink/canonical/inode checks+resourcehash before/afteradmission, g1
+stalestate/rootreplacementaftercommit, checkedOriginalanchor+immediateparent/live
+pool/provenance/fullrawlinebank/cursor, EveryreplacementDERIVEDPREAMBLEimmediate+
+10/20/25cap4. ExactPREPASSoracles/publishedunion/terminal/status/head/request/gen/
+inodes/markeronce; no resets/deletes/mtime repair/extraproductioncleanpass.
+Allinheritedresources/scalarphase/value/budgets/poison MOVED, nofakeSourceOpen/
+Originalrelabel/ownerreseed/diskadoption/historychain. Atomicstagedmetadata/offside
+pool+checkedgeneration+verifiedbranchseal/currentworld/root/head/request guards.
+OrdinaryNonefastpath; DISKsinglejobonly, changedsemanticauxfreshpass/Session.
+WitnessO1ONLY, ledger/resources cumulativecapped/percoordinatorcount excluding
+leases/extracoordinators/globalbytes. No publicAPI/editor/cadence/daemon/COW/fork/
+capsule/schema/perf/corpus/parity/race/crash/authclaim.
+
+OnfinalGO rootFULLreadreport/retain/mergepushtrial preservingancestry andexactsource+
+fresharchive, no redundantcodeidenticalfullsuite. OnHOLD rootsmallrepair/focused
+checks/NEWreviewrecheck, no sourcegatewaiver. TwoArena strategicreservesnotroutine.
+Corpus106+accepted14505bug/08149NOVERDICT/font6/schema33unchanged.
+
+Storagefinalfree4463333376B23:41. Root22ndcleanupNOWRITERS1219016638B/540compilerfiles/
+444executable+formatpinsunchanged. Before native4665835520B with1.2GBallowance.
+Noactivecompiler/build. Solecanonicalserial CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp,
+futureactualfloor/peakbeforeeachstage hardBEFORE1.5GiB; preserveALLsource/history/
+proofs/helpers/formats/oldruns/nochildcleanup/floorreinterpretation/duplicates.
+At00:55pause paidDSNONEunlessLATESTnotesnewtask; scheduleONE04resume sameguard/thread.
+Atallowed04FIRSTschedule05:55verifybeforepaidlaunch; useLATESTreview/planstate.
 
 ## P1 completion assessment
 
