@@ -1,0 +1,7 @@
+base_docs_head=32fb49817a312621b6089f83372e909e62630605
+accepted_source=18e582204eb3560b441f59fd089b689de14fdae8
+accepted_crates=ae1e1f8efe2ec940529134b48c2d8125b42839c9
+accepted_merge=1b21112e (full ancestry)
+accepted_suite=796 passed / 0 failed / 66 ignored / 25 sections / schema33
+accepted_independent=74 / 26 new
+protected_source_diff_after_restore=empty

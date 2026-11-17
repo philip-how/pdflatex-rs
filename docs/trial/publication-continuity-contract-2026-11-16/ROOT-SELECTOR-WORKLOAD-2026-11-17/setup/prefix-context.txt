@@ -1,0 +1,32 @@
+
+== preamble pages=0 prefix_len=4462 next_line=130 ==
+     128 @   4382 \begin{document}
+     129 @   4399 
+>>   130 @   4400 \title{Numerical semistability of projective toric varieties}
+     131 @   4462 %%% \subtitle{Sub-Title of Your Article}%%% optional
+     132 @   4515 
+     133 @   4516 \author{Naoto Yotsutani}
+
+== page10 pages=10 prefix_len=46359 next_line=708 ==
+     706 @  46257 \begin{equation*}
+     707 @  46275 \eta_{T,j}(\bs a_i)=\sum_{\sigma\in M_T^j(\bs a_i)}\vol_\Z(\sigma).
+>>   708 @  46343 \end{equation*}
+     709 @  46359 For the index set $I=\set{0,1,\dots , N}$ of labels, we consider the vector $\eta_{T,j}$ defined by
+     710 @  46459 \begin{equation}\label{eq:MasGKZ}
+     711 @  46493 \eta_{T,j}=\sum_{i\in I}\eta_{T,j}(\bs a_i)\bs e_i\in \Z^A\cong \Z^{N+1}, \qquad\text{for}\quad j=0,\dots, n.
+
+== page20 pages=20 prefix_len=75306 next_line=1227 ==
+    1225 @  75105 \bs b_P=\int_P \bs x\,dv=\left(\frac{4}{3}, \frac{4}{3} \right), \quad \bs b_{\p P}=\int_{\p P} \bs x\,d\sigma=\left( 4, 4 \right), \quad \text{and}\quad 
+    1226 @  75260 \sum_{\bs a \in \mathcal V(P)} \bs a=(2,2)
+>>  1227 @  75303 \]
+    1228 @  75306 by direct computations. Thus, the right-hand side of $\eqref{eq:AffDiscrim2}$ becomes
+    1229 @  75392 \[
+    1230 @  75395 3!\left(\frac{4}{3}, \frac{4}{3} \right)-2!\left(4,4 \right)+(2,2)=(2,2),
+
+== page25 pages=25 prefix_len=92553 next_line=1510 ==
+    1508 @  92281 one can see that $h_{\varphi, T}(\bs a)< h_{\varphi, T'}(\bs a)$ for each $\bs a\in A$. By Definition $1.4$ (b) in \cite[p. $219$]{GKZ94}, we have $h_{\varphi, T}\geqslant \varphi(\bs a)$
+    1509 @  92469 because $\bs a$ is not a vertex of any simplex from $T$. Then, this implies that
+>>  1510 @  92550 \[
+    1511 @  92553 \varphi(\bs a)\leqslant h_{\varphi, T}(\bs a)<h_{\varphi, T'}(\bs a)=\varphi(\bs a),
+    1512 @  92638 \]
+    1513 @  92641 which yields the contradiction.

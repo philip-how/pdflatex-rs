@@ -1,0 +1,2 @@
+session::root_selector_workload_tests::root_selector_capture_probe: test
+session::root_selector_workload_tests::root_selector_measure: test

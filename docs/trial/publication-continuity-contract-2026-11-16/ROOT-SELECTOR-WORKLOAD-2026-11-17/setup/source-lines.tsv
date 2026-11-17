@@ -1,0 +1,1737 @@
+1	0	28	\documentclass[12pt]{amsart}
+2	29	22	%\usepackage{showkeys}
+3	52	43	%\usepackage[colorinlistoftodos]{todonotes}
+4	96	84	 \usepackage{amsmath,amssymb,amsfonts,amsthm,amscd,textcomp,times,booktabs,mathrsfs}
+5	181	24	   \usepackage{graphicx}
+6	206	23	    \usepackage{braket}
+7	230	25	    \usepackage{tabularx}
+8	256	26	  \usepackage{color,float}
+9	283	17	  \usepackage{bm}
+10	301	20	\usepackage[all]{xy}
+11	322	21	 \usepackage{wrapfig}
+12	344	19	% \usepackage{ulem}
+13	364	32	  %\setlength{\textwidth}{510pt}
+14	397	32	  %\setlength{\textwidth}{710pt}
+15	430	0	
+16	431	59	\bibliographystyle{plain}                                  
+17	491	29	\newtheorem{theorem}{Theorem}
+18	521	44	\newtheorem{conjecture}[theorem]{Conjecture}
+19	566	34	\newtheorem{claim}[theorem]{Claim}
+20	601	46	\newtheorem{proposition}[theorem]{Proposition}
+21	648	34	\newtheorem{lemma}[theorem]{Lemma}
+22	683	44	\newtheorem{definition}[theorem]{Definition}
+23	728	42	\newtheorem{corollary}[theorem]{Corollary}
+24	771	36	\newtheorem{remark}[theorem]{Remark}
+25	808	30	%\newtheorem{example}{Example}
+26	839	30	\newtheorem{examplex}{Example}
+27	870	29	\newtheorem{problem}{Problem}
+28	900	40	\newtheorem{question}[theorem]{Question}
+29	941	34	\setlength{\oddsidemargin}{0.25in}
+30	976	35	\setlength{\evensidemargin}{0.25in}
+31	1012	27	\setlength{\textwidth}{6in}
+32	1040	29	\setlength{\topmargin}{-.5in}
+33	1070	30	\setlength{\textheight}{9.5in}
+34	1101	32	\numberwithin{equation}{section}
+35	1134	31	\numberwithin{theorem}{section}
+36	1166	0	
+37	1167	40	\newcommand{\N}{\ensuremath{\mathbb{N}}}
+38	1208	40	\newcommand{\Z}{\ensuremath{\mathbb{Z}}}
+39	1249	40	\newcommand{\Q}{\ensuremath{\mathbb{Q}}}
+40	1290	40	\newcommand{\R}{\ensuremath{\mathbb{R}}}
+41	1331	40	\newcommand{\C}{\ensuremath{\mathbb{C}}}
+42	1372	42	\newcommand{\Ch}{\ensuremath{\mathrm{Ch}}}
+43	1415	42	\newcommand{\GL}{\ensuremath{\mathrm{GL}}}
+44	1458	41	\newcommand{\Ha}{\ensuremath{\mathbb{H}}}
+45	1500	42	\newcommand{\Hu}{\ensuremath{\mathrm{Hu}}}
+46	1543	39	\newcommand{\I}{\ensuremath{\sqrt{-1}}}
+47	1583	41	\newcommand{\Oc}{\ensuremath{\mathbb{O}}}
+48	1625	42	\newcommand{\PL}{\ensuremath{\mathrm{PL}}}
+49	1668	42	\newcommand{\SL}{\ensuremath{\mathrm{SL}}}
+50	1711	42	\newcommand{\SO}{\ensuremath{\mathrm{SO}}}
+51	1754	49	\newcommand{\Spin}{\ensuremath{\mathrm{Spin(7)}}}
+52	1804	42	\newcommand{\SU}{\ensuremath{\mathrm{SU}}}
+53	1847	40	\newcommand{\U}{\ensuremath{\mathrm{U}}}
+54	1888	44	\newcommand{\Symp}{\ensuremath{\mathrm{Sp}}}
+55	1933	46	\newcommand{\Spec}{\ensuremath{\mathrm{Spec}}}
+56	1980	42	\newcommand{\Wt}{\ensuremath{\mathrm{Wt}}}
+57	2023	0	
+58	2024	42	\newcommand{\bs}{\ensuremath{\boldsymbol}}
+59	2067	49	\newcommand{\del}{\ensuremath{\mathrm{\partial}}}
+60	2117	63	\newcommand{\delbar}{\ensuremath{\mathrm{\overline{\partial}}}}
+61	2181	42	\newcommand{\der}{\ensuremath{\mathrm{d}}}
+62	2224	42	\newcommand{\id}{\ensuremath{\mathrm{id}}}
+63	2267	51	\newcommand{\din}{\rotatebox{90}{\ensuremath{\in}}}
+64	2319	51	\newcommand{\uin}{\rotatebox{90}{\ensuremath{\ni}}}
+65	2371	49	\newcommand{\veq}{\rotatebox{90}{\ensuremath{=}}}
+66	2421	57	\newcommand{\magnify}[1]{\scalebox{1.5}{\ensuremath{#1}}}
+67	2479	54	\newcommand{\reduce}[1]{\scalebox{1}{\ensuremath{#1}}}
+68	2534	44	\newcommand{\vol}{\ensuremath{\mathrm{vol}}}
+69	2579	44	\newcommand{\Vol}{\ensuremath{\mathrm{Vol}}}
+70	2624	57	\newcommand{\bracket}[1]{\ensuremath{\langle #1 \rangle}}
+71	2682	53	\newcommand{\norm}[1]{\ensuremath{\left| #1 \right|}}
+72	2736	55	\newcommand{\Norm}[1]{\ensuremath{\left\| #1 \right\|}}
+73	2792	62	\newcommand{\restrict}[2]{\ensuremath{\left. #1 \right|_{#2}}}
+74	2855	85	\newcommand{\defarrow}{\ensuremath{\mathrm{\stackrel{\rm def}{\Longleftrightarrow}}}}
+75	2941	0	
+76	2942	24	\newenvironment{example}
+77	2967	68	  {\pushQED{\qed}\renewcommand{\qedsymbol}{$\diamondsuit$}\examplex}
+78	3036	23	  {\popQED\endexamplex}
+79	3060	0	
+80	3061	32	\DeclareMathOperator{\Image}{Im}
+81	3094	31	\DeclareMathOperator{\Real}{Re}
+82	3126	31	\DeclareMathOperator{\Ker}{Ker}
+83	3158	31	\DeclareMathOperator{\End}{End}
+84	3190	31	\DeclareMathOperator{\Hom}{Hom}
+85	3222	33	\DeclareMathOperator{\rank}{rank}
+86	3256	31	\DeclareMathOperator{\sgn}{sgn}
+87	3288	31	\DeclareMathOperator{\Aut}{Aut}
+88	3320	33	\DeclareMathOperator{\Sing}{Sing}
+89	3354	29	\DeclareMathOperator{\Sm}{Sm}
+90	3384	0	
+91	3385	54	\DeclareMathOperator*{\smalloplus}{\reduce{\bigoplus}}
+92	3440	47	\DeclareMathOperator*{\smallsum}{\reduce{\sum}}
+93	3488	49	\DeclareMathOperator*{\smallprod}{\reduce{\prod}}
+94	3538	53	\DeclareMathOperator*{\smallcoprod}{\reduce{\coprod}}
+95	3592	50	\DeclareMathOperator*{\smallcap}{\reduce{\bigcap}}
+96	3643	50	\DeclareMathOperator*{\smallcup}{\reduce{\bigcup}}
+97	3694	54	\DeclareMathOperator*{\smallwedge}{\reduce{\bigwedge}}
+98	3749	32	\DeclareMathOperator*{\Hol}{Hol}
+99	3782	31	\DeclareMathOperator{\Ric}{Ric}
+100	3814	36	\DeclareMathOperator*{\residue}{res}
+101	3851	0	
+102	3852	0	
+103	3853	0	
+104	3854	50	%\newcommand{\del}{\ensuremath{\mathrm{\partial}}}
+105	3905	17	\def\C{\mathbb C}
+106	3923	14	\def\D{\Delta}
+107	3938	19	\def\F{\mathcal{F}}
+108	3958	18	\def\G{\mathbb{G}}
+109	3977	19	\def\O{\mathcal{O}}
+110	3997	18	\def\P{\mathbb{P}}
+111	4016	19	\def\R{{\mathbb R}}
+112	4036	19	\def\S{\mathscr{S}}
+113	4056	19	\def\T{\mathscr{T}}
+114	4076	24	\def\V{{\boldsymbol{V}}}
+115	4101	24	\def\W{{\boldsymbol{W}}}
+116	4126	19	\def\X{\mathcal{X}}
+117	4146	16	\def\la{\langle}
+118	4163	16	\def\ra{\rangle}
+119	4180	30	\def\codim{{\mathrm{codim\,}}}
+120	4211	22	\def\conv{{\rm{Conv}}}
+121	4234	17	\def\p{\partial }
+122	4252	40	\def\sec{\displaystyle \Sigma{\rm{sec}}}
+123	4293	20	\def\Hu{\mathrm{Hu}}
+124	4314	16	\def\vp{\varphi}
+125	4331	0	
+126	4332	48	\renewcommand{\thefootnote}{\fnsymbol{footnote}}
+127	4381	0	
+128	4382	16	\begin{document}
+129	4399	0	
+130	4400	61	\title{Numerical semistability of projective toric varieties}
+131	4462	52	%%% \subtitle{Sub-Title of Your Article}%%% optional
+132	4515	0	
+133	4516	24	\author{Naoto Yotsutani}
+134	4541	0	
+135	4542	100	\address{Kagawa University, Faculty of education, Mathematics, Saiwaicho $1$-$1$, Takamatsu, Kagawa,
+136	4643	20	$760$-$8522$, Japan}
+137	4664	38	\email{yotsutani.naoto@kagawa-u.ac.jp}
+138	4703	0	
+139	4704	13	\makeatletter
+140	4718	31	\@namedef{subjclassname@2020}{%
+141	4750	51	  \textup{2020} Mathematics Subject Classification}
+142	4802	12	\makeatother
+143	4815	0	
+144	4816	55	\subjclass[2020]{Primary 51M20; Secondary 14M25, 53C55}
+145	4872	0	
+146	4873	0	
+147	4874	87	\keywords{Secondary polytope, GKZ-theory, $A$-discriminants, Hurwitz form}% Key word(s)
+148	4962	14	%\date{\today}
+149	4977	0	
+150	4978	10	\maketitle
+151	4989	50	%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+152	5040	0	
+153	5041	30	\noindent{\bfseries Abstract.}
+154	5072	222	Let $X \to \P^N$ be a smooth linearly normal projective variety. It was proved by Paul that the $K$-energy of $(X,\restrict{\omega_{FS}}{X})$ restricted to the Bergman metrics is bounded from below if and only if the pair 
+155	5295	76	of (rescaled) Chow/Hurwitz forms of $X$ is {\emph{numerically semistable}}. 
+156	5372	196	In this paper, we provide a necessary and sufficient condition for a given smooth toric variety $X_P$ to be numerically semistable with respect to $\mathcal O_{X_P}(i)$ for a positive integer $i$.
+157	5569	197	Applying this result to a smooth polarized toric variety $(X_P, L_P)$, we prove that $(X_P, L_P)$ is asymptotically numerically semistable if and only if it is K-semistable for toric degenerations.
+158	5767	0	
+159	5768	0	
+160	5769	45	%%%%%%%%%%%%%% Sec 1 %%%%%%%%%%%%%%%%%%%%%%%%
+161	5815	0	
+162	5816	22	\section{Introduction}
+163	5839	91	This paper aims to provide a necessary and sufficient condition of %semistability of pairs 
+164	5931	133	numerical semistability defined in \cite{Sean12} for a smooth projective toric variety by adapting Gelfand-Kapranov-Zelevinsky theory
+165	6065	199	($A$-discriminants/resultants, Hurwitz forms). Surprisingly, we will see that our problem can be deduced into the beautiful binomial theorem in probability theory (see, Claim \ref{claim:binomial}).  
+166	6265	0	
+167	6266	109	Firstly, we recall the notion of numerical semistability and semistability of pairs defined in \cite{Sean12}.
+168	6376	200	Let $G$ be a complex reductive algebraic group. Let $\bs V$ and $\bs W$ be finite dimensional $G$-representations with nonzero vectors $v\in \bs V\setminus \set{0}$ and $w\in \bs W\setminus \set{0}$. 
+169	6577	30	Considering the two $G$-orbits
+170	6608	13	\begin{align}
+171	6622	30	\begin{split}\label{eq:orbits}
+172	6653	83	\mathcal O_G(v,w)&:=G\cdot[(v,w)]\subset \P(\bs V\oplus \bs W), \quad \text{and} \\
+173	6737	63	\mathcal O_G(v)&:=G\cdot [(v,0)]\subset \P(\bs V\oplus \set{0})
+174	6801	11	\end{split}
+175	6813	11	\end{align}
+176	6825	165	respectively, we denote by $\overline{\mathcal O_G(v,w)}$ (resp. $\overline{\mathcal O_G(v)}$) the Zariski closure of $\mathcal O_G(v,w)$ in $\P(\bs V\oplus \bs W)$ 
+177	6991	187	(resp. of $\mathcal O_G(v)$ in $\P(\bs V\oplus \set{0})$). The pair $(v,w)$ is said to be {\emph{semistable}} if $\overline{\mathcal O_G(v,w)} \cap \overline{\mathcal O_G(v)} =\emptyset$.
+178	7179	163	In view of Hilbert-Mumford criterion in classical GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus 
+179	7343	177	(see, Proposition \ref{prop:HM_criterion}). For a fixed maximal algebraic torus $H\leq G$, let $\Wt_H(v)$ (resp. $\Wt_H(w)$) be the {\emph{weight polyotpe}} of $v$ (resp. $w$). 
+180	7521	167	Then, the pair $(v,w)$ is called {\emph{numerically semistable}} if $\Wt_H(v) \subseteq \Wt_H(w)$ for any maximal algebraic torus $H\leq G$ (Definition \ref{def:Pss}).
+181	7689	160	Obviously, if the pair $(v,w)$ is semistable then it is numerically semistable, although the converse is not true for general pair $(v,w)$ as in \cite{PSZ23}.  
+182	7850	40	However, we remark that the implication 
+183	7891	14	\begin{center}
+184	7906	73	numerical semistablity \quad $\Rightarrow$ \quad semistability (of pairs)
+185	7980	12	\end{center}
+186	7993	88	could possibly hold for pairs of the form $(R_X^{\deg \Hu_X}, \Hu_X^{\deg R_X} )$ below.
+187	8082	0	
+188	8083	72	%Firstly, we recall the notion and motivation of semistability of pairs.
+189	8156	72	Secondly, we recall the historical background of semistability of pairs.
+190	8229	219	Let $X^n \to \P^N$ be an $n$-dimensional irreducible smooth complex projective variety of degree $d\geqslant 2$. An irreducible subvariety $X\subset \P^N$ is called {\emph{non-degenerate}} if $X$ is not contained in any
+191	8449	126	hyperplane. A non-degenerate projective variety $X\subset \P^N$ is called \emph{linearly normal} if it %is non-degenerate and 
+192	8576	395	cannot be represented as an isomorphic projection of a non-degenerate projective variety from a higher dimensional projective space. In order to study projective dual varieties and discriminants, it suffices to consider linearly normal projective varieties (see, Theorems $1.21$ and $1.23$ in \cite{Tev05}). Here and hereafter, we assume that a complex projective variety $X$ is linearly normal.
+193	8972	108	For the Fubini-Study K\"ahler form $\omega_{FS}$ of $\P^N$, we set $\omega$ by $\restrict{\omega_{FS}}{X}$. 
+194	9081	0	
+195	9082	201	Let $G$ be the special linear group $\mathrm{SL}(N+1,\C)$ which naturally acts on $\P^N$. For each $\sigma \in G$, the associated {\emph{Bergman potential}} $\varphi_\sigma \in C^\infty(X)$ is given by
+196	9284	2	\[
+197	9287	90	\sigma^*\omega=\omega+\frac{\sqrt{-1}}{2\pi}\partial \overline \partial \varphi_\sigma >0.
+198	9378	2	\]
+199	9381	81	%Throughout the paper, we denote the $K$-energy of $(X,\omega)$ by $\nu_\omega$. 
+200	9463	55	We denote by $\nu_\omega$ the K-energy of $(X,\omega)$.
+201	9519	118	For a complex projective variety $X^n \subset \P^N$ of degree $d\geqslant 2$, we denote the Chow form of $X$ by $R_X$.
+202	9638	174	Let $\P_N^\vee$ be the dual projective space of $\P^N$. The dual variety of $X$, which is the variety of tangent hyperplanes to $X$, is denoted by $X^\vee \subset \P_N^\vee$.
+203	9813	118	Let $\delta(X)$ denote the {\emph{dual defect}} of $X\hookrightarrow \P^N$ which is the nonnegative integer defined by
+204	9932	2	\[
+205	9935	27	\delta(X):=N-1-\dim X^\vee.
+206	9963	2	\]
+207	9966	220	If the dual variety $X^\vee$ is a hypersurface in $\P_N^\vee$, then the unique defining polynomial (up to a multiplicative constant) denoted by $\D_X$ is called the {\emph{$X$-discriminant}}: %which is denoted by $\D_X$:
+208	10187	2	\[
+209	10190	40	X^\vee=\set{f\in \P_N^\vee | \D_X(f)=0}.
+210	10231	2	\]
+211	10234	0	
+212	10235	147	Next we consider the Segre embedding $X^n\times \P^{n-1}\to \P^{(n+1)n-1}=:\P^\bullet$ for an $n$-dimensional projective variety $X^n\subset \P^N$.
+213	10383	209	The Segre variety $Y$ of $X^n\times \P^{n-1}$ in $\P^\bullet$ has the dual defect $\delta(Y)=0$, that is, the dual variety $Y^\vee$ is \emph{always} a hypersurface in $\P_\bullet^\vee$ according to \cite{WZ94}
+214	10593	198	(see also, \cite[p. $271$]{Sean12}). Then the defining polynomial of $Y^\vee$ is called the {\emph{$X$-hyperdiscriminant form}} which will be denoted by $\D_{X\times \P^{n-1}}$ throughout the paper.
+215	10792	198	As we shall see in Section \ref{sec:Hurwitz}, it was proved in \cite{St17} that the hyperdiscriminant form $\D_{X\times \P^{n-1}}$ coincides with the Hurwitz form $\Hu_X$ in the Stiefel coordinates.
+216	10991	74	See, Section \ref{sec:Hurwitz} for the definition of the Hurwitz forms.   
+217	11066	0	
+218	11067	168	In \cite{Sean12}, Paul detected that the asymptotic behavior of the $K$-energy map along the Bergman potentials is expressed by the log norms of the Chow/Hurwitz forms.
+219	11236	4	%Thm
+220	11241	60	\begin{theorem}[Theorem A in \cite{Sean12}]\label{thm:Sean1}
+221	11302	141	Let $X\subset \P^N$ be a linearly normal smooth projective variety of degree $d\geqslant 2$, where $G=\SL(N+1,\C)$ acts to $\P^N$ linearly.  
+222	11444	75	Let $R_X$ (resp. $\Hu_X$) be the Chow form (resp. the Hurwitz form) of $X$.
+223	11520	134	For any $\sigma \in G$, there are norms $\Norm{\cdot}$ such that the $K$-energy restricted to the Bergman metrics is given as follows:
+224	11655	36	\begin{equation}\label{eq:K-enAsymp}
+225	11692	91	\nu_\omega(\varphi_\sigma)=\deg(R_X)\log\frac{\Norm{\sigma \cdot \Hu_X}^2}{\Norm{ \Hu_X}^2}
+226	11784	64	-\deg(\Hu_X)\log\frac{\Norm{\sigma \cdot R_X}^2}{\Norm{ R_X}^2}.
+227	11849	14	\end{equation}
+228	11864	13	\end{theorem}
+229	11878	185	Let $H$ be a maximal algebraic torus of $G$. Let $\Wt_H(R_X)$ (resp. $\Wt_H(\Hu_X)$) be the weight polytope of the Chow form $R_X$ (resp. the Hurwitz form $\Hu_X$) with respect to $H$. 
+230	12064	180	Through $\eqref{eq:K-enAsymp}$, we see that the asymptotic behavior of the $K$-energy map along any one parameter subgroup of $H$ is dominated by $\Wt_H(R_X)$ and  $\Wt_H(\Hu_X)$. 
+231	12245	42	More precisely, Paul proved the following.
+232	12288	4	%Thm
+233	12293	60	\begin{theorem}[Theorem C in \cite{Sean12}]\label{thm:Sean2}
+234	12354	95	Let $\omega:=\restrict{\omega_{FS}}{X}$ and let $\nu_\omega$ be the $K$-energy of $(X,\omega)$.
+235	12450	191	Then $\nu_\omega$ is bounded from below along any degenerations in $G$ if and only if for any maximal torus $H$ in $G$, the corresponding weight polytope of the Hurwitz form $\Hu_X$ dominates
+236	12642	60	the weight polytope of the Chow form $R_X$ in the sense that
+237	12703	30	\begin{equation}\label{eq:Pss}
+238	12734	53	\deg(\Hu_X)\Wt_H(R_X)\subseteq \deg(R_X)\Wt_H(\Hu_X).
+239	12788	14	\end{equation}
+240	12803	13	\end{theorem}
+241	12817	265	%As pointed out in \cite{PSZ23}, there is a gap at the moment for proving the equivalence between {\emph{numerical semistability}} and the boundedness of the $K$-energy map restricting to the Bergman metrics (see also, Remark \ref{rem:gap} and references therein). 
+242	13083	28	%Through such a background, 
+243	13112	125	We call a smooth projective variety $X\subset \P^N$ is {\emph{numerically semistable}} %of pairs (or, {\emph{P-semistable}}) 
+244	13238	186	if the associated two weight polytopes satisfy the inclusion $\eqref{eq:Pss}$. Equivalently, we say that the pair $(R_{X}^{\deg \Hu_{X}}, \Hu_{X}^{\deg R_{X}})$ is numerically semistable
+245	13425	52	(see, Definitions \ref{def:Pss} and \ref{def:Pss2}).
+246	13478	189	The main focus of this paper is to investigate a necessary and sufficient condition for the inclusion in $\eqref{eq:Pss}$ for any smooth projective toric variety, building upon the works of
+247	13668	50	GKZ-theory \cite{GKZ94, WZ94, BFS90, KSZ92, St17}.
+248	13719	0	
+249	13720	140	In order to state our main theorem more specifically, let $A=\set{\bs a_0, \ldots ,\bs a_N}$ be a finite set of points in $M_\Z\cong \Z^n$. 
+250	13861	85	Here and hereafter, we denote by $P$ the convex hull of $A$ in $\R^n(\cong M_{\R})$. 
+251	13947	84	A finite set $A$ is said to {\emph{satisfy $(*)$}} if the following conditions hold:
+252	14032	17	\begin{enumerate}
+253	14050	61	\item[(i)] $A=P\cap \Z^n=\set{\bs a_0, \ldots ,\bs a_N}$, and
+254	14112	64	\item[(ii)] $A$ affinely generates the lattice $\Z^n$ over $\Z$.
+255	14177	15	\end{enumerate}
+256	14193	45	By shrinking the lattice $M_\Z$ %\cong \Z^n$ 
+257	14239	159	if necessary, we can assume that a finite set $A$ satisfies $(*)$. We regard $A$ as a set of Laurent monomials in $n$ variables, i.e., of monomials of the form
+258	14399	2	\[
+259	14402	40	\bs x^{\bs a}=x_1^{a_1}\cdots x_n^{a_n},
+260	14443	2	\]
+261	14446	102	where $\bs a=(a_1, \ldots ,a_n)\in A$ is the exponent vector and $x_1, \ldots ,x_n$ are $n$-variables.
+262	14549	179	The closure of the $A$-monomial embedding of a complex torus $(\C^\times)^n$ to the projective space $\P^N$ defines the $n$-dimensional projective toric variety $X_P\subset \P^N$.
+263	14729	193	Remark that $P=\conv(A)$ in $\R^n\cong M_\R$ is the corresponding moment (Delzant) polytope of $X_P$ with respect to the natural $(S^1)^n$-action which determines the toric structure of $X_P$. 
+264	14923	71	Now we clarify the problem that we shall consider in the present paper.
+265	14995	208	%Then it turns out that when an $n$-dimensional projective toric variety satisfies the inclusion $\eqref{eq:Pss}$. More precisely, we shall consider the following problem as a main theme of the present paper.
+266	15204	5	%Prob
+267	15210	18	\begin{problem}\rm
+268	15229	76	Let $X_P\subset \P^N$ be a linearly normal smooth projective toric variety. 
+269	15306	75	Provide a necessary and sufficient condition for $X_P$ to be %P-semistable 
+270	15382	70	numerically semistable in terms of the associated moment polytope $P$.
+271	15453	13	\end{problem}
+272	15467	136	Conjecturally this problem is closely related to K-semistability in the sense of Donaldson \cite{Don02} in ``finite dimensional" setup. 
+273	15604	78	In our approach, we only use GKZ technique for investigating %P-semistability 
+274	15683	89	numerical semistability defined by $\eqref{eq:Pss}$ for a projective toric variety $X_P$.
+275	15773	118	For $i\in \N$, let $\PL(P;i)$ be the set of concave piecewise linear functions on $P$ defined in $\eqref{eq:PLfuns}$. 
+276	15892	135	Let $\mathcal W(X_P)$ the Weyl group of $X_P$ and $\PL(P;i)^{\mathcal W(X_P)}$ be the $\mathcal W(X_P)$-invariant subset of $\PL(P;i)$.
+277	16028	121	See, $\eqref{eq:PLinv}$ for further details on the terminologies. One of the main results in this paper is the following.
+278	16150	14	%%Main Theorem
+279	16165	31	\begin{theorem}\label{thm:main}
+280	16197	107	Let $A=\set{\bs a_0, \dots , \bs a_N}\subset M_\Z$ be a finite set of lattice points which satisfies $(*)$.
+281	16305	208	Let $P$ denote the convex hull of $A$ in $M_\R$. For a fixed positive integer $i$, we denote the Chow form (resp. the Hurwitz form) of $(X_P, L_P^{\otimes i})$ by $R_{X_P}(i)$ \big(resp. $\Hu_{X_P}(i)$ \big).
+282	16514	64	Let $N_i$ be the number of lattice points in $iP$. Then the pair
+283	16579	119	$\left( R_{X_P}(i)^{\deg \Hu_{X_P}(i)}, \Hu_{X_P}(i)^{\deg R_{X_P}(i)}\right)$ is numerically semistable %P-semistable 
+284	16699	74	with respect to the natural action of $\mathrm{SL}(N_i,\C)$ if and only if
+285	16774	34	\begin{equation}\label{ineq:FPinv}
+286	16809	99	F_P(i;g_\varphi):=\vol(\p P)\int_Pg_\vp(\bs x)dv-\vol( P)\int_{\p P}g_\vp(\bs x)d\sigma \geqslant 0
+287	16909	14	\end{equation}
+288	16924	47	for each $g_\vp\in \PL(P;i)^{\mathcal W(X_P)}$.
+289	16972	13	\end{theorem}
+290	16986	158	Remark that we {\emph{only}} consider the concave piecewise linear functions which determines the regular triangulations of $(P,A)$ in Theorem \ref{thm:main}.
+291	17145	229	In other words, it suffices to see the nonegativity in $\eqref{ineq:FPinv}$ for degenerations corresponding to the vertices of the secondary polytope, in particular only finitely many degenerations (cf. \cite[Chapter 7]{GKZ94}). 
+292	17375	215	%Combining Theorem \ref{thm:main} and the Kempf's Instability Theorem (Proposition \ref{prop:Kempf}), we prove that asymptotic P-semistability is equivalent to K-semistability for a smooth polarized toric variety.  
+293	17591	151	Applying Theorem \ref{thm:main} to a smooth polarized toric variety, we prove that asymptotic numerical semistability is equivalent to K-semistability.
+294	17743	4	%Cor
+295	17748	64	\begin{corollary}[See, Theorem \ref{thm:PandK}]\label{cor:PandK}
+296	17813	93	Let $(X_P, L_P)$ be a smooth polarized toric variety with the associated moment polytope $P$.
+297	17907	116	Then $(X_P,L_P)$ is asymptotically numerically semistable if and only if it is K-semistable for toric degenerations.
+298	18024	15	\end{corollary}
+299	18040	128	This paper is organized as follows. Section \ref{sec:Prelim} collects the basic definitions and terminologies used in the paper.
+300	18169	115	Section \ref{sec:GKZ} gives the fundamental properties of the Chow/Hurwitz polytopes of projective toric varieties.
+301	18285	167	In Section \ref{sec:combinat}, we calculate the degree of the Hurwitz form by adapting the $A$-discriminant formula $\eqref{eq:degDiscrim}$ and Vandermonde's identity.
+302	18453	157	This yields the key idea for computing the affine hull of a Hurwitz polytope and the Futaki-Paul invariant for a toric variety in Section \ref{sec:KeyProps}.
+303	18611	124	We prove Theorem \ref{thm:main} and Corollary \ref{cor:PandK} in Sections \ref{sec:Proof} and \ref{sec:PandK}, respectively.
+304	18736	0	
+305	18737	136	Through the paper, we work over a complex number field $\C$, and a {\emph{manifold}} is a smooth irreducible complex projective variety.
+306	18874	0	
+307	18875	10	\vskip 4pt
+308	18886	0	
+309	18887	32	\noindent{\bf{Acknowledgement.}}
+310	18920	102	The author would like to thank Professors Chi Li and Yuji Sano for fruitful discussions on this topic.
+311	19023	144	He also thanks Professor Sean Paul to point him out the relationship between numerical semistability and semistability of pairs in plain words. 
+312	19168	98	This work was partially supported by JSPS KAKENHI Grant Numbers JP$18$K$13406$ and JP$22$K$03316$.
+313	19267	0	
+314	19268	0	
+315	19269	0	
+316	19270	18	%%%%%%%%%%%%%Sec 2
+317	19289	41	\section{Preliminaries}\label{sec:Prelim}
+318	19331	186	In this section, we recall background and some basic facts about GIT-stability. In order to deal with semistability  of pairs for a projective variety $X\subset \P^N$, we firstly define 
+319	19518	109	the notion of {\emph{semistable pair}} for any two nonzero vectors $v$ and $w$ (Definition $\ref{def:Pss}$). 
+320	19628	126	Later on, we will adapt this concept to the pair of the Chow form $R_X$ and the Hurwitz form $\Hu_X$ %$\D_{X\times \P^{n-1}}$ 
+321	19755	56	following Paul's strategy \cite{Sean12, Sean13, Sean21}.
+322	19812	0	
+323	19813	7	%Sec2.1
+324	19821	59	\subsection{Hilbert-Mumford's semistability}\label{sec:GIT}
+325	19881	125	Let $G$ be a reductive algebraic group and $\V$ a finite dimensional complex vector space. Suppose $G$ acts linearly on $\V$.
+326	20007	193	A nonzero vector $v\in \V$ is called {\emph{$G$-semistable}} if the Zariski closure of the $G$-orbit $\mathcal O_G(v)$ in $\V$ does not contain the origin: $0\notin \overline{\mathcal O_G(v)}$.
+327	20201	204	For any $v\in \V\setminus \set{ 0}$, let $[v]\in\P(\V)$ be its projectivization. For simplicity, we abbreviate $[v]$ by $v$. Then $v\in \P(\V)$ is said to be $G$-semistable if any representation of $v$ is
+328	20406	100	$G$-semistable. There is a good criterion to verify a given nonzero vector $v$ being $G$-semistable.
+329	20507	5	%Prop
+330	20513	71	\begin{proposition}[Hilbert-Mumford criterion]\label{prop:HM_criterion}
+331	20585	118	A point $v\in \P(\V)$ is $G$-semistable if and only if it is $H$-semistable for all maximal algebraic torus $H\leq G$.
+332	20704	17	\end{proposition}
+333	20722	0	
+334	20723	87	Now we assume that a reductive algebraic group $G$ is isomorphic to an algebraic torus.
+335	20811	127	Let $\mathcal X(G)$ denote the character group of $G$. Then $\X(G)$ consists of algebraic homomorphisms $\chi:G\to \C^\times$. 
+336	20939	101	If we fix an isomorphism $G\cong (\C^\times)^{N+1}$, we may express each $\chi$ as a Laurent monomial
+337	21041	2	\[
+338	21044	124	\chi(t_0, \ldots ,t_N)=t_0^{a_0}\cdots t_N^{a_N} \qquad \text{for} \quad t_i\in\C^{\times} \quad \text{and} \quad a_i\in \Z.
+339	21169	2	\]
+340	21172	65	Hence there is the identification between $\X(G)$ and $\Z^{N+1}$:
+341	21238	2	\[
+342	21241	36	\chi=(a_0, \ldots ,a_N)\in \Z^{N+1}.
+343	21278	2	\]
+344	21281	81	Then, it is known that $\V$ decomposes under the action of $G$ into weight spaces
+345	21363	2	\[
+346	21366	107	\V=\smalloplus_{\chi\in \X(G)}\V_\chi, \qquad \V_\chi:=\Set{v\in \V|t\cdot v=\chi(t)\cdot v, \quad t\in G}.
+347	21474	2	\]
+348	21477	0	
+349	21478	63	Let $v\in \V\setminus\set{ 0}$ be a nonzero vector in $\V$ with
+350	21542	2	\[
+351	21545	55	v=\sum_{\chi \in \X(G)}v_\chi,\qquad v_\chi\in \V_\chi.
+352	21601	2	\]
+353	21604	185	For a finite set of integer vectors $A$, we denote the convex hull of $A$ by $\conv(A)$. The {\emph{weight polytope}} of $v$ with respect to $G$-action is the convex lattice polytope in
+354	21790	42	$\X(G)\otimes \R\cong \R^{N+1}$ defined by
+355	21833	2	\[
+356	21836	72	\Wt_G(v):=\conv\set{\chi \in \chi(G)|v_\chi \neq \bs 0}\subset \R^{n+1}.
+357	21909	2	\]
+358	21912	142	In the case where $G$ is an algebraic torus, the Hilbert-Mumford criterion (Proposition $\ref{prop:HM_criterion}$) can be restated as follows.
+359	22055	64	For a proof, we refer the reader to \cite[Theorem $9.2$]{Dol03}.
+360	22120	5	%Prop
+361	22126	66	\begin{proposition}[The numerical criterion]\label{prop:numerical}
+362	22193	99	Suppose $G$ is isomorphic to an algebraic torus which acts on a complex vector space $\V$ linearly.
+363	22293	102	For a nonzero vector $v$ in $\V$, $v$ is $G$-semistable if and only if $\Wt_G(v)$ contains the origin.
+364	22396	17	\end{proposition}
+365	22414	60	Now let $G_v$ be the stabilizer for a fixed point $v\in \V$.
+366	22475	102	Let $G_0$ be a reductive subgroup of $G_v$. Let us denote the centralizer of $G_0$ in $G$ by $C(G_0)$.
+367	22578	104	Then we have the natural $C(G_0)$-action on $\V$ induced by the injective map $C(G_0)\hookrightarrow G$.
+368	22683	79	The following Kempf's Instability Theorem was investigated by Li-Li-Sturm-Wang.
+369	22763	71	\begin{proposition}[Corollary $2.3$ in \cite{LLSW19}]\label{prop:Kempf}
+370	22835	82	A point $v \in \P(\V)$ is $G$-semistable if and only if it is $C(G_0)$-semistable.
+371	22918	17	\end{proposition}
+372	22936	0	
+373	22937	0	
+374	22938	7	%Sec2.2
+375	22946	50	\subsection{Semistability of pairs}\label{sec:Pss}
+376	22997	140	Next we recall the definitions of numerical semistability and semistablity of pairs which were introduced by Paul in \cite{Sean12, Sean13}. 
+377	23138	121	In particular, these concepts can be regarded as natural generalizations of Hilbert-Mumford's semistability discussed in 
+378	23260	151	Section $\ref{sec:GIT}$ (see, Proposition $\ref{prop:GITss}$). For more details, we refer the reader to Section $2$ in \cite{Sean12} and \cite{Sean13}.
+379	23412	80	% on semistability of pairs, see Section $2$ in \cite{Sean12} and \cite{Sean13}.
+380	23493	0	
+381	23494	59	Let $G$ be %the special linear group $\mathrm{SL}(N+1,\C)$ 
+382	23554	122	a complex reductive algebraic group and let $(\V,\rho)$ be a rational $G$-representation with $v\in \V\setminus \set{ 0}$.
+383	23677	142	We recall that $\bs V$ is said to be {\em{rational}} if for any $v\in \V\setminus \set{ 0}$ and $\alpha \in \V^{\vee}$ (the dual vector space)
+384	23820	2	\[
+385	23823	102	\varphi_{\alpha,v}:G\longrightarrow \C, \qquad \varphi_{\alpha,v}(\sigma):=\alpha(\rho(\sigma)\cdot v)
+386	23926	2	\]
+387	23929	35	is a regular function on $G$, i.e.,
+388	23965	2	\[
+389	23968	66	\varphi_{\alpha,v}\in \C[G]:=\text{affine coordinate ring of $G$.}
+390	24035	2	\]
+391	24038	86	Let $H$ be a maximal algebraic torus of $G$. We denote the character lattice of $H$ by
+392	24125	2	\[
+393	24128	40	{M}'_\Z:=\Hom_\Z(H,\C^\times)\cong \Z^N.
+394	24169	2	\]
+395	24172	134	Then the dual lattice ${N}'_\Z:=\Hom_\Z(\C^\times,H)$ is identified with the set of one parameter subgroups $\lambda:\C^\times \to H$.
+396	24307	33	Note that the duality is given by
+397	24341	2	\[
+398	24344	119	\braket{\, \cdot , \cdot\,}:{N'_\Z}\times{M}'_\Z \longrightarrow \Z, \qquad \chi(\lambda(t))=t^{\braket{\lambda,\chi}}.
+399	24464	2	\]
+400	24467	16	As usual, we set
+401	24484	2	\[
+402	24487	40	{M'_\R}:={M}'_\Z\otimes_\Z\R%\cong \R^N 
+403	24528	54	\qquad \text{and} \qquad {N}'_\R:={N'_\Z}\otimes_\Z\R.
+404	24583	2	\]
+405	24586	127	Denoting the image of $\lambda$ in $N'_\R$ by $l_\lambda$, we see that $l_\lambda$ is an integral linear functional on $M'_\R$.
+406	24714	120	The key to understanding semistability of pairs in terms of Proposition $\ref{prop:numerical}$ is the following concept.
+407	24835	4	%Def
+408	24840	21	\begin{definition}\rm
+409	24862	94	Let $\V$ be a rational representation of $G$, and let $H$ be a maximal algebraic torus of $G$.
+410	24957	150	Let us denote a one parameter subgroup in $H$ by $\lambda$. We define the {\emph{weight}} $w_\lambda(v)$ of $\lambda$ on $v\in \V\setminus \set{0}$ by
+411	25108	2	\[
+412	25111	114	w_\lambda(v):=\min_{\bs x\in \Wt_H(v)}l_\lambda(\bs x)=\min\set{\braket{\chi,\lambda}|\chi \in \mathrm{supp }(v)}.
+413	25226	2	\]
+414	25229	16	\end{definition}
+415	25246	133	Let $\V$ and $\W$ be rational $G$-representations with nonzero vectors $v \in \V\setminus \set{0}$ and $w \in \W\setminus \set{ 0}$. 
+416	25380	172	As we saw in $\eqref{eq:orbits}$, we consider the $G$-orbits $\mathcal O_G(v,w)$ in $\P(\bs V\oplus \bs W)$ and $\mathcal O_G(v)$ in $\P(\bs V\oplus \set{0})$ respectively,
+417	25553	132	and denote by $\overline{\mathcal O_G(v,w)}$ and $\overline{\mathcal O_G(v)}$ their closures in the corresponding projective spaces.
+418	25686	169	%The following concept was introduced by Paul in \cite[Definition $2$]{Sean12} which gives a good formulation of ``Semistability of pair" in terms of the classical GIT. 
+419	25856	4	%Def
+420	25861	35	\begin{definition}\label{def:ss}\rm
+421	25897	126	The pair $(v,w)$ is said to be {\emph{semistable}} if $\overline{\mathcal O_G(v,w)}\cap \overline{\mathcal O_G(v)}=\emptyset$.
+422	26024	16	\end{definition}
+423	26041	172	For convenience, we call $(v,w)$ is {\emph{P-semistable}}\footnote{The name of P-stability is derived from the words from (i) {\em P}aul and (ii) Stability of {\em P}airs.}
+424	26214	50	if the condition in Definition \ref{def:ss} holds.
+425	26265	4	%Def
+426	26270	36	\begin{definition}\label{def:Pss}\rm
+427	26307	134	The pair $(v,w)$ is called {\emph{numerically semistable}} if  $\Wt_H(v)\subseteq \Wt_H(w)$ for any maximal algebraic torus $H\leq G$.
+428	26442	16	\end{definition}
+429	26459	188	It was also shown in \cite[Proposition $2.5$]{Sean12} that $(v,w)$ is numerically semistable if and only if $w_{\lambda}(w)\leqslant w_{\lambda}(v)$ for all degenerations $\lambda$ in $H$,
+430	26648	179	where $H$ is a maximal algebraic torus of $G$. We remark that the meaning of {\emph{semistable}} in Definitions \ref{def:ss} and \ref{def:Pss} originates from the following fact. 
+431	26828	108	Namely, if we consider the case where $\V$ is the trivial one dimensional $G$-representation $(\V\cong \C)$,
+432	26937	160	then the straightforward computations show that P-semistability (resp. numerical semistability) coincides with Hilbert-Mumford's semistability in classical GIT.
+433	27098	5	%Prop
+434	27104	67	\begin{proposition}[Example $2$ in \cite{Sean12}]\label{prop:GITss}
+435	27172	117	The pair $(1,w)$ is P-semistable if and only if the Zariski closure of $\mathcal O_G(w)$ does not contain the origin:
+436	27290	156	 $0\notin \overline{\mathcal O_G(w)}$. Moreover, $(1,w)$ is numerically semistable if and only if $0\in \Wt_H(w)$ for any maximal algebraic torus $H\leq G$.
+437	27447	17	\end{proposition}
+438	27465	182	%It was also shown in \cite[Proposition $2.5$]{Sean12} that $(v,w)$ is semistable pair if and only if $w_{\lambda}(w)\leqslant w_{\lambda}(v)$ for all degenerations $\lambda$ in $G$.
+439	27648	229	%Here and hereafter, we call $(v,w)$ is {\emph{P-semistable}}\footnote{The name of P-stability is derived from the words from (i) {\em P}aul and (ii) Stability of {\em P}airs.} if the condition in Definition \ref{def:Pss} holds. 
+440	27878	119	In Definition \ref{def:Pss2}, we adapt the concept of numerical semistability to liniearly normal projective varieties.
+441	27998	4	%Rem
+442	28003	32	\begin{remark}\label{rem:PSZ}\rm
+443	28036	185	From Definitions \ref{def:ss} and \ref{def:Pss}, one can show that numerical semistability implies P-semistability for {\emph{any}} pair $(v,w)$ in arbitrary pair of $G$-representations
+444	28222	152	$(\bs V, \bs W)$. Although the converse is not true in general \cite{PSZ23, BHJ22}, it could be true for the pair $(R_X^{\deg \Hu_X},\Hu_X^{\deg R_X})$.
+445	28375	131	For reader's convenience, we clarify the relation between the inclusion of weight polytopes and disjoint orbit closures as follows.
+446	28507	0	
+447	28508	119	Let $(v,w)$ be the pair of nonzero vectors in $G$-representations. Then, the following three conditions are equivalent:
+448	28628	17	\begin{enumerate}
+449	28646	77	\item $\Wt_H(v)\subseteq \Wt_H(w)$ for any maximal algebraic torus $H\leq G$.
+450	28724	120	\item $\overline{\mathcal O_H(v,w)}\cap \overline{\mathcal O_H(v)}=\emptyset$ for any maximal algebraic torus $H\leq G$.
+451	28845	116	\item $w_\lambda(w)\leqslant w_\lambda(v)$ for any degeneration $\lambda$ in $H$ (a maximal algebraic torus of $G$).
+452	28962	15	\end{enumerate}
+453	28978	12	\end{remark}
+454	28991	0	
+455	28992	0	
+456	28993	7	%Sec2.3
+457	29001	68	\subsection{The Chow forms and the discriminant forms}\label{sec:CD}
+458	29070	130	This subsection collects the definitions of the Chow forms and the discriminant forms of irreducible complex projective varieties.
+459	29201	51	See, \cite{GKZ94} for more details on these topics.
+460	29253	0	
+461	29254	104	Let $X^n\to \P^N$ be an $n$-dimensional irreducible complex projective variety of degree $d\geqslant 2$.
+462	29359	69	We always assume that $X$ is {\emph{smooth}} unless otherwise stated.
+463	29429	118	Let $\mathbb G(k,N)$ be the Grassman variety that parameterizes $k$-dimensional projective linear subspaces of $\P^N$.
+464	29548	103	The {\emph{associated hypersurface}} $Z_X$ of $X^n\to \P^N$ is the subvariety in $\G(N-n-1,N)$ given by
+465	29652	40	\begin{equation}\label{def:AssociateHyp}
+466	29693	51	Z_X:=\Set{L\in \G(N-n-1,N)| L\cap X\neq \emptyset}.
+467	29745	14	\end{equation}
+468	29760	52	%The fundamental properties of $Z_X$ are as follows 
+469	29813	88	We note that $Z_X$ has the following fundamental properties (see, \cite[p.$99$]{GKZ94}):
+470	29902	17	\begin{enumerate}
+471	29920	55	\item $Z_X$ is an irreducible divisor in $\G(N-n-1,N)$,
+472	29976	52	\item $\deg Z_X=d$ in the Pl\"ucker coordinates, and
+473	30029	93	\item $Z_X$ is given by the vanishing of a section $R_X\in H^0(\G(N-n-1,N),\mathcal O(d))$.  
+474	30123	15	\end{enumerate}
+475	30139	142	The {\emph{Cayley-Chow form ($X$-resultant)}} of $X^n\to \P^N$, denoted by $R_X$, is the defining polynomial (unique up to constant multiples)
+476	30282	125	of the irreducible divisor $Z_X$ defined in $\eqref{def:AssociateHyp}$. Remark that $R_X$ is also irreducible polynomial with
+477	30408	237	$\deg R_X=d$ in the Pl\"ucker coordinates. Setting $\V:=H^0(\G(N-n-1,N),\mathcal O(d))$ and $R_X\in \P(\V)$ which is the projectivization of the Chow form, we call $R_X$ the {\emph{Chow point}} of $X$. In particular, the weight polytope 
+478	30646	124	of the Chow point (form) of $X^n\to \P^N$ with respect to $(\C^{\times})^{N+1}$-action is called the {\emph{Chow polytope}}.
+479	30771	139	In Section $\ref{sec:SecPoly}$, we recall that the Chow polytope of a projective toric variety $X_P$ coincides with the secondary polytope 
+480	30911	116	$\sec(A)$ that is a polytope whose vertices are corresponding to regular triangulations of $P=\conv(A)\subset \R^n$.
+481	31028	0	
+482	31029	145	Next we define the $X$-discriminant of a linearly normal smooth projective variety $X$ in $\P^N$. Let $\P_N^\vee$ be the dual projective space of
+483	31175	81	$\P^N$ so that each point of $\P_N^\vee$ corresponds to a hyperplane in $\P^N$.  
+484	31257	76	We denote the Zariski tangent space to $X$ at $p\in  X$ by $\mathbb T_p(X)$.
+485	31334	4	%def
+486	31339	21	\begin{definition}\rm
+487	31361	71	The {\emph{dual variety}} $X^\vee \subset \P_N^\vee$ of $X\to \P^N$ is 
+488	31433	46	the set of tangent hyperplanes to $X$ given by
+489	31480	17	\begin{equation*}
+490	31498	9	X^\vee :=
+491	31508	84	\Set{f\in \P_N^\vee |\mathbb T_p(X) \subset \ker(f) \text{ \,for\, some\, } p\in X}.
+492	31593	15	\end{equation*}
+493	31609	62	Then we define the {\emph {dual defect}} of $X\subset \P^N$ by
+494	31672	2	\[
+495	31675	28	\delta(X):=N-\dim X^\vee -1.
+496	31704	2	\]
+497	31707	16	\end{definition}
+498	31724	141	When $X^\vee$ has codimension one in $\P_N^\vee$ (i.e., the dual defect is zero), there exists an irreducible homogeneous defining polynomial
+499	31866	110	(unique up to multiple constants) $\D_X$ of $X^\vee$ which is often called the {\emph{$X$-discriminant form}}:
+500	31977	2	\[
+501	31980	40	X^\vee=\set{f\in \P_N^\vee | \D_X(f)=0}.
+502	32021	2	\]
+503	32024	139	Following notations and terminologies in \cite{Sean12}, we regard $X$-discriminants and $X$-resultants as homogeneous polynomials on spaces
+504	32164	12	of matrices:
+505	32177	2	\[
+506	32180	107	\D_X\in \C[\P_N^\vee]\cong \C[M_{1\times (N+1)}] \qquad \text{and} \qquad R_X\in \C[M_{(n+1)\times (N+1)}].
+507	32288	2	\]
+508	32291	82	Then the actions of $\sigma \in \SL(N+1,\C)$ on $R_X$ and $\D_X$ are determined by
+509	32374	14	\begin{align*}
+510	32389	147	\sigma \cdot \D_X\left(A\right)&=\D_X\left(A\cdot \sigma\right), \quad A=(a_i)_{0\leqslant i \leqslant N} \in M_{1\times (N+1)} \qquad \text{and}\\
+511	32537	160	\sigma \cdot R_X\left(B\right)&=R_X\left(B\cdot \sigma \right), \quad B=(b_{ij})_{0\leqslant i \leqslant n,\, 0\leqslant j \leqslant N}\in M_{(n+1)\times (N+1)}
+512	32698	12	\end{align*}
+513	32711	14	respectively. 
+514	32726	0	
+515	32727	7	%Sec2.4
+516	32735	85	\subsection{Higher associated hypersurfaces and the Hurwitz forms}\label{sec:Hurwitz}
+517	32821	103	We generalize the construction of the associated hypersurface $Z_X$ in Section \ref{sec:CD} as follows.
+518	32925	74	Let $X^n \subset \P^N$ be an $n$-dimensional irreducible %linearly normal 
+519	33000	43	smooth subvariety of degree $d\geqslant 2$.
+520	33044	129	For each $0\leqslant k \leqslant n$, we define {\emph{$k$-th associated subvariety}} $\mathcal Z_k(X)$ in $\G(N+k-(n+1),\P^N)$ by
+521	33174	17	\begin{equation*}
+522	33192	136	\mathcal Z_k(X):=\Set{L\in \G| L\cap X\neq \emptyset, \quad \dim(L\cap \mathbb T_p(X))\geqslant k \text{ \,for\, some\, } p\in L\cap X},
+523	33329	15	\end{equation*}
+524	33345	49	where we abbreviate $\G(N+k-(n+1),\P^N)$ by $\G$.
+525	33395	129	It is known that ``generally" all of $\mathcal Z_k(X)$ are hypersurfaces in $\G$ (Proposition $2.11$, Chapter 3 in \cite{GKZ94}).
+526	33525	93	Obviously, $0$-th associated hypersurface $\mathcal Z_0(X)$ is $Z_X$ in Section \ref{sec:CD}.
+527	33619	173	Thus, for each $0\leqslant k \leqslant n$, we can choose the defining polynomial $\nabla_k(X)$ of $\mathcal Z_k(X)$ up to multiple constants if it is a hypersurface in $\G$.
+528	33793	173	We set $\nabla_k(X)= 1$ if $\codim \mathcal Z_k(X)\geqslant 2$. For $0\leqslant k \leqslant n$, we readily see that $\nabla_k(X)$ coincide with the Chow form $R_X$ if $k=0$,
+529	33967	42	and the discriminant form $\D_X$ if $k=n$.
+530	34010	106	In K\"ahler geometry, the most important object is the defining polynomial $\D_1(X)$ of $\mathcal Z_1(X)$.
+531	34117	127	Note that the $1$-st associated subvariety has {\emph{always}} codimension one due to Sturmfels (Theorem $1.1$ in \cite{St17}).
+532	34245	148	Hence, there is a unique non-constant defining polynomial $\Hu_X$ of $\mathcal Z_1(X)$ which is called the {\emph{Hurwitz form}} of $X\subset \P^N$.
+533	34394	0	
+534	34395	112	On the other hand, for a given projective embedding $X^n\to \P^N$, we can consider the following Segre embedding
+535	34508	33	\begin{equation}\label{map:Segre}
+536	34542	70	X\times \P^{n-1}\longrightarrow \P\left( M^\vee_{n\times(N+1)}\right).
+537	34613	14	\end{equation}
+538	34628	157	Then it is known that the dual defect $\delta(X\times \P^{n-1})$ of the Segre image of $\eqref{map:Segre}$ is zero due to the result of Weyman and Zelevinsky
+539	34786	95	(see, Corollary 3.2 in \cite{WZ94}). Hence, there exists a non-constant homogeneous polynomial 
+540	34882	2	\[
+541	34885	46	\D_{X\times \P^{n-1}}\in \C[M_{n\times (N+1)}]
+542	34932	2	\]
+543	34935	9	such that
+544	34945	2	\[
+545	34948	105	(X\times \P^{n-1})^{\vee}=\set{f\in  \P\left( M^\vee_{n\times(N+1)}\right) | \D_{X\times \P^{n-1}}(f)=0}.
+546	35054	2	\]
+547	35057	102	In \cite{Sean12}, $\D_{X\times \P^{n-1}}$ is called the {\emph{$X$-hyperdiscriminant}} of $X\to \P^N$.
+548	35160	0	
+549	35161	72	Now we see the relationship between $\Hu_X$ and $\D_{X\times \P^{n-1}}$.
+550	35234	142	As explained in \cite[p. $272$]{Sean12}, it is known that $\D_{X\times \P^n}$ coincides with the Chow form $R_X$ by the {\emph{Cayley trick}}.
+551	35377	200	Analogously, it was proved in \cite{St17} that the Hurwitz form (in the Stiefel coordinates) coincides with the hyperdiscriminant form $\D_{X\times \P^{n-1}}$ (see also, Section 3.2 in \cite{Sean21}).
+552	35578	116	Thus, we can state the following definition by adapting Definition \ref{def:Pss} into the pair of $R_X$ and $\Hu_X$.
+553	35695	4	%Def
+554	35700	37	\begin{definition}\label{def:Pss2}\rm
+555	35738	159	Let $X\to \P^N$ be a linearly normal irreducible projective variety with degree $d\geqslant 2$. Then there is the natural action of $G=\SL(N+1,\C)$ on $\P^{N}$
+556	35898	225	(which induces the action of $G$ on $X$). $X$ is said to be {\emph{numerically semistable}} if the pair of the invariant polynomials $\left(R_X^{\deg \Hu_X}, \Hu_X^{\deg R_X} \right)$ is numerically semistable in the sense of
+557	36124	64	Definition \ref{def:Pss} with respect to $G=\SL(N+1,\C)$-action.
+558	36189	16	\end{definition}
+559	36206	126	For a fixed positive integer $i>0$, we shall consider the Kodaira embedding $\Psi_i:X\to \P(H^0(\mathcal O_X(i))^*)=\P^{N_i}$.
+560	36333	96	Let $R_X(i)$ (resp. $\Hu_X(i)$) be the associated Chow form (resp. Hurwits form) of $\Psi_i(X)$.
+561	36430	114	Then we have the natural $\SL(N_i+1, \C)$-action on $\left(R_X(i)^{\deg \Hu_X(i)}, \Hu_X(i)^{\deg R_X(i)} \right)$
+562	36545	4	%Def
+563	36550	21	\begin{definition}\rm
+564	36572	166	A polarized variety $(X,L)$ is {\emph{asymptotically numerically semistable}} if $(X,L^{\otimes i})$ is numerically semistable for any sufficiently large integer $i$.
+565	36739	16	\end{definition}
+566	36756	191	In \cite[Theorem A]{Sean12}, Paul proved that the $K$-energy restricted to the Bergman potentials can be written as the difference between the log norms of the Chow form and the Hurwitz form.
+567	36948	216	He also proved that for $X\subset \P^N$ and the Fubini-Study form $\omega_{\rm{FS}}$ of $\P^N$, the $K$-energy of $(X,\restrict{\omega_{\rm{FS}}}{X})$ is bounded from below if and only if it is numerically semistable
+568	37165	29	(Theorem C in \cite{Sean12}).
+569	37195	0	
+570	37196	243	In the following section, we further develop the concept of numerical semistability in the case where $X\to \P^N$ is a projective {\emph{toric}} variety building upon works of Gelfand-Kapranov-Zelevinsky ($A$-Resultants and $A$-Discriminants).
+571	37440	4	%Rem
+572	37445	30	%\begin{remark}\label{rem:gap}
+573	37476	4	%\rm
+574	37481	92	%As it was pointed out in \cite{BHJ22} (see also, \cite[Section 5]{BHJ20} and \cite{PSZ23}),
+575	37574	78	%there is a logical gap for proving the following conditions to be equivalent:
+576	37653	18	%\begin{enumerate}
+577	37672	111	%\item[(i)] there is a constant $C>0$ such that $\nu_\omega(\varphi_\sigma)\geqslant -C$ for all $\sigma\in G$.
+578	37784	13	%\item[(ii)] 
+579	37798	3	%\[
+580	37802	138	%\overline{G\cdot\left(R_X^{\deg \Hu_X}, \Hu_X^{\deg R_X} \right)}\, \cap\, \overline{G\cdot\left(R_X^{\deg \Hu_X}, 0 \right)}= \emptyset,
+581	37941	4	%\] 
+582	37946	97	%where a bar over the $G$-orbit denotes the Zariski closure in $\P(\mathbf V\oplus \mathbf W)$.  
+583	38044	16	%\end{enumerate}
+584	38061	419	%In particular, for a $G$-invariant Zariski closed subset $Z\subset \P^N$, it is not true in general that any $z\in Z\cap \overline{G\cdot x}$ can be reached by a $1$-parameter subgroup $\lambda$ in $G$ (cf. Example $1.2$ in \cite{BHJ22}). In order to avoid this gap, we define the notion of {\emph{$P$-semistability}} by the concept of Definition \ref{def:Pss}, but {\emph{not}} in the sense of the following equation:
+585	38481	3	%\[
+586	38485	69	%\overline{G\cdot (v,w)}\, \cap \, \overline{G\cdot (v,0)}=\emptyset.
+587	38555	3	%\]
+588	38559	13	%\end{remark}
+589	38573	0	
+590	38574	0	
+591	38575	17	%%%%%%%%%%%%Sec 3
+592	38593	61	\section{$A$-Resultants and $A$-Discriminants}\label{sec:GKZ}
+593	38655	126	This section collects some fundamental properties and a combinatorial description of the Newton polytope of $A$-discriminants.
+594	38782	92	We refer the reader to \cite{GKZ94, LRS10, KL20} and references therein for further details.
+595	38875	130	Throughout this section, we always assume that a finite set of points $A=\set{\bs a_0, \dots, \bs a_N}$ in $\Z^n$ satisfies $(*)$.
+596	39006	0	
+597	39007	7	%Sec3.1
+598	39015	73	\subsection{A construction of the secondary polytopes}\label{sec:SecPoly}
+599	39089	81	We firstly recall the definition of the secondary polytopes and their properties.
+600	39171	132	A {\emph{triangulation}} of $(P,A)$ is a collection $T$ of $n$-simplices all of whose vertices are points in $A$ that satisfies the 
+601	39304	26	following three propeties:
+602	39331	17	\begin{enumerate}
+603	39349	85	\item The union of all these simplices equals $P$; $\bigcup_{\sigma \in T}\sigma =P$.
+604	39435	107	\item $T$ is closed under taking faces; if $\sigma \in T$ and $\sigma'\preceq \sigma$, then $\sigma'\in T$.
+605	39543	80	\item Any pair of these simplices intersects in a common face (possibly empty). 
+606	39624	80	%; if $\sigma, \sigma'\in T$, then $\sigma \cap \sigma'\preceq \sigma, \sigma'$.
+607	39705	15	\end{enumerate}
+608	39721	58	In the above, $F'\preceq F$ denotes $F'$ is a face of $F$.
+609	39780	170	Recall that a triangulation $T$ of $(P,A)$ is called {\emph{regular}} if it can be obtained by projecting all the lower faces of a lifted finite set $A^\omega$ defined by
+610	39951	2	\[
+611	39954	103	A^\omega:=\Set{\widehat{\bs a}_0, \dots , \widehat{\bs a}_N}\subset \R^{n+1},\qquad  \widehat{\bs a}_i=
+612	40058	15	\begin{pmatrix}
+613	40074	19	\bs a_i \\ \omega_i
+614	40094	14	\end{pmatrix},
+615	40109	2	\]
+616	40112	127	for some $\omega=(\omega_0, \dots , \omega_N)\in \R^{N+1}$. Then, a vector $\omega\in \R^{N+1}$ can be thought of as a function
+617	40240	99	$\omega:A\to \R$ with $\omega(\bs a_i)=\omega_i$, which is often called a {\emph{height function}}.
+618	40340	63	See, p. $756$ in \cite{Yotsu16} for more detailed descriptions.
+619	40404	120	Let $T$ be a (not necessary regular) triangulation of $(P,A)$ and let $J=\set{0, \dots , N}$ be the index set of labels.
+620	40525	259	Let $\vol(\cdot)$ denote a translation invariant volume form on $\R^n$ with the normalization $\vol(\D_n)=1/n!$ for the standard $n$-dimensional simplex $\D_n=\conv\set{\bs e_i| 1\leqslant i \leqslant n}$, where $\bs e_i$ denotes the standard basis of $\R^n$.
+621	40785	127	For any simplex $\sigma$ of $T$, we denote the set of vertices of $\sigma$ by $\mathcal V(\sigma)$. Fix a point $\bs a_j\in A$.
+622	40913	61	Then we consider the function $\phi_{A,T}:A\to \R$ defined by
+623	40975	34	\begin{equation*}\label{eq:PreGKZ}
+624	41010	78	\phi_{A,T}(\bs a_j)=\sum_{\sigma:\bs a_j\in \mathcal V(\sigma)}n!\vol(\sigma),
+625	41089	15	\end{equation*}
+626	41105	89	where the summation is over all maximal simplices of $T$ for which $\bs a_j$ is a vertex.
+627	41195	120	In particular, $\phi_{A,T}(\bs a_j)=0$ for $j\in J$ if and only if $\bs a_j\in A$ is not a vertex of any simplex of $T$.
+628	41316	137	For each triangulation $T$ of $(P,A)$, we define the {\emph{Gel'fand-Kapranov-Zelevinsky (GKZ) vector}} of $T$ in $\Z^A\cong \Z^{N+1}$ by
+629	41454	33	\begin{equation}\label{eq:GKZvec}
+630	41488	51	\Phi_A(T)=\sum_{j\in J}\phi_{A,T}(\bs a_j)\bs e_j ,
+631	41540	14	\end{equation}
+632	41555	130	where $\bs e_j$ for $j\in J$ is the standard basis of $\R^{N+1}$. The {\emph{secondary polytope}} $\sec(P)$ is the convex polytope
+633	41686	24	in $\R^{N+1}$ defined by
+634	41711	35	\begin{equation}\label{def:SecPoly}
+635	41747	69	\sec(P):=\conv\set{\Phi_A(T)| T\text{ is a triangulation of } (P,A)}.
+636	41817	14	\end{equation}
+637	41832	72	It is known that the secondary polytopes have the following properties. 
+638	41905	69	\begin{theorem}[\cite{GKZ94}, p. $221$, Theorem $1.7$]\label{thm:GKZ}
+639	41975	94	Let $A=\set{\bs a_0, \dots, \bs a_N}$ be a finite set of points satisfying $(*)$. Then we have
+640	42070	17	\begin{enumerate}
+641	42088	25	\item $\dim \sec(P)=N-n$.
+642	42114	103	\item The vertices of $\sec(P)$ are bijectively corresponding to the regular triangulations of $(P,A)$.
+643	42218	122	If $T$ is a regular triangulation of $(P,A)$, then $\Phi_A(T)\neq \Phi_A(T')$ for any other triangulation $T'$ of $(P,A)$.
+644	42341	15	\end{enumerate}
+645	42357	13	\end{theorem}
+646	42371	118	In order to see the relationship between the secondary polytopes and the Chow polytopes of projective toric varieties,
+647	42490	108	we next review on the construction of toric varieties. See, Chapter $5$ in \cite{GKZ94} for further details.
+648	42599	0	
+649	42600	123	A {\emph{toric variety}} is a complex irreducible algebraic variety with a complex torus action having an open dense orbit.
+650	42724	133	As usual, let $A=\set{\bs a_0, \dots, \bs a_N}$ be a finite set of integer vectors in $\Z^n$ which satisfies $(*)$ and let $P$ be its
+651	42858	20	convex hull. Setting
+652	42879	2	\[
+653	42882	102	X_P^0=\set{[\bs x^{\bs a_0}:\cdots :\bs x^{\bs a_N}]\in \P^N|\bs x=(x_1,\dots ,x_n)\in (\C^\times)^n},
+654	42985	2	\]
+655	42988	88	we define the variety $X_P\subset \P^N$ to be the Zariski closure of $X_P^0$ in $\P^N$. 
+656	43077	121	Then $X_P$ is an $n$-dimensional equivariantly embedded subvariety in $\P^N$. We call $X_P\subset \P^N$ the toric variety
+657	43199	24	associated with $(P,A)$.
+658	43224	0	
+659	43225	115	Now we consider the Chow point $R_{X_P}$ of the toric variety $X_P$. Let $\Ch(P)$ denote the Chow polytope of $X_P$
+660	43341	120	which is the weight polytope $\Wt_{(\C^\times)^{N+1}}(R_{X_P})$ of $R_{X_P}$ with respect to the algebraic torus action 
+661	43462	121	$(\C^\times)^{N+1}$. It was proved in \cite{KSZ92} that the Chow polytope $\Ch(P)$ coincides with the secondary polytope.
+662	43584	131	Combining this and Proposition $1.11$ in \cite[p. $222$]{GKZ94}, we have the following combinatorial description of the affine hull
+663	43716	31	of the Chow polytope of $X_P$: 
+664	43748	34	\begin{equation}\label{eq:AffChow}
+665	43783	66	\mathrm{Aff}_\R(\Ch(P))=\Set{(\psi_0, \ldots ,\psi_N)\in \R^{N+1}|
+666	43850	14	\begin{matrix}
+667	43865	49	\displaystyle \sum_{i=0}^N\psi_i=(n+1)!\vol(P) \\
+668	43915	63	\displaystyle \sum_{i=0}^N\psi_i\bs a_i=(n+1)!\int_P\bs x \,dv 
+669	43979	12	\end{matrix}
+670	43992	2	}.
+671	43995	14	\end{equation}
+672	44010	0	
+673	44011	82	Next we define a $T$-piecewise linear function $g_{\varphi,T}:P\to \R$ as follows.
+674	44094	125	Let $T$ be a triangulation of $(P,A)$ and let $\varphi=(\varphi_0, \dots , \varphi_N)\in \R^{N+1}$ be a height function with 
+675	44220	133	$\varphi(\bs a_i)=\varphi_i$. Then, there is a unique $T$-piecewise-linear function $g_{\varphi, T}(\bs a_i)=\varphi_i$ and extended 
+676	44354	62	affinely on $\sigma$ for each maximal simplex $\sigma$ of $T$.
+677	44417	139	Remark that in the definition of $g_{\varphi,T}$, we do not require $\varphi$ to be the height function that induces the triangulation $T$.
+678	44557	0	
+679	44558	140	For later use, we state the following equality between the GKZ vector and the integration of a $T$-piecewise-linear function $g_{\varphi,T}$
+680	44699	23	over the polytope $P$. 
+681	44723	4	%Lem
+682	44728	13	\begin{lemma}
+683	44742	92	Let $\varphi \in \R^{N+1}$ be a height function and let $T$ be any triangulation of $(P,A)$.
+684	44835	113	For any simplex $\sigma\in T$, we identify a point $\bs a_j \in \sigma$ with its index $j\in J=\set{0,\dots ,N}$.
+685	44949	13	Then, we have
+686	44963	14	\begin{align*}
+687	44978	70	\braket{\varphi, \Phi_A(T)}&=(n+1)!\int_P g_{\varphi,T}(\bs x)\, dv \\
+688	45049	62	&=n!\sum_{\sigma\in T}\vol(\sigma)\sum_{j\in \sigma}\varphi_j.
+689	45112	12	\end{align*}
+690	45125	11	\end{lemma}
+691	45137	13	\begin{proof}
+692	45151	57	See, Proposition $3.5$ and Lemma $3.6$ in \cite{Yotsu16}.
+693	45209	11	\end{proof}
+694	45221	0	
+695	45222	7	%Sec3.2
+696	45230	85	\subsection{Massive GKZ vectors and the discriminant polytopes}\label{sec:MassiveGKZ}
+697	45316	198	Let $T$ be a triangulation of $(P,A)$. For $0\leqslant j\leqslant n$, a $j$-dimensional simplex $\sigma$ of $T$ is said to be {\emph{massive}} if it is contained in some $j$-dimensional face of $P$.
+698	45515	90	In that case, the face containing $\sigma$ is unique and we denote it by $\Gamma(\sigma)$.
+699	45606	90	For any $n$-face $\sigma$ of $T$, we see that $\sigma$ is massive with $\Gamma(\sigma)=P$.
+700	45697	0	
+701	45698	98	Let $\Gamma \preceq P$ be a face, and let $\mathrm{Aff}_\R(\Gamma)\subset\R^n$ be its affine hull.
+702	45797	131	We introduce the lattice volume form $\vol_{\Z(\Gamma)}(\cdot)$ (or $\vol_\Z(\cdot)$) on $\mathrm{Aff}_\R$, induced by the lattice 
+703	45929	132	$\mathrm{Aff}_\Z(A\cap \Gamma)$. Note that the volume form $\vol_\Z(\cdot)$ is normalized so that $\vol_\Z(\D_n)=1$ for the standard
+704	46062	136	$n$-simplex $\D_n$. For $\bs a_i\in A$, let $M_T^j(\bs a_i)$ be the set of massive $j$-simplices of $T$ that have $\bs a_i$ as a vertex.
+705	46199	57	Then, we obtain functions $\eta_{T,j}:A\to \Z$ by setting
+706	46257	17	\begin{equation*}
+707	46275	67	\eta_{T,j}(\bs a_i)=\sum_{\sigma\in M_T^j(\bs a_i)}\vol_\Z(\sigma).
+708	46343	15	\end{equation*}
+709	46359	99	For the index set $I=\set{0,1,\dots , N}$ of labels, we consider the vector $\eta_{T,j}$ defined by
+710	46459	33	\begin{equation}\label{eq:MasGKZ}
+711	46493	109	\eta_{T,j}=\sum_{i\in I}\eta_{T,j}(\bs a_i)\bs e_i\in \Z^A\cong \Z^{N+1}, \qquad\text{for}\quad j=0,\dots, n.
+712	46603	14	\end{equation}
+713	46618	137	Remark that $\eta_{T,n}$ coincides with the GKZ vector defined in $\eqref{eq:GKZvec}$, because every $n$-face $\sigma$ of $T$ is massive.
+714	46756	15	In fact, we see
+715	46772	14	\begin{align*}
+716	46787	111	\eta_{T,n}&=\sum_{i\in I}\eta_{T,n}(\bs{a}_i)\bs e_{i}=\sum_{\sigma \in M_{T}^n(\bs a_i)}\vol_\Z(\sigma)\bs e_i
+717	46899	81	=\sum_{\sigma\in T \atop \bs a_i\in \sigma} n!\cdot\vol(\sigma)\bs e_i=\Phi_A(T).
+718	46981	12	\end{align*}
+719	46994	4	%Def
+720	46999	21	\begin{definition}\rm
+721	47021	104	For a triangulation $T$ of $(P,A)$, we define the {\emph{massive GKZ vector}} $\eta_T\in \Z^A$ of $T$ by
+722	47126	2	\[
+723	47129	40	\eta_T=\sum_{j=0}^n(-1)^{n-j}\eta_{T,j}.
+724	47170	2	\]
+725	47173	110	Moreover, two triangulations $T$ and $T'$ of $(P,A)$ are called {\emph{$D$-equivalent}} if $\eta_T=\eta_{T'}$.
+726	47284	16	\end{definition}
+727	47301	92	For a projective toric variety $X_P \to \P^N$, we denote the $X$-discriminant by $\D_{X_P}$.
+728	47394	133	In the literature of GKZ theory, $\D_{X_P}$ (resp. $R_{X_P}$) is called the {\emph{$A$-discriminant}} (resp. {\emph{$A$-resultant}}).
+729	47528	178	Let $\Wt_{(\C^{\times})^{N+1}}(\D_{X_P})$ be the weight polytope of the $A$-discriminant of $X_P\to \P^N$ with respect to $(\C^\times)^{N+1}$-action. Then, we have the following.
+730	47707	4	%Thm
+731	47712	60	\begin{theorem}[Chapter $11$, Theorem $3.2$ in \cite{GKZ94}]
+732	47773	125	The weight polytope $\Wt_{(\C^{\times})^{N+1}}(\D_{X_P})$ coincides with the convex polytope $\D(P)$ in $\R^{N+1}$ defined by
+733	47899	35	\begin{equation}\label{def:discrim}
+734	47935	67	\D(P):=\conv\set{\eta_T| \text{$T$ is a triangulation of $(P,A)$}}.
+735	48003	14	\end{equation}
+736	48018	117	In particular, the vertices of $\D(P)$ are exactly the points $\eta_T$ for all regular triangulations $T$ of $(P,A)$.
+737	48136	153	More precisely, the set of vertices $\mathcal V(\D(P))$ is bijectively corresponding to the $D$-equivalence classes of regular triangulations of $(P,A)$.
+738	48290	13	\end{theorem}
+739	48304	72	We call $\D(P)$ the {\emph{discriminant polytope}} of $X_P\subset \P^N$.
+740	48377	135	It is known that the secondary polytope $\sec(P)$ is given by a Minkowski sum of the discriminant polytope and another polytope $D(P)$:
+741	48513	33	\begin{equation}\label{eq:MinSum}
+742	48547	19	\sec(P)=\D(P)+D(P).
+743	48567	14	\end{equation}
+744	48582	69	Conversely, $D(P)$ can be uniquely determined by $\eqref{eq:MinSum}$.
+745	48652	79	See, Remark $3.4$ (b) in \cite[p. $362$]{GKZ94} for more detailed descriptions.
+746	48732	0	
+747	48733	178	Then, we have the following description of the affine hull of the discriminant polytope of $X_P$ analogous to the affine hull of the Chow polytope of $X_P$ $\eqref{eq:AffChow}$. 
+748	48912	5	%Prop
+749	48918	42	\begin{proposition}\label{prop:AffDiscrim}
+750	48961	110	Let $A=\set{\bs a_0, \ldots , \bs a_N} \subset M_\Z$ be a finite set of integer vectors which satisfies $(*)$.
+751	49072	132	Let $P$ denote the convex hull of $A$ in $M_\R$. Then the affine hull of the discriminant polytope $\D(P)$ in $\R^{N+1}$ is equal to
+752	49205	34	\begin{align}\label{eq:AffDiscrim}
+753	49240	13	\begin{split}
+754	49254	37	&\mathrm{Aff}_\R \bigl(\D(P)\bigr) \\
+755	49292	43	&=\Set{(\eta_0, \dots ,\eta_N)\in \R^{N+1}|
+756	49336	14	\begin{matrix}
+757	49351	129	\displaystyle \sum_{i=0}^N\eta_i=\sum_{F\preceq P}(-1)^{\mathrm{codim}\, F}(\dim F+1)!\vol(F)  \hspace{0.9cm} \color{white}{2} \\
+758	49481	139	\displaystyle \sum_{i=0}^N\eta_i\bs a_i=\sum_{j=0}^n\sum_{F\in \mathcal F^j(P)}(-1)^{\mathrm{codim}\, F}(\dim F+1)!\int_F\bs x \,d\sigma_F 
+759	49621	12	\end{matrix}
+760	49634	2	}.
+761	49637	11	\end{split}
+762	49649	11	\end{align}
+763	49661	17	\end{proposition}
+764	49679	13	\begin{proof}
+765	49693	93	Based on the argument of the proof of $\eqref{eq:AffChow}$, we prove $\eqref{eq:AffDiscrim}$.
+766	49787	15	In fact, since 
+767	49803	2	\[
+768	49806	68	\dim\left( \Wt_{(\C^\times)^{N+1}}(\D_{X_P})\right)=\dim \Ch(P)=N-n,
+769	49875	2	\]
+770	49878	14	the equalities
+771	49893	13	\begin{align}
+772	49907	107	\sum_{i=0}^N\eta_i&=\sum_{F\preceq P}(-1)^{\mathrm{codim}\, F}(\dim F+1)!\vol(F), \label{eq:AffDiscrim1} \\
+773	50015	149	\sum_{i=0}^N\eta_i\bs a_i&=\sum_{j=0}^n\sum_{F\in \mathcal F^j(P)}(-1)^{\mathrm{codim}\, F}(\dim F+1)!\int_F\bs x \,d\sigma_F  \label{eq:AffDiscrim2}
+774	50165	11	\end{align}
+775	50177	214	define the same dimensional affine subspace in $\R^{N+1}$. Hence, it suffices to show that the equalities $\eqref{eq:AffDiscrim1}$ and $\eqref{eq:AffDiscrim2}$ hold on $\D(P)$. %$\Wt_{(\C^\times)^{N+1}}(\D_{X_P})$.
+776	50392	0	
+777	50393	82	Obviously, $\eqref{eq:AffDiscrim1}$ holds on %$\Wt_{(\C^\times)^{N+1}}(\D_{X_P})$ 
+778	50476	77	$\D(P)$ by the definition of the discriminant polytope $\eqref{def:discrim}$.
+779	50554	3	%\[
+780	50558	118	 %\Wt_{(\C^\times)^{N+1}}(\D_{X_P}):=\conv\set{\eta_T(\bs a)\in \R^{N+1}| \text{ $T$ is a triangulation of $(P,A)$ }}.
+781	50677	3	%\]
+782	50681	125	In particular, $\eqref{eq:AffDiscrim1}$ corresponds to the degree of $\D_{X_P}$ (Theorem $2.8$ in \cite[Chapter $9$]{GKZ94}).
+783	50807	0	
+784	50808	67	In order to prove the second assertion, we use the following lemma.
+785	50876	34	\begin{lemma}\label{lem:alternate}
+786	50911	114	For an $n$-dimensional Delzant polytope $P$, let $\p^j P$ denote the union of codimension $j$-faces of $P$, i.e., 
+787	51026	93	$\p^jP=\bigcup_{F\in\mathcal F^j(P)}F$ where $\mathcal F^j(P)=\set{F\preceq P| \codim F=j}$. 
+788	51120	94	Let us denote the natural $(n-j)$-dimensional Lebesgue measure of $\p^j P$ by $d\sigma^{(j)}$.
+789	51215	96	For every triangulation $T$ of $(P,A)$, let $\eta_T$ be the Massive GKZ vector $\eta_T\in \Z^A$.
+790	51312	54	Then, for any $\varphi\in \R^A\cong \R^{N+1}$, we have
+791	51367	17	\begin{equation*}
+792	51385	98	\braket{\varphi,\eta_T}=\sum_{j=0}^n(-1)^j(n+1-j)!\int_{\p^jP}g_{\varphi,T}(\bs x)\,d\sigma^{(j)}.
+793	51484	15	\end{equation*}
+794	51500	11	\end{lemma}
+795	51512	70	Now we shall identify $\R^A$ with its dual space by the scalar product
+796	51583	2	\[
+797	51586	70	\braket{\varphi, \eta_T}=\sum_{\bs a\in A}\varphi(\bs a)\eta_T(\bs a).
+798	51657	2	\]
+799	51660	50	Then, Lemma \ref{lem:alternate} gives the equality
+800	51711	36	\begin{equation}\label{eq:alternate}
+801	51748	112	\sum_{\bs a\in A}\vp(\bs a)\eta_T(\bs a)=\sum_{j=0}^n(-1)^j(n+1-j)!\int_{\p^{j} P}g_{\vp,T}(\bs x)d\sigma^{(j)}.
+802	51861	14	\end{equation}
+803	51876	107	Let us consider the vector-valued linear function $\vp:P\to \R^n$, $\bs x \mapsto \bs x$ on each component.
+804	51984	74	Applying $\eqref{eq:alternate}$ to this linear function $\varphi$, we have
+805	52059	14	\begin{align*}
+806	52074	105	&\sum_{\bs a\in A}\vp(\bs a)\eta(\bs a)=\sum_{j=0}^n(-1)^j(n+1-j)!\int_{\p^j P}\vp(\bs x)d\sigma^{(j)} \\
+807	52180	158	\Leftrightarrow \quad  &\sum_{\bs a\in A}\eta(\bs a) \bs a=\sum_{j=0}^n(-1)^j(n+1-j)!\int_{\p^j P}\bs x\, d\sigma^{(j)} \qquad (\because ~ \vp(\bs x)=\bs x)\\
+808	52339	160	\Leftrightarrow \quad  &\sum_{\bs a\in A}\eta(\bs a) \bs a=\sum_{j=0}^n\sum_{F\in \mathcal F^j(P)}(-1)^{\mathrm{codim}\, F}(\dim F+1)!\int_{F}\bs x\, d\sigma_F.
+809	52500	12	\end{align*}
+810	52513	33	Hence, the assertion is verified.
+811	52547	11	\end{proof}
+812	52559	49	\begin{proof}[Proof of Lemma \ref{lem:alternate}]
+813	52609	212	This follows from the definition of the massive GKZ vector $\eta_T$ and the $T$-piecewise-linear function $g_{\varphi,T}$. We shall also use the fact that the integral of a linear function on a domain is equal to
+814	52822	131	the multiplication of the volume of a domain with the value of a linear function at the barycenter (cf. \cite[p. $758$]{Yotsu16}). 
+815	52954	22	In particular, we have
+816	52977	35	\begin{equation}\label{eq:lin_bary}
+817	53013	74	\int_C g_{\varphi, T}(\bs x)\, dv=\vol_\Z(C)\cdot g_{\varphi, T}(\bs b_C),
+818	53088	14	\end{equation}
+819	53103	81	for an $n$-dimensional simplex $C$. Here $\bs b_C$ denotes the barycenter of $C$.
+820	53185	0	
+821	53186	47	Consequently, it suffices to show the equality 
+822	53234	37	\begin{equation}\label{eq:alternate2}
+823	53272	107	(n+1-j)!\int_{\p^jP}g_{\varphi, T}(\bs x)d\sigma^{(j)}=\braket{\varphi, \eta_{T,n-j}}\qquad j=0,1, \dots, n
+824	53380	14	\end{equation}
+825	53395	71	for proving the assertion. We inductively show $\eqref{eq:alternate2}$.
+826	53467	0	
+827	53468	123	For $j=0$, this is Lemma $1.8$ in \cite[Chapter $7$]{GKZ94} because $\eta_{T,n}$ coincides with the GKZ vector $\Phi_A(T)$.
+828	53592	0	
+829	53593	104	For $j=1$, we consider an $(n-1)$-dimensional simplex $C$ in $\p P$. Then, $\eqref{eq:lin_bary}$ implies
+830	53698	36	\begin{equation}\label{eq:lin_bary2}
+831	53735	79	\int_C g_{\varphi, T}(\bs x)\, d\sigma=\vol_\Z(C)\cdot g_{\varphi, T}(\bs b_C).
+832	53815	14	\end{equation}
+833	53830	41	%for an $(n-1)$-dimensional simplex $C$. 
+834	53872	82	Since the barycenter of a simplex is given by the average of its vertices, we find
+835	53955	14	\begin{align*}
+836	53970	125	g_{\varphi, T}(\bs b_C)=\sum_{\bs a_j\in \mathcal V(C)}\frac{g_{\varphi, T}(\bs a_j)}{n!}=\frac{1}{n!}\sum_{j\in C}\varphi_j.
+837	54096	12	\end{align*}
+838	54109	50	Plugging this into $\eqref{eq:lin_bary2}$, we have
+839	54160	36	\begin{equation}\label{eq:lin_bary3}
+840	54197	84	\int_C g_{\varphi, T}(\bs x)\, d\sigma=\frac{\vol_\Z(C)}{n!}\sum_{j\in C} \varphi_j.
+841	54282	14	\end{equation}
+842	54297	96	Now we show the equality $\eqref{eq:alternate2}$ from the left hand side to the right hand side.
+843	54394	44	In fact, $\eqref{eq:lin_bary3}$ implies that
+844	54439	14	\begin{align*}
+845	54454	169	n!\int_{\p P}g_{\varphi, T}(\bs x)\, d\sigma&=n!\sum_{C\in M_T^{n-1}}\int_C g_{\varphi, T}\, d\sigma=n!\sum_{C\in M_T^{n-1}}\frac{\vol_\Z(C)}{n!}\sum_{j\in C}\varphi_j\\
+846	54624	141	&=\sum_{C\in M_T^{n-1}}\sum_{j\in C}\varphi_j \vol_\Z(C)=\sum_{j\in J}\sum_{C\in M_T^{n-1}(\bs a_j)\atop j\in C}\varphi_j \vol_\Z(C)\bs e_j\\
+847	54766	79	&= \sum_{j\in J}\varphi_j(\eta_{T,n-1})\bs e_j=\braket{\varphi, \eta_{T, n-1}}.
+848	54846	12	\end{align*}
+849	54859	105	By the inductive argument, we obtain the desired equality $\eqref{eq:alternate2}$ for $j=2, 3, \dots, n$.
+850	54965	26	The assertion is verified.
+851	54992	11	\end{proof}
+852	55004	0	
+853	55005	7	%Sec3.3
+854	55013	70	\subsection{Hurwitz vectors and Hurwitz polytopes}\label{sec:combinat}
+855	55084	143	In this section, we firstly recall the definition of the {\emph{Hurwitz vector}} as an analogue of the GKZ vector defined in \eqref{eq:GKZvec}.
+856	55228	206	Recently, it has been proved by Sano that the weight polytope of the Hurwitz form of  a smooth polarized toric variety $(X_P,L_P)$ coincides with the convex hull of the Hurwitz vectors for any triangulation
+857	55435	176	of $(P,A)$ \cite[Theorem $1.4$]{Sn23}. This can be interpreted as an analogue of the secondary polytope defined in $\eqref{def:SecPoly}$ (see, also Theorem \ref{thm:GKZ} (2)). 
+858	55612	0	
+859	55613	196	Later on in Lemma \ref{lem:degHu}, we will compute the degree of the Hurwitz form of a smooth projective toric variety $X_P\subset \P^N$ in terms of the associated moment polytope $P\subset M_\Z$.
+860	55810	198	For the proof, we use the technique of $A$-discriminants in \cite[Chapter $9$]{GKZ94} and the binomial theorem (Claim \ref{claim:binomial}) which was firstly found in probability theory \cite{Fl67}.
+861	56009	105	For reader's convenience, we provide a proof of Claim \ref{claim:binomial} using Vandermonde's identity. 
+862	56115	117	One can see that the technique in the proof of Lemma \ref{lem:degHu} plays a key role in Section \ref{sec:KeyProps}. 
+863	56233	0	
+864	56234	215	Finally in Proposition \ref{prop:HMPcriterion}, we see that the Paul's criterion that is a necessary and sufficient condition for a smooth polarized (toric) variety $(X, L^{\otimes i})$ to be numerically semistable.
+865	56450	0	
+866	56451	103	Let $T$ be a triangulation of an $n$-dimensional polytope $(P,A)$ as in Section $\ref{sec:MassiveGKZ}$.
+867	56555	166	Let $\eta_{T,n}$ and $\eta_{T,n-1}$ be the vectors defined in $\eqref{eq:MasGKZ}$. Following Definition $1.3$ in \cite{Sn23}, we define the {\emph{Hurwitz vector}} by
+868	56722	34	\begin{equation}\label{def:HurVec}
+869	56757	33	 \xi_T:=n\eta_{T,n}-\eta_{T,n-1}.
+870	56791	14	\end{equation}
+871	56806	112	For the associated smooth projective toric variety $X_P\subset \P^N$, we define the {\emph{Hurwitz polytope}} by
+872	56919	2	\[
+873	56922	43	\Hu(P):=\Wt_{(\C^\times)^{N+1}}(\Hu_{X_P}).
+874	56966	2	\]
+875	56969	82	The following combinatorial description of $\Hu(P)$ has been found in \cite{Sn23}.
+876	57052	5	%Prop
+877	57058	44	\begin{proposition}[Sano]\label{prop:HuPoly}
+878	57103	113	Let $\Hu(P)$ be the Hurwitz polytope of $P$ corresponding to a smooth projective toric variety $X_P\subset \P^N$.
+879	57217	50	Then, we have the equality in $\R^{N+1}$ such that
+880	57268	2	\[
+881	57271	60	\Hu(P)=\conv\set{\xi_T| T \text{ is a triangulation of } P},
+882	57332	58	\]where $\xi_T$ is the Hurwitz vector with respect to $T$.
+883	57391	17	\end{proposition}
+884	57409	173	As we already mentioned in Section \ref{sec:Hurwitz}, the hyperdiscriminant form (resp. hyperdiscriminant polytope) coincides with the Hurwitz form (resp. Hurwitz polytope).
+885	57583	150	Hence, numerical semistability of a polarized smooth toric variety can be reduced to the combinatorial description of the pair of $(\sec(P), \Hu(P))$.
+886	57734	0	
+887	57735	107	The following lemma is the first key step to prove our main theorem (Theorem \ref{thm:main}) in this paper.
+888	57843	4	%Lem
+889	57848	30	\begin{lemma}\label{lem:degHu}
+890	57879	215	Let $X_P^n\subset \P^N$ be the smooth projective toric variety associated with an $n$-dimensional Delzant polytope $(P,A)$, where $A=P\cap \Z^n=\set{\bs a_0, \dots, \bs a_N}$ is the set of the lattice points in $P$.
+891	58095	84	Let $\Hu_{X_P}$ be the Hurwitz form of $X_P$. Then the degree of $\Hu_{X_P}$ equals 
+892	58180	2	\[
+893	58183	28	n(n+1)!\vol(P)-n!\vol(\p P).
+894	58212	2	\]
+895	58215	11	\end{lemma}
+896	58227	6	%proof
+897	58234	13	\begin{proof}
+898	58248	51	Let $\D_{X_P}$ be the $A$-discriminant of $(P,A)$. 
+899	58300	89	For the proof, we shall use Theorem $2.8$ in \cite[Chapter $9$]{GKZ94}, which states that
+900	58390	37	\begin{equation}\label{eq:degDiscrim}
+901	58428	65	\deg \D_{X_P}=\sum_{F\preceq P}(-1)^{\codim F}(\dim F+1)!\vol(F),
+902	58494	14	\end{equation}
+903	58509	46	where $F$ runs over all nonempty faces of $P$.
+904	58556	0	
+905	58557	98	Let $\D_{n-1}$ be the $(n-1)$-dimensional standard simplex with $\vol(\D_{n-1})=\frac{1}{(n-1)!}$.
+906	58656	123	Let $Q=P\times \D_{n-1}$ be the products polytope of $P$ and $\D_{n-1}$ which is the $(2n-1)$-dimensional lattice polytope.
+907	58780	138	Since any nonempty face $F$ of $Q$ is obtained by the product of a nonempty face $F_1\preceq P$ and a nonempty face $F_2\preceq \D_{n-1}$,
+908	58919	52	$F$ can be written in the form of $F=F_1\times F_2$.
+909	58972	147	Thus, we can apply a similar argument in \cite{OSY23, Yotsu23} for the faces of $Q$ as follows: for a fixed $j$ with $0\leqslant j \leqslant 2n-1$,
+910	59120	161	let $\p^jQ$ be the union of codimension $j$-faces of $Q$ as in Lemma \ref{lem:alternate}. In particular, we remark that $\p^0Q=Q$ and $\p^{2n-1}Q=\mathcal V(Q)$.
+911	59282	106	We also use the same terminologies for $\p^i P$ and $\p^k\D_{n-1}$ respectively. Then, we readily see that
+912	59389	36	\begin{equation}\label{eq:splitting}
+913	59426	50	\p^jQ=\smallcup_{i+k=j}\p^i P\times \p^k\D_{n-1}, 
+914	59477	14	\end{equation}
+915	59492	109	where $i$ and $j$ run over all $0\leqslant i \leqslant n$ and $0\leqslant k \leqslant n-1$ satifying $i+k=j$.
+916	59602	26	Especially, the equalities
+917	59629	2	\[
+918	59632	128	\p Q=(\p P\times \D_{n-1})\cup(P\times \p\D_{n-1}) \quad \text{and} \quad \mathcal V(Q)=\mathcal V(P)\times \mathcal V(\D_{n-1})
+919	59761	2	\]
+920	59764	83	hold. Hence, the straightforward computations with $\eqref{eq:splitting}$ give that
+921	59848	13	\begin{align}
+922	59862	28	\begin{split}\label{eq:VolQ}
+923	59891	64	\vol(\p^jQ)&=\sum_{i+k=j}\vol(\p^i P)\cdot \vol(\p^k \D_{n-1})\\
+924	59956	63	&=\sum_{i+k=j} {{n}\choose{n-k}}\frac{1}{(n-k-1)!}\vol(\p^i P),
+925	60020	11	\end{split}
+926	60032	12	\end{align} 
+927	60045	94	where we used $\vol(\p^k \D_{n-1})= {{n}\choose{n-k}}\frac{1}{(n-k-1)!}$ in the last equality.
+928	60140	0	
+929	60141	142	Now we regard the associated smooth projective toric variety $Y_Q$ as $X_P\times \P^{n-1}$. Let us denote $Q\cap \Z^{2n+1}$ by $\widetilde A$.
+930	60284	139	Applying $\eqref{eq:degDiscrim}$ into the $\widetilde A$-discriminant of $(Q,\widetilde A)$, we calculate the degree of $\Hu_{X_P}$ such as
+931	60424	30	\begin{align}\label{eq:degHu2}
+932	60455	13	\begin{split}
+933	60469	46	\deg(\Hu_{X_P})&=\deg(\D_{X\times \P^{n-1}})\\
+934	60516	59	&=\deg(\D_{Y_Q})=\sum_{j=0}^{2n-1}(-1)^j(2n-j)\vol(\p^j Q).
+935	60576	11	\end{split}
+936	60588	11	\end{align}
+937	60600	163	Plugging $\eqref{eq:VolQ}$ into $\eqref{eq:degHu2}$, we can compute $\deg\Hu_{X_P}$ in terms of the moment polytope $P$, instead of calculating it in terms of $Q$.
+938	60764	52	By simplifying each coefficient of $\vol(\p^i P)$ in
+939	60817	2	\[
+940	60820	88	\sum_{j=0}^{2n-1}(-1)^j(2n-j)\sum_{i+k=j}{{n}\choose{n-k}}\frac{1}{(n-k-1)!}\vol(\p^iP),
+941	60909	2	\]
+942	60912	22	we find the following:
+943	60935	0	
+944	60936	10	\vskip 4pt
+945	60947	0	
+946	60948	41	\noindent (I) $\mathrm{Coeff}(\vol(P))$. 
+947	60990	14	\begin{align*}
+948	61005	145	\sum_{k=1}^n(-1)^{n-k}\frac{(n+k)!}{(k-1)!}{{n}\choose{k}}&=\sum_{k=1}^n(-1)^{n-k}\cdot (n+1)! \cdot \frac{(n+k)!}{(k-1)!(n+1)!}{{n}\choose{k}}\\
+949	61151	65	&=(n+1)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k}\choose{k-1}}.
+950	61217	13	\end{align*} 
+951	61231	0	
+952	61232	45	\noindent (II) $\mathrm{Coeff}(\vol(\p P))$. 
+953	61278	14	\begin{align*}
+954	61293	143	-\sum_{k=1}^n(-1)^{n-k}\frac{(n+k-1)!}{(k-1)!}{{n}\choose{k}}&=-\sum_{k=1}^n(-1)^{n-k}\cdot n! \cdot \frac{(n+k-1)!}{(k-1)!n!}{{n}\choose{k}}\\
+955	61437	64	&=-n!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-1}\choose{k-1}}.
+956	61502	13	\end{align*} 
+957	61516	0	
+958	61517	79	\noindent (III) $\mathrm{Coeff}(\vol(\p^i P))$ for $2\leqslant i \leqslant n$. 
+959	61597	14	\begin{align*}
+960	61612	153	\sum_{k=1}^n(-1)^{n-k}\frac{(n+k-i)!}{(k-1)!}{{n}\choose{k}}&=\sum_{k=1}^n(-1)^{n-k}\cdot (n-i+1)! \cdot \frac{(n+k-i)!}{(k-1)!(n-i+1)!}{{n}\choose{k}}\\
+961	61766	69	&=(n-i+1)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-i}\choose{k-1}}.
+962	61836	13	\end{align*} 
+963	61850	104	We complete the proof by the following beautiful equalities of combinatorics used in probability theory.
+964	61955	120	The following claim can be seen as a slight generalization of the original one (cf. $(12.13)$ in \cite[p. $64$]{Fl67}). 
+965	62076	35	\begin{claim}\label{claim:binomial}
+966	62112	101	Let $m$ be a fixed positive integer. For any integer $0\leqslant n \leqslant m$, we have the equality
+967	62214	35	\begin{equation}\label{eq:binomial}
+968	62250	75	\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{m+k}\choose{m+1}}={{m}\choose{n-1}}.
+969	62326	14	\end{equation}
+970	62341	11	\end{claim}
+971	62353	50	\begin{proof}[Proof of Claim \ref{claim:binomial}]
+972	62404	71	Firstly, we recall that for any integer $a\in \Z$, we have the identity
+973	62476	36	\begin{equation}\label{eq:binomial0}
+974	62513	43	{{-a}\choose{k}}=(-1)^k{{a+k-1}\choose{k}},
+975	62557	14	\end{equation}
+976	62572	59	as seen in \cite[p. $63$, $(12.4)$]{Fl67}. This yields that
+977	62632	36	\begin{equation}\label{eq:binomial2}
+978	62669	51	{{-m-2}\choose{k-1}}=(-1)^{k-1}{{m+k}\choose{k-1}}.
+979	62721	14	\end{equation}
+980	62736	72	Then, we can compute the left hand side of $\eqref{eq:binomial}$ such as
+981	62809	13	\begin{align}
+982	62823	124	\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{m+k}\choose{m+1}}&=\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{m+k}\choose{k-1}} \notag \\
+983	62948	111	&=\sum_{k=1}^n(-1)^{n-1}{{n}\choose{k}}{{-m-2}\choose{k-1}} \qquad (\because~ \eqref{eq:binomial2} ) \notag  \\
+984	63060	73	&=(-1)^{n-1}\sum_{k=1}^n{{n}\choose{n-k}}{{-m-2}\choose{k-1}}  \notag  \\
+985	63134	87	&=(-1)^{n-1}\sum_{k=0}^{n-1}{{n}\choose{n-1-k}}{{-m-2}\choose{k}}. \label{eq:binomial3}
+986	63222	11	\end{align}
+987	63234	28	Using Vandermonde's identity
+988	63263	2	\[
+989	63266	62	{{a+b}\choose{r}}=\sum_{k=0}^r{{a}\choose{k}}{{b}\choose{r-k}}
+990	63329	2	\]
+991	63332	47	for $r=n-1$, $a=-m-2$ and $b=n$, we obtain that
+992	63380	36	\begin{equation}\label{eq:binomial4}
+993	63417	71	\eqref{eq:binomial3}=(-1)^{n-1}{{n-m-2}\choose{n-1}}={{m}\choose{n-1}}.
+994	63489	14	\end{equation}
+995	63504	111	In the last equality in $\eqref{eq:binomial4}$, we again used $\eqref{eq:binomial0}$ for $a=m+2-n$ and $k=n-1$.
+996	63616	55	This completes the proof of Claim \ref{claim:binomial}.
+997	63672	11	\end{proof}
+998	63684	57	Now we finish the proof Lemma \ref{lem:degHu} as follows:
+999	63742	0	
+1000	63743	10	\vskip 4pt
+1001	63754	0	
+1002	63755	103	\noindent (I) For $\mathrm{Coeff}(\vol(P))$, we use Claim \ref{claim:binomial} for $m=n$. Then, we find
+1003	63859	14	\begin{align*}
+1004	63874	89	\mathrm{Coeff}(\vol(P))&=(n+1)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k}\choose{k-1}}\\
+1005	63964	66	&=(n+1)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k}\choose{n+1}}\\
+1006	64031	40	&=(n+1)!{{n}\choose{n-1}}=(n+1)!\cdot n.
+1007	64072	12	\end{align*}
+1008	64085	0	
+1009	64086	99	\noindent (II) Similar to Case (I), we use Claim \ref{claim:binomial} for $m=n-1$. This yields that
+1010	64186	15	 \begin{align*}
+1011	64202	91	\mathrm{Coeff}(\vol(\p P))&=-n!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-1}\choose{k-1}}\\
+1012	64294	63	&=-n!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n-1+k}\choose{n}}\\
+1013	64358	31	&=-n!{{n-1}\choose{n-1}}=-(n!).
+1014	64390	12	\end{align*}
+1015	64403	0	
+1016	64404	103	\noindent (III) Finally, we use Claim \ref{claim:binomial} for $m=n-i$ with $2\leqslant i \leqslant n$.
+1017	64508	70	Note that ${{a}\choose{b}}=0$ for $0\leqslant a <b$. Thus, we see that
+1018	64579	15	 \begin{align*}
+1019	64595	98	\mathrm{Coeff}(\vol(\p^i P))&=(n+1-i)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-i}\choose{k-1}}\\
+1020	64694	72	&=(n+1-i)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-i}\choose{n-i+1}}\\
+1021	64767	32	&=(n+1-i)!{{n-i}\choose{n-1}}=0.
+1022	64800	12	\end{align*}
+1023	64813	26	The assertion is verified.
+1024	64840	11	\end{proof}
+1025	64852	0	
+1026	64853	7	%Sec3.4
+1027	64861	80	\subsection{Paul's criterion for numerical semistability}\label{sec:HMPcriteria}
+1028	64942	126	We finish this section with the Hilbert-Mumford-Paul (HMP) criterion for numerical semistability of a polarized toric variety.
+1029	65069	197	For this, we recall the {\em{Ehrhart polynomial}} $E_P(t)$ of $P$, which counts the number of lattice points in the $i$-th dilation of an $n$-dimensional lattice Delzant polytope $P$ for $i\in \N$:
+1030	65267	2	\[
+1031	65270	30	E_P(i)=\sharp (P\cap(\Z/i)^n).
+1032	65301	3	\] 
+1033	65305	106	It is well known that the Ehrhart polynomial is a degree $n$ polynomial and can be written in the form of 
+1034	65412	2	\[
+1035	65415	55	E_P(t)=\vol(P)t^n+\frac{\vol(\p P)}{2}t^{n-1}+\dots +1.
+1036	65471	2	\]
+1037	65474	135	As we have seen in Section \ref{sec:Pss}, we then naturally consider $G$-representation for the complex torus $G=(\C^\times)^{E_P(i)}$.
+1038	65610	149	Moreover, the character group of $(\C^\times)^{E_P(i)}$ can be identified with the lattice $\Set{P\cap(\Z/i)^n \to \Z}\cong \Z^{E_P(i)}$. Denoting by
+1039	65760	2	\[
+1040	65763	51	W(iP):=\Set{P\cap(\Z/i)^n \to \R}\cong \R^{E_P(i)},
+1041	65815	2	\]
+1042	65818	61	we identify $W(iP)$ with its dual space by the scalar product
+1043	65880	2	\[
+1044	65883	67	\bracket{\varphi, \psi}=\sum_{\bs a\in A}\varphi(\bs a)\psi(\bs a).
+1045	65951	2	\]
+1046	65954	117	Following GKZ theory \cite[p.$221$, $(1.6)$]{GKZ94}, we define a concave piecewise linear function on $P$ as follows.
+1047	66072	98	We also refer the reader to Section $4.2$ in \cite{Don02} for another viewpoint of this argument. 
+1048	66171	0	
+1049	66172	139	Let us fix $\varphi\in W(iP)$. Let $G_{\varphi}\subset \R^n\times \R\cong \R^{n+1}$ be the convex hull of the union of vertical half-lines:
+1050	66312	33	\begin{equation}\label{def:graph}
+1051	66346	98	G_{\varphi}:=\conv\Set{\bigcup_{\bs a\in P\cap(\Z/i)^n}\set{(\bs a,t)|t\leqslant \varphi(\bs a)}}.
+1052	66445	14	\end{equation}
+1053	66460	159	Then, the upper boundary of $G_\varphi$ can be regarded as the graph of a piecewise linear function $g_\varphi:P\to \R$. Specifically, we define $g_\varphi$ by
+1054	66620	2	\[
+1055	66623	53	g_\varphi(\bs x)=\max\set{t| (\bs x, t)\in G_\varphi}
+1056	66677	2	\]
+1057	66680	87	for any $\bs x \in P$. Remark that the function $g_\varphi$ is concave by construction.
+1058	66768	70	For later use, we also define the set of piecewise linear functions by
+1059	66839	33	\begin{equation}\label{eq:PLfuns}
+1060	66873	42	PL(P;i)=\set{g_\varphi| \varphi\in W(iP)}.
+1061	66916	14	\end{equation}
+1062	66931	247	In \cite[Definition $13$]{Sean12}, Paul defined the Futaki invariant, which is said to be the {\emph{Futaki-Paul invariant}}, for the notion of P-stability. He also proved that the Futaki-Paul invariant is less than or equal to zero if and only if
+1063	67179	97	a projective variety $X\subset \P^N$ is numerically semistable \cite[Proposition $2.10$]{Sean12}.
+1064	67277	122	% nonpositivity of the Futaki invariant is a necessary and sufficient condition for a projective variety $X^n\subset \P^N$
+1065	67400	72	We call this criteria the {\emph{Hilbert-Mumford-Paul (HMP) criterion}}.
+1066	67473	0	
+1067	67474	139	In the toric case, one can see that the Futaki-Paul invariant $F_P(\varphi)$ can be explicitly written in terms of the moment polytope $P$.
+1068	67614	106	 Specifically, $F_P(\varphi)$ is the difference between the Chow weight and the Hurwitz weight as follows:
+1069	67721	31	 \begin{align}\label{def:FPinv}
+1070	67753	14	 \begin{split}
+1071	67768	15	F_P(\varphi)&:=
+1072	67784	70	\deg(\Hu_{X_P}(i))\max\set{\bracket{\varphi,\psi}|\psi \in \sec(iP)}\\
+1073	67855	81	&\qquad \quad  -\deg(R_{X_P}(i))\max\set{\bracket{\varphi,\psi}|\psi \in \Hu(iP)}
+1074	67937	11	\end{split}
+1075	67949	11	\end{align}
+1076	67961	136	for any $\varphi\in W(iP)$, where $\sec(iP)$ and $\Hu(iP)$ denote the secondary polytope and the Hurwitz polytope of $iP$ respectively. 
+1077	68098	66	Moreover, the HMP criterion in the toric setting is the following.
+1078	68165	50	\begin{proposition}[Paul]\label{prop:HMPcriterion}
+1079	68216	160	For a positive integer $i$, let $P$ and $E_P(i)$ as above. Setting by $N_i:=E_P(i)$, we consider the diagonal subtorus $H(iP)$ of $(\C^\times)^{N_i}$ defined by
+1080	68377	2	\[
+1081	68380	77	H(iP)=\Set{(t_1,\dots, t_{N_i})\in (\C^\times)^{N_i}|\prod_{j=1}^{N_i}t_j=1}.
+1082	68458	2	\]
+1083	68461	169	Then, the pair $\left(R_{X_P}^{\deg \Hu_{X_P}(i) },\Hu_{X_P}^{\deg R_{X_P}(i)}\right)$ is $H(iP)$-semistable if and only if $F_P(\varphi)$ defined in $\eqref{def:FPinv}$
+1084	68631	57	is less than or equal to zero for any $\varphi\in W(iP)$.
+1085	68689	17	\end{proposition}
+1086	68707	124	Hence, it is important to specify the affine hull of $\Hu(P)$ as well as $\max\set{\bracket{\varphi,\psi}|\psi \in \Hu(P)}$.
+1087	68832	89	We shall investigate the combinatorial description of them in Section \ref{sec:KeyProps}.
+1088	68922	0	
+1089	68923	0	
+1090	68924	0	
+1091	68925	0	
+1092	68926	0	
+1093	68927	6	%Sec 4
+1094	68934	50	\section{The key propositions}\label{sec:KeyProps}
+1095	68985	0	
+1096	68986	140	The goal of this section is to show the following statement of the affine hull of the Hurwitz polytope of a smooth projective toric variety.
+1097	69127	116	We shall prove Proposition \ref{prop:AffHurwitz} by applying techniques used in the proof of Lemma \ref{lem:degHu}. 
+1098	69244	5	%Prop
+1099	69250	43	\begin{proposition}\label{prop:AffHurwitz} 
+1100	69294	158	Let $A=\set{\bs a_0, \ldots , \bs a_N}\subset M_\Z$ be a finite set of integer vectors which satisfies $(*)$. Let $P$ denote the convex hull of $A$ in $M_\R$.
+1101	69453	96	Then the affine hull of the Hurwitz polytope $\Hu(P)$ of $P$ in $W(P)\cong \R^{N+1}$ is equal to
+1102	69550	34	\begin{align}\label{eq:AffHurwitz}
+1103	69585	35	\mathrm{Aff}_\R(\Hu(P))  %\notag \\
+1104	69621	44	&=\Set{(\psi_0, \ldots ,\psi_N)\in \R^{N+1}|
+1105	69666	14	\begin{matrix}
+1106	69681	63	\displaystyle \sum_{i=0}^N\psi_i=n(n+1)!\vol(P)-n!\vol(\p P) \\
+1107	69745	92	\displaystyle \sum_{i=0}^N\psi_i\bs a_i=n(n+1)!\int_P\bs x \,dv-n!\int_{\p P}\bs x\,d\sigma 
+1108	69838	12	\end{matrix}
+1109	69851	2	}.
+1110	69854	11	\end{align}
+1111	69866	17	\end{proposition}
+1112	69884	110	% Before proving this proposition we first recall that the affine hull of the Chow polytope of $P$ is given by
+1113	69995	37	 %\begin{equation}%\label{eq:AffChow}
+1114	70033	67	%\mathrm{Aff}_\R(\Ch(P))=\Set{(\psi_0, \ldots ,\psi_N)\in \R^{N+1}|
+1115	70101	15	%\begin{matrix}
+1116	70117	50	%\displaystyle \sum_{i=0}^N\psi_i=(n+1)!\vol(P) \\
+1117	70168	64	%\displaystyle \sum_{i=0}^N\psi_i\bs a_i=(n+1)!\int_P\bs x \,dv 
+1118	70233	13	%\end{matrix}
+1119	70247	3	%},
+1120	70251	15	%\end{equation}
+1121	70267	77	%due to Gelfand-Kapranov-Zelevinsky \cite[p. $222$, Proposition 1.11]{GKZ94}.
+1122	70345	139	%Based on the argument of the proof of $\eqref{eq:AffChow}$, we start with the following lemma to prove Proposition \ref{prop:AffHurwitz}. 
+1123	70485	0	
+1124	70486	6	%Proof
+1125	70493	58	\begin{proof}%[Proof of Proposition \ref{prop:AffHurwitz}]
+1126	70552	152	In the same manner as in the proof of Lemma \ref{prop:AffDiscrim}, it is enough to show that the equalities in $\eqref{eq:AffHurwitz}$ hold on $\Hu(P)$.
+1127	70705	0	
+1128	70706	73	The first equality is an immediate consequence of Lemma \ref{lem:degHu}. 
+1129	70780	0	
+1130	70781	147	For the second equality, we again consider the $(2n-1)$-dimensional product polytope $Q=P\times \D_{n-1}$ as in the proof of Lemma \ref{lem:degHu}.
+1131	70929	94	For each $0\leqslant j \leqslant n$, we denote the barycenter of $\p^j P$ by $\bs b_{\p^j P}$:
+1132	71024	2	\[
+1133	71027	87	\bs b_{\p^j P}:=\int_{\p^j P}\bs x\, d\sigma^{(j)}=\sum_{F\in \mathcal{F}^j(P)}\bs b_F.
+1134	71115	2	\]
+1135	71118	45	In particular, for $j=0$ and $1$, we see that
+1136	71164	2	\[
+1137	71167	141	\bs b_{\p^0 P}=\bs b_P=\int_P \bs x\, dv \qquad \text{and} \qquad \bs b_{\p P}=\int_{\p P} \bs x\, d\sigma =\sum_{F\in \mathcal{F}(P)}\bs b_F
+1138	71309	2	\]
+1139	71312	10	as usual. 
+1140	71323	0	
+1141	71324	124	Let $\widetilde{\bs x}=(\bs x, \bs 1)$ be the coordinate function of $Q$ with the base coordinate $\bs x=(x_1, \dots , x_n)$
+1142	71449	164	and the fiber coordinate $\bs 1=(\,  \underbrace{1, \dots, 1}_{\text{$(n-1)$-th}}\, )$. By adapting Lemma \ref{prop:AffDiscrim} to the product polytope $Q$, we have
+1143	71614	37	\begin{equation}\label{eq:alternateQ}
+1144	71652	111	\sum_{i=0}^N\psi_i \bs a_i= \sum_{j=0}^{2n-1}(-1)^{2n-j}(2n-j)!\int_{\p^j Q}\widetilde{\bs x}\, d\sigma^{(j)}_Q
+1145	71764	14	\end{equation}
+1146	71779	71	by $\eqref{eq:AffDiscrim2}$. Especially, $\eqref{eq:AffDiscrim1}$ gives
+1147	71851	2	\[
+1148	71854	101	\sum_{i=0}^N \psi_i=\sum_{F \preceq Q} (-1)^{\codim F}(\dim F+1)!\vol(F)=n(n+1)!\vol(P)-n!\vol(\p P),
+1149	71956	2	\]
+1150	71959	50	which was already proved in Lemma \ref{lem:degHu}.
+1151	72010	51	Similarly, a straightforward computation shows that
+1152	72062	14	\begin{align*}
+1153	72077	121	\int_Q \widetilde{\bs x}\, dv_Q&=\int_P \bs x\, dv_P\cdot \vol(\D_{n-1})={{n}\choose{n}}\cdot \frac{1}{(n-1)!}\bs b_P, \\
+1154	72199	143	\int_{\p Q} \widetilde{\bs x}\, d\sigma_Q&={{n}\choose{n-1}}\cdot \frac{1}{(n-2)!}\bs b_P+{{n}\choose{n}}\cdot \frac{1}{(n-1)!}\bs b_{\p P}, \\
+1155	72343	205	\int_{\p^2 Q} \widetilde{\bs x}\, d\sigma^{(2)}_Q&={{n}\choose{n-2}}\cdot \frac{1}{(n-3)!}\bs b_P+{{n}\choose{n-1}}\cdot \frac{1}{(n-2)!}\bs b_{\p P}+{{n}\choose{n}}\cdot \frac{1}{(n-1)!}\bs b_{\p^2 P}, \\
+1156	72549	11	\vdots & \\
+1157	72561	156	\sum_{\widetilde{\bs a}\in \mathcal V(Q)}\widetilde{\bs a}&=\#\mathcal V(\D_{n-1})\sum_{\bs a \in \mathcal V(P)}\bs a=n\sum_{\bs a \in \mathcal V(P)} \bs a.
+1158	72718	12	\end{align*}
+1159	72731	64	Plugging these values into $\eqref{eq:alternateQ}$, we find that
+1160	72796	14	\begin{align*}
+1161	72811	100	\mathrm{Coeff}(\bs b_P)&=(n+1)!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k}\choose{k-1}}=n(n+1)!  ,\\
+1162	72912	114	\mathrm{Coeff}(\bs b_{\p P})&=-n!\sum_{k=1}^n(-1)^{n-k}{{n}\choose{k}}{{n+k-1}\choose{k-1}}=-n!  , ~~\text{and} \\
+1163	73027	83	\mathrm{Coeff}(\bs b_{\p^j P})&=0, \quad \text{for} \quad 2\leqslant j \leqslant n,
+1164	73111	12	\end{align*}
+1165	73124	107	with the aid of Claim \ref{claim:binomial}. This completes the proof of Proposition \ref{prop:AffHurwitz}. 
+1166	73232	11	\end{proof}
+1167	73244	93	The following example illustrates how the affine hull of the discriminant %($A$-discriminant)
+1168	73338	104	polytope can be determined by alternative summands of barycenters for each codimension $j$ faces of $P$.
+1169	73443	8	%Example
+1170	73452	38	\begin{example}\label{ex:A-discrim}\rm
+1171	73491	55	Let $A$ be the set of lattice points in $\Z^2$ given by
+1172	73547	2	\[
+1173	73550	20	\Set{\begin{pmatrix}
+1174	73571	6	0 \\ 0
+1175	73578	14	\end{pmatrix},
+1176	73593	15	\begin{pmatrix}
+1177	73609	6	0 \\ 1
+1178	73616	14	\end{pmatrix},
+1179	73631	15	\begin{pmatrix}
+1180	73647	6	0 \\ 2
+1181	73654	14	\end{pmatrix},
+1182	73669	15	\begin{pmatrix}
+1183	73685	6	1 \\ 0
+1184	73692	14	\end{pmatrix},
+1185	73707	15	\begin{pmatrix}
+1186	73723	6	1 \\ 1
+1187	73730	14	\end{pmatrix},
+1188	73745	15	\begin{pmatrix}
+1189	73761	6	2 \\ 0
+1190	73768	13	\end{pmatrix}
+1191	73782	34	}=\Set{\bs{a}_0, \dots ,\bs{a}_5}.
+1192	73817	2	\]
+1193	73820	125	Let $P$ be the convex hull of $A$ in $\R^2$ which is the standard triangle with vertices $\bs a_0$, $\bs a_2$ and $\bs a_5$. 
+1194	73946	101	It is known that the discriminant $\D_{X_P}$ is then given by (see, \cite[p. $437$, $(1.13)$]{GKZ94})
+1195	74048	35	\begin{equation}\label{eq:QuadForm}
+1196	74084	93	\D_{X_P}=a_{00}a_{11}^2+a_{01}^2a_{20}+a_{02}a_{10}^2-a_{01}a_{10}a_{11}-4a_{00}a_{02}a_{20}.
+1197	74178	14	\end{equation}
+1198	74193	57	Hence, we see that the discriminant polytope in $\R^6$ is
+1199	74251	38	\begin{equation}\label{eq:QuadDiscrim}
+1200	74290	40	\Wt_{(\C^\times)^6}(\D_{X_P})=\conv\Set{
+1201	74331	15	\begin{pmatrix}
+1202	74347	26	1 \\ 0 \\ 0 \\ 0 \\ 2 \\ 0
+1203	74374	14	\end{pmatrix},
+1204	74389	15	\begin{pmatrix}
+1205	74405	26	0 \\ 2 \\ 0 \\ 0 \\ 0 \\ 1
+1206	74432	14	\end{pmatrix},
+1207	74447	15	\begin{pmatrix}
+1208	74463	26	0 \\ 0 \\ 1 \\ 2 \\ 0 \\ 0
+1209	74490	14	\end{pmatrix},
+1210	74505	15	\begin{pmatrix}
+1211	74521	26	0 \\ 1 \\ 0 \\ 1 \\ 1 \\ 0
+1212	74548	14	\end{pmatrix},
+1213	74563	15	\begin{pmatrix}
+1214	74579	26	1 \\ 0 \\ 1 \\ 0 \\ 0 \\ 1
+1215	74606	13	\end{pmatrix}
+1216	74620	2	}.
+1217	74623	14	\end{equation}
+1218	74638	172	We remark that these five vertices of $\Wt_{(\C^\times)^6}(\D_{X_P})$ are corresponding to five different $D$-equivalence classes of $14$ regular triangulations of $(P,A)$.
+1219	74811	150	See, \cite[Example $2.3$]{KL20} for the associated massive GKZ vectors as well as their ordinary GKZ vectors. Then, $\eqref{eq:degDiscrim}$ gives that
+1220	74962	2	\[
+1221	74965	56	\deg(\D_{X_P})=(2+1)!\cdot \vol(P)-2!\cdot 3\cdot 2+3=3,
+1222	75022	2	\]
+1223	75025	76	which agrees with the result of $\eqref{eq:QuadForm}$. Moreover, we see that
+1224	75102	2	\[
+1225	75105	154	\bs b_P=\int_P \bs x\,dv=\left(\frac{4}{3}, \frac{4}{3} \right), \quad \bs b_{\p P}=\int_{\p P} \bs x\,d\sigma=\left( 4, 4 \right), \quad \text{and}\quad 
+1226	75260	42	\sum_{\bs a \in \mathcal V(P)} \bs a=(2,2)
+1227	75303	2	\]
+1228	75306	85	by direct computations. Thus, the right-hand side of $\eqref{eq:AffDiscrim2}$ becomes
+1229	75392	2	\[
+1230	75395	73	3!\left(\frac{4}{3}, \frac{4}{3} \right)-2!\left(4,4 \right)+(2,2)=(2,2),
+1231	75469	2	\]
+1232	75472	57	whereas the left-hand side of $\eqref{eq:AffDiscrim2}$ is
+1233	75530	2	\[
+1234	75533	27	\sum_{i=0}^5\eta_i \bs a_i=
+1235	75561	15	\begin{pmatrix}
+1236	75577	24	\eta_3+\eta_4+2\eta_5 \\
+1237	75602	21	\eta_1+2\eta_2+\eta_4
+1238	75624	14	\end{pmatrix}.
+1239	75639	2	\]
+1240	75642	76	This shows that the affine hull of $\eqref{eq:QuadDiscrim}$ is determined by
+1241	75719	2	\[
+1242	75722	117	\sum_{i=0}^5\eta_i \bs a_i=\sum_{j=0}^2\sum_{F\in \mathcal{F}^j(P)}(-1)^{\codim F}(\dim F+1)!\int_F\bs x\, d\sigma_F.
+1243	75840	2	\]
+1244	75843	13	\end{example}
+1245	75857	54	We finish this section with the following proposition.
+1246	75912	42	\begin{proposition}\label{prop:MaxHurwitz}
+1247	75955	43	We have the following equality on $\Hu(P)$:
+1248	75999	2	\[
+1249	76002	107	\max\Set{\bracket{\vp, \psi}|\psi \in \Hu(P)}=n(n+1)!\int_Pg_\vp(\bs x)dv-n!\int_{\p P}g_\vp(\bs x)d\sigma.
+1250	76110	2	\]
+1251	76113	17	\end{proposition}
+1252	76131	13	\begin{proof}
+1253	76145	144	For any triangulation $T$ of $(P, A)$, let $\xi_T=n\eta_{T,n}-\eta_{T,n-1}$ be the Hurwitz vector defined in $\eqref{def:HurVec}$. Then, we have
+1254	76290	14	\begin{align*}
+1255	76305	112	\max\set{\braket{\vp, \psi}| \psi\in \Hu(P)}&=\max_{T\preceq  (P,A)}\set{\braket{\vp, \xi_T}| \xi_T\in \Hu(P)}\\
+1256	76418	100	&=\max_{T\preceq  (P,A)}\Set{n(n+1)!\int_Pg_{\vp, T}(\bs x)dv-n!\int_{\p P}g_{\vp, T}(\bs x)d\sigma}
+1257	76519	12	\end{align*}
+1258	76532	81	by Lemma \ref{lem:alternate}. Moreover, for any $\psi\in \Hu(P)$, we observe that
+1259	76614	36	\begin{equation}\label{ineq:Hurwitz}
+1260	76651	88	\braket{\vp,\psi}\leqslant n(n+1)!\int_P g_\vp(\bs x)dv-n!\int_{\p P}g_\vp(\bs x)d\sigma
+1261	76740	14	\end{equation}
+1262	76755	104	from Proposition \ref{prop:AffHurwitz} and the argument given in the proof of Lemma \ref{lem:alternate}.
+1263	76860	0	
+1264	76861	128	In order to show the equality in $\eqref{ineq:Hurwitz}$, it suffices to provide a triangulation $T$ such that $g_\vp=g_{\vp,T}$.
+1265	76990	144	For this, we firstly consider the projection of the roof of $G_\vp$ into $P$, where $G_\vp$ is convex polyhedron defined in $\eqref{def:graph}$.
+1266	77135	107	Then the projection $p_\vp:G_\vp \to P$ gives a subdivision $\mathcal S=\Set{S_1, \dots , S_m}$ of $(P,A)$.
+1267	77243	138	Note that for each $1\leqslant j \leqslant m$, $P_j=\conv(S_j)$ determines a polytope with vertices in $A$ but $P_j$ may not be a simplex.
+1268	77382	0	
+1269	77383	129	Now we take a generic $\vp'$ close to $\vp$. Let $p_{\vp'}:G_{\vp'}\to P$ be the projection from the roof of $G_{\vp'}$ into $P$.
+1270	77513	88	Since $\vp'$ is generic, the projection $p_{\vp'}$ gives a triangulation $T$ of $(P,A)$.
+1271	77602	108	Moreover, $p_{\vp'}$ induces a triangulation of each polytope $P_j$ because $\vp'$ is close enough to $\vp$.
+1272	77711	98	Consequently, we see that $g_\vp$ is a $T$-piecewise linear function, and hence $g_\vp=g_{\vp,T}$.
+1273	77810	63	This completes the proof of Proposition \ref{prop:MaxHurwitz}. 
+1274	77874	11	\end{proof}
+1275	77886	0	
+1276	77887	0	
+1277	77888	17	%%%%%%%%%%%%Sec 5
+1278	77906	52	\section{Proof of the main theorem}\label{sec:Proof}
+1279	77959	51	In this section, we prove Theorem $\ref{thm:main}$.
+1280	78011	0	
+1281	78012	48	\begin{proof}[Proof of Theorem $\ref{thm:main}$]
+1282	78061	49	By Proposition $\ref{prop:HMPcriterion}$, we have
+1283	78111	32	\begin{equation}\label{ineq:Pss}
+1284	78144	147	\deg(\D_{X_P}(i))\max \Set{\bracket{\vp, \psi}| \psi \in \mathrm{Ch}(iP)}\leqslant \deg(R_{X_P}(i))\max \Set{\bracket{\vp, \psi}| \psi \in \Hu(iP)}
+1285	78292	14	\end{equation}
+1286	78307	87	for any $\vp\in W(iP)$. Then, Lemma $1.9$ in \cite[p. $221$]{GKZ94} gives the equality 
+1287	78395	2	\[
+1288	78398	87	\max \Set{\bracket{\vp, \psi}| \psi \in \mathrm{Ch}(iP)}=i^n(n+1)!\int_P g_\vp(\bs x)dv
+1289	78486	2	\]
+1290	78489	83	for any $\vp\in W(iP)$. Hence, the left-hand side of $\eqref{ineq:Pss}$ is equal to
+1291	78573	14	\begin{align*}
+1292	78588	107	%&\Set{n(n+1)!\, \vol(iP)-n!\, \vol\bigl(\p(iP) \bigr)}\cdot\left((n+1)!\int_{iP}g_\vp(\bs x)dv \right)\\=&
+1293	78696	111	\Set{i^nn(n+1)!\, \vol(P)-i^{n-1}n!\, \vol\bigl(\p P \bigr)}\cdot\left(i^n(n+1)!\int_{P}g_\vp(\bs x)dv \right).
+1294	78808	12	\end{align*}
+1295	78821	119	On the other hand, Proposition \ref{prop:MaxHurwitz} yields that the right-hand side of $\eqref{ineq:Pss}$ is %given by
+1296	78941	2	\[
+1297	78944	96	(n+1)!\, i^n\vol(P)\Set{i^nn(n+1)!\int_Pg_\vp(\bs x)dv-i^{n-1}n!\int_{\p P}g_\vp(\bs x)d\sigma}.
+1298	79041	2	\]
+1299	79044	92	By simplifying the coefficient of $\int_P g_\vp(\bs x)dv$ in $\eqref{ineq:Pss}$, we see that
+1300	79137	2	\[
+1301	79140	86	\mathrm{Coeff}\left(\int_P g_\vp(\bs x)dv \right)=i^{2n-1}(n+1)!\cdot n!\, \vol(\p P).
+1302	79227	2	\]
+1303	79230	20	Similarly, we have  
+1304	79251	2	\[
+1305	79254	94	\mathrm{Coeff}\left(\int_{\p P} g_\vp(\bs x)d\sigma \right)=-i^{2n-1}(n+1)!\cdot n!\, \vol(P).
+1306	79349	2	\]
+1307	79352	63	%Pugging these values into $\eqref{ineq:Pss}$, we conclude that
+1308	79416	25	Consequently we find that
+1309	79442	14	\begin{align*}
+1310	79457	158	\eqref{ineq:Pss} \quad \Leftrightarrow \quad i^{2n-1}(n+1)!\, n!\left(\vol(\p P)\int_Pg_\vp(\bs x)dv-\vol( P)\int_{\p P}g_\vp(\bs x)d\sigma \right)\geqslant 0
+1311	79616	12	\end{align*}
+1312	79629	114	for any $\vp\in W(iP)$. Combining this and Kempf's instability theorem (Proposition \ref{prop:Kempf}), we complete
+1313	79744	95	the proof of Theorem \ref{thm:main}. See also, $\eqref{eq:PLinv}$ and Corollary \ref{cor:main}.
+1314	79840	11	\end{proof}
+1315	79852	145	%In particular, if we take $g_\vp$ to be linear functions in $\eqref{ineq:FPinv}$, we have the following necessary condition for P-semistability.
+1316	79998	4	%Cor
+1317	80003	18	%\begin{corollary}
+1318	80022	200	%Let $P$ be a Delzant lattice polytope in $M_\R$, and let $(X_P, L_P)$ be the associated smooth polarized toric variety. We assume that $(X_P, L_P^{\otimes i})$ is P-semistable for some integer $i>0$.
+1319	80223	35	%Then the following equality holds:
+1320	80259	3	%\[
+1321	80263	72	%\vol(\p P)\int_P \bs x\, dv-\vol( P)\int_{\p P} \bs x \,d\sigma =\bs 0.
+1322	80336	3	%\]
+1323	80340	16	%\end{corollary}
+1324	80357	209	For an $n$-dimensional smooth projective toric variety $X$, Let $\mathrm{Aut}(X)$ be the automorphism group of $X$ and $T_\C\cong (\C^\times)^n$ be the algebraic torus which defines the toric structure of $X$.
+1325	80567	131	Then, the Demazure's structure theorem \cite[p. 140]{Od88} states that $T_\C$ is the maximal algebraic torus in $\mathrm{Aut}(X)$. 
+1326	80699	118	From the definition of a toric variety, the algebraic torus $T_\C$ acting on $X$ has an open dense orbit $U\subset X$.
+1327	80818	101	Then, the normalizer $\mathcal N(T_\C)\subset \mathrm{Aut}(X)$ of $T_\C$ has a natural action on $U$.
+1328	80920	95	Setting $\mathcal W(X)=\mathcal N(T_\C)/T_\C$, we call $\mathcal W(X)$ the {\emph{Weyl group}}.
+1329	81016	0	
+1330	81017	75	By choosing an arbitrary point $\bs x_0\in U$, we identify $U$ with $T_\C$.
+1331	81093	65	This identification gives a splitting of the short exact sequence
+1332	81159	17	\begin{equation*}
+1333	81177	17	\xymatrix@R=-1ex{
+1334	81195	81	1~~\ar[r]&~~T_\C ~~\ar[r]&~~\mathcal N(T_\C)~~\ar[r]&~~\mathcal W(X)~~\ar[r]&~~1.
+1335	81277	2	 }
+1336	81280	15	\end{equation*}
+1337	81296	102	Thus, we obtain an embedding $\mathcal W(X) \hookrightarrow \mathcal N(T_\C) \subset \mathrm{Aut}(X)$.
+1338	81399	88	Let us denote by $\mathcal K(T_\C)\cong (S^1)^n$ the maximal compact subgroup in $T_\C$.
+1339	81488	114	Then, there is the canonical isomorphism $U/\mathcal K(T_\C)\cong N_\R$, where $N_\R$ is the dual space of $M_\R$.
+1340	81603	165	In particular, the associated fan $\Sigma$ of $X$ is in $N_\R$. Then, the action of $\mathcal N(T_\C)$ on $U$ induces the linear action of $\mathcal W(X)$ on $N_\R$.
+1341	81769	0	
+1342	81770	94	Let $(X_P, L_P)$ be a polarized smooth toric variety with the associated moment polytope $P$. 
+1343	81865	117	For any positive integer $i$, let $\PL(P;i)$ be the set of piecewise linear functions defined in $\eqref{eq:PLfuns}$.
+1344	81983	105	There is the natural action of $\mathcal W(X_P)$ on $\PL(P;i)$ and we denote $\PL(P;i)^{\mathcal W(X_P)}$
+1345	82089	77	the set of the Weyl group invariant piecewise linear functions in $\PL(P;i)$:
+1346	82167	32	\begin{equation}\label{eq:PLinv}
+1347	82200	114	\PL(P;i)^{\mathcal W(X_P)}=\Set{g\in \PL(P;i)|g(w\cdot \bs x)=g(\bs x)  \text{ for any }   w\in \mathcal W(X_P) }.
+1348	82315	14	\end{equation}
+1349	82330	74	Combining with Theorem $\ref{thm:main}$ and %Kempf's instability theorem (
+1350	82405	66	Proposition $\ref{prop:Kempf}$, we obtain the following corollary.
+1351	82472	4	%Cor
+1352	82477	33	\begin{corollary}\label{cor:main}
+1353	82511	211	Let $P$ be a Delzant lattice polytope in $M_\R$. Then for any integer $i>0$, $(X_P,L_P^{\otimes i})$ is numerically semistable if and only if $\eqref{ineq:FPinv}$ holds for any $g\in \PL(P;i)^{\mathcal W(X_P)}$.
+1354	82723	15	\end{corollary}
+1355	82739	7	%Remark
+1356	82747	17	\begin{remark}\rm
+1357	82765	182	It is remarkable that we only need to consider a concave $T$-piecewise linear function $g_\vp$ corresponding to a {\emph{regular triangulation}} of $P$ in Corollary $\ref{cor:main}$.
+1358	82948	218	In other words, in order to verify numerical semistability of a polarized toric variety, it is enough to consider all $T$-piecewise linear functions which correspond to the vertices of the secondary polytope $\sec(P)$.
+1359	83167	51	(see, p. $221$, Theorem $1.7$ (b) in \cite{GKZ94}).
+1360	83219	12	\end{remark}
+1361	83232	152	In particular, if we take $g_\vp$ to be linear functions in $\eqref{ineq:FPinv}$, we have the following necessary condition for numerical semistability.
+1362	83385	4	%Cor
+1363	83390	17	\begin{corollary}
+1364	83408	209	Let $P$ be a Delzant lattice polytope in $M_\R$, and let $(X_P, L_P)$ be the associated smooth polarized toric variety. We assume that $(X_P, L_P^{\otimes i})$ is numerically semistable for some integer $i>0$.
+1365	83618	34	Then the following equality holds:
+1366	83653	2	\[
+1367	83656	71	\vol(\p P)\int_P \bs x\, dv-\vol( P)\int_{\p P} \bs x \,d\sigma =\bs 0.
+1368	83728	2	\]
+1369	83731	15	\end{corollary}
+1370	83747	8	%Example
+1371	83756	86	\begin{example}[Ono's theorem of Chow semistability for toric varieties]\label{ex:Ono}
+1372	83843	3	\rm
+1373	83847	146	If we consider a special case of numerical semistability, we reproof Ono's theorem of Chow semistability for polarized toric varieties as follows.
+1374	83994	0	
+1375	83995	103	For a lattice Delazant polytope $P$, let $R_{X_P}(i)$ denote the Chow form of $(X_P, L_P^{\otimes i})$.
+1376	84099	163	Let us consider the pair of trivial representations $\left( \bs 1^{\deg R_{X_P}(i)}, R_{X_P}(i)^{N_i}\right)$, where $N_i$ is the number of lattice points in $iP$.
+1377	84263	169	Then, we define the function $d_{iP}\in W(iP)$ by $d_{iP}(\bs a)=1$ for all $\bs a\in P\cap(\Z/i)^n$. Let $H(iP)$ be the standard torus of $(\C^\times)^{N_i}$ defined by
+1378	84433	2	\[
+1379	84436	80	H(iP)=\Set{(t_1, \dots ,t_{N_i})\in (\C^\times)^{N_i} | \prod_{j=1}^{N_i}t_j=1}.
+1380	84517	2	\]
+1381	84520	188	Applying Thereom $\ref{thm:main}$ into $\left( \bs 1^{\deg R_{X_P}(i)}, R_{X_P}(i)^{N_i}\right)$, we see that the Chow form of $(X_P, L_P^{\otimes i})$ is $H(iP)$-semistable if and only if
+1382	84709	13	\begin{align}
+1383	84723	132	&\left( \bs 1^{\deg R_{X_P}(i)}, R_{X_P}(i)^{N_i}\right) \text{ is numerically semistable with respect to $H(iP)$-action}  \notag \\
+1384	84856	191	\Leftrightarrow \quad & \deg \left(R_{X_P}(i) \right) \max\Set{\braket{\vp,\psi}| \psi=d_{iP}}\leqslant N_i\max\Set{\braket{\vp,\psi}| \psi\in \Ch(iP)} \text{ for any } \vp\in W(iP) \notag \\
+1385	85048	176	\Leftrightarrow \quad & \frac{(n+1)!\vol(iP)}{N_i}\bracket{\vp, d_{iP}}\leqslant \max\Set{\braket{\vp,\psi}| \psi\in \Ch(iP)} \text{ for any } \vp\in W(iP). \label{ineq:Chowss}
+1386	85225	11	\end{align}
+1387	85237	88	By Lemma $1.9$ in \cite[Chapter $7$]{GKZ94} and Lemma $3.3$ in \cite{ZZ08}, we find that
+1388	85326	2	\[
+1389	85329	108	 \max\Set{\braket{\vp,\psi}| \psi\in \Ch(iP)} =(n+1)!\int_{iP}g_\vp(\bs x)dv=i^n(n+1)!\int_P g_\vp(\bs x)dv.
+1390	85438	2	\]
+1391	85441	5	Since
+1392	85447	2	\[
+1393	85450	121	\bracket{\vp, d_{iP}}=\sum_{\bs a\in P\cap (\Z/i)^n}\vp(\bs a)d_{iP}(\bs a)=\sum_{\bs a\in P\cap (\Z/i)^n}g_{\vp}(\bs a),
+1394	85572	2	\]
+1395	85575	16	we conclude that
+1396	85592	14	\begin{align*}
+1397	85607	178	\eqref{ineq:Chowss} \quad & \Leftrightarrow \quad \int_P g_\vp(\bs x)dv \geqslant \frac{\vol (P)}{N_i} \sum_{\bs a\in P\cap (\Z/i)^n}g_{\vp}(\bs a) %\text{ for any } \vp\in W(iP)
+1398	85786	12	\end{align*}
+1399	85799	224	for any $g_\vp \in \PL(P;i)^{\mathcal W(X_P)}$, which is a necessary and sufficient condition for Chow semistability of polarized toric varieties firstly proved by Ono \cite{Ono13} (see, also Theorem $2.6$ in \cite{LLSW19}).
+1400	86024	13	\end{example}
+1401	86038	0	
+1402	86039	0	
+1403	86040	17	%%%%%%%%%%%%Sec 6
+1404	86058	87	\section{The relationship among other notions of GIT-stability}\label{sec:Relationship}
+1405	86146	163	When a reductive algebraic group $G$ acts on an algebraic variety $X$ linearly, we have several steps for constructing the quotient according to the classical GIT.
+1406	86310	157	At first we choose a $G$-equivariant embedding of $X$ into a certain projective space with the lifted action $\widetilde G$ induced by $G\curvearrowright X$.
+1407	86468	128	This corresponds to the choice of a linearization of the action, and it is defined by a $G$-linearized ample line bundle on $X$.
+1408	86597	171	Due to different choices of linearization of an ample line bundle, there are many notions of GIT-stability for algebraic varieties. Among various notions of GIT-stability,
+1409	86769	202	K-stability and Chow stability are most widely studied in K\"ahler geometry. In this section, we clarify the relationship among P-stability, Chow stability and K-stability for a polarized toric variety.
+1410	86972	0	
+1411	86973	9	%%Sec 6.1
+1412	86983	84	\subsection{Asymptotic numerical semistability and K-semistability}\label{sec:PandK}
+1413	87068	161	Firstly, we prove that asymptotic numerical semistability is equivalent to K-semistability in the sense of Donaldson \cite{Don02} for a polarized toric manifold.
+1414	87230	5	%%Thm
+1415	87236	32	\begin{theorem}\label{thm:PandK}
+1416	87269	93	Let $(X_P, L_P)$ be a smooth polarized toric variety with the associated moment polytope $P$.
+1417	87363	116	Then $(X_P,L_P)$ is asymptotically numerically semistable if and only if it is K-semistable for toric degenerations.
+1418	87480	13	\end{theorem}
+1419	87494	13	\begin{proof}
+1420	87508	77	Obviously, K-semistability implies asymptotic numerical semistability because
+1421	87586	2	\[
+1422	87589	91	\vol(\p P)\int_Pg_{\varphi}(\bs x)dv-\vol(P)\int_{\p P}g_{\varphi}(\bs x)d\sigma\geqslant 0
+1423	87681	2	\]
+1424	87684	54	holds for {\em any} concave piecewise linear function.
+1425	87739	0	
+1426	87740	57	We shall prove the converse implication by contradiction.
+1427	87798	71	Since $(X_P,L_P)$ is asymptotically numerically semistable, we see that
+1428	87870	36	\begin{equation}\label{ineq:AsymPss}
+1429	87907	117	F_P(i;g_{\varphi,T})=\vol(\p P)\int_Pg_{\varphi,T}(\bs x)dv-\vol(P)\int_{\p P}g_{\varphi,T}(\bs x)d\sigma \geqslant 0
+1430	88025	14	\end{equation}
+1431	88040	130	holds for all $i\gg0$ and and each $g_{\varphi,T}\in \PL(P;i)^{\mathcal W(X_P)}$, where $T$ is a regular triangulation of $(P,A)$.
+1432	88171	47	Now we suppose that $(X_P, L_P)$ is K-unstable.
+1433	88219	173	Hence, there is a concave piecewise linear function $g_{\varphi,T'}\in \PL(P;i)^{\mathcal W(X_P)}$ with a non-regular triangulation $T'$ such that $F_P(i;g_{\varphi,T'})<0$.
+1434	88393	158	Recall that $g_{\varphi,T}$ is a unique $T$-piecewise linear function determined by $g_{\varphi,T}(\bs a_i)=\varphi_i$ as we saw in Section \ref{sec:SecPoly}.
+1435	88552	135	In particular, we have $g_{\varphi,T}(\bs x)\leqslant g_{\varphi,T'}(\bs x)$ for any point $\bs x$ in $P$ (see, \cite[$(2.3)$]{BFS90}).
+1436	88688	47	By integrating both sides over $P$, we see that
+1437	88736	32	\begin{equation}\label{ineq:BFS}
+1438	88769	70	\int_Pg_{\varphi,T}(\bs x)dv \leqslant \int_P g_{\varphi,T'}(\bs x)dv.
+1439	88840	14	\end{equation}
+1440	88855	44	Since $F_P(i;g_{\varphi,T'})<0$, we see that
+1441	88900	36	\begin{equation}\label{ineq:K_unsta}
+1442	88937	99	 \int_P g_{\varphi,T'}(\bs x)dv<\frac{\vol(P)}{\vol(\p P)} \int_{\p P}g_{\varphi,T'}(\bs x)d\sigma.
+1443	89037	14	\end{equation}
+1444	89052	68	On the other hand, our assumption $\eqref{ineq:AsymPss}$ yields that
+1445	89121	37	\begin{equation}\label{ineq:AsymPss2}
+1446	89159	106	 \int_P g_{\varphi,T}(\bs x)dv\geqslant \frac{\vol(P)}{\vol(\p P)} \int_{\p P}g_{\varphi,T}(\bs x)d\sigma.
+1447	89266	14	\end{equation}
+1448	89281	109	Comparing the left hand sides of $\eqref{ineq:K_unsta}$ and $\eqref{ineq:AsymPss2}$ using $\eqref{ineq:BFS}$,
+1449	89391	16	we conclude that
+1450	89408	2	\[
+1451	89411	81	\int_{\p P}g_{\varphi,T}(\bs x)d\sigma < \int_{\p P}g_{\varphi,T'}(\bs x)d\sigma.
+1452	89493	2	\]
+1453	89496	35	This implies the strict inequality 
+1454	89532	35	\begin{equation}\label{ineq:assump}
+1455	89568	42	g_{\varphi,T}(\bs x)<g_{\varphi,T'}(\bs x)
+1456	89611	14	\end{equation}
+1457	89626	107	for any $\bs x\in P$. There are two possibilities for the relation between the triangulations $T$ and $T'$:
+1458	89734	103	(i) $T$ is a refinement of $T'$, and (ii) $T$ is not a refinement of $T'$. %(i.e., $T\not \preceq T'$).
+1459	89838	0	
+1460	89839	10	\vskip 4pt
+1461	89850	0	
+1462	89851	91	(i) If $T$ is a refinement of $T'$, we prove the assertion as follows: Firstly, we see that
+1463	89943	36	\begin{equation}\label{ineq:assump2}
+1464	89980	64	\int_{P}g_{\varphi,T}(\bs x)dv < \int_{P}g_{\varphi,T'}(\bs x)dv
+1465	90045	14	\end{equation}
+1466	90060	60	by integrating both sides of $\eqref{ineq:assump}$ over $P$.
+1467	90121	82	Since $g_{\varphi,T'}$ is linear on each simplex $C'$ in $T'$, we see the equality
+1468	90204	33	\begin{equation}\label{eq:IntDom}
+1469	90238	67	\int_{C'}g_{\varphi,T'}(\bs x)dv=\vol(C')g_{\varphi,T'}(\bs b_{C'})
+1470	90306	14	\end{equation}
+1471	90321	85	as in $\eqref{eq:lin_bary2}$, where $\bs b_{C'}$ is the barycenter of a simplex $C'$.
+1472	90407	193	%Here we used the general fact that the integral of a linear function on a domain is equal to the multiplication of the volume of a domain with the value of a linear function at the barycenter.
+1473	90601	37	Then, $\eqref{eq:IntDom}$ yields that
+1474	90639	13	\begin{align}
+1475	90653	30	\begin{split}\label{eq:Decomp}
+1476	90684	82	\int_{P}g_{\varphi,T'}(\bs x)dv&=\sum_{C'\in T'}\int_{C'}g_{\varphi,T'}(\bs x)dv\\
+1477	90767	52	&=\sum_{C'\in T'}\vol(C')g_{\varphi,T'}(\bs b_{C'}).
+1478	90820	11	\end{split}
+1479	90832	11	\end{align}
+1480	90844	115	Since each $C'$ is an $n$-dimensional simplex, the barycenter $\bs b_{C'}$ is given by the average of its vertices:
+1481	90960	2	\[
+1482	90963	60	\bs b_{C'}=\frac{1}{n+1}\sum_{\bs a\in \mathcal V(C')}\bs a.
+1483	91024	2	\]
+1484	91027	52	Plugging this into $\eqref{eq:Decomp}$, we find that
+1485	91080	34	\begin{equation}\label{eq:Decomp3}
+1486	91115	89	\int_Pg_{\varphi,T'}(\bs x)dv=\sum_{C'\in T'}\frac{\vol(C')}{n+1}\sum_{j\in C'}\varphi_j.
+1487	91205	14	\end{equation}
+1488	91220	76	Since the same formula holds for the triangulation $T$, we have the equality
+1489	91297	34	\begin{equation}\label{eq:Decomp2}
+1490	91332	84	\int_Pg_{\varphi,T}(\bs x)dv=\sum_{C\in T}\frac{\vol(C)}{n+1}\sum_{i\in C}\varphi_i.
+1491	91417	14	\end{equation}
+1492	91432	49	Note that each simplex $C'$ of $T'$ is written as
+1493	91482	2	\[
+1494	91485	35	C'=C_{i_1}\cup\dots \cup C_{i_\ell}
+1495	91521	2	\]
+1496	91524	157	using appropriate simplices $C_{i_k}$ of $T$ with the index subset $\set{i_1, \dots, i_\ell}\subset \set{0, \dots, N}$, because $T$ is a refinement of $T'$. 
+1497	91682	67	This yields that the right hand side of $\eqref{eq:Decomp2}$ equals
+1498	91750	2	\[
+1499	91753	59	\sum_{C'\in T'}\frac{\vol(C')}{n+1}\sum_{j\in C'}\varphi_j.
+1500	91813	2	\]
+1501	91816	94	Combining this and $\eqref{eq:Decomp3}$, we derive a contradiction from $\eqref{ineq:assump2}$
+1502	91911	45	%which contradicts to $\eqref{ineq:assump2}$.
+1503	91957	0	
+1504	91958	10	\vskip 4pt
+1505	91969	0	
+1506	91970	177	(ii) If $T$ is not a refinement of $T'$, there exists a point $\bs a\in A$ such that $\bs a$ is a vertex of simplex $C'$ from $T'$, but not a vertex of any simplex $C$ from $T$.
+1507	92148	132	Considering a unique $T'$-piecewise linear function $h_{\varphi, T'}$ determined by $h_{\varphi, T'}(\bs a_i)=\varphi_i$ once again,
+1508	92281	187	one can see that $h_{\varphi, T}(\bs a)< h_{\varphi, T'}(\bs a)$ for each $\bs a\in A$. By Definition $1.4$ (b) in \cite[p. $219$]{GKZ94}, we have $h_{\varphi, T}\geqslant \varphi(\bs a)$
+1509	92469	80	because $\bs a$ is not a vertex of any simplex from $T$. Then, this implies that
+1510	92550	2	\[
+1511	92553	84	\varphi(\bs a)\leqslant h_{\varphi, T}(\bs a)<h_{\varphi, T'}(\bs a)=\varphi(\bs a),
+1512	92638	2	\]
+1513	92641	31	which yields the contradiction.
+1514	92673	11	\end{proof}
+1515	92685	0	
+1516	92686	0	
+1517	92687	0	
+1518	92688	8	%%Sec6.2
+1519	92697	27	\subsection{Chow stability}
+1520	92725	63	Next we consider Chow stability for a polarized toric variety. 
+1521	92789	204	In \cite{Yotsu16}, it was proved by the author that the Chow form of a (not-necessarily-smooth) projective toric variety is $H$-semistable if and only if it is $H$-polystable with respect to the standard 
+1522	92994	109	complex torus action $H$. Combining with this result and Proposition \ref{prop:Kempf}, we have the following.
+1523	93104	5	%Prop
+1524	93110	19	\begin{proposition}
+1525	93130	133	Let $A=\set{\bs a_0, \dots ,\bs a_N}\subset M_\Z$ be a finite set of lattice points satisfying $(*)$, and let $P$ be its convex hull.
+1526	93264	120	Then, the associated projective toric variety $X_P\subset \P^N$ is Chow semistable if and only if it is Chow polystable.
+1527	93385	17	\end{proposition}
+1528	93403	123	Finally, we discuss the relation between Chow semistability and numerical semistability. Let us fix a positive integer $i$.
+1529	93527	160	It is natural to expect that Chow semistability implies numerical semistability for an $n$-dimensional smooth projective toric variety $(X_P, L_P^{\otimes i})$.
+1530	93688	105	However, there are some technical issues that prevent us from proving the implication as explained below:
+1531	93794	108	suppose that a polarized toric variety $(X_P,L_P^{\otimes i})$ is Chow semistable for a fixed integer $i>0$.
+1532	93903	55	By Ono's theorem dealt in Example \ref{ex:Ono}, we have
+1533	93959	2	\[
+1534	93962	130	\mathrm{Chow}_P(i;g_\vp):=E_P(i)\int_Pg_{\varphi}(\bs x)\,dv-\vol (P) \!\!\sum_{\bs a\in P\cap (\Z/i)^n}g_{\vp}(\bs a) \geqslant 0
+1535	94093	2	\]
+1536	94096	138	for any $g_\vp \in \PL(P;i)^{\mathcal W(X_P)}$. By the Euler-Maclaurin summation formula \cite{BV97} (see also, Lemma 3.3 in \cite{ZZ08}),
+1537	94235	12	we find that
+1538	94248	2	\[
+1539	94251	67	\mathrm{Chow}_P(i;g_\vp)=\frac{i^{n-1}}{2}F_P(i;g_\vp)+ O(i^{n-2}),
+1540	94319	2	\]
+1541	94322	74	where $F_P(i;g_\vp)$ is the Futaki-Paul invariant in $\eqref{ineq:FPinv}$.
+1542	94397	157	Hence, if $i\in \Z_{>0}$ is sufficiently large, then we conclude that $F_P(i;g_\vp)\geqslant 0$, that is, $(X_P,L_P^{\otimes i})$ is numerically semistable. 
+1543	94555	155	However, for the {\em{fixed}} integer $i>0$, the sign of the leading term $F_P(i;g_\vp)$ is inconclusive even though $\mathrm{Chow}_P(i;g_\vp)\geqslant 0$.
+1544	94711	157	Thus, we fail to prove that Chow semistability implies numerical semistability with respect to the fixed polarization $(X_P, L_P^{\otimes i})$ at the moment.
+1545	94869	0	
+1546	94870	0	
+1547	94871	36	%%%%%%%%%%%%%%%%%%%%%%%%%%References
+1548	94908	26	\begin{thebibliography}{9}
+1549	94935	0	
+1550	94936	22	\bibitem[BFS90]{BFS90}
+1551	94959	41	L.~Billera, P.~Filliman and B.~Sturmfels,
+1552	95001	67	\newblock{\em Constructions and Complexity of Secondary Polytopes}.
+1553	95069	55	\newblock  Adv. Math. {\bf{83}} ($1990$), $155$--$179$.
+1554	95125	0	
+1555	95126	22	\bibitem[BBE17]{BBE17}
+1556	95149	35	M.~Brandt, A.~Brookner, and C.~Eur,
+1557	95185	89	\newblock{\em A brief survey of $A$-resultants, $A$-discriminants, and $A$-determinants}.
+1558	95275	17	\newblock {URL:}~
+1559	95293	102	{{https://people.math.harvard.edu/$\sim$ceur/notes\underbar{\;\;}pdf/BBE\underbar{\;\;}surveyGKZ.pdf}}
+1560	95396	0	
+1561	95397	23	%\bibitem[BHJ20]{BHJ20}
+1562	95421	42	%S.~Boucksom, T.~Hisamoto, and M.~Jonsson,
+1563	95464	107	%\newblock{\em Uniform K-stability and asymptotics of energy functionals in K\"ahler geometry with Errata}.
+1564	95572	38	%\newblock arXiv:$1603$.$01026$.v$5$. 
+1565	95611	0	
+1566	95612	22	\bibitem[BHJ22]{BHJ22}
+1567	95635	41	S.~Boucksom, T.~Hisamoto, and M.~Jonsson,
+1568	95677	24	\newblock{\em Erratum to
+1569	95702	84	``Uniform K-stability and asymptotics of energy functionals in K\"ahler geometry''}.
+1570	95787	62	\newblock J. Eur. Math. Soc. {\bf{24}} $(2022)$, $735$-$736$. 
+1571	95850	0	
+1572	95851	20	\bibitem[BV97]{BV97}
+1573	95872	24	M.~Brion and M.~Vergne, 
+1574	95897	51	\newblock {\em Lattice points in simple polytopes}.
+1575	95949	63	\newblock J. Amer. Math. Soc. {\bf{10}} ($1997$), $371$--$392$.
+1576	96013	0	
+1577	96014	13	%\bibitem{BH}
+1578	96028	24	%W. Bruns and J. Herzog:
+1579	96053	38	%\newblock {\em Cohen-Macaulay rings}.
+1580	96092	121	%\newblock Cambridge Studies in Advanced Mathematics, {\bf{39}}. Cambridge University Press, Cambridge, 1993. xii+403 pp.
+1581	96214	0	
+1582	96215	0	
+1583	96216	14	%\bibitem{CLS}
+1584	96231	44	%D. A. Cox, J. B. Little, and H. K. Schenck,
+1585	96276	33	%\newblock {\em Toric varieties}.
+1586	96310	121	%\newblock Graduate Studies in Mathematics, {\bf{124}}. American Mathematical Society, Providence, RI, 2011. xxiv+841 pp.
+1587	96432	0	
+1588	96433	21	\bibitem[Dl03]{Dol03}
+1589	96455	13	I.~Dolgachev,
+1590	96469	45	\newblock {\em Lectures on invariant theory}.
+1591	96515	124	\newblock volume {\bf{296}} of London Mathematical Society Lecture Note Series. Cambridge University Press, Cambridge, 2003.
+1592	96640	0	
+1593	96641	22	%\bibitem{Donaldson01}
+1594	96664	17	%S. K. Donaldson:
+1595	96682	60	%\newblock {\em Scalar curvature and projective embeddings}.
+1596	96743	61	%\newblock I, J. Differential Geom. {\bf{59}} (2001), 47-522.
+1597	96805	0	
+1598	96806	21	\bibitem[Dn02]{Don02}
+1599	96828	17	S.~K.~Donaldson, 
+1600	96846	67	\newblock {\em Scalar curvature and stability of toric varieties}. 
+1601	96914	66	\newblock {{J. Diff. Geom.}} {\textbf{62}} ($2002$), $289$--$349$.
+1602	96981	0	
+1603	96982	19	\bibitem[F67]{Fl67}
+1604	97002	10	W.~Feller,
+1605	97013	75	\newblock {\em An Introduction to Probability Theory and Its Applications}.
+1606	97089	58	\newblock  John Wiley \& Sons, Inc. $3$rd edition, $1968$.
+1607	97148	0	
+1608	97149	0	
+1609	97150	22	\bibitem[GKZ94]{GKZ94}
+1610	97173	52	I.~M.~Gelfand, M.~M.~Kapranov, and A.~V.~Zelevinsky,
+1611	97226	77	\newblock {\em Discriminants, resultants, and multidimensional determinants}.
+1612	97304	92	\newblock Mathematics: Theory \& Applications. Birkh\"auser Boston Inc., Boston, MA, $1994$.
+1613	97397	0	
+1614	97398	22	\bibitem[KSZ92]{KSZ92}
+1615	97421	50	M.~M.~Kapranov, B. Sturmfels and A. V. Zelevinsky,
+1616	97472	54	\newblock {\em Chow polytopes and general resultants.}
+1617	97527	57	\newblock Duke Math. J. {\bf{67}} (1992), no. 1, 189-218.
+1618	97585	0	
+1619	97586	20	\bibitem[KL20]{KL20}
+1620	97607	26	L.~Kastner and R.~L\"owe, 
+1621	97634	82	\newblock{\em The newton polytope of the discriminant of a quaternary cubic form.}
+1622	97717	55	\newblock Le Mathematiche, LXXV $(2020)$, $471$--$487$.
+1623	97773	0	
+1624	97774	24	\bibitem[LLSW19]{LLSW19}
+1625	97799	39	K-L.~Lee, Z.~Li, J.~Sturm, and X.~Wang,
+1626	97839	70	\newblock {\em Asymptotic Chow stability of toric del Pezzo surfaces}.
+1627	97910	63	\newblock Math. Res. Lett. {\bf{26}} ($2019$), $1759$--$1787$. 
+1628	97974	0	
+1629	97975	22	\bibitem[LRS10]{LRS10}
+1630	97998	41	D. Loera, J. A., Rambau and J. Santos. F,
+1631	98040	75	\newblock {\em Triangulations. Structures for algorithms and applications.}
+1632	98116	68	volume {\bf{25}} of {\em Algorithms and Computation in Mathematics}.
+1633	98185	57	\newblock Springer-Verlag, Berlin, $2010$. %xiv+$535$ pp.
+1634	98243	0	
+1635	98244	0	
+1636	98245	16	%\bibitem{MFK94}
+1637	98262	38	%D. Mumford, J. Fogarty and F. Kirwan:
+1638	98301	80	%\newblock {\em Geometric Invariant Theory .} Third edition, {\em Ergebnisse der
+1639	98382	51	%Mathematik und ihrer Grenzgebiete (2), {\bf{34}}}.
+1640	98434	41	%\newblock Springer-Verlag, Berlin, 1994.
+1641	98476	0	
+1642	98477	0	
+1643	98478	0	
+1644	98479	20	\bibitem[Od88]{Od88}
+1645	98500	7	T.~Oda,
+1646	98508	53	\newblock {\em Convex bodies and algebraic geometry}.
+1647	98562	107	\newblock Ergebnisse der Mathematik und ihrer Grenzgebiete (3), {\bf{15}}, Springer-Verlag, Berlin, $1988$.
+1648	98670	0	
+1649	98671	20	\bibitem[O11]{Ono11}
+1650	98692	7	H.~Ono,
+1651	98700	90	\newblock {\em A necessary condition for Chow semistability of polarized toric manifolds.}
+1652	98791	66	\newblock J. Math. Soc. Japan. {\bf{63}} ($2011$), $1377$--$1389$.
+1653	98858	0	
+1654	98859	20	\bibitem[O13]{Ono13}
+1655	98880	7	H.~Ono,
+1656	98888	77	\newblock {\em Algebro-geometric semistability of polarized toric manifolds.}
+1657	98966	58	\newblock Asian J. Math. {\bf{17}} ($2013$), $609$--$616$.
+1658	99025	0	
+1659	99026	22	\bibitem[OSY23]{OSY23}
+1660	99049	33	H.~Ono, Y.~Sano and N.~Yotsutani,
+1661	99083	90	\newblock {\em Bott manifolds with vanishing Futaki invariants for all K\"ahler classes.} 
+1662	99174	21	arXiv:$2305$.$05924$.
+1663	99196	0	
+1664	99197	21	\bibitem[P12]{Sean12}
+1665	99219	11	S.~T.~Paul,
+1666	99231	92	\newblock {\em Hyperdiscriminant polytopes, Chow polytopes, and Mabuchi energy asymptotics.}
+1667	99324	60	\newblock Ann. of Math. {\bf{175}} ($2012$),  $255$--$296$. 
+1668	99385	0	
+1669	99386	21	\bibitem[P13]{Sean13}
+1670	99408	11	S.~T.~Paul,
+1671	99420	79	\newblock {\em Stable pairs and coercive estimates for the Mabuchi functional.}
+1672	99500	31	\newblock arXiv:$1308$.$4377$. 
+1673	99532	0	
+1674	99533	21	\bibitem[P21]{Sean21}
+1675	99555	11	S.~T.~Paul,
+1676	99567	107	\newblock {\em Mahler measures, stable pairs, and the global coercive estimate for the Mabuchi functional.}
+1677	99675	32	\newblock arXiv:$2105$.$01240$. 
+1678	99708	0	
+1679	99709	22	\bibitem[PSZ23]{PSZ23}
+1680	99732	33	S.~T.~Paul, S.~Sun and J.~Zhang, 
+1681	99766	55	\newblock {\em On the generalized numerical criterion.}
+1682	99822	32	\newblock arXiv:$2310$.$17608$. 
+1683	99855	0	
+1684	99856	20	\bibitem[Sn23]{Sn23}
+1685	99877	9	Y. Sano, 
+1686	99887	75	\newblock {\em Weight Polytopes and Energy Functionals of Toric Varieties.}
+1687	99963	54	\newblock Peking Math J. ($2023$). arXiv:$2302.09801$.
+1688	100018	0	
+1689	100019	20	\bibitem[St17]{St17}
+1690	100040	14	B. Sturmfels, 
+1691	100055	57	\newblock {\em The Hurwitz form of a projective variety.}
+1692	100113	63	\newblock J. Symbolic Comput. {\bf{79}} ($2017$), $186$--$196$.
+1693	100177	0	
+1694	100178	0	
+1695	100179	20	\bibitem[T05]{Tev05}
+1696	100200	15	E.~A.~Tevelev, 
+1697	100216	117	\newblock {\em Projective Duality and Homogeneous Spaces: Invariant Theory and Algebraic Transformation Groups, IV.} 
+1698	100334	81	\newblock Encyclopaedia Math. Sci. {\bf{133}}, Springer-Verlag, New York, $2005$.
+1699	100416	0	
+1700	100417	0	
+1701	100418	16	%\bibitem{Gabor}
+1702	100435	18	%G. Sz\'ekelyhidi:
+1703	100454	53	%\newblock {\em Extremal metrics and $K$-stability .}
+1704	100508	56	%\newblock Dissertation, Imperial college, London, 2006.
+1705	100565	15	%arXiv:0611002.
+1706	100581	0	
+1707	100582	20	\bibitem[WZ94]{WZ94}
+1708	100603	29	J.~Weyman and A.~Zelevinsky, 
+1709	100633	74	\newblock {\em Multiplicative properties of projectively dual varieties.} 
+1710	100708	62	\newblock Manuscripta Math. {\bf{82}} ($1994$), $139$--$148$. 
+1711	100771	0	
+1712	100772	0	
+1713	100773	13	%\bibitem{WZ}
+1714	100787	23	%X.-J. Wang and X. Zhu:
+1715	100811	92	%\newblock {\em K\"ahler-Ricci solitons on toric manifolds with positive first Chern class.}
+1716	100904	55	%\newblock Adv. Math. {\bf{188}} (2004), no. 1, 87-103.
+1717	100960	0	
+1718	100961	0	
+1719	100962	22	\bibitem[Y16]{Yotsu16}
+1720	100985	13	N.~Yotsutani,
+1721	100999	84	\newblock {\em Facets of secondary polytopes and Chow stability of toric varieties.}
+1722	101084	58	\newblock Osaka J. Math. {\bf{53}} ($2016$), $751$--$765$.
+1723	101143	0	
+1724	101144	22	\bibitem[Y23]{Yotsu23}
+1725	101167	14	N.~Yotsutani, 
+1726	101182	99	{\em Asymptotic Chow semistability implies Ding polystability for Gorenstein toric Fano varieties}.
+1727	101282	62	\newblock {MDPI. Mathematics.} {\bf{11}}, 19 ($2023$), $4114$.
+1728	101345	0	
+1729	101346	20	\bibitem[ZZ08]{ZZ08}
+1730	101367	19	B. Zhou and X. Zhu,
+1731	101387	82	\newblock {\em relative $K$-stability and modified $K$-energy on toric manifolds}.
+1732	101470	57	\newblock Adv. Math. {\bf{219}} ($2008$), $1327$--$1362$.
+1733	101528	0	
+1734	101529	0	
+1735	101530	21	\end{thebibliography}
+1736	101552	14	\end{document}
+1737	101567	0	

@@ -1,0 +1,627 @@
+PASS edits.tsv matches frozen predeclaration hash
+PASS fixture main.tex matches predeclared source hash
+PASS warm aux hash matches accepted baseline
+PASS setup has four captures
+PASS setup preamble: actual pages/prefix/cursor
+PASS setup preamble: epoch/head
+PASS setup page10: actual pages/prefix/cursor
+PASS setup page10: epoch/head
+PASS setup page20: actual pages/prefix/cursor
+PASS setup page20: epoch/head
+PASS setup page25: actual pages/prefix/cursor
+PASS setup page25: epoch/head
+PASS setup probe completed with four captures
+PASS setup captures.tsv retains preamble facts
+PASS setup captures.tsv retains page10 facts
+PASS setup captures.tsv retains page20 facts
+PASS setup captures.tsv retains page25 facts
+PASS sequence1: four captures recorded
+PASS sequence1 preamble: pages/prefix/cursor
+PASS sequence1 preamble: epoch/head
+PASS sequence1 page10: pages/prefix/cursor
+PASS sequence1 page10: epoch/head
+PASS sequence1 page20: pages/prefix/cursor
+PASS sequence1 page20: epoch/head
+PASS sequence1 page25: pages/prefix/cursor
+PASS sequence1 page25: epoch/head
+PASS sequence1: captures share one original world
+PASS sequence1: four distinct capture fingerprints
+PASS sequence1: four distinct capture ids
+PASS sequence1: captures.tsv retained
+PASS sequence2: four captures recorded
+PASS sequence2 preamble: pages/prefix/cursor
+PASS sequence2 preamble: epoch/head
+PASS sequence2 page10: pages/prefix/cursor
+PASS sequence2 page10: epoch/head
+PASS sequence2 page20: pages/prefix/cursor
+PASS sequence2 page20: epoch/head
+PASS sequence2 page25: pages/prefix/cursor
+PASS sequence2 page25: epoch/head
+PASS sequence2: captures share one original world
+PASS sequence2: four distinct capture fingerprints
+PASS sequence2: four distinct capture ids
+PASS sequence2: captures.tsv retained
+PASS two independent original P0 publications
+PASS sequence1 P0: 27 pages/no failure
+PASS sequence1 P0: head/epoch 1
+PASS sequence1 P0: real aux hash
+PASS sequence1 P0: exact ordinary clean oracle
+PASS sequence2 P0: 27 pages/no failure
+PASS sequence2 P0: head/epoch 1
+PASS sequence2 P0: real aux hash
+PASS sequence2 P0: exact ordinary clean oracle
+PASS sequence1 P0: artifact name set equals oracle
+PASS sequence1 P0: main.aux bytes equal oracle
+PASS sequence1 P0: main.log bytes equal oracle
+PASS sequence1 P0: main.pdf bytes equal oracle
+PASS sequence1 P0: terminal equals oracle
+PASS sequence1 P0: full durable file bytes equal oracle
+PASS sequence1 P0: prepass file bytes retained
+PASS sequence1 P0: status/pages equal oracle
+PASS sequence1 P0: published name/size set equal oracle
+PASS sequence1 P0: terminal digest matches record
+PASS sequence1 P0: artifact digest matches record
+PASS sequence1 P0: main.aux digest matches record
+PASS sequence1 P0: published main.aux digest matches record
+PASS sequence1 P0: main.pdf digest matches record
+PASS sequence1 P0: published main.pdf digest matches record
+PASS sequence1 P0: main.log digest matches record
+PASS sequence1 P0: published main.log digest matches record
+PASS sequence2 P0: artifact name set equals oracle
+PASS sequence2 P0: main.aux bytes equal oracle
+PASS sequence2 P0: main.log bytes equal oracle
+PASS sequence2 P0: main.pdf bytes equal oracle
+PASS sequence2 P0: terminal equals oracle
+PASS sequence2 P0: full durable file bytes equal oracle
+PASS sequence2 P0: prepass file bytes retained
+PASS sequence2 P0: status/pages equal oracle
+PASS sequence2 P0: published name/size set equal oracle
+PASS sequence2 P0: terminal digest matches record
+PASS sequence2 P0: artifact digest matches record
+PASS sequence2 P0: main.aux digest matches record
+PASS sequence2 P0: published main.aux digest matches record
+PASS sequence2 P0: main.pdf digest matches record
+PASS sequence2 P0: published main.pdf digest matches record
+PASS sequence2 P0: main.log digest matches record
+PASS sequence2 P0: published main.log digest matches record
+PASS sequence1: nine edits and nine selections retained
+PASS sequence1 e1: order retained
+PASS sequence1 e1: class retained
+PASS sequence1 e1: page25 selected
+PASS sequence1 e1: predeclared selection
+PASS sequence1 e1: head advances once
+PASS sequence1 e1: request epoch advances once
+PASS sequence1 e1: live ticket head/epoch
+PASS sequence1 e1: ran to 27 pages
+PASS sequence1 e1: exact oracle
+PASS sequence1 e1: aux stable
+PASS sequence1 e1: PDF visibly changed
+PASS sequence1 e1: write-through inodes/file set
+PASS sequence1 e1: directory/source identity stable
+PASS sequence1 e1: retained captures immutable
+PASS sequence1 e1: three write-through receipts
+PASS sequence1 e1: artifact name set equals oracle
+PASS sequence1 e1: main.aux bytes equal oracle
+PASS sequence1 e1: main.log bytes equal oracle
+PASS sequence1 e1: main.pdf bytes equal oracle
+PASS sequence1 e1: terminal equals oracle
+PASS sequence1 e1: full durable file bytes equal oracle
+PASS sequence1 e1: prepass file bytes retained
+PASS sequence1 e1: status/pages equal oracle
+PASS sequence1 e1: published name/size set equal oracle
+PASS sequence1 e1: terminal digest matches record
+PASS sequence1 e1: artifact digest matches record
+PASS sequence1 e1: main.aux digest matches record
+PASS sequence1 e1: published main.aux digest matches record
+PASS sequence1 e1: main.pdf digest matches record
+PASS sequence1 e1: published main.pdf digest matches record
+PASS sequence1 e1: main.log digest matches record
+PASS sequence1 e1: published main.log digest matches record
+PASS sequence1 e2: order retained
+PASS sequence1 e2: class retained
+PASS sequence1 e2: page25 selected
+PASS sequence1 e2: predeclared selection
+PASS sequence1 e2: head advances once
+PASS sequence1 e2: request epoch advances once
+PASS sequence1 e2: live ticket head/epoch
+PASS sequence1 e2: ran to 27 pages
+PASS sequence1 e2: exact oracle
+PASS sequence1 e2: aux stable
+PASS sequence1 e2: PDF visibly changed
+PASS sequence1 e2: write-through inodes/file set
+PASS sequence1 e2: directory/source identity stable
+PASS sequence1 e2: retained captures immutable
+PASS sequence1 e2: three write-through receipts
+PASS sequence1 e2: artifact name set equals oracle
+PASS sequence1 e2: main.aux bytes equal oracle
+PASS sequence1 e2: main.log bytes equal oracle
+PASS sequence1 e2: main.pdf bytes equal oracle
+PASS sequence1 e2: terminal equals oracle
+PASS sequence1 e2: full durable file bytes equal oracle
+PASS sequence1 e2: prepass file bytes retained
+PASS sequence1 e2: status/pages equal oracle
+PASS sequence1 e2: published name/size set equal oracle
+PASS sequence1 e2: terminal digest matches record
+PASS sequence1 e2: artifact digest matches record
+PASS sequence1 e2: main.aux digest matches record
+PASS sequence1 e2: published main.aux digest matches record
+PASS sequence1 e2: main.pdf digest matches record
+PASS sequence1 e2: published main.pdf digest matches record
+PASS sequence1 e2: main.log digest matches record
+PASS sequence1 e2: published main.log digest matches record
+PASS sequence1 e3: order retained
+PASS sequence1 e3: class retained
+PASS sequence1 e3: page25 selected
+PASS sequence1 e3: predeclared selection
+PASS sequence1 e3: head advances once
+PASS sequence1 e3: request epoch advances once
+PASS sequence1 e3: live ticket head/epoch
+PASS sequence1 e3: ran to 27 pages
+PASS sequence1 e3: exact oracle
+PASS sequence1 e3: aux stable
+PASS sequence1 e3: PDF visibly changed
+PASS sequence1 e3: write-through inodes/file set
+PASS sequence1 e3: directory/source identity stable
+PASS sequence1 e3: retained captures immutable
+PASS sequence1 e3: three write-through receipts
+PASS sequence1 e3: artifact name set equals oracle
+PASS sequence1 e3: main.aux bytes equal oracle
+PASS sequence1 e3: main.log bytes equal oracle
+PASS sequence1 e3: main.pdf bytes equal oracle
+PASS sequence1 e3: terminal equals oracle
+PASS sequence1 e3: full durable file bytes equal oracle
+PASS sequence1 e3: prepass file bytes retained
+PASS sequence1 e3: status/pages equal oracle
+PASS sequence1 e3: published name/size set equal oracle
+PASS sequence1 e3: terminal digest matches record
+PASS sequence1 e3: artifact digest matches record
+PASS sequence1 e3: main.aux digest matches record
+PASS sequence1 e3: published main.aux digest matches record
+PASS sequence1 e3: main.pdf digest matches record
+PASS sequence1 e3: published main.pdf digest matches record
+PASS sequence1 e3: main.log digest matches record
+PASS sequence1 e3: published main.log digest matches record
+PASS sequence1 e4: order retained
+PASS sequence1 e4: class retained
+PASS sequence1 e4: page25 selected
+PASS sequence1 e4: predeclared selection
+PASS sequence1 e4: head advances once
+PASS sequence1 e4: request epoch advances once
+PASS sequence1 e4: live ticket head/epoch
+PASS sequence1 e4: ran to 27 pages
+PASS sequence1 e4: exact oracle
+PASS sequence1 e4: aux stable
+PASS sequence1 e4: PDF visibly changed
+PASS sequence1 e4: write-through inodes/file set
+PASS sequence1 e4: directory/source identity stable
+PASS sequence1 e4: retained captures immutable
+PASS sequence1 e4: three write-through receipts
+PASS sequence1 e4: artifact name set equals oracle
+PASS sequence1 e4: main.aux bytes equal oracle
+PASS sequence1 e4: main.log bytes equal oracle
+PASS sequence1 e4: main.pdf bytes equal oracle
+PASS sequence1 e4: terminal equals oracle
+PASS sequence1 e4: full durable file bytes equal oracle
+PASS sequence1 e4: prepass file bytes retained
+PASS sequence1 e4: status/pages equal oracle
+PASS sequence1 e4: published name/size set equal oracle
+PASS sequence1 e4: terminal digest matches record
+PASS sequence1 e4: artifact digest matches record
+PASS sequence1 e4: main.aux digest matches record
+PASS sequence1 e4: published main.aux digest matches record
+PASS sequence1 e4: main.pdf digest matches record
+PASS sequence1 e4: published main.pdf digest matches record
+PASS sequence1 e4: main.log digest matches record
+PASS sequence1 e4: published main.log digest matches record
+PASS sequence1 e5: order retained
+PASS sequence1 e5: class retained
+PASS sequence1 e5: page25 selected
+PASS sequence1 e5: predeclared selection
+PASS sequence1 e5: head advances once
+PASS sequence1 e5: request epoch advances once
+PASS sequence1 e5: live ticket head/epoch
+PASS sequence1 e5: ran to 27 pages
+PASS sequence1 e5: exact oracle
+PASS sequence1 e5: aux stable
+PASS sequence1 e5: PDF visibly changed
+PASS sequence1 e5: write-through inodes/file set
+PASS sequence1 e5: directory/source identity stable
+PASS sequence1 e5: retained captures immutable
+PASS sequence1 e5: three write-through receipts
+PASS sequence1 e5: artifact name set equals oracle
+PASS sequence1 e5: main.aux bytes equal oracle
+PASS sequence1 e5: main.log bytes equal oracle
+PASS sequence1 e5: main.pdf bytes equal oracle
+PASS sequence1 e5: terminal equals oracle
+PASS sequence1 e5: full durable file bytes equal oracle
+PASS sequence1 e5: prepass file bytes retained
+PASS sequence1 e5: status/pages equal oracle
+PASS sequence1 e5: published name/size set equal oracle
+PASS sequence1 e5: terminal digest matches record
+PASS sequence1 e5: artifact digest matches record
+PASS sequence1 e5: main.aux digest matches record
+PASS sequence1 e5: published main.aux digest matches record
+PASS sequence1 e5: main.pdf digest matches record
+PASS sequence1 e5: published main.pdf digest matches record
+PASS sequence1 e5: main.log digest matches record
+PASS sequence1 e5: published main.log digest matches record
+PASS sequence1 e6: order retained
+PASS sequence1 e6: class retained
+PASS sequence1 e6: page25 selected
+PASS sequence1 e6: predeclared selection
+PASS sequence1 e6: head advances once
+PASS sequence1 e6: request epoch advances once
+PASS sequence1 e6: live ticket head/epoch
+PASS sequence1 e6: ran to 27 pages
+PASS sequence1 e6: exact oracle
+PASS sequence1 e6: aux stable
+PASS sequence1 e6: PDF visibly changed
+PASS sequence1 e6: write-through inodes/file set
+PASS sequence1 e6: directory/source identity stable
+PASS sequence1 e6: retained captures immutable
+PASS sequence1 e6: three write-through receipts
+PASS sequence1 e6: artifact name set equals oracle
+PASS sequence1 e6: main.aux bytes equal oracle
+PASS sequence1 e6: main.log bytes equal oracle
+PASS sequence1 e6: main.pdf bytes equal oracle
+PASS sequence1 e6: terminal equals oracle
+PASS sequence1 e6: full durable file bytes equal oracle
+PASS sequence1 e6: prepass file bytes retained
+PASS sequence1 e6: status/pages equal oracle
+PASS sequence1 e6: published name/size set equal oracle
+PASS sequence1 e6: terminal digest matches record
+PASS sequence1 e6: artifact digest matches record
+PASS sequence1 e6: main.aux digest matches record
+PASS sequence1 e6: published main.aux digest matches record
+PASS sequence1 e6: main.pdf digest matches record
+PASS sequence1 e6: published main.pdf digest matches record
+PASS sequence1 e6: main.log digest matches record
+PASS sequence1 e6: published main.log digest matches record
+PASS sequence1 e7: order retained
+PASS sequence1 e7: class retained
+PASS sequence1 e7: page25 selected
+PASS sequence1 e7: predeclared selection
+PASS sequence1 e7: head advances once
+PASS sequence1 e7: request epoch advances once
+PASS sequence1 e7: live ticket head/epoch
+PASS sequence1 e7: ran to 27 pages
+PASS sequence1 e7: exact oracle
+PASS sequence1 e7: aux stable
+PASS sequence1 e7: PDF visibly changed
+PASS sequence1 e7: write-through inodes/file set
+PASS sequence1 e7: directory/source identity stable
+PASS sequence1 e7: retained captures immutable
+PASS sequence1 e7: three write-through receipts
+PASS sequence1 e7: artifact name set equals oracle
+PASS sequence1 e7: main.aux bytes equal oracle
+PASS sequence1 e7: main.log bytes equal oracle
+PASS sequence1 e7: main.pdf bytes equal oracle
+PASS sequence1 e7: terminal equals oracle
+PASS sequence1 e7: full durable file bytes equal oracle
+PASS sequence1 e7: prepass file bytes retained
+PASS sequence1 e7: status/pages equal oracle
+PASS sequence1 e7: published name/size set equal oracle
+PASS sequence1 e7: terminal digest matches record
+PASS sequence1 e7: artifact digest matches record
+PASS sequence1 e7: main.aux digest matches record
+PASS sequence1 e7: published main.aux digest matches record
+PASS sequence1 e7: main.pdf digest matches record
+PASS sequence1 e7: published main.pdf digest matches record
+PASS sequence1 e7: main.log digest matches record
+PASS sequence1 e7: published main.log digest matches record
+PASS sequence1 e8: order retained
+PASS sequence1 e8: class retained
+PASS sequence1 e8: page25 selected
+PASS sequence1 e8: predeclared selection
+PASS sequence1 e8: head advances once
+PASS sequence1 e8: request epoch advances once
+PASS sequence1 e8: live ticket head/epoch
+PASS sequence1 e8: ran to 27 pages
+PASS sequence1 e8: exact oracle
+PASS sequence1 e8: aux stable
+PASS sequence1 e8: PDF visibly changed
+PASS sequence1 e8: write-through inodes/file set
+PASS sequence1 e8: directory/source identity stable
+PASS sequence1 e8: retained captures immutable
+PASS sequence1 e8: three write-through receipts
+PASS sequence1 e8: artifact name set equals oracle
+PASS sequence1 e8: main.aux bytes equal oracle
+PASS sequence1 e8: main.log bytes equal oracle
+PASS sequence1 e8: main.pdf bytes equal oracle
+PASS sequence1 e8: terminal equals oracle
+PASS sequence1 e8: full durable file bytes equal oracle
+PASS sequence1 e8: prepass file bytes retained
+PASS sequence1 e8: status/pages equal oracle
+PASS sequence1 e8: published name/size set equal oracle
+PASS sequence1 e8: terminal digest matches record
+PASS sequence1 e8: artifact digest matches record
+PASS sequence1 e8: main.aux digest matches record
+PASS sequence1 e8: published main.aux digest matches record
+PASS sequence1 e8: main.pdf digest matches record
+PASS sequence1 e8: published main.pdf digest matches record
+PASS sequence1 e8: main.log digest matches record
+PASS sequence1 e8: published main.log digest matches record
+PASS sequence1 e9: order retained
+PASS sequence1 e9: class retained
+PASS sequence1 e9: page25 selected
+PASS sequence1 e9: predeclared selection
+PASS sequence1 e9: head advances once
+PASS sequence1 e9: request epoch advances once
+PASS sequence1 e9: live ticket head/epoch
+PASS sequence1 e9: ran to 27 pages
+PASS sequence1 e9: exact oracle
+PASS sequence1 e9: aux stable
+PASS sequence1 e9: PDF visibly changed
+PASS sequence1 e9: write-through inodes/file set
+PASS sequence1 e9: directory/source identity stable
+PASS sequence1 e9: retained captures immutable
+PASS sequence1 e9: three write-through receipts
+PASS sequence1 e9: artifact name set equals oracle
+PASS sequence1 e9: main.aux bytes equal oracle
+PASS sequence1 e9: main.log bytes equal oracle
+PASS sequence1 e9: main.pdf bytes equal oracle
+PASS sequence1 e9: terminal equals oracle
+PASS sequence1 e9: full durable file bytes equal oracle
+PASS sequence1 e9: prepass file bytes retained
+PASS sequence1 e9: status/pages equal oracle
+PASS sequence1 e9: published name/size set equal oracle
+PASS sequence1 e9: terminal digest matches record
+PASS sequence1 e9: artifact digest matches record
+PASS sequence1 e9: main.aux digest matches record
+PASS sequence1 e9: published main.aux digest matches record
+PASS sequence1 e9: main.pdf digest matches record
+PASS sequence1 e9: published main.pdf digest matches record
+PASS sequence1 e9: main.log digest matches record
+PASS sequence1 e9: published main.log digest matches record
+PASS sequence1: nine distinct edited PDFs
+PASS sequence1: one aux hash across all edits
+PASS sequence2: four edits and four selections retained
+PASS sequence2 late1: order retained
+PASS sequence2 late1: descriptive navigation class
+PASS sequence2 late1: declared location class
+PASS sequence2 late1: predeclared actual capture page25
+PASS sequence2 late1: predeclared selection
+PASS sequence2 late1: head advances once
+PASS sequence2 late1: request epoch advances once
+PASS sequence2 late1: live ticket head/epoch
+PASS sequence2 late1: ran to 27 pages
+PASS sequence2 late1: exact oracle
+PASS sequence2 late1: aux stable
+PASS sequence2 late1: PDF visibly changed
+PASS sequence2 late1: write-through inodes/file set
+PASS sequence2 late1: directory/source identity stable
+PASS sequence2 late1: retained captures immutable
+PASS sequence2 late1: three write-through receipts
+PASS sequence2 late1: artifact name set equals oracle
+PASS sequence2 late1: main.aux bytes equal oracle
+PASS sequence2 late1: main.log bytes equal oracle
+PASS sequence2 late1: main.pdf bytes equal oracle
+PASS sequence2 late1: terminal equals oracle
+PASS sequence2 late1: full durable file bytes equal oracle
+PASS sequence2 late1: prepass file bytes retained
+PASS sequence2 late1: status/pages equal oracle
+PASS sequence2 late1: published name/size set equal oracle
+PASS sequence2 late1: terminal digest matches record
+PASS sequence2 late1: artifact digest matches record
+PASS sequence2 late1: main.aux digest matches record
+PASS sequence2 late1: published main.aux digest matches record
+PASS sequence2 late1: main.pdf digest matches record
+PASS sequence2 late1: published main.pdf digest matches record
+PASS sequence2 late1: main.log digest matches record
+PASS sequence2 late1: published main.log digest matches record
+PASS sequence2 middle1: order retained
+PASS sequence2 middle1: descriptive navigation class
+PASS sequence2 middle1: declared location class
+PASS sequence2 middle1: predeclared actual capture page20
+PASS sequence2 middle1: predeclared selection
+PASS sequence2 middle1: head advances once
+PASS sequence2 middle1: request epoch advances once
+PASS sequence2 middle1: live ticket head/epoch
+PASS sequence2 middle1: ran to 27 pages
+PASS sequence2 middle1: exact oracle
+PASS sequence2 middle1: aux stable
+PASS sequence2 middle1: PDF visibly changed
+PASS sequence2 middle1: write-through inodes/file set
+PASS sequence2 middle1: directory/source identity stable
+PASS sequence2 middle1: retained captures immutable
+PASS sequence2 middle1: three write-through receipts
+PASS sequence2 middle1: artifact name set equals oracle
+PASS sequence2 middle1: main.aux bytes equal oracle
+PASS sequence2 middle1: main.log bytes equal oracle
+PASS sequence2 middle1: main.pdf bytes equal oracle
+PASS sequence2 middle1: terminal equals oracle
+PASS sequence2 middle1: full durable file bytes equal oracle
+PASS sequence2 middle1: prepass file bytes retained
+PASS sequence2 middle1: status/pages equal oracle
+PASS sequence2 middle1: published name/size set equal oracle
+PASS sequence2 middle1: terminal digest matches record
+PASS sequence2 middle1: artifact digest matches record
+PASS sequence2 middle1: main.aux digest matches record
+PASS sequence2 middle1: published main.aux digest matches record
+PASS sequence2 middle1: main.pdf digest matches record
+PASS sequence2 middle1: published main.pdf digest matches record
+PASS sequence2 middle1: main.log digest matches record
+PASS sequence2 middle1: published main.log digest matches record
+PASS sequence2 early1: order retained
+PASS sequence2 early1: descriptive navigation class
+PASS sequence2 early1: declared location class
+PASS sequence2 early1: predeclared actual capture preamble
+PASS sequence2 early1: predeclared selection
+PASS sequence2 early1: head advances once
+PASS sequence2 early1: request epoch advances once
+PASS sequence2 early1: live ticket head/epoch
+PASS sequence2 early1: ran to 27 pages
+PASS sequence2 early1: exact oracle
+PASS sequence2 early1: aux stable
+PASS sequence2 early1: PDF visibly changed
+PASS sequence2 early1: write-through inodes/file set
+PASS sequence2 early1: directory/source identity stable
+PASS sequence2 early1: retained captures immutable
+PASS sequence2 early1: three write-through receipts
+PASS sequence2 early1: artifact name set equals oracle
+PASS sequence2 early1: main.aux bytes equal oracle
+PASS sequence2 early1: main.log bytes equal oracle
+PASS sequence2 early1: main.pdf bytes equal oracle
+PASS sequence2 early1: terminal equals oracle
+PASS sequence2 early1: full durable file bytes equal oracle
+PASS sequence2 early1: prepass file bytes retained
+PASS sequence2 early1: status/pages equal oracle
+PASS sequence2 early1: published name/size set equal oracle
+PASS sequence2 early1: terminal digest matches record
+PASS sequence2 early1: artifact digest matches record
+PASS sequence2 early1: main.aux digest matches record
+PASS sequence2 early1: published main.aux digest matches record
+PASS sequence2 early1: main.pdf digest matches record
+PASS sequence2 early1: published main.pdf digest matches record
+PASS sequence2 early1: main.log digest matches record
+PASS sequence2 early1: published main.log digest matches record
+PASS sequence2 late2: order retained
+PASS sequence2 late2: descriptive navigation class
+PASS sequence2 late2: declared location class
+PASS sequence2 late2: predeclared actual capture preamble
+PASS sequence2 late2: predeclared selection
+PASS sequence2 late2: head advances once
+PASS sequence2 late2: request epoch advances once
+PASS sequence2 late2: live ticket head/epoch
+PASS sequence2 late2: ran to 27 pages
+PASS sequence2 late2: exact oracle
+PASS sequence2 late2: aux stable
+PASS sequence2 late2: PDF visibly changed
+PASS sequence2 late2: write-through inodes/file set
+PASS sequence2 late2: directory/source identity stable
+PASS sequence2 late2: retained captures immutable
+PASS sequence2 late2: three write-through receipts
+PASS sequence2 late2: artifact name set equals oracle
+PASS sequence2 late2: main.aux bytes equal oracle
+PASS sequence2 late2: main.log bytes equal oracle
+PASS sequence2 late2: main.pdf bytes equal oracle
+PASS sequence2 late2: terminal equals oracle
+PASS sequence2 late2: full durable file bytes equal oracle
+PASS sequence2 late2: prepass file bytes retained
+PASS sequence2 late2: status/pages equal oracle
+PASS sequence2 late2: published name/size set equal oracle
+PASS sequence2 late2: terminal digest matches record
+PASS sequence2 late2: artifact digest matches record
+PASS sequence2 late2: main.aux digest matches record
+PASS sequence2 late2: published main.aux digest matches record
+PASS sequence2 late2: main.pdf digest matches record
+PASS sequence2 late2: published main.pdf digest matches record
+PASS sequence2 late2: main.log digest matches record
+PASS sequence2 late2: published main.log digest matches record
+PASS sequence2: four distinct edited PDFs
+PASS sequence2: one aux hash across navigation
+PASS late1 lies after the page25 prefix
+PASS middle1 lies after page20 and before page25 prefixes
+PASS early1 lies after preamble and before page10 prefixes
+PASS late2 lies after the page25 prefix
+PASS late2 is a distinct late location
+PASS no sequence stopped or refused
+PASS no primary selection/runtime/commit refusal
+PASS one external-source negative retained
+PASS external negative: typed expected refusal
+PASS external negative: NeedsClean aggregate
+PASS external negative: exact changed external source
+PASS external negative: head preserved
+PASS external negative: request advanced only
+PASS external negative: outputs byte-identical
+PASS external negative: owner still Current
+PASS external negative: C fingerprint preserved
+PASS external negative: durable file set preserved
+PASS external negative: only the two intentionally changed inputs differ
+PASS external negative: all durable outputs unchanged
+PASS neutrality: taps-on/off equal
+PASS neutrality P0: artifact name set equals oracle
+PASS neutrality P0: main.aux bytes equal oracle
+PASS neutrality P0: main.log bytes equal oracle
+PASS neutrality P0: main.pdf bytes equal oracle
+PASS neutrality P0: terminal equals oracle
+PASS neutrality P0: full durable file bytes equal oracle
+PASS neutrality P0: prepass file bytes retained
+PASS neutrality P0: status/pages equal oracle
+PASS neutrality P0: published name/size set equal oracle
+PASS neutrality E1: artifact name set equals oracle
+PASS neutrality E1: main.aux bytes equal oracle
+PASS neutrality E1: main.log bytes equal oracle
+PASS neutrality E1: main.pdf bytes equal oracle
+PASS neutrality E1: terminal equals oracle
+PASS neutrality E1: full durable file bytes equal oracle
+PASS neutrality E1: prepass file bytes retained
+PASS neutrality E1: status/pages equal oracle
+PASS neutrality E1: published name/size set equal oracle
+PASS recovery: fresh ordinary clean pass exact
+PASS recovery: new continuity C2 P0 exact and head 1
+PASS recovery clean: artifact name set equals oracle
+PASS recovery clean: main.aux bytes equal oracle
+PASS recovery clean: main.log bytes equal oracle
+PASS recovery clean: main.pdf bytes equal oracle
+PASS recovery clean: terminal equals oracle
+PASS recovery clean: full durable file bytes equal oracle
+PASS recovery clean: prepass file bytes retained
+PASS recovery clean: status/pages equal oracle
+PASS recovery clean: published name/size set equal oracle
+PASS recovery C2 P0: artifact name set equals oracle
+PASS recovery C2 P0: main.aux bytes equal oracle
+PASS recovery C2 P0: main.log bytes equal oracle
+PASS recovery C2 P0: main.pdf bytes equal oracle
+PASS recovery C2 P0: terminal equals oracle
+PASS recovery C2 P0: full durable file bytes equal oracle
+PASS recovery C2 P0: prepass file bytes retained
+PASS recovery C2 P0: status/pages equal oracle
+PASS recovery C2 P0: published name/size set equal oracle
+PASS recovery C2 P0: PDF digest matches record
+PASS recovery C2 P0: aux digest matches record
+PASS recovery: C2 is a fresh AfterFirstShipout capture
+PASS sequence1 e1: primary phase sum
+PASS sequence1 e1: source-to-published phase sum
+PASS sequence1 e1: internal publication inside commit
+PASS sequence1 e1: oracle phase sum
+PASS sequence1 e2: primary phase sum
+PASS sequence1 e2: source-to-published phase sum
+PASS sequence1 e2: internal publication inside commit
+PASS sequence1 e2: oracle phase sum
+PASS sequence1 e3: primary phase sum
+PASS sequence1 e3: source-to-published phase sum
+PASS sequence1 e3: internal publication inside commit
+PASS sequence1 e3: oracle phase sum
+PASS sequence1 e4: primary phase sum
+PASS sequence1 e4: source-to-published phase sum
+PASS sequence1 e4: internal publication inside commit
+PASS sequence1 e4: oracle phase sum
+PASS sequence1 e5: primary phase sum
+PASS sequence1 e5: source-to-published phase sum
+PASS sequence1 e5: internal publication inside commit
+PASS sequence1 e5: oracle phase sum
+PASS sequence1 e6: primary phase sum
+PASS sequence1 e6: source-to-published phase sum
+PASS sequence1 e6: internal publication inside commit
+PASS sequence1 e6: oracle phase sum
+PASS sequence1 e7: primary phase sum
+PASS sequence1 e7: source-to-published phase sum
+PASS sequence1 e7: internal publication inside commit
+PASS sequence1 e7: oracle phase sum
+PASS sequence1 e8: primary phase sum
+PASS sequence1 e8: source-to-published phase sum
+PASS sequence1 e8: internal publication inside commit
+PASS sequence1 e8: oracle phase sum
+PASS sequence1 e9: primary phase sum
+PASS sequence1 e9: source-to-published phase sum
+PASS sequence1 e9: internal publication inside commit
+PASS sequence1 e9: oracle phase sum
+PASS sequence2 late1: primary phase sum
+PASS sequence2 late1: source-to-published phase sum
+PASS sequence2 late1: internal publication inside commit
+PASS sequence2 late1: oracle phase sum
+PASS sequence2 middle1: primary phase sum
+PASS sequence2 middle1: source-to-published phase sum
+PASS sequence2 middle1: internal publication inside commit
+PASS sequence2 middle1: oracle phase sum
+PASS sequence2 early1: primary phase sum
+PASS sequence2 early1: source-to-published phase sum
+PASS sequence2 early1: internal publication inside commit
+PASS sequence2 early1: oracle phase sum
+PASS sequence2 late2: primary phase sum
+PASS sequence2 late2: source-to-published phase sum
+PASS sequence2 late2: internal publication inside commit
+PASS sequence2 late2: oracle phase sum
+
+625 checks, 0 failures

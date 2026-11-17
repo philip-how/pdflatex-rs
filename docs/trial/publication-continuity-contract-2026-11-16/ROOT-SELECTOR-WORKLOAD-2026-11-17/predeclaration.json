@@ -1,0 +1,197 @@
+{
+ "actual_utc": "2026-11-17T16:05:26Z",
+ "source": "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate/main.tex",
+ "source_sha256": "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375",
+ "source_lines": 1738,
+ "captures": {
+  "preamble": {
+   "prefix_len": 4462,
+   "next_line": 130
+  },
+  "page10": {
+   "prefix_len": 46359,
+   "next_line": 708
+  },
+  "page20": {
+   "prefix_len": 75306,
+   "next_line": 1227
+  },
+  "page25": {
+   "prefix_len": 92553,
+   "next_line": 1510
+  }
+ },
+ "edits_tsv_sha256": "032a2a75ab343f38cfcd92aeaafba4fa1ec49f14fc743f5a4b9ea40c106318a9",
+ "edits": [
+  {
+   "seq": 1,
+   "label": "e1",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric variety. ",
+   "new": "Next we consider Chow stability for a polarized toric varie01. ",
+   "word": "variety",
+   "marker": "varie01"
+  },
+  {
+   "seq": 1,
+   "label": "e2",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie01. ",
+   "new": "Next we consider Chow stability for a polarized toric varie02. ",
+   "word": "varie01",
+   "marker": "varie02"
+  },
+  {
+   "seq": 1,
+   "label": "e3",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie02. ",
+   "new": "Next we consider Chow stability for a polarized toric varie03. ",
+   "word": "varie02",
+   "marker": "varie03"
+  },
+  {
+   "seq": 1,
+   "label": "e4",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie03. ",
+   "new": "Next we consider Chow stability for a polarized toric varie04. ",
+   "word": "varie03",
+   "marker": "varie04"
+  },
+  {
+   "seq": 1,
+   "label": "e5",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie04. ",
+   "new": "Next we consider Chow stability for a polarized toric varie05. ",
+   "word": "varie04",
+   "marker": "varie05"
+  },
+  {
+   "seq": 1,
+   "label": "e6",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie05. ",
+   "new": "Next we consider Chow stability for a polarized toric varie06. ",
+   "word": "varie05",
+   "marker": "varie06"
+  },
+  {
+   "seq": 1,
+   "label": "e7",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie06. ",
+   "new": "Next we consider Chow stability for a polarized toric varie07. ",
+   "word": "varie06",
+   "marker": "varie07"
+  },
+  {
+   "seq": 1,
+   "label": "e8",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie07. ",
+   "new": "Next we consider Chow stability for a polarized toric varie08. ",
+   "word": "varie07",
+   "marker": "varie08"
+  },
+  {
+   "seq": 1,
+   "label": "e9",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric varie08. ",
+   "new": "Next we consider Chow stability for a polarized toric varie09. ",
+   "word": "varie08",
+   "marker": "varie09"
+  },
+  {
+   "seq": 2,
+   "label": "late1",
+   "kind": "late",
+   "expected": "page25",
+   "line": 1530,
+   "offset": 93688,
+   "length": 105,
+   "old": "However, there are some technical issues that prevent us from proving the implication as explained below:",
+   "new": "However, there are some technic01 issues that prevent us from proving the implication as explained below:",
+   "word": "technical",
+   "marker": "technic01"
+  },
+  {
+   "seq": 2,
+   "label": "middle1",
+   "kind": "middle",
+   "expected": "page20",
+   "line": 1245,
+   "offset": 75857,
+   "length": 54,
+   "old": "We finish this section with the following proposition.",
+   "new": "We finish this section with the following propositio1.",
+   "word": "proposition",
+   "marker": "propositio1"
+  },
+  {
+   "seq": 2,
+   "label": "early1",
+   "kind": "early",
+   "expected": "preamble",
+   "line": 178,
+   "offset": 7179,
+   "length": 163,
+   "old": "In view of Hilbert-Mumford criterion in classical GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus ",
+   "new": "In view of Hilbert-Mumford criterion in classic01 GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus ",
+   "word": "classical",
+   "marker": "classic01"
+  },
+  {
+   "seq": 2,
+   "label": "late2",
+   "kind": "late",
+   "expected": "preamble",
+   "line": 1520,
+   "offset": 92725,
+   "length": 63,
+   "old": "Next we consider Chow stability for a polarized toric variety. ",
+   "new": "Next we consider Chow stability for a polarized toric varie02. ",
+   "word": "variety",
+   "marker": "varie02"
+  }
+ ],
+ "rules": "full-line old text occurs exactly once in the actual pre-pass source; new differs only by one same-length word; offsets from actual captured raw prefixes, not printed page labels; no tuning after a refusal"
+}

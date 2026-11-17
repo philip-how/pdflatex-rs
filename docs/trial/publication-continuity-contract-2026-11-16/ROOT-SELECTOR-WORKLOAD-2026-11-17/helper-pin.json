@@ -1,0 +1,26 @@
+{
+  "measurement_helper": {
+    "path": "/var/tmp/lrs-root-selector-workload-2026-11-17/helpers/lrs_vm-root-selector-measure-18e58220",
+    "size": 10482440,
+    "sha256": "4977b2e6e1bf8932090115f2cfbf899e41b382848c6f26104b58b3e942a18a65",
+    "source_head": "18e582204eb3560b441f59fd089b689de14fdae8",
+    "crates_tree": "ae1e1f8efe2ec940529134b48c2d8125b42839c9",
+    "profile": "release",
+    "total_test_names": 504,
+    "temporary_driver_tests": 2,
+    "retained_execution": "root_selector_measure 16:11:04-16:11:14Z; root_selector_capture_probe scout 16:03:25Z"
+  },
+  "accepted_helper": {
+    "path": "/var/tmp/lrs-bounded-selection-final-2026-11-17/helpers/lrs_vm-bounded-selection-final-18e58220",
+    "size": 107102248,
+    "sha256": "ea7503ecdb8089e26bfc4f2cee02812adcb9d3d52051ce5b24db5c2b37716c62",
+    "profile": "debug",
+    "total_test_names": 502,
+    "note": "accepted source/helper; not rebuilt or modified by this run"
+  },
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "size": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  }
+}
