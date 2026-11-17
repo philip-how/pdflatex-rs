@@ -1,9 +1,30 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~23:51UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
+Actual2026-11-17~23:52UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T235100Z.md; archiveonlyspecifichistory.
 
-## Repeated refresh ACCEPTED — no active tasks/builds until next ID
+## ACTIVE short paid preview seam map — launch2026-11-17T23:52UTC
+
+Task node:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Af127163b-f790-4464-972e-3772912e786a
+Child thread:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Af127163b-f790-4464-972e-3772912e786a
+ONEpaidOpenCodeGoDeepSeek/opencode-go/deepseek-v4.1-flash/variantmax, budget25–30cap35,
+absoluteSTOP18Nov00:35UTCearliercapwins. Allpriorowner/DS/Sol/design/researchCOMPLETE,
+don'tcancelstaleIDs. NO builds/timings/sourceedits. Authoritative ROOT-PAGE-PREVIEW-SEAM-PLAN.md
+requiredlocalbase2e1f5a3b ACCEPTEDsource41cc/834/schema33. Actualsingle-page export/
+finalizer/font/object/cloneownership andminimumdiagnosticspike ONLY, briefsafe
+cancelpause/request-ticketmapping. No actualpreview/artifact/latencyprooforpublic
+editor/API claim. Nochildren/models/Arena/reviews/cleanup/build/testcampaign.
+Ownisolateddocsbranch sourceemptydiff/fresharchivemanifest+ownremotesexactclean.
+SAME75b3 enabled/boundc5ec exactnext18Nov00:55 VERIFIED23:51 beforepaidlaunch.
+Atbuffer latestACTIVEpaidIDs task_cancel immediately NEVERthreadinterrupt; preserveWIP.
+No polls. Roottrial2e1f5a3b bothremotesexact/clean aftermergedreviewed1a3c6d40;
+sourceprotectedEXACT41cc, no redundantmerge suite. Acceptance8/P221/final10
+fresharchivevalid /var/tmp/lrs-repeat-accepted-archive-7rk2wm72.
+Nextallowed04 concrete sustainedmultigenerationcontinuouswallplan BEFORElaunch,
+not previewimplementation/cadence optimization automatically. Actual~4GBfree/no
+buildthisslice/hard1.5GiB; allsource/history/proofs/helpers/formats preserved.
+
+## Repeated refresh ACCEPTED
 
 RootFULLfinalHIGHreportread /var/tmp/review-repeated-refresh-final-198903dc/REVIEW.md.
 GO exactsource/tests41cc4554d22dbd793dc1fecab4f939ceb37da9df/docs198903dc41f733e15f811786991086a1d030b849/
