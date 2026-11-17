@@ -4119,3 +4119,89 @@ fn retention_stale_outstanding_lease_refuses_after_new_request_and_head() {
     assert_eq!(session.continuity_head(), Some(2));
     cleanup(&root);
 }
+
+/// Positive full-validation fallback: a later capture has already observed an
+/// external font resource; changing that resource invalidates the later
+/// capture, while the earlier capture re-reads it as a bounded late resource
+/// and publishes exactly against the clean oracle for the changed input.
+#[test]
+fn retention_full_validation_failure_falls_back_to_older_resource_capture() {
+    if format_path().is_none() {
+        eprintln!("skipping retention resource fallback: no genuine format");
+        return;
+    }
+    let root = scratch("retention-resource-fallback");
+    std::fs::create_dir_all(root.join("external")).expect("external dir");
+    std::fs::write(root.join("external/late.map"), b"% base map\n").expect("map file");
+    let source = b"\\documentclass{article}\n\\begin{document}\n\
+PAGE-1 text.\n\\newpage\n\\pdfmapfile{=../external/late.map}\n\
+PAGE-2 text.\n\\newpage\nPAGE-3 text.\n\\end{document}\n";
+    let run = seeded_run(&root, source);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("start");
+    let run_token = owner.run_token().expect("run").clone();
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause page1")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before page1: {status:?}"),
+    }
+    let early = Arc::new(owner.snapshot().expect("page1 snapshot"));
+    match owner
+        .try_continue_until(ShippedPageTarget::new(2).expect("positive"))
+        .expect("pause page2")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before page2: {status:?}"),
+    }
+    let later = Arc::new(owner.snapshot().expect("page2 snapshot"));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let early_id = retain_one(&mut pool, &session, Arc::clone(&early), &mut Vec::new());
+    let later_id = retain_one(&mut pool, &session, Arc::clone(&later), &mut Vec::new());
+    assert!(later_id.value() > early_id.value());
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+
+    std::fs::write(root.join("external/late.map"), b"% changed map\n").expect("tamper map");
+    let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("PAGE-3 text.", "PAGE-3 edited text."),
+    )
+    .expect("edit source");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let later_error = match later.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("nearer capture must fail the changed resource readset"),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(later_error, EditAdmissionError::ReadsetChanged(_)),
+        "unexpected nearer resource failure: {later_error:?}"
+    );
+    let (selected_id, selected) = select(&pool, &session, &run_token);
+    assert_eq!(selected_id, early_id);
+    let prepass = inventory(&run);
+    let oracle_dir = root.join("oracle");
+    copy_tree_preserving(&run, &oracle_dir);
+    let oracle = run_clean_oracle(&oracle_dir);
+    let mut branch = selected.instantiate().expect("instantiate resource fallback");
+    branch.try_continue().expect("continue resource fallback");
+    let artifacts_pass = artifacts(&mut branch);
+    let terminal_pass = terminal(&branch);
+    let committed = branch.commit().expect("commit resource fallback");
+    let candidate = PassEvidence {
+        artifacts: artifacts_pass,
+        terminal: terminal_pass,
+        status: committed.status,
+        durable: durable_from_commit(&run, &committed.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate, &oracle, "retention resource fallback");
+    assert_eq!(committed.continuity_head, Some(2));
+    save_pass_evidence("retention-resource-fallback", &candidate, &prepass);
+    save_pass_evidence("retention-oracle-resource-fallback", &oracle, &prepass);
+    cleanup(&root);
+}
