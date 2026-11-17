@@ -4,38 +4,42 @@ Updated actual UTC 2026-11-17 ~15:30. This compact handoff supersedes all older
 ACTIVE labels. History is preserved at manager-history/MANAGER-NOTES-THROUGH-
 2026-11-17T152800Z.md; read archive only for specific historical questions.
 
-## ACTIVE staged-refresh P0 — actual2026-11-17T17:11UTC
+## Refresh P0 COMPLETE; P1 next — actual2026-11-17~17:51UTC
 
-ACTIVE PAID continuation task
-`node:delegated-task:command%3Amcp%3Ac4c5e7f5-33bf-4a2c-ab7f-f63527861b1b%3Athread-send%3A544e65b2-0897-4558-88e5-db791f9c50dd`,
-SAME child `thread:delegated-task:command%3Amcp%3A5486c771-f725-47da-8210-dc16df3e4b46%3Adelegate-task%3A9feea223-52ba-436a-ac0f-d5050963f52c`,
-runordinal2, opencode/opencode-go/deepseek-v4.1-flash/variantmax retained.
-Design9feea223 predecessor COMPLETE; only NEW544e65b2 is active at buffer.
-Same t3/checkpoint-refresh-design /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8,
-mergeforwardroot0a406429 beforeimplementation preservingancestry; no newworktree.
-FIRSTactualUTC+notes, threadREAD thenSAME75b3updated/VERIFIEDenabled/boundc5/
-next2026-11-18T00:55 BEFOREpaidlaunch. Budget2–3h/cap3.5h STOP21:00UTC
-(earlier elapsedcap wins). Rootpersists thenEND/nopoll.
+544e65b2 COMPLETE; no activepaidtasks/localbuilds until newcontinuationID.
+SAMEfeature t3/checkpoint-refresh-design /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8,
+source2773aeac61f0e6a497db3ccb71ad57def19e1048 +witnessfixf64056a02c9aa316ded2214edd1ad7710c4f387c,
+docs5dbede51c008dc4dd68bf90b3bcd51397a7e7b85, bothremotesexact/clean/sourcetailEMPTY.
+UNMERGED/noGO; rootaccepted18e/796/schema33 unchanged. P0derivedsourceprovenance,
+branchidentity/opaque privateverifiedcommitwitness+seal, checkedgenerationticket/
+directadmission plumbing. NO productionpromotion/generationadvance/stagedpool/
+selectionactivation. GuardANYlateobservations conservativeNotReady/refusal.
 
-P0ONLY authoritative ROOT-REFRESH-IMPLEMENTATION-PLAN.md. Coherentfailclosed
-provenance/sourceprefix/derivedlinebankrefusalreuse, exact editedbranch identity
-+opaque verifiedcommit seal, optincheckedgenerationtickets/stagingownership.
-ALL promotion/selectablegenerationinstallation/generationadvance remainCLOSED
-NotReady untilcompleteguards/proofs. No positive-only API/lineageflip/receipt
-fiction/ownerreseed. Focusednegative/ordinary/affectedcontrols, no fullsuite/
-corpus/reference/format/perfcampaign/children/models/Arena/reviews/PR/maintrial
-push/managerplanedits. ReturncoherentP0 only, rootauthorizeslaterstage. Accepted
-18e/796/0/66/schema33 unchanged. Source/docs ownbranchseparatecommits/pins/list/
-rawlogs, remoteexact/cleantail; no selfGO ormerge.
+Rootreadreport+actualderivedcapture/seal/witness/commit/generation/readset/ledger
+code. Fresharchive6/6 at /var/tmp/lrs-refresh-p0-archive-590e4twj; helperhashverified.
+Root independently11refresh tests/0fail/0ignored/502filtered,17.40s normalstack/
+genuineformat; /var/tmp/lrs-refresh-p0-root-focused.log. Owner11+8affectedcontrols
+supplied, not796fullsuite. Helper /var/tmp/lrs-refresh-p0-2026-11-17/helpers/lrs_vm-refresh-p0-f64056a0,
+107342248B SHA170186b202c23d49db6aaabe70c2036ad1dbd57bb0ada5c0a7c27f6219b7820e.
 
-Root eighteenthcleanup1027925124B/491inactivecompilerfiles/155pinsunchanged,
-NOWRITERS verified, free4791984128B (~4.46GiB). TaskFIRSTbuild>=4GiB/later>=3GiB
-PLUSpeak beforeEVERYstage, hardSTOPBEFORE1.5GiB. CanonicalserialONLY, unsafeSTOP/
-handoffroot, no childcleanup/floorreinterpretation; preserveALLoldproofs/helpers.
+NEXT ROOT-REFRESH-P1-PLAN.md +ROOT-REFRESH-IMPLEMENTATION-PLAN override design.
+Samefeature/thread P1completeguardset/actualguardlateledgerclosure/boundedone
+stagedset/sealbound transactionalpromotiong0→g1, oldpoolpreservedonErr/direct
+stalelease+snapshotgenerationchecks, originalSourceOpen+derivedproof nofiction.
+Controlledearlyedit→stagedpagecaptures→exactverifiedcommit→promote→nextlateedit
+newnearpagecapture; real02010/genuineclosure/auxfreshC2/negatives. Activateonly
+completeguards+corepositiveANDnegativeproofs; partial staysNotReady. Budget3–4h/
+cap5 STOP23:15UTC(earliercapwins), handoffbefore00:55. No children/review/model/
+Arena/fullsuite/corpus/reference/format/perfcampaign/PR/maintrialpush/managerplan
+edits. Root latercoherentDSpre-review/finalnativegenuine/SolHIGH beforeGO/merge.
+
+Actualfree4523352064B(~4.21GiB), noactivebuild. P1FIRSTbuild>=4GiB+peak,
+later>=3GiB+peak eachstage/hardSTOPBEFORE1.5GiB, canonicalserialONLY. UnsafeSTOP/
+handoffroot/nochildcleanup/floorreinterpretation; preservealloldsourceproofpins.
 
 ## Refresh design COMPLETE; P0 next — 2026-11-17 ~17:10UTC
 
-9feea223 design COMPLETE; currentP0continuation above is sole activepaidtask.
+9feea223 design COMPLETE; see latest section for any active continuation.
 Design32bfb2fa merged3396142e; docs-only/protected18e source exact. Rootread
 REPORT/CONTRACT/SOURCEMAP/PROOFPLAN +actualsource, archive4/4 verified at
 /var/tmp/lrs-refresh-design-archive-kwtwgq21. B stagedreplacement direction
