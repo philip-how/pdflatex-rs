@@ -1,5 +1,29 @@
 # latex-rs current manager handoff
 
+## ACTIVE docs-only repeated-edit measurement — 2026-11-17T11:14:27Z
+
+**ACTIVE PAID task `node:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A4fe49592-b471-4a91-92ca-0c52556f29ff`**,
+child `thread:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Adelegate-task%3A4fe49592-b471-4a91-92ca-0c52556f29ff`,
+opencode/opencode-go/deepseek-v4.1-flash variantmax VERIFIED. New isolated
+research feature from accepted parent791074c5; no further worktree/children/
+models/review. Root FIRST actualtime+notes, updated SAME75b3 next2026-11-18T00:55Z
+and VERIFIED enabled/boundc5manager/exact next BEFORE paidlaunch. Stage90min/
+cap120, STOP13:15UTC; no providerswitch/fallback/poll/watchers. All old source/
+pre-review/Sol tasksCOMPLETE. Source accepted/merged, no open material finding.
+
+Authoritative ROOT-REPEAT-LATENCY-PLAN.md; measure normal2page/page1 and02010
+page1/page25 with ONE persistent Session/C per row, original publication then
+2warmup+7timed successive edits/commits, same directory NO resets/deletion/
+outputtimestamp rewrite. Current request/head/full guards, realaux; exact
+perpass actual-input ordinary clean oracles/artifacts/durables/terminal/status,
+immutableC, rawphase/full edit totals. Actual refusal must be honest, not
+waived/settled/reset. Optional pdfTeX only existingpinnedharness else unmeasured.
+One-time setup/capture separate. Temporarytestdriverpatch restore protected
+source; docs/evidence only, no production/selector/pool/COW/daemon/editorclaim.
+No broad suite/corpus/reference/format campaign. Solewriter canonicalserial,
+actualstorage+peak check beforebuild/stopBEFORE1.5GiB, preserveALLproofhelpers.
+Root ends now as delegate next directs; no concurrent scan/build/timing/poll.
+
 Updated actual UTC 2026-11-17 ~11:10. User priority near-real-time incremental
 editing FIRST, ordinary compiles faster than pdfTeX second. Autonomous ambitious
 measured work; conserve GPT via substantial DS engineering/research/pre-review,
