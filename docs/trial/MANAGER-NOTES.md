@@ -1,5 +1,29 @@
 # latex-rs current manager handoff
 
+## Commit attribution COMPLETE; storage restored — 2026-11-17 ~12:42UTC
+
+635445b6 attribution task COMPLETE; no active paid tasks until next design ID
+recorded. Research71e62 +root3c94 corrections merged **c17e36e8eb974a416d123ca39368e317441e9823**,
+sourceprotectedtailEMPTY. Root read FULLreport/source timerseams; independently
+reran413/0 verifier, fresharchive47/47 +external533/533 PASS. Fresh readset
+replay dominates commit; writes/receipts are small, wrapper remainder mostly
+VM/layer destruction. No optimization measured/implemented.2.2ms duplicate
+batching suggestion is average-cost estimate, not observed win/strict ceiling.
+Root defers that small speculative optimization; next docs-only selection
+contract update **ROOT-RETENTION-UPDATE-BRIEF.md**, old699 design stale single-
+publication constraint now superseded by accepted own-publication continuity.
+
+Storage guard BREACHED by measurement: actualroot12:38free1471180800B, below
+1.5GiB; provenance never-below claim corrected. Root stopped all builds and
+verified no cargo/rustc or writable selected-root FDs, removed ONLY inactive
+compiler rlib/rmeta2051065097B/1204files, **311 executable/format pins unchanged**.
+Record /var/tmp/latex-rs-cache-maintenance-2026-11-17-fifteenth.json, free after
+3455864832B. No proof/run/helper/source/format deletion. Future builds require
+at least3GiB free AND expected peak/artifact allowance, checks before build/run/
+evidence stages; hardSTOPBEFORE1.5GiB unchanged. Next design NO BUILDS.
+Accepted770/schema33/crates4dd unchanged; all older source/review taskscomplete.
+
+
 ## ACTIVE commit attribution research — 2026-11-17T11:50Z
 
 **ACTIVE PAID task `node:delegated-task:command%3Amcp%3Ab6ad408b-f5f4-420a-a523-a570ab56ae66%3Athread-send%3A635445b6-ecfc-4b8e-93ce-b116c06a51d9`**,
