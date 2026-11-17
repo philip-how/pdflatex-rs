@@ -1,39 +1,46 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~22:31UTC. Supersedes older ACTIVE labels. Previous full handoff:
+Actual2026-11-17~23:08UTC. Supersedes older ACTIVE labels. Previous full handoff:
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T200800Z.md; archive only specific history.
 
-## ACTIVE paid P2 — launch2026-11-17T22:30UTC
+## ACTIVE independent DS PRE-review — 2026-11-17T23:08UTC
 
-CURRENTtaskId node:delegated-task:command%3Amcp%3Ad9d7cf9f-9fb8-4fc6-977c-a4cc5cbbc34e%3Athread-send%3Ac49764cc-4ef6-4892-a0ac-46a6c49294ad
-SAMEimplementationthread thread:delegated-task:command%3Amcp%3A2dd45171-7f6d-49de-9b74-8beb3ce6689a%3Adelegate-task%3A1cff275a-095c-4e6e-8d05-206966e44b84
-OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax, SAMEfeature
-t3/bounded-g0-refresh-witness/home/philip/.t3/worktrees/latex-rs/t3-88632aea-d4049e290b24aeda.
-Budget90–105cap115 STOP2026-11-18T00:35UTCearliercapwins before00:55buffer.
-PriorP1task298ff/P0task1cff/design/research COMPLETE don'tcancelstaleIDs.
-No rootbuild/competingwriters. SAME75b3 enabled/boundc5ec exactnext18Nov00:55
-VERIFIED22:30BEFOREpaidcontinuation. Nopolls/checkpoints/providerbypass.
+CURRENTpaidtaskId node:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3A73c147c4-9c59-4257-bbc6-e59592f2b00a
+NEWreviewthread thread:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3A73c147c4-9c59-4257-bbc6-e59592f2b00a
+OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax. Budget55–70cap80,
+absoluteSTOP00:35UTC2026-11-18 earliercapwins before00:55buffer. ALLownerP0/P1/P2/
+design/researchCOMPLETE don'tcancelstaleIDs. No build/ownerwrites duringreview.
+SAME75b3 enabled/boundc5ec exactnext18Nov00:55 VERIFIEDbeforelaunch.
+Atbuffer latestACTIVEpaidIDs task_cancel immediately NEVERthreadinterrupt.
+Read-only coherent ENTIRE fc4..41cc feature, notP2tail; separate review context
+reads exactexistingcandidatepath, no assumedpreparedHEAD=feature/no checkoutsetup.
+Reportexpected /var/tmp/review-repeated-refresh-pre-3fdb998c/REVIEW.md.
+Source/tests41cc4554d22dbd793dc1fecab4f939ceb37da9df/docs3fdb998c86ce53ab0f7c32d870f2c7e2c5257ad9/
+crates475c6a7c95fa465717e14f961f71ddf933defe3e, samefeatureclean/bothremotesexact.
+Helper /var/tmp/lrs-refresh-p2-final5-2026-11-17/helpers/lrs_vm-refresh-p2-41cc4554
+108792672B SHA986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9,
+540names/35refresh. Formatunchanged. Owner68focused/0fail notnew823suite.
+Rootfullreportread/productionP2diffempty; standalone909checks/48sets PASS.
+IMPORTANT rootfresharchive FAILED: manifestreferences verify-p2.log absentin
+gitarchive3fdb998c. Failure retained /var/tmp/lrs-repeat-p2-root-archive-wmfmqbjj.
+Reviewerbriefincorrectlysaidverified; rootimmediatelySTEEREDcorrection, reviewer
+toauditactualcommittedpacket/omittedfiles. NO sourcefailureinferred; rootpackaging
+repair AFTERreviewread-only exactidentity, neverclaimhashvaliduntilfixed.
+Verifierstatuschecksfileexistence, negativepasscounts notindependentstateproof;
+reviewerasked distinguish actualruntimeassertions/independentfacts.
 
-Authoritative ROOT-REPEATED-REFRESH-P2-PLAN.md root73f0723b mergedforward SAMEfeature.
-Real02010 TWO promotions/actualstableaux, fulltransitiveONLYearly1TFMaliasedges/
-g>=1stalestate/rootaftercommit/partialUnknown/latebudget+scalarpoison/retiredlease
-matrix+standaloneactualevidenceverifier. EVERYreplacementderivedPREAMBLEimmediate
-then10/20/25cap4; no productionresets/deletes/mtime repair/extrapass/oracleadoption.
-ActualPREPASSordinaryoracle/fullcandidateoraclePUBLISHEDbytes/terminal/status/
-pages/head/request/gen/witness/sourceprefix/cursor/seal/inodes/markeronce retained.
-Unexpectedauxchange/refusal STOPrealcontrol/reporttypedreason norescueedit/normalizing.
-Preserveallfullguards/inheritedstrongLookup/resources/scalars/budgets/poison/seal/
-currentworld/root/request/head/verifiedreceipts. Nochildren/models/Arena/review/
-fullsuite/corpus/reference/format/performance. Smallinvariantsourcefixonlyifactual
-failurewithRED/legalneighbor; otherwiseprimarilytests/evidence. No selfGO/merge/PR.
-Owner ownsamebranchbothremotesexactclean/source/test/docsseparate/fresharchivepins.
-P2complete -> ROOTNEWcoherentDSpre-review thenownerrepairs/finalnativegenuine/
-frozenhelper/list/SolHIGH. No intermediateGO. At04 SAMEfeatureafterthreadread
-ifremaining, noP0/P1redo/newworktree. Acceptedrootfc4/823/schema33 unchanged.
-Actual4195139584B22:28, SAMEfeaturelaterbuild>=3GiBPLUSpeak/hardBEFORE1.5GiB.
-SolecanonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp/preserveALLoldproofs/
-helpers/formats/source/history. Nochildcleanup/floorreinterpretation. Root21stpins
-unchanged. TwoArena strategicreservesnotroutine/corpusunchanged.
+Review fullfixedwitness/originalSourceOpenanchor/currentparentraw+lines/livepool,
+allstaging/seal/world/root/request/head/checkedgeneration+retirement/ordinaryNone,
+stronginheritedLookup entry/symlink/inode/resource/scalarbudgets/poison across
+twopromotions, exactPREPASSoracles/publishedunion/noresets, boundedness/extrascope.
+Oneboundedfrozenhelper35refresh20retention13preservation rerunwithgenuineformat/
+requiredrealfixture/normalstack/UNIQUEindependent evidenceOUT allowed; no compile/
+children/models/Arena/cleanup/fullsuite/corpus/reference/format/timing/edits.
+Rootacceptedfc4/823/schema33 unchanged. No merge untilpre-reviewrepairs/finalnative
+genuine/frozenhelper+list/rootSolHIGH. Smallfindingsrootfix, NEWreviewtaskforrecheck.
+TwoArena reservesnotroutine/corpusunchanged/no publicAPI/editor/speed/parityclaim.
+Actual3773657088B23:05 no buildauthorized; laterbuildneeds>=3GiBPLUSpeak/hard1.5GiB.
+Solecanonicalserial/protectALLoldsource/history/proofs/helpers/formats/nochildcleanup.
 
 ## P1 completion assessment
 
