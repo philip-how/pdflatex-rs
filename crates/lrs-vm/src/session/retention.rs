@@ -1,0 +1,756 @@
+//! Crate-private bounded retention and selection of original-run snapshots.
+//!
+//! This is not a public checkpoint store, a selector daemon or a replacement
+//! for edit admission.  It retains complete immutable `SessionSnapshot`s from
+//! one successful original continuity run, orders them by immutable captured
+//! prefix facts, and calls the unchanged full validator for every returned
+//! candidate.  The pool never writes, registers requests, clears resolver
+//! caches, runs a compile or publishes.
+
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use super::continuity::{ContinuityError, DocumentJobKey, PublicationOwnerState};
+use super::edit::{
+    EditAdmissionError, EditMismatch, EditSnapshotBaseline, EditUnavailableReason, EditedInput,
+    MainSourceBaseline, MainSourceOrigin, SessionEditAdmission,
+};
+use super::snapshot::{RunToken, SessionSnapshot, SnapshotBoundary, SnapshotError};
+use super::CompileAttempt;
+use super::Session;
+
+/// A lifetime-bound id.  The opaque pool token prevents a raw numeric id from
+/// another pool being accepted by `remove`; ids are also never reused inside
+/// one pool.
+#[derive(Clone)]
+pub(crate) struct RetentionId {
+    pool: Arc<()>,
+    value: u64,
+}
+
+impl RetentionId {
+    pub(crate) fn value(&self) -> u64 {
+        self.value
+    }
+}
+
+impl std::fmt::Debug for RetentionId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "RetentionId({})", self.value)
+    }
+}
+
+impl PartialEq for RetentionId {
+    fn eq(&self, other: &RetentionId) -> bool {
+        Arc::ptr_eq(&self.pool, &other.pool) && self.value == other.value
+    }
+}
+
+impl Eq for RetentionId {}
+
+#[derive(Clone, Debug)]
+pub(crate) enum RetainOutcome {
+    Retained {
+        id: RetentionId,
+        evicted: Option<RetentionId>,
+    },
+    AlreadyRetained(RetentionId),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RetainError {
+    DifferentSession,
+    DifferentRun,
+    DifferentJob,
+    DifferentSource,
+    DifferentSourceOrigin,
+    DifferentSourceVersion,
+    ContinuityRequired,
+    EditedDescendant,
+    NotSelectable(EditUnavailableReason),
+    Unsupported(String),
+    IdSpaceExhausted,
+}
+
+impl std::fmt::Display for RetainError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RetainError::DifferentSession => write!(f, "snapshot belongs to another session"),
+            RetainError::DifferentRun => write!(f, "snapshot belongs to another original run"),
+            RetainError::DifferentJob => write!(f, "snapshot belongs to another job"),
+            RetainError::DifferentSource => write!(f, "snapshot belongs to another main source"),
+            RetainError::DifferentSourceOrigin => {
+                write!(f, "snapshot main source has another origin")
+            }
+            RetainError::DifferentSourceVersion => {
+                write!(f, "snapshot main source has another captured version")
+            }
+            RetainError::ContinuityRequired => {
+                write!(f, "retention requires an opt-in continuity snapshot")
+            }
+            RetainError::EditedDescendant => {
+                write!(f, "an edited descendant is not an original checkpoint")
+            }
+            RetainError::NotSelectable(reason) => {
+                write!(f, "snapshot edit baseline is not selectable: {reason:?}")
+            }
+            RetainError::Unsupported(reason) => write!(f, "retention unsupported: {reason}"),
+            RetainError::IdSpaceExhausted => write!(f, "retention id space exhausted"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RemoveError {
+    WrongPool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum CandidateRejection {
+    PrefixLength {
+        prefix_len: u64,
+        edited_len: usize,
+    },
+    PrefixHash {
+        prefix_len: u64,
+    },
+    RequestNotAdvanced {
+        current_epoch: u64,
+        capture_epoch: u64,
+    },
+    Admission(EditAdmissionError),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct CandidateFailure {
+    pub(crate) id: RetentionId,
+    pub(crate) rejection: CandidateRejection,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SelectionFailureKind {
+    EmptyPool,
+    WrongRun,
+    /// The retained checkpoint/run no longer matches current semantic inputs.
+    /// A fresh compile pass and fresh checkpoint are required; the same
+    /// continuity Session may still refuse `start` with `StaleWorld`, so a
+    /// fresh Session may be the actual recovery.
+    NeedsClean {
+        detail: String,
+    },
+    /// The Session/owner/resolver/profile identity cannot be repaired by
+    /// retrying selection.
+    NeedsNewSession {
+        detail: String,
+    },
+    Unsupported {
+        detail: String,
+    },
+    /// The caller has not registered a source request newer than a candidate's
+    /// capture epoch.  Registering the actual current revision may fix this.
+    RequestNotAdvanced {
+        current_epoch: u64,
+        latest_capture_epoch: u64,
+    },
+    /// A request exists but does not match the actual edited bytes/origin/path.
+    /// Merely incrementing the epoch does not fix this category.
+    RequestMismatch {
+        detail: String,
+    },
+    InputMismatch {
+        detail: String,
+    },
+    NoPrefixCompatible {
+        earliest_prefix_len: u64,
+        edited_len: usize,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct SelectionFailure {
+    pub(crate) kind: SelectionFailureKind,
+    pub(crate) candidates: Vec<CandidateFailure>,
+}
+
+impl SelectionFailure {
+    fn new(kind: SelectionFailureKind) -> SelectionFailure {
+        SelectionFailure {
+            kind,
+            candidates: Vec::new(),
+        }
+    }
+
+    fn with_candidates(
+        kind: SelectionFailureKind,
+        candidates: Vec<CandidateFailure>,
+    ) -> SelectionFailure {
+        SelectionFailure { kind, candidates }
+    }
+}
+
+pub(crate) enum SelectionOutcome {
+    Selected(SelectedCheckpoint),
+    NotSelected(SelectionFailure),
+}
+
+pub(crate) struct SelectedCheckpoint {
+    pub(crate) id: RetentionId,
+    pub(crate) snapshot: Arc<SessionSnapshot>,
+    pub(crate) admission: SessionEditAdmission,
+}
+
+impl SelectedCheckpoint {
+    /// Create the one independent branch for this selection.  This is the only
+    /// whole-VM clone in the selection flow and goes through the existing
+    /// `instantiate_edited` capture-id check.
+    pub(crate) fn instantiate(self) -> Result<CompileAttempt, SnapshotError> {
+        let SelectedCheckpoint {
+            id: _,
+            snapshot,
+            admission,
+        } = self;
+        snapshot.instantiate_edited(admission)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SourceAffinity {
+    canonical: PathBuf,
+    entry_path: PathBuf,
+    symlink: Option<PathBuf>,
+    origin: MainSourceOrigin,
+    raw_len: u64,
+    raw_sha256: [u8; 32],
+    translated_lines_sha256: [u8; 32],
+    line_count: usize,
+    xord_sha256: [u8; 32],
+}
+
+impl SourceAffinity {
+    fn from_baseline(source: &MainSourceBaseline) -> SourceAffinity {
+        SourceAffinity {
+            canonical: source.canonical.clone(),
+            entry_path: source.entry_path.clone(),
+            symlink: source.symlink.clone(),
+            origin: source.origin,
+            raw_len: source.raw_len,
+            raw_sha256: source.raw_sha256,
+            translated_lines_sha256: source.translated_lines_sha256,
+            line_count: source.line_count,
+            xord_sha256: source.xord_sha256,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct RetentionAffinity {
+    session: Arc<()>,
+    run: RunToken,
+    key: DocumentJobKey,
+    job_name: String,
+    source: SourceAffinity,
+}
+
+#[derive(Clone, Debug)]
+struct PrefixIndex {
+    raw_prefix_len: u64,
+    raw_prefix_sha256: [u8; 32],
+    next_line: usize,
+    line_count: usize,
+    capture_request_epoch: u64,
+}
+
+struct RetainedSnapshot {
+    id: RetentionId,
+    snapshot: Arc<SessionSnapshot>,
+    prefix: PrefixIndex,
+    boundary: SnapshotBoundary,
+    pages: i32,
+}
+/// Deterministic count-bounded retention set for one original run.
+pub(crate) struct SnapshotRetention {
+    capacity: NonZeroUsize,
+    pool_id: Arc<()>,
+    next_id: u64,
+    affinity: Option<RetentionAffinity>,
+    entries: Vec<RetainedSnapshot>,
+}
+
+impl SnapshotRetention {
+    pub(crate) fn new(capacity: NonZeroUsize) -> SnapshotRetention {
+        SnapshotRetention {
+            capacity,
+            pool_id: Arc::new(()),
+            next_id: 0,
+            affinity: None,
+            entries: Vec::new(),
+        }
+    }
+
+    pub(crate) fn capacity(&self) -> NonZeroUsize {
+        self.capacity
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub(crate) fn run_token(&self) -> Option<&RunToken> {
+        self.affinity.as_ref().map(|affinity| &affinity.run)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_next_id_for_test(&mut self, next_id: u64) {
+        self.next_id = next_id;
+    }
+
+    /// Retain one original continuity snapshot.  A duplicate capture returns
+    /// its existing id and does not evict or renumber anything.  A full pool
+    /// evicts the smallest (oldest) id before insertion.
+    pub(crate) fn retain(
+        &mut self,
+        session: &Session,
+        snapshot: Arc<SessionSnapshot>,
+    ) -> Result<RetainOutcome, RetainError> {
+        if !snapshot.same_session(session) {
+            return Err(RetainError::DifferentSession);
+        }
+        let Some(lineage) = snapshot.lineage() else {
+            return Err(RetainError::ContinuityRequired);
+        };
+        if !lineage.is_original() {
+            return Err(RetainError::EditedDescendant);
+        }
+        let run = lineage.run().clone();
+        let Some(continuity) = snapshot.continuity.as_ref() else {
+            return Err(RetainError::ContinuityRequired);
+        };
+        let (source, prefix) = match &snapshot.edit_baseline {
+            EditSnapshotBaseline::Available { source, prefix } => (source, prefix),
+            EditSnapshotBaseline::Unavailable(reason) => {
+                return Err(RetainError::NotSelectable(reason.clone()));
+            }
+        };
+        if snapshot.vm.job_name != continuity.key.job {
+            return Err(RetainError::DifferentJob);
+        }
+        let source_affinity = SourceAffinity::from_baseline(source);
+        let candidate = RetentionAffinity {
+            session: Arc::clone(snapshot.session_token()),
+            run,
+            key: continuity.key.clone(),
+            job_name: snapshot.vm.job_name.clone(),
+            source: source_affinity,
+        };
+        if let Some(affinity) = &self.affinity {
+            if !Arc::ptr_eq(&affinity.session, &candidate.session) {
+                return Err(RetainError::DifferentSession);
+            }
+            if !affinity.run.same(&candidate.run) {
+                return Err(RetainError::DifferentRun);
+            }
+            if affinity.job_name != candidate.job_name || affinity.key.job != candidate.key.job {
+                return Err(RetainError::DifferentJob);
+            }
+            if affinity.key != candidate.key {
+                return Err(RetainError::DifferentSource);
+            }
+            if affinity.source.origin != candidate.source.origin {
+                return Err(RetainError::DifferentSourceOrigin);
+            }
+            if affinity.source.canonical != candidate.source.canonical
+                || affinity.source.entry_path != candidate.source.entry_path
+                || affinity.source.symlink != candidate.source.symlink
+            {
+                return Err(RetainError::DifferentSource);
+            }
+            if affinity.source.raw_len != candidate.source.raw_len
+                || affinity.source.raw_sha256 != candidate.source.raw_sha256
+                || affinity.source.translated_lines_sha256
+                    != candidate.source.translated_lines_sha256
+                || affinity.source.line_count != candidate.source.line_count
+                || affinity.source.xord_sha256 != candidate.source.xord_sha256
+            {
+                return Err(RetainError::DifferentSourceVersion);
+            }
+        }
+
+        if let Some(existing) = self
+            .entries
+            .iter()
+            .find(|entry| Arc::ptr_eq(&entry.snapshot.capture_id, &snapshot.capture_id))
+        {
+            return Ok(RetainOutcome::AlreadyRetained(existing.id.clone()));
+        }
+
+        let Some(next_id) = self.next_id.checked_add(1) else {
+            return Err(RetainError::IdSpaceExhausted);
+        };
+        let id = RetentionId {
+            pool: Arc::clone(&self.pool_id),
+            value: self.next_id,
+        };
+        self.next_id = next_id;
+
+        let evicted = if self.entries.len() >= self.capacity.get() {
+            let position = self
+                .entries
+                .iter()
+                .enumerate()
+                .min_by_key(|(_, entry)| entry.id.value)
+                .map(|(position, _)| position)
+                .expect("non-empty full pool");
+            Some(self.entries.remove(position).id)
+        } else {
+            None
+        };
+
+        if self.affinity.is_none() {
+            self.affinity = Some(candidate);
+        }
+        let boundary = snapshot.boundary();
+        let pages = snapshot.vm.total_pages;
+        let prefix = PrefixIndex {
+            raw_prefix_len: prefix.raw_prefix_len,
+            raw_prefix_sha256: prefix.raw_prefix_sha256,
+            next_line: prefix.next_line,
+            line_count: prefix.line_count,
+            capture_request_epoch: continuity.capture_request_epoch,
+        };
+        self.entries.push(RetainedSnapshot {
+            id: id.clone(),
+            snapshot,
+            prefix,
+            boundary,
+            pages,
+        });
+        Ok(RetainOutcome::Retained { id, evicted })
+    }
+
+    /// Remove one entry by an id from this exact pool.  The returned snapshot
+    /// is a strong lease; callers that already hold a selection lease are not
+    /// affected by removal.
+    pub(crate) fn remove(
+        &mut self,
+        id: &RetentionId,
+    ) -> Result<Option<Arc<SessionSnapshot>>, RemoveError> {
+        if !Arc::ptr_eq(&id.pool, &self.pool_id) {
+            return Err(RemoveError::WrongPool);
+        }
+        let Some(position) = self
+            .entries
+            .iter()
+            .position(|entry| entry.id.value == id.value)
+        else {
+            return Ok(None);
+        };
+        Ok(Some(self.entries.remove(position).snapshot))
+    }
+
+    /// Clear entries and unbind affinity.  The opaque pool identity and the
+    /// monotonic id counter survive, so an old id cannot alias a later entry.
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+        self.affinity = None;
+    }
+
+    /// Read-only selection.  Every candidate that reaches admission calls the
+    /// unchanged `admit_main_suffix_edit` once; at most one call per entry.
+    pub(crate) fn select(
+        &self,
+        session: &Session,
+        expected_run: &RunToken,
+        edited: EditedInput<'_>,
+    ) -> SelectionOutcome {
+        let Some(affinity) = &self.affinity else {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::EmptyPool,
+            ));
+        };
+        if self.entries.is_empty() {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::EmptyPool,
+            ));
+        }
+        if !affinity.run.same(expected_run) {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::WrongRun,
+            ));
+        }
+        if !self.entries[0].snapshot.same_session(session) {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::NeedsNewSession {
+                    detail: "snapshot pool belongs to another Session/cwd/format".into(),
+                },
+            ));
+        }
+        let Some(handle) = session.continuity_owner() else {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::Unsupported {
+                    detail: "continuity is disabled for this Session".into(),
+                },
+            ));
+        };
+        let (owner_key, request_epoch, owner_unknown, owner_uninitialized) = {
+            let owner = handle.borrow();
+            (
+                owner.key().cloned(),
+                owner.request_epoch(),
+                match owner.state() {
+                    PublicationOwnerState::Unknown(reason) => Some(reason.clone()),
+                    _ => None,
+                },
+                matches!(owner.state(), PublicationOwnerState::Uninitialized),
+            )
+        };
+        if owner_key.as_ref() != Some(&affinity.key) {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::NeedsNewSession {
+                    detail: "owner document/job scope changed".into(),
+                },
+            ));
+        }
+        if let Some(reason) = owner_unknown {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::NeedsNewSession {
+                    detail: format!("continuity owner is Unknown: {reason}"),
+                },
+            ));
+        }
+        if owner_uninitialized {
+            return SelectionOutcome::NotSelected(SelectionFailure::new(
+                SelectionFailureKind::NeedsNewSession {
+                    detail: "continuity owner has no verified current world".into(),
+                },
+            ));
+        }
+
+        let screen = match (&affinity.source.origin, edited) {
+            (MainSourceOrigin::Disk, EditedInput::Disk) => {
+                match std::fs::read(&affinity.source.entry_path) {
+                    Ok(bytes) => bytes,
+                    Err(error) => {
+                        return SelectionOutcome::NotSelected(SelectionFailure::new(
+                            SelectionFailureKind::NeedsClean {
+                                detail: format!(
+                                    "current edited source unavailable at {}: {error}",
+                                    affinity.source.entry_path.display()
+                                ),
+                            },
+                        ));
+                    }
+                }
+            }
+            (MainSourceOrigin::SourceOverlay, EditedInput::Memory(bytes)) => bytes.to_vec(),
+            (MainSourceOrigin::Disk, EditedInput::Memory(_)) => {
+                return SelectionOutcome::NotSelected(SelectionFailure::new(
+                    SelectionFailureKind::InputMismatch {
+                        detail: "a disk source does not accept memory bytes".into(),
+                    },
+                ));
+            }
+            (MainSourceOrigin::SourceOverlay, EditedInput::Disk) => {
+                return SelectionOutcome::NotSelected(SelectionFailure::new(
+                    SelectionFailureKind::InputMismatch {
+                        detail: "a memory source requires explicit edited bytes".into(),
+                    },
+                ));
+            }
+        };
+        let disk_input = affinity.source.origin == MainSourceOrigin::Disk;
+        let earliest_prefix_len = self
+            .entries
+            .iter()
+            .map(|entry| entry.prefix.raw_prefix_len)
+            .min()
+            .unwrap_or(0);
+        let mut order: Vec<usize> = (0..self.entries.len()).collect();
+        order.sort_by(|&a, &b| {
+            let left = &self.entries[a].prefix;
+            let right = &self.entries[b].prefix;
+            right
+                .raw_prefix_len
+                .cmp(&left.raw_prefix_len)
+                .then_with(|| right.next_line.cmp(&left.next_line))
+                .then_with(|| self.entries[b].id.value.cmp(&self.entries[a].id.value))
+        });
+
+        let mut candidates = Vec::new();
+        let mut prefix_compatible = 0usize;
+        let mut latest_capture_epoch = 0u64;
+        let mut admission_attempted = false;
+        let mut recoveries: Vec<(Recovery, String)> = Vec::new();
+        for index in order {
+            let entry = &self.entries[index];
+            let prefix_len = entry.prefix.raw_prefix_len;
+            if screen.len() < prefix_len as usize {
+                candidates.push(CandidateFailure {
+                    id: entry.id.clone(),
+                    rejection: CandidateRejection::PrefixLength {
+                        prefix_len,
+                        edited_len: screen.len(),
+                    },
+                });
+                continue;
+            }
+            if crate::checkpoint::sha256(&screen[..prefix_len as usize])
+                != entry.prefix.raw_prefix_sha256
+            {
+                candidates.push(CandidateFailure {
+                    id: entry.id.clone(),
+                    rejection: CandidateRejection::PrefixHash { prefix_len },
+                });
+                continue;
+            }
+            prefix_compatible += 1;
+            if request_epoch <= entry.prefix.capture_request_epoch {
+                latest_capture_epoch = latest_capture_epoch.max(entry.prefix.capture_request_epoch);
+                candidates.push(CandidateFailure {
+                    id: entry.id.clone(),
+                    rejection: CandidateRejection::RequestNotAdvanced {
+                        current_epoch: request_epoch,
+                        capture_epoch: entry.prefix.capture_request_epoch,
+                    },
+                });
+                continue;
+            }
+            let input = if disk_input {
+                EditedInput::Disk
+            } else {
+                EditedInput::Memory(&screen)
+            };
+            admission_attempted = true;
+            match entry.snapshot.admit_main_suffix_edit(session, input) {
+                Ok(admission) => {
+                    return SelectionOutcome::Selected(SelectedCheckpoint {
+                        id: entry.id.clone(),
+                        snapshot: Arc::clone(&entry.snapshot),
+                        admission,
+                    });
+                }
+                Err(error) => {
+                    let recovery = classify_admission_error(&error);
+                    recoveries.push((recovery, error.to_string()));
+                    candidates.push(CandidateFailure {
+                        id: entry.id.clone(),
+                        rejection: CandidateRejection::Admission(error),
+                    });
+                }
+            }
+        }
+
+        if !admission_attempted {
+            if prefix_compatible == 0 {
+                return SelectionOutcome::NotSelected(SelectionFailure::with_candidates(
+                    SelectionFailureKind::NoPrefixCompatible {
+                        earliest_prefix_len,
+                        edited_len: screen.len(),
+                    },
+                    candidates,
+                ));
+            }
+            return SelectionOutcome::NotSelected(SelectionFailure::with_candidates(
+                SelectionFailureKind::RequestNotAdvanced {
+                    current_epoch: request_epoch,
+                    latest_capture_epoch,
+                },
+                candidates,
+            ));
+        }
+
+        let kind = if let Some((_, detail)) = recoveries
+            .iter()
+            .find(|(recovery, _)| *recovery == Recovery::NeedsNewSession)
+        {
+            SelectionFailureKind::NeedsNewSession {
+                detail: detail.clone(),
+            }
+        } else if let Some((_, detail)) = recoveries
+            .iter()
+            .find(|(recovery, _)| *recovery == Recovery::Unsupported)
+        {
+            SelectionFailureKind::Unsupported {
+                detail: detail.clone(),
+            }
+        } else if let Some((_, detail)) = recoveries
+            .iter()
+            .find(|(recovery, _)| *recovery == Recovery::InputMismatch)
+        {
+            SelectionFailureKind::InputMismatch {
+                detail: detail.clone(),
+            }
+        } else if let Some((_, detail)) = recoveries
+            .iter()
+            .find(|(recovery, _)| *recovery == Recovery::RequestMismatch)
+        {
+            SelectionFailureKind::RequestMismatch {
+                detail: detail.clone(),
+            }
+        } else {
+            SelectionFailureKind::NeedsClean {
+                detail: "no retained checkpoint passed full admission; a fresh pass and fresh \
+                         checkpoint are required (a fresh Session may be needed if the current \
+                         owner world cannot be reinitialized)"
+                    .into(),
+            }
+        };
+        SelectionOutcome::NotSelected(SelectionFailure::with_candidates(kind, candidates))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Recovery {
+    NeedsClean,
+    NeedsNewSession,
+    Unsupported,
+    RequestMismatch,
+    InputMismatch,
+}
+
+fn classify_admission_error(error: &EditAdmissionError) -> Recovery {
+    match error {
+        EditAdmissionError::Unavailable(_) | EditAdmissionError::Unsupported(_) => {
+            Recovery::Unsupported
+        }
+        EditAdmissionError::DifferentSession => Recovery::NeedsNewSession,
+        EditAdmissionError::ResolverChanged(_) => Recovery::NeedsNewSession,
+        EditAdmissionError::ReadsetChanged(EditMismatch { category, .. })
+            if category.starts_with("Resolver") =>
+        {
+            Recovery::NeedsNewSession
+        }
+        EditAdmissionError::MemorySourceRequired | EditAdmissionError::DiskSourceRequired => {
+            Recovery::InputMismatch
+        }
+        EditAdmissionError::Continuity(error) => match error {
+            ContinuityError::Disabled => Recovery::Unsupported,
+            ContinuityError::InvalidRequest(_) => Recovery::RequestMismatch,
+            ContinuityError::Unknown(_)
+            | ContinuityError::ScopeChanged { .. }
+            | ContinuityError::RequestEpochOverflow
+            | ContinuityError::HeadOverflow
+            | ContinuityError::StaleWorld(_)
+            | ContinuityError::WorldUnavailable(_)
+            | ContinuityError::ReceiptRefused(_) => Recovery::NeedsNewSession,
+            ContinuityError::StaleSourceRequest { .. }
+            | ContinuityError::StalePublicationHead { .. }
+            | ContinuityError::SourceRequestMismatch(_) => Recovery::RequestMismatch,
+            ContinuityError::MainSourceChanged(_) => Recovery::NeedsClean,
+        },
+        EditAdmissionError::SnapshotChanged(_)
+        | EditAdmissionError::PrefixOrBufferedLineChanged
+        | EditAdmissionError::BufferedLineChanged
+        | EditAdmissionError::EndLineCharChanged
+        | EditAdmissionError::NoUnreadSuffix
+        | EditAdmissionError::MainSourceIdentityChanged(_)
+        | EditAdmissionError::MainSourceChangedAfterCapture(_)
+        | EditAdmissionError::MainSourceAliased(_)
+        | EditAdmissionError::ReadsetChanged(_)
+        | EditAdmissionError::LocalBaselineChanged(_) => Recovery::NeedsClean,
+    }
+}

@@ -6,12 +6,16 @@
 //! continuity flow; P0 has none.
 
 use std::collections::BTreeMap;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::continuity::{DirectoryDelta, DirectoryEntryFacts, DirectoryIdentity};
 use super::observation::{LocalBaselineCaps, LocalBaselineFingerprint};
-use super::snapshot::{RunUntil, SessionSnapshot, SnapshotBoundary};
+use super::retention::{
+    RetainOutcome, RetentionId, SelectionOutcome, SelectionFailureKind,
+};
+use super::snapshot::{RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary};
 use super::snapshot_tests::{
     artifacts, assert_same_artifacts, copy_tree_preserving, format_path, mtime_ns, scratch, start,
     terminal,
@@ -60,6 +64,131 @@ Second page text.\n\
 
 fn cleanup(dir: &Path) {
     let _ = std::fs::remove_dir_all(dir);
+}
+
+fn multi_page_article(pages: usize) -> Vec<u8> {
+    let mut source = b"\\documentclass{article}\n\\begin{document}\n".to_vec();
+    for page in 1..=pages {
+        source.extend_from_slice(format!("PAGE-{page:02} marker text.\n").as_bytes());
+        if page != pages {
+            source.extend_from_slice(b"\\newpage\n");
+        }
+    }
+    source.extend_from_slice(b"\\end{document}\n");
+    source
+}
+
+fn captured_prefix(snapshot: &SessionSnapshot) -> (u64, usize, u64) {
+    match &snapshot.edit_baseline {
+        EditSnapshotBaseline::Available { prefix, .. } => (
+            prefix.raw_prefix_len,
+            prefix.next_line,
+            match &snapshot.continuity {
+                Some(continuity) => continuity.capture_request_epoch,
+                None => 0,
+            },
+        ),
+        EditSnapshotBaseline::Unavailable(reason) => {
+            panic!("retained snapshot has unavailable edit baseline: {reason:?}")
+        }
+    }
+}
+
+fn expected_selection(
+    snapshots: &[(RetentionId, Arc<SessionSnapshot>)],
+    edited: &[u8],
+) -> RetentionId {
+    let mut best: Option<(u64, usize, u64, &RetentionId)> = None;
+    for (id, snapshot) in snapshots {
+        let (prefix_len, next_line, _) = captured_prefix(snapshot);
+        if edited.len() < prefix_len as usize {
+            continue;
+        }
+        let prefix = match &snapshot.edit_baseline {
+            EditSnapshotBaseline::Available { prefix, .. } => prefix,
+            _ => unreachable!(),
+        };
+        if crate::checkpoint::sha256(&edited[..prefix_len as usize]) != prefix.raw_prefix_sha256 {
+            continue;
+        }
+        let rank = (prefix_len, next_line, id.value());
+        if best
+            .as_ref()
+            .map(|(len, line, value, _)| rank > (*len, *line, *value))
+            .unwrap_or(true)
+        {
+            best = Some((prefix_len, next_line, id.value(), id));
+        }
+    }
+    best.map(|(_, _, _, id)| id.clone())
+        .expect("at least one captured prefix must be compatible")
+}
+
+fn retained_id(outcome: RetainOutcome) -> RetentionId {
+    match outcome {
+        RetainOutcome::Retained { id, evicted } => {
+            assert!(evicted.is_none(), "unexpected eviction in capacity-4 proof");
+            id
+        }
+        RetainOutcome::AlreadyRetained(_) => panic!("duplicate capture in fresh pool"),
+    }
+}
+
+fn select(pool: &super::retention::SnapshotRetention, session: &Session, run: &super::snapshot::RunToken) -> (RetentionId, super::retention::SelectedCheckpoint) {
+    match pool.select(session, run, EditedInput::Disk) {
+        SelectionOutcome::Selected(selected) => (selected.id.clone(), selected),
+        SelectionOutcome::NotSelected(failure) => panic!(
+            "expected selection, got {:?} with {} candidate failures: {:?}",
+            failure.kind,
+            failure.candidates.len(),
+            failure.candidates
+        ),
+    }
+}
+
+fn retain_one(
+    pool: &mut super::retention::SnapshotRetention,
+    session: &Session,
+    snapshot: Arc<SessionSnapshot>,
+    retained: &mut Vec<(RetentionId, Arc<SessionSnapshot>)>,
+) -> RetentionId {
+    let id = match pool.retain(session, Arc::clone(&snapshot)).expect("retain") {
+        RetainOutcome::Retained { id, evicted } => {
+            assert!(evicted.is_none(), "unexpected capacity eviction");
+            id
+        }
+        RetainOutcome::AlreadyRetained(_) => panic!("duplicate capture"),
+    };
+    retained.push((id.clone(), snapshot));
+    id
+}
+
+fn save_selection_evidence(
+    label: &str,
+    selected: &RetentionId,
+    expected: &RetentionId,
+    snapshot: &SessionSnapshot,
+    head: Option<u64>,
+) {
+    let Some(root) = evidence_root() else {
+        return;
+    };
+    let dir = root.join(label);
+    std::fs::create_dir_all(&dir).expect("selection evidence dir");
+    let (prefix_len, next_line, capture_epoch) = captured_prefix(snapshot);
+    std::fs::write(
+        dir.join("selection.txt"),
+        format!(
+            "selected_id={}\nexpected_id={}\nprefix_len={}\nnext_line={}\ncapture_epoch={}\ncontinuity_head={:?}\n",
+            selected.value(),
+            expected.value(),
+            prefix_len,
+            next_line,
+            capture_epoch,
+            head
+        ),
+    )
+    .expect("selection evidence");
 }
 
 fn fixed_profile() -> SessionProfile {
@@ -3437,4 +3566,556 @@ fn continuity_field_sensitive_root_replacement_refuses_at_every_stage() {
         assert_eq!(session.continuity_request_epoch(), Some(2));
         cleanup(&root);
     }
+}
+
+/// Bounded retention primary proof: one original owner captures a manual
+/// EndPreamble/10/20/25 set, publishes P0, then five persistent edits are made
+/// later-to-earlier.  Expected choices are computed from the actual captured
+/// raw prefix, not from printed page labels.  Every pass is compared with an
+/// independent ordinary clean oracle copied from the actual pre-pass state.
+#[test]
+fn retention_capacity4_later_to_earlier_edits_select_actual_prefix_nearest() {
+    if format_path().is_none() {
+        eprintln!("skipping retention capacity4 proof: no genuine format");
+        return;
+    }
+    let root = scratch("retention-capacity4");
+    let source = multi_page_article(27);
+    let run = seeded_run(&root, &source);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("continuity start");
+    let run_token = owner.run_token().expect("original run").clone();
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
+    let mut retained: Vec<(RetentionId, Arc<SessionSnapshot>)> = Vec::new();
+
+    let pause = |owner: &mut CompileAttempt, boundary: SnapshotBoundary| {
+        match owner.try_run_until(boundary).expect("pause") {
+            RunUntil::Paused(status) => status,
+            RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+        }
+    };
+    let continue_to = |owner: &mut CompileAttempt, pages: i32| {
+        match owner
+            .try_continue_until(ShippedPageTarget::new(pages).expect("positive target"))
+            .expect("continue")
+        {
+            RunUntil::Paused(status) => status,
+            RunUntil::Finished(status) => panic!("finished before page {pages}: {status:?}"),
+        }
+    };
+
+    let pre_status = pause(&mut owner, SnapshotBoundary::EndPreamble);
+    assert_eq!(pre_status.pages, 0);
+    let pre = Arc::new(owner.snapshot().expect("EndPreamble snapshot"));
+    assert_eq!(pre.boundary(), SnapshotBoundary::EndPreamble);
+    assert!(pre.continuity.is_some());
+    let pre_id = retain_one(&mut pool, &session, Arc::clone(&pre), &mut retained);
+
+    let ten_status = continue_to(&mut owner, 10);
+    assert_eq!(ten_status.pages, 10);
+    let ten = Arc::new(owner.snapshot().expect("page-10 snapshot"));
+    let ten_id = retain_one(&mut pool, &session, Arc::clone(&ten), &mut retained);
+
+    let twenty_status = continue_to(&mut owner, 20);
+    assert_eq!(twenty_status.pages, 20);
+    let twenty = Arc::new(owner.snapshot().expect("page-20 snapshot"));
+    let twenty_id = retain_one(&mut pool, &session, Arc::clone(&twenty), &mut retained);
+
+    let twentyfive_status = continue_to(&mut owner, 25);
+    assert_eq!(twentyfive_status.pages, 25);
+    let twentyfive = Arc::new(owner.snapshot().expect("page-25 snapshot"));
+    let twentyfive_id = retain_one(&mut pool, &session, Arc::clone(&twentyfive), &mut retained);
+    assert_eq!(pool.len(), 4);
+    assert_eq!(
+        retained
+            .iter()
+            .map(|(id, _)| id.value())
+            .collect::<Vec<_>>(),
+        vec![
+            pre_id.value(),
+            ten_id.value(),
+            twenty_id.value(),
+            twentyfive_id.value()
+        ]
+    );
+    let captures = [
+        ("preamble", &pre, &pre_id),
+        ("page10", &ten, &ten_id),
+        ("page20", &twenty, &twenty_id),
+        ("page25", &twentyfive, &twentyfive_id),
+    ];
+    let fingerprints: Vec<_> = captures
+        .iter()
+        .map(|(_, snapshot, _)| snapshot.fingerprint())
+        .collect();
+    let capture_ids: Vec<_> = captures
+        .iter()
+        .map(|(_, snapshot, _)| Arc::clone(&snapshot.capture_id))
+        .collect();
+
+    // P0: the actual pre-publication directory is the clean oracle input.
+    let prepass0 = inventory(&run);
+    let oracle0_dir = root.join("oracle-p0");
+    copy_tree_preserving(&run, &oracle0_dir);
+    let oracle0 = run_clean_oracle(&oracle0_dir);
+    owner.try_continue().expect("finish original P0");
+    let artifacts0 = artifacts(&mut owner);
+    let terminal0 = terminal(&owner);
+    let p0 = owner.commit().expect("P0 commit");
+    let candidate0 = PassEvidence {
+        artifacts: artifacts0,
+        terminal: terminal0,
+        status: p0.status,
+        durable: durable_from_commit(&run, &p0.files),
+        inventory: inventory(&run),
+    };
+    assert_same_pass(&candidate0, &oracle0, "retention P0");
+    assert_eq!(p0.continuity_head, Some(1));
+    save_pass_evidence("retention-p0", &candidate0, &prepass0);
+    save_pass_evidence("retention-oracle-p0", &oracle0, &prepass0);
+    let pdf_inode = inode_of(&run.join("main.pdf"));
+    let log_inode = inode_of(&run.join("main.log"));
+    let aux_inode = inode_of(&run.join("main.aux"));
+    let aux0 = artifact_named(&candidate0.artifacts, "main.aux").to_vec();
+    assert!(!aux0.is_empty(), "real aux must exist");
+    let mut pdfs = vec![artifact_named(&candidate0.artifacts, "main.pdf").to_vec()];
+    let mut last_inventory = candidate0.inventory.clone();
+
+    // Later-to-earlier persistent edits.  The expected id is recomputed from
+    // captured raw prefixes and the actual edited bytes each time.
+    let edits = [
+        ("e1-end", "PAGE-27 marker text.", "PAGE-27 edited text.", &twentyfive_id),
+        ("e2-middle", "PAGE-23 marker text.", "PAGE-23 edited text.", &twenty_id),
+        ("e3-earlier", "PAGE-13 marker text.", "PAGE-13 edited text.", &ten_id),
+        ("e4-earlybody", "PAGE-02 marker text.", "PAGE-02 edited text.", &pre_id),
+        ("e5-repeat-end", "PAGE-26 marker text.", "PAGE-26 edited text.", &pre_id),
+    ];
+    for (index, (label, old, new, intended)) in edits.iter().enumerate() {
+        let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+        let edited = source.replace(old, new);
+        assert_ne!(edited, source, "{label}: edit must apply");
+        std::fs::write(run.join("main.tex"), edited.as_bytes()).expect("write edit");
+        let prepass = inventory(&run);
+        let oracle_dir = root.join(format!("oracle-{label}"));
+        copy_tree_preserving(&run, &oracle_dir);
+        let oracle = run_clean_oracle(&oracle_dir);
+        session
+            .request_source_revision(&disk_request())
+            .expect("explicit edit request");
+        let expected = expected_selection(&retained, edited.as_bytes());
+        assert_eq!(
+            &expected, *intended,
+            "{label}: actual raw-prefix expectation differs from intended phase"
+        );
+        let (selected_id, selected) = select(&pool, &session, &run_token);
+        assert_eq!(selected_id, expected, "{label}: selected wrong prefix");
+        let selected_snapshot = Arc::clone(&selected.snapshot);
+        let mut branch = selected.instantiate().expect("instantiate selected");
+        branch.try_continue().expect("continue selected branch");
+        let artifacts_pass = artifacts(&mut branch);
+        let terminal_pass = terminal(&branch);
+        let committed = branch.commit().expect("commit selected branch");
+        let candidate = PassEvidence {
+            artifacts: artifacts_pass,
+            terminal: terminal_pass,
+            status: committed.status,
+            durable: durable_from_commit(&run, &committed.files),
+            inventory: inventory(&run),
+        };
+        assert_same_pass(&candidate, &oracle, label);
+        assert_eq!(committed.continuity_head, Some(2 + index as u64));
+        assert_eq!(
+            session.continuity_head(),
+            Some(2 + index as u64),
+            "{label}: one head advance"
+        );
+        assert_eq!(inode_of(&run.join("main.pdf")), pdf_inode, "{label}: PDF inode");
+        assert_eq!(inode_of(&run.join("main.log")), log_inode, "{label}: log inode");
+        assert_eq!(inode_of(&run.join("main.aux")), aux_inode, "{label}: aux inode");
+        assert_eq!(
+            artifact_named(&candidate.artifacts, "main.aux"),
+            aux0,
+            "{label}: stable real aux bytes"
+        );
+        assert_eq!(
+            last_inventory
+                .iter()
+                .map(|entry| entry.rel.clone())
+                .collect::<Vec<_>>(),
+            candidate
+                .inventory
+                .iter()
+                .map(|entry| entry.rel.clone())
+                .collect::<Vec<_>>(),
+            "{label}: no output file set reset/deletion"
+        );
+        last_inventory = candidate.inventory.clone();
+        pdfs.push(artifact_named(&candidate.artifacts, "main.pdf").to_vec());
+        save_selection_evidence(label, &selected_id, &expected, &selected_snapshot, committed.continuity_head);
+        save_pass_evidence(&format!("retention-{label}"), &candidate, &prepass);
+        save_pass_evidence(
+            &format!("retention-oracle-{label}"),
+            &oracle,
+            &prepass,
+        );
+    }
+    assert!(
+        pdfs.windows(2).all(|pair| pair[0] != pair[1]),
+        "every visible edit must produce a distinct PDF"
+    );
+    for (index, (_, snapshot, id)) in captures.iter().enumerate() {
+        assert_eq!(
+            snapshot.fingerprint(),
+            fingerprints[index],
+            "capture {id:?} must remain immutable"
+        );
+        assert!(Arc::ptr_eq(&snapshot.capture_id, &capture_ids[index]));
+    }
+    cleanup(&root);
+}
+
+/// A nearer candidate can pass the cheap prefix screen and still fail the
+/// unchanged full readset validator.  Selection must then fall back to an
+/// older, still fully admissible capture rather than returning the nearest
+/// screen hit.
+#[test]
+fn retention_full_validation_failure_falls_back_but_suffix_guard_refuses_new_input() {
+    if format_path().is_none() {
+        eprintln!("skipping retention fallback proof: no genuine format");
+        return;
+    }
+    let root = scratch("retention-fallback");
+    let baseline = root.join("baseline");
+    std::fs::create_dir_all(&baseline).expect("baseline");
+    let source = b"\\documentclass{article}\n\\begin{document}\n\
+PAGE-1 text.\n\\newpage\n\\input{../external/side}\nPAGE-2 text.\n\\newpage\nPAGE-3 text.\n\
+\\end{document}\n";
+    std::fs::write(baseline.join("main.tex"), source).expect("main source");
+    std::fs::create_dir_all(root.join("external")).expect("external dir");
+    std::fs::write(root.join("external/side.tex"), b"SIDE text.\n").expect("side source");
+    let seed = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &baseline,
+        plain_profile(),
+    )
+    .expect("seed session");
+    let mut seed_attempt = seed.start(disk_request()).expect("seed start");
+    seed_attempt.try_run().expect("seed run");
+    seed_attempt.commit().expect("seed commit");
+    let run = root.join("run");
+    copy_tree_preserving(&baseline, &run);
+
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("continuity start");
+    let run_token = owner.run_token().expect("run").clone();
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause page1")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before page1: {status:?}"),
+    }
+    let early = Arc::new(owner.snapshot().expect("page1 snapshot"));
+    match owner
+        .try_continue_until(ShippedPageTarget::new(2).expect("positive"))
+        .expect("pause page2")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before page2: {status:?}"),
+    }
+    let later = Arc::new(owner.snapshot().expect("page2 snapshot"));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let early_id = retain_one(&mut pool, &session, Arc::clone(&early), &mut Vec::new());
+    let later_id = retain_one(&mut pool, &session, Arc::clone(&later), &mut Vec::new());
+    assert!(later_id.value() > early_id.value());
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+
+    let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+    let edited = source.replace("PAGE-3 text.", "PAGE-3 edited text.");
+    assert_ne!(edited, source);
+    std::fs::write(run.join("main.tex"), edited.as_bytes()).expect("edit source");
+    std::fs::write(root.join("external/side.tex"), b"SIDE tampered text.\n").expect("tamper side");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let later_error = match later.admit_main_suffix_edit(&session, EditedInput::Disk) {
+        Ok(_) => panic!("nearer capture must fail full readset validation"),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(later_error, EditAdmissionError::ReadsetChanged(_)),
+        "unexpected nearer failure: {later_error:?}"
+    );
+    let (selected_id, selected) = select(&pool, &session, &run_token);
+    assert_eq!(selected_id, early_id, "older admission-valid capture is returned");
+    let prepass = inventory(&run);
+    let oracle_dir = root.join("oracle");
+    copy_tree_preserving(&run, &oracle_dir);
+    let oracle = run_clean_oracle(&oracle_dir);
+    assert!(!oracle.status.exit_failure);
+    assert_eq!(oracle.status.pages, 3);
+    let mut branch = selected.instantiate().expect("instantiate fallback");
+    branch.try_continue().expect("continue fallback");
+    let before = inventory(&run);
+    let error = branch
+        .commit()
+        .expect_err("the unchanged suffix guard must refuse the unreceipted new input");
+    assert!(
+        matches!(error, CommitError::EditEpochChanged { .. }),
+        "unexpected fallback commit error: {error:?}"
+    );
+    if let CommitError::EditEpochChanged { first } = &error {
+        assert!(
+            first.contains("UnreceiptedExternalLookup"),
+            "unexpected suffix guard: {first}"
+        );
+    }
+    assert_eq!(inventory(&run), before, "refusal must not publish or reset");
+    assert_eq!(session.continuity_head(), Some(1));
+    save_pass_evidence("retention-fallback-refused", &oracle, &prepass);
+    let fresh = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &run,
+        plain_profile(),
+    )
+    .expect("fresh fallback session");
+    let mut fresh_attempt = fresh.start(disk_request()).expect("fresh fallback start");
+    let status = fresh_attempt.try_run().expect("fresh fallback run");
+    assert!(!status.exit_failure, "fresh fallback must compile actual inputs");
+    fresh_attempt.commit().expect("fresh fallback commit");
+    cleanup(&root);
+}
+
+/// A changed semantic aux invalidates an old capture.  The same continuity
+/// Session refuses a fresh start with its sticky world (`StaleWorld`); the
+/// actual recovery is an ordinary fresh pass plus a new continuity checkpoint,
+/// never an automatic clean or a reseed.
+#[test]
+fn retention_changed_aux_needs_clean_and_fresh_session_checkpoint() {
+    if format_path().is_none() {
+        eprintln!("skipping retention aux invalidation: no genuine format");
+        return;
+    }
+    let root = scratch("retention-aux-invalidation");
+    let source = multi_page_article(3);
+    let run = seeded_run(&root, &source);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("continuity start");
+    let run_token = owner.run_token().expect("run").clone();
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = Arc::new(owner.snapshot().expect("snapshot"));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    pool.retain(&session, Arc::clone(&snapshot))
+        .expect("retain");
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+    assert!(run.join("main.aux").is_file());
+
+    // External semantic edit of the captured aux input; source is unchanged.
+    let mut aux = std::fs::read(run.join("main.aux")).expect("aux");
+    aux.extend_from_slice(b"% semantic external aux change\n");
+    std::fs::write(run.join("main.aux"), &aux).expect("tamper aux");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request current source");
+    let failure = match pool.select(&session, &run_token, EditedInput::Disk) {
+        SelectionOutcome::NotSelected(failure) => failure,
+        SelectionOutcome::Selected(selected) => {
+            panic!("changed aux must not select {:?}", selected.id)
+        }
+    };
+    assert!(
+        matches!(
+            failure.kind,
+            SelectionFailureKind::NeedsClean { .. }
+                | SelectionFailureKind::NeedsNewSession { .. }
+        ),
+        "unexpected aux invalidation: {:?}",
+        failure.kind
+    );
+    assert!(!failure.candidates.is_empty());
+
+    let same_session_start = session.start(disk_request());
+    match same_session_start {
+        Err(SessionError::Continuity(ContinuityError::StaleWorld(_))) => {}
+        Err(error) => panic!("unexpected same-session fresh-start error: {error:?}"),
+        Ok(_) => panic!("sticky owner world must refuse the same-Session fresh start"),
+    }
+
+    let fresh = Session::new(
+        &PathBuf::from(format_path().expect("format")),
+        &run,
+        plain_profile(),
+    )
+    .expect("fresh ordinary session");
+    let mut attempt = fresh.start(disk_request()).expect("fresh pass start");
+    let status = attempt.try_run().expect("fresh pass run");
+    assert!(!status.exit_failure, "fresh pass failed");
+    attempt.commit().expect("fresh pass commit");
+    assert!(run.join("main.pdf").is_file());
+
+    let fresh_continuity = open_continuity(&run);
+    let mut fresh_owner = fresh_continuity.start(disk_request()).expect("fresh continuity start");
+    let fresh_run = fresh_owner.run_token().expect("fresh run").clone();
+    match fresh_owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("fresh pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("fresh finished before checkpoint: {status:?}"),
+    }
+    let fresh_snapshot = fresh_owner.snapshot().expect("fresh C2");
+    assert!(fresh_snapshot.continuity.is_some());
+    assert!(fresh_snapshot
+        .run_token()
+        .expect("fresh run token")
+        .same(&fresh_run));
+    let mut fresh_pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let fresh_id = retain_one(
+        &mut fresh_pool,
+        &fresh_continuity,
+        Arc::new(fresh_snapshot),
+        &mut Vec::new(),
+    );
+    assert_eq!(fresh_pool.len(), 1);
+    assert_eq!(fresh_pool.run_token().expect("pool run").same(&fresh_run), true);
+    let _ = fresh_id;
+    cleanup(&root);
+}
+
+/// A returned selection is an admission lease, not a commit permission.
+/// Tampering the admitted source after selection must refuse before the first
+/// durable write and must not fall back to another candidate.
+#[test]
+fn retention_selected_source_tamper_refuses_before_publication() {
+    if format_path().is_none() {
+        eprintln!("skipping retention selected tamper: no genuine format");
+        return;
+    }
+    let root = scratch("retention-selected-tamper");
+    let source = multi_page_article(3);
+    let run = seeded_run(&root, &source);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("start");
+    let run_token = owner.run_token().expect("run").clone();
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = Arc::new(owner.snapshot().expect("snapshot"));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    pool.retain(&session, snapshot).expect("retain");
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+    let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("PAGE-03 marker text.", "PAGE-03 selected edit."),
+    )
+    .expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let (_, selected) = select(&pool, &session, &run_token);
+    // The edit is now changed after admission.  The branch may run, but the
+    // unchanged commit guard must refuse before publication.
+    let admitted = std::fs::read_to_string(run.join("main.tex")).expect("source");
+    std::fs::write(
+        run.join("main.tex"),
+        admitted.replace("PAGE-03 selected edit.", "PAGE-03 post-selection tamper."),
+    )
+    .expect("tamper after selection");
+    let before = inventory(&run);
+    let head = session.continuity_head();
+    let mut branch = selected.instantiate().expect("instantiate selected");
+    branch.try_continue().expect("continue selected");
+    let error = branch
+        .commit()
+        .expect_err("late source tamper must refuse before publication");
+    assert!(
+        matches!(
+            error,
+            CommitError::EditEpochChanged { .. } | CommitError::ContinuityRefused { .. }
+        ),
+        "unexpected late tamper error: {error:?}"
+    );
+    assert_eq!(inventory(&run), before, "refusal must not publish or reset");
+    assert_eq!(session.continuity_head(), head, "head must not advance");
+    cleanup(&root);
+}
+
+/// Two outstanding admission leases from the same capture are not both
+/// publishable: a later request/head advances the owner, and the stale lease
+/// refuses before any durable write.
+#[test]
+fn retention_stale_outstanding_lease_refuses_after_new_request_and_head() {
+    if format_path().is_none() {
+        eprintln!("skipping retention stale lease: no genuine format");
+        return;
+    }
+    let root = scratch("retention-stale-lease");
+    let source = multi_page_article(3);
+    let run = seeded_run(&root, &source);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("start");
+    let run_token = owner.run_token().expect("run").clone();
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("finished before checkpoint: {status:?}"),
+    }
+    let snapshot = Arc::new(owner.snapshot().expect("snapshot"));
+    let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    pool.retain(&session, snapshot).expect("retain");
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("P0 commit");
+    let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
+    std::fs::write(
+        run.join("main.tex"),
+        source.replace("PAGE-03 marker text.", "PAGE-03 shared edit."),
+    )
+    .expect("edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("first request");
+    let (_, stale) = select(&pool, &session, &run_token);
+    session
+        .request_source_revision(&disk_request())
+        .expect("second request same bytes");
+    let (_, fresh) = select(&pool, &session, &run_token);
+
+    let mut fresh_branch = fresh.instantiate().expect("fresh instantiate");
+    fresh_branch.try_continue().expect("fresh continue");
+    let fresh_commit = fresh_branch.commit().expect("fresh commit");
+    assert_eq!(fresh_commit.continuity_head, Some(2));
+    let before = inventory(&run);
+    let mut stale_branch = stale.instantiate().expect("stale instantiate");
+    stale_branch.try_continue().expect("stale continue");
+    let error = stale_branch
+        .commit()
+        .expect_err("stale lease must refuse before publication");
+    assert!(
+        matches!(
+            error,
+            CommitError::ContinuityNotReady { .. }
+                | CommitError::ContinuityRefused { .. }
+                | CommitError::EditEpochChanged { .. }
+        ),
+        "unexpected stale lease error: {error:?}"
+    );
+    assert_eq!(inventory(&run), before, "stale lease must not write");
+    assert_eq!(session.continuity_head(), Some(2));
+    cleanup(&root);
 }
