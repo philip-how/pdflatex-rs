@@ -1,0 +1,15 @@
+Actual 2026-11-17T22:26:29Z
+P1 source/tests commit 53d2ca51ae04aada6186d50586e941a929bf2657
+P0 source 860e47788dd7bca3933d22ad4c7f4468d4388e25 preserved in history
+Root plan merge e0cba043 (19a62cd2 plan/notes only)
+Docs evidence commit before this addendum 2112d9248e91e1a2b6ff64d1dcb2c4d74c61b506
+origin        refs/heads/t3/bounded-g0-refresh-witness 2112d9248e91e1a2b6ff64d1dcb2c4d74c61b506
+local-origin  refs/heads/t3/bounded-g0-refresh-witness 2112d9248e91e1a2b6ff64d1dcb2c4d74c61b506
+git status --porcelain: clean (empty)
+Fresh archives (outside the repository, never overwritten):
+  dc32ea888c556f7c3eb41b27ee7e696ce969e6a98e4d3d76fff9da8d5733d54e  /var/tmp/lrs-refresh-p1-final-2026-11-17/archive/p1-evidence-53d2ca51.tar.zst
+  4e1213f93ea748aae0b0abf4a94edaece83280fb9911a33de25d3348c2d4c9f0  /var/tmp/lrs-refresh-p1-final-2026-11-17/archive/p1-docs-packet-2112d924.tar.zst
+  4fc8db7172e73a1ee3dd1aaefe637a1cb1b8d8e7642dad94f59e857aaac7e797  /var/tmp/lrs-refresh-p1-final-2026-11-17/archive/session-source-53d2ca51.tar.zst
+Helper 9401a0e1b525897736fbb4f0f2c36090f67639c0d3a38e3c6c66cd4a4b904802
+Format a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea unchanged
+No merge, PR, source GO, main/trial/sibling push, history rewrite or format rebuild.
