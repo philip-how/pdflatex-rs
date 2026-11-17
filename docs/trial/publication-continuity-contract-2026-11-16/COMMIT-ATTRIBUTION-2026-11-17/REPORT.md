@@ -225,8 +225,9 @@ each identical lookup request once and read/hash each repeated read target
 once *within the same fresh commit*, then replay every recorded event, phase,
 negative, target, inode/fullStat/scalar/root, request, head and receipt
 against those fresh results. It must not reuse anything across admission→commit
-or across commits, and must not skip a check. Measured upper bound from
-duplication: ~1.37 ms lookup + ~0.87 ms read ≈ 2.2 ms on the 16.9 ms page25
+or across commits, and must not skip a check. Proportional estimate from average per-event cost and duplicate counts
+(not independently timed duplicate removal or a strict upper bound):
+~1.37 ms lookup + ~0.87 ms read ≈ 2.2 ms on the 16.9 ms page25
 commit (about 13%); normal is ~0.1 ms. Source opens are essentially unique
 (62/63), and the remaining unique-target replay is the independent check
 itself, not removable without a policy change.
@@ -262,3 +263,22 @@ Root owns final interpretation.
 - Full per-pass artifacts, prepass/durable facts, receipts, taps and ledgers
   remain at `/var/tmp/lrs-repeat-attribution-final3-2026-11-17/`; hashes in
   `EVIDENCE-MANIFEST.sha256`.
+
+## Root assessment / storage correction
+
+Root independently reran attribution-check.py on final3:413 checks,0 failures.
+Per-family aggregate times and duplicate counts were measured; the proposed
+2.2ms saving is inferred by cost apportionment, not an observed optimization
+or a strict ceiling (duplicate events need not cost the average). Root defers
+that speculative optimization while updating bounded checkpoint selection:
+the complete measured edit is substantially larger than commit alone. No
+permission to cache results or omit fresh validation follows from this packet.
+
+The source was restored and files verify, but storage policy was breached:
+final handoff/root check found about1.47GB free, below the1.5GiB floor. The
+provenance's original never-below-floor sentence was incorrect and is repaired.
+Root stopped builds, then reclaimed2051065097 bytes of inactive compiler
+rlib/rmeta with no writers and311 executable/format pins unchanged; record
+/var/tmp/latex-rs-cache-maintenance-2026-11-17-fifteenth.json. No old proof,
+run, helper, source or format was removed. Future builds need explicit peak
+allowance and per-stage headroom checks, not merely a pre-build spot check.

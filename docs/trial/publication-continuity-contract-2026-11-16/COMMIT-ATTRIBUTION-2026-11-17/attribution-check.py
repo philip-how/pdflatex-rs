@@ -3,7 +3,7 @@
 import collections, csv, hashlib, json, statistics, sys
 from pathlib import Path
 
-OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/var/tmp/lrs-repeat-attribution-final2-2026-11-17")
+OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "/var/tmp/lrs-repeat-attribution-final3-2026-11-17")
 EV = OUT / "evidence"
 ROWS = ["normal-firstpage", "real02010-page25"]
 EDITS = [f"e{i}" for i in range(1, 10)]

@@ -80,5 +80,8 @@ Preserved assets
   Format unchanged. No cleanup or old-proof/helper deletion was performed.
 
 Storage
-  ~2.12 GiB free at launch; checked before each build; never below the
-  1.5 GiB stop floor. Canonical target only; no duplicate target.
+  ~2.12 GiB free at launch. Final handoff/root check found ~1.47GB free,
+  BELOW the1.5GiB floor; the earlier never-below claim was incorrect.
+  Root stopped builds and restored headroom with authorized inactive compiler-
+  only cleanup, preserving311 executable/format pins. See REPORT root correction.
+  Canonical target only; no duplicate target.
