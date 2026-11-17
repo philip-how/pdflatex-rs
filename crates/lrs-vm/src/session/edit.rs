@@ -36,6 +36,7 @@ pub(crate) enum EditUnavailableReason {
     NoSourceReceipt,
     MultipleSourceReceipts,
     SourceChangedBeforeCapture,
+    SourceIdentityChanged(String),
     NonIdentityXord,
     MalformedMainPrefix(String),
     NoUnreadSuffix,
@@ -46,6 +47,10 @@ pub(crate) enum EditUnavailableReason {
     ResolverBaselineUnavailable,
     ObservationLedgerUnavailable,
     ContinuityUnavailable,
+    DerivedGuardMissing,
+    DerivedGuardPoisoned(String),
+    SourceRevisionMismatch,
+    SourceLineBankChanged,
     Unsupported(String),
 }
 
@@ -191,6 +196,37 @@ pub(crate) enum EditSnapshotBaseline {
         prefix: MainPrefixIdentity,
     },
     Unavailable(EditUnavailableReason),
+}
+
+/// Provenance of the source revision represented by a baseline.  The original
+/// variant names the actual captured `SourceOpen`; the derived variant records
+/// the original open plus one admitted edit.  It is audit data, not a receipt
+/// and never a replacement for the immutable ledger event.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SourceRevisionProvenance {
+    OriginalOpen {
+        open_seq: u64,
+        raw_len: u64,
+        raw_sha256: [u8; 32],
+    },
+    DerivedFromEdit {
+        parent_open_seq: u64,
+        parent_raw_len: u64,
+        parent_raw_sha256: [u8; 32],
+        request_epoch: u64,
+        admitted_raw_len: u64,
+        admitted_raw_sha256: [u8; 32],
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DerivedSourceBaseline {
+    pub(crate) source: MainSourceBaseline,
+    pub(crate) prefix: MainPrefixIdentity,
+    pub(crate) provenance: SourceRevisionProvenance,
+    /// Current disk inode at stage capture.  Disk only; memory sources have no
+    /// inode and still require the identity-xord path.
+    pub(crate) current_inode: Option<(u64, u64)>,
 }
 
 #[derive(Clone)]
@@ -1650,6 +1686,235 @@ pub(crate) fn capture_main_source_baseline(
     })
 }
 
+/// Capture a read-only derived source baseline from an already-admitted edited
+/// branch.  The original physical `SourceOpen` remains the ledger truth; this
+/// function only proves that the branch's current full line bank and prefix are
+/// the original open plus the guard-bound admitted edit.  It never appends a
+/// `SourceOpen`, rewrites the parent baseline or adopts arbitrary disk bytes.
+pub(crate) fn capture_derived_edit_baseline(
+    vm: &crate::Vm,
+    request_epoch: u64,
+) -> Result<DerivedSourceBaseline, EditUnavailableReason> {
+    let layer = vm
+        .host
+        .attempt_layer()
+        .ok_or(EditUnavailableReason::DerivedGuardMissing)?;
+    let guard = layer
+        .edit_guard()
+        .ok_or(EditUnavailableReason::DerivedGuardMissing)?;
+    if let Some(mismatch) = guard.poisoned() {
+        return Err(EditUnavailableReason::DerivedGuardPoisoned(format!(
+            "{}: {}",
+            mismatch.category, mismatch.detail
+        )));
+    }
+    let ledger = vm
+        .host
+        .observation_ledger()
+        .ok_or(EditUnavailableReason::ObservationDisabled)?;
+    if !ledger.enabled() {
+        return Err(EditUnavailableReason::ObservationDisabled);
+    }
+    if !ledger
+        .local_baseline()
+        .is_some_and(|local| local.edit_available())
+    {
+        return Err(EditUnavailableReason::LocalBaselineUnavailable);
+    }
+    if ledger.resolver_baseline().is_none() {
+        return Err(EditUnavailableReason::ResolverBaselineUnavailable);
+    }
+    if !ledger.edit_admission_available() {
+        return Err(EditUnavailableReason::ObservationLedgerUnavailable);
+    }
+
+    let mut receipts = ledger.entries().iter().filter_map(|event| match event {
+        Observation::SourceOpen {
+            file_index,
+            target,
+            origin,
+            raw_len,
+            raw_sha256,
+            xord_sha256,
+            translated_lines_sha256,
+            line_count,
+            seq,
+        } if *file_index == 0 => Some((
+            *seq,
+            target.clone(),
+            *origin,
+            *raw_len,
+            *raw_sha256,
+            *xord_sha256,
+            *translated_lines_sha256,
+            *line_count,
+        )),
+        _ => None,
+    });
+    let Some((
+        open_seq,
+        target,
+        receipt_origin,
+        receipt_raw_len,
+        receipt_raw_sha256,
+        receipt_xord_sha256,
+        _receipt_lines_sha256,
+        _receipt_line_count,
+    )) = receipts.next()
+    else {
+        return Err(EditUnavailableReason::NoSourceReceipt);
+    };
+    if receipts.next().is_some() {
+        return Err(EditUnavailableReason::MultipleSourceReceipts);
+    }
+
+    let parent = &guard.source;
+    let receipt_origin = match receipt_origin {
+        SourceOrigin::Disk => MainSourceOrigin::Disk,
+        SourceOrigin::SourceOverlay => MainSourceOrigin::SourceOverlay,
+        SourceOrigin::OutputOverlay => {
+            return Err(EditUnavailableReason::MainSourceAliased);
+        }
+    };
+    if parent.open_seq != open_seq
+        || parent.canonical != target.id
+        || parent.raw_len != receipt_raw_len
+        || parent.raw_sha256 != receipt_raw_sha256
+        || parent.xord_sha256 != receipt_xord_sha256
+        || parent.origin != receipt_origin
+    {
+        return Err(EditUnavailableReason::SourceRevisionMismatch);
+    }
+
+    if parent.origin != MainSourceOrigin::Disk {
+        return Err(EditUnavailableReason::Unsupported(
+            "staged refresh first slice supports disk main sources only".into(),
+        ));
+    }
+
+    let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
+    if vm.host.xord != identity || crate::checkpoint::sha256(&identity) != parent.xord_sha256 {
+        return Err(EditUnavailableReason::NonIdentityXord);
+    }
+
+    let (actual_bytes, current_inode) = match parent.origin {
+        MainSourceOrigin::Disk => {
+            use std::os::unix::fs::MetadataExt;
+            let canonical = std::fs::canonicalize(&parent.entry_path)
+                .map_err(|_| EditUnavailableReason::SourceChangedBeforeCapture)?;
+            if canonical != parent.canonical {
+                return Err(EditUnavailableReason::SourceIdentityChanged(
+                    "captured path resolves to a different canonical target".into(),
+                ));
+            }
+            let meta = std::fs::metadata(&parent.canonical)
+                .map_err(|_| EditUnavailableReason::SourceChangedBeforeCapture)?;
+            if !meta.is_file() || meta.nlink() != 1 {
+                return Err(EditUnavailableReason::MainSourceAliased);
+            }
+            let bytes = std::fs::read(&parent.entry_path)
+                .map_err(|_| EditUnavailableReason::SourceChangedBeforeCapture)?;
+            (bytes, Some((meta.dev(), meta.ino())))
+        }
+        MainSourceOrigin::SourceOverlay => {
+            let bytes = vm
+                .host
+                .source_overlay_bytes(&parent.canonical)
+                .ok_or(EditUnavailableReason::SourceChangedBeforeCapture)?;
+            (bytes, None)
+        }
+    };
+    if actual_bytes.len() as u64 != guard.admitted_raw_len
+        || crate::checkpoint::sha256(&actual_bytes) != guard.admitted_raw_sha256
+    {
+        return Err(EditUnavailableReason::SourceChangedBeforeCapture);
+    }
+
+    let lines = crate::host::split_lines(&actual_bytes, true, &identity);
+    let Some(file) = vm.files.first() else {
+        return Err(EditUnavailableReason::NoSourceReceipt);
+    };
+    if file.next == 0 || file.next >= lines.len() {
+        return Err(EditUnavailableReason::NoUnreadSuffix);
+    }
+    if file.lines != lines {
+        return Err(EditUnavailableReason::SourceLineBankChanged);
+    }
+    let (prefix, reason) = capture_prefix(vm, file.next, &actual_bytes, &lines);
+    if let Some(reason) = reason {
+        return Err(reason);
+    }
+
+    if ledger.entries().iter().any(|event| match event {
+        Observation::OpenInput {
+            target: observed, ..
+        } => aliases(observed, &target),
+        _ => false,
+    }) {
+        return Err(EditUnavailableReason::SecondMainSourceOccurrence);
+    }
+    if let Some(detail) = ledger.entries().iter().find_map(|event| match event {
+        Observation::Read {
+            target: observed,
+            mode,
+            ..
+        } if aliases(observed, &target) => Some(match mode {
+            ReadMode::Digest => "pdfmdfivesum file".to_string(),
+            ReadMode::Range { .. } => "pdffiledump".to_string(),
+            ReadMode::Whole => "whole-file read".to_string(),
+            ReadMode::Source { .. } => "source read".to_string(),
+        }),
+        Observation::Stat {
+            target: observed, ..
+        }
+        | Observation::MetaProbe {
+            target: observed, ..
+        } if aliases(observed, &target) => Some("file metadata utility".to_string()),
+        _ => None,
+    }) {
+        return Err(EditUnavailableReason::MainSourceRawUtility(detail));
+    }
+    if vm.host.output_aliases(&target.id) || !main_is_unambiguous(ledger, &target) {
+        return Err(EditUnavailableReason::MainSourceAliased);
+    }
+    if parent.origin == MainSourceOrigin::Disk && parent.nlink_at_open != Some(1) {
+        return Err(EditUnavailableReason::MainSourceAliased);
+    }
+    if !guard.late_resources.is_empty()
+        || !guard.late_lookups.is_empty()
+        || !guard.late_scalar_probes.is_empty()
+    {
+        // P0 does not yet prove that every guard-only late receipt is fully
+        // represented in the immutable ledger and future admission readset.
+        // Refuse rather than silently dropping a dependency.
+        return Err(EditUnavailableReason::DerivedGuardPoisoned(
+            "guard-only late observations are not admitted at P0".into(),
+        ));
+    }
+
+    let source = MainSourceBaseline {
+        raw_len: actual_bytes.len() as u64,
+        raw_sha256: guard.admitted_raw_sha256,
+        translated_lines_sha256: translated_lines_sha256(&lines),
+        line_count: lines.len(),
+        ..parent.clone()
+    };
+    let provenance = SourceRevisionProvenance::DerivedFromEdit {
+        parent_open_seq: parent.open_seq,
+        parent_raw_len: parent.raw_len,
+        parent_raw_sha256: parent.raw_sha256,
+        request_epoch,
+        admitted_raw_len: guard.admitted_raw_len,
+        admitted_raw_sha256: guard.admitted_raw_sha256,
+    };
+    Ok(DerivedSourceBaseline {
+        source,
+        prefix,
+        provenance,
+        current_inode,
+    })
+}
+
 /// Capture the immutable main-source edit baseline from the snapshot clone.
 /// Any unsupported/ambiguous state is recorded as `Unavailable`; capture never
 /// blocks ordinary snapshot continuation.
@@ -2143,6 +2408,14 @@ fn build_continuity_admission(
                     "no explicit source request has been registered for this edited revision"
                         .into(),
                 ),
+            ));
+        }
+        if snapshot_continuity.capture_generation != owner.generation() {
+            return Err(EditAdmissionError::Continuity(
+                super::continuity::ContinuityError::StaleGeneration {
+                    expected: owner.generation(),
+                    actual: snapshot_continuity.capture_generation,
+                },
             ));
         }
         let latest = owner.latest_source().cloned().ok_or_else(|| {

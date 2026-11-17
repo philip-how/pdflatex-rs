@@ -24,6 +24,7 @@ use std::sync::Arc;
 use super::edit::{MainSourceBaseline, MainSourceOrigin};
 use super::io::PublishRole;
 use super::observation::{LocalBaselineCaps, LocalBaselineFingerprint, LocalEntry, LocalKind};
+use super::snapshot::BranchToken;
 
 /// Opt-in publication continuity.  `Disabled` is the ordinary path and adds no
 /// walks, hashes, owner allocation or receipt work.
@@ -182,6 +183,7 @@ pub(crate) struct ContinuityTicket {
     requested_source: RequestedSource,
     request_epoch: u64,
     expected_head: u64,
+    generation: u64,
     source_sha256: Option<[u8; 32]>,
     binding: TicketBinding,
 }
@@ -214,6 +216,7 @@ impl ContinuityTicket {
             });
         }
         let expected_head = owner.head;
+        let generation = owner.generation;
         drop(owner);
         Ok(ContinuityTicket {
             handle,
@@ -222,6 +225,7 @@ impl ContinuityTicket {
             requested_source: token.source.clone(),
             request_epoch: token.epoch,
             expected_head,
+            generation,
             source_sha256: token.source.sha256(),
             binding: TicketBinding::Deferred,
         })
@@ -271,6 +275,7 @@ impl ContinuityTicket {
             owner_id: Arc::clone(&owner.owner_id),
             request_epoch: owner.request_epoch,
             expected_head: owner.head,
+            generation: owner.generation,
             handle: owned_handle,
             key,
             requested_source: latest_source,
@@ -309,6 +314,10 @@ impl ContinuityTicket {
 
     pub(crate) fn expected_head(&self) -> u64 {
         self.expected_head
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub(crate) fn source_sha256(&self) -> Option<[u8; 32]> {
@@ -367,6 +376,7 @@ pub(crate) struct PublicationOwner {
     latest_source: Option<RequestedSource>,
     request_epoch: u64,
     head: u64,
+    generation: u64,
     state: PublicationOwnerState,
 }
 
@@ -378,6 +388,7 @@ impl PublicationOwner {
             latest_source: None,
             request_epoch: 0,
             head: 0,
+            generation: 0,
             state: PublicationOwnerState::Uninitialized,
         }
     }
@@ -400,6 +411,10 @@ impl PublicationOwner {
 
     pub(crate) fn head(&self) -> u64 {
         self.head
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub(crate) fn state(&self) -> &PublicationOwnerState {
@@ -497,6 +512,12 @@ impl PublicationOwner {
         if let PublicationOwnerState::Unknown(reason) = &self.state {
             return Err(ContinuityError::Unknown(reason.clone()));
         }
+        if ticket.generation != self.generation {
+            return Err(ContinuityError::StaleGeneration {
+                expected: self.generation,
+                actual: ticket.generation,
+            });
+        }
         if ticket.request_epoch != self.request_epoch {
             return Err(ContinuityError::StaleSourceRequest {
                 expected: self.request_epoch,
@@ -573,6 +594,35 @@ impl PublicationOwner {
     pub(crate) fn set_head_for_test(&mut self, head: u64) {
         self.head = head;
     }
+
+    /// Test-only checked generation transition.  Production promotion remains
+    /// closed in P0; this exercises the overflow/staleness plumbing without a
+    /// selectable pool or live generation advance.
+    #[cfg(test)]
+    pub(crate) fn advance_generation_for_test(&mut self, to: u64) -> Result<(), ContinuityError> {
+        if !matches!(self.state, PublicationOwnerState::Current(_)) {
+            return Err(ContinuityError::WorldUnavailable(
+                "generation advance requires a current world",
+            ));
+        }
+        let next = self
+            .generation
+            .checked_add(1)
+            .ok_or(ContinuityError::GenerationOverflow)?;
+        if to != next {
+            return Err(ContinuityError::StaleGeneration {
+                expected: next,
+                actual: to,
+            });
+        }
+        self.generation = to;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_generation_for_test(&mut self, generation: u64) {
+        self.generation = generation;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -586,11 +636,16 @@ pub(crate) enum ContinuityError {
     },
     RequestEpochOverflow,
     HeadOverflow,
+    GenerationOverflow,
     StaleSourceRequest {
         expected: u64,
         actual: u64,
     },
     StalePublicationHead {
+        expected: u64,
+        actual: u64,
+    },
+    StaleGeneration {
         expected: u64,
         actual: u64,
     },
@@ -627,6 +682,7 @@ impl std::fmt::Display for ContinuityError {
                 write!(f, "source request epoch overflow")
             }
             ContinuityError::HeadOverflow => write!(f, "publication head overflow"),
+            ContinuityError::GenerationOverflow => write!(f, "checkpoint generation overflow"),
             ContinuityError::StaleSourceRequest { expected, actual } => write!(
                 f,
                 "stale source request (latest epoch {expected}, ticket {actual})"
@@ -634,6 +690,10 @@ impl std::fmt::Display for ContinuityError {
             ContinuityError::StalePublicationHead { expected, actual } => write!(
                 f,
                 "stale publication head (current {expected}, ticket {actual})"
+            ),
+            ContinuityError::StaleGeneration { expected, actual } => write!(
+                f,
+                "stale checkpoint generation (current {expected}, ticket {actual})"
             ),
             ContinuityError::SourceRequestMismatch(reason) => {
                 write!(f, "source request mismatch: {reason}")
@@ -1175,6 +1235,7 @@ pub(crate) struct ContinuitySnapshot {
     pub(crate) key: DocumentJobKey,
     pub(crate) capture_request_epoch: u64,
     pub(crate) capture_head: u64,
+    pub(crate) capture_generation: u64,
     pub(crate) world_digest: [u8; 32],
     pub(crate) main: MainSourceIdentity,
 }
@@ -1195,6 +1256,9 @@ pub(crate) struct ContinuityCommitGuard {
     pub(crate) ticket: ContinuityTicket,
     pub(crate) world: ExpectedLocalWorld,
     pub(crate) main: MainSourceIdentity,
+    /// Present only for an edited continuity branch.  The commit layer mints
+    /// the opaque seal from this exact token on verified success.
+    pub(crate) branch_token: Option<BranchToken>,
 }
 
 impl ContinuityCommitGuard {
@@ -1222,6 +1286,95 @@ impl ContinuityCommitGuard {
             .handle()
             .borrow_mut()
             .mark_unknown(reason.into());
+    }
+}
+
+/// Opaque process-local proof that one exact edited branch completed a
+/// verified continuity commit.  It is minted only by `FileLayer::commit` after
+/// the receipt has advanced the live head.  It is not serializable, not a
+/// formatted receipt and not constructible from a caller-supplied head.
+#[derive(Clone, Debug)]
+pub(crate) struct ContinuityCommitSeal {
+    owner_id: Arc<()>,
+    key: DocumentJobKey,
+    branch: BranchToken,
+    request_epoch: u64,
+    generation: u64,
+    head_before: u64,
+    head_after: u64,
+    source_sha256: [u8; 32],
+    main: MainSourceIdentity,
+    world_digest: [u8; 32],
+}
+
+impl ContinuityCommitSeal {
+    /// The only constructor.  Returns `None` unless the ticket is fully bound,
+    /// the head advance is exactly one, and the source digest is present.
+    pub(crate) fn from_verified_commit(
+        ticket: &ContinuityTicket,
+        branch: BranchToken,
+        main: MainSourceIdentity,
+        world_digest: [u8; 32],
+        head_after: u64,
+    ) -> Option<ContinuityCommitSeal> {
+        let source_sha256 = ticket.source_sha256()?;
+        let head_before = ticket.expected_head();
+        let expected_head_after = head_before.checked_add(1)?;
+        if expected_head_after != head_after {
+            return None;
+        }
+        Some(ContinuityCommitSeal {
+            owner_id: Arc::clone(&ticket.owner_id),
+            key: ticket.key.clone(),
+            branch,
+            request_epoch: ticket.request_epoch,
+            generation: ticket.generation,
+            head_before,
+            head_after,
+            source_sha256,
+            main,
+            world_digest,
+        })
+    }
+
+    pub(crate) fn binds_branch(&self, branch: &BranchToken) -> bool {
+        self.branch.same(branch)
+    }
+
+    pub(crate) fn head_before(&self) -> u64 {
+        self.head_before
+    }
+
+    pub(crate) fn head_after(&self) -> u64 {
+        self.head_after
+    }
+
+    pub(crate) fn request_epoch(&self) -> u64 {
+        self.request_epoch
+    }
+
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(crate) fn source_sha256(&self) -> [u8; 32] {
+        self.source_sha256
+    }
+
+    pub(crate) fn main(&self) -> &MainSourceIdentity {
+        &self.main
+    }
+
+    pub(crate) fn key(&self) -> &DocumentJobKey {
+        &self.key
+    }
+
+    pub(crate) fn world_digest(&self) -> [u8; 32] {
+        self.world_digest
+    }
+
+    pub(crate) fn same_owner(&self, owner_id: &Arc<()>) -> bool {
+        Arc::ptr_eq(&self.owner_id, owner_id)
     }
 }
 

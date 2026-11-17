@@ -42,6 +42,8 @@ mod progressive_pause_tests;
 mod retention;
 #[cfg(test)]
 mod retention_tests;
+#[cfg(test)]
+mod refresh_tests;
 mod snapshot;
 #[cfg(test)]
 pub(crate) mod snapshot_tests;
@@ -50,11 +52,11 @@ mod tests;
 
 #[allow(unused_imports)]
 pub(crate) use continuity::{
-    ContinuityAdmission, ContinuityCommitGuard, ContinuityError, ContinuityHandle,
-    ContinuityPolicy, ContinuitySnapshot, ContinuityTicket, DeferredPublicationTicket,
-    DocumentJobKey, ExpectedLocalWorld, KnownFileState, MainSourceIdentity, OwnWriteDelta,
-    PublicationOwner, PublicationOwnerState, PublicationReceipt, PublishedFileReceipt,
-    RequestedSource, SourceRequestToken, WriteStrategy,
+    ContinuityAdmission, ContinuityCommitGuard, ContinuityCommitSeal, ContinuityError,
+    ContinuityHandle, ContinuityPolicy, ContinuitySnapshot, ContinuityTicket,
+    DeferredPublicationTicket, DocumentJobKey, ExpectedLocalWorld, KnownFileState,
+    MainSourceIdentity, OwnWriteDelta, PublicationOwner, PublicationOwnerState,
+    PublicationReceipt, PublishedFileReceipt, RequestedSource, SourceRequestToken, WriteStrategy,
 };
 #[allow(unused_imports)]
 pub(crate) use edit::{
@@ -292,6 +294,8 @@ pub(crate) struct CommittedAttempt {
     pub(crate) timings: AttemptTimings,
     /// Verified publication head reached by an opt-in continuity commit.
     pub(crate) continuity_head: Option<u64>,
+    /// Opaque exact-branch seal for a verified continuity edited commit.
+    pub(crate) continuity_seal: Option<ContinuityCommitSeal>,
 }
 
 /// One process-local session identity and reusable baseline.
@@ -730,6 +734,7 @@ impl Session {
             session_format_sha256: self.format.sha256,
             continuity,
             lineage,
+            branch_token: None,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -788,6 +793,9 @@ pub(crate) struct CompileAttempt {
     continuity: Option<DeferredPublicationTicket>,
     /// Continuity-only original-run lineage.  `None` on the ordinary path.
     lineage: Option<snapshot::SnapshotLineage>,
+    /// Opaque branch identity for an edited continuity attempt.  `None` for
+    /// ordinary and unedited attempts.
+    branch_token: Option<snapshot::BranchToken>,
     #[cfg(test)]
     continuity_fail_after: Option<usize>,
     #[cfg(test)]
@@ -833,6 +841,10 @@ impl CompileAttempt {
 
     pub(crate) fn run_token(&self) -> Option<&snapshot::RunToken> {
         self.lineage.as_ref().map(snapshot::SnapshotLineage::run)
+    }
+
+    pub(crate) fn branch_token(&self) -> Option<&snapshot::BranchToken> {
+        self.branch_token.as_ref()
     }
 
     #[cfg(test)]
@@ -941,6 +953,7 @@ impl CompileAttempt {
         }
         let files = result?;
         let continuity_head = files.continuity_head;
+        let continuity_seal = files.continuity_seal.clone();
         let publication = start.elapsed();
         Ok(CommittedAttempt {
             status,
@@ -951,6 +964,7 @@ impl CompileAttempt {
                 publication,
             },
             continuity_head,
+            continuity_seal,
         })
     }
 
@@ -1019,6 +1033,7 @@ impl CompileAttempt {
             ticket: bound,
             world,
             main,
+            branch_token: self.branch_token.clone(),
         })
     }
 
@@ -1096,6 +1111,7 @@ impl CompileAttempt {
                 publication,
             },
             continuity_head: None,
+            continuity_seal: None,
         })
     }
 

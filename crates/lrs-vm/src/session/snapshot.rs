@@ -155,6 +155,30 @@ impl PartialEq for RunToken {
 
 impl Eq for RunToken {}
 
+/// Opaque process-local identity for one independently instantiated edited
+/// branch.  It is not a publication ticket, is never serialized and is minted
+/// only for a continuity branch.
+#[derive(Clone, Debug)]
+pub(crate) struct BranchToken(Arc<()>);
+
+impl BranchToken {
+    pub(crate) fn new() -> BranchToken {
+        BranchToken(Arc::new(()))
+    }
+
+    pub(crate) fn same(&self, other: &BranchToken) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl PartialEq for BranchToken {
+    fn eq(&self, other: &BranchToken) -> bool {
+        self.same(other)
+    }
+}
+
+impl Eq for BranchToken {}
+
 /// Continuity-only lineage.  The ordinary/untracked path carries `None`, so it
 /// allocates no run token.  An edited branch keeps the parent run token but is
 /// explicitly a descendant and never a retention candidate.
@@ -428,6 +452,7 @@ impl CompileAttempt {
                     key: ticket.key().clone(),
                     capture_request_epoch: owner.request_epoch(),
                     capture_head: owner.head(),
+                    capture_generation: owner.generation(),
                     world_digest: world.world_digest(),
                     main,
                 })
@@ -524,6 +549,7 @@ impl SessionSnapshot {
             session_format_sha256: self.identity.format_sha256,
             lineage: self.lineage.clone(),
             continuity: None,
+            branch_token: None,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]
@@ -560,6 +586,10 @@ impl SessionSnapshot {
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let mut vm = edit::derive(self, &admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+        let branch_token = admission
+            .continuity
+            .as_ref()
+            .map(|_| BranchToken::new());
         if let Some(continuity) = &admission.continuity {
             let layer = vm
                 .host
@@ -588,6 +618,7 @@ impl SessionSnapshot {
             session_format_sha256: self.identity.format_sha256,
             lineage: self.lineage.clone().map(SnapshotLineage::into_edited),
             continuity,
+            branch_token,
             #[cfg(test)]
             continuity_fail_after: None,
             #[cfg(test)]

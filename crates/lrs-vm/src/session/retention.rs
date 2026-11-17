@@ -725,6 +725,8 @@ fn classify_admission_error(error: &EditAdmissionError) -> Recovery {
             | ContinuityError::ScopeChanged { .. }
             | ContinuityError::RequestEpochOverflow
             | ContinuityError::HeadOverflow
+            | ContinuityError::GenerationOverflow
+            | ContinuityError::StaleGeneration { .. }
             | ContinuityError::StaleWorld(_)
             | ContinuityError::WorldUnavailable(_)
             | ContinuityError::ReceiptRefused(_) => Recovery::NeedsNewSession,
