@@ -1,0 +1,76 @@
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 48 tests
+test session::continuity_tests::continuity_explicit_requests_revoke_same_byte_memory_permission ... ok
+test session::continuity_tests::continuity_disabled_default_constructs_nothing_and_commits_ordinarily ... ok
+test session::continuity_tests::continuity_actual_commit_unexpected_entry_marks_unknown ... ok
+test session::continuity_tests::continuity_actual_commit_partial_marks_owner_unknown ... ok
+test session::continuity_tests::continuity_changed_external_prefix_bytes_refuse_old_c ... ok
+test session::continuity_tests::continuity_field_sensitive_digest_range_and_zero_length_stay_exact ... ok
+test session::continuity_tests::continuity_field_sensitive_late_size_change_refuses_at_commit ... ok
+test session::continuity_tests::continuity_field_sensitive_local_mtime_only_late_change_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_lookup_absence_became_present_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_refuses_mtime_transition ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_none_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_changed_aux_bytes_refuse_and_fresh_c2_recovers ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_some_result_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_real_read_still_binds_inode_identity ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_positive_matches_oracle ... ok
+test session::continuity_tests::continuity_field_sensitive_size_ignores_mtime_but_refuses_length_change ... ok
+test session::continuity_tests::continuity_hardlink_output_to_main_refused ... ok
+test session::continuity_tests::continuity_main_source_output_alias_refused ... ok
+test session::continuity_tests::continuity_field_sensitive_size_same_result_inode_replacement_passes ... ok
+test session::continuity_tests::continuity_output_hardlink_refuses_before_write ... ok
+test session::continuity_tests::continuity_field_sensitive_normal_aux_c_p0_e1_e2 ... ok
+test session::continuity_tests::continuity_memory_request_digest_mismatch_refuses_admission ... ok
+test session::continuity_tests::continuity_memory_checkpoint_p0_p1_smoke ... ok
+test session::continuity_tests::continuity_one_checkpoint_p0_p1_p2_smoke ... ok
+test session::continuity_tests::continuity_own_output_satisfying_captured_absence_refuses ... ok
+test session::continuity_tests::continuity_receipt_apply_enforces_captured_entry_cap ... ok
+test session::continuity_tests::continuity_field_sensitive_root_replacement_refuses_at_every_stage ... ok
+test session::continuity_tests::continuity_receipt_head_overflow_marks_unknown ... ok
+test session::continuity_tests::continuity_post_admission_owned_tamper_refuses_before_write ... ok
+test session::continuity_tests::continuity_receipt_apply_is_exact_and_replay_is_unknown ... ok
+test session::continuity_tests::continuity_pre_admission_owned_tamper_refuses ... ok
+test session::continuity_tests::continuity_receipt_producer_marks_unknown_after_failed_postverification ... ok
+test session::continuity_tests::continuity_receipt_producer_refuses_hardlink_before_write ... ok
+test session::continuity_tests::continuity_replaced_output_parent_refuses_before_write ... ok
+test session::continuity_tests::continuity_scope_change_and_epoch_overflow_fail_closed ... ok
+test session::continuity_tests::continuity_receipt_producer_refuses_unexpected_directory_entry ... ok
+test session::continuity_tests::continuity_source_request_scope_and_digest_mismatch_refuse ... ok
+test session::continuity_tests::continuity_normal_aux_old_c_refuses_and_fresh_c2_captures ... ok
+test session::continuity_tests::continuity_p2_independent_oracle_p0_p1_p2 ... ok
+test session::continuity_tests::continuity_second_start_same_memory_bytes_revokes_first_ticket ... ok
+test session::continuity_tests::continuity_start_is_a_request_event_and_original_commit_advances_head ... ok
+test session::continuity_tests::continuity_same_byte_memory_request_revokes_admitted_ticket ... ok
+test session::continuity_tests::continuity_stat_mtime_only_change_refuses_old_c ... ok
+test session::continuity_tests::continuity_stale_head_after_admission_refuses_without_writes ... ok
+test session::continuity_tests::continuity_root_replacement_preserving_children_refuses_at_every_stage ... ok
+test session::continuity_tests::continuity_uncovered_outputs_refuse_before_any_publication ... ok
+test session::continuity_tests::continuity_field_sensitive_real_article_02010_control ... ok
+test session::continuity_tests::continuity_real_article_02010_control ... ok
+
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 427 filtered out; finished in 43.01s
+
