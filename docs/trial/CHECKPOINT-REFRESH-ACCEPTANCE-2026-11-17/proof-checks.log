@@ -1,0 +1,45 @@
+verify_lookup_repair.py /var/tmp/review-refresh-lookup-recheck-149f0756/evidence-independent: exit=0
+8 lookup-repair checks, 0 failures
+
+verify_lookup_repair.py /home/philip/.t3/worktrees/latex-rs/t3-3a338072-667cf28564fac7a8/docs/trial/CHECKPOINT-REFRESH-LOOKUP-REPAIR-2026-11-17/proofs: exit=0
+8 lookup-repair checks, 0 failures
+
+verify_proofs.py /var/tmp/review-refresh-lookup-recheck-149f0756/evidence-independent: exit=0
+45 checks, 0 failures
+
+35 fresh-v-supplied comparisons, 0 mismatches
+P0/candidate full union
+P0/oracle full union
+P0/candidate-terminal.bin
+P0/oracle-terminal.bin
+P0/status.txt
+early/candidate full union
+early/oracle full union
+early/candidate-terminal.bin
+early/oracle-terminal.bin
+early/status.txt
+late/candidate full union
+late/oracle full union
+late/candidate-terminal.bin
+late/oracle-terminal.bin
+late/status.txt
+02010-P0/candidate full union
+02010-P0/oracle full union
+02010-P0/candidate-terminal.bin
+02010-P0/oracle-terminal.bin
+02010-P0/status.txt
+02010-early/candidate full union
+02010-early/oracle full union
+02010-early/candidate-terminal.bin
+02010-early/oracle-terminal.bin
+02010-early/status.txt
+02010-late/candidate full union
+02010-late/oracle full union
+02010-late/candidate-terminal.bin
+02010-late/oracle-terminal.bin
+02010-late/status.txt
+alias-stable/candidate full union
+alias-stable/oracle full union
+alias-stable/candidate-terminal.bin
+alias-stable/oracle-terminal.bin
+alias-stable/status.txt

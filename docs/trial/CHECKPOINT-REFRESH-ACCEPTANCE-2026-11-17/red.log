@@ -1,0 +1,17 @@
+
+running 1 test
+test session::refresh_tests::refresh_promoted_late_lookup_keeps_external_alias_provenance ... 
+thread 'session::refresh_tests::refresh_promoted_late_lookup_keeps_external_alias_provenance' (1073336) panicked at crates/lrs-vm/src/session/refresh_tests.rs:1692:17:
+assertion `left != right` failed: inherited alias change must refuse admission
+  left: "before-admission"
+ right: "before-admission"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::refresh_tests::refresh_promoted_late_lookup_keeps_external_alias_provenance
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 528 filtered out; finished in 3.92s
+

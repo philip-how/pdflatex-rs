@@ -1,0 +1,28 @@
+
+running 23 tests
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_positive_matches_oracle ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_none_fallback_refuses_mtime_transition ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_none_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_moddate_some_to_some_result_refuses ... ok
+test session::continuity_tests::continuity_field_sensitive_size_ignores_mtime_but_refuses_length_change ... ok
+test session::continuity_tests::continuity_field_sensitive_size_same_result_inode_replacement_passes ... ok
+test session::edit_admission_tests::edit_negative_late_new_local_input_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_post_admission_cached_image_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_post_admission_external_change_poisons_commit ... ok
+test session::edit_admission_tests::edit_negative_present_lookup_became_absent_poisons_commit ... ok
+test session::edit_admission_tests::edit_review_byte_suffix_selection_matches_runtime_and_preserves_precedence ... ok
+test session::edit_admission_tests::edit_review_late_font_lookup_revalidates_request_and_alias_identity ... ok
+test session::edit_admission_tests::edit_review_new_relative_miss_revalidated_across_external_search_roots ... ok
+test session::edit_admission_tests::field_sensitive_late_resource_scalar_results_revalidate_without_real_paper ... ok
+test session::edit_admission_tests::field_sensitive_plain_edit_admission_accepts_mixed_scalar_readset ... ok
+test session::edit_admission_tests::field_sensitive_scalar_profile_mismatch_refuses ... ok
+test session::edit_admission_tests::field_sensitive_scalar_runtime_does_not_use_overlay_receipt_as_external ... ok
+test session::edit_admission_tests::field_sensitive_scalar_runtime_guard_uses_actual_selected_field ... ok
+test session::observation_tests::disabled_size_and_date_seams_record_no_probe_maintenance ... ok
+test session::observation_tests::enabled_size_and_date_seams_keep_full_stat_unchanged ... ok
+test session::observation_tests::field_sensitive_scalar_phase_and_single_receipt_for_overlays ... ok
+test session::observation_tests::field_sensitive_scalar_provenance_binds_ancestor_and_leaf_symlinks ... ok
+test session::observation_tests::field_sensitive_scalar_replay_compares_only_actual_selected_field ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 506 filtered out; finished in 44.27s
+
