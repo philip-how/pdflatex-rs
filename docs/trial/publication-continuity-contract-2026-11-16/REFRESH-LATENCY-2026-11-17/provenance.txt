@@ -1,0 +1,36 @@
+# Provenance — refresh latency slice
+
+- Actual UTC: start 2026-11-17T20:07Z; predeclaration 20:24Z; retained
+  execution 20:34:54Z–20:35:10Z; packet after 20:41Z.
+- Base: `68f853c14af1651d9c2d177084ce83ed2267d883` (dependent local base).
+- Accepted protected source: `fc4cfa5730a540d51a5e044aef74f7b57255d323`;
+  crates tree `34e9563d1e1cfae064061d9ffe2638d34ce18989`.
+- Accepted suite facts (not rerun): 823 passed / 0 failed / 66 ignored / 25
+  sections / schema 33.
+- Host: `philip-lenovo`, i5-1135G7, 8 logical CPUs; pinned `taskset -c 3`.
+- Profile: fixed clock 946684800 s; FieldSensitive observations; continuity
+  enabled; ordinary oracle fixed-clock plain profile; serial one-job.
+- Format: `/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt`
+  11326570 B SHA256 `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`
+  (unchanged, never rebuilt).
+- Fixture: `/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate`,
+  `main.tex` 101568 B SHA256 `8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375`,
+  warm `main.aux` 9160 B SHA256 `d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca`.
+- Build: canonical target `/var/tmp/hyperref-canonical-role-2026-11-15/target`,
+  `cargo test --release -p lrs-vm --lib --no-run --offline -j1`,
+  `CARGO_INCREMENTAL=0`, `TMPDIR=/var/tmp`, `RUST_MIN_STACK=16777216` at run.
+- Helper: `/var/tmp/lrs-refresh-latency-2026-11-17/helpers/lrs_vm-refresh-latency-6a89c9ce`
+  10685344 B SHA256 `6a89c9cedde05c56ad94e3d928b5885cbaeb201da39b12fd463ca408e88f2e79`.
+- Executed test: `session::refresh_latency_tests::refresh_latency_research`.
+  Result: 1 passed / 0 failed / 0 ignored / 529 filtered out; 15.53 s. This is
+  the only test executed for the retained row; the full 530-test binary was
+  not run and no 823-suite count is claimed here.
+- Independent checker: 447 checks, 0 failures (`verification.txt`).
+- Storage: before first build 4,702,707,712 B free; before retained run
+  4,570,161,152 B; after run 4,533,768,192 B. No cleanup, duplicate target or
+  floor approach.
+- Retained run root: `/var/tmp/lrs-refresh-latency-2026-11-17/final1`.
+  Development `dev2`–`dev6` retained and not used.
+- No production source/API/policy/guard change retained; protected source
+  restored to `fc4cfa57` and crates tree verified `34e9563d` before the docs
+  commit.

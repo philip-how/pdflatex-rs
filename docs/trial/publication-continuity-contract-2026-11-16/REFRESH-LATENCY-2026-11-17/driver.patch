@@ -1,0 +1,2172 @@
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index d6e00bd6..cb72b25d 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -39,6 +39,8 @@ mod observation_tests;
+ mod page_threshold_tests;
+ #[cfg(test)]
+ mod progressive_pause_tests;
++#[cfg(test)]
++mod refresh_latency_tests;
+ mod retention;
+ #[cfg(test)]
+ mod retention_tests;
+diff --git a/crates/lrs-vm/src/session/refresh_latency_tests.rs b/crates/lrs-vm/src/session/refresh_latency_tests.rs
+new file mode 100644
+index 00000000..43a925db
+--- /dev/null
++++ b/crates/lrs-vm/src/session/refresh_latency_tests.rs
+@@ -0,0 +1,2153 @@
++//! TEMPORARY research-only driver for actual refresh overhead during an early
++//! edit and the following late-edit series.
++//!
++//! This module is retained as a patch in the research packet and is NOT part of
++//! the accepted source.  It measures the accepted production APIs exactly as
++//! they stand.  It changes no production code, API, policy or guard.
++//!
++//! Two independently initialized persistent contexts (A: no refresh, B:
++//! explicit staged refresh) are copied from the same retained real 2401.02010
++//! warm-aux baseline.  Each performs one original P0 publication with a manual
++//! capacity-4 EndPreamble/10/20/25 pool, then the declared early line-178 edit,
++//! then two warmup and seven measured late line-1520 edits.  ONE continuous
++//! wall timer covers source write -> request -> select (all admissions) ->
++//! instantiate -> continue/stage -> commit -> promotion.  The ordinary clean
++//! oracle is copied from the actual PREPASS state before the timer and is
++//! compiled only AFTER the timer, with only the actual admitted current source
++//! copied into its saved inputs.
++
++use std::collections::BTreeMap;
++use std::io::Write;
++use std::num::NonZeroUsize;
++use std::path::{Path, PathBuf};
++use std::sync::Arc;
++use std::time::Instant;
++
++use super::retention::{RetainOutcome, SelectionOutcome, SnapshotRetention};
++use super::snapshot;
++use super::snapshot::{RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary};
++use super::snapshot_tests::{
++    artifacts, assert_same_artifacts, copy_file_preserving, copy_tree_preserving, format_path,
++    mtime_ns, terminal,
++};
++use super::*;
++
++const REAL_02010: &str =
++    "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate";
++
++const EARLY_OLD: &str = "In view of Hilbert-Mumford criterion in classical GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus ";
++const EARLY_NEW1: &str = "In view of Hilbert-Mumford criterion in classic01 GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus ";
++const EARLY_NEW2: &str = "In view of Hilbert-Mumford criterion in classic02 GIT, it is essential to study semistability when a reductive algebraic group is isomorphic to an algebraic torus ";
++const LATE_OLD: &str = "Next we consider Chow stability for a polarized toric variety. ";
++const EARLY_LINE: usize = 178;
++const EARLY_OFFSET: usize = 7179;
++const LATE_LINE: usize = 1520;
++const LATE_OFFSET: usize = 92725;
++
++fn out_root() -> PathBuf {
++    std::env::var_os("LRS_REFRESH_LATENCY_OUT")
++        .map(PathBuf::from)
++        .expect("LRS_REFRESH_LATENCY_OUT must be set")
++}
++
++fn taps_on() -> bool {
++    match std::env::var_os("LRS_REFRESH_LATENCY_TAPS") {
++        None => true,
++        Some(value) => value != "0",
++    }
++}
++
++fn fixed_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn plain_profile() -> SessionProfile {
++    fixed_profile()
++}
++
++fn fs_cont_profile() -> SessionProfile {
++    SessionProfile {
++        continuity: ContinuityPolicy::Enabled,
++        observation: ObservationPolicy::FieldSensitive,
++        ..fixed_profile()
++    }
++}
++
++fn disk_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "main.tex".into(),
++        },
++        job_name: Some("main".into()),
++    }
++}
++
++fn format_file() -> PathBuf {
++    format_path().expect("genuine format")
++}
++
++fn open_fs_cont(dir: &Path) -> Session {
++    Session::new(&format_file(), dir, fs_cont_profile()).expect("field-sensitive continuity session")
++}
++
++fn open_ordinary(dir: &Path) -> Session {
++    Session::new(&format_file(), dir, plain_profile()).expect("ordinary session")
++}
++
++fn hex32(bytes: &[u8; 32]) -> String {
++    let mut out = String::with_capacity(64);
++    for byte in bytes {
++        out.push_str(&format!("{byte:02x}"));
++    }
++    out
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex32(&crate::checkpoint::sha256(bytes))
++}
++
++fn json_escape(value: &str) -> String {
++    value
++        .replace('\\', "\\\\")
++        .replace('"', "\\\"")
++        .replace('\n', "\\n")
++        .replace('\t', "\\t")
++}
++
++fn record(out: &Path, line: &str) {
++    let path = out.join("raw.jsonl");
++    let mut file = std::fs::OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(&path)
++        .expect("raw.jsonl");
++    writeln!(file, "{line}").expect("raw jsonl write");
++    println!("{line}");
++}
++
++fn jstr(key: &str, value: &str) -> String {
++    format!("\"{key}\":\"{}\"", json_escape(value))
++}
++
++fn jnum<T: std::fmt::Display>(key: &str, value: T) -> String {
++    format!("\"{key}\":{value}")
++}
++
++fn jbool(key: &str, value: bool) -> String {
++    format!("\"{key}\":{value}")
++}
++
++fn jrow(out: &Path, parts: &[String]) {
++    record(out, &format!("{{{}}}", parts.join(",")));
++}
++
++#[derive(Clone, Debug)]
++struct Inv {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    dev: u64,
++    ino: u64,
++    nlink: u64,
++    sha: String,
++}
++
++fn inventory(root: &Path) -> Vec<Inv> {
++    use std::os::unix::fs::MetadataExt;
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<Inv>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let bytes = std::fs::read(&path).expect("read inventory file");
++                let meta = std::fs::metadata(&path).expect("inventory metadata");
++                out.push(Inv {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    dev: meta.dev(),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                    sha: sha(&bytes),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn inv_tsv(rows: &[Inv]) -> String {
++    let mut out = String::new();
++    for entry in rows {
++        out.push_str(&format!(
++            "{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
++            entry.rel, entry.len, entry.mtime_ns, entry.dev, entry.ino, entry.nlink, entry.sha
++        ));
++    }
++    out
++}
++
++fn assert_copy_preserved(source: &[Inv], copied: &[Inv], label: &str) {
++    assert_eq!(source.len(), copied.len(), "{label}: file count");
++    for (a, b) in source.iter().zip(copied) {
++        assert_eq!(a.rel, b.rel, "{label}: name");
++        assert_eq!(a.len, b.len, "{label}: len {}", a.rel);
++        assert_eq!(a.mtime_ns, b.mtime_ns, "{label}: mtime {}", a.rel);
++        assert_eq!(a.sha, b.sha, "{label}: bytes {}", a.rel);
++    }
++}
++
++#[derive(Clone, Copy, Default)]
++struct OrdTimes {
++    setup: u64,
++    start: u64,
++    compile: u64,
++    commit: u64,
++}
++
++impl OrdTimes {
++    fn total(self) -> u64 {
++        self.setup + self.start + self.compile + self.commit
++    }
++}
++
++#[derive(Clone, Copy, Default)]
++struct Wall {
++    source_write: u64,
++    request: u64,
++    select: u64,
++    instantiate: u64,
++    continue_all: u64,
++    stage_begin: u64,
++    stage_pre: u64,
++    stage10: u64,
++    stage20: u64,
++    stage25: u64,
++    artifact: u64,
++    commit: u64,
++    promote: u64,
++    page1_offset: u64,
++    total: u64,
++}
++
++impl Wall {
++    fn accounted(self) -> u64 {
++        self.source_write
++            + self.request
++            + self.select
++            + self.instantiate
++            + self.continue_all
++            + self.stage_begin
++            + self.stage_pre
++            + self.stage10
++            + self.stage20
++            + self.stage25
++            + self.artifact
++            + self.commit
++            + self.promote
++    }
++    fn residual(self) -> i128 {
++        self.total as i128 - self.accounted() as i128
++    }
++    fn tsv(self) -> String {
++        format!(
++            "source_write_ns={}\trequest_ns={}\tselect_ns={}\tinstantiate_ns={}\tcontinue_all_ns={}\tstage_begin_ns={}\tstage_pre_ns={}\tstage10_ns={}\tstage20_ns={}\tstage25_ns={}\tartifact_ns={}\tcommit_ns={}\tpromote_ns={}\tpage1_offset_ns={}\twall_total_ns={}\taccounted_ns={}\tresidual_ns={}",
++            self.source_write,
++            self.request,
++            self.select,
++            self.instantiate,
++            self.continue_all,
++            self.stage_begin,
++            self.stage_pre,
++            self.stage10,
++            self.stage20,
++            self.stage25,
++            self.artifact,
++            self.commit,
++            self.promote,
++            self.page1_offset,
++            self.total,
++            self.accounted(),
++            self.residual()
++        )
++    }
++}
++
++fn tick(on: bool) -> Option<Instant> {
++    on.then(Instant::now)
++}
++
++fn took(start: Option<Instant>) -> u64 {
++    start.map(|s| s.elapsed().as_nanos() as u64).unwrap_or(0)
++}
++
++#[derive(Clone)]
++struct Pass {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++    published: Vec<(String, Vec<u8>)>,
++    published_meta: Vec<(String, u64, i64, u64)>,
++    receipt: Vec<String>,
++    continuity_head: Option<u64>,
++    inventory: Vec<Inv>,
++}
++
++fn published_from(
++    root: &Path,
++    committed: &Committed,
++) -> (
++    Vec<(String, Vec<u8>)>,
++    Vec<(String, u64, i64, u64)>,
++    Vec<String>,
++) {
++    let mut bytes = Vec::new();
++    let mut meta = Vec::new();
++    let mut receipt = Vec::new();
++    for file in committed.published() {
++        let rel = file
++            .path
++            .strip_prefix(root)
++            .unwrap_or(&file.path)
++            .to_string_lossy()
++            .into_owned();
++        let data = std::fs::read(&file.path).expect("published bytes");
++        let md = std::fs::metadata(&file.path).expect("published metadata");
++        use std::os::unix::fs::MetadataExt;
++        meta.push((
++            rel.clone(),
++            data.len() as u64,
++            mtime_ns(&file.path) as i64,
++            md.ino(),
++        ));
++        bytes.push((rel, data));
++    }
++    bytes.sort_by(|a, b| a.0.cmp(&b.0));
++    meta.sort_by(|a, b| a.0.cmp(&b.0));
++    if let Some(delta) = &committed.own_writes {
++        for write in &delta.writes {
++            let entry = write
++                .entry_path
++                .strip_prefix(root)
++                .unwrap_or(&write.entry_path)
++                .to_string_lossy()
++                .into_owned();
++            let before = write
++                .before
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            let after = write
++                .after
++                .regular()
++                .map(|(dev, ino, nlink, len, mtime, sha)| {
++                    format!("{dev}:{ino}:{nlink}:{len}:{mtime}:{}", hex32(&sha))
++                })
++                .unwrap_or_else(|| "absent".into());
++            receipt.push(format!(
++                "{}\t{:?}\t{:?}\t{}\t{}\t{}",
++                entry,
++                write.role,
++                write.strategy,
++                write.id.display(),
++                before,
++                after
++            ));
++        }
++        receipt.sort();
++    }
++    (bytes, meta, receipt)
++}
++
++fn pass_from(
++    root: &Path,
++    committed: &CommittedAttempt,
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++) -> Pass {
++    let (published, published_meta, receipt) = published_from(root, &committed.files);
++    Pass {
++        artifacts,
++        terminal,
++        status,
++        published,
++        published_meta,
++        receipt,
++        continuity_head: committed.continuity_head,
++        inventory: inventory(root),
++    }
++}
++
++fn published_map(pass: &Pass) -> BTreeMap<String, Vec<u8>> {
++    pass.published.iter().cloned().collect()
++}
++
++fn inode_map(pass: &Pass) -> BTreeMap<String, u64> {
++    pass.published_meta
++        .iter()
++        .map(|(name, _, _, ino)| (name.clone(), *ino))
++        .collect()
++}
++
++fn dir_ident(path: &Path) -> (u64, u64) {
++    use std::os::unix::fs::MetadataExt;
++    let meta = std::fs::metadata(path).expect("directory identity");
++    (meta.dev(), meta.ino())
++}
++
++fn file_ident(path: &Path) -> (u64, u64) {
++    use std::os::unix::fs::MetadataExt;
++    let meta = std::fs::metadata(path).expect("file identity");
++    (meta.dev(), meta.ino())
++}
++
++fn assert_pass_equal(candidate: &Pass, oracle: &Pass, label: &str) {
++    assert_eq!(
++        candidate.status.exit_failure, oracle.status.exit_failure,
++        "{label}: exit"
++    );
++    assert_eq!(candidate.status.pages, oracle.status.pages, "{label}: pages");
++    assert_eq!(candidate.terminal, oracle.terminal, "{label}: terminal");
++    assert_same_artifacts(&oracle.artifacts, &candidate.artifacts, label);
++    assert_eq!(
++        published_map(candidate),
++        published_map(oracle),
++        "{label}: published bytes"
++    );
++}
++
++fn artifact_named<'a>(artifacts: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
++    &artifacts
++        .iter()
++        .find(|(candidate, _)| candidate == name)
++        .unwrap_or_else(|| panic!("missing artifact {name}"))
++        .1
++}
++
++fn artifacts_digest(artifacts: &[(String, Vec<u8>)]) -> String {
++    let mut bytes = Vec::new();
++    for (name, data) in artifacts {
++        bytes.extend_from_slice(name.as_bytes());
++        bytes.push(0);
++        bytes.extend_from_slice(&crate::checkpoint::sha256(data));
++    }
++    sha(&bytes)
++}
++
++fn published_hashes(pass: &Pass) -> String {
++    pass.published
++        .iter()
++        .map(|(name, bytes)| format!("{name}={}", sha(bytes)))
++        .collect::<Vec<_>>()
++        .join(",")
++}
++
++fn save_pass(out: &Path, label: &str, pass: &Pass, prepass: &[Inv]) {
++    let dir = out.join("evidence").join(label);
++    std::fs::create_dir_all(dir.join("artifacts")).expect("evidence dir");
++    for (name, bytes) in &pass.artifacts {
++        let safe = name.replace(['/', '\\'], "_");
++        std::fs::write(dir.join("artifacts").join(safe), bytes).expect("artifact evidence");
++    }
++    std::fs::write(dir.join("terminal.bin"), &pass.terminal).expect("terminal evidence");
++    std::fs::write(dir.join("prepass.tsv"), inv_tsv(prepass)).expect("prepass tsv");
++    std::fs::write(dir.join("durable.tsv"), inv_tsv(&pass.inventory)).expect("durable tsv");
++    let published: Vec<String> = pass
++        .published_meta
++        .iter()
++        .map(|(name, len, mtime, ino)| format!("{name}\t{len}\t{mtime}\t{ino}"))
++        .collect();
++    std::fs::write(
++        dir.join("published.tsv"),
++        published.join("\n") + "\n",
++    )
++    .expect("published tsv");
++    std::fs::write(dir.join("receipt.tsv"), pass.receipt.join("\n") + "\n").expect("receipt tsv");
++    std::fs::write(
++        dir.join("summary.txt"),
++        format!(
++            "{label}\tpages={}\texit_failure={}\tterminal_sha256={}\tartifacts_sha256={}\tdurable_files={}\tpublish_head={:?}\n",
++            pass.status.pages,
++            pass.status.exit_failure,
++            sha(&pass.terminal),
++            artifacts_digest(&pass.artifacts),
++            pass.inventory.len(),
++            pass.continuity_head
++        ),
++    )
++    .expect("summary");
++}
++
++fn ordinary_oracle(dir: &Path) -> (Pass, OrdTimes) {
++    let t = Instant::now();
++    let session = open_ordinary(dir);
++    let setup = t.elapsed().as_nanos() as u64;
++    let t = Instant::now();
++    let mut attempt = session.start(disk_request()).expect("oracle start");
++    let start = t.elapsed().as_nanos() as u64;
++    let t = Instant::now();
++    let status = attempt.try_run().expect("oracle run");
++    assert!(!status.exit_failure, "oracle failed: {dir:?}");
++    let compile = t.elapsed().as_nanos() as u64;
++    let arts = artifacts(&mut attempt);
++    let term = terminal(&attempt);
++    let t = Instant::now();
++    let committed = attempt.commit().expect("oracle commit");
++    let commit = t.elapsed().as_nanos() as u64;
++    let pass = pass_from(dir, &committed, arts, term, status);
++    (
++        pass,
++        OrdTimes {
++            setup,
++            start,
++            compile,
++            commit,
++        },
++    )
++}
++
++#[derive(Clone)]
++struct CaptureMeta {
++    name: &'static str,
++    id_value: u64,
++    pages: i32,
++    boundary: String,
++    prefix_len: u64,
++    next_line: usize,
++    prefix_sha: String,
++    capture_head: u64,
++    capture_epoch: u64,
++    capture_generation: u64,
++    world_digest: String,
++    fingerprint: String,
++    capture_ptr: u64,
++    source_sha: String,
++}
++
++fn capture_meta(
++    name: &'static str,
++    snapshot: &SessionSnapshot,
++    id_value: u64,
++    pages: i32,
++    source_sha: &str,
++) -> CaptureMeta {
++    let (prefix_len, next_line, prefix_sha) = match &snapshot.edit_baseline {
++        EditSnapshotBaseline::Available { prefix, .. } => (
++            prefix.raw_prefix_len,
++            prefix.next_line,
++            hex32(&prefix.raw_prefix_sha256),
++        ),
++        EditSnapshotBaseline::Unavailable(reason) => {
++            panic!("retained snapshot has unavailable edit baseline: {reason:?}")
++        }
++    };
++    let continuity = snapshot.continuity.as_ref().expect("continuity snapshot");
++    CaptureMeta {
++        name,
++        id_value,
++        pages,
++        boundary: format!("{:?}", snapshot.boundary()),
++        prefix_len,
++        next_line,
++        prefix_sha,
++        capture_head: continuity.capture_head,
++        capture_epoch: continuity.capture_request_epoch,
++        capture_generation: continuity.capture_generation,
++        world_digest: hex32(&continuity.world_digest),
++        fingerprint: snapshot.fingerprint(),
++        capture_ptr: Arc::as_ptr(&snapshot.capture_id) as usize as u64,
++        source_sha: source_sha.to_string(),
++    }
++}
++
++fn computed_staged(
++    name: &'static str,
++    pages: i32,
++    prefix_len: u64,
++    next_line: usize,
++    head_before: u64,
++    request_epoch: u64,
++    generation: u64,
++    source: &[u8],
++) -> CaptureMeta {
++    assert!(source.len() >= prefix_len as usize, "staged prefix length");
++    CaptureMeta {
++        name,
++        id_value: 0,
++        pages,
++        boundary: if pages == 0 {
++            "EndPreamble".to_string()
++        } else {
++            format!("AfterShippedPages({pages})")
++        },
++        prefix_len,
++        next_line,
++        prefix_sha: sha(&source[..prefix_len as usize]),
++        capture_head: head_before,
++        capture_epoch: request_epoch,
++        capture_generation: generation,
++        world_digest: String::new(),
++        fingerprint: String::new(),
++        capture_ptr: 0,
++        source_sha: sha(source),
++    }
++}
++
++fn retain_capture(
++    pool: &mut SnapshotRetention,
++    session: &Session,
++    owner: &mut CompileAttempt,
++    name: &'static str,
++    pages: i32,
++    source_sha: &str,
++) -> CaptureMeta {
++    let snapshot = Arc::new(owner.snapshot().expect("snapshot"));
++    let meta = capture_meta(name, &snapshot, 0, pages, source_sha);
++    let id = match pool.retain(session, snapshot) {
++        Ok(RetainOutcome::Retained { id, .. }) => id,
++        Ok(RetainOutcome::AlreadyRetained(id)) => id,
++        Err(error) => panic!("retain {name} failed: {error:?}"),
++    };
++    CaptureMeta {
++        id_value: id.value(),
++        ..meta
++    }
++}
++
++fn owner_state_name(session: &Session) -> String {
++    match session.continuity_owner() {
++        None => "disabled".into(),
++        Some(handle) => match handle.borrow().state() {
++            PublicationOwnerState::Current(_) => "Current".into(),
++            PublicationOwnerState::Uninitialized => "Uninitialized".into(),
++            PublicationOwnerState::Unknown(reason) => format!("Unknown({reason})"),
++        },
++    }
++}
++
++fn early_source(current: &[u8], old_line: &str, new_line: &str) -> Vec<u8> {
++    let source = String::from_utf8(current.to_vec()).expect("source utf8");
++    let line = source.lines().nth(EARLY_LINE - 1).expect("line 178");
++    assert_eq!(line, old_line, "early source line drifted");
++    let edited = source.replace(old_line, new_line);
++    assert_eq!(edited.matches(new_line).count(), 1, "early marker count");
++    assert_eq!(edited.len(), source.len(), "early edit length changed");
++    let bytes = edited.into_bytes();
++    assert_eq!(
++        &bytes[EARLY_OFFSET..EARLY_OFFSET + old_line.len()],
++        new_line.as_bytes()
++    );
++    bytes
++}
++
++fn late_source(current: &[u8], index: usize) -> Vec<u8> {
++    let source = String::from_utf8(current.to_vec()).expect("source utf8");
++    let expected_line = if index == 1 {
++        LATE_OLD.to_string()
++    } else {
++        format!("Next we consider Chow stability for a polarized toric varie{:02}. ", index - 1)
++    };
++    let line = source.lines().nth(LATE_LINE - 1).expect("line 1520");
++    assert_eq!(line, expected_line, "late source line drifted");
++    let new_line = format!("Next we consider Chow stability for a polarized toric varie{index:02}. ");
++    assert_eq!(new_line.len(), LATE_OLD.len(), "late edit length changed");
++    let edited = source.replace(&expected_line, &new_line);
++    assert_eq!(edited.matches(&new_line).count(), 1, "late marker count");
++    assert_eq!(edited.len(), source.len(), "late edit length changed");
++    let bytes = edited.into_bytes();
++    assert_eq!(
++        &bytes[LATE_OFFSET..LATE_OFFSET + LATE_OLD.len()],
++        new_line.as_bytes()
++    );
++    bytes
++}
++
++struct Context {
++    name: &'static str,
++    run: PathBuf,
++    row_dir: PathBuf,
++    session: Session,
++    pool: SnapshotRetention,
++    run_token: snapshot::RunToken,
++    captures: Vec<CaptureMeta>,
++    aux0: String,
++    pdf_inodes: BTreeMap<String, u64>,
++    dir_ident: (u64, u64),
++    source_ident: (u64, u64),
++    pdf_hashes: Vec<String>,
++    aux_hashes: Vec<String>,
++    source_hashes: Vec<String>,
++    heads: Vec<u64>,
++    epochs: Vec<u64>,
++    stopped: Option<String>,
++}
++
++/// One original P0 publication with a manual capacity-4 EndPreamble/10/20/25
++/// capture set.  All timings are setup facts, never edit rows.
++fn setup_context(out: &Path, name: &'static str) -> Context {
++    let row_dir = out.join(name);
++    std::fs::create_dir_all(&row_dir).expect("row dir");
++    let run = row_dir.join("run");
++    copy_tree_preserving(Path::new(REAL_02010), &run);
++
++    let t = Instant::now();
++    let session = open_fs_cont(&run);
++    let session_new = t.elapsed().as_nanos() as u64;
++    let t = Instant::now();
++    let mut owner = session.start(disk_request()).expect("original start");
++    let start = t.elapsed().as_nanos() as u64;
++    let run_token = owner.run_token().expect("original run token").clone();
++    let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).expect("capacity"));
++
++    let t = Instant::now();
++    match owner
++        .try_run_until(SnapshotBoundary::EndPreamble)
++        .expect("pause EndPreamble")
++    {
++        RunUntil::Paused(status) => assert_eq!(status.pages, 0, "{name}: preamble pages"),
++        RunUntil::Finished(status) => panic!("{name}: finished at preamble: {status:?}"),
++    }
++    let run_to_boundary = t.elapsed().as_nanos() as u64;
++    let source_sha0 = sha(&std::fs::read(run.join("main.tex")).expect("source"));
++    let mut capture_times = Vec::new();
++    let t = Instant::now();
++    let pre = retain_capture(&mut pool, &session, &mut owner, "preamble", 0, &source_sha0);
++    capture_times.push(t.elapsed().as_nanos() as u64);
++
++    let mut advance = |pages: i32, capture_times: &mut Vec<u64>| {
++        let t = Instant::now();
++        match owner
++            .try_continue_until(ShippedPageTarget::new(pages).expect("page target"))
++            .expect("continue to page")
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, pages, "{name}: page {pages} status"),
++            RunUntil::Finished(status) => panic!("{name}: finished before page {pages}: {status:?}"),
++        }
++        let advance_ns = t.elapsed().as_nanos() as u64;
++        let t = Instant::now();
++        let name: &'static str = match pages {
++            10 => "page10",
++            20 => "page20",
++            25 => "page25",
++            other => panic!("unexpected page {other}"),
++        };
++        let meta = retain_capture(&mut pool, &session, &mut owner, name, pages, &source_sha0);
++        let retain_ns = t.elapsed().as_nanos() as u64;
++        capture_times.push(advance_ns);
++        capture_times.push(retain_ns);
++        meta
++    };
++    let ten = advance(10, &mut capture_times);
++    let twenty = advance(20, &mut capture_times);
++    let twentyfive = advance(25, &mut capture_times);
++    assert_eq!(pool.len(), 4, "{name}: original pool size");
++
++    // PREPASS oracle copy before the original continuation/publication.
++    let prepass0 = inventory(&run);
++    let oracle0_dir = row_dir.join("oracle-p0");
++    copy_tree_preserving(&run, &oracle0_dir);
++    assert_copy_preserved(&prepass0, &inventory(&oracle0_dir), &format!("{name} prepass p0"));
++
++    let t = Instant::now();
++    owner.try_continue().expect("original finish");
++    let original_continue = t.elapsed().as_nanos() as u64;
++    let p0_artifacts = artifacts(&mut owner);
++    let p0_terminal = terminal(&owner);
++    let p0_status = owner.status();
++    let t = Instant::now();
++    let committed0 = owner.commit().expect("original commit");
++    let original_commit = t.elapsed().as_nanos() as u64;
++    let p0 = pass_from(&run, &committed0, p0_artifacts, p0_terminal, p0_status);
++    let (oracle0, oracle0_times) = ordinary_oracle(&oracle0_dir);
++    assert_pass_equal(&p0, &oracle0, &format!("{name} P0"));
++    assert_eq!(p0.continuity_head, Some(1), "{name}: P0 head");
++    let aux0 = sha(artifact_named(&p0.artifacts, "main.aux"));
++    assert_ne!(
++        artifact_named(&p0.artifacts, "main.aux").len(),
++        0,
++        "{name}: real aux empty"
++    );
++    save_pass(out, &format!("{name}/p0"), &p0, &prepass0);
++    save_pass(out, &format!("{name}/oracle-p0"), &oracle0, &prepass0);
++    std::fs::write(
++        row_dir.join("setup.txt"),
++        format!(
++            "context={name}\tsession_new_ns={session_new}\tstart_ns={start}\trun_to_boundary_ns={run_to_boundary}\tcapture_times_ns={:?}\toriginal_continue_ns={original_continue}\toriginal_commit_ns={original_commit}\toracle0_total_ns={}\toracle0_setup_ns={}\toracle0_start_ns={}\toracle0_compile_ns={}\toracle0_commit_ns={}\n",
++            capture_times,
++            oracle0_times.total(),
++            oracle0_times.setup,
++            oracle0_times.start,
++            oracle0_times.compile,
++            oracle0_times.commit
++        ),
++    )
++    .expect("setup txt");
++    jrow(
++        out,
++        &[
++            jstr("context", name),
++            jstr("pass", "p0"),
++            jstr("kind", "setup-original"),
++            jnum("pages", p0.status.pages),
++            jnum("head", 1),
++            jnum("request_epoch", session.continuity_request_epoch().unwrap_or(0)),
++            jstr("source_sha", &sha(&std::fs::read(run.join("main.tex")).expect("source"))),
++            jstr("aux_sha", &aux0),
++            jstr("pdf_sha", &sha(artifact_named(&p0.artifacts, "main.pdf"))),
++            jstr("log_sha", &sha(artifact_named(&p0.artifacts, "main.log"))),
++            jstr("artifacts_sha", &artifacts_digest(&p0.artifacts)),
++            jstr("terminal_sha", &sha(&p0.terminal)),
++            jstr("published", &published_hashes(&p0)),
++            jnum("session_new_ns", session_new),
++            jnum("start_ns", start),
++            jnum("run_to_boundary_ns", run_to_boundary),
++            jnum("original_continue_ns", original_continue),
++            jnum("original_commit_ns", original_commit),
++            jnum("oracle0_total_ns", oracle0_times.total()),
++            jstr("owner_state", &owner_state_name(&session)),
++        ],
++    );
++
++    let epoch0 = session.continuity_request_epoch().unwrap_or(0);
++    let mut captures = vec![pre, ten, twenty, twentyfive];
++    for capture in &mut captures {
++        std::fs::write(
++            row_dir.join(format!("capture-{}.tsv", capture.name)),
++            format!(
++                "boundary={}\tpages={}\tprefix_len={}\tnext_line={}\tprefix_sha={}\tcapture_head={}\tcapture_epoch={}\tcapture_generation={}\tworld_digest={}\tfingerprint={}\tcapture_ptr={}\tretention_id={}\n",
++                capture.boundary,
++                capture.pages,
++                capture.prefix_len,
++                capture.next_line,
++                capture.prefix_sha,
++                capture.capture_head,
++                capture.capture_epoch,
++                capture.capture_generation,
++                capture.world_digest,
++                capture.fingerprint,
++                capture.capture_ptr,
++                capture.id_value
++            ),
++        )
++        .expect("capture tsv");
++    }
++
++    Context {
++        name,
++        run: run.clone(),
++        row_dir,
++        session,
++        pool,
++        run_token,
++        captures,
++        aux0: aux0.clone(),
++        pdf_inodes: inode_map(&p0),
++        dir_ident: dir_ident(&run),
++        source_ident: file_ident(&run.join("main.tex")),
++        pdf_hashes: vec![sha(artifact_named(&p0.artifacts, "main.pdf"))],
++        aux_hashes: vec![aux0],
++        source_hashes: vec![sha(&std::fs::read(run.join("main.tex")).expect("source"))],
++        heads: vec![1],
++        epochs: vec![epoch0],
++        stopped: None,
++    }
++}
++
++struct OracleStaging {
++    prepass: Vec<Inv>,
++    dir: PathBuf,
++}
++
++/// Copy the actual pre-edit state (bytes + metadata) to a separate oracle dir.
++/// The oracle is NOT compiled here: that is only allowed after the wall timer.
++fn stage_oracle(run: &Path, dir: &Path, label: &str) -> OracleStaging {
++    let prepass = inventory(run);
++    copy_tree_preserving(run, dir);
++    assert_copy_preserved(&prepass, &inventory(dir), label);
++    OracleStaging {
++        prepass,
++        dir: dir.to_path_buf(),
++    }
++}
++
++/// After the wall: copy ONLY the actual admitted current main source+metadata
++/// into the saved prepass oracle inputs.  Every other oracle file stays at its
++/// PREpublication bytes/metadata.
++fn finish_oracle(mut staging: OracleStaging, run: &Path, label: &str) -> (Vec<Inv>, Vec<Inv>) {
++    let live_source = std::fs::read(run.join("main.tex")).expect("live source");
++    copy_file_preserving(&run.join("main.tex"), &staging.dir.join("main.tex"));
++    let saved = std::fs::read(staging.dir.join("main.tex")).expect("saved source");
++    assert_eq!(sha(&saved), sha(&live_source), "{label}: oracle source bytes");
++    assert_eq!(
++        mtime_ns(&staging.dir.join("main.tex")),
++        mtime_ns(&run.join("main.tex")),
++        "{label}: oracle source mtime"
++    );
++    let after = inventory(&staging.dir);
++    assert_eq!(after.len(), staging.prepass.len(), "{label}: oracle file count");
++    for (before, now) in staging.prepass.iter().zip(&after) {
++        assert_eq!(before.rel, now.rel, "{label}: oracle file name");
++        if before.rel == "main.tex" {
++            continue;
++        }
++        assert_eq!(before.len, now.len, "{label}: oracle {} len", before.rel);
++        assert_eq!(before.sha, now.sha, "{label}: oracle {} bytes", before.rel);
++        assert_eq!(
++            before.mtime_ns, now.mtime_ns,
++            "{label}: oracle {} mtime",
++            before.rel
++        );
++    }
++    (staging.prepass, after)
++}
++
++fn source_sha(run: &Path) -> String {
++    sha(&std::fs::read(run.join("main.tex")).expect("source"))
++}
++
++fn check_context_identity(ctx: &Context, pass: &Pass, head: u64, epoch: u64, label: &str) {
++    assert_eq!(
++        inode_map(pass),
++        ctx.pdf_inodes,
++        "{label}: published inodes not retained"
++    );
++    assert_eq!(dir_ident(&ctx.run), ctx.dir_ident, "{label}: run dir replaced");
++    assert_eq!(
++        file_ident(&ctx.run.join("main.tex")),
++        ctx.source_ident,
++        "{label}: main source inode changed"
++    );
++    assert_eq!(pass.continuity_head, Some(head), "{label}: pass head");
++    assert_eq!(
++        ctx.session.continuity_head(),
++        Some(head),
++        "{label}: session head"
++    );
++    assert_eq!(
++        ctx.session.continuity_request_epoch(),
++        Some(epoch),
++        "{label}: session epoch"
++    );
++}
++
++/// Early edit.  A: select old preamble, page-1 pause, finish, commit.
++/// B: select old preamble, stage derived EndPreamble while paused, page-1 pause,
++/// continue 10/20/25 staging each, finish, commit, promote.
++fn early_pass(ctx: &mut Context, refresh: bool, taps: bool) -> Result<(), String> {
++    let label = format!("{}/early", ctx.name);
++    let current = std::fs::read(ctx.run.join("main.tex")).expect("source");
++    let next = early_source(&current, EARLY_OLD, EARLY_NEW1);
++    let staging = stage_oracle(&ctx.run, &ctx.row_dir.join("oracle-early"), &label);
++    let mut wall = Wall::default();
++
++    let wall_start = Instant::now();
++    let t = tick(taps);
++    std::fs::write(ctx.run.join("main.tex"), &next).expect("source write");
++    wall.source_write = took(t);
++
++    let t = tick(taps);
++    ctx.session
++        .request_source_revision(&disk_request())
++        .map_err(|error| format!("request: {error:?}"))?;
++    wall.request = took(t);
++    let request_epoch = ctx.session.continuity_request_epoch().expect("epoch");
++
++    let t = tick(taps);
++    let outcome = ctx
++        .pool
++        .select(&ctx.session, &ctx.run_token, EditedInput::Disk);
++    wall.select = took(t);
++    let selected = match outcome {
++        SelectionOutcome::Selected(selected) => selected,
++        SelectionOutcome::NotSelected(failure) => {
++            return Err(format!(
++                "select refused: kind={:?} candidates={:?}",
++                failure.kind,
++                failure
++                    .candidates
++                    .iter()
++                    .map(|c| format!("id={} {:?}", c.id.value(), c.rejection))
++                    .collect::<Vec<_>>()
++            ));
++        }
++    };
++    let selected_id = selected.id.value();
++    let selected_snapshot: &SessionSnapshot = &selected.snapshot;
++    let selected_prefix = match &selected_snapshot.edit_baseline {
++        EditSnapshotBaseline::Available { prefix, .. } => {
++            (prefix.raw_prefix_len, prefix.next_line, hex32(&prefix.raw_prefix_sha256))
++        }
++        EditSnapshotBaseline::Unavailable(reason) => {
++            return Err(format!("selected baseline unavailable: {reason:?}"));
++        }
++    };
++    let selected_boundary = format!("{:?}", selected_snapshot.boundary());
++    let selected_ptr = Arc::as_ptr(&selected_snapshot.capture_id) as usize as u64;
++    let selected_cont = selected_snapshot
++        .continuity
++        .as_ref()
++        .expect("selected continuity");
++    let selected_facts = (
++        selected_cont.capture_head,
++        selected_cont.capture_request_epoch,
++        selected_cont.capture_generation,
++        hex32(&selected_cont.world_digest),
++        selected_snapshot.fingerprint(),
++    );
++    let ticket_facts = {
++        let ticket = &selected
++            .admission
++            .continuity
++            .as_ref()
++            .expect("continuity admission")
++            .ticket;
++        (
++            ticket.request_epoch(),
++            ticket.expected_head(),
++            ticket.source_sha256().map(|bytes| hex32(&bytes)),
++        )
++    };
++    let (ticket_epoch, ticket_head, ticket_source) = ticket_facts;
++    assert_eq!(ticket_epoch, request_epoch, "{label}: ticket epoch");
++    assert_eq!(ticket_head, 1, "{label}: ticket head before commit");
++
++    let t = tick(taps);
++    let mut branch = selected
++        .instantiate()
++        .map_err(|error| format!("instantiate: {error:?}"))?;
++    wall.instantiate = took(t);
++    assert_eq!(
++        branch
++            .continuity_ticket()
++            .and_then(|ticket| ticket.source_sha256())
++            .map(|bytes| hex32(&bytes)),
++        ticket_source,
++        "{label}: branch source"
++    );
++
++    if refresh {
++        // The edited branch is already paused at its instantiated EndPreamble
++        // prepass boundary; immediately stage the derived preamble there.
++        let t = tick(taps);
++        ctx.pool
++            .begin_staged(&ctx.session, &branch)
++            .map_err(|error| format!("initial staged preamble refused: {error:?}"))?;
++        wall.stage_begin = took(t);
++        let t = tick(taps);
++        ctx.pool
++            .capture_staged(&branch)
++            .map_err(|error| format!("stage preamble: {error:?}"))?;
++        wall.stage_pre = took(t);
++        let staged_pre = computed_staged(
++            "staged-preamble",
++            0,
++            4462,
++            130,
++            1,
++            request_epoch,
++            1,
++            &next,
++        );
++
++        let t = tick(taps);
++        match branch
++            .try_continue_until(ShippedPageTarget::new(1).expect("page 1"))
++            .map_err(|error| format!("page1: {error:?}"))?
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, 1, "{label}: page1 pages"),
++            RunUntil::Finished(status) => {
++                return Err(format!("page1 finished: {status:?}"));
++            }
++        }
++        wall.continue_all += took(t);
++        let page1_offset = wall_start.elapsed().as_nanos() as u64;
++
++        let t = tick(taps);
++        match branch
++            .try_continue_until(ShippedPageTarget::new(10).expect("page 10"))
++            .map_err(|error| format!("page10: {error:?}"))?
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, 10, "{label}: page10"),
++            RunUntil::Finished(status) => return Err(format!("page10 finished: {status:?}")),
++        }
++        wall.continue_all += took(t);
++        let t = tick(taps);
++        ctx.pool
++            .capture_staged(&branch)
++            .map_err(|error| format!("stage10: {error:?}"))?;
++        wall.stage10 = took(t);
++        let staged10 = computed_staged(
++            "staged-10",
++            10,
++            46359,
++            708,
++            1,
++            request_epoch,
++            1,
++            &next,
++        );
++
++        let t = tick(taps);
++        match branch
++            .try_continue_until(ShippedPageTarget::new(20).expect("page 20"))
++            .map_err(|error| format!("page20: {error:?}"))?
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, 20, "{label}: page20"),
++            RunUntil::Finished(status) => return Err(format!("page20 finished: {status:?}")),
++        }
++        wall.continue_all += took(t);
++        let t = tick(taps);
++        ctx.pool
++            .capture_staged(&branch)
++            .map_err(|error| format!("stage20: {error:?}"))?;
++        wall.stage20 = took(t);
++        let staged20 = computed_staged(
++            "staged-20",
++            20,
++            75306,
++            1227,
++            1,
++            request_epoch,
++            1,
++            &next,
++        );
++
++        let t = tick(taps);
++        match branch
++            .try_continue_until(ShippedPageTarget::new(25).expect("page 25"))
++            .map_err(|error| format!("page25: {error:?}"))?
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, 25, "{label}: page25"),
++            RunUntil::Finished(status) => return Err(format!("page25 finished: {status:?}")),
++        }
++        wall.continue_all += took(t);
++        let t = tick(taps);
++        ctx.pool
++            .capture_staged(&branch)
++            .map_err(|error| format!("stage25: {error:?}"))?;
++        wall.stage25 = took(t);
++        let staged25 = computed_staged(
++            "staged-25",
++            25,
++            92553,
++            1510,
++            1,
++            request_epoch,
++            1,
++            &next,
++        );
++        assert_eq!(ctx.pool.staged_len(), 4, "{label}: staged set size");
++
++        let t = tick(taps);
++        branch
++            .try_continue()
++            .map_err(|error| format!("finish: {error:?}"))?;
++        wall.continue_all += took(t);
++
++        let t = tick(taps);
++        let arts = artifacts(&mut branch);
++        let term = terminal(&branch);
++        wall.artifact = took(t);
++        let status = branch.status();
++        let t = tick(taps);
++        let committed = branch
++            .commit()
++            .map_err(|error| format!("commit: {error:?}"))?;
++        wall.commit = took(t);
++        assert_eq!(committed.continuity_head, Some(2), "{label}: head");
++        let t = tick(taps);
++        ctx.pool
++            .promote_staged(&ctx.session, &committed)
++            .map_err(|error| format!("promote: {error:?}"))?;
++        wall.promote = took(t);
++        wall.page1_offset = page1_offset;
++        wall.total = wall_start.elapsed().as_nanos() as u64;
++
++        // Wall ended.  Only now finish the oracle and read evidence.
++        let (prepass, oracle_inv) = finish_oracle(staging, &ctx.run, &label);
++        let (oracle, oracle_times) = ordinary_oracle(&ctx.row_dir.join("oracle-early"));
++        let pass = pass_from(&ctx.run, &committed, arts, term, status);
++        assert_pass_equal(&pass, &oracle, &label);
++        check_context_identity(ctx, &pass, 2, request_epoch, &label);
++        assert_eq!(
++            ctx.session.continuity_generation(),
++            Some(1),
++            "{label}: generation"
++        );
++        assert_eq!(ctx.pool.generation(), 1, "{label}: pool generation");
++        assert_eq!(ctx.pool.len(), 4, "{label}: promoted pool size");
++        assert_eq!(ctx.pool.staged_len(), 0, "{label}: staged consumed");
++        let aux = sha(artifact_named(&pass.artifacts, "main.aux"));
++        assert_eq!(aux, ctx.aux0, "{label}: aux changed");
++        let pdf = sha(artifact_named(&pass.artifacts, "main.pdf"));
++        assert_ne!(pdf, ctx.pdf_hashes[0], "{label}: PDF not distinct");
++        save_pass(out_root().as_path(), &label, &pass, &prepass);
++        save_pass(
++            out_root().as_path(),
++            &format!("{}/oracle-early", ctx.name),
++            &oracle,
++            &prepass,
++        );
++        std::fs::write(
++            ctx.row_dir.join("early-wall.tsv"),
++            format!("context={}\trefresh={refresh}\t{}\toracle_total_ns={}\n", ctx.name, wall.tsv(), oracle_times.total()),
++        )
++        .expect("early wall tsv");
++        jrow(
++            out_root().as_path(),
++            &[
++                jstr("context", ctx.name),
++                jstr("pass", "early"),
++                jstr("kind", if refresh { "refresh" } else { "control" }),
++                jbool("refresh", refresh),
++                jnum("pages", pass.status.pages),
++                jnum("head", 2),
++                jnum("request_epoch", request_epoch),
++                jnum("ticket_head", ticket_head),
++                jnum("ticket_epoch", ticket_epoch),
++                jnum("selected_id", selected_id),
++                jstr("selected_boundary", &selected_boundary),
++                jnum("selected_prefix_len", selected_prefix.0),
++                jnum("selected_next_line", selected_prefix.1),
++                jstr("selected_prefix_sha", &selected_prefix.2),
++                jnum("selected_capture_head", selected_facts.0),
++                jnum("selected_capture_epoch", selected_facts.1),
++                jnum("selected_capture_generation", selected_facts.2),
++                jstr("selected_world_digest", &selected_facts.3),
++                jstr("selected_fingerprint", &selected_facts.4),
++                jnum("selected_ptr", selected_ptr),
++                jstr("staged_preamble_boundary", &staged_pre.boundary),
++                jstr("staged10_boundary", &staged10.boundary),
++                jstr("staged20_boundary", &staged20.boundary),
++                jstr("staged25_boundary", &staged25.boundary),
++                jnum("staged10_prefix_len", staged10.prefix_len),
++                jnum("staged20_prefix_len", staged20.prefix_len),
++                jnum("staged25_next_line", staged25.next_line),
++                jnum("staged10_capture_generation", staged10.capture_generation),
++                jnum("staged25_capture_generation", staged25.capture_generation),
++                jstr("staged_preamble_prefix_sha", &staged_pre.prefix_sha),
++                jstr("staged10_prefix_sha", &staged10.prefix_sha),
++                jstr("staged20_prefix_sha", &staged20.prefix_sha),
++                jstr("staged25_prefix_sha", &staged25.prefix_sha),
++                jnum("staged_preamble_prefix_len", staged_pre.prefix_len),
++                jnum("staged25_prefix_len", staged25.prefix_len),
++                jstr("source_sha", &source_sha(&ctx.run)),
++                jstr("oracle_source_sha", &inv_find(&oracle_inv, "main.tex").map(|i| i.sha.clone()).unwrap_or_default()),
++                jstr("aux_sha", &aux),
++                jstr("pdf_sha", &pdf),
++                jstr("artifacts_sha", &artifacts_digest(&pass.artifacts)),
++                jstr("terminal_sha", &sha(&pass.terminal)),
++                jstr("published", &published_hashes(&pass)),
++                jstr("owner_state", &owner_state_name(&ctx.session)),
++                jnum("oracle_total_ns", oracle_times.total()),
++                jnum("wall_total_ns", wall.total),
++                jnum("accounted_ns", wall.accounted()),
++                jnum("residual_ns", wall.residual()),
++                jnum("page1_offset_ns", wall.page1_offset),
++            ],
++        );
++        assert!(wall.residual() >= 0, "{label}: wall accounting exceeded");
++        assert!(
++            wall.residual() < 5_000_000,
++            "{label}: hidden wall gap {} ns",
++            wall.residual()
++        );
++        ctx.pdf_hashes.push(pdf);
++        ctx.aux_hashes.push(aux);
++        ctx.source_hashes.push(source_sha(&ctx.run));
++        ctx.heads.push(2);
++        ctx.epochs.push(request_epoch);
++        Ok(())
++    } else {
++        let t = tick(taps);
++        match branch
++            .try_continue_until(ShippedPageTarget::new(1).expect("page 1"))
++            .map_err(|error| format!("page1: {error:?}"))?
++        {
++            RunUntil::Paused(status) => assert_eq!(status.pages, 1, "{label}: page1 pages"),
++            RunUntil::Finished(status) => return Err(format!("page1 finished: {status:?}")),
++        }
++        wall.continue_all += took(t);
++        wall.page1_offset = wall_start.elapsed().as_nanos() as u64;
++
++        let t = tick(taps);
++        branch
++            .try_continue()
++            .map_err(|error| format!("finish: {error:?}"))?;
++        wall.continue_all += took(t);
++
++        let t = tick(taps);
++        let arts = artifacts(&mut branch);
++        let term = terminal(&branch);
++        wall.artifact = took(t);
++        let status = branch.status();
++        let t = tick(taps);
++        let committed = branch
++            .commit()
++            .map_err(|error| format!("commit: {error:?}"))?;
++        wall.commit = took(t);
++        wall.total = wall_start.elapsed().as_nanos() as u64;
++
++        let (prepass, oracle_inv) = finish_oracle(staging, &ctx.run, &label);
++        let (oracle, oracle_times) = ordinary_oracle(&ctx.row_dir.join("oracle-early"));
++        let pass = pass_from(&ctx.run, &committed, arts, term, status);
++        assert_pass_equal(&pass, &oracle, &label);
++        check_context_identity(ctx, &pass, 2, request_epoch, &label);
++        assert_eq!(ctx.pool.generation(), 0, "{label}: unexpected generation");
++        let aux = sha(artifact_named(&pass.artifacts, "main.aux"));
++        assert_eq!(aux, ctx.aux0, "{label}: aux changed");
++        let pdf = sha(artifact_named(&pass.artifacts, "main.pdf"));
++        assert_ne!(pdf, ctx.pdf_hashes[0], "{label}: PDF not distinct");
++        save_pass(out_root().as_path(), &label, &pass, &prepass);
++        save_pass(
++            out_root().as_path(),
++            &format!("{}/oracle-early", ctx.name),
++            &oracle,
++            &prepass,
++        );
++        std::fs::write(
++            ctx.row_dir.join("early-wall.tsv"),
++            format!("context={}\trefresh={refresh}\t{}\toracle_total_ns={}\n", ctx.name, wall.tsv(), oracle_times.total()),
++        )
++        .expect("early wall tsv");
++        jrow(
++            out_root().as_path(),
++            &[
++                jstr("context", ctx.name),
++                jstr("pass", "early"),
++                jstr("kind", "control"),
++                jbool("refresh", false),
++                jnum("pages", pass.status.pages),
++                jnum("head", 2),
++                jnum("request_epoch", request_epoch),
++                jnum("ticket_head", ticket_head),
++                jnum("ticket_epoch", ticket_epoch),
++                jnum("selected_id", selected_id),
++                jstr("selected_boundary", &selected_boundary),
++                jnum("selected_prefix_len", selected_prefix.0),
++                jnum("selected_next_line", selected_prefix.1),
++                jstr("selected_prefix_sha", &selected_prefix.2),
++                jnum("selected_capture_head", selected_facts.0),
++                jnum("selected_capture_epoch", selected_facts.1),
++                jnum("selected_capture_generation", selected_facts.2),
++                jstr("selected_world_digest", &selected_facts.3),
++                jstr("selected_fingerprint", &selected_facts.4),
++                jnum("selected_ptr", selected_ptr),
++                jstr("staged_preamble_prefix_sha", ""),
++                jstr("source_sha", &source_sha(&ctx.run)),
++                jstr("oracle_source_sha", &inv_find(&oracle_inv, "main.tex").map(|i| i.sha.clone()).unwrap_or_default()),
++                jstr("aux_sha", &aux),
++                jstr("pdf_sha", &pdf),
++                jstr("artifacts_sha", &artifacts_digest(&pass.artifacts)),
++                jstr("terminal_sha", &sha(&pass.terminal)),
++                jstr("published", &published_hashes(&pass)),
++                jstr("owner_state", &owner_state_name(&ctx.session)),
++                jnum("oracle_total_ns", oracle_times.total()),
++                jnum("wall_total_ns", wall.total),
++                jnum("accounted_ns", wall.accounted()),
++                jnum("residual_ns", wall.residual()),
++                jnum("page1_offset_ns", wall.page1_offset),
++            ],
++        );
++        assert!(wall.residual() >= 0, "{label}: wall accounting exceeded");
++        assert!(
++            wall.residual() < 5_000_000,
++            "{label}: hidden wall gap {} ns",
++            wall.residual()
++        );
++        ctx.pdf_hashes.push(pdf);
++        ctx.aux_hashes.push(aux);
++        ctx.source_hashes.push(source_sha(&ctx.run));
++        ctx.heads.push(2);
++        ctx.epochs.push(request_epoch);
++        Ok(())
++    }
++}
++
++fn expected_late_capture(ctx: &Context) -> &'static str {
++    if ctx.name == "A" {
++        "preamble"
++    } else {
++        "staged-25"
++    }
++}
++
++/// One successive late line-1520 edit.  No refresh/stage/promote is possible
++/// here by contract; the already-promoted B pool serves the edit.
++fn late_pass(ctx: &mut Context, index: usize, taps: bool) -> Result<(), String> {
++    let label = format!("{}/e{index}", ctx.name);
++    let current = std::fs::read(ctx.run.join("main.tex")).expect("source");
++    let next = late_source(&current, index);
++    let expected_capture = if ctx.name == "A" {
++        (4462u64, 130usize, 0u64, 0u64, sha(&current[..4462]))
++    } else {
++        (92553u64, 1510usize, 1u64, 1u64, sha(&current[..92553]))
++    };
++    let staging = stage_oracle(
++        &ctx.run,
++        &ctx.row_dir.join(format!("oracle-e{index}")),
++        &label,
++    );
++    let mut wall = Wall::default();
++
++    let wall_start = Instant::now();
++    let t = tick(taps);
++    std::fs::write(ctx.run.join("main.tex"), &next).expect("source write");
++    wall.source_write = took(t);
++
++    let t = tick(taps);
++    ctx.session
++        .request_source_revision(&disk_request())
++        .map_err(|error| format!("request: {error:?}"))?;
++    wall.request = took(t);
++    let request_epoch = ctx.session.continuity_request_epoch().expect("epoch");
++    let head_before = ctx.session.continuity_head().expect("head");
++    let expected_head = head_before + 1;
++
++    let t = tick(taps);
++    let outcome = ctx
++        .pool
++        .select(&ctx.session, &ctx.run_token, EditedInput::Disk);
++    wall.select = took(t);
++    let selected = match outcome {
++        SelectionOutcome::Selected(selected) => selected,
++        SelectionOutcome::NotSelected(failure) => {
++            return Err(format!(
++                "select refused: kind={:?} candidates={:?}",
++                failure.kind,
++                failure
++                    .candidates
++                    .iter()
++                    .map(|c| format!("id={} {:?}", c.id.value(), c.rejection))
++                    .collect::<Vec<_>>()
++            ));
++        }
++    };
++    let selected_id = selected.id.value();
++    let expected_name = expected_late_capture(ctx);
++    let (sel_prefix_len, sel_next_line, sel_prefix_sha) =
++        match &selected.snapshot.edit_baseline {
++            EditSnapshotBaseline::Available { prefix, .. } => (
++                prefix.raw_prefix_len,
++                prefix.next_line,
++                hex32(&prefix.raw_prefix_sha256),
++            ),
++            EditSnapshotBaseline::Unavailable(reason) => {
++                return Err(format!("selected baseline unavailable: {reason:?}"));
++            }
++        };
++    let sel_boundary = format!("{:?}", selected.snapshot.boundary());
++    let sel_ptr = Arc::as_ptr(&selected.snapshot.capture_id) as usize as u64;
++    let sel_fp = selected.snapshot.fingerprint();
++    let sel_cont = selected
++        .snapshot
++        .continuity
++        .as_ref()
++        .expect("selected continuity");
++    let sel_head = sel_cont.capture_head;
++    let sel_epoch = sel_cont.capture_request_epoch;
++    let sel_generation = sel_cont.capture_generation;
++    let sel_world = hex32(&sel_cont.world_digest);
++    assert_eq!(
++        (sel_prefix_len, sel_next_line, sel_generation, sel_head, sel_prefix_sha.clone()),
++        expected_capture,
++        "{label}: selected capture facts"
++    );
++    let ticket_facts = {
++        let ticket = &selected
++            .admission
++            .continuity
++            .as_ref()
++            .expect("continuity admission")
++            .ticket;
++        (
++            ticket.request_epoch(),
++            ticket.expected_head(),
++            ticket.source_sha256().map(|bytes| hex32(&bytes)),
++        )
++    };
++    let (ticket_epoch, ticket_head, ticket_source) = ticket_facts;
++    assert_eq!(ticket_epoch, request_epoch, "{label}: ticket epoch");
++    assert_eq!(ticket_head, head_before, "{label}: ticket head before commit");
++
++    let t = tick(taps);
++    let mut branch = selected
++        .instantiate()
++        .map_err(|error| format!("instantiate: {error:?}"))?;
++    wall.instantiate = took(t);
++    assert_eq!(
++        branch
++            .continuity_ticket()
++            .and_then(|ticket| ticket.source_sha256())
++            .map(|bytes| hex32(&bytes)),
++        ticket_source,
++        "{label}: branch source"
++    );
++
++    let t = tick(taps);
++    let status = branch
++        .try_continue()
++        .map_err(|error| format!("continue: {error:?}"))?;
++    wall.continue_all = took(t);
++    assert!(!status.exit_failure, "{label}: exit failure");
++    assert_eq!(status.pages, 27, "{label}: pages");
++
++    let t = tick(taps);
++    let arts = artifacts(&mut branch);
++    let term = terminal(&branch);
++    wall.artifact = took(t);
++    let t = tick(taps);
++    let committed = branch
++        .commit()
++        .map_err(|error| format!("commit: {error:?}"))?;
++    wall.commit = took(t);
++    wall.total = wall_start.elapsed().as_nanos() as u64;
++
++    let (prepass, oracle_inv) = finish_oracle(staging, &ctx.run, &label);
++    let (oracle, oracle_times) = ordinary_oracle(&ctx.row_dir.join(format!("oracle-e{index}")));
++    let pass = pass_from(&ctx.run, &committed, arts, term, status);
++    assert_pass_equal(&pass, &oracle, &label);
++    check_context_identity(ctx, &pass, expected_head, request_epoch, &label);
++    assert_eq!(
++        ctx.pool.generation(),
++        if ctx.name == "A" { 0 } else { 1 },
++        "{label}: pool generation"
++    );
++    let aux = sha(artifact_named(&pass.artifacts, "main.aux"));
++    assert_eq!(aux, ctx.aux0, "{label}: aux changed");
++    let pdf = sha(artifact_named(&pass.artifacts, "main.pdf"));
++    assert!(
++        !ctx.pdf_hashes.contains(&pdf),
++        "{label}: PDF not distinct"
++    );
++    assert_eq!(
++        inv_find(&prepass, "main.aux").map(|i| i.sha.clone()),
++        Some(ctx.aux0.clone()),
++        "{label}: prepass aux changed"
++    );
++    save_pass(out_root().as_path(), &label, &pass, &prepass);
++    save_pass(
++        out_root().as_path(),
++        &format!("{}/oracle-e{index}", ctx.name),
++        &oracle,
++        &prepass,
++    );
++    std::fs::write(
++        ctx.row_dir.join(format!("timing-e{index}.tsv")),
++        format!(
++            "context={}\tedit={}\tclass={}\tpages={}\thead={}\trequest_epoch={}\texpected_capture={}\t{}\toracle_ordinary_total_ns={}\toracle_setup_ns={}\toracle_start_ns={}\toracle_compile_ns={}\toracle_commit_ns={}\n",
++            ctx.name,
++            index,
++            if index <= 2 { "warmup" } else { "measured" },
++            pass.status.pages,
++            expected_head,
++            request_epoch,
++            expected_name,
++            wall.tsv(),
++            oracle_times.total(),
++            oracle_times.setup,
++            oracle_times.start,
++            oracle_times.compile,
++            oracle_times.commit
++        ),
++    )
++    .expect("timing tsv");
++    jrow(
++        out_root().as_path(),
++        &[
++            jstr("context", ctx.name),
++            jstr("pass", &format!("e{index}")),
++            jstr("kind", if index <= 2 { "warmup" } else { "measured" }),
++            jnum("edit", index),
++            jnum("pages", pass.status.pages),
++            jnum("head", expected_head),
++            jnum("request_epoch", request_epoch),
++            jnum("ticket_head", ticket_head),
++            jnum("ticket_epoch", ticket_epoch),
++            jnum("selected_id", selected_id),
++            jstr("expected_capture", expected_name),
++            jstr("selected_boundary", &sel_boundary),
++            jnum("selected_prefix_len", sel_prefix_len),
++            jnum("selected_next_line", sel_next_line),
++            jstr("selected_prefix_sha", &sel_prefix_sha),
++            jnum("selected_capture_head", sel_head),
++            jnum("selected_capture_epoch", sel_epoch),
++            jnum("selected_capture_generation", sel_generation),
++            jstr("selected_world_digest", &sel_world),
++            jstr("selected_fingerprint", &sel_fp),
++            jnum("selected_ptr", sel_ptr),
++            jstr("source_sha", &source_sha(&ctx.run)),
++            jstr("oracle_source_sha", &inv_find(&oracle_inv, "main.tex").map(|i| i.sha.clone()).unwrap_or_default()),
++            jstr("aux_sha", &aux),
++            jstr("pdf_sha", &pdf),
++            jstr("artifacts_sha", &artifacts_digest(&pass.artifacts)),
++            jstr("terminal_sha", &sha(&pass.terminal)),
++            jstr("published", &published_hashes(&pass)),
++            jstr("owner_state", &owner_state_name(&ctx.session)),
++            jnum("oracle_total_ns", oracle_times.total()),
++            jnum("wall_total_ns", wall.total),
++            jnum("accounted_ns", wall.accounted()),
++            jnum("residual_ns", wall.residual()),
++            jnum("page1_offset_ns", 0),
++        ],
++    );
++    assert!(wall.residual() >= 0, "{label}: wall accounting exceeded");
++    assert!(
++        wall.residual() < 5_000_000,
++        "{label}: hidden wall gap {} ns",
++        wall.residual()
++    );
++    ctx.pdf_hashes.push(pdf);
++    ctx.aux_hashes.push(aux);
++    ctx.source_hashes.push(source_sha(&ctx.run));
++    ctx.heads.push(expected_head);
++    ctx.epochs.push(request_epoch);
++    Ok(())
++}
++
++/// Optional descriptive second-early edit in B: the promoted derived preamble
++/// is still a valid fallback, but a second staged generation must refuse.
++fn second_early_pass(ctx: &mut Context, taps: bool) -> Result<(), String> {
++    let label = format!("{}/second-early", ctx.name);
++    let current = std::fs::read(ctx.run.join("main.tex")).expect("source");
++    let next = early_source(&current, EARLY_NEW1, EARLY_NEW2);
++    let staging = stage_oracle(&ctx.run, &ctx.row_dir.join("oracle-second-early"), &label);
++    let mut wall = Wall::default();
++
++    let wall_start = Instant::now();
++    let t = tick(taps);
++    std::fs::write(ctx.run.join("main.tex"), &next).expect("source write");
++    wall.source_write = took(t);
++    let t = tick(taps);
++    ctx.session
++        .request_source_revision(&disk_request())
++        .map_err(|error| format!("request: {error:?}"))?;
++    wall.request = took(t);
++    let request_epoch = ctx.session.continuity_request_epoch().expect("epoch");
++    let head_before = ctx.session.continuity_head().expect("head");
++    let expected_head = head_before + 1;
++
++    let t = tick(taps);
++    let outcome = ctx
++        .pool
++        .select(&ctx.session, &ctx.run_token, EditedInput::Disk);
++    wall.select = took(t);
++    let selected = match outcome {
++        SelectionOutcome::Selected(selected) => selected,
++        SelectionOutcome::NotSelected(failure) => {
++            return Err(format!("second-early select refused: {failure:?}"));
++        }
++    };
++    let expected_name = "staged-preamble";
++    let sel_prefix_len = match &selected.snapshot.edit_baseline {
++        EditSnapshotBaseline::Available { prefix, .. } => prefix.raw_prefix_len,
++        EditSnapshotBaseline::Unavailable(reason) => {
++            return Err(format!("selected baseline unavailable: {reason:?}"));
++        }
++    };
++    let sel_ptr = Arc::as_ptr(&selected.snapshot.capture_id) as usize as u64;
++    let sel_generation = selected
++        .snapshot
++        .continuity
++        .as_ref()
++        .expect("selected continuity")
++        .capture_generation;
++    let ticket_head = {
++        let ticket = &selected
++            .admission
++            .continuity
++            .as_ref()
++            .expect("continuity admission")
++            .ticket;
++        ticket.expected_head()
++    };
++    assert_eq!(ticket_head, head_before, "{label}: ticket head before commit");
++    assert_eq!(sel_generation, 1, "{label}: selected generation");
++    assert_eq!(sel_prefix_len, 4462, "{label}: selected preamble prefix");
++
++    let t = tick(taps);
++    let mut branch = selected
++        .instantiate()
++        .map_err(|error| format!("instantiate: {error:?}"))?;
++    wall.instantiate = took(t);
++
++    // Expected refusal: a second staged generation is unsupported.
++    let t = tick(taps);
++    let stage_refusal = match ctx.pool.begin_staged(&ctx.session, &branch) {
++        Ok(()) => return Err("chained begin_staged unexpectedly accepted".into()),
++        Err(error) => format!("{error:?}"),
++    };
++    wall.stage_begin = took(t);
++    assert!(
++        stage_refusal.contains("chained staged promotion is unsupported"),
++        "{label}: unexpected stage refusal {stage_refusal}"
++    );
++    assert!(!ctx.pool.has_staged(), "{label}: staged state leaked");
++
++    let t = tick(taps);
++    let status = branch
++        .try_continue()
++        .map_err(|error| format!("continue: {error:?}"))?;
++    wall.continue_all = took(t);
++    assert_eq!(status.pages, 27, "{label}: pages");
++    let t = tick(taps);
++    let arts = artifacts(&mut branch);
++    let term = terminal(&branch);
++    wall.artifact = took(t);
++    let t = tick(taps);
++    let committed = branch
++        .commit()
++        .map_err(|error| format!("commit: {error:?}"))?;
++    wall.commit = took(t);
++    wall.total = wall_start.elapsed().as_nanos() as u64;
++
++    let (prepass, oracle_inv) = finish_oracle(staging, &ctx.run, &label);
++    let (oracle, oracle_times) =
++        ordinary_oracle(&ctx.row_dir.join("oracle-second-early"));
++    let pass = pass_from(&ctx.run, &committed, arts, term, status);
++    assert_pass_equal(&pass, &oracle, &label);
++    check_context_identity(ctx, &pass, expected_head, request_epoch, &label);
++    assert_eq!(ctx.pool.generation(), 1, "{label}: generation advanced");
++    let aux = sha(artifact_named(&pass.artifacts, "main.aux"));
++    assert_eq!(aux, ctx.aux0, "{label}: aux changed");
++    let pdf = sha(artifact_named(&pass.artifacts, "main.pdf"));
++    assert!(!ctx.pdf_hashes.contains(&pdf), "{label}: PDF not distinct");
++    assert_eq!(sha(&next), source_sha(&ctx.run), "{label}: source");
++    save_pass(out_root().as_path(), &label, &pass, &prepass);
++    save_pass(
++        out_root().as_path(),
++        &format!("{}/oracle-second-early", ctx.name),
++        &oracle,
++        &prepass,
++    );
++    std::fs::write(
++        ctx.row_dir.join("second-early-wall.tsv"),
++        format!("context={}\t{}\toracle_total_ns={}\n", ctx.name, wall.tsv(), oracle_times.total()),
++    )
++    .expect("second early wall tsv");
++    jrow(
++        out_root().as_path(),
++        &[
++            jstr("context", ctx.name),
++            jstr("pass", "second-early"),
++            jstr("kind", "descriptive-fallback"),
++            jnum("pages", pass.status.pages),
++            jnum("head", expected_head),
++            jnum("request_epoch", request_epoch),
++            jnum("selected_capture_generation", sel_generation),
++            jnum("selected_prefix_len", sel_prefix_len),
++            jnum("selected_ptr", sel_ptr),
++            jstr("expected_capture", expected_name),
++            jstr("begin_staged_refusal", &stage_refusal),
++            jbool("staged_state_leaked", ctx.pool.has_staged()),
++            jstr("source_sha", &source_sha(&ctx.run)),
++            jstr("oracle_source_sha", &inv_find(&oracle_inv, "main.tex").map(|i| i.sha.clone()).unwrap_or_default()),
++            jstr("aux_sha", &aux),
++            jstr("pdf_sha", &pdf),
++            jstr("artifacts_sha", &artifacts_digest(&pass.artifacts)),
++            jstr("terminal_sha", &sha(&pass.terminal)),
++            jstr("published", &published_hashes(&pass)),
++            jnum("oracle_total_ns", oracle_times.total()),
++            jnum("wall_total_ns", wall.total),
++            jnum("accounted_ns", wall.accounted()),
++            jnum("residual_ns", wall.residual()),
++        ],
++    );
++    assert!(wall.residual() >= 0);
++    assert!(wall.residual() < 5_000_000);
++    ctx.pdf_hashes.push(pdf);
++    ctx.aux_hashes.push(aux);
++    ctx.source_hashes.push(source_sha(&ctx.run));
++    ctx.heads.push(expected_head);
++    ctx.epochs.push(request_epoch);
++    Ok(())
++}
++
++fn inv_find<'a>(rows: &'a [Inv], rel: &str) -> Option<&'a Inv> {
++    rows.iter().find(|row| row.rel == rel)
++}
++
++/// One external symlinked-input alias change refusal control (separate small
++/// fixture, never part of A/B).  The target bytes are identical; only the
++/// symlink alias identity changes.
++fn external_alias_refusal(out: &Path) -> Result<(), String> {
++    let root = out.join("refusal");
++    let run = root.join("run");
++    std::fs::create_dir_all(&run).expect("refusal run");
++    let source = b"\\documentclass{article}\n\\input{repeat-seed}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\newpage\nThird page text.\n\\end{document}\n";
++    std::fs::write(run.join("main.tex"), source).expect("refusal source");
++    let seed = b"\\newcommand{\\repeatseed}{SEED-1}\n\\typeout{REPEAT-SEED-1}\n";
++    std::fs::write(run.join("seed-a.tex"), seed).expect("seed a");
++    std::fs::write(run.join("seed-b.tex"), seed).expect("seed b");
++    std::os::unix::fs::symlink("seed-a.tex", run.join("repeat-seed.tex")).expect("alias a");
++
++    let session = open_fs_cont(&run);
++    let mut owner = session.start(disk_request()).expect("refusal start");
++    match owner
++        .try_run_until(SnapshotBoundary::AfterFirstShipout)
++        .expect("refusal pause")
++    {
++        RunUntil::Paused(_) => {}
++        RunUntil::Finished(status) => return Err(format!("refusal finished early: {status:?}")),
++    }
++    let snapshot = owner.snapshot().expect("refusal snapshot");
++    owner.try_continue().expect("refusal finish");
++    owner.commit().expect("refusal P0 commit");
++    let head_before = session.continuity_head();
++    let before = inventory(&run);
++
++    let edited = String::from_utf8(source.to_vec())
++        .unwrap()
++        .replace("Third page text.", "Third page EDIT.");
++    std::fs::write(run.join("main.tex"), edited.as_bytes()).expect("refusal edit");
++    session
++        .request_source_revision(&disk_request())
++        .expect("refusal request");
++    std::fs::remove_file(run.join("repeat-seed.tex")).expect("remove alias");
++    std::os::unix::fs::symlink("seed-b.tex", run.join("repeat-seed.tex")).expect("alias b");
++
++    let outcome = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk);
++    let after = inventory(&run);
++    let snapshot_outputs = |rows: &[Inv]| -> Vec<(String, String, u64, i128)> {
++        rows.iter()
++            .filter(|row| row.rel != "main.tex" && row.rel != "repeat-seed.tex")
++            .map(|row| (row.rel.clone(), row.sha.clone(), row.len, row.mtime_ns))
++            .collect()
++    };
++    let outputs_unchanged = snapshot_outputs(&before) == snapshot_outputs(&after);
++    let head_after = session.continuity_head();
++    let owner_state = owner_state_name(&session);
++    match outcome {
++        Ok(admission) => {
++            let detail = "admission unexpectedly accepted".to_string();
++            jrow(
++                out,
++                &[
++                    jstr("control", "external-alias-refusal"),
++                    jstr("result", "UNEXPECTED-ADMIT"),
++                    jstr("error", &detail),
++                    jnum("head_before", head_before.unwrap_or(0)),
++                    jnum("head_after", head_after.unwrap_or(0)),
++                    jbool("outputs_unchanged", outputs_unchanged),
++                    jstr("owner_state", &owner_state),
++                ],
++            );
++            let _ = admission;
++            Err(detail)
++        }
++        Err(error) => {
++            let detail = format!("{error:?}");
++            jrow(
++                out,
++                &[
++                    jstr("control", "external-alias-refusal"),
++                    jstr("result", "REFUSED"),
++                    jstr("error", &detail),
++                    jstr("display", &format!("{error}")),
++                    jnum("head_before", head_before.unwrap_or(0)),
++                    jnum("head_after", head_after.unwrap_or(0)),
++                    jbool("outputs_unchanged", outputs_unchanged),
++                    jstr("owner_state", &owner_state),
++                    jstr("alias_target", &std::fs::read_link(run.join("repeat-seed.tex")).map(|p| p.display().to_string()).unwrap_or_default()),
++                ],
++            );
++            assert!(head_after == head_before, "refusal advanced head");
++            assert!(owner_state == "Current", "refusal owner not current");
++            std::fs::write(
++                root.join("result.txt"),
++                format!(
++                    "refused\nerror={detail}\nhead_before={:?}\nhead_after={:?}\nowner={owner_state}\noutputs_unchanged={outputs_unchanged}\n",
++                    head_before, head_after
++                ),
++            )
++            .expect("refusal result");
++            Ok(())
++        }
++    }
++}
++
++fn neutrality_digest(
++    out: &Path,
++    label: &str,
++    taps: bool,
++) -> Result<(String, String, String, i32, String), String> {
++    let run = out.join("neutrality").join(label).join("run");
++    copy_tree_preserving(Path::new(REAL_02010), &run);
++    let session = open_fs_cont(&run);
++    let mut owner = session.start(disk_request()).expect("neut start");
++    let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).expect("capacity"));
++    let t = tick(taps);
++    match owner
++        .try_run_until(SnapshotBoundary::EndPreamble)
++        .expect("neut pause")
++    {
++        RunUntil::Paused(_) => {}
++        RunUntil::Finished(status) => return Err(format!("neut pre finished: {status:?}")),
++    }
++    let src = sha(&std::fs::read(run.join("main.tex")).expect("source"));
++    let _ = t.map(|t| t.elapsed());
++    let _ = retain_capture(&mut pool, &session, &mut owner, "preamble", 0, &src);
++    for pages in [10, 20, 25] {
++        match owner
++            .try_continue_until(ShippedPageTarget::new(pages).expect("page"))
++            .expect("neut continue")
++        {
++            RunUntil::Paused(_) => {}
++            RunUntil::Finished(status) => return Err(format!("neut page {pages}: {status:?}")),
++        }
++        let name: &'static str = match pages {
++            10 => "page10",
++            20 => "page20",
++            25 => "page25",
++            _ => return Err("bad page".into()),
++        };
++        retain_capture(&mut pool, &session, &mut owner, name, pages, &src);
++    }
++    owner.try_continue().expect("neut finish");
++    owner.commit().expect("neut commit");
++    // The P0 commit consumed the original owner; the pool retains the stable
++    // original-run affinity token.
++    let token = pool.run_token().expect("pool run token").clone();
++
++    let current = std::fs::read(run.join("main.tex")).expect("source");
++    let next = early_source(&current, EARLY_OLD, EARLY_NEW1);
++    let t = tick(taps);
++    std::fs::write(run.join("main.tex"), &next).expect("neut write");
++    let _ = t.map(|t| t.elapsed());
++    session
++        .request_source_revision(&disk_request())
++        .expect("neut request");
++    let t = tick(taps);
++    let selected = match pool.select(&session, &token, EditedInput::Disk) {
++        SelectionOutcome::Selected(selected) => selected,
++        SelectionOutcome::NotSelected(failure) => {
++            return Err(format!("neut select: {failure:?}"));
++        }
++    };
++    let _ = t.map(|t| t.elapsed());
++    let mut branch = selected.instantiate().expect("neut instantiate");
++    branch
++        .try_continue_until(ShippedPageTarget::new(1).expect("page 1"))
++        .expect("neut page1");
++    branch.try_continue().expect("neut finish2");
++    let arts = artifacts(&mut branch);
++    let term = terminal(&branch);
++    let status = branch.status();
++    let committed = branch.commit().expect("neut commit2");
++    let pass = pass_from(&run, &committed, arts, term, status);
++    Ok((
++        artifacts_digest(&pass.artifacts),
++        sha(&pass.terminal),
++        published_hashes(&pass),
++        pass.status.pages,
++        sha(artifact_named(&pass.artifacts, "main.pdf")),
++    ))
++}
++
++fn neutrality(out: &Path) -> Result<(), String> {
++    let on = neutrality_digest(out, "taps-on", true)?;
++    let off = neutrality_digest(out, "taps-off", false)?;
++    let equal = on == off;
++    jrow(
++        out,
++        &[
++            jstr("control", "taps-neutrality"),
++            jbool("equal", equal),
++            jstr("taps_on", &format!("{on:?}")),
++            jstr("taps_off", &format!("{off:?}")),
++        ],
++    );
++    std::fs::write(
++        out.join("neutrality.txt"),
++        format!("equal={equal}\ntaps_on={on:?}\ntaps_off={off:?}\n"),
++    )
++    .expect("neutrality");
++    if equal {
++        Ok(())
++    } else {
++        Err("taps on/off outputs differ".into())
++    }
++}
++
++#[test]
++fn refresh_latency_research() {
++    if std::env::var_os("LRS_REFRESH_LATENCY_RUN").is_none() {
++        return;
++    }
++    if format_path().is_none() {
++        panic!("genuine format required");
++    }
++    let out = out_root();
++    assert!(!out.exists(), "refusing existing output root {out:?}");
++    std::fs::create_dir_all(&out).expect("out root");
++    let taps = taps_on();
++
++    let baseline_source = std::fs::read(Path::new(REAL_02010).join("main.tex")).expect("baseline");
++    std::fs::write(
++        out.join("identity.txt"),
++        format!(
++            "pid={}\nreal_02010={REAL_02010}\nbaseline_source_sha={}\nbaseline_lines={}\nearly_line={EARLY_LINE}\nearly_offset={EARLY_OFFSET}\nlate_line={LATE_LINE}\nlate_offset={LATE_OFFSET}\ntaps={taps}\n",
++            std::process::id(),
++            sha(&baseline_source),
++            baseline_source.iter().filter(|byte| **byte == b'\n').count() + 1,
++        ),
++    )
++    .expect("identity");
++
++    let mut a = setup_context(&out, "A");
++    let mut b = setup_context(&out, "B");
++    assert_eq!(
++        a.pdf_hashes, b.pdf_hashes,
++        "P0 PDF differs between independent contexts"
++    );
++    assert_eq!(a.aux_hashes, b.aux_hashes, "P0 aux differs");
++    for (left, right) in a.captures.iter().zip(&b.captures) {
++        assert_eq!(left.name, right.name);
++        assert_eq!(left.pages, right.pages, "capture pages");
++        assert_eq!(left.boundary, right.boundary, "capture boundary");
++        assert_eq!(left.prefix_len, right.prefix_len, "capture prefix len");
++        assert_eq!(left.next_line, right.next_line, "capture next line");
++        assert_eq!(left.prefix_sha, right.prefix_sha, "capture prefix sha");
++        assert_eq!(left.capture_head, right.capture_head, "capture head");
++        assert_eq!(left.capture_epoch, right.capture_epoch, "capture epoch");
++        assert_eq!(
++            left.capture_generation, right.capture_generation,
++            "capture generation"
++        );
++    }
++
++    let early_a = early_pass(&mut a, false, taps);
++    if let Err(error) = &early_a {
++        a.stopped = Some(error.clone());
++        jrow(
++            &out,
++            &[
++                jstr("context", "A"),
++                jstr("pass", "early"),
++                jstr("kind", "STOP"),
++                jstr("error", error),
++            ],
++        );
++    }
++    let early_b = early_pass(&mut b, true, taps);
++    if let Err(error) = &early_b {
++        b.stopped = Some(error.clone());
++        jrow(
++            &out,
++            &[
++                jstr("context", "B"),
++                jstr("pass", "early"),
++                jstr("kind", "STOP"),
++                jstr("error", error),
++            ],
++        );
++    }
++
++    for index in 1..=9usize {
++        let mut run = |ctx: &mut Context| -> bool {
++            if ctx.stopped.is_some() {
++                return false;
++            }
++            match late_pass(ctx, index, taps) {
++                Ok(()) => true,
++                Err(error) => {
++                    ctx.stopped = Some(error.clone());
++                    jrow(
++                        &out,
++                        &[
++                            jstr("context", ctx.name),
++                            jstr("pass", &format!("e{index}")),
++                            jstr("kind", "STOP"),
++                            jstr("error", &error),
++                        ],
++                    );
++                    false
++                }
++            }
++        };
++        if index % 2 == 1 {
++            run(&mut a);
++            run(&mut b);
++        } else {
++            run(&mut b);
++            run(&mut a);
++        }
++    }
++
++    if b.stopped.is_none() {
++        if let Err(error) = second_early_pass(&mut b, taps) {
++            b.stopped = Some(error.clone());
++            jrow(
++                &out,
++                &[
++                    jstr("context", "B"),
++                    jstr("pass", "second-early"),
++                    jstr("kind", "STOP"),
++                    jstr("error", &error),
++                ],
++            );
++        }
++    }
++
++    let refusal = external_alias_refusal(&out);
++    let neutral = neutrality(&out);
++
++    let aux_stable_a = a.aux_hashes.windows(2).all(|pair| pair[0] == pair[1]);
++    let aux_stable_b = b.aux_hashes.windows(2).all(|pair| pair[0] == pair[1]);
++    let distinct_a = {
++        let mut set = std::collections::BTreeSet::new();
++        a.pdf_hashes.iter().all(|hash| set.insert(hash.clone()))
++    };
++    let distinct_b = {
++        let mut set = std::collections::BTreeSet::new();
++        b.pdf_hashes.iter().all(|hash| set.insert(hash.clone()))
++    };
++    std::fs::write(
++        out.join("result.txt"),
++        format!(
++            "early_a={}\nearly_b={}\nrefusal={refusal:?}\nneutrality={neutral:?}\naux_stable_a={aux_stable_a}\naux_stable_b={aux_stable_b}\ndistinct_pdfs_a={distinct_a}\ndistinct_pdfs_b={distinct_b}\na_stopped={:?}\nb_stopped={:?}\na_head={:?}\nb_head={:?}\na_generation={:?}\nb_generation={:?}\na_pool_gen={}\nb_pool_gen={}\n",
++            early_a.is_ok(),
++            early_b.is_ok(),
++            a.stopped,
++            b.stopped,
++            a.session.continuity_head(),
++            b.session.continuity_head(),
++            a.session.continuity_generation(),
++            b.session.continuity_generation(),
++            a.pool.generation(),
++            b.pool.generation(),
++        ),
++    )
++    .expect("result");
++    assert!(aux_stable_a && aux_stable_b, "aux not stable");
++    assert!(distinct_a && distinct_b, "PDF not distinct");
++    assert!(early_a.is_ok(), "context A early stopped: {early_a:?}");
++    assert!(early_b.is_ok(), "context B early stopped: {early_b:?}");
++    assert!(a.stopped.is_none(), "context A stopped: {:?}", a.stopped);
++    assert!(b.stopped.is_none(), "context B stopped: {:?}", b.stopped);
++    assert!(refusal.is_ok(), "refusal control: {refusal:?}");
++    assert!(neutral.is_ok(), "neutrality: {neutral:?}");
++}

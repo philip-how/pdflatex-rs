@@ -1,0 +1,1 @@
+context=A	refresh=false	source_write_ns=64031	request_ns=2592	select_ns=7655899	instantiate_ns=4630432	continue_all_ns=232541992	stage_begin_ns=0	stage_pre_ns=0	stage10_ns=0	stage20_ns=0	stage25_ns=0	artifact_ns=27641	commit_ns=15699333	promote_ns=0	page1_offset_ns=32274866	wall_total_ns=260630649	accounted_ns=260621920	residual_ns=8729	oracle_total_ns=382471395

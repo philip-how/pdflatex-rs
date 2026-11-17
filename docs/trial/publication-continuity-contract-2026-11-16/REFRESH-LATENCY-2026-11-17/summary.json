@@ -1,0 +1,188 @@
+{
+  "break_even_late_edits": 0.2021062859468611,
+  "cumulative_early_plus_all_nine_late_ms": {
+    "A": 2633.7227190000003,
+    "B": 949.383439
+  },
+  "early": {
+    "A": {
+      "artifact_ns": 0.027641,
+      "commit_ns": 15.699333,
+      "continue_all_ns": 232.541992,
+      "instantiate_ns": 4.630432,
+      "page1_offset_ns": 32.274866,
+      "promote_ns": 0.0,
+      "request_ns": 0.002592,
+      "residual_ns": 0.008729,
+      "select_ns": 7.655899,
+      "source_write_ns": 0.064031,
+      "stage10_ns": 0.0,
+      "stage20_ns": 0.0,
+      "stage25_ns": 0.0,
+      "stage_begin_ns": 0.0,
+      "stage_pre_ns": 0.0,
+      "wall_total_ns": 260.630649
+    },
+    "B": {
+      "artifact_ns": 0.020785,
+      "commit_ns": 15.240753,
+      "continue_all_ns": 219.822676,
+      "instantiate_ns": 4.579419,
+      "page1_offset_ns": 37.283494,
+      "promote_ns": 13.264124,
+      "request_ns": 0.003686,
+      "residual_ns": 0.368305,
+      "select_ns": 7.678308,
+      "source_write_ns": 0.069401,
+      "stage10_ns": 7.000666,
+      "stage20_ns": 12.794229,
+      "stage25_ns": 13.711935,
+      "stage_begin_ns": 0.001778,
+      "stage_pre_ns": 4.704537,
+      "wall_total_ns": 299.260602
+    }
+  },
+  "late": {
+    "A": {
+      "artifact_ns": {
+        "max_ms": 0.027938,
+        "median_ms": 0.025656,
+        "min_ms": 0.022872
+      },
+      "commit_ns": {
+        "max_ms": 15.987441,
+        "median_ms": 15.895961,
+        "min_ms": 15.739945
+      },
+      "continue_all_ns": {
+        "max_ms": 240.112011,
+        "median_ms": 235.174473,
+        "min_ms": 233.550322
+      },
+      "instantiate_ns": {
+        "max_ms": 4.983924,
+        "median_ms": 4.696882,
+        "min_ms": 4.555096
+      },
+      "oracle_ordinary_total_ns": {
+        "max_ms": 390.278512,
+        "median_ms": 380.564467,
+        "min_ms": 379.0104
+      },
+      "request_ns": {
+        "max_ms": 0.003317,
+        "median_ms": 0.002917,
+        "min_ms": 0.002757
+      },
+      "select_ns": {
+        "max_ms": 8.692121,
+        "median_ms": 7.762074,
+        "min_ms": 7.720761
+      },
+      "source_write_ns": {
+        "max_ms": 0.069098,
+        "median_ms": 0.068273,
+        "min_ms": 0.065549
+      },
+      "wall_total_ns": {
+        "max_ms": 269.632553,
+        "median_ms": 263.859016,
+        "min_ms": 262.242782
+      }
+    },
+    "B": {
+      "artifact_ns": {
+        "max_ms": 0.035081,
+        "median_ms": 0.026401,
+        "min_ms": 0.024123
+      },
+      "commit_ns": {
+        "max_ms": 20.246394,
+        "median_ms": 20.113393,
+        "min_ms": 19.93901
+      },
+      "continue_all_ns": {
+        "max_ms": 31.853391,
+        "median_ms": 31.725812,
+        "min_ms": 31.688505
+      },
+      "instantiate_ns": {
+        "max_ms": 7.278768,
+        "median_ms": 7.108944,
+        "min_ms": 6.985793
+      },
+      "oracle_ordinary_total_ns": {
+        "max_ms": 391.013723,
+        "median_ms": 381.169393,
+        "min_ms": 379.114702
+      },
+      "request_ns": {
+        "max_ms": 0.003309,
+        "median_ms": 0.003031,
+        "min_ms": 0.002536
+      },
+      "select_ns": {
+        "max_ms": 13.690607,
+        "median_ms": 13.21385,
+        "min_ms": 13.102182
+      },
+      "source_write_ns": {
+        "max_ms": 0.067961,
+        "median_ms": 0.067156,
+        "min_ms": 0.064027
+      },
+      "wall_total_ns": {
+        "max_ms": 72.696809,
+        "median_ms": 72.317706,
+        "min_ms": 71.861281
+      }
+    }
+  },
+  "late_pair_saving_ms": {
+    "1": 191.136821,
+    "2": 189.225996,
+    "3": 189.941914,
+    "4": 190.547285,
+    "5": 191.163143,
+    "6": 197.159527,
+    "7": 191.418431,
+    "8": 191.54131,
+    "9": 190.834806
+  },
+  "late_saving_all_nine_sum_ms": 1722.969233,
+  "late_saving_measured_sum_ms": 1342.606416,
+  "measured_indices": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "net_after_early_and_nine_late_ms": -1684.3392800000004,
+  "ordinary_oracle_note": "same-process fresh ordinary Session; outside every wall; not pdfTeX/fresh CLI",
+  "refresh_early_overhead_ms": 38.629953,
+  "refresh_early_promote_ms": 13.264124,
+  "refresh_early_stage_total_ms": 38.213145,
+  "run": "/var/tmp/lrs-refresh-latency-2026-11-17/final1",
+  "second_early": {
+    "artifact_ns": 0.027275,
+    "commit_ns": 25.821593,
+    "continue_all_ns": 236.54951,
+    "instantiate_ns": 4.6516,
+    "page1_offset_ns": 0.0,
+    "promote_ns": 0.0,
+    "request_ns": 0.002941,
+    "residual_ns": 0.001517,
+    "select_ns": 7.67435,
+    "source_write_ns": 0.06742,
+    "stage10_ns": 0.0,
+    "stage20_ns": 0.0,
+    "stage25_ns": 0.0,
+    "stage_begin_ns": 0.012755,
+    "stage_pre_ns": 0.0,
+    "wall_total_ns": 274.808961
+  },
+  "wall_definition": "source write -> request -> select(all admissions) -> instantiate -> continue/stage -> artifact+terminal getter -> commit -> promote"
+}

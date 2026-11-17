@@ -1,0 +1,19 @@
+{
+  "helper": "/var/tmp/lrs-refresh-latency-2026-11-17/helpers/lrs_vm-refresh-latency-6a89c9ce",
+  "helper_size": 10685344,
+  "helper_sha256": "6a89c9cedde05c56ad94e3d928b5885cbaeb201da39b12fd463ca408e88f2e79",
+  "canonical_binary": "/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8",
+  "canonical_binary_sha256": "6a89c9cedde05c56ad94e3d928b5885cbaeb201da39b12fd463ca408e88f2e79",
+  "built_from": "68f853c14af1651d9c2d177084ce83ed2267d883 + temporary test-only refresh_latency_tests driver.patch",
+  "accepted_source": "fc4cfa5730a540d51a5e044aef74f7b57255d323",
+  "crates_tree": "34e9563d1e1cfae064061d9ffe2638d34ce18989",
+  "lib_tests_in_binary": 530,
+  "executed_test": "session::refresh_latency_tests::refresh_latency_research",
+  "filtered_out": 529,
+  "format": {
+    "path": "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
+    "size": 11326570,
+    "sha256": "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea"
+  },
+  "older_helper_retained_unchanged": "/var/tmp/lrs-refresh-inherited-lookup-repair-2026-11-17/helpers/lrs_vm-refresh-repaired-fc4cfa57"
+}
