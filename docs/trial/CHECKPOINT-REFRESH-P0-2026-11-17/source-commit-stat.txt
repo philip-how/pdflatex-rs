@@ -8,3 +8,7 @@
  crates/lrs-vm/src/session/retention.rs     |   2 +
  crates/lrs-vm/src/session/snapshot.rs      |  31 ++
  8 files changed, 1021 insertions(+), 18 deletions(-)
+f64056a0 session: require verified commit witness for branch seal
+ crates/lrs-vm/src/session/continuity.rs | 7 +++++--
+ crates/lrs-vm/src/session/io.rs         | 6 ++++++
+ 2 files changed, 11 insertions(+), 2 deletions(-)

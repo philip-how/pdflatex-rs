@@ -3,7 +3,8 @@
 Status: **P0 implementation stage only; no selectable promotion, no generation
 advance, no source GO.** Actual UTC 2026-11-17 17:10–17:44Z. Feature branch
 `t3/checkpoint-refresh-design`; source commit
-`2773aeac61f0e6a497db3ccb71ad57def19e1048`; parent root constraint commit
+`2773aeac61f0e6a497db3ccb71ad57def19e1048` plus witness fix
+`f64056a02c9aa316ded2214edd1ad7710c4f387c`; parent root constraint commit
 `0a406429`. Protected accepted source `18e582204eb3560b441f59fd089b689de14fdae8`
 is unchanged. Accepted 796/0/66/schema33 is unchanged and was not rerun.
 
@@ -49,7 +50,8 @@ partial feature is added.
 
 ## 2. Exact source changes
 
-Source commit: `2773aeac61f0e6a497db3ccb71ad57def19e1048`.
+Source commits: `2773aeac61f0e6a497db3ccb71ad57def19e1048` (P0 foundation)
+and `f64056a02c9aa316ded2214edd1ad7710c4f387c` (verified-commit witness).
 
 | File | Change |
 |---|---|
@@ -62,7 +64,7 @@ Source commit: `2773aeac61f0e6a497db3ccb71ad57def19e1048`.
 | `crates/lrs-vm/src/session/retention.rs` | New continuity errors classified as `NeedsNewSession`; no promotion/retention activation. |
 | `crates/lrs-vm/src/session/refresh_tests.rs` | 11 focused P0 tests. |
 
-Source stat: 8 files, 1,021 insertions, 18 deletions.
+Source stat: 8 files, 1,032 insertions, 20 deletions across the two commits.
 
 ## 3. Source/provenance proof and refusal reuse
 
@@ -177,14 +179,14 @@ advances generation. P1 must not call the test-only generation helper.
 - First P0 check/run preflight: free `4,772,499,456 B` (above the 4 GiB
   first-build floor plus allowance), canonical target only, serial,
   `CARGO_INCREMENTAL=0`, `-j1`, `TMPDIR=/var/tmp`.
-- After P0 source commit: free `4,642,222,080 B`; later observed
-  `4,640,468,992 B` after evidence/pin copy. No cleanup, no duplicate target,
-  hard stop 1.5 GiB never approached.
+- After P0 source commits: free `4,531,535,872 B`; later evidence/pin copy
+  remains above the 4 GiB floor. No cleanup, no duplicate target, hard stop
+  1.5 GiB never approached.
 - Frozen format unchanged: 11,326,570 B SHA256
   `a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea`.
-- P0 test helper: `/var/tmp/lrs-refresh-p0-2026-11-17/helpers/lrs_vm-refresh-p0-2773aeac`,
-  107,342,160 B SHA256
-  `4100e05b51d5cfcafbc077ce29a06695dab7b7c057e4e7b2b72cd3be7fd2be60`.
+- P0 test helper: `/var/tmp/lrs-refresh-p0-2026-11-17/helpers/lrs_vm-refresh-p0-f64056a0`,
+  107,342,248 B SHA256
+  `170186b202c23d49db6aaabe70c2036ad1dbd57bb0ada5c0a7c27f6219b7820e`.
 - Raw logs/source patch/baseline are retained at
   `/var/tmp/lrs-refresh-p0-2026-11-17/`.
 
