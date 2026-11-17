@@ -1,0 +1,9 @@
+pid=1110474
+real_02010=/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate
+baseline_source_sha=8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+baseline_lines=1738
+early_line=178
+early_offset=7179
+late_line=1520
+late_offset=92725
+taps=true

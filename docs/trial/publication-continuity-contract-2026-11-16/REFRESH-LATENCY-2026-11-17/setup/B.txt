@@ -1,0 +1,1 @@
+context=B	session_new_ns=29135179	start_ns=18210735	run_to_boundary_ns=153202615	capture_times_ns=[5903740, 76893846, 11496644, 73715990, 12592739, 37201999, 12603866]	original_continue_ns=30567833	original_commit_ns=6475633	oracle0_total_ns=384904893	oracle0_setup_ns=29190796	oracle0_start_ns=18827684	oracle0_compile_ns=331026263	oracle0_commit_ns=5860150

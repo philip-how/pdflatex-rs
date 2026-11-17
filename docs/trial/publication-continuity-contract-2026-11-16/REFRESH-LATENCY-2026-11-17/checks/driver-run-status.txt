@@ -1,0 +1,4 @@
+exit=0
+test=session::refresh_latency_tests::refresh_latency_research
+result=1 passed; 0 failed; 0 ignored; 529 filtered out
+wall=15.53s

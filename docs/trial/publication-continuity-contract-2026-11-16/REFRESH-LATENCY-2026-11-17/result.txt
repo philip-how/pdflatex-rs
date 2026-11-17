@@ -1,0 +1,16 @@
+early_a=true
+early_b=true
+refusal=Ok(())
+neutrality=Ok(())
+aux_stable_a=true
+aux_stable_b=true
+distinct_pdfs_a=true
+distinct_pdfs_b=true
+a_stopped=None
+b_stopped=None
+a_head=Some(11)
+b_head=Some(12)
+a_generation=Some(0)
+b_generation=Some(1)
+a_pool_gen=0
+b_pool_gen=1

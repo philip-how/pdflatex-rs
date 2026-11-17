@@ -1,0 +1,6 @@
+refused
+error=ReadsetChanged(EditMismatch { category: "LookupPathChanged", detail: "repeat-seed" })
+head_before=Some(1)
+head_after=Some(1)
+owner=Current
+outputs_unchanged=true

@@ -1,0 +1,5 @@
+{
+  "run": "/var/tmp/lrs-refresh-latency-2026-11-17/final1",
+  "checks": 447,
+  "failures": []
+}

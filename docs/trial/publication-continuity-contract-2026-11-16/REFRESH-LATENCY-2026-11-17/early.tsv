@@ -1,0 +1,3 @@
+context	source_write_ns	request_ns	select_ns	instantiate_ns	continue_all_ns	artifact_ns	commit_ns	stage_begin_ns	stage_pre_ns	stage10_ns	stage20_ns	stage25_ns	promote_ns	wall_total_ns	page1_offset_ns	accounted_ns	residual_ns	oracle_total_ns
+A	64031	2592	7655899	4630432	232541992	27641	15699333	0	0	0	0	0	0	260630649	32274866	260621920	8729	382471395
+B	69401	3686	7678308	4579419	219822676	20785	15240753	1778	4704537	7000666	12794229	13711935	13264124	299260602	37283494	298892297	368305	379649893

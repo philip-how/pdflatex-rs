@@ -1,0 +1,3 @@
+context	session_new_ns	start_ns	run_to_boundary_ns	original_continue_ns	original_commit_ns	oracle0_total_ns
+A	34314143	25061710	153139642	30692274	6129836	385327662
+B	29135179	18210735	153202615	30567833	6475633	384904893
