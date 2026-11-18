@@ -1,0 +1,16 @@
+# Failed/dev command note (honest record)
+
+12:05:33Z: the first release-build invocation failed instantly with
+"cargo: command not found" (exit 127) because the shell PATH lacked
+~/.cargo/bin; no engine/test/compile work ran. The empty log file from that
+attempt was overwritten seconds later by the successful invocation of the
+same command line (now with PATH including ~/.cargo/bin), so the failed
+attempt's log bytes are not separately retained. No source, cache, or
+evidence file was affected. The successful build log is
+commands/cargo-release-build.log (12:05:43Z-12:13:05Z, exit 0).
+
+Dev renderer-argument checks (before any timing, retained under
+dev-argcheck/): four untimed pdftoppm invocations verifying the actual local
+stdout convention; see dev-argcheck/DEV-ARGCHECK-FACTS.txt. No dev-profile
+timing runs were executed; the frozen release helper is the first execution
+of the research tests.

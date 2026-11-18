@@ -1,0 +1,1030 @@
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 6153da58..55104a7a 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -38,6 +38,8 @@ mod observation_tests;
+ #[cfg(test)]
+ mod page_threshold_tests;
+ #[cfg(test)]
++mod raster_transport_tests;
++#[cfg(test)]
+ mod progressive_pause_tests;
+ mod retention;
+ #[cfg(test)]
+diff --git a/crates/lrs-vm/src/session/raster_transport_tests.rs b/crates/lrs-vm/src/session/raster_transport_tests.rs
+new file mode 100644
+index 00000000..20972439
+--- /dev/null
++++ b/crates/lrs-vm/src/session/raster_transport_tests.rs
+@@ -0,0 +1,1011 @@
++//! One bounded temporary `cfg(test)` measurement, per
++//! `ROOT-RASTER-TRANSPORT-PLAN.md`: the fixed-PDF-to-ready-RGBA cost of two
++//! LOSSLESS transport routes with the SAME pdftoppm rasterization
++//! (`/usr/bin/pdftoppm`, `-r 150 -f 1 -l 1 -singlefile`):
++//!
++//! - route A: `-png` plus a fresh file destination, then the EXISTING engine
++//!   `parse_image`/`decode_png` (copied unchanged from the accepted
++//!   preview-latency campaign) and RGBA conversion, all inside the timer;
++//! - route B: default binary PPM (P6) output to stdout (PPM prefix omitted,
++//!   verified on this host), captured by this process, then a strict P6
++//!   8-bit RGB parser and full RGB-to-RGBA conversion, all inside the timer.
++//!
++//! Two exact fixed inputs under `/var/tmp/lrs-preview-latency-2026-11-18-1056`:
++//! the accepted primary edit9 one-page preview and the proved real-paper
++//! page-27 one-page preview. For each input: two warmup pairs plus seven
++//! measured pairs, counterbalanced A/B order by pair, all samples retained.
++//! The timer starts immediately before renderer launch and stops once the
++//! full decoded RGBA is ready here; phases PARTITION the wall (timer-read
++//! overhead excluded from the phase sum), they are never summed to claim a
++//! wall. No PDF/edit/page/quality/font/color/DPI substitution, no fallback
++//! format, no normalization, no retry or threshold rescue.
++//!
++//! This is fixed-PDF-to-decoded-bitmap cost only: no source-edit, admission,
++//! VM/capture, commit, client transport or UI stage is included, and no
++//! end-to-end saving or isolated PNG-encode/decode saving is claimed. This
++//! module is temporary cfg(test) research code and is removed before the
++//! evidence-only documentation commit.
++
++use std::fmt::Write as _;
++use std::path::{Path, PathBuf};
++use std::time::Instant;
++
++const PROOF_ENV: &str = "LRS_TRANSPORT_PROOF";
++const PRIMARY_OUT_ENV: &str = "LRS_TRANSPORT_PRIMARY_OUT";
++const PROBE_OUT_ENV: &str = "LRS_TRANSPORT_PROBE_OUT";
++const CONTROLS_OUT_ENV: &str = "LRS_TRANSPORT_CONTROLS_OUT";
++const REPRESENTATIVE_PPM_ENV: &str = "LRS_TRANSPORT_REPRESENTATIVE_PPM";
++const PDFTOPPM: &str = "/usr/bin/pdftoppm";
++const PDFTOTEXT: &str = "/usr/bin/pdftotext";
++const RENDER_DPI: &str = "150";
++const WARMUP_PAIRS: usize = 2;
++const TOTAL_PAIRS: usize = 9;
++const FIRST_MEASURED_PAIR: usize = WARMUP_PAIRS + 1;
++const MEASURED_PAIRS: usize = TOTAL_PAIRS - WARMUP_PAIRS;
++
++const PRIMARY_PDF: &str =
++    "/var/tmp/lrs-preview-latency-2026-11-18-1056/primary/preview/preview-9.pdf";
++const PRIMARY_PDF_SHA256: &str =
++    "7eeee7d5fd631601019aabe708948d3a9880692ddb6ae9bf533583450b528ff3";
++const PRIMARY_MARKER: &str = "Selected page two EDITED9 text A B a.";
++const PRIMARY_WIDTH: u32 = 1241;
++const PRIMARY_HEIGHT: u32 = 1754;
++
++const PROBE_PDF: &str = "/var/tmp/lrs-preview-latency-2026-11-18-1056/probe/probe-preview.pdf";
++const PROBE_PDF_SHA256: &str =
++    "a45155b8afe79c6d1d041b5a05705fe2c59bce5f119bea5486a4f132410c657f";
++const PROBE_MARKER: &str = "Edited suffix after the captured warm-aux first page.";
++const PROBE_WIDTH: u32 = 1275;
++const PROBE_HEIGHT: u32 = 1650;
++
++fn hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex(&crate::checkpoint::sha256(bytes))
++}
++
++fn require_proof() {
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set LRS_TRANSPORT_PROOF=1 for the bounded raster-transport research"
++    );
++}
++
++fn require_out(env: &str) -> PathBuf {
++    let out = PathBuf::from(std::env::var_os(env).expect("set the OUT environment variable"));
++    assert!(
++        !out.exists(),
++        "refusing to reuse an existing OUT root: {}",
++        out.display()
++    );
++    out
++}
++
++fn median(sorted: &[u128]) -> u128 {
++    assert!(!sorted.is_empty());
++    sorted[sorted.len() / 2]
++}
++
++fn ms(ns: u128) -> String {
++    format!("{:.3}", ns as f64 / 1_000_000.0)
++}
++
++// ---------------------------------------------------------------------------
++// External renderer and in-process PNG decode (EXISTING functions, copied
++// unchanged from the accepted preview-latency campaign)
++// ---------------------------------------------------------------------------
++
++fn render_page(pdf: &Path, page: i32, png: &Path) -> Result<(), String> {
++    assert!(!png.exists(), "render output already exists: {}", png.display());
++    let stem = png.with_extension("");
++    let output = std::process::Command::new(PDFTOPPM)
++        .arg("-png")
++        .arg("-r")
++        .arg(RENDER_DPI)
++        .arg("-f")
++        .arg(page.to_string())
++        .arg("-l")
++        .arg(page.to_string())
++        .arg("-singlefile")
++        .arg(pdf)
++        .arg(&stem)
++        .output()
++        .map_err(|error| format!("render {}: launch: {error}", pdf.display()))?;
++    if !output.status.success() {
++        return Err(format!(
++            "render {}: pdftoppm exit {:?}: {}",
++            pdf.display(),
++            output.status,
++            String::from_utf8_lossy(&output.stderr)
++        ));
++    }
++    if !png.is_file() {
++        return Err(format!(
++            "render {}: pdftoppm produced no PNG at {}",
++            pdf.display(),
++            png.display()
++        ));
++    }
++    Ok(())
++}
++
++struct DecodedBitmap {
++    width: u32,
++    height: u32,
++    rgba: Vec<u8>,
++}
++
++/// PNG load + parse + full sample decode (inflate and unfilter through the
++/// existing engine decoder) + conversion to 8-bit RGBA in this process.
++fn decode_png_rgba(path: &Path) -> Result<DecodedBitmap, String> {
++    let bytes = std::fs::read(path).map_err(|error| format!("png load: {error}"))?;
++    let parsed = crate::pdf::image::parse_image(&bytes, None)
++        .map_err(|error| format!("png parse {}: {error:?}", path.display()))?;
++    let info = parsed
++        .png
++        .ok_or_else(|| format!("png decode: {} is not a PNG", path.display()))?;
++    let samples =
++        crate::pdf::image::decode_png(&info).map_err(|error| format!("png decode: {error:?}"))?;
++    let pixels = info.width as usize * info.height as usize;
++    let mut rgba = Vec::with_capacity(pixels * 4);
++    match (info.color_type, info.bit_depth) {
++        (2, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 3, "RGB sample count");
++            for pixel in samples.samples.chunks_exact(3) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(255);
++            }
++        }
++        (6, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 4, "RGBA sample count");
++            for pixel in samples.samples.chunks_exact(4) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(pixel[3] as u8);
++            }
++        }
++        other => {
++            return Err(format!(
++                "png decode: unexpected pdftoppm output color_type/bit_depth {other:?}"
++            ));
++        }
++    }
++    Ok(DecodedBitmap {
++        width: info.width,
++        height: info.height,
++        rgba,
++    })
++}
++
++fn assert_bitmaps_equal(candidate: &DecodedBitmap, clean: &DecodedBitmap, label: &str) {
++    assert_eq!(candidate.width, clean.width, "{label}: width");
++    assert_eq!(candidate.height, clean.height, "{label}: height");
++    assert_eq!(
++        candidate.rgba, clean.rgba,
++        "{label}: decoded RGBA bytes differ"
++    );
++}
++
++fn pdf_text(pdf: &Path) -> Result<String, String> {
++    let output = std::process::Command::new(PDFTOTEXT)
++        .arg(pdf)
++        .arg("-")
++        .output()
++        .map_err(|error| format!("pdftotext {}: launch: {error}", pdf.display()))?;
++    if !output.status.success() {
++        return Err(format!(
++            "pdftotext {}: exit {:?}",
++            pdf.display(),
++            output.status
++        ));
++    }
++    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
++}
++
++// ---------------------------------------------------------------------------
++// Route B: default binary PPM on stdout (PPM prefix omitted; verified on this
++// host: "-" is NOT a stdout convention for this pdftoppm build) plus a strict
++// P6/8-bit RGB parser and full RGBA conversion.
++// ---------------------------------------------------------------------------
++
++fn render_ppm_stdout(pdf: &Path) -> Result<Vec<u8>, String> {
++    let output = std::process::Command::new(PDFTOPPM)
++        .arg("-r")
++        .arg(RENDER_DPI)
++        .arg("-f")
++        .arg("1")
++        .arg("-l")
++        .arg("1")
++        .arg("-singlefile")
++        .arg(pdf)
++        .output()
++        .map_err(|error| format!("render {}: launch: {error}", pdf.display()))?;
++    if !output.status.success() {
++        return Err(format!(
++            "render {}: pdftoppm exit {:?}: {}",
++            pdf.display(),
++            output.status,
++            String::from_utf8_lossy(&output.stderr)
++        ));
++    }
++    if output.stdout.is_empty() {
++        return Err(format!(
++            "render {}: pdftoppm produced no PPM stdout bytes",
++            pdf.display()
++        ));
++    }
++    Ok(output.stdout)
++}
++
++/// Strict P6 (binary PPM) 8-bit RGB parser. Accepts EXACTLY: magic "P6", one
++/// header whitespace byte, decimal width, one whitespace byte, decimal
++/// height, one whitespace byte, decimal maxval equal to 255, then ONE
++/// separator whitespace byte, then exactly width*height*3 binary bytes.
++/// Rejects wrong magic, malformed/overflowing dimensions, unsupported
++/// maxval, truncation and trailing extra data; comment bytes and any extra
++/// whitespace are rejected rather than normalized. Exactly one separator
++/// byte is consumed after the maxval, so binary pixel values that look like
++/// whitespace (0x0A, 0x20, ...) are never swallowed as header whitespace.
++fn parse_p6_rgba(bytes: &[u8]) -> Result<DecodedBitmap, String> {
++    fn separator(bytes: &[u8], pos: &mut usize) -> Result<(), String> {
++        let byte = bytes
++            .get(*pos)
++            .copied()
++            .ok_or("ppm parse: truncated before the next header token")?;
++        if matches!(byte, 0x20 | 0x09 | 0x0A | 0x0D | 0x0C) {
++            *pos += 1;
++            Ok(())
++        } else {
++            Err(format!(
++                "ppm parse: expected one header whitespace byte at offset {pos}, found {byte:#04x}"
++            ))
++        }
++    }
++    fn token(bytes: &[u8], pos: &mut usize) -> Result<u32, String> {
++        let start = *pos;
++        let mut value = 0u32;
++        while let Some(&byte) = bytes.get(*pos) {
++            if byte.is_ascii_digit() {
++                value = value
++                    .checked_mul(10)
++                    .ok_or("ppm parse: header token overflows u32")?
++                    .checked_add((byte - b'0') as u32)
++                    .ok_or("ppm parse: header token overflows u32")?;
++                *pos += 1;
++            } else {
++                break;
++            }
++        }
++        if *pos == start {
++            return Err(format!(
++                "ppm parse: expected decimal digits at offset {start}, found {:?}",
++                bytes.get(start).copied()
++            ));
++        }
++        Ok(value)
++    }
++
++    if bytes.len() < 2 || &bytes[..2] != b"P6" {
++        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(16)]).into_owned();
++        return Err(format!("ppm parse: wrong magic (expected P6), head {head:?}"));
++    }
++    let mut pos = 2usize;
++    separator(bytes, &mut pos)?;
++    let width = token(bytes, &mut pos)?;
++    separator(bytes, &mut pos)?;
++    let height = token(bytes, &mut pos)?;
++    separator(bytes, &mut pos)?;
++    let maxval = token(bytes, &mut pos)?;
++    if width == 0 || height == 0 {
++        return Err("ppm parse: zero dimension rejected (width/height must be >= 1)".to_string());
++    }
++    if maxval != 255 {
++        return Err(format!(
++            "ppm parse: unsupported maxval {maxval} (require 8-bit 255)"
++        ));
++    }
++    // Exactly ONE separator byte before the binary raster; everything after
++    // it is binary pixel data and is never treated as whitespace.
++    separator(bytes, &mut pos)?;
++    let expected = (width as u64)
++        .checked_mul(height as u64)
++        .and_then(|pixels| pixels.checked_mul(3))
++        .ok_or("ppm parse: pixel byte count overflows")?;
++    let binary = &bytes[pos..];
++    let actual = binary.len() as u64;
++    if actual < expected {
++        return Err(format!(
++            "ppm parse: truncated binary raster: expected {expected} bytes, found {actual}"
++        ));
++    }
++    if actual > expected {
++        return Err(format!(
++            "ppm parse: trailing extra data after the raster: expected {expected} bytes, found {actual}"
++        ));
++    }
++    let pixels = width as usize * height as usize;
++    let mut rgba = Vec::with_capacity(pixels * 4);
++    for pixel in binary.chunks_exact(3) {
++        rgba.push(pixel[0]);
++        rgba.push(pixel[1]);
++        rgba.push(pixel[2]);
++        rgba.push(255);
++    }
++    Ok(DecodedBitmap {
++        width,
++        height,
++        rgba,
++    })
++}
++
++// ---------------------------------------------------------------------------
++// Timed arms (timer starts immediately before renderer launch and stops
++// once the full decoded RGBA is ready in this process)
++// ---------------------------------------------------------------------------
++
++struct ArmA {
++    wall_ns: u128,
++    render_ns: u128,
++    decode_ns: u128,
++    bitmap: DecodedBitmap,
++    png: PathBuf,
++}
++
++struct ArmB {
++    wall_ns: u128,
++    render_capture_ns: u128,
++    parse_convert_ns: u128,
++    bitmap: DecodedBitmap,
++    ppm: Vec<u8>,
++}
++
++/// Route A wall: pdftoppm -png launch + wait + file output IO, then PNG file
++/// read, existing engine parse/decode and RGBA conversion.
++fn run_arm_a(pdf: &Path, png: &Path) -> Result<ArmA, String> {
++    let wall = Instant::now();
++    let t0 = Instant::now();
++    render_page(pdf, 1, png)?;
++    let t1 = Instant::now();
++    let bitmap = decode_png_rgba(png)?;
++    let t2 = Instant::now();
++    Ok(ArmA {
++        wall_ns: t2.saturating_duration_since(wall).as_nanos(),
++        render_ns: t1.saturating_duration_since(t0).as_nanos(),
++        decode_ns: t2.saturating_duration_since(t1).as_nanos(),
++        bitmap,
++        png: png.to_path_buf(),
++    })
++}
++
++/// Route B wall: pdftoppm default-PPM launch + wait + stdout collection,
++/// then strict P6 parse + full RGBA allocation/conversion.
++fn run_arm_b(pdf: &Path) -> Result<ArmB, String> {
++    let wall = Instant::now();
++    let t0 = Instant::now();
++    let ppm = render_ppm_stdout(pdf)?;
++    let t1 = Instant::now();
++    let bitmap = parse_p6_rgba(&ppm)?;
++    let t2 = Instant::now();
++    Ok(ArmB {
++        wall_ns: t2.saturating_duration_since(wall).as_nanos(),
++        render_capture_ns: t1.saturating_duration_since(t0).as_nanos(),
++        parse_convert_ns: t2.saturating_duration_since(t1).as_nanos(),
++        bitmap,
++        ppm,
++    })
++}
++
++// ---------------------------------------------------------------------------
++// Shared paired campaign for one fixed input
++// ---------------------------------------------------------------------------
++
++struct PairRow {
++    pair: usize,
++    measured: bool,
++    order: &'static str,
++    a_wall_ns: u128,
++    a_render_ns: u128,
++    a_decode_ns: u128,
++    a_wall_minus_phases_ns: i128,
++    b_wall_ns: u128,
++    b_render_capture_ns: u128,
++    b_parse_convert_ns: u128,
++    b_wall_minus_phases_ns: i128,
++    width: u32,
++    height: u32,
++    a_rgba_len: usize,
++    b_rgba_len: usize,
++    b_ppm_len: usize,
++    equal_rgba: bool,
++    alpha255: bool,
++    a_png_sha256: String,
++    b_ppm_sha256: String,
++    a_rgba_sha256: String,
++    b_rgba_sha256: String,
++    a_png_path: String,
++}
++
++fn pair_row_tsv(row: &PairRow) -> String {
++    let mut text = String::new();
++    let columns = [
++        row.pair.to_string(),
++        row.measured.to_string(),
++        row.order.to_string(),
++        row.a_wall_ns.to_string(),
++        row.a_render_ns.to_string(),
++        row.a_decode_ns.to_string(),
++        row.a_wall_minus_phases_ns.to_string(),
++        row.b_wall_ns.to_string(),
++        row.b_render_capture_ns.to_string(),
++        row.b_parse_convert_ns.to_string(),
++        row.b_wall_minus_phases_ns.to_string(),
++        row.width.to_string(),
++        row.height.to_string(),
++        row.a_rgba_len.to_string(),
++        row.b_rgba_len.to_string(),
++        row.b_ppm_len.to_string(),
++        row.equal_rgba.to_string(),
++        row.alpha255.to_string(),
++        row.a_png_sha256.clone(),
++        row.b_ppm_sha256.clone(),
++        row.a_rgba_sha256.clone(),
++        row.b_rgba_sha256.clone(),
++        row.a_png_path.clone(),
++    ];
++    for (index, column) in columns.iter().enumerate() {
++        if index > 0 {
++            text.push('\t');
++        }
++        text.push_str(column);
++    }
++    text.push('\n');
++    text
++}
++
++const PAIR_ROWS_HEADER: &str = "pair\tmeasured\torder\ta_wall_ns\ta_render_ns\ta_decode_ns\t\
++     a_wall_minus_phases_ns\tb_wall_ns\tb_render_capture_ns\tb_parse_convert_ns\t\
++     b_wall_minus_phases_ns\twidth\theight\ta_rgba_len\tb_rgba_len\tb_ppm_len\t\
++     equal_rgba\talpha255\ta_png_sha256\tb_ppm_sha256\ta_rgba_sha256\tb_rgba_sha256\t\
++     a_png_path";
++
++#[allow(clippy::too_many_arguments)]
++fn run_transport_campaign(
++    out: &Path,
++    label: &str,
++    pdf: &Path,
++    expected_pdf_sha256: &str,
++    expected_width: u32,
++    expected_height: u32,
++    marker: &str,
++) {
++    std::fs::create_dir_all(out).expect("campaign root");
++    let render_dir = out.join("render");
++    std::fs::create_dir_all(&render_dir).expect("render dir");
++
++    // ---- untimed input gates, before any timing ----
++    let pdf_bytes = std::fs::read(pdf).unwrap_or_else(|error| {
++        panic!("{label}: read input PDF {}: {error}", pdf.display())
++    });
++    assert_eq!(
++        pdf_bytes.len() as u64,
++        std::fs::metadata(pdf).expect("input metadata").len(),
++        "{label}: input PDF changed while reading"
++    );
++    assert_eq!(
++        sha(&pdf_bytes),
++        expected_pdf_sha256,
++        "{label}: input PDF sha256 does not match the declared fixed input"
++    );
++    let text = pdf_text(pdf).unwrap_or_else(|error| panic!("{label}: input text: {error}"));
++    assert!(
++        text.contains(marker),
++        "{label}: input PDF lacks the complete expected edited marker {marker:?}"
++    );
++    let marker_count = text.matches(marker).count();
++    std::fs::write(out.join("input-text.txt"), &text).expect("input text evidence");
++
++    // ---- predeclared facts, written BEFORE any timing ----
++    let mut predeclared = String::new();
++    writeln!(predeclared, "diagnostic=temporary-cfgtest-raster-transport").unwrap();
++    writeln!(predeclared, "label={label}").unwrap();
++    writeln!(predeclared, "input_pdf={}", pdf.display()).unwrap();
++    writeln!(predeclared, "input_pdf_sha256={expected_pdf_sha256}").unwrap();
++    writeln!(predeclared, "expected_dimensions={expected_width}x{expected_height}").unwrap();
++    writeln!(predeclared, "complete_edited_marker={marker}").unwrap();
++    writeln!(predeclared, "marker_occurrences_in_input_text={marker_count}").unwrap();
++    writeln!(predeclared, "renderer={PDFTOPPM}").unwrap();
++    writeln!(predeclared, "renderer_version=25.03.0 (verified by the driver, recorded in pins)").unwrap();
++    writeln!(predeclared, "route_a_argv={PDFTOPPM} -png -r {RENDER_DPI} -f 1 -l 1 -singlefile <pdf> <fresh-png-stem>").unwrap();
++    writeln!(predeclared, "route_a_decode=existing engine parse_image/decode_png (copied unchanged) + RGBA conversion").unwrap();
++    writeln!(predeclared, "route_b_argv={PDFTOPPM} -r {RENDER_DPI} -f 1 -l 1 -singlefile <pdf>  [PPM prefix OMITTED: default binary P6 to stdout, verified on this host]").unwrap();
++    writeln!(predeclared, "route_b_parse=strict P6 8-bit RGB parser + full RGBA conversion (in this process)").unwrap();
++    writeln!(predeclared, "warmup_pairs={WARMUP_PAIRS}").unwrap();
++    writeln!(predeclared, "measured_pairs={FIRST_MEASURED_PAIR}-{TOTAL_PAIRS} (n={MEASURED_PAIRS}, all retained)").unwrap();
++    writeln!(predeclared, "counterbalance=odd pairs A_then_B, even pairs B_then_A").unwrap();
++    writeln!(predeclared, "timer=start immediately before renderer launch; end after full decoded RGBA ready here").unwrap();
++    writeln!(predeclared, "phases=partition the wall (render/render_capture, decode/parse_convert); never summed to claim a wall").unwrap();
++    writeln!(predeclared, "cpu_pin=3 (driver taskset), serial, warm cache via the two warmup pairs").unwrap();
++    writeln!(predeclared, "quality_substitution=NONE (same renderer, same -r 150, same pages, no AA/font/color/DPI change)").unwrap();
++    writeln!(predeclared, "fallback_format=NONE (report unsupported header honestly, no alternate renderer/format)").unwrap();
++    writeln!(predeclared, "retention=fresh per-pair PNG names; identical PPM/RGBA outputs content-addressed once outside timers with per-row references; all differing outputs retained").unwrap();
++    writeln!(predeclared, "gates=every sample: exact dimensions, cross-arm exact RGBA, alpha 255, full sample counts").unwrap();
++    writeln!(predeclared, "independent_check=outside-timer Pillow decode of representative PNG/PPM after the campaign").unwrap();
++    std::fs::write(out.join("PREDECLARED.txt"), predeclared).expect("predeclared file");
++
++    // ---- paired campaign ----
++    let mut rows: Vec<PairRow> = Vec::new();
++    let mut raw_append = String::new();
++    std::fs::write(out.join("rows.tsv"), format!("{PAIR_ROWS_HEADER}\n"))
++        .expect("rows header");
++    std::fs::write(out.join("rows-raw-append.log"), "").expect("raw append file");
++
++    let mut ppms: Vec<Vec<u8>> = Vec::with_capacity(TOTAL_PAIRS);
++    let mut a_rgbas: Vec<Vec<u8>> = Vec::with_capacity(TOTAL_PAIRS);
++    let mut b_rgbas: Vec<Vec<u8>> = Vec::with_capacity(TOTAL_PAIRS);
++    let mut facts = String::new();
++    writeln!(facts, "{label}_campaign=status=RUNNING").unwrap();
++
++    for pair in 1..=TOTAL_PAIRS {
++        let a_first = pair % 2 == 1;
++        let order: &'static str = if a_first { "A_then_B" } else { "B_then_A" };
++        let png = render_dir.join(format!("pair-{pair:02}-a.png"));
++        let (a, b) = if a_first {
++            let a = run_arm_a(pdf, &png)
++                .unwrap_or_else(|error| panic!("{label} pair {pair}: route A: {error}"));
++            let b = run_arm_b(pdf)
++                .unwrap_or_else(|error| panic!("{label} pair {pair}: route B: {error}"));
++            (a, b)
++        } else {
++            let b = run_arm_b(pdf)
++                .unwrap_or_else(|error| panic!("{label} pair {pair}: route B: {error}"));
++            let a = run_arm_a(pdf, &png)
++                .unwrap_or_else(|error| panic!("{label} pair {pair}: route A: {error}"));
++            (a, b)
++        };
++
++        // ---- post-timer gates for EVERY sample, against the other arm ----
++        assert_eq!(a.bitmap.width, b.bitmap.width, "{label} pair {pair}: widths differ");
++        assert_eq!(a.bitmap.height, b.bitmap.height, "{label} pair {pair}: heights differ");
++        assert_eq!(
++            a.bitmap.width, expected_width,
++            "{label} pair {pair}: width does not match the declared dimensions"
++        );
++        assert_eq!(
++            a.bitmap.height, expected_height,
++            "{label} pair {pair}: height does not match the declared dimensions"
++        );
++        let pixels = expected_width as usize * expected_height as usize;
++        assert_eq!(
++            a.bitmap.rgba.len(),
++            pixels * 4,
++            "{label} pair {pair}: route A full RGBA sample count"
++        );
++        assert_eq!(
++            b.bitmap.rgba.len(),
++            pixels * 4,
++            "{label} pair {pair}: route B full RGBA sample count"
++        );
++        assert_eq!(
++            b.ppm.len(),
++            pixels * 3 + 17,
++            "{label} pair {pair}: route B PPM size (17-byte header + w*h*3 binary)"
++        );
++        let alpha255 = a.bitmap.rgba.chunks_exact(4).all(|p| p[3] == 255)
++            && b.bitmap.rgba.chunks_exact(4).all(|p| p[3] == 255);
++        assert!(alpha255, "{label} pair {pair}: non-255 alpha byte");
++        let equal_rgba = a.bitmap.rgba == b.bitmap.rgba;
++        assert!(equal_rgba, "{label} pair {pair}: cross-arm RGBA mismatch");
++        assert_bitmaps_equal(&a.bitmap, &b.bitmap, "{label} pair {pair} pixels");
++
++        // ---- post-timer hashes and evidence (outside any timer) ----
++        let png_bytes = std::fs::read(&a.png).expect("fresh PNG bytes");
++        let a_png_sha256 = sha(&png_bytes);
++        let b_ppm_sha256 = sha(&b.ppm);
++        let a_rgba_sha256 = sha(&a.bitmap.rgba);
++        let b_rgba_sha256 = sha(&b.bitmap.rgba);
++        let row = PairRow {
++            pair,
++            measured: pair >= FIRST_MEASURED_PAIR,
++            order,
++            a_wall_ns: a.wall_ns,
++            a_render_ns: a.render_ns,
++            a_decode_ns: a.decode_ns,
++            a_wall_minus_phases_ns: a.wall_ns as i128
++                - (a.render_ns + a.decode_ns) as i128,
++            b_wall_ns: b.wall_ns,
++            b_render_capture_ns: b.render_capture_ns,
++            b_parse_convert_ns: b.parse_convert_ns,
++            b_wall_minus_phases_ns: b.wall_ns as i128
++                - (b.render_capture_ns + b.parse_convert_ns) as i128,
++            width: a.bitmap.width,
++            height: a.bitmap.height,
++            a_rgba_len: a.bitmap.rgba.len(),
++            b_rgba_len: b.bitmap.rgba.len(),
++            b_ppm_len: b.ppm.len(),
++            equal_rgba,
++            alpha255,
++            a_png_sha256: a_png_sha256.clone(),
++            b_ppm_sha256: b_ppm_sha256.clone(),
++            a_rgba_sha256: a_rgba_sha256.clone(),
++            b_rgba_sha256: b_rgba_sha256.clone(),
++            a_png_path: a.png.display().to_string(),
++        };
++        writeln!(facts, "{label}_pair{pair:02}.order={order}").unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.a_wall_ms={}", ms(row.a_wall_ns)).unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.b_wall_ms={}", ms(row.b_wall_ns)).unwrap();
++        writeln!(
++            facts,
++            "{label}_pair{pair:02}.b_minus_a_ns={}",
++            row.b_wall_ns as i128 - row.a_wall_ns as i128
++        )
++        .unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.a_png_sha256={a_png_sha256}").unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.b_ppm_sha256={b_ppm_sha256}").unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.a_rgba_sha256={a_rgba_sha256}").unwrap();
++        writeln!(facts, "{label}_pair{pair:02}.b_rgba_sha256={b_rgba_sha256}").unwrap();
++        std::fs::write(out.join("facts.txt"), &facts).expect("facts file");
++
++        raw_append.push_str(&pair_row_tsv(&row));
++        std::fs::write(out.join("rows-raw-append.log"), &raw_append)
++            .expect("raw append after each pair");
++        let mut rows_text = format!("{PAIR_ROWS_HEADER}\n");
++        for existing in &rows {
++            rows_text.push_str(&pair_row_tsv(existing));
++        }
++        rows_text.push_str(&pair_row_tsv(&row));
++        std::fs::write(out.join("rows.tsv"), rows_text).expect("rows file");
++
++        rows.push(row);
++        ppms.push(b.ppm);
++        a_rgbas.push(a.bitmap.rgba);
++        b_rgbas.push(b.bitmap.rgba);
++    }
++
++    assert_eq!(rows.len(), TOTAL_PAIRS, "all pairs must be retained");
++    let measured: Vec<&PairRow> = rows.iter().filter(|row| row.measured).collect();
++    assert_eq!(
++        measured.len(),
++        MEASURED_PAIRS,
++        "measured pair count must be exactly {MEASURED_PAIRS}"
++    );
++
++    // ---- cross-pair determinism gate over the MEASURED pairs ----
++    let reference = rows
++        .iter()
++        .find(|row| row.pair == FIRST_MEASURED_PAIR)
++        .expect("first measured pair");
++    let mut refusal = String::new();
++    for row in measured.iter() {
++        if row.a_rgba_sha256 != reference.a_rgba_sha256
++            || row.b_rgba_sha256 != reference.b_rgba_sha256
++            || row.a_png_sha256 != reference.a_png_sha256
++            || row.b_ppm_sha256 != reference.b_ppm_sha256
++        {
++            writeln!(refusal, "category=RenderOutputNotDeterministicAcrossMeasuredPairs").unwrap();
++            writeln!(refusal, "reference_pair={}", reference.pair).unwrap();
++            writeln!(refusal, "diverging_pair={}", row.pair).unwrap();
++            writeln!(refusal, "reference_a_png_sha256={}", reference.a_png_sha256).unwrap();
++            writeln!(refusal, "diverging_a_png_sha256={}", row.a_png_sha256).unwrap();
++            writeln!(refusal, "reference_b_ppm_sha256={}", reference.b_ppm_sha256).unwrap();
++            writeln!(refusal, "diverging_b_ppm_sha256={}", row.b_ppm_sha256).unwrap();
++            writeln!(refusal, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++            std::fs::write(out.join("REFUSAL-not-deterministic.txt"), refusal)
++                .expect("refusal record");
++            panic!(
++                "REFUSAL: {label} pair {} outputs differ from pair {}; stopping without rescue",
++                row.pair, reference.pair
++            );
++        }
++    }
++
++    // ---- retention: representative + content addressing, outside timers ----
++    // Representative = the LAST pair (pair {TOTAL_PAIRS}); every sample whose
++    // bytes differ from the representative is additionally retained in full.
++    let rep_index = TOTAL_PAIRS - 1;
++    let ppm_representative = out.join(format!("ppm-representative-pair-{TOTAL_PAIRS:02}.ppm"));
++    std::fs::write(&ppm_representative, &ppms[rep_index]).expect("ppm representative");
++    let rgba_a_representative = out.join(format!("rgba-representative-a-pair-{TOTAL_PAIRS:02}.bin"));
++    std::fs::write(&rgba_a_representative, &a_rgbas[rep_index])
++        .expect("rgba A representative");
++    let rgba_b_representative = out.join(format!("rgba-representative-b-pair-{TOTAL_PAIRS:02}.bin"));
++    std::fs::write(&rgba_b_representative, &b_rgbas[rep_index])
++        .expect("rgba B representative");
++    let rep_ppm_sha256 = sha(&ppms[rep_index]);
++    let rep_a_rgba_sha256 = sha(&a_rgbas[rep_index]);
++    let rep_b_rgba_sha256 = sha(&b_rgbas[rep_index]);
++
++    let mut content_address = String::new();
++    writeln!(
++        content_address,
++        "pair\tb_ppm_sha256\tb_ppm_retained_as\ta_rgba_sha256\ta_rgba_retained_as\tb_rgba_sha256\tb_rgba_retained_as"
++    )
++    .unwrap();
++    for (index, row) in rows.iter().enumerate() {
++        let ppm_ref = if row.b_ppm_sha256 == rep_ppm_sha256 {
++            ppm_representative.display().to_string()
++        } else {
++            let path = out.join(format!("ppm-pair-{:02}-differs.ppm", row.pair));
++            std::fs::write(&path, &ppms[index]).expect("differing ppm retained");
++            path.display().to_string()
++        };
++        let a_rgba_ref = if row.a_rgba_sha256 == rep_a_rgba_sha256 {
++            rgba_a_representative.display().to_string()
++        } else {
++            let path = out.join(format!("rgba-pair-{:02}-a-differs.bin", row.pair));
++            std::fs::write(&path, &a_rgbas[index]).expect("differing A rgba retained");
++            path.display().to_string()
++        };
++        let b_rgba_ref = if row.b_rgba_sha256 == rep_b_rgba_sha256 {
++            rgba_b_representative.display().to_string()
++        } else {
++            let path = out.join(format!("rgba-pair-{:02}-b-differs.bin", row.pair));
++            std::fs::write(&path, &b_rgbas[index]).expect("differing B rgba retained");
++            path.display().to_string()
++        };
++        writeln!(
++            content_address,
++            "{}\t{}\t{}\t{}\t{}\t{}\t{}",
++            row.pair, row.b_ppm_sha256, ppm_ref, row.a_rgba_sha256, a_rgba_ref,
++            row.b_rgba_sha256, b_rgba_ref
++        )
++        .unwrap();
++    }
++    std::fs::write(out.join("content-address.tsv"), content_address)
++        .expect("content address manifest");
++
++    let mut png_inventory = String::new();
++    writeln!(png_inventory, "path\tlen\tsha256").unwrap();
++    for row in &rows {
++        let bytes = std::fs::read(&row.a_png_path).expect("retained PNG bytes");
++        writeln!(
++            png_inventory,
++            "{}\t{}\t{}",
++            row.a_png_path,
++            bytes.len(),
++            sha(&bytes)
++        )
++        .unwrap();
++    }
++    std::fs::write(out.join("png-inventory.tsv"), png_inventory).expect("png inventory");
++
++    // ---- summary over the MEASURED pairs (phases partition, never summed) ----
++    let mut summary = String::new();
++    writeln!(summary, "{label}_campaign=status=PASS").unwrap();
++    writeln!(summary, "pairs_total={TOTAL_PAIRS} (all retained)").unwrap();
++    writeln!(summary, "warmup_pairs=1-{WARMUP_PAIRS}").unwrap();
++    writeln!(
++        summary,
++        "measured_pairs={FIRST_MEASURED_PAIR}-{TOTAL_PAIRS} (n={MEASURED_PAIRS})"
++    )
++    .unwrap();
++    let stats = |label: &str, values: &[u128]| -> String {
++        let mut sorted = values.to_vec();
++        sorted.sort_unstable();
++        let sum: u128 = sorted.iter().sum();
++        format!(
++            "{label}_ms_min={}\n{label}_ms_median={}\n{label}_ms_mean={}\n{label}_ms_max={}",
++            ms(sorted[0]),
++            ms(median(&sorted)),
++            ms(sum / sorted.len() as u128),
++            ms(sorted[sorted.len() - 1])
++        )
++    };
++    let a_walls: Vec<u128> = measured.iter().map(|row| row.a_wall_ns).collect();
++    let b_walls: Vec<u128> = measured.iter().map(|row| row.b_wall_ns).collect();
++    summary.push_str(&stats("a_wall", &a_walls));
++    summary.push('\n');
++    summary.push_str(&stats("b_wall", &b_walls));
++    summary.push('\n');
++    let mut deltas: Vec<i128> = measured
++        .iter()
++        .map(|row| row.b_wall_ns as i128 - row.a_wall_ns as i128)
++        .collect();
++    deltas.sort_unstable();
++    let delta_sum: i128 = deltas.iter().sum();
++    let signed_ms = |ns: i128| -> String {
++        if ns < 0 {
++            format!("-{:.3}", (-ns) as f64 / 1_000_000.0)
++        } else {
++            format!("{:.3}", ns as f64 / 1_000_000.0)
++        }
++    };
++    writeln!(summary, "b_minus_a_ns_per_pair={:?}", &deltas).unwrap();
++    writeln!(
++        summary,
++        "b_minus_a_ms_median={}",
++        signed_ms(deltas[deltas.len() / 2])
++    )
++    .unwrap();
++    writeln!(summary, "b_minus_a_ms_min={}", signed_ms(deltas[0])).unwrap();
++    writeln!(
++        summary,
++        "b_minus_a_ms_mean={:.3}",
++        delta_sum as f64 / deltas.len() as f64 / 1_000_000.0
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "b_minus_a_ms_max={}",
++        signed_ms(deltas[deltas.len() - 1])
++    )
++    .unwrap();
++    let a_renders: Vec<u128> = measured.iter().map(|row| row.a_render_ns).collect();
++    let a_decodes: Vec<u128> = measured.iter().map(|row| row.a_decode_ns).collect();
++    let b_renders: Vec<u128> = measured.iter().map(|row| row.b_render_capture_ns).collect();
++    let b_parses: Vec<u128> = measured.iter().map(|row| row.b_parse_convert_ns).collect();
++    summary.push_str(&stats("a_render", &a_renders));
++    summary.push('\n');
++    summary.push_str(&stats("a_decode", &a_decodes));
++    summary.push('\n');
++    summary.push_str(&stats("b_render_capture", &b_renders));
++    summary.push('\n');
++    summary.push_str(&stats("b_parse_convert", &b_parses));
++    summary.push('\n');
++    writeln!(
++        summary,
++        "reconciliation=rows.tsv stores wall minus (phase1+phase2) per arm; nonnegative timer overhead"
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "phases_note=phase groups PARTITION each wall (timer-read overhead excluded); medians of phase columns are NOT summed to claim a wall"
++    )
++    .unwrap();
++    writeln!(summary, "equal_rgba_pairs=ALL").unwrap();
++    writeln!(summary, "alpha255=ALL pairs, both arms").unwrap();
++    writeln!(summary, "dimensions={expected_width}x{expected_height} both arms, all pairs").unwrap();
++    writeln!(summary, "cross_pair_determinism=measured pairs byte-identical (gate passed)").unwrap();
++    writeln!(
++        summary,
++        "scope=fixed-PDF-to-ready-RGBA only; no source-edit/admission/VM/commit/UI stage; no end-to-end saving claim"
++    )
++    .unwrap();
++    std::fs::write(out.join("summary.txt"), summary).expect("summary file");
++
++    writeln!(facts, "{label}_campaign=status=PASS").unwrap();
++    writeln!(facts, "summary=summary.txt").unwrap();
++    std::fs::write(out.join("facts.txt"), facts).expect("facts final");
++}
++
++// ---------------------------------------------------------------------------
++// The three bounded tests
++// ---------------------------------------------------------------------------
++
++#[test]
++fn raster_transport_primary_edit9() {
++    require_proof();
++    let out = require_out(PRIMARY_OUT_ENV);
++    run_transport_campaign(
++        &out,
++        "primary_edit9",
++        Path::new(PRIMARY_PDF),
++        PRIMARY_PDF_SHA256,
++        PRIMARY_WIDTH,
++        PRIMARY_HEIGHT,
++        PRIMARY_MARKER,
++    );
++}
++
++#[test]
++fn raster_transport_probe_page27() {
++    require_proof();
++    let out = require_out(PROBE_OUT_ENV);
++    run_transport_campaign(
++        &out,
++        "probe_page27",
++        Path::new(PROBE_PDF),
++        PROBE_PDF_SHA256,
++        PROBE_WIDTH,
++        PROBE_HEIGHT,
++        PROBE_MARKER,
++    );
++}
++
++#[test]
++fn raster_transport_parser_negative_controls() {
++    require_proof();
++    let out = require_out(CONTROLS_OUT_ENV);
++    std::fs::create_dir_all(&out).expect("controls root");
++    let mut report = String::new();
++    writeln!(report, "scope=focused in-memory P6 parser negatives only (no broad suite)").unwrap();
++    let expect_reject = |bytes: &[u8], needle: &str, label: &str, report: &mut String| {
++        match parse_p6_rgba(bytes) {
++            Ok(bitmap) => {
++                writeln!(report, "{label}=FAIL_UNEXPECTEDLY_PARSED {}x{}", bitmap.width, bitmap.height)
++                    .unwrap();
++                panic!("negative control {label} unexpectedly parsed");
++            }
++            Err(error) => {
++                let accepted = error.contains(needle);
++                writeln!(report, "{label}=REJECTED expected_needle={needle} accepted={accepted}").unwrap();
++                writeln!(report, "{label}.error={error}").unwrap();
++                assert!(
++                    accepted,
++                    "negative control {label} rejected without the expected reason {needle:?}: {error}"
++                );
++            }
++        }
++    };
++
++    expect_reject(b"P5\n1 1\n255\n\x00\x00\x00", "magic", "wrong_magic_p5", &mut report);
++    expect_reject(b"p6\n1 1\n255\n\x00\x00\x00", "magic", "wrong_magic_lowercase", &mut report);
++    expect_reject(b"P6x 1\n255\n\x00\x00\x00", "whitespace", "magic_not_followed_by_whitespace", &mut report);
++    expect_reject(b"P6\nx 1\n255\n\x00\x00\x00", "digits", "bad_width_nonnumeric", &mut report);
++    expect_reject(b"P6\n1 y\n255\n\x00\x00\x00", "digits", "bad_height_nonnumeric", &mut report);
++    expect_reject(b"P6\n\n1 1\n255\n\x00\x00\x00", "digits", "empty_width_token", &mut report);
++    expect_reject(b"P6\n1 1\n65535\n\x00\x00\x00", "maxval", "unsupported_maxval_16bit", &mut report);
++    expect_reject(b"P6\n1 1\n0\n\x00\x00\x00", "maxval", "unsupported_maxval_zero", &mut report);
++    expect_reject(
++        b"P6\n2 2\n255\n\x00\x00\x00\x00\x00",
++        "truncated",
++        "truncated_raster",
++        &mut report,
++    );
++    expect_reject(
++        b"P6\n1 1\n255\n\x00\x00\x00\x00",
++        "extra",
++        "trailing_extra_data",
++        &mut report,
++    );
++    expect_reject(
++        b"P6\n4294967296 1\n255\n\x00\x00\x00",
++        "overflows",
++        "width_token_overflow",
++        &mut report,
++    );
++    expect_reject(
++        b"P6\n4294967295 4294967295\n255\n\x00\x00\x00\x00\x00\x00\x00\x00\x00",
++        "overflows",
++        "pixel_count_overflow",
++        &mut report,
++    );
++    expect_reject(b"P6\n1 1\n255\n\x00\x00", "truncated", "raster_two_bytes_short", &mut report);
++    expect_reject(b"P6\n0 1\n255\n", "zero", "zero_width", &mut report);
++
++    // Binary pixels that LOOK like whitespace must survive intact: the first
++    // pixel of this 2x1 image is (0x0A, 0x20, 0x0D). A parser that skips extra
++    // whitespace after the maxval separator would swallow them.
++    let hazard = parse_p6_rgba(b"P6\n2 1\n255\n\x0A\x20\x0D\xFF\x00\x7F")
++        .expect("binary-as-whitespace hazard image must parse");
++    assert_eq!(hazard.width, 2);
++    assert_eq!(hazard.height, 1);
++    assert_eq!(
++        hazard.rgba,
++        vec![0x0A, 0x20, 0x0D, 255, 0xFF, 0x00, 0x7F, 255],
++        "binary pixel bytes must not be consumed as header whitespace"
++    );
++    writeln!(report, "binary_as_whitespace_preserved=PASS").unwrap();
++
++    let positive = parse_p6_rgba(b"P6\n1 1\n255\n\x01\x02\x03").expect("positive tiny image");
++    assert_eq!(positive.rgba, vec![0x01, 0x02, 0x03, 255]);
++    writeln!(report, "positive_tiny=PASS").unwrap();
++
++    if let Some(path) = std::env::var_os(REPRESENTATIVE_PPM_ENV) {
++        let path = PathBuf::from(path);
++        let bytes = std::fs::read(&path)
++            .unwrap_or_else(|error| panic!("representative PPM {}: {error}", path.display()));
++        let bitmap = parse_p6_rgba(&bytes)
++            .unwrap_or_else(|error| panic!("representative PPM must parse: {error}"));
++        assert_eq!(bitmap.width, PRIMARY_WIDTH);
++        assert_eq!(bitmap.height, PRIMARY_HEIGHT);
++        assert_eq!(bitmap.rgba.len(), PRIMARY_WIDTH as usize * PRIMARY_HEIGHT as usize * 4);
++        writeln!(report, "representative_ppm={}", path.display()).unwrap();
++        writeln!(report, "representative_ppm_sha256={}", sha(&bytes)).unwrap();
++        writeln!(
++            report,
++            "representative_parse=PASS {}x{}",
++            bitmap.width, bitmap.height
++        )
++        .unwrap();
++        writeln!(report, "representative_rgba_sha256={}", sha(&bitmap.rgba)).unwrap();
++    } else {
++        writeln!(report, "representative_ppm=NOT_PROVIDED_skipped").unwrap();
++    }
++
++    std::fs::write(out.join("CONTROLS-RESULT.txt"), report).expect("controls result");
++}

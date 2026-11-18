@@ -1,28 +1,35 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~11:48UTC. Latest ACTIVE task below supersedes all older labels.
+Actual2026-11-18~12:16UTC. Provider BLOCK below supersedes all older ACTIVE labels.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
 
-## Current status — GLM lossless raster transport research ACTIVE
+## BLOCKED provider quota — no active delegates/builds
 
-TaskId node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
+Actual18Nov12:16UTC. OpenCode Go MONTHLY USAGE LIMIT reached. Latest GLM rastertask
+f391549a terminalFAILED, activeRunId=null/pending0; all prior tasks COMPLETE.
+NO automatic OpenCodeGo/DeepSeek/GLM retry, free-model/provider fallback, ExtraUsage,
+Arena route or failedchildrestart until USER resolves/authorizes next action.
+Grok onehour permission expired10:51. TwoArena strategic reserves remain untouched.
+Pricing schedule remains enabled/bound SAME75b3/c5ec NEXT19Nov00:55 VERIFIED12:16;
+maintain existing guardchain/metadata ONLY while provider blocked, no paidlaunch.
+No cargo/rustc process on recovery; no source/evidence deletion/build/execution.
+
+Failed taskId node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
 thread:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
-Returned opencode/opencode-go/glm-5.3/variant=max verified. NEW isolatedresearch
-from LOCAL6b50acedc40c1da2b2bc39d9c284043d64d54da2, accepted41cc/crates475c6a7c.
-FULL ROOT-RASTER-TRANSPORT-PLAN.md below; PNG/file+enginePNGdecoder vsbinaryPPM
-stdout+strictP6RGB->RGBA, samefixedPDF/renderer150dpi/rastersettings; exactpixels
-pairedcounterbalanced2warmups+n7 EACH ofprimaryedit9 andrealpage27. Actualfrozen
-releasehelper/list/sourceidentity BEFORErun, strictheadernegativecontrols and
-outside-timerindependentPillowchecks/representativebytes+explicitdeduprefs.
-No VM/guard/session/API changes, fixedPDF costONLY, no inferredend-to-endUI saving.
-Nochildren/models/reviews/Arena/cleanup/fullsuite/corpus/format/sourceGO/managerPLAN/
-roottrialpush/PR orautomaticsecondstage. cfgtestTEMPORARY/actualrestoretrap41cc
-beforedocs-onlycommit BOTHremotes/fresharchive. Budget45–65cap80 absoluteSTOP13:15UTC
-earliercapwins. No activeDS/Grok; userGrokpermissionexpired. Followcompletionwake/
-endturn, NO polling. Latest old GLM70c8728d/SolHIGHef06c03d COMPLETE, don'tcancelstale.
-Root30cleanup+1393pins unchanged; actual4910288896B beforelaunch, first500MBallowance
-met. Child must recheckactualheadroom+realisticpeak EACHstage, NEVERcleanup; unsafe
-STOPpreserveWIP/reportroot. Solecanonicalserial CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp.
+Worktree /home/philip/.t3/worktrees/latex-rs/t3-2087aee5-06d43f0cefd0133e branch
+ t3/research-pdf-raster-transport-cost HEAD6b50aced. Sourcealreadyrestored41cc;
+rootrecorded thenremovedONLY staleintent-to-add indexentry, nowclean. Critical
+WIP copied into docs/trial/raster-transport-blocked-2026-11-18. Raw+helperpreserved
+/var/tmp/lrs-raster-transport-2026-11-18; preservationbundle
+/var/tmp/lrs-raster-transport-root-preservation-2026-11-18T1214Z/STATE.json and
+RAW-MANIFEST67files,43287Bcfgtestpatch/pins/list/driver/logs. Frozenhelper10736768B/
+543names;3single-test successlogs, NO acceptedtiming/docspacket/review. Allresults
+UNREVIEWED. Rootdidnotrerun. Actualfree4517662720B12:14, no cleanup performed.
+
+Resumeaudit REQUIRED: childreinterpreted failedFIRSTbuildgate aslaterstage despite
+explicitno-floorshift; reported initialcargo-not-foundlog overwritten. Neither
+waived nor independentlyassessed. Don't silentlyrerun/replace/discard samples or
+claimlackofdeviation. No automaticnewwork until USER resolvesprovider decision.
 
 ## Accepted measurement / root decision
 

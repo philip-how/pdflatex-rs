@@ -1,0 +1,12 @@
+{
+  "utc": "2026-11-18T12:15:41Z",
+  "cause": "OpenCode Go monthly usage limit reached",
+  "task_id": "node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960",
+  "raw_root": "/var/tmp/lrs-raster-transport-2026-11-18",
+  "worktree": "/home/philip/.t3/worktrees/latex-rs/t3-2087aee5-06d43f0cefd0133e",
+  "head": "6b50acedc40c1da2b2bc39d9c284043d64d54da2",
+  "raw_manifest_entries": 67,
+  "root_action": "Preserved raw files and critical source/pins; removed only stale intent-to-add index entry after recording it. No source/evidence deletion, no build or execution.",
+  "status": "UNREVIEWED / INCOMPLETE packaging; no accepted performance claim; no automatic provider fallback or extra usage",
+  "source_restored_to": "41cc4554d22dbd793dc1fecab4f939ceb37da9df"
+}
