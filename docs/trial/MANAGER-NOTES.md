@@ -1,6 +1,6 @@
 # latex-rs compact current handoff
 
-Actual 2026-11-18 ~09:54 UTC. Latest provider authorization and ACTIVE review below supersede older labels.
+Actual 2026-11-18 ~10:03 UTC allowed resume. Latest provider authorization and ACTIVE review below supersede older labels.
 Specific older history only: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T044000Z.md.
 
 ## NEW user-authorized provider experiment / ACTIVE Grok review
@@ -28,11 +28,15 @@ Independent Grok can review in parallel without competing builds. Incorporate
 findings if already delivered, otherwise continue independently, never poll.
 Future compare actual tests/reviewer defects/instruction compliance with prior DS
 work; don't infer model superiority from dissimilar tasks or assume no defects.
-Root preflight09:52 free4136177664B BELOW4GiB+500MB; no build/cleanup done here.
-SAME75b3 enabled/boundc5ec exactnext10:00 VERIFIED09:54, prompt updated for new
-provider permission to avoid duplicate work. At10 FIRST advance future buffer/
-VERIFY as usual; DS guard remains, Grok/GLM explicit exception remains only their
-scoped user permission. Subsequent scheduled prompts must carry this override.
+At10:00 FIRST updated SAME75b3 to19Nov00:55 and VERIFIED enabled/boundThreadId/
+exactnext2026-11-19T00:55:00.000Z BEFORE launch/cleanup. No DeepSeek task launched.
+Root27th cleanup NOWRITERS1091466131B/369 inactive .rlib/.rmeta files/934 executable
++format pins unchanged ->4889100288B10:01, no source/history/helper/proof loss.
+Root28th cleanup NOWRITERS362872145B/123 inactive compiler files/981 pins
+unchanged ->5245272064B10:02 (>=4GiB+500MB first-build allowance). No canonical
+cleanup, old proof/helper/format/source/history/executable deletion or build.
+Records /var/tmp/latex-rs-cache-maintenance-2026-11-18-twenty-seventh.json and
+twenty-eighth.json. Subsequent scheduled prompts must carry provider override.
 
 ## Historical 05:55 pause — completed tasks
 
@@ -47,9 +51,9 @@ No engineering/build/provider launch during pause. One allowed10:00 resume only.
 ## Pricing guard — verified this turn
 
 SAME scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be enabled, SAME bound manager
-c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, exact next2026-11-18T10:00:00.000Z VERIFIED
-05:55 buffer run. SAME task updated, enabled/binding/nextRunAt all checked.
-Root05ec868b clean/pushed on entry, no WIP to preserve. Pause metadata only.
+c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47, exact next2026-11-19T00:55:00.000Z VERIFIED
+10:00:09 allowed resume BEFORE engineering launch. Same task/binding, one future
+buffer only. Current root3a6a62fc clean on entry; no DS task or source WIP.
 At allowed10 FIRST update SAME task next future buffer (19Nov00:55 if timely),
 VERIFY enabled/boundThreadId/nextRunAt BEFORE paid launch. Recalculate actual UTC.
 Paid OpenCodeGo DS NEVER weekdays[01:00,04:00),[06:00,10:00)UTC; buffers00:55/05:55.
