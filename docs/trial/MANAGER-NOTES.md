@@ -3,6 +3,27 @@
 Actual2026-11-18~04:02UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T235100Z.md; archiveonlyspecifichistory.
 
+## Sustained refresh measurement started — actual2026-11-18T04:04UTC
+
+Research slice launched in prepared isolated checkout
+`/home/philip/.t3/worktrees/latex-rs/t3-e94c026b-27d2e330f94929d6` (branch
+`t3/refresh-continuity-measurement`, no worktree created). Governing
+ROOT-SUSTAINED-REFRESH-LATENCY-PLAN.md read full; actual free 4722589696B.
+Nine-cycle A-control/B-rolling-refresh continuous-wall measurement from
+accepted41cc/crates475c6a7c; packets under
+`docs/trial/publication-continuity-contract-2026-11-16/SUSTAINED-REFRESH-LATENCY-2026-11-18/`
+and raw `/var/tmp/lrs-sustained-refresh-2026-11-18/final1`. Restore exact 41cc
+before docs commit; STOP05:45Z.
+
+COMPLETE 04:30Z: one run 25.53s, 1832 checks/0, all 18 passes/context exact,
+aux stable, A/B outputs identical, final head19/genA1/B9. Measured7 medians:
+A early/late 262.803/264.601ms, B 288.455/74.538ms; paired late −190.367ms,
+per-cycle net −164.951ms; all9 clearly labelled. Capture/promotion/ledger/
+resource/scalar diagnostics flat g1→g9; A c1 late fast then preamble fallback.
+Next measurement only: split fixed refreshed late cost (~42ms select+
+instantiate+commit of ~74.5ms). Source restored exact41cc; packet + external
+archive manifests verified; no source GO/public claim.
+
 ## Allowed04 resume / storage ready — actual2026-11-18T04:02UTC
 
 NoACTIVEdelegates/builds, allhistoricIDsCOMPLETE. Actual04:00:11UTC allowed;

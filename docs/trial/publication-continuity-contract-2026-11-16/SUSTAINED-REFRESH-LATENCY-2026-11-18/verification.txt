@@ -1,0 +1,5 @@
+{
+  "run": "/var/tmp/lrs-sustained-refresh-2026-11-18/final1",
+  "checks": 1832,
+  "failures": []
+}
