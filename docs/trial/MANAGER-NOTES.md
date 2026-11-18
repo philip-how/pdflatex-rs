@@ -1,6 +1,6 @@
 # latex-rs compact current handoff
 
-Actual 2026-11-18 ~10:04 UTC allowed resume. Latest provider authorization and ACTIVE review below supersede older labels.
+Actual 2026-11-18 ~10:09 UTC. GLM ACTIVE; Grok review COMPLETE. Latest statuses below supersede older ACTIVE labels.
 Specific older history only: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T044000Z.md.
 
 ## ACTIVE GLM edited-preview coding experiment
@@ -24,10 +24,10 @@ all failures. No children/models/reviews/Arena/fullsuite/corpus/format/timing/AP
 sourceGO/managerPLAN edits/PR/roottrialpush, no automatic next stage. No cleanup by
 child under ANY circumstances; space failure STOP/preserveWIP/reportroot.
 Budget70–90 cap100 absoluteSTOP11:45UTC earlier cap wins. No DS tasks launched.
-Grok review above is independent/read-only/no competing build. Completion wakes,
+Grok review below COMPLETE and findings steered to GLM10:09. Completion wakes,
 NO polling. Deliver review findings if they arrive; root owns small repairs/gates.
 
-## NEW user-authorized provider experiment / ACTIVE Grok review
+## User-authorized provider experiment / Grok review COMPLETE
 
 User18Nov09:51 permits Grok4.7 HIGH reviews for next hour (~until10:51UTC),
 MUST NOT FAST, via CURSOR. User permits GLM5.3 coding via OPENCODE GO.
@@ -35,21 +35,27 @@ BOTH explicitly may run during DeepSeek pricing pause; not an inferred fallback.
 Capabilities verified09:52: cursor/grok-4.7 reasoning_effort=high, fastMode=false
 explicitly (default fast=true); opencode/opencode-go/glm-5.3 variant=max.
 No Arena routes/reserves used. No need repeat capabilities absent error/provider change.
-ACTIVE Grok review taskId:
+COMPLETE Grok review taskId (do NOT cancel or restart):
 node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A586f3479-4a97-4f0a-872f-f40f7c85af04
 thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A586f3479-4a97-4f0a-872f-f40f7c85af04
 Returned provider=cursor/model=grok-4.7/options high + fastMode=false confirmed.
-Read-only isolated review of ordinary preview proof/temp patch/PDF ownership and
-ROOT-EDITED-PAGE-PREVIEW-PLAN guard/oracle blind spots; no source edits/builds/
-cleanup/children/models/fullsuite. Budget30–40 cap45 STOP10:45UTC. New report only.
+Completed10:07UTC; root read FULL standalone /var/tmp/review-grok-preview-20261118T095358Z/REVIEW.md
+and delivered seven test-only constraints to GLM via steer10:09. No new material
+blocker; ordinary result supported, edited brief can proceed; no production repair
+or source GO/test/build/suite. Preserved docs/trial/page-preview-diagnostic-2026-11-18/
+GROK-REVIEW.md plus ROOT-ASSESSMENT addendum. Preview subset tags/FontFile programs
+legitimately differ from full final PDF; exact pixels/frozen page resources and
+SAME OWNER full-publication equality are distinct required oracles. Stale same-byte
+request expected outer CommitError::ContinuityNotReady/StaleSourceRequest before
+writes, not ContinuityUnknown. Existing guards/brief/time budget unchanged.
 GLM task above now ACTIVE; no paid DEEPSEEK tasks or other delegates.
 Follow completion wake, no polling. Root applies small findings; no final gate waiver.
 
 At10 scheduled resume do NOT also launch DS coding: planned next research goes
 ONE GLM5.3 OpenCodeGo variantmax experiment after ROOT storage preflight, same full
 ROOT-EDITED-PAGE-PREVIEW-PLAN constraints except provider override explicit above.
-Independent Grok can review in parallel without competing builds. Incorporate
-findings if already delivered, otherwise continue independently, never poll.
+Grok constraints are now delivered to GLM; no further review spawned. User
+Grok window still ends~10:51; use only for a concrete useful review, no polling.
 Future compare actual tests/reviewer defects/instruction compliance with prior DS
 work; don't infer model superiority from dissimilar tasks or assume no defects.
 At10:00 FIRST updated SAME75b3 to19Nov00:55 and VERIFIED enabled/boundThreadId/

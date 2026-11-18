@@ -86,3 +86,30 @@ source request must still prevent final publication. The authoritative bounded
 research brief is `ROOT-EDITED-PAGE-PREVIEW-PLAN.md` under the continuity contract
 directory. No permanent preview API, source approval, extra suite, latency
 campaign or automatic next stage follows from this assessment.
+
+
+## Independent Grok review — 10:07 UTC
+
+Cursor Grok 4.7 High with fastMode=false reviewed the actual source, ordinary
+preview patch/artifacts and edited-proof brief at clean405b292a, same accepted
+crates475c6a7c. Full standalone report is preserved as GROK-REVIEW.md. No new
+material blocker or production repair was found; no engine test/build or broad
+suite was run, and this is not a source GO. The reviewer independently parsed
+the retained PDF/resource/font/Image/Form bodies and page text without repeating
+root's pixel renders.
+
+The reviewer explains an important expected inequality: preview subset tags and
+FontFile programs differ from the finished three-page document because page3
+has not contributed glyphs at the pause. Exact visual rendering and frozen
+page/content/resources are the preview oracle. Exact final publication still
+compares the SAME live owner's complete output against its clean full oracle.
+These are different comparisons; neither may replace the other.
+
+Root accepts constraints1–7 as implementation guidance under the unchanged
+edited-preview brief, forwarded to the active GLM task at10:09: live disk edit
+and FieldSensitive continuity; genuine prepass ordinary oracle; no live counter
+advance from prospective staged metadata; clone finalization only; owner/guard/
+snapshot isolation and exact publication; stale-request outer commit refusal
+ContinuityNotReady before writes; and contemporaneous debug pin/restore/no-cleanup.
+No production guard, receipt, source anchor, budget or finalizer change is needed.
+The stale control does not establish preview display freshness or cancellation.
