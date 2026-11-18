@@ -1,0 +1,23 @@
+generated_utc=2026-11-18T10:35:26Z
+base_head=f5e21e6f243dc25accb40ba2d6da70362ca3c27f
+branch=t3/cfgtest-page-preview-diagnostic
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+accepted_crates=475c6a7c95fa465717e14f961f71ddf933defe3e
+protected_diff_41cc_to_base_head=EMPTY (0 bytes; recorded in precheck.txt and every restore-trap entry)
+protected_source_status_after_trap=clean (0 diffs in crates/Cargo/vendor/scripts/bench; restore-trap.log)
+temporary_patch=commands/temporary-cfgtest.patch
+temporary_patch_sha256=162d06430111dfe69862b18c3249e63b89e4b941fb0adcee64f7e1351711bbc8
+temporary_patch_scope=4 files, all #[cfg(test)]
+executed_debug_helper=commands/frozen/lrs_vm-edited-preview-debug (pinned by hash below; binary retained under /var/tmp, not committed)
+executed_helper_bytes=109522952
+787f373009d886c441f763c0aabbf9e6e231183a76dd532986e1ed13b4eefd18  executed passing helper (frozen 2026-11-18T10:31:53Z, 542 --list names)
+4f5d210e116988cf5afd67b4ab1e8b8ad1fc8b0d3b1c65d9289c0d94f48f8a87  executed 10:28 failed-run helper (retained in failed-runs/)
+f01227ab588ec5cc288966659491fd469a5b2085a482576b5a7e56f838d39d18  executed 10:25 failed-run helper (retained in failed-runs/)
+frozen_helper_executed_before_run=YES (list + hash recorded before the first execution)
+genuine_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+genuine_format_bytes=11326570
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+old_accepted_helper=/var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554
+986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9  /var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554
+old_accepted_helper_executed=NO
+evidence_root=/var/tmp/lrs-edited-preview-diagnostic-2026-11-18-1012

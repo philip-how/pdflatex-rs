@@ -1,0 +1,11 @@
+Self-excluded manifest and fresh git-archive verification
+===========================================================
+
+manifest=MANIFEST.sha256
+manifest_rule=all committed files in this packet except MANIFEST.sha256 itself
+manifest_command=(cd <archive>/docs/trial/edited-page-preview-diagnostic-2026-11-18 && sha256sum -c MANIFEST.sha256)
+archive_command=git archive --format=tar <tree-or-HEAD> | tar -xf - -C <fresh-empty-dir>
+note=tar archive SHA differs between tree and HEAD because git archive
+includes a commit/tree comment header; the exact staged-tree hash, precommit
+archive SHA and the post-commit fresh-archive manifest result for this commit
+are recorded in its commit message. The manifest covers this file.

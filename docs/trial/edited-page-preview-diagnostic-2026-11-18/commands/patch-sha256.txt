@@ -1,0 +1,1 @@
+162d06430111dfe69862b18c3249e63b89e4b941fb0adcee64f7e1351711bbc8  /var/tmp/lrs-edited-preview-diagnostic-2026-11-18-1012/commands/temporary-cfgtest.patch

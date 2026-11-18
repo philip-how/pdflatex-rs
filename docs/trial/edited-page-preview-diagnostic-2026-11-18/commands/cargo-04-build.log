@@ -1,0 +1,50 @@
+free_before_rebuild=4869443584
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-a3b7480b-ba376547e0a33d8a/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.88s
+  Executable unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+	Command being timed: "cargo test --locked -p lrs-vm --lib --no-run -j1"
+	User time (seconds): 19.73
+	System time (seconds): 1.25
+	Percent of CPU this job got: 100%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:20.92
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1406520
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1636
+	Minor (reclaiming a frame) page faults: 726296
+	Voluntary context switches: 3087
+	Involuntary context switches: 337
+	Swaps: 0
+	File system inputs: 287760
+	File system outputs: 499744
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+build_exit=0
+free_after_rebuild=4869447680

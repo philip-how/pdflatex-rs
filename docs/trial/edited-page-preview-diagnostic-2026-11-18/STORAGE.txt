@@ -1,0 +1,21 @@
+Root preflight (root-only, before launch): 5,242,953,728 B free at 10:03 UTC
+after root 27th/28th cleanups (inactive .rlib/.rmeta only; 934/981 executable
+and format pins unchanged). Records /var/tmp/latex-rs-cache-maintenance-2026-
+11-18-twenty-seventh.json and twenty-eighth.json. Child performed NO cleanup.
+
+Child stage gates (df /var/tmp before each stage; hard stop 1.5 GiB never approached):
+
+  10:12 precheck             free 4,995,256,320 B  (>= 4 GiB + 500 MB first-build allowance: PASS)
+  10:14 build attempt 1     free 4,974,178,304 B  (failed compile; peak RSS 1,035,452 KB)
+  10:22 build attempt 2     free 4,979,453,952 B  (fixed 3 compile errors; peak RSS 1,395,576 KB)
+  10:27 build attempt 3     free 4,869,443,584 B  (fixture fix; PASS, peak RSS ~1.4 GB)
+  10:31 build attempt 4     free 4,751,376,384 B  (pause-API fix; PASS)
+  10:25 execution (failed)  free 4,866,469,888 B before / 4,866,220,032 B after
+  10:32 execution (PASS)    free 4,638,810,112 B before / 4,637,536,256 B after
+  10:33 render/verify       free ~4.6 GiB
+
+Sole canonical target /var/tmp/hyperref-canonical-role-2026-11-15/target,
+serial CARGO_INCREMENTAL=0, -j1, TMPDIR=/var/tmp, no competing writer or
+duplicate target. No .rlib/.rmeta/incremental/cache/old-run/evidence deletion
+by the child at any point. Raw failed-run trees, both failed executed helper
+binaries and all logs retained under the evidence root.
