@@ -1,17 +1,38 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~11:46UTC. Latest status below supersedes all older ACTIVE labels.
+Actual2026-11-18~11:48UTC. Latest ACTIVE task below supersedes all older labels.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
 
-## Current status — latency measurement accepted, all delegates COMPLETE
+## Current status — GLM lossless raster transport research ACTIVE
 
-Actual18Nov11:46UTC. GLM70c8728d and SolHIGHef06c03d COMPLETE, no active DS/Grok/
-GLM/build. Do not cancel stale IDs. Root accepted bounded measurement+untimed
+TaskId node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
+thread:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
+Returned opencode/opencode-go/glm-5.3/variant=max verified. NEW isolatedresearch
+from LOCAL6b50acedc40c1da2b2bc39d9c284043d64d54da2, accepted41cc/crates475c6a7c.
+FULL ROOT-RASTER-TRANSPORT-PLAN.md below; PNG/file+enginePNGdecoder vsbinaryPPM
+stdout+strictP6RGB->RGBA, samefixedPDF/renderer150dpi/rastersettings; exactpixels
+pairedcounterbalanced2warmups+n7 EACH ofprimaryedit9 andrealpage27. Actualfrozen
+releasehelper/list/sourceidentity BEFORErun, strictheadernegativecontrols and
+outside-timerindependentPillowchecks/representativebytes+explicitdeduprefs.
+No VM/guard/session/API changes, fixedPDF costONLY, no inferredend-to-endUI saving.
+Nochildren/models/reviews/Arena/cleanup/fullsuite/corpus/format/sourceGO/managerPLAN/
+roottrialpush/PR orautomaticsecondstage. cfgtestTEMPORARY/actualrestoretrap41cc
+beforedocs-onlycommit BOTHremotes/fresharchive. Budget45–65cap80 absoluteSTOP13:15UTC
+earliercapwins. No activeDS/Grok; userGrokpermissionexpired. Followcompletionwake/
+endturn, NO polling. Latest old GLM70c8728d/SolHIGHef06c03d COMPLETE, don'tcancelstale.
+Root30cleanup+1393pins unchanged; actual4910288896B beforelaunch, first500MBallowance
+met. Child must recheckactualheadroom+realisticpeak EACHstage, NEVERcleanup; unsafe
+STOPpreserveWIP/reportroot. Solecanonicalserial CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp.
+
+## Accepted measurement / root decision
+
+GLM70c8728d and SolHIGHef06c03d COMPLETE. Do not cancel stale IDs. Root accepted bounded measurement+untimed
 page27 probe after FULL independent HIGH report read, no material validityfailure.
 Review /var/tmp/review-preview-latency-7d8c03dc-t87zma_w/REVIEW.md copied into
 packet INDEPENDENT-REVIEW.md with independent scripts/output. Accepted source41cc/
 crates475c6a7c/native834/schema33 unchanged; no API/UI/sourceGO. Root merged owner
-7d8c03dc preserving history. Feature omittedpush repaired byroot bothremotes.
+7d8c03dc preserving history; accepted docs6b50aced. Fresh assessedarchive313/313
+/var/tmp/lrs-preview-latency-accepted-archive-9tde_5qv. Feature omittedpush repaired byroot bothremotes.
 Packet docs/trial/edited-page-preview-latency-2026-11-18 ROOT-ASSESSMENT authoritative.
 Root archive304/304 valid /var/tmp/lrs-preview-latency-root-archive-zfe_dt3s;
 independent reviewer checked304files, helper/format/patch reconstruction, rawchain,
