@@ -1,0 +1,166 @@
+{
+  "utc": "2026-11-18T05:10:13Z",
+  "checks": [
+    {
+      "name": "two independent previews equal",
+      "pass": true
+    },
+    {
+      "name": "published pdf",
+      "pass": true
+    },
+    {
+      "name": "published log",
+      "pass": true
+    },
+    {
+      "name": "published aux",
+      "pass": true
+    },
+    {
+      "name": "same input and output file union",
+      "pass": true
+    },
+    {
+      "name": "one-page preview and three-page final",
+      "pass": true
+    },
+    {
+      "name": "selected page dictionary",
+      "pass": true
+    },
+    {
+      "name": "decoded selected content",
+      "pass": true
+    },
+    {
+      "name": "selected resources",
+      "pass": true
+    },
+    {
+      "name": "parent count/kids",
+      "pass": true
+    },
+    {
+      "name": "catalog/trailer valid minimal",
+      "pass": true
+    },
+    {
+      "name": "five real Type1 resources",
+      "pass": true
+    },
+    {
+      "name": "actual ToUnicode stream 4",
+      "pass": true
+    },
+    {
+      "name": "actual ToUnicode stream 5",
+      "pass": true
+    },
+    {
+      "name": "actual ToUnicode stream 6",
+      "pass": true
+    },
+    {
+      "name": "actual ToUnicode stream 20",
+      "pass": true
+    },
+    {
+      "name": "actual ToUnicode stream 27",
+      "pass": true
+    },
+    {
+      "name": "actual Differences 5",
+      "pass": true
+    },
+    {
+      "name": "actual Differences 20",
+      "pass": true
+    },
+    {
+      "name": "actual Differences 27",
+      "pass": true
+    },
+    {
+      "name": "three actual encoded fonts",
+      "pass": true
+    },
+    {
+      "name": "actual PNG image",
+      "pass": true
+    },
+    {
+      "name": "actual imported Form/PTEX filename",
+      "pass": true
+    },
+    {
+      "name": "renderer version command exit",
+      "pass": true
+    },
+    {
+      "name": "render exit preview150",
+      "pass": true
+    },
+    {
+      "name": "render exit clean150",
+      "pass": true
+    },
+    {
+      "name": "decoded dimensions 150",
+      "pass": true
+    },
+    {
+      "name": "decoded RGBA 150",
+      "pass": true
+    },
+    {
+      "name": "render exit preview300",
+      "pass": true
+    },
+    {
+      "name": "render exit clean300",
+      "pass": true
+    },
+    {
+      "name": "decoded dimensions 300",
+      "pass": true
+    },
+    {
+      "name": "decoded RGBA 300",
+      "pass": true
+    },
+    {
+      "name": "actual diagnostic name present",
+      "pass": true
+    }
+  ],
+  "pixels": [
+    {
+      "dpi": 150,
+      "dimensions": [
+        1241,
+        1754
+      ],
+      "rgba_sha256": "0e965dee195333b5ee56da9bffdc6571cedce2a38947362fd7cae9c46e5ba3dc",
+      "difference_pixels": 0
+    },
+    {
+      "dpi": 300,
+      "dimensions": [
+        2481,
+        3508
+      ],
+      "rgba_sha256": "3338d39cb8cd9a82f6405ab3eb6f98cd47d48a3a63fe743331fa893440b02dc9",
+      "difference_pixels": 0
+    }
+  ],
+  "helper": {
+    "path": "/var/tmp/lrs-preview-root-recheck-2026-11-18/lrs_vm-preview-diagnostic-retrospective-debug",
+    "bytes": 109897488,
+    "sha256": "f150f9cd9d3d971d7eb628e84c9cd0b1817ff6446cb442a1cb4d065a2d824014",
+    "tests": 541,
+    "pin_scope": "Retrospective root pin of current debug binary at logged execution path; original owner did not freeze/pin this binary contemporaneously. Not a release timing proof."
+  },
+  "preview_sha256": "661b5bafdb3698cd3aacfcaf5a6f617cfe242c643ae0945c5f5eed7dc6dd442d",
+  "final_pdf_sha256": "eea6bff4289c7a48a07415a43b6748494e93fe6ac0100a0e6d38d707d4f0890c"
+}
