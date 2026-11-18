@@ -1,50 +1,46 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~04:04UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
+Actual2026-11-18~04:38UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T235100Z.md; archiveonlyspecifichistory.
 
-## ACTIVE sustained refresh measurement — launch2026-11-18T04:03:40UTC
+## Sustained measurement COMPLETE / preview diagnostic next — actual04:38UTC
 
-CURRENTpaidtaskId node:delegated-task:command%3Amcp%3A60554447-971d-464b-80c7-bed92c9178c0%3Adelegate-task%3A70417d52-0fed-43a0-899d-8778f74a2b66
-NEWresearchthread thread:delegated-task:command%3Amcp%3A60554447-971d-464b-80c7-bed92c9178c0%3Adelegate-task%3A70417d52-0fed-43a0-899d-8778f74a2b66
-OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax, newisolatedresearch
-fromrequiredLOCALroot92a1f54218837caf1b2915543a45fd9db85695e2. Acceptedengine41cc/
-crates475c6a7c/834/schema33 unchanged. AllhistoricdelegatesCOMPLETE/nootherbuilds.
-Budget85–95cap100 STOP05:45UTCearliercapwins before05:55buffer. SAME75b3 enabled/
-boundc5ec exactnext18Nov05:55 VERIFIED04:03 BEFOREpaidlaunch. Atbuffer latestACTIVE
-paidIDs task_cancelimmediately NEVERthreadinterrupt/preserveWIP, don'tcancelstaleIDs.
-No polling/providercheckpoint/bypass/fallback. Childcompletionwakesroot.
+Task70417d52 COMPLETE, allhistoricdelegatesCOMPLETE/noactivepaidtasks/builds until
+newpreviewID. Researchdocs517c3924 merged4a548c6f, protectedsourceEXACTaccepted41cc/
+crates475c6a7c/834/schema33. RootFULLreport/driverwall/oracle/counter/statisticsread;
+standalone1832checksPASS, external911hashesPASS, freshgitarchive23entriesvalid
+/var/tmp/lrs-sustained-root-archive-n5y1nv5k. Measuredpaired7 arithmetic independently
+recomputed26.168665/-190.367004/-164.95124ms; no source/fullsuite/timingrerun.
+Raw /var/tmp/lrs-sustained-refresh-2026-11-18/final1, alloraclesactualPREPASS and
+continuouswallsvalid, generationB9/head19, auxstable. Source/countersflatINTHIS
+workload, notarbitrarymemorygrowthproof. CountersreadAFTERfullcontinuationbefore
+commit, notstagedpreamble/page25graphs; hardcodedDerived{13}labelwrongactual14fields,
+sourcefixedshapebytypeinspectionnotmeasurement. Runtime16MiBstacknotnativeproof.
+Rootassessment records storageplanned500MBmarginmiss vsown170MBnetestimate (not
+transientpeakproof), reproductionguardsstrengthened. OwnereditedMANAGERdespite
+briefprohibition; rootresolvedmergekeepingrootnotes/ownerhistoryretained.
+Rootchooses renderedpreviewcorrectness next (missingadvisorfeedbackmilestone)
+ratherthanmorefixedcostmicro-attribution; fixedvalidation/copy/dropalreadyprofiled.
 
-Authoritative ROOT-SUSTAINED-REFRESH-LATENCY-PLAN.md fullread. Nineactualreal02010
-warmaux early/latecycles 2warmup/cycles3–9measured, Afirstpromotiononly/BrefreshEVERY
-early gen1..9; EVERYreplacementDERIVEDPREAMBLE immediate+10/20/25cap4TOTAL.
-Exactpredeclaredclassical->classic01..09/variety->varie01..09, counterbalancedA/B,
-retainall/noretries/rescue/thresholdchange. ActualCONTIGUOUSsourcewrite->request->
-selectALLadmissions->instantiate->continue/stage->commitVMdrop->promoteoldpooldrop.
-PREPASSoraclecopyBEFOREtimer, nooraclecompile/hashdump/evidencegapsinsidewall;
-anyartifactgettercost INCLUDEDandlabeled. AFTERtimerONLYactualadmittedMAIN into
-OLDprepassoracleinputs,ALLOTHERfilesPREpublication; ordinarycleanoracleAFTERtimer.
-No reset/delete/mtime repair/reseed/adoptoutputs/auxsettling/guardwaiver. Exactfull
-candidate/oracle/PUBLISHEDunion/terminal/status/pages/head/request/gen/prefix/
-cursor/inodes andactualauxBEFORE==AFTERorSTOPcontext/reporttypedreason. Growth
-diagnostics ledger/resources/lateLookups/scalars/caps/nodefontobject/witnessshape
-notglobalRSS/percheckpointbytes; captureincludesproof/closure/hash+clone notcopy-only.
-Temporarycfgtestdriver/diagnosticpatch withACTUALrestoretrap/protectedsourceEXACT
-41ccbeforedocscommit; onefrozenreleasehelper/list/pins/uniqueOUT/rawproofs/commands/
-fresharchivemanifest includingforceaddedactualignoredlogs. Ownisolateddocsbranch
-bothremotesexactclean; no productioncode/API/COW/preview/UI/cadence/daemon/sourceGO.
-Nochildren/models/Arena/reviews/fullsuite/corpus/reference/formatcampaign. Native
-834issuppliednotrerun. RankONEnextstepfromfacts. Ifunfinished05:45preserveWIP,
-rootcancel05:55withoutpaidcheckpoint; at10SAMEresearchthread/branchafterthreadread.
+NEXTauthoritative ROOT-PAGE-PREVIEW-SPIKE-PLAN.md: temporaryCFGTESTONLY singleE2E
+ordinarycontinuityDISABLED pausepage2/snapshotclone/one-pageview+existingfinalizer,
+mandatoryCatalog/Pages/xref/TRAILERremain/customadditionsonlyomitted, fixtureexcludes
+customPagesattrs/catalogdrawingconfiguration/forwardlinks. Actualtext/Type1/
+ToUnicode+PNG+importForm selectedpage, externalpreviewONLYneverpublish/commit.
+Actualrenderer150+300dpi exactdecodedpixelsvsselectedcleanfinalpage, twofreshclone
+exports/determinism, ORIGINALownercontinuation PDF/log/aux/terminal/status exact.
+No slotdeletion/renumbering/syntheticbody/rendererweaken/fixture rescue. Honest
+refusal/mismatchisresult. No retainedproductionAPI/code/guardchange; restoreexact
+41cc beforedocscommitwithACTUALtrap. Budget50–55cap60 STOP05:40 (launchbefore04:45),
+no children/models/Arena/reviews/fullsuite/corpus/format/timingcampaign/sourceGO.
 
-Rootstorage24thcheckedfree4981522432B04:02>=4GiB+500MBplannedpeak, 650retained
-executable/formatpinsunchanged/NOWRITERS. Root23rd1148256031B/369compilerfiles/
-601pins+24th382189111B/123files/650pins records retained. No oldsource/history/
-proofs/helpers/formats/runs/executables removed; onlyinactiveisolatedrlib/rmeta.
-ChildMUSTactualheadroom+OWNanticipatedpeakbeforeEACHbuild/run/evidencephase,
-first>=4GiBPLUSpeak/later>=3GiBPLUSallowance/hardSTOPBEFORE1.5GiB. Solecanonical
-serialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp/nochildcleanup/floorreinterpretation/
-duplicate. UnsafeSTOPpreserveWIP/handoffroot. TwoArena strategicreservesnotroutine.
+ROOT25thcleanupNOWRITERS1140416484B/369inactivecompilerfiles/796executable+formatpins
+unchanged /var/tmp/latex-rs-cache-maintenance-2026-11-18-twenty-fifth.json ->actual
+5074268160B04:36 >=4GiB+500MBplannedallowance, recheckbeforeEACHstage. No deletion
+of oldsource/history/proofs/helpers/formats/oldruns/executables. Solecanonicalserial
+CARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp, first>=4GiBPLUSactualpeak/later>=3GiBPLUS
+allowance/hardBEFORE1.5GiB/nochildcleanup/floorreinterpretation/duplicate. UnsafeSTOP
+preserveWIP/handoffroot. PricingSAME75b3 enabled/boundnext05:55toVERIFYbeforelaunch.
 
 ## Allowed04 resume / storage preflight history
 

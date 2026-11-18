@@ -7,7 +7,8 @@ export CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target
 export CARGO_INCREMENTAL=0
 export TMPDIR=/var/tmp
 export LRS_SESSION_FORMAT=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
-WORK=/var/tmp/lrs-sustained-refresh-2026-11-18
+WORK=/var/tmp/lrs-sustained-refresh-replay-work-$(date -u +%Y%m%dT%H%M%SZ)-$$
+test ! -e "$WORK"
 PKT=docs/trial/publication-continuity-contract-2026-11-16/SUSTAINED-REFRESH-LATENCY-2026-11-18
 OUT=/var/tmp/lrs-sustained-refresh-replay-$(date -u +%Y%m%dT%H%M%SZ)-$$
 PATCH=$PKT/driver.patch
@@ -33,7 +34,7 @@ trap 'exit 143' TERM
 # checked before the build; the canonical target is the only writer.
 available=$(df -B1 --output=avail /var/tmp | tail -n1)
 echo "free_before_build=$available"
-test "$available" -ge 4294967296
+test "$available" -ge 4794967296
 
 # 1. Apply the research-only patch and build the lib test binary serially.
 git apply "$PATCH"
@@ -60,7 +61,7 @@ sha256sum "$BIN" "$WORK/helpers/lrs_vm-sustained-replay"
 
 available=$(df -B1 --output=avail /var/tmp | tail -n1)
 echo "free_after_build=$available"
-test "$available" -ge 1610612736
+test "$available" -ge 3471225472
 
 # 2. One run, CPU 3, unique output root; refuse an existing destination.
 test ! -e "$OUT"
@@ -83,4 +84,4 @@ test "$(git rev-parse HEAD:crates)" = "475c6a7c95fa465717e14f961f71ddf933defe3e"
 git diff --quiet 41cc4554d22dbd793dc1fecab4f939ceb37da9df -- crates
 available=$(df -B1 --output=avail /var/tmp | tail -n1)
 echo "free_after_run=$available"
-test "$available" -ge 1610612736
+test "$available" -ge 3471225472
