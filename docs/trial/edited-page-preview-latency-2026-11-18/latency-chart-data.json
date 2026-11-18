@@ -1,0 +1,55 @@
+{
+  "measured_samples": [
+    {
+      "edit": 3,
+      "pre_render_ms": 23.542133,
+      "renderer_png_ms": 85.789794,
+      "png_decode_ms": 22.325768,
+      "wall_ms": 131.657725
+    },
+    {
+      "edit": 4,
+      "pre_render_ms": 23.807527,
+      "renderer_png_ms": 86.085871,
+      "png_decode_ms": 15.48319,
+      "wall_ms": 125.376629
+    },
+    {
+      "edit": 5,
+      "pre_render_ms": 23.786346,
+      "renderer_png_ms": 86.141929,
+      "png_decode_ms": 15.411594,
+      "wall_ms": 125.3399
+    },
+    {
+      "edit": 6,
+      "pre_render_ms": 23.56163,
+      "renderer_png_ms": 85.799499,
+      "png_decode_ms": 22.077986,
+      "wall_ms": 131.439157
+    },
+    {
+      "edit": 7,
+      "pre_render_ms": 23.87433,
+      "renderer_png_ms": 86.271699,
+      "png_decode_ms": 22.427908,
+      "wall_ms": 132.573972
+    },
+    {
+      "edit": 8,
+      "pre_render_ms": 23.751091,
+      "renderer_png_ms": 85.79538,
+      "png_decode_ms": 22.463763,
+      "wall_ms": 132.010265
+    },
+    {
+      "edit": 9,
+      "pre_render_ms": 23.738904,
+      "renderer_png_ms": 85.859246,
+      "png_decode_ms": 15.548218,
+      "wall_ms": 125.146419
+    }
+  ],
+  "median_wall_ms": 131.439157,
+  "phase_sum_wall_max_difference_ns": 51
+}

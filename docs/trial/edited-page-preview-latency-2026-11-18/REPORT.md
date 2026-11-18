@@ -10,7 +10,8 @@ EXACTLY to the accepted tree (protected diff vs
 Actual start `2026-11-18T10:56:31Z`. Development shakedown (dev-profile
 compile checks + four dev runs) `11:13–11:23Z`. Release build
 `11:24–11:26Z` (2m 37s); frozen helper pinned `11:26:41Z`; all four release
-executions `11:26:41–11:26:47Z`; report `~11:35Z`. Budget 70–90 min, cap
+executions `11:26:41–11:26:47Z`; report-generation label `~11:35Z` was an approximate editorial label,
+not an observed timestamp (the candidate commit is 11:31:16Z). Budget 70–90 min, cap
 100, absolute STOP `12:40Z`.
 
 ## What was executed
@@ -31,7 +32,8 @@ tree pinned by patch hash:
   (111,330 bytes; 4 files, all `#[cfg(test)]`; per-file hashes in
   `commands/worktree-patched-file-sha256.txt`). The accepted HEAD itself was
   never labeled as the built tree.
-- full suite NOT run: 4 tests executed, 540 others filtered out; accepted
+- full suite NOT run: four separate exact invocations each executed one test
+  with 543 filtered out; the 540 base tests were not executed; accepted
   834/0/66/schema 33 NOT rerun.
 
 ## Primary row — continuous edit-to-decoded-bitmap wall
@@ -75,10 +77,10 @@ Nested phase medians (ms) and reconciliation: write 0.035, request 0.003,
 admission 1.030, instantiate 2.952, continue-to-page2 8.360, staged capture
 (validation+clone) 3.541, extra clone 2.882, export PDF (finalizer+IO+sync)
 4.939, render (pdftoppm) 85.859, decode (PNG→RGBA) 22.078. Per-row phase
-sums reconcile to the wall within 30–51 ns (`primary/rows.tsv`). The two
-copies are reported separately: the staged capture's internal clone plus the
-one extra export clone total ≈6.4 ms of the wall — real prototype cost, not
-copy-only time.
+sums reconcile to the wall within 30–51 ns (`primary/rows.tsv`). The two post-instantiation copy-bearing operations are reported separately.
+Their combined per-row median is 6.420753 ms, including staged-capture validation
+as well as its internal clone and the extra export clone. This does not isolate
+copy cost or a copy-elimination saving. Instantiation also clones the VM.
 
 After each wall the SAME edited owner continued and committed with unchanged
 guards/receipt/seal (seal binds each edit's own branch token, head k→k+1,
@@ -161,8 +163,8 @@ acceptance criterion was changed at any point:
   operator-set environment variables (fresh shells), not code.
 - `11:20Z` dev primary panicked at the preview text gate: the harness's
   `pdftotext` call omitted the stdout `-` argument (it wrote a stray
-  `preview-1.txt` next to the preview PDF inside the dev out root, since
-  removed by rerunning with the fix; no repo file was touched). Fixed by
+  `preview-1.txt` next to the preview PDF inside the dev out root, retained in the failed development roots; the corrected invocation writes
+  to stdout in a fresh root, and no repo file was touched). Fixed by
   adding `-`.
 - `11:22Z` dev probe panicked writing `PROBE-PREDECLARED.txt` before
   creating the probe root. Fixed by creating the root first.
@@ -193,7 +195,8 @@ records empty status/diff and protected diff 0 bytes.
   warmups, CPU3; absolute times drift with host load; no statistical
   confidence claim. The pdftoppm render (median 85.9 ms, 65% of the wall)
   and the in-process PNG decode (median 22.1 ms) dominate; the engine-side
-  admission/instantiate/continue/capture/clone/export block totals ≈21.7 ms.
+  admission/instantiate/continue/capture/clone/export block grouped per-row median is 23.713229 ms. Including source write and
+  request, the entire pre-render block median is 23.751091 ms.
 - No public preview API, editor/UI, daemon, cancellation, display ticket,
   visible-page, copy-elimination, general speed or pdfTeX comparison claim.
   The wall is bitmap-ready in-process diagnostic latency; UI display would
@@ -213,3 +216,18 @@ records empty status/diff and protected diff 0 bytes.
 - The probe's SUPPORTED result covers one fixture, one checkpoint, one late
   edit and one page; it is not a general last-page or real-paper guarantee,
   and no real-paper timing campaign was started.
+
+## Root reporting corrections
+
+The independent review is preserved as INDEPENDENT-REVIEW.md. Historical raw rows
+and primary/summary.txt are not rewritten: their `sum_minus_wall_ns` and
+`phase_sum_minus_wall_ns_per_row_in_rows_tsv` labels mean **wall minus phase sum**,
+positive 30–51 ns. Explicitly summing the ten columns reproduces that difference.
+SOURCE-PINS.txt's `generated_utc=11:35:00Z` is also an editorial timestamp label,
+not an observed generation time. The executable freeze/driver/restore ordering at
+11:26:41–47 is independently supported and unaffected. Its “540 others filtered
+out” line describes the 540 base names unexecuted overall; each separate exact
+invocation actually reports 543 filtered names. Root performed the omitted
+origin/local-origin feature-branch pushes before review; the owner had committed
+locally only. These documentation corrections do not change any sample or require
+a timing rerun. See ROOT-ASSESSMENT.md for scope and the next research decision.

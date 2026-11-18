@@ -1,0 +1,4 @@
+PASS independent control byte equality, 57152 bytes
+PASS frozen list: 544 names, 4 research tests
+PASS actual canonical release helper bytes equal frozen helper
+PASS stale surviving file union matches saved inventory

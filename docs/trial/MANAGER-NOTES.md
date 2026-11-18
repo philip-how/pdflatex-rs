@@ -1,46 +1,45 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~11:35UTC. Latest ACTIVE review below supersedes all older labels.
+Actual2026-11-18~11:46UTC. Latest status below supersedes all older ACTIVE labels.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
 
-## Current status — independent latency review ACTIVE
+## Current status — latency measurement accepted, all delegates COMPLETE
 
-Actual18Nov11:35UTC. GLM measurement70c8728d COMPLETE; no active DS/GLM/build.
-ACTIVE Sol HIGH review taskId:
-node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Aef06c03d-ecca-4990-b3b3-f85863923fd5
-thread:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Aef06c03d-ecca-4990-b3b3-f85863923fd5
-Returned codex/gpt-6.1-sol/reasoningEffort=high verified. NEW read-only independent
-methodology/exactness/pin/oracle/actualpage27 probe review, budget30–45 cap55.
-No builds/engine tests/timing reruns/cleanup/source edits/children/models. Report
-under unique /var/tmp/review-preview-latency-7d8c03dc-*. Completion wake, NO polling.
-Root fixes small findings; not a production source gate or approval.
+Actual18Nov11:46UTC. GLM70c8728d and SolHIGHef06c03d COMPLETE, no active DS/Grok/
+GLM/build. Do not cancel stale IDs. Root accepted bounded measurement+untimed
+page27 probe after FULL independent HIGH report read, no material validityfailure.
+Review /var/tmp/review-preview-latency-7d8c03dc-t87zma_w/REVIEW.md copied into
+packet INDEPENDENT-REVIEW.md with independent scripts/output. Accepted source41cc/
+crates475c6a7c/native834/schema33 unchanged; no API/UI/sourceGO. Root merged owner
+7d8c03dc preserving history. Feature omittedpush repaired byroot bothremotes.
+Packet docs/trial/edited-page-preview-latency-2026-11-18 ROOT-ASSESSMENT authoritative.
+Root archive304/304 valid /var/tmp/lrs-preview-latency-root-archive-zfe_dt3s;
+independent reviewer checked304files, helper/format/patch reconstruction, rawchain,
+9Pillowpixelpairs/text, staleinventory andactualeditedpage27 supported. No reruns.
 
-Candidate7d8c03dc697e33d5fa788c45b0e24f40ba0d01e1 at
-/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9 branch
- t3/edited-preview-latency-research. Clean, protectedsource41cc EXACT; docs-only.
-Owner left UNPUSHED despite brief; root repaired by pushing origin+local-origin
-before review. No PR. NOT yet integrated/root accepted. Full REPORT read plus
-critical timed/oracle/decode code. Fresh rootarchive304/304 PASS
-/var/tmp/lrs-preview-latency-root-archive-zfe_dt3s. Raw root
-/var/tmp/lrs-preview-latency-2026-11-18-1056, RELEASEhelper33c77c7a/10911560B/
-544names/4actualtests, pre-run freeze11:26:41, patch0248daba/base dca28c10.
-Accepted834/schema33 NOT rerun, engine unchanged.
+Measured n7 after2warmups bitmapreadymedian131.439157ms; pre-render groupedmedian
+23.751091ms, render85.859246/decode22.077986, render+decode grouped107.877485ms.
+No UI/pdfTeX/general speed claim. Chart uses EACH sample's actual groupedphases,
+not stacked medians. Six reporting corrections applied without changing samples:
+engine subtotal21.7wrong;6.420753capture+extra clone INCLUDESvalidation, instantiation
+also clones; historical sum_minus_wall labels meanWALLminusSUM30–51ns; straydevtxt
+STILL retained notdeleted;11:35labels editorialnotobserved; four exactinvocations
+1passed/543filtered EACH,540base names neverexecuted. Originalrawrows/pins preserved.
+Intermediatecandidatepublications overwritten normally; runtimeassertions/digests/
+terminalstatuspairs+oraclechain, not separateintermediatecandidatePDFcopies.
+No further Grok: user's window EXPIRED10:51. TWO Arena reserves untouched.
 
-Preliminary arithmetic ROOT independently recomputed from9rows: warmups1–2,
-measured3–9 n7; wall min125.146419/median131.439157/mean129.077723857/max132.573972ms.
-Explicit ten-phase sums within51ns. Render85.859246/decode22.077986ms medians.
-INTERNAL numbers pending methodology review, no UI/pdfTeX/general speed claim.
-Known report issues sent to reviewer: actual grouped engine-side median23.751091ms
-not~21.7; stagecapture3.540993 includesvalidation+clone, can't label capture+extra
-2.881899 as purecopycost; sum_minus_wall header stores WALLminusphase. Approximate
-report~11:35 timestamp future relative11:32read. Report straydevtxt 'removed by
-rerunning' needs evidence/disclosure given no-delete rule. No inferredlostproof.
-One real02010 untimedprobe reports SUPPORTED atactualeditedphysicalpage27 after
-page25 checkpoint, checkedstagecapture PASSED (no EOFrefusal), exactpublication/
-pixels/aux; reviewer toverify, no realpaper timing yet. No earlypage feedbackclaim.
-No new work until review/rootassessment determines next useful experiment;
-likely renderer/PNG transport/decode only if narrow observation survives audit.
-Grok1hour permission EXPIRED10:51; all old Grok/GLM tasks COMPLETE, don't cancelstale.
+NEXT authoritative ROOT-RASTER-TRANSPORT-PLAN.md undercontinuitycontracts. ONE new
+isolated GLM5.3 OpenCodeGo variantmax research after rootpreflight: fixed accepted
+threepage edit9preview andrealpaper page27preview, SAMEpdftoppm/150dpi/rasterflags;
+PNGfile+existingenginePNGdecode vsbinaryPPMstdout+strictP6RGB->RGBA. RequireEXACT
+pixels/dimensions/alpha/fullsamplecount; pairedcounterbalanced2warmups+n7 perinput,
+CPU3/frozenactualRELEASEhelper/sourcepins/list BEFORErun, allsamplesretained.
+No engine/session/capture/guardchanges; fixedPDF-to-bitmap NOTsourceedit/UI saving.
+No attributionsolelyPNGencode/decode orsubtractingoldmedians. Outside-timerindependent
+Pillow/parserchecks/representativerawPPM/PNG+per-samplerefs, focusedparsernegatives.
+No children/models/reviewers/Arena/fullsuite/corpus/format/API/UI/inprocessrenderer/
+sourceGO/managerPLAN edits/cleanup. Budget45–65cap80, rootownsnextdecision.
 
 ## Pricing and provider instructions
 
@@ -120,31 +119,21 @@ GLM trial closed previous DS packet's pin/terminal-pair/cleanup process gaps;
 reviewer found both bounded results sound. Different tasks: no model ranking or
 speed comparison. Continue GLM for next measurement, not universal preference.
 
-## Completed measurement brief — pending independent assessment
+## Next research authority
 
-Authoritative docs/trial/publication-continuity-contract-2026-11-16/
-ROOT-PREVIEW-LATENCY-PLAN.md READ FULL. NEW isolated GLM5.3 variantmax research from
-latest LOCAL root, budget70–90 cap100. Temporary cfgtest-only RELEASE helper,
-pinned/listed BEFORE run with exact temporarysourceidentity/actualrestoretrap.
-One immutableC, normal3page realstableaux/P0+nine distinct editedpage2 requests/
-actualverifiedcommits, first2warmups+7measured. Continuous source-write->request/
-admit/instantiate/continueactualpage2/EXISTINGcheckedstagecapture/oneexhaustiveclone/
-existingfinalizer externalPDFIO/pdftoppm150dpi/PNGdecodedRGBAready. Include allsteps
-and actualsync/process/decode, no evidence/hash/oracle gaps insidewall. Bitmapready
-NOT UI visible. Separate sameowner final continuation/commit afterpreviewtimer,
-full PREPASS ordinaryoracle exactfulloutputs/terminal/status+pixels EVERYsample.
-Copyoracleprepass BEFOREtimer, onlyactualadmittedMAIN copiedAFTERtimer, no postaux
-adoption/resets/mtime repair/settling/reseed. Aux change/refusal STOP, no rescue.
-ONE untimed real02010 page25 checkpoint/knownlateedit feasibilityprobe: establish
-actual editedphysicalpage from oldretainedPDF BEFOREprobe, requestthatpage, checked
-stagecapture only. EOF/read-ahead refusal is RESULT, no weakerpreviewclone/seam/
-marker shift/guardwaiver. No extra realpaper timing campaign without rootdecision.
-No children/reviewers/models/Arena/fullsuite/corpus/reference/format/API/UI/sourceGO/
-managerPLAN edits/PR/roottrialpush/automatic nextstage. Keepall failures/actualartifacts.
+Read FULL docs/trial/publication-continuity-contract-2026-11-16/
+ROOT-RASTER-TRANSPORT-PLAN.md; supersedes old completed preview-latency brief.
+Use latest LOCAL root, temporary cfgtest releasehelper/exactrestoration41cc,
+standalone docs-only feature/bothremotes/fresharchive, no PR/maintrialpush.
+Record new active taskId immediately after launch; follow completion/endturn,
+NO polling. GLM is explicitly user-authorized, no automatic providerfallback.
 
 ## Storage and preserved pins
 
-ROOT29th cleanup NOWRITERS1636180492B/878 inactiveold .rlib/.rmeta files,
+ROOT30th cleanup NOWRITERS891287131B/416 inactiveold .rlib/.rmeta files,
+1393executable/formatpins unchanged ->4903600128B11:45. Record/script
+/var/tmp/latex-rs-cache-maintenance-2026-11-18-thirtieth.json(.py).
+Root29th cleanup NOWRITERS1636180492B/878 inactiveold .rlib/.rmeta files,
 1254 executable/format pins unchanged ->5149356032B10:53. Record/script
 /var/tmp/latex-rs-cache-maintenance-2026-11-18-twenty-ninth.json(.py).
 Only old isolated targets; no canonical/source/history/proof/helper/format/run/

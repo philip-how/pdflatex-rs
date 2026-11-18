@@ -1,0 +1,86 @@
+[
+  {
+    "sample": 1,
+    "text": "2    Selected page two\nSelected page two EDITED1 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 2,
+    "text": "2    Selected page two\nSelected page two EDITED2 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 3,
+    "text": "2    Selected page two\nSelected page two EDITED3 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 4,
+    "text": "2    Selected page two\nSelected page two EDITED4 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 5,
+    "text": "2    Selected page two\nSelected page two EDITED5 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 6,
+    "text": "2    Selected page two\nSelected page two EDITED6 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 7,
+    "text": "2    Selected page two\nSelected page two EDITED7 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 8,
+    "text": "2    Selected page two\nSelected page two EDITED8 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "sample": 9,
+    "text": "2    Selected page two\nSelected page two EDITED9 text A B a. Ref 1.\n\n\n\n\n     Embedded page two.\n\n\n\n\n                          1\n\n\n\n\n                                   2",
+    "one_page": true
+  },
+  {
+    "old_pdf": "/var/tmp/lrs-page-probe-2026-11-16/primary-uninstrumented/artifacts/02010-warmaux-page25/branch-sample/main.pdf",
+    "sha256": "02ed2f2d2f14f71ffc8a3399b447544a0409cbb64d6946d0bdbb355de1adbf83",
+    "pages": 27,
+    "marker_pages": [
+      27
+    ]
+  },
+  {
+    "old_pdf": "/var/tmp/lrs-page-probe-2026-11-16/primary-uninstrumented/artifacts/02010-warmaux-page25/expected-inmemory/main.pdf",
+    "sha256": "02ed2f2d2f14f71ffc8a3399b447544a0409cbb64d6946d0bdbb355de1adbf83",
+    "pages": 27,
+    "marker_pages": [
+      27
+    ]
+  },
+  {
+    "probe_preview_marker": true,
+    "one_page": true
+  },
+  {
+    "format_pin_matches": true
+  },
+  {
+    "prepass_main_same_inode_nlink1": true,
+    "nine_distinct_prepass_mains": true
+  },
+  {
+    "publication": "main.aux",
+    "prepass_mtime_strictly_advances": true
+  },
+  {
+    "publication": "main.log",
+    "prepass_mtime_strictly_advances": true
+  },
+  {
+    "publication": "main.pdf",
+    "prepass_mtime_strictly_advances": true
+  }
+]
