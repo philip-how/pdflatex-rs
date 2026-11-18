@@ -60,7 +60,7 @@ format, output name, or ordinary-finalization change.
 | `FontCache` | `crates/lrs-vm/src/pdf/font.rs:554`, `Vm.pdf_font_cache` (`lib.rs:700`) | Runtime faces/descriptors, imported replacement faces, subset tags | Populated/rewritten only at finalization: `mark_native_used` (`font.rs:832`), `register_imported` (`font.rs:888`), `write_shared_font_objects` (`font.rs:936`). `FontFace` is a plain immutable handle (`font.rs:511`); cache clones share those `Rc`s. |
 | Font attributes | `Vm.pdf_font_attrs` (`lib.rs:704`) | Custom `/pdfattr` raw bytes | Read by font writer; cloned for preview. |
 | Images | `State.pdf_images` (`lib.rs:204`), `pdf_image_data` (`lib.rs:208`) | Image metadata table plus runtime PNG/JPEG bytes | `\pdfximage`/`\pdfrefximage` streams are written by shipout (`write_pending_images`, `shipout.rs:2384`); preview reads the already-written XObject, not image decoding. |
-| Imported PDFs | `State.pdf_imports` (`lib.rs:215`) | `SourceCache` of `lopdf::Document`, source→destination map, queue/written set | Imported Form XObjects and their copied resource closure are written at import time; the queue is flushed by `writeRefs` (`import.rs:1041`, `import.rs:1081`). Unsupported import resources fail in the existing importer during shipout, not newly at preview. |
+| Imported PDFs | `State.pdf_imports` (`lib.rs:215`) | `SourceCache` of `lopdf::Document`, source→destination map, queue/written set | Imported Form XObjects and their copied resource closure are written at import time; the queue is flushed by `write_references` (`import.rs:1043`, `import.rs:1081`). Unsupported import resources fail in the existing importer during shipout, not newly at preview. |
 | Metadata / marks | `Vm.pdf_meta` (`lib.rs:737`), `PdfMetadata` (`meta.rs:41`), `Vm.pdf_marks`, `pdf_pending_objects` | Outline entries, names/catalog/trailer token lists, open-action id, no in-flight marks at a top-of-loop pause | `finalize_page_marks` drains general annots, links and dests per page (`shipout.rs:4151`); outlines/name tree/catalog/Info/trailer are materialized at `finish` (`mod.rs:813`, `lib.rs:1903`). |
 | Char glyph store | `State.fonts: Vec<FontInfo>` only | Char info is not owned by PDF document/font cache; PDF holds `FontInfo` by value and `Rc<FontFace>` | Snapshot docs already state each source identity gets a fresh `CharInfoStore`; PDF clones cannot alias that mutable store (`session/snapshot.rs:17-25`, `deep_clone_state` at `snapshot.rs:990`). This must still be checked by the exact-continuation proof, not assumed from snapshot existence. |
 | Session file layer | `session/io.rs:395`, publish at `1933`, commit at `2429` | Uncommitted attempt overlay; no durable PDF yet | Preview path bypasses this owner; session commit remains the only durable publication. |
@@ -114,7 +114,11 @@ The minimal sound view is:
    ToUnicode/subset-tag/descriptor logic. Its glyph union is the shipped-prefix
    union, not the selected page's exact set. That is harmless for drawing
    (same widths and glyph names) but the embedded program/tag/derived object
-   ids can differ from the clean final page.
+   ids can differ from the clean final page. Font dictionary ids reserved at
+   first use are preserved; widths/encoding/ToUnicode and native descriptor/
+   program objects are allocated at document finalization, so preview-local
+   ids can differ from the clean final. Imported descriptor/program ids may
+   already be fixed at shipout.
 5. `ObjectStore::finish` (`object.rs:1894`) writes the clone's xref/trailer and
    emits every `used` object. Prefix pages/resources remain as complete,
    unreachable objects; they are not emitted as pages because the catalog page
