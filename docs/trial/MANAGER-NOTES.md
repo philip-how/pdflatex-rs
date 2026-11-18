@@ -1,7 +1,31 @@
 # latex-rs compact current handoff
 
-Actual 2026-11-18 ~10:03 UTC allowed resume. Latest provider authorization and ACTIVE review below supersede older labels.
+Actual 2026-11-18 ~10:04 UTC allowed resume. Latest provider authorization and ACTIVE review below supersede older labels.
 Specific older history only: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T044000Z.md.
+
+## ACTIVE GLM edited-preview coding experiment
+
+TaskId node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A37e6e411-ec78-4a77-a6dc-e310ba43973b
+thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A37e6e411-ec78-4a77-a6dc-e310ba43973b
+Returned provider=opencode/model=opencode-go/glm-5.3/variant=max verified.
+NEW isolated research from LOCAL f5e21e6f243dc25accb40ba2d6da70362ca3c27f,
+accepted41cc/crates475c6a7c/834/schema33 unchanged. Read FULL authoritative
+ROOT-EDITED-PAGE-PREVIEW-PLAN, previous preview report/ROOT-ASSESSMENT/temp patch.
+Temporary cfgtest-only edited-continuity proof: real stable aux/C->P0->unread edit/
+request/full admission/actualpage2/EXISTING checked staged snapshot/exhaustiveclone/
+external onepage existingfinalizer. No pool/promotion/seal/gen advance/relabel/
+unedited-continuity instantiate bypass; SAME edited owner verified commit exact
+PREPASS ordinary oracle including terminal/status PAIRS; actual150/300dpi pixels/
+objects/PTEX, separate newer same-byte request commit refusal + durable inventories.
+Normal owner commit's verified receipt/seal path stays intact; no artificial seal
+for preview clone. Freeze ACTUAL debug executable/hash/list/content pin BEFORE test,
+ACTUAL restoretrap/protectedsourceEXACT41cc before isolated docs-only commit, retain
+all failures. No children/models/reviews/Arena/fullsuite/corpus/format/timing/API/UI/
+sourceGO/managerPLAN edits/PR/roottrialpush, no automatic next stage. No cleanup by
+child under ANY circumstances; space failure STOP/preserveWIP/reportroot.
+Budget70–90 cap100 absoluteSTOP11:45UTC earlier cap wins. No DS tasks launched.
+Grok review above is independent/read-only/no competing build. Completion wakes,
+NO polling. Deliver review findings if they arrive; root owns small repairs/gates.
 
 ## NEW user-authorized provider experiment / ACTIVE Grok review
 
@@ -18,7 +42,7 @@ Returned provider=cursor/model=grok-4.7/options high + fastMode=false confirmed.
 Read-only isolated review of ordinary preview proof/temp patch/PDF ownership and
 ROOT-EDITED-PAGE-PREVIEW-PLAN guard/oracle blind spots; no source edits/builds/
 cleanup/children/models/fullsuite. Budget30–40 cap45 STOP10:45UTC. New report only.
-No other active delegates; no paid DEEPSEEK tasks. No GLM coding started yet.
+GLM task above now ACTIVE; no paid DEEPSEEK tasks or other delegates.
 Follow completion wake, no polling. Root applies small findings; no final gate waiver.
 
 At10 scheduled resume do NOT also launch DS coding: planned next research goes
@@ -33,8 +57,9 @@ exactnext2026-11-19T00:55:00.000Z BEFORE launch/cleanup. No DeepSeek task launch
 Root27th cleanup NOWRITERS1091466131B/369 inactive .rlib/.rmeta files/934 executable
 +format pins unchanged ->4889100288B10:01, no source/history/helper/proof loss.
 Root28th cleanup NOWRITERS362872145B/123 inactive compiler files/981 pins
-unchanged ->5245272064B10:02 (>=4GiB+500MB first-build allowance). No canonical
-cleanup, old proof/helper/format/source/history/executable deletion or build.
+unchanged ->5245272064B10:02; actual5242953728B at launch preflight10:03
+(>=4GiB+500MB allowance). No canonical cleanup, old proof/helper/format/source/
+history/executable deletion. Child must recheck actual headroom+peak EACH stage.
 Records /var/tmp/latex-rs-cache-maintenance-2026-11-18-twenty-seventh.json and
 twenty-eighth.json. Subsequent scheduled prompts must carry provider override.
 
