@@ -1,28 +1,41 @@
 # latex-rs compact current handoff
 
-Actual2026-11-17~23:52UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
+Actual2026-11-18~00:12UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T235100Z.md; archiveonlyspecifichistory.
 
-## ACTIVE short paid preview seam map — launch2026-11-17T23:52UTC
+## No active delegates / builds — actual2026-11-18T00:12UTC
 
-Task node:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Af127163b-f790-4464-972e-3772912e786a
-Child thread:delegated-task:command%3Amcp%3Ae23f65f9-269e-4c96-a3e1-ad73d5a3ce35%3Adelegate-task%3Af127163b-f790-4464-972e-3772912e786a
-ONEpaidOpenCodeGoDeepSeek/opencode-go/deepseek-v4.1-flash/variantmax, budget25–30cap35,
-absoluteSTOP18Nov00:35UTCearliercapwins. Allpriorowner/DS/Sol/design/researchCOMPLETE,
-don'tcancelstaleIDs. NO builds/timings/sourceedits. Authoritative ROOT-PAGE-PREVIEW-SEAM-PLAN.md
-requiredlocalbase2e1f5a3b ACCEPTEDsource41cc/834/schema33. Actualsingle-page export/
-finalizer/font/object/cloneownership andminimumdiagnosticspike ONLY, briefsafe
-cancelpause/request-ticketmapping. No actualpreview/artifact/latencyprooforpublic
-editor/API claim. Nochildren/models/Arena/reviews/cleanup/build/testcampaign.
-Ownisolateddocsbranch sourceemptydiff/fresharchivemanifest+ownremotesexactclean.
-SAME75b3 enabled/boundc5ec exactnext18Nov00:55 VERIFIED23:51 beforepaidlaunch.
-Atbuffer latestACTIVEpaidIDs task_cancel immediately NEVERthreadinterrupt; preserveWIP.
-No polls. Roottrial2e1f5a3b bothremotesexact/clean aftermergedreviewed1a3c6d40;
-sourceprotectedEXACT41cc, no redundantmerge suite. Acceptance8/P221/final10
-fresharchivevalid /var/tmp/lrs-repeat-accepted-archive-7rk2wm72.
-Nextallowed04 concrete sustainedmultigenerationcontinuouswallplan BEFORElaunch,
-not previewimplementation/cadence optimization automatically. Actual~4GBfree/no
-buildthisslice/hard1.5GiB; allsource/history/proofs/helpers/formats preserved.
+Previewseamf127 COMPLETE, ALLowner/DS/Sol/research/design tasksCOMPLETE. No paid
+cancellationsneededat00:55unlessLATESTnotesnewactivity; don'tcancelstaleIDs.
+Docsseammap96135377 integrated, protectedcodeconfigEXACTaccepted41cc/834/schema33.
+RootreadFULLmap/proof andactualfinish/build_pages_tree/beginpage/PageParent/
+snapshot/instantiate. Directionclone+one-pageview+existingfinalizeraccepted ONLY
+as unprovedfuturediagnostic. Rootassessment clarifies mandatoryCatalog/trailer
+mustremain; suppresscustomadditionsonly; droppingPagesattrs/customcatalogCAN
+changeRotate/Crop/optionalcontent/color, firstfixturemustexcludeorpreserve/prove.
+UnreachableprefixobjectParentrefs mayremain, notabyte-minimal/fullclosurepromise.
+Scalarpositions/fontsubset/resources mustactuallyrender150/300dpi andownerexact
+continuation; no previewcode/render/latencytestyet. Firstspikeordinarycontinuity
+DISABLED since uneditedcontinuitysnapshot instantiate refuses; no bypassnewAPI.
+
+NOmorepaidlaunchesbeforepricingpause. ExistingSAME75b3next00:55 handlesbuffer,
+thenONE04resume; no extrawakeups/watchers. Atallowed04FIRSTschedule05:55VERIFY.
+NEXTauthoritative ROOT-SUSTAINED-REFRESH-LATENCY-PLAN.md undercontinuitycontracts:
+real02010nine early/latecycles, first2warmup/cycles3–9measured, Afirstpromotiononly
+vsBrefreshEVERYearly togen9, bothstartcap4preamble/10/20/25. Actualcontinuouswall/
+PREPASSoraclebeforetimer/ordinaryoracleaftertimer/noresets/mtime repair/adoption,
+allfullguards unchanged; actualauxstabilityorSTOP, exactfulloutputs/terminal/status/
+head/request/gen/prefix/inodes; ledger/budgets/copyclosuregrowthdiagnosticsnotRSS
+bytesclaim. Reusepriorresearchdriver notolderg0guardport, temporarycfgtestrestoretrap.
+Budget85–95cap100 STOP05:45before05:55, no children/reviews/newproductionAPI/code.
+IfremainingcontinueSAMEresearchthread10afterread, notP0/P1redo/newworktree. Root
+previewimplementation laterseparategate, notautomaticfromthisdocsmap. TwoArena reserves.
+
+Lastactualfree3786805248B00:08 BELOW4GiBfirsttaskbuildfloor. ROOTactualheadroom+
+peak/cleanup BEFORE04paidlaunch/build: rootinactivecompilerlibs ONLY NOWRITERS+
+retainedexecutables/formatsSHAunchanged; no source/history/proofs/helpers/formats/
+oldrundeletions. First>=4GiBPLUSpeak/later>=3GiBPLUSallowance/hardBEFORE1.5GiB,
+canonicalserialONLY/nochildcleanup/floorreinterpretation/duplicate target.
 
 ## Repeated refresh ACCEPTED
 
