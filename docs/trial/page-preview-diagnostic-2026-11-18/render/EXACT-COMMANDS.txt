@@ -1,0 +1,10 @@
+renderer=/usr/bin/pdftoppm
+renderer_version=25.03.0 (Poppler 25.03.0)
+
+/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/preview/preview-a.pdf /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/render/preview-150
+/usr/bin/pdftoppm -png -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/clean/main.pdf /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/render/clean-p2-150
+/usr/bin/pdftoppm -png -r 300 -f 1 -l 1 -singlefile /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/preview/preview-a.pdf /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/render/preview-300
+/usr/bin/pdftoppm -png -r 300 -f 2 -l 2 -singlefile /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/clean/main.pdf /var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/render/clean-p2-300
+
+No antialias or other option was added or changed. Decoded-pixel comparison:
+/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/render/verify.py

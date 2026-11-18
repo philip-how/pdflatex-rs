@@ -1,0 +1,4 @@
+renderer=/usr/bin/pdftoppm
+flags=-png -r 150 -f 1 -l 1 -singlefile
+flags=-png -r 300 -f 1 -l 1 -singlefile
+clean_flags=-png -r 150|300 -f 2 -l 2 -singlefile

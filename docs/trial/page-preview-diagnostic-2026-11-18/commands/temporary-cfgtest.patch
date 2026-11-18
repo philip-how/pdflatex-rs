@@ -1,0 +1,822 @@
+diff --git a/crates/lrs-vm/src/pdf/font.rs b/crates/lrs-vm/src/pdf/font.rs
+index 7b8d7368..7765154d 100644
+--- a/crates/lrs-vm/src/pdf/font.rs
++++ b/crates/lrs-vm/src/pdf/font.rs
+@@ -825,6 +825,44 @@ impl FontCache {
+         self.descriptors.get(key).map(|state| state.objects)
+     }
+ 
++    /// Test-only ownership fingerprint for the temporary preview diagnostic.
++    /// Covers the clone-local subset tags and descriptor/object maps without
++    /// claiming a byte-level cache serialization.
++    #[cfg(test)]
++    pub(crate) fn preview_signature(&self) -> String {
++        use std::hash::{Hash, Hasher};
++        let mut tags: Vec<_> = self.used_tags.iter().cloned().collect();
++        tags.sort();
++        let mut descriptors: Vec<_> = self
++            .descriptors
++            .iter()
++            .map(|(key, state)| {
++                (
++                    key.program.font_file.clone(),
++                    key.slant,
++                    key.extend,
++                    state.objects.font_file.0,
++                    state.objects.descriptor.0,
++                    state.objects.name.map(|id| id.0),
++                    state.tag.clone(),
++                    state.glyphs.len(),
++                    state.charset.len(),
++                )
++            })
++            .collect();
++        descriptors.sort();
++        let mut replacements: Vec<_> = self.replacement_faces.keys().cloned().collect();
++        replacements.sort();
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        tags.hash(&mut hasher);
++        descriptors.hash(&mut hasher);
++        replacements.hash(&mut hasher);
++        self.faces.len().hash(&mut hasher);
++        self.warnings.len().hash(&mut hasher);
++        self.map_events.len().hash(&mut hasher);
++        format!("{:016x}", hasher.finish())
++    }
++
+     /// Register a native TFM face and collect its used encoding names into
+     /// the source `fd_tree` glyph set.  The first registration fixes the
+     /// descriptor object numbers and metric fallbacks.  Full-embedding
+diff --git a/crates/lrs-vm/src/pdf/font_attr.rs b/crates/lrs-vm/src/pdf/font_attr.rs
+index ffd352f9..54fb13e4 100644
+--- a/crates/lrs-vm/src/pdf/font_attr.rs
++++ b/crates/lrs-vm/src/pdf/font_attr.rs
+@@ -76,6 +76,16 @@ impl FontAttrStore {
+     pub(crate) fn is_empty(&self) -> bool {
+         self.attrs.is_empty() && self.nobuiltin.is_empty()
+     }
++
++    /// Test-only ownership fingerprint for the temporary preview diagnostic.
++    #[cfg(test)]
++    pub(crate) fn preview_signature(&self) -> String {
++        use std::hash::{Hash, Hasher};
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        self.attrs.hash(&mut hasher);
++        self.nobuiltin.hash(&mut hasher);
++        format!("{:016x}", hasher.finish())
++    }
+ }
+ 
+ impl Vm {
+diff --git a/crates/lrs-vm/src/pdf/image.rs b/crates/lrs-vm/src/pdf/image.rs
+index 2b5e3017..ebbf6911 100644
+--- a/crates/lrs-vm/src/pdf/image.rs
++++ b/crates/lrs-vm/src/pdf/image.rs
+@@ -263,6 +263,17 @@ impl ImageStore {
+         self.table.entries.get(index)
+     }
+ 
++    /// Test-only image-table fingerprint for the temporary preview
++    /// diagnostic.  Runtime image bytes are compared separately by the test.
++    #[cfg(test)]
++    pub(crate) fn preview_signature(&self) -> String {
++        use std::hash::{Hash, Hasher};
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        format!("{:?}", self.table).hash(&mut hasher);
++        self.load_warnings.hash(&mut hasher);
++        format!("{:016x}", hasher.finish())
++    }
++
+     pub fn get_mut(&mut self, index: usize) -> Option<&mut ImageEntry> {
+         self.table.entries.get_mut(index)
+     }
+diff --git a/crates/lrs-vm/src/pdf/import.rs b/crates/lrs-vm/src/pdf/import.rs
+index 41e67dbe..2d5f93a1 100644
+--- a/crates/lrs-vm/src/pdf/import.rs
++++ b/crates/lrs-vm/src/pdf/import.rs
+@@ -590,6 +590,34 @@ impl SourceCache {
+         self.released = None;
+     }
+ 
++    /// Test-only source-cache fingerprint for the temporary preview
++    /// diagnostic.  It records every open/released document and copied-object
++    /// queue/write state without serializing the imported lopdf documents.
++    #[cfg(test)]
++    pub(crate) fn preview_signature(&self) -> String {
++        use std::hash::{Hash, Hasher};
++        let mut entries: Vec<_> = self
++            .entries
++            .iter()
++            .map(|(name, entry)| {
++                (
++                    name.clone(),
++                    entry.occurrences,
++                    entry.path.clone(),
++                    entry.released,
++                    entry.released_stat.map(|s| (s.size, s.mtime, s.ino)),
++                    entry.source.queue.len(),
++                    entry.source.written.len(),
++                )
++            })
++            .collect();
++        entries.sort();
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        entries.hash(&mut hasher);
++        self.released.hash(&mut hasher);
++        format!("{:016x}", hasher.finish())
++    }
++
+     /// True only before any included PDF was opened.  The initial checkpoint
+     /// profile excludes imports entirely; their lopdf documents and object
+     /// identity maps are not serializable.
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index 1c8b9fc3..be0939fd 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -1169,6 +1169,265 @@ impl PdfDocument {
+     }
+ }
+ 
++/// Test-only facts for the temporary one-page preview diagnostic.  These are
++/// not a public API, a serialization format or an object-closure proof.
++#[cfg(test)]
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct PreviewFacts {
++    pub selected_page: PdfObjId,
++    pub selected_parent: PdfObjId,
++    pub selected_content: PdfObjId,
++    pub selected_resources: PdfObjId,
++    pub page_body_sha256: [u8; 32],
++    pub content_body_sha256: [u8; 32],
++    pub resources_body_sha256: [u8; 32],
++    pub page_count: usize,
++    pub font_count: usize,
++    pub slot_count: usize,
++    pub dest_names: usize,
++    pub object_signature: String,
++    pub font_cache_signature: String,
++    pub font_attr_signature: String,
++    pub image_signature: String,
++    pub image_data_signature: String,
++    pub import_signature: String,
++    pub char_stores: Vec<(String, usize, usize)>,
++    pub pending_objects: Vec<i32>,
++    pub form_active: usize,
++    pub total_pages: i32,
++    pub token_signature: String,
++    pub done: bool,
++    pub fatal: bool,
++    pub pdf_aborted: bool,
++}
++
++#[cfg(test)]
++fn page_ref(body: &[u8], key: &[u8]) -> Option<PdfObjId> {
++    let start = body.windows(key.len()).position(|window| window == key)? + key.len();
++    let mut number = 0u32;
++    let mut digits = 0usize;
++    for &byte in &body[start..] {
++        if byte.is_ascii_digit() {
++            number = number.checked_mul(10)?.checked_add((byte - b'0') as u32)?;
++            digits += 1;
++        } else if digits > 0 {
++            break;
++        } else if byte == b' ' || byte == b'\n' || byte == b'\r' || byte == b'\t' {
++            continue;
++        } else {
++            return None;
++        }
++    }
++    (digits > 0).then_some(PdfObjId(number))
++}
++
++#[cfg(test)]
++fn bytes_signature(items: impl IntoIterator<Item = (usize, Vec<u8>)>) -> String {
++    use std::hash::{Hash, Hasher};
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    for item in items {
++        item.hash(&mut hasher);
++    }
++    format!("{:016x}", hasher.finish())
++}
++
++/// Test-only read of the actual selected page and every owner touched by the
++/// preview clone experiment.
++#[cfg(test)]
++pub(crate) fn preview_facts(vm: &crate::Vm) -> Result<PreviewFacts, String> {
++    use std::hash::{Hash, Hasher};
++
++    let doc = vm.pdf_doc.as_ref().ok_or("preview facts: no PDF document")?;
++    let selected = doc
++        .pages
++        .last()
++        .ok_or("preview facts: no committed page")?;
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(selected.object)
++        .ok_or("preview facts: selected page body missing")?;
++    let content = page_ref(page_body, b"/Contents")
++        .ok_or("preview facts: selected page /Contents reference missing")?;
++    let resources = page_ref(page_body, b"/Resources")
++        .ok_or("preview facts: selected page /Resources reference missing")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(content)
++        .ok_or("preview facts: selected content body missing")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(resources)
++        .ok_or("preview facts: selected resources body missing")?;
++    let mut image_data: Vec<_> = vm
++        .state
++        .pdf_image_data
++        .iter()
++        .map(|(index, bytes)| (*index, bytes.clone()))
++        .collect();
++    image_data.sort_by_key(|(index, _)| *index);
++    let char_stores = vm
++        .state
++        .fonts
++        .iter()
++        .map(|font| {
++            (
++                font.name.clone(),
++                font.char_info.identity(),
++                font.char_info.len(),
++            )
++        })
++        .collect();
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    vm.cur_tok.hash(&mut hasher);
++    vm.cur_cmd.hash(&mut hasher);
++    vm.cur_chr.hash(&mut hasher);
++    vm.after_token.hash(&mut hasher);
++    vm.cur_input().loc.hash(&mut hasher);
++    vm.input_stack.len().hash(&mut hasher);
++    vm.pdf_pending_objects.hash(&mut hasher);
++    vm.pdf_form_active.len().hash(&mut hasher);
++    Ok(PreviewFacts {
++        selected_page: selected.object,
++        selected_parent: selected.parent,
++        selected_content: content,
++        selected_resources: resources,
++        page_body_sha256: crate::checkpoint::sha256(page_body),
++        content_body_sha256: crate::checkpoint::sha256(content_body),
++        resources_body_sha256: crate::checkpoint::sha256(resources_body),
++        page_count: doc.page_count(),
++        font_count: doc.fonts.len(),
++        slot_count: vm.state.pdf_objects.slot_count(),
++        dest_names: vm.state.pdf_objects.dest_names().len(),
++        object_signature: vm.state.pdf_objects.preview_signature(),
++        font_cache_signature: vm.pdf_font_cache.preview_signature(),
++        font_attr_signature: vm.pdf_font_attrs.preview_signature(),
++        image_signature: vm.state.pdf_images.preview_signature(),
++        image_data_signature: bytes_signature(image_data),
++        import_signature: vm.state.pdf_imports.preview_signature(),
++        char_stores,
++        pending_objects: vm.pdf_pending_objects.clone(),
++        form_active: vm.pdf_form_active.len(),
++        total_pages: vm.total_pages,
++        token_signature: format!("{:016x}", hasher.finish()),
++        done: vm.done,
++        fatal: vm.fatal,
++        pdf_aborted: vm.pdf_aborted,
++    })
++}
++
++/// Test-only one-page view over a fresh complete VM clone.  It consumes only
++/// clone-local owners, keeps every prefix font/object, clears the clone's
++/// named destinations, and calls the existing finalizer.  It writes only to
++/// an explicit external diagnostic path with create-new semantics; it never
++/// calls a Host publisher or the session FileLayer.
++#[cfg(test)]
++pub(crate) fn export_one_page_preview(
++    vm: &mut crate::Vm,
++    path: &std::path::Path,
++) -> Result<PreviewFacts, String> {
++    use std::io::Write;
++
++    let before = preview_facts(vm)?;
++    let mut doc = vm
++        .pdf_doc
++        .take()
++        .ok_or("preview export: no PDF document")?;
++    if doc.pages.len() != before.page_count || before.page_count == 0 {
++        return Err("preview export: committed page count changed before selection".into());
++    }
++    let selected = doc.pages.last().cloned().expect("checked non-empty");
++    doc.pages = vec![selected];
++    vm.state.pdf_objects.clear_dest_names_for_preview();
++
++    let gentounicode = vm
++        .eqtb
++        .int_par(crate::eqtb::PDF_GEN_TOUNICODE_CODE)
++        > 0;
++    let omit_charset = vm.eqtb.int_par(crate::eqtb::PDF_OMIT_CHARSET_CODE) != 0;
++    let map = vm.pdf.glyph_to_unicode.clone();
++    let metadata = meta::PdfMetaRender {
++        info_custom: None,
++        omit_info: true,
++        omit_date: true,
++        suppress_ptex: 0,
++        ptex_underscore: false,
++        creation_date: String::new(),
++        catalog_toks: None,
++        names_toks: None,
++        openaction: None,
++        outline: None,
++        trailer_toks: None,
++        trailer_id: None,
++    };
++    let finished = doc.finish(
++        &mut vm.state.pdf_objects,
++        gentounicode,
++        &map,
++        None,
++        metadata,
++        &mut vm.pdf_font_cache,
++        &vm.pdf_font_attrs,
++        omit_charset,
++    )?;
++    if finished.pages != 1 {
++        return Err(format!(
++            "preview export: expected one page, finalizer reported {}",
++            finished.pages
++        ));
++    }
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_page)
++        .ok_or("preview export: selected page body disappeared")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_content)
++        .ok_or("preview export: selected content body disappeared")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_resources)
++        .ok_or("preview export: selected resources body disappeared")?;
++    for (label, actual, expected) in [
++        (
++            "page",
++            crate::checkpoint::sha256(page_body),
++            before.page_body_sha256,
++        ),
++        (
++            "content",
++            crate::checkpoint::sha256(content_body),
++            before.content_body_sha256,
++        ),
++        (
++            "resources",
++            crate::checkpoint::sha256(resources_body),
++            before.resources_body_sha256,
++        ),
++    ] {
++        if actual != expected {
++            return Err(format!(
++                "preview export: selected {label} body changed during finalization"
++            ));
++        }
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .write(true)
++        .create_new(true)
++        .open(path)
++        .map_err(|error| format!("preview export: create {}: {error}", path.display()))?;
++    file.write_all(&finished.bytes)
++        .map_err(|error| format!("preview export: write {}: {error}", path.display()))?;
++    file.sync_all()
++        .map_err(|error| format!("preview export: sync {}: {error}", path.display()))?;
++    Ok(before)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 1a7f4c91..abc6a909 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -1887,6 +1887,44 @@ impl ObjectStore {
+         self.slots.iter().filter_map(|slot| slot.body.as_ref())
+     }
+ 
++    /// Test-only ownership fingerprint for the temporary one-page preview
++    /// diagnostic.  It covers runtime bodies/flags/counters and the named
++    /// destination table; it is not a serialization or a completeness proof.
++    #[cfg(test)]
++    pub(crate) fn preview_signature(&self) -> String {
++        use std::hash::{Hash, Hasher};
++        let mut hasher = std::collections::hash_map::DefaultHasher::new();
++        self.slots.len().hash(&mut hasher);
++        self.user_count.hash(&mut hasher);
++        self.last_obj.hash(&mut hasher);
++        self.xform_count.hash(&mut hasher);
++        self.last_xform.hash(&mut hasher);
++        self.dest_names.hash(&mut hasher);
++        self.object_stream_level.hash(&mut hasher);
++        self.object_streams_enabled.hash(&mut hasher);
++        self.stream_compress_level.hash(&mut hasher);
++        self.write_log.len().hash(&mut hasher);
++        for slot in &self.slots {
++            slot.body.hash(&mut hasher);
++            slot.used.hash(&mut hasher);
++            slot.defined.hash(&mut hasher);
++            slot.annot.hash(&mut hasher);
++            slot.scheduled.hash(&mut hasher);
++            slot.rejected.hash(&mut hasher);
++            slot.ident.as_ref().map(|ident| format!("{ident:?}")).hash(&mut hasher);
++            slot.os.map(|os| (os.container.0, os.index, os.debug_prefix)).hash(&mut hasher);
++        }
++        format!("{:016x}", hasher.finish())
++    }
++
++    /// Test-only preview view operation: clear only the clone's named
++    /// destination table so the existing finalizer does not emit a name tree
++    /// whose targets are outside the one-page preview tree.
++    #[cfg(test)]
++    pub(crate) fn clear_dest_names_for_preview(&mut self) {
++        self.dest_names.clear();
++    }
++
+     /// Serialize the header, every in-use object and either the source
+     /// conventional xref table or the `pdf_os_enable` xref stream.  `catalog`
+     /// must be filled.  `info`, custom trailer token bytes and the final `/ID`
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 6153da58..c3cb8e83 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -38,6 +38,8 @@ mod observation_tests;
+ #[cfg(test)]
+ mod page_threshold_tests;
+ #[cfg(test)]
++mod preview_spike_tests;
++#[cfg(test)]
+ mod progressive_pause_tests;
+ mod retention;
+ #[cfg(test)]
+diff --git a/crates/lrs-vm/src/session/preview_spike_tests.rs b/crates/lrs-vm/src/session/preview_spike_tests.rs
+new file mode 100644
+index 00000000..ebe2a2d2
+--- /dev/null
++++ b/crates/lrs-vm/src/session/preview_spike_tests.rs
+@@ -0,0 +1,353 @@
++//! One bounded temporary diagnostic: one-page preview over a fresh clone of
++//! a paused ordinary session.  This module and its crate-private helpers are
++//! removed before the evidence-only documentation commit.
++
++use std::fmt::Write as _;
++use std::path::{Path, PathBuf};
++
++use super::snapshot::{RunUntil, SnapshotBoundary};
++use super::snapshot_tests::*;
++use super::*;
++use crate::pdf::{export_one_page_preview, preview_facts, PreviewFacts};
++
++const OUT_ENV: &str = "LRS_PREVIEW_SPIKE_OUT";
++const EMBEDDED_SOURCE: &str = "\\documentclass{article}\n\
++\\pdfcompresslevel=0\n\
++\\pdfobjcompresslevel=0\n\
++\\font\\ec=ecrm1000 at 10pt\n\
++\\begin{document}\n\
++\\ec Embedded page two.\n\
++\\end{document}\n";
++
++const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
++\\pdfcompresslevel=0\n\
++\\pdfobjcompresslevel=0\n\
++\\pdfgentounicode=1\n\
++\\pdfglyphtounicode{A}{0041}\n\
++\\pdfglyphtounicode{B}{0042}\n\
++\\pdfglyphtounicode{a}{0061}\n\
++\\font\\ec=ecrm1000 at 10pt\n\
++\\begin{document}\n\
++\\section{Page one}\n\
++\\ec Page one text A B a.\n\
++\\newpage\n\
++\\section{Selected page two}\n\
++\\ec Selected page two text A B a.\n\
++\\par\\medskip\n\
++\\pdfximage width 3cm height 2cm {loom.png}\\pdfrefximage\\pdflastximage\n\
++\\par\n\
++\\pdfximage width 4cm height 2cm {embedded.pdf}\\pdfrefximage\\pdflastximage\n\
++\\newpage\n\
++\\section{Page three}\n\
++\\ec Page three text. No preview.\n\
++\\end{document}\n";
++
++fn hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++fn repo_root() -> PathBuf {
++    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
++        .parent()
++        .and_then(Path::parent)
++        .expect("workspace root")
++        .to_path_buf()
++}
++
++fn copy_file(src: &Path, dest: &Path) {
++    std::fs::copy(src, dest).expect("copy fixture input");
++}
++
++fn run_embedded(format: &Path, out: &Path) -> PathBuf {
++    let dir = out.join("embedded-run");
++    std::fs::create_dir_all(&dir).expect("embedded dir");
++    std::fs::write(dir.join("embedded.tex"), EMBEDDED_SOURCE).expect("embedded source");
++    let session = open_session(format, &dir);
++    let mut attempt = start(&session, "embedded.tex", "embedded");
++    let status = attempt.try_run().expect("embedded ordinary run");
++    assert!(!status.exit_failure, "embedded run failed");
++    assert_eq!(status.pages, 1, "embedded fixture must be one page");
++    let files = artifacts(&mut attempt);
++    assert!(
++        files.iter().any(|(name, _)| name == "embedded.pdf"),
++        "embedded PDF missing"
++    );
++    let committed = attempt.commit().expect("embedded commit");
++    committed
++        .files
++        .pdf
++        .expect("embedded published PDF")
++        .path
++}
++
++fn published_exact(
++    committed: &super::CommittedAttempt,
++    expected: &[(String, Vec<u8>)],
++    attempt_dir: &Path,
++    context: &str,
++) {
++    let published = committed.files.published();
++    let mut names: Vec<_> = published
++        .iter()
++        .map(|file| {
++            file.path
++                .file_name()
++                .expect("published file name")
++                .to_string_lossy()
++                .into_owned()
++        })
++        .collect();
++    names.sort();
++    let mut expected_names: Vec<_> = expected.iter().map(|(name, _)| name.clone()).collect();
++    expected_names.sort();
++    assert_eq!(names, expected_names, "{context}: published name union");
++    let root = attempt_dir.canonicalize().expect("canonical attempt dir");
++    for file in &published {
++        let canonical = file.path.canonicalize().expect("canonical published path");
++        assert!(
++            canonical.starts_with(&root),
++            "{context}: published path escaped attempt root: {}",
++            file.path.display()
++        );
++        let name = file
++            .path
++            .file_name()
++            .expect("published file name")
++            .to_string_lossy();
++        assert!(
++            !name.to_ascii_lowercase().contains("preview"),
++            "{context}: preview filename entered publication"
++        );
++        let expected_bytes = expected
++            .iter()
++            .find(|(expected_name, _)| expected_name == name.as_ref())
++            .map(|(_, bytes)| bytes)
++            .unwrap_or_else(|| panic!("{context}: unexpected published {name}"));
++        assert_eq!(
++            std::fs::read(&file.path).expect("read published"),
++            *expected_bytes,
++            "{context}: published {name} bytes"
++        );
++    }
++}
++
++fn facts_line(out: &mut String, label: &str, facts: &PreviewFacts) {
++    writeln!(out, "{label}.page={}", facts.selected_page.0).unwrap();
++    writeln!(out, "{label}.parent={}", facts.selected_parent.0).unwrap();
++    writeln!(out, "{label}.content={}", facts.selected_content.0).unwrap();
++    writeln!(out, "{label}.resources={}", facts.selected_resources.0).unwrap();
++    writeln!(out, "{label}.page_body_sha256={}", hex(&facts.page_body_sha256)).unwrap();
++    writeln!(
++        out,
++        "{label}.content_body_sha256={}",
++        hex(&facts.content_body_sha256)
++    )
++    .unwrap();
++    writeln!(
++        out,
++        "{label}.resources_body_sha256={}",
++        hex(&facts.resources_body_sha256)
++    )
++    .unwrap();
++    writeln!(out, "{label}.page_count={}", facts.page_count).unwrap();
++    writeln!(out, "{label}.font_count={}", facts.font_count).unwrap();
++    writeln!(out, "{label}.slot_count={}", facts.slot_count).unwrap();
++    writeln!(out, "{label}.dest_names={}", facts.dest_names).unwrap();
++    writeln!(out, "{label}.object_signature={}", facts.object_signature).unwrap();
++    writeln!(
++        out,
++        "{label}.font_cache_signature={}",
++        facts.font_cache_signature
++    )
++    .unwrap();
++    writeln!(
++        out,
++        "{label}.font_attr_signature={}",
++        facts.font_attr_signature
++    )
++    .unwrap();
++    writeln!(out, "{label}.image_signature={}", facts.image_signature).unwrap();
++    writeln!(
++        out,
++        "{label}.image_data_signature={}",
++        facts.image_data_signature
++    )
++    .unwrap();
++    writeln!(out, "{label}.import_signature={}", facts.import_signature).unwrap();
++    writeln!(out, "{label}.char_stores={:?}", facts.char_stores).unwrap();
++    writeln!(out, "{label}.pending_objects={:?}", facts.pending_objects).unwrap();
++    writeln!(out, "{label}.form_active={}", facts.form_active).unwrap();
++    writeln!(out, "{label}.total_pages={}", facts.total_pages).unwrap();
++    writeln!(out, "{label}.token_signature={}", facts.token_signature).unwrap();
++}
++
++fn assert_clone_facts_eq(a: &PreviewFacts, b: &PreviewFacts, context: &str) {
++    // A complete snapshot deep clone deliberately creates fresh CharInfoStore
++    // owners per source identity; identities therefore differ by design.  The
++    // owner-side before/after checks below still compare the full vectors.
++    let mut a = a.clone();
++    let mut b = b.clone();
++    a.char_stores.clear();
++    b.char_stores.clear();
++    assert_eq!(a, b, "{context}");
++}
++
++#[test]
++fn preview_spike_one_page_clone_export_and_owner_continuation() {
++    assert!(
++        std::env::var_os("LRS_SNAPSHOT_PROOF").is_some(),
++        "set LRS_SNAPSHOT_PROOF=1 for the bounded diagnostic"
++    );
++    let format = format_path().expect("genuine schema-33 pdflatex format");
++    let out = PathBuf::from(std::env::var_os(OUT_ENV).expect("set LRS_PREVIEW_SPIKE_OUT"));
++    assert!(!out.exists(), "diagnostic OUT must not exist yet: {}", out.display());
++    std::fs::create_dir_all(&out).expect("diagnostic root");
++
++    let template = out.join("template");
++    std::fs::create_dir_all(&template).expect("template dir");
++    std::fs::write(template.join("article.tex"), ARTICLE_SOURCE).expect("article source");
++    let loom = repo_root().join("legacy/examples/assets/loom.png");
++    assert!(loom.is_file(), "existing local PNG missing");
++    copy_file(&loom, &template.join("loom.png"));
++    let embedded_pdf = run_embedded(&format, &out);
++    copy_file(&embedded_pdf, &template.join("embedded.pdf"));
++    let embedded_bytes = std::fs::read(template.join("embedded.pdf")).expect("embedded bytes");
++    let loom_bytes = std::fs::read(template.join("loom.png")).expect("loom bytes");
++    let source_bytes = std::fs::read(template.join("article.tex")).expect("source bytes");
++
++    let mut predeclared = String::new();
++    writeln!(predeclared, "diagnostic=temporary-cfgtest-one-page-preview").unwrap();
++    writeln!(predeclared, "format={}", format.display()).unwrap();
++    writeln!(predeclared, "source={}", template.join("article.tex").display()).unwrap();
++    writeln!(predeclared, "source_sha256={}", hex(&crate::checkpoint::sha256(&source_bytes))).unwrap();
++    writeln!(predeclared, "embedded={}", template.join("embedded.pdf").display()).unwrap();
++    writeln!(predeclared, "embedded_sha256={}", hex(&crate::checkpoint::sha256(&embedded_bytes))).unwrap();
++    writeln!(predeclared, "image={}", template.join("loom.png").display()).unwrap();
++    writeln!(predeclared, "image_sha256={}", hex(&crate::checkpoint::sha256(&loom_bytes))).unwrap();
++    writeln!(predeclared, "pause=AfterShippedPages(2)").unwrap();
++    writeln!(predeclared, "renderer=/usr/bin/pdftoppm").unwrap();
++    writeln!(predeclared, "renderer_flags=-png -r 150|300 -f 1 -l 1 -singlefile").unwrap();
++    writeln!(predeclared, "clean_page_flags=-png -r 150|300 -f <selected_index> -l <selected_index> -singlefile").unwrap();
++    writeln!(predeclared, "preview_dir={}", out.join("preview").display()).unwrap();
++    writeln!(predeclared, "attempt_dir={}", out.join("attempt").display()).unwrap();
++    std::fs::write(out.join("PREDECLARED.txt"), predeclared).expect("predeclared file");
++
++    let clean_dir = out.join("clean");
++    copy_tree_preserving(&template, &clean_dir);
++    let clean_session = open_session(&format, &clean_dir);
++    let mut clean = start(&clean_session, "article.tex", "main");
++    let clean_status = clean.try_run().expect("clean ordinary run");
++    assert!(!clean_status.exit_failure, "clean run failed");
++    let clean_files = artifacts(&mut clean);
++    let clean_terminal = terminal(&clean);
++    let clean_commit = clean.commit().expect("clean commit");
++    let clean_pdf = clean_commit
++        .files
++        .pdf
++        .as_ref()
++        .expect("clean published PDF")
++        .path
++        .clone();
++
++    let attempt_dir = out.join("attempt");
++    copy_tree_preserving(&template, &attempt_dir);
++    let session = open_session(&format, &attempt_dir);
++    let mut owner = start(&session, "article.tex", "main");
++    let boundary = SnapshotBoundary::after_shipped_pages(2).expect("positive target");
++    let pause_status = match owner.try_run_until(boundary).expect("pause for snapshot") {
++        RunUntil::Paused(status) => status,
++        RunUntil::Finished(status) => panic!("expected pause, finished: {status:?}"),
++    };
++    assert_eq!(owner.phase(), AttemptPhase::Paused);
++    assert!(pause_status.pages >= 2, "pause below target");
++    let selected_index = pause_status.pages;
++    let owner_before = preview_facts(owner.vm()).expect("owner facts before snapshot");
++    assert_eq!(owner_before.page_count as i32, selected_index);
++    assert!(owner_before.pending_objects.is_empty(), "pending raw objects at pause");
++    assert_eq!(owner_before.form_active, 0, "in-flight form at pause");
++    assert!(owner_before.font_count > 0, "fixture must use a Type1 font");
++    assert!(
++        owner_before.image_signature != "0000000000000000",
++        "fixture must have an image table"
++    );
++    assert!(
++        owner.vm().state.pdf_imports.open_count() > 0,
++        "fixture must import the embedded PDF"
++    );
++
++    let snapshot = owner.snapshot().expect("complete typed snapshot");
++    assert_eq!(snapshot.boundary(), boundary);
++    let snapshot_facts_before = preview_facts(snapshot.captured_vm()).expect("snapshot facts");
++    assert_clone_facts_eq(&owner_before, &snapshot_facts_before, "owner and snapshot facts");
++    let snapshot_fingerprint = snapshot.fingerprint();
++
++    let preview_dir = out.join("preview");
++    std::fs::create_dir_all(&preview_dir).expect("preview dir");
++    let preview_a = preview_dir.join("preview-a.pdf");
++    let preview_b = preview_dir.join("preview-b.pdf");
++    assert!(!preview_a.exists() && !preview_b.exists());
++
++    let mut branch_a = snapshot.instantiate(&session).expect("fresh preview clone A");
++    let facts_a = export_one_page_preview(branch_a.vm_mut(), &preview_a)
++        .expect("one-page preview export A");
++    let mut branch_b = snapshot.instantiate(&session).expect("fresh preview clone B");
++    let facts_b = export_one_page_preview(branch_b.vm_mut(), &preview_b)
++        .expect("one-page preview export B");
++    assert_clone_facts_eq(&facts_a, &owner_before, "clone A source facts");
++    assert_clone_facts_eq(&facts_b, &owner_before, "clone B source facts");
++    let bytes_a = std::fs::read(&preview_a).expect("preview A bytes");
++    let bytes_b = std::fs::read(&preview_b).expect("preview B bytes");
++    assert_eq!(bytes_a, bytes_b, "two fresh-clone preview exports differ");
++
++    let owner_after_preview = preview_facts(owner.vm()).expect("owner facts after preview");
++    assert_eq!(owner_after_preview, owner_before, "owner mutated by preview");
++    assert_eq!(
++        preview_facts(snapshot.captured_vm()).expect("snapshot facts after preview"),
++        snapshot_facts_before,
++        "snapshot mutated by preview"
++    );
++    assert_eq!(snapshot.fingerprint(), snapshot_fingerprint);
++
++    let final_status = owner.try_continue().expect("continue the same original owner");
++    assert_eq!(final_status, clean_status, "final status differs from clean oracle");
++    let owner_files = artifacts(&mut owner);
++    assert_eq!(owner_files, clean_files, "full artifact union differs from clean oracle");
++    assert_eq!(terminal(&owner), clean_terminal, "terminal differs from clean oracle");
++    let committed = owner.commit().expect("commit the same original owner");
++    assert_eq!(committed.status, clean_status, "committed status differs");
++    published_exact(&committed, &clean_files, &attempt_dir, "owner commit");
++    assert_eq!(
++        std::fs::read(&committed.files.pdf.as_ref().expect("published PDF").path)
++            .expect("owner PDF bytes"),
++        std::fs::read(&clean_pdf).expect("clean PDF bytes"),
++        "full PDF bytes differ from clean oracle"
++    );
++    assert_eq!(std::fs::read(&preview_a).expect("preview A after owner"), bytes_a);
++    assert_eq!(
++        preview_facts(snapshot.captured_vm()).expect("snapshot facts after commit"),
++        snapshot_facts_before
++    );
++    assert_eq!(snapshot.fingerprint(), snapshot_fingerprint);
++
++    let mut report = String::new();
++    writeln!(report, "status=PASS").unwrap();
++    writeln!(report, "selected_index={selected_index}").unwrap();
++    writeln!(report, "paused_pages={}", pause_status.pages).unwrap();
++    writeln!(report, "final_pages={}", final_status.pages).unwrap();
++    writeln!(report, "clean_pages={}", clean_status.pages).unwrap();
++    writeln!(report, "clean_pdf={}", clean_pdf.display()).unwrap();
++    writeln!(report, "attempt_pdf={}", committed.files.pdf.as_ref().unwrap().path.display()).unwrap();
++    writeln!(report, "preview_a={}", preview_a.display()).unwrap();
++    writeln!(report, "preview_b={}", preview_b.display()).unwrap();
++    writeln!(report, "preview_a_sha256={}", hex(&crate::checkpoint::sha256(&bytes_a))).unwrap();
++    writeln!(report, "preview_b_sha256={}", hex(&crate::checkpoint::sha256(&bytes_b))).unwrap();
++    writeln!(report, "preview_identical={}", bytes_a == bytes_b).unwrap();
++    writeln!(report, "source_sha256={}", hex(&crate::checkpoint::sha256(&source_bytes))).unwrap();
++    writeln!(report, "embedded_sha256={}", hex(&crate::checkpoint::sha256(&embedded_bytes))).unwrap();
++    writeln!(report, "image_sha256={}", hex(&crate::checkpoint::sha256(&loom_bytes))).unwrap();
++    writeln!(report, "snapshot_fingerprint={snapshot_fingerprint}").unwrap();
++    facts_line(&mut report, "owner_before", &owner_before);
++    facts_line(&mut report, "snapshot_before", &snapshot_facts_before);
++    std::fs::write(out.join("spike-facts.txt"), report).expect("spike facts");
++    std::fs::write(out.join("owner-terminal.bin"), &clean_terminal).expect("terminal bytes");
++}

@@ -1,0 +1,16 @@
+free_before_cleanup_bytes=4818038784
+cleanup_removed_bytes=761362761
+free_after_cleanup_bytes=5579296768
+free_before_test_bytes=5575483392
+test_max_rss_kb=1569112
+free_after_test_bytes=5574975488
+free_before_render_bytes=5574975488
+free_after_render_bytes=5570023424
+free_after_docs_evidence_bytes=5564456960
+canonical_target=/var/tmp/hyperref-canonical-role-2026-11-15/target
+cargo_incremental=0
+cargo_jobs=1
+tmpdir=/var/tmp
+no_competing_writer_verified=YES
+later_floor=3GiB_plus_allowance
+hard_stop_before=1.5GiB

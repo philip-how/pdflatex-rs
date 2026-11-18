@@ -1,0 +1,69 @@
+START 2026-11-18T04:52:26Z OUT=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501b FREE=5570174976
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-ea4b3f66-078748ad288aecb4/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.81s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 1 test
+test session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation ... 
+thread 'session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation' (1506709) panicked at crates/lrs-vm/src/session/preview_spike_tests.rs:300:5:
+assertion `left == right` failed: clone A source facts
+  left: PreviewFacts { selected_page: PdfObjId(11), selected_parent: PdfObjId(7), selected_content: PdfObjId(12), selected_resources: PdfObjId(10), page_body_sha256: [24, 1, 82, 68, 68, 232, 189, 243, 37, 211, 135, 33, 128, 1, 145, 216, 160, 28, 127, 236, 208, 152, 66, 155, 217, 185, 29, 174, 35, 252, 123, 4], content_body_sha256: [24, 80, 254, 20, 47, 33, 91, 138, 203, 42, 203, 173, 120, 113, 118, 109, 68, 149, 122, 67, 132, 173, 102, 243, 149, 52, 238, 214, 57, 100, 189, 204], resources_body_sha256: [188, 186, 255, 167, 149, 183, 7, 184, 240, 106, 210, 163, 32, 141, 236, 95, 117, 6, 156, 18, 51, 13, 130, 159, 125, 162, 183, 52, 185, 174, 66, 86], page_count: 2, font_count: 3, slot_count: 27, dest_names: 0, object_signature: "437191491cc2843b", font_cache_signature: "5e1e4469560e8f7e", font_attr_signature: "76be999e3e25b2a0", image_signature: "4c768ba138d3d257", image_data_signature: "06f901c450098509", import_signature: "d455fee47d0a63ef", char_stores: [("nullfont", 134687308300368, 256), ("cmr10", 134687308297536, 256), ("cmr10", 134687308298400, 256), ("cmr10", 134687308298528, 256), ("cmr10", 134687308301696, 256), ("cmr10", 134687308305664, 256), ("cmr10", 134687308306528, 256), ("cmr10", 134687308310880, 256), ("cmr10", 134687308311600, 256), ("cmr10", 134687308315584, 256), ("cmr10", 134687308316096, 256), ("cmr10", 134687308320080, 256), ("cmr10", 134687308329104, 256), ("cmr10", 134687308325264, 256), ("cmr10", 134687308325776, 256), ("cmr10", 134687308329824, 256), ("cmr10", 134687308338848, 256), ("cmr10", 134687308335008, 256), ("cmr10", 134687308335520, 256), ("cmr10", 134687308339568, 256), ("cmr10", 134687308348592, 256), ("cmr10", 134687308344752, 256), ("cmr10", 134687308345264, 256), ("cmr10", 134687308349312, 256), ("cmr10", 134687308358336, 256), ("cmex10", 134687308354144, 256), ("line10", 134687308354464, 256), ("linew10", 134687308354784, 256), ("lcircle10", 134687308367280, 256), ("lcirclew10", 134687308358704, 256), ("cmr5", 134687308359184, 256), ("cmr7", 134687308359680, 256), ("cmr10", 134687308359808, 256), ("cmmi5", 134687308368640, 256), ("cmmi7", 134687308374368, 256), ("cmmi10", 134687308383232, 256), ("cmsy5", 134687308379168, 256), ("cmsy7", 134687308379824, 256), ("cmsy10", 134687308380048, 256), ("cmr10", 134687308384528, 256), ("cmr10", 134687308388496, 256), ("ecrm1000", 134687308389040, 256), ("cmr12", 134687308400864, 256), ("cmbx12", 134687308393408, 256)], pending_objects: [], form_active: 0, total_pages: 2, token_signature: "8e7394865810bc27", done: false, fatal: false, pdf_aborted: false }
+ right: PreviewFacts { selected_page: PdfObjId(11), selected_parent: PdfObjId(7), selected_content: PdfObjId(12), selected_resources: PdfObjId(10), page_body_sha256: [24, 1, 82, 68, 68, 232, 189, 243, 37, 211, 135, 33, 128, 1, 145, 216, 160, 28, 127, 236, 208, 152, 66, 155, 217, 185, 29, 174, 35, 252, 123, 4], content_body_sha256: [24, 80, 254, 20, 47, 33, 91, 138, 203, 42, 203, 173, 120, 113, 118, 109, 68, 149, 122, 67, 132, 173, 102, 243, 149, 52, 238, 214, 57, 100, 189, 204], resources_body_sha256: [188, 186, 255, 167, 149, 183, 7, 184, 240, 106, 210, 163, 32, 141, 236, 95, 117, 6, 156, 18, 51, 13, 130, 159, 125, 162, 183, 52, 185, 174, 66, 86], page_count: 2, font_count: 3, slot_count: 27, dest_names: 0, object_signature: "437191491cc2843b", font_cache_signature: "5e1e4469560e8f7e", font_attr_signature: "76be999e3e25b2a0", image_signature: "4c768ba138d3d257", image_data_signature: "06f901c450098509", import_signature: "d455fee47d0a63ef", char_stores: [("nullfont", 134687427746496, 256), ("cmr10", 134687427746864, 256), ("cmr10", 134687427747360, 256), ("cmr10", 134687427776800, 256), ("cmr10", 134687427779216, 256), ("cmr10", 134687427781632, 256), ("cmr10", 134687427784048, 256), ("cmr10", 134687427786464, 256), ("cmr10", 134687427788896, 256), ("cmr10", 134687427791328, 256), ("cmr10", 134687427793760, 256), ("cmr10", 134687427796192, 256), ("cmr10", 134687427798624, 256), ("cmr10", 134687427801056, 256), ("cmr10", 134687427803488, 256), ("cmr10", 134687427805920, 256), ("cmr10", 134687427808352, 256), ("cmr10", 134687427810784, 256), ("cmr10", 134687427813216, 256), ("cmr10", 134687427815648, 256), ("cmr10", 134687427818080, 256), ("cmr10", 134687427820512, 256), ("cmr10", 134687427822944, 256), ("cmr10", 134687427825376, 256), ("cmr10", 134687427827808, 256), ("cmex10", 134687427830176, 256), ("line10", 134687427832176, 256), ("linew10", 134687427834048, 256), ("lcircle10", 134687427836000, 256), ("lcirclew10", 134687427837952, 256), ("cmr5", 134687427839936, 256), ("cmr7", 134687427841984, 256), ("cmr10", 134687427844400, 256), ("cmmi5", 134687427846752, 256), ("cmmi7", 134687427849008, 256), ("cmmi10", 134687427851264, 256), ("cmsy5", 134687427853680, 256), ("cmsy7", 134687427855888, 256), ("cmsy10", 134687427858096, 256), ("cmr10", 134687427860192, 256), ("cmr10", 134687427862608, 256), ("ecrm1000", 134687456032816, 256), ("cmr12", 134687432012928, 256), ("cmbx12", 134687439145104, 256)], pending_objects: [], form_active: 0, total_pages: 2, token_signature: "8e7394865810bc27", done: false, fatal: false, pdf_aborted: false }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 540 filtered out; finished in 2.25s
+
+error: test failed, to rerun pass `-p lrs-vm --lib`
+Command exited with non-zero status 101
+	Command being timed: "/usr/bin/timeout 1200 /home/philip/.cargo/bin/cargo test --locked -p lrs-vm --lib preview_spike_one_page_clone_export_and_owner_continuation -- --nocapture --test-threads=1"
+	User time (seconds): 23.63
+	System time (seconds): 1.46
+	Percent of CPU this job got: 146%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:17.11
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1560920
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1329
+	Minor (reclaiming a frame) page faults: 787812
+	Voluntary context switches: 3121
+	Involuntary context switches: 341
+	Swaps: 0
+	File system inputs: 100768
+	File system outputs: 503040
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 101
+EXIT=101 END 2026-11-18T04:52:43Z FREE_AFTER=5569716224
+restore-trap-ran

@@ -1,0 +1,6 @@
+START 2026-11-18T04:50:17Z OUT=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501
+timeout: failed to execute process: No such file or directory (os error 2)
+Command exited with non-zero status 127
+WALL=0.00 MAXRSS_KB=7248
+EXIT=127 END 2026-11-18T04:50:17Z
+restore-trap-ran

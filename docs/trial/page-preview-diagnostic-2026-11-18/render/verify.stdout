@@ -1,0 +1,187 @@
+{
+  "status": "PASS",
+  "selected_index": 2,
+  "preview_pages": 1,
+  "clean_pages": 3,
+  "preview_page_xref": 11,
+  "clean_page_xref": 11,
+  "preview_page_dict": "<<\n  /Type /Page\n  /Contents 12 0 R\n  /Resources 10 0 R\n  /MediaBox [ 0 0 595.276 841.89 ]\n  /Parent 7 0 R\n>>",
+  "clean_page_dict": "<<\n  /Type /Page\n  /Contents 12 0 R\n  /Resources 10 0 R\n  /MediaBox [ 0 0 595.276 841.89 ]\n  /Parent 7 0 R\n>>",
+  "page_dict_equal": true,
+  "content_stream_equal_decoded": true,
+  "resources_dict_equal": true,
+  "preview_resources_xref": 10,
+  "clean_resources_xref": 10,
+  "parent_xref": 7,
+  "parent_valid": true,
+  "catalog": "<<\n  /Type /Catalog\n  /Pages 7 0 R\n>>",
+  "trailer": "<<\n  /Size 38\n  /Root 37 0 R\n>>",
+  "catalog_without_custom_metadata": true,
+  "fonts": {
+    "4": {
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /OHCNLL+CMBX12   /FontDescriptor 33 0 R   /FirstChar 49   /LastChar 119   /Widths 31 0 R   /ToUnicode 34 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true,
+      "encoding": false,
+      "base_font": "OHCNLL+CMBX12"
+    },
+    "5": {
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /ZNTUJX+SFRM1000   /FontDescriptor 16 0 R   /FirstChar 46   /LastChar 120   /Widths 30 0 R   /Encoding 29 0 R   /ToUnicode 36 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true,
+      "encoding": true,
+      "base_font": "ZNTUJX+SFRM1000"
+    },
+    "6": {
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /ZHZPNY+CMR10   /FontDescriptor 23 0 R   /FirstChar 49   /LastChar 50   /Widths 28 0 R   /ToUnicode 35 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true,
+      "encoding": false,
+      "base_font": "ZHZPNY+CMR10"
+    },
+    "20": {
+      "object": "<<   /Type /Font   /Subtype /Type1   /FirstChar 46   /LastChar 119   /Widths 18 0 R   /ToUnicode 19 0 R   /FontDescriptor 16 0 R   /BaseFont 15 0 R   /Encoding 17 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true,
+      "encoding": true,
+      "base_font": null
+    },
+    "27": {
+      "object": "<<   /Type /Font   /Subtype /Type1   /FirstChar 49   /LastChar 49   /Widths 25 0 R   /ToUnicode 26 0 R   /FontDescriptor 23 0 R   /BaseFont 22 0 R   /Encoding 24 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true,
+      "encoding": true,
+      "base_font": null
+    }
+  },
+  "type1_font_count": 5,
+  "type1_tounicode_total": 5,
+  "type1_encoding_total": 3,
+  "encoding_objects": [
+    {
+      "font_xref": 5,
+      "encoding_xref": 29,
+      "has_differences": true,
+      "object": "<<   /Type /Encoding   /Differences [ 46 /period 65 /A /B 80 /P 83 /S 97 /a 99 /c /d       /e 103 /g 108 /l 110 /n /o /p 116 /t 119 /w /x ] >>"
+    },
+    {
+      "font_xref": 20,
+      "encoding_xref": 17,
+      "has_differences": true,
+      "object": "<<   /Type /Encoding   /Differences [ 32 /space /exclam /quotedbl /numbersign /dollar       /percent /ampersand /quoteright /parenleft /parenright /asterisk       /plus /comma /hyphen /period /slash /zero /one /two /three       /four /five /six /seven /eight /nine /colon /semicolon /less       /equal /greater /question /at /A /B /C /D /E /F /G /H /I       /J /K /L /M /N /O /P /Q /R /S /T /U /V /W /X /Y /Z /bracketleft       /backslash /bracketright /asciicircum /underscore /quoteleft       /a /b /c /d /e /f /g /h /i /j /k /l /m /n /o /p /q /r /s       /t /u /v /w /x /y /z /braceleft /bar /braceright /asciitilde       161 /exclamdown /cent /sterling /fraction /yen /florin /section       /currency /quotesingle /quotedblleft /guillemotleft /guilsinglleft       /guilsinglright /fi /fl 177 /endash /dagger /daggerdbl /periodcentered       182 /paragraph /bullet /quotesinglbase /quotedblbase /quotedblright       /guillemotright /ellipsis /perthousand 191 /questiondown       193 /grave /acute /circumflex /tilde /macron /breve /dotaccent       /dieresis 202 /ring /cedilla 205 /hungarumlaut /ogonek /caron       /emdash 225 /AE 227 /ordfeminine 232 /Lslash /Oslash /OE       /ordmasculine 241 /ae 245 /dotlessi 248 /lslash /oslash       /oe /germandbls ] >>"
+    },
+    {
+      "font_xref": 27,
+      "encoding_xref": 24,
+      "has_differences": true,
+      "object": "<<   /Type /Encoding   /Differences [ 49 /one ] >>"
+    }
+  ],
+  "tounicode_objects": [
+    {
+      "font_xref": 4,
+      "tounicode_xref": 34,
+      "stream_bytes": 1729
+    },
+    {
+      "font_xref": 5,
+      "tounicode_xref": 36,
+      "stream_bytes": 2030
+    },
+    {
+      "font_xref": 6,
+      "tounicode_xref": 35,
+      "stream_bytes": 1724
+    },
+    {
+      "font_xref": 20,
+      "tounicode_xref": 19,
+      "stream_bytes": 2030
+    },
+    {
+      "font_xref": 27,
+      "tounicode_xref": 26,
+      "stream_bytes": 1724
+    }
+  ],
+  "images": {
+    "8": {
+      "width": 480,
+      "height": 260,
+      "colorspace": "DeviceRGB",
+      "filter": "FlateDecode",
+      "object": "<<   /Type /XObject   /Subtype /Image   /Width 480   /Height 260   /BitsPerComponent 8   /ColorSpace /DeviceRGB   /Length 8514   /Filter /FlateDecode   /DecodeParms <<     /Colors 3     /Columns 480     /BitsPerComponent 8     /Predictor 10   >> >>",
+      "subtype_image": true
+    }
+  },
+  "forms": {
+    "9": {
+      "name": "Im2",
+      "object": "<<   /Type /XObject   /Subtype /Form   /FormType 1   /PTEX.FileName (./embedded.pdf)   /PTEX.PageNumber 1   /PTEX.InfoDict 13 0 R   /BBox [ 0 0 595.276 841.89 ]   /Resources <<     /Font <<       /F41 20 0 R       /F32 27 0 R     >>     /ProcSet [ /PDF /Text ]   >>   /Length 133 >>",
+      "pdf_name": "./embedded.pdf",
+      "page_number": true,
+      "has_resources": true
+    }
+  },
+  "xref_length": 38,
+  "reachable_object_count": 34,
+  "unreachable_object_numbers": [
+    1,
+    2,
+    3
+  ],
+  "unreachable_object_count": 3,
+  "preview_path_inside_attempt": false,
+  "preview_sha256": "661b5bafdb3698cd3aacfcaf5a6f617cfe242c643ae0945c5f5eed7dc6dd442d",
+  "preview_bytes": 56206,
+  "clean_selected_page_content_sha256": "c48c9d66d58cdc0ca9e8a9b18dba7d7b089ddf7b48567e4a9cd1ca2701d18f15",
+  "preview_selected_page_content_sha256": "c48c9d66d58cdc0ca9e8a9b18dba7d7b089ddf7b48567e4a9cd1ca2701d18f15",
+  "pixel_comparisons": [
+    {
+      "dpi": 150,
+      "preview_dimensions": [
+        1241,
+        1754
+      ],
+      "clean_dimensions": [
+        1241,
+        1754
+      ],
+      "dimensions_equal": true,
+      "preview_rgba_sha256": "0e965dee195333b5ee56da9bffdc6571cedce2a38947362fd7cae9c46e5ba3dc",
+      "clean_rgba_sha256": "0e965dee195333b5ee56da9bffdc6571cedce2a38947362fd7cae9c46e5ba3dc",
+      "png_sha256_equal": true,
+      "equal_decoded_rgba": true,
+      "difference_pixels": 0,
+      "difference_bbox": null
+    },
+    {
+      "dpi": 300,
+      "preview_dimensions": [
+        2481,
+        3508
+      ],
+      "clean_dimensions": [
+        2481,
+        3508
+      ],
+      "dimensions_equal": true,
+      "preview_rgba_sha256": "3338d39cb8cd9a82f6405ab3eb6f98cd47d48a3a63fe743331fa893440b02dc9",
+      "clean_rgba_sha256": "3338d39cb8cd9a82f6405ab3eb6f98cd47d48a3a63fe743331fa893440b02dc9",
+      "png_sha256_equal": true,
+      "equal_decoded_rgba": true,
+      "difference_pixels": 0,
+      "difference_bbox": null
+    }
+  ],
+  "render_exits": {
+    "clean-p2-150.exit": "0",
+    "clean-p2-300.exit": "0",
+    "pdftoppm-version.exit": "0",
+    "preview-150.exit": "0",
+    "preview-300.exit": "0"
+  },
+  "renderer_version": "pdftoppm version 25.03.0\nCopyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org\nCopyright 1996-2011, 2022 Glyph & Cog, LLC\n",
+  "structural_ok": true,
+  "render_ok": true
+}
