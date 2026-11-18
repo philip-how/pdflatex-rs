@@ -1,9 +1,37 @@
 # latex-rs compact current handoff
 
-Actual 2026-11-18 ~10:09 UTC. GLM ACTIVE; Grok review COMPLETE. Latest statuses below supersede older ACTIVE labels.
+Actual 2026-11-18 ~10:39 UTC. GLM COMPLETE; NEW focused Grok review ACTIVE. Latest statuses below supersede older ACTIVE labels.
 Specific older history only: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T044000Z.md.
 
-## ACTIVE GLM edited-preview coding experiment
+## ACTIVE fresh Grok review of completed GLM diagnostic
+
+TaskId node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3Aa1837a92-5a70-48ef-93ac-ab44f4299ea8
+thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3Aa1837a92-5a70-48ef-93ac-ab44f4299ea8
+Returned cursor/grok-4.7 reasoning_effort=high/fastMode=false verified. NEW task,
+not old reviewer restart. Budget8–10min absoluteSTOP10:50:30UTC within user's
+~10:51 window. Read-only candidate c7730723858a15fa2414c2b9cb2608a747a12ac3 in
+/home/philip/.t3/worktrees/latex-rs/t3-a3b7480b-ba376547e0a33d8a. No builds/tests/
+cleanup/source edits/children/models. Focus actual GLM proof/oracle/capture/ticket/
+commit/isolation/renderer/stale inventory/pin compliance, concrete defects over
+claims; partial scope honest. Prior reviewer COMPLETE, no DS or GLM active now.
+Completion wakes; no polling, no extra wakeup or automatic review after10:51.
+
+GLM result NOT YET root accepted/integrated. Branch t3/cfgtest-page-preview-diagnostic,
+HEAD c7730723 docs-only76files; protected diff41cc EMPTY/clean. Root read full REPORT,
+patch outline and fresh git archive75/75 PASS at
+/var/tmp/lrs-edited-preview-root-archive-l1o5sumn. Full temporary patch and actual
+helper/pixel proof still to be assessed by root after fresh review, not assumed.
+Owner reports two tests passed10:32, pre-run frozen DEBUG787f3730/109522952B/542names,
+patch162d0643/basef5e21e6f, actual editedpage2 two identical previews/normal sameowner
+exact PREPASS ordinaryoracle publication+terminal/statuspairs/stale samebyteepoch3
+ContinuityNotReady refusal with durable inventory unchanged. Source restored by
+actualtrap, no child cleanup. Failed missing-assets/wrong-pause runs retained.
+No sourceGO/API/UI/latency/cancellation/fullsuite claim; accepted834/schema33 unchanged.
+Completion phrase 'protected diff empty DURING' is imprecise: patched cfgtest source
+WAS present at build; report correctly pins base PLUSpatch and restoredacceptedtree.
+Review asked to verify rather than propagate misattribution. No production waiver.
+
+## COMPLETE GLM edited-preview coding experiment
 
 TaskId node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A37e6e411-ec78-4a77-a6dc-e310ba43973b
 thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A37e6e411-ec78-4a77-a6dc-e310ba43973b
@@ -24,7 +52,7 @@ all failures. No children/models/reviews/Arena/fullsuite/corpus/format/timing/AP
 sourceGO/managerPLAN edits/PR/roottrialpush, no automatic next stage. No cleanup by
 child under ANY circumstances; space failure STOP/preserveWIP/reportroot.
 Budget70–90 cap100 absoluteSTOP11:45UTC earlier cap wins. No DS tasks launched.
-Grok review below COMPLETE and findings steered to GLM10:09. Completion wakes,
+GLM COMPLETE10:37; old Grok constraints were steered10:09. New review above ACTIVE. Completion wakes,
 NO polling. Deliver review findings if they arrive; root owns small repairs/gates.
 
 ## User-authorized provider experiment / Grok review COMPLETE
@@ -48,7 +76,7 @@ legitimately differ from full final PDF; exact pixels/frozen page resources and
 SAME OWNER full-publication equality are distinct required oracles. Stale same-byte
 request expected outer CommitError::ContinuityNotReady/StaleSourceRequest before
 writes, not ContinuityUnknown. Existing guards/brief/time budget unchanged.
-GLM task above now ACTIVE; no paid DEEPSEEK tasks or other delegates.
+GLM COMPLETE; fresh Grok review above is sole ACTIVE delegate. No DEEPSEEK task.
 Follow completion wake, no polling. Root applies small findings; no final gate waiver.
 
 At10 scheduled resume do NOT also launch DS coding: planned next research goes
