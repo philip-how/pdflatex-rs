@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import json
 import re
@@ -86,6 +87,21 @@ def pixel_compare(dpi):
 
 
 def main():
+    global EVID, ROOT, PREVIEW, CLEAN, CANDIDATE, RENDER, FACTS
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--evidence-root', type=Path, default=EVID)
+    parser.add_argument('--render-dir', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error('output already exists; preserve the prior result')
+    EVID = args.evidence_root
+    ROOT = EVID / 'primary'
+    PREVIEW = ROOT / 'preview/preview-a.pdf'
+    CLEAN = ROOT / 'oracle1/main.pdf'
+    CANDIDATE = ROOT / 'run/main.pdf'
+    FACTS = ROOT / 'edited-facts.txt'
+    RENDER = args.render_dir
     facts = {}
     for line in FACTS.read_text().splitlines():
         if "=" in line:
@@ -245,11 +261,12 @@ def main():
         and content_equal
         and page_dict_equal
         and resources_equal
-        and len(type1) >= 3
+        and len(type1) == 5
         and tounicode_all
-        and len(encoding_objects) >= 1
+        and len(encoding_objects) == 3
         and all(e["has_differences"] for e in encoding_objects)
         and len(tounicode_objects) == len(fonts)
+        and all(t["stream_bytes"] > 0 for t in tounicode_objects)
         and len(images) == 1
         and all(
             img["subtype_image"]
@@ -270,6 +287,8 @@ def main():
         )
         and text_facts["preview_page_contains_edited_word"]
         and text_facts["clean_page_contains_edited_word"]
+        and text_facts["preview_page_contains_full_marker"]
+        and text_facts["clean_page_contains_full_marker"]
     )
     render_ok = all(
         p["preview_exit"] == 0
@@ -280,8 +299,9 @@ def main():
     )
     result["structural_ok"] = structural_ok
     result["render_ok"] = render_ok
-    result["overall"] = structural_ok and render_ok
-    (RENDER / "verify.json").write_text(json.dumps(result, indent=2, sort_keys=True))
+    result["overall"] = structural_ok and render_ok and result["candidate_equals_clean_pdf"]
+    with args.output.open("x") as output:
+        output.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
     print(json.dumps({"overall": result["overall"], "structural_ok": structural_ok, "render_ok": render_ok}, indent=2))
     sys.exit(0 if result["overall"] else 1)
 

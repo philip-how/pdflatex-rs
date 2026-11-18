@@ -1,0 +1,177 @@
+{
+  "candidate_equals_clean_pdf": false,
+  "candidate_sha256": "08b23cc8fc57d4809c1c8969e4da4052325b297925f9a4e76002e98d3eec067b",
+  "catalog_clean": true,
+  "clean_pages": 3,
+  "clean_sha256": "1a1af55337366d6a0b4be827221e4b70dc99194b62f2669cfc597c40a8b3139a",
+  "content_equal": true,
+  "edited_marker": "Selected page two EDITED text A B a.",
+  "embedded_base": "embedded.pdf",
+  "encoding_objects": [
+    {
+      "encoding_xref": 29,
+      "font_xref": 5,
+      "has_differences": true
+    },
+    {
+      "encoding_xref": 17,
+      "font_xref": 20,
+      "has_differences": true
+    },
+    {
+      "encoding_xref": 24,
+      "font_xref": 27,
+      "has_differences": true
+    }
+  ],
+  "fonts": {
+    "4": {
+      "base_font": "OHCNLL+CMBX12",
+      "encoding": false,
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /OHCNLL+CMBX12   /FontDescriptor 33 0 R   /FirstChar 49   /LastChar 119   /Widths 31 0 R   /ToUnicode 34 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true
+    },
+    "5": {
+      "base_font": "BWTXUI+SFRM1000",
+      "encoding": true,
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /BWTXUI+SFRM1000   /FontDescriptor 16 0 R   /FirstChar 46   /LastChar 120   /Widths 30 0 R   /Encoding 29 0 R   /ToUnicode 36 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true
+    },
+    "6": {
+      "base_font": "ZHZPNY+CMR10",
+      "encoding": false,
+      "object": "<<   /Type /Font   /Subtype /Type1   /BaseFont /ZHZPNY+CMR10   /FontDescriptor 23 0 R   /FirstChar 49   /LastChar 50   /Widths 28 0 R   /ToUnicode 35 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true
+    },
+    "20": {
+      "base_font": null,
+      "encoding": true,
+      "object": "<<   /Type /Font   /Subtype /Type1   /FirstChar 46   /LastChar 119   /Widths 18 0 R   /ToUnicode 19 0 R   /FontDescriptor 16 0 R   /BaseFont 15 0 R   /Encoding 17 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true
+    },
+    "27": {
+      "base_font": null,
+      "encoding": true,
+      "object": "<<   /Type /Font   /Subtype /Type1   /FirstChar 49   /LastChar 49   /Widths 25 0 R   /ToUnicode 26 0 R   /FontDescriptor 23 0 R   /BaseFont 22 0 R   /Encoding 24 0 R >>",
+      "subtype_type1": true,
+      "to_unicode": true
+    }
+  },
+  "forms": {
+    "9": {
+      "has_resources": true,
+      "name": "Im2",
+      "object": "<<   /Type /XObject   /Subtype /Form   /FormType 1   /PTEX.FileName (./embedded.pdf)   /PTEX.PageNumber 1   /PTEX.InfoDict 13 0 R   /BBox [ 0 0 595.276 841.89 ]   /Resources <<     /Font <<       /F41 20 0 R       /F32 27 0 R     >>     /ProcSet [ /PDF /Text ]   >>   /Length 133 >>",
+      "page_number_1": true,
+      "parsed_filename_matches_fixture": true,
+      "parsed_ptex_filename": "./embedded.pdf"
+    }
+  },
+  "images": {
+    "8": {
+      "bpc": 8,
+      "colorspace": "DeviceRGB",
+      "filter": "FlateDecode",
+      "height": 260,
+      "object": "<<   /Type /XObject   /Subtype /Image   /Width 480   /Height 260   /BitsPerComponent 8   /ColorSpace /DeviceRGB   /Length 8514   /Filter /FlateDecode   /DecodeParms <<     /Colors 3     /Columns 480     /BitsPerComponent 8     /Predictor 10   >> >>",
+      "subtype_image": true,
+      "width": 480
+    }
+  },
+  "overall": false,
+  "page_dict_equal": true,
+  "parent_ok": true,
+  "pixels": [
+    {
+      "clean_dimensions": [
+        1241,
+        1754
+      ],
+      "clean_exit": 0,
+      "clean_rgba_sha256": "7a39e226422f0712888cd1c0e6898b99fd7adffc6fb309982a3d2e41704c45ca",
+      "difference_bbox": null,
+      "difference_pixels": 0,
+      "dimensions_equal": true,
+      "dpi": 150,
+      "equal_decoded_rgba": true,
+      "png_sha256_equal": true,
+      "preview_dimensions": [
+        1241,
+        1754
+      ],
+      "preview_exit": 0,
+      "preview_rgba_sha256": "7a39e226422f0712888cd1c0e6898b99fd7adffc6fb309982a3d2e41704c45ca"
+    },
+    {
+      "clean_dimensions": [
+        2481,
+        3508
+      ],
+      "clean_exit": 0,
+      "clean_rgba_sha256": "de8cad8383a3a98cfea80198b32595f6492afadfcc5300257c1a43969f5cabbf",
+      "difference_bbox": null,
+      "difference_pixels": 0,
+      "dimensions_equal": true,
+      "dpi": 300,
+      "equal_decoded_rgba": true,
+      "png_sha256_equal": true,
+      "preview_dimensions": [
+        2481,
+        3508
+      ],
+      "preview_exit": 0,
+      "preview_rgba_sha256": "de8cad8383a3a98cfea80198b32595f6492afadfcc5300257c1a43969f5cabbf"
+    }
+  ],
+  "preview_pages": 1,
+  "preview_sha256": "08b23cc8fc57d4809c1c8969e4da4052325b297925f9a4e76002e98d3eec067b",
+  "render_ok": true,
+  "resources_equal": true,
+  "selected_index": 2,
+  "structural_ok": true,
+  "text_facts": {
+    "clean_page_contains_edited_word": true,
+    "clean_page_contains_full_marker": true,
+    "edited_word": "EDITED",
+    "preview_page_contains_edited_word": true,
+    "preview_page_contains_full_marker": true
+  },
+  "tounicode_all": true,
+  "tounicode_objects": [
+    {
+      "font_xref": 4,
+      "stream_bytes": 1729,
+      "tounicode_xref": 34
+    },
+    {
+      "font_xref": 5,
+      "stream_bytes": 2030,
+      "tounicode_xref": 36
+    },
+    {
+      "font_xref": 6,
+      "stream_bytes": 1724,
+      "tounicode_xref": 35
+    },
+    {
+      "font_xref": 20,
+      "stream_bytes": 2030,
+      "tounicode_xref": 19
+    },
+    {
+      "font_xref": 27,
+      "stream_bytes": 1724,
+      "tounicode_xref": 26
+    }
+  ],
+  "type1_count": 5,
+  "unreachable_prefix_objects": [
+    1,
+    2,
+    3
+  ]
+}

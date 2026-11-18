@@ -60,7 +60,9 @@ attributes, no catalog OCG/color configuration, no cross-page navigation.
    `admit_main_suffix_edit`/`instantiate_edited` → the SAME edited owner.
    Paused at actual shipped page 2 via `try_continue_until(2)`;
    `status.pages == 2` exactly (no relabel); pending raw objects empty, no
-   in-flight form, 5 fonts, image data present, embedded import open.
+   in-flight form, 3 document fonts at the pause, image data present, embedded
+   import open. The finalized preview contains 5 Type1 resource objects including
+   the two inside the imported Form.
 5. Existing `snapshot_staged_replacement()` called with every guard
    unchanged and PASSED: checked parent/source/revision/closure,
    owner/head/request/generation/world/root all validated. Its binding records

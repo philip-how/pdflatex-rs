@@ -1,0 +1,111 @@
+{
+  "utc": "2026-11-18T10:50:22Z",
+  "checks": [
+    {
+      "name": "frozen actual helper pin",
+      "pass": true
+    },
+    {
+      "name": "p0 terminal.bin",
+      "pass": true
+    },
+    {
+      "name": "p0 status.txt",
+      "pass": true
+    },
+    {
+      "name": "e1 terminal.bin",
+      "pass": true
+    },
+    {
+      "name": "e1 status.txt",
+      "pass": true
+    },
+    {
+      "name": "published pdf",
+      "pass": true
+    },
+    {
+      "name": "published log",
+      "pass": true
+    },
+    {
+      "name": "published aux",
+      "pass": true
+    },
+    {
+      "name": "preview deterministic",
+      "pass": true
+    },
+    {
+      "name": "stale post-state embedded.pdf",
+      "pass": true
+    },
+    {
+      "name": "stale post-state loom.png",
+      "pass": true
+    },
+    {
+      "name": "stale post-state main.aux",
+      "pass": true
+    },
+    {
+      "name": "stale post-state main.log",
+      "pass": true
+    },
+    {
+      "name": "stale post-state main.pdf",
+      "pass": true
+    },
+    {
+      "name": "stale post-state main.tex",
+      "pass": true
+    },
+    {
+      "name": "stale inventory union",
+      "pass": true
+    },
+    {
+      "name": "render exit preview150",
+      "pass": true
+    },
+    {
+      "name": "render exit clean-p2150",
+      "pass": true
+    },
+    {
+      "name": "render exit preview300",
+      "pass": true
+    },
+    {
+      "name": "render exit clean-p2300",
+      "pass": true
+    },
+    {
+      "name": "verifier verified.json",
+      "pass": true
+    },
+    {
+      "name": "verifier wrong-pdf.json",
+      "pass": true
+    },
+    {
+      "name": "negative isolates PDF gate",
+      "pass": true
+    },
+    {
+      "name": "verifier missing-full-marker.json",
+      "pass": true
+    },
+    {
+      "name": "negative isolates full marker",
+      "pass": true
+    }
+  ],
+  "failures": 0,
+  "engine_test_rerun": false,
+  "render_rgba": [
+    "7a39e226422f0712888cd1c0e6898b99fd7adffc6fb309982a3d2e41704c45ca",
+    "de8cad8383a3a98cfea80198b32595f6492afadfcc5300257c1a43969f5cabbf"
+  ]
+}
