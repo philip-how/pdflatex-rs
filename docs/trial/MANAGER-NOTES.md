@@ -1,14 +1,26 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~10:54UTC. Latest status supersedes ALL older ACTIVE labels.
+Actual2026-11-18~10:57UTC. Latest ACTIVE measurement below supersedes all older labels.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
 
 ## Current status
 
-ALL delegates COMPLETE, no active DS/Grok/GLM/build as of10:54 before next launch.
-Latest GLM37e6e411 and Groka1837a92/586f3479 COMPLETE; do not cancel stale IDs.
-Root accepted bounded edited-preview artifact, no production code or source GO.
-Next task below is measurement-only; persist NEW active ID immediately after launch.
+ACTIVE GLM measurement taskId:
+node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A70c8728d-5fb3-4977-bd6c-6d2b2f388fea
+thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A70c8728d-5fb3-4977-bd6c-6d2b2f388fea
+Returned opencode/opencode-go/glm-5.3/variant=max verified, new isolated research
+from LOCAL dca28c10d992cf02b4fb1dd7e8f215049250da93, accepted41cc/crates475c6a7c.
+Budget70–90 cap100 absoluteSTOP12:40UTC earliercapwins. FULL authoritative
+ROOT-PREVIEW-LATENCY-PLAN task below; continuous sourcewrite->decodedRGBAready,
+nine actual same-directory requests/commits, warmups2+n7, untimed realpaper probe
+with honest EOF/read-ahead refusal. Sole canonical RELEASE build, actualpin/list
+BEFORE execution, cfgtest temporary/actualrestoretrap41cc beforedocs-onlycommit.
+No children/models/reviews/Arena/cleanup/fullsuite/corpus/format/API/UI/sourceGO/
+managerPLAN edits/PR/roottrialpush/automatic nextstage. No DS task or Grok active.
+Latest old GLM37e6e411 and Groka1837a92/586f3479 COMPLETE; don't cancel stale IDs.
+Follow completion wake/endturn; NO polling. User Grok window EXPIRED10:51.
+At launch root first-build actual5141803008B >=4GiB+500MB, no active compiler.
+Child actualheadroom+peak eachstage; cannot clean/delete/reinterpret floors.
 
 ## Pricing and provider instructions
 
@@ -56,7 +68,7 @@ history rewrite; reviewed trial push authorized, Actionsdisabled/PhilipHoward.
 
 Candidate c7730723858a15fa2414c2b9cb2608a747a12ac3, GLM isolated branch
  t3/cfgtest-page-preview-diagnostic at t3-a3b7480b-ba376547e0a33d8a, protectedsource
-restored41cc/clean. Root merged docs preserving history. Packet
+restored41cc/clean. Root merged docs preserving history, accepted dca28c10. Packet
  docs/trial/edited-page-preview-diagnostic-2026-11-18; ROOT-ASSESSMENT authoritative.
 Full report/critical patch/profile/oracle/capture/commit/stale code read. Grok
 report /var/tmp/review-grok-edited-preview-20261118T103937Z/REVIEW.md copied as
@@ -71,6 +83,7 @@ No pool/promotion/genadvance/Original relabel/instantiate bypass. Same editedown
 exact PREPASS ordinary oracle publication/terminal/status, aux stable, head1->2/
 epoch2/gen0. Separate same-byte epoch3 stale commit ContinuityNotReady beforewrites.
 Root fresh ownerarchive75/75 at /var/tmp/lrs-edited-preview-root-archive-l1o5sumn.
+Root assessed archive101/101 at /var/tmp/lrs-edited-preview-accepted-archive-l7icdm18.
 Root independent25 assertions/no engine rerun: actual helperpin, terminal/status
 pairs, durablePDF/log/aux, previewdeterminism, saved stale pause inventory vs
 surviving post-refusal files including mtime/inode/nlink/hash/union. Four new
@@ -87,7 +100,7 @@ GLM trial closed previous DS packet's pin/terminal-pair/cleanup process gaps;
 reviewer found both bounded results sound. Different tasks: no model ranking or
 speed comparison. Continue GLM for next measurement, not universal preference.
 
-## Next — edit-to-bitmap measurement
+## ACTIVE task brief — edit-to-bitmap measurement
 
 Authoritative docs/trial/publication-continuity-contract-2026-11-16/
 ROOT-PREVIEW-LATENCY-PLAN.md READ FULL. NEW isolated GLM5.3 variantmax research from
