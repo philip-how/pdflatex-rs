@@ -1,11 +1,42 @@
 # latex-rs compact current handoff
 
-Actual 2026-11-18 ~05:56 UTC pricing-buffer pause. Supersedes ALL older ACTIVE labels.
+Actual 2026-11-18 ~09:54 UTC. Latest provider authorization and ACTIVE review below supersede older labels.
 Specific older history only: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T044000Z.md.
 
-## No active delegates/builds
+## NEW user-authorized provider experiment / ACTIVE Grok review
 
-ALL paid tasks COMPLETE. Latest preview task
+User18Nov09:51 permits Grok4.7 HIGH reviews for next hour (~until10:51UTC),
+MUST NOT FAST, via CURSOR. User permits GLM5.3 coding via OPENCODE GO.
+BOTH explicitly may run during DeepSeek pricing pause; not an inferred fallback.
+Capabilities verified09:52: cursor/grok-4.7 reasoning_effort=high, fastMode=false
+explicitly (default fast=true); opencode/opencode-go/glm-5.3 variant=max.
+No Arena routes/reserves used. No need repeat capabilities absent error/provider change.
+ACTIVE Grok review taskId:
+node:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A586f3479-4a97-4f0a-872f-f40f7c85af04
+thread:delegated-task:command%3Amcp%3Aa5dbc1ec-56a8-42c1-ade3-d4710210b96b%3Adelegate-task%3A586f3479-4a97-4f0a-872f-f40f7c85af04
+Returned provider=cursor/model=grok-4.7/options high + fastMode=false confirmed.
+Read-only isolated review of ordinary preview proof/temp patch/PDF ownership and
+ROOT-EDITED-PAGE-PREVIEW-PLAN guard/oracle blind spots; no source edits/builds/
+cleanup/children/models/fullsuite. Budget30–40 cap45 STOP10:45UTC. New report only.
+No other active delegates; no paid DEEPSEEK tasks. No GLM coding started yet.
+Follow completion wake, no polling. Root applies small findings; no final gate waiver.
+
+At10 scheduled resume do NOT also launch DS coding: planned next research goes
+ONE GLM5.3 OpenCodeGo variantmax experiment after ROOT storage preflight, same full
+ROOT-EDITED-PAGE-PREVIEW-PLAN constraints except provider override explicit above.
+Independent Grok can review in parallel without competing builds. Incorporate
+findings if already delivered, otherwise continue independently, never poll.
+Future compare actual tests/reviewer defects/instruction compliance with prior DS
+work; don't infer model superiority from dissimilar tasks or assume no defects.
+Root preflight09:52 free4136177664B BELOW4GiB+500MB; no build/cleanup done here.
+SAME75b3 enabled/boundc5ec exactnext10:00 VERIFIED09:54, prompt updated for new
+provider permission to avoid duplicate work. At10 FIRST advance future buffer/
+VERIFY as usual; DS guard remains, Grok/GLM explicit exception remains only their
+scoped user permission. Subsequent scheduled prompts must carry this override.
+
+## Historical 05:55 pause — completed tasks
+
+At05:55 all then-existing paid tasks COMPLETE. Latest preview task
 node:delegated-task:command%3Amcp%3A60554447-971d-464b-80c7-bed92c9178c0%3Adelegate-task%3Ab3044037-3f3c-41d9-ab69-6ccbf75f346e
 and sustained research70417 COMPLETE; all historic owner/DS/Sol/design/research
 COMPLETE. No running local compiler/build or native child. Do not cancel stale IDs.
@@ -80,8 +111,8 @@ or floor reinterpretation. Actual sources/helpers/formats/proofs retained.
 
 Authoritative docs/trial/publication-continuity-contract-2026-11-16/
 ROOT-EDITED-PAGE-PREVIEW-PLAN.md + prior packet ROOT-ASSESSMENT. Read FULL before
-launch. NEW bounded isolated research task DS opencode-go/deepseek-v4.1-flash
-variant max from latest LOCAL root. Temporary cfgtest-only correctness diagnostic,
+launch. NEW bounded isolated research task GLM opencode-go/glm-5.3
+variant max from latest LOCAL root (user09:51 override; no duplicate DS task). Temporary cfgtest-only correctness diagnostic,
 normal article REAL stable aux/FieldSensitive/continuity enabled. Original C->P0,
 actual unread edit/request/full admit/instantiate_edited->actual page2->EXISTING
 snapshot_staged_replacement validates unchanged witness/closure/owner/world/root.
