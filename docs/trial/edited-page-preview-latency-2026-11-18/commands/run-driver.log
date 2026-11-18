@@ -1,0 +1,43 @@
+=== driver start 2026-11-18T11:24:03Z ===
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9
+head=dca28c10d992cf02b4fb1dd7e8f215049250da93
+branch=t3/edited-preview-latency-research
+accepted=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+crates_at_head=475c6a7c95fa465717e14f961f71ddf933defe3e
+protected_diff_41cc_to_HEAD_bytes=0
+--- dirty cfg(test) paths (expected: 4) ---
+ M crates/lrs-vm/src/pdf/mod.rs
+ M crates/lrs-vm/src/pdf/object.rs
+ M crates/lrs-vm/src/session/mod.rs
+?? crates/lrs-vm/src/session/preview_latency_tests.rs
+--- renderer versions ---
+pdftoppm version 25.03.0
+pdftotext version 25.03.0
+free_at_start=4879532032
+patch_sha256=0248daba1856083ea13e6b33dccc578aa39b85d30ced664b3a9fed7c68665ba4
+patch_bytes=111330
+patched_file_hashes_recorded=4
+patch_reverse_applicability=OK
+gate release_build free=4879409152 floor=3745513472
+release_build_exit=0
+free_after_release_build=4870205440
+release_helper_source=/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+33c77c7a459a79eba8833e2798db132060807eebfb4441db449b67ae25a6d49d  /var/tmp/lrs-preview-latency-2026-11-18-1056/commands/frozen/lrs_vm-preview-latency-release
+frozen_bytes=10911560
+frozen_utc=2026-11-18T11:26:41Z
+test_list_exit=0
+test_list_total=544
+test_list_preview_latency=4
+gate run_edited_preview_latency_two_export_determinism_control free=4869906432 floor=3745513472
+edited_preview_latency_two_export_determinism_control_exit=0
+free_after_edited_preview_latency_two_export_determinism_control=4869152768
+gate run_edited_preview_latency_stale_same_byte_request_control free=4869152768 floor=3745513472
+edited_preview_latency_stale_same_byte_request_control_exit=0
+free_after_edited_preview_latency_stale_same_byte_request_control=4868722688
+gate run_edited_preview_latency_primary_row free=4868722688 floor=3745513472
+edited_preview_latency_primary_row_exit=0
+free_after_edited_preview_latency_primary_row=4865830912
+gate run_edited_preview_late_02010_page25_checkpoint_probe free=4865830912 floor=3745513472
+edited_preview_late_02010_page25_checkpoint_probe_exit=0
+free_after_edited_preview_late_02010_page25_checkpoint_probe=4863483904
+=== driver complete 2026-11-18T11:26:47Z ===

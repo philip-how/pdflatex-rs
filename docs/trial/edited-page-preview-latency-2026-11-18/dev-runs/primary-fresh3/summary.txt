@@ -1,0 +1,28 @@
+primary_row=status=PASS
+edits_total=9
+warmup_edits=1-2
+measured_edits=3-9 (n=7, all retained)
+wall_ms_min=422.590
+wall_ms_median=430.423
+wall_ms_mean=429.070
+wall_ms_max=439.389
+write_ms_median=0.035
+request_ms_median=0.008
+admission_ms_median=1.611
+instantiate_ms_median=6.936
+continue_ms_median=38.193
+staged_capture_ms_median=8.419
+extra_clone_ms_median=7.209
+export_pdf_ms_median=11.724
+render_ms_median=86.134
+decode_ms_median=270.485
+tail_continue_ms_median=16.417
+tail_commit_ms_median=6.949
+reconciliation=phase_sum_minus_wall_ns_per_row_in_rows_tsv
+generation=0_throughout
+capture_fingerprint=fe3d1df92895c54f
+final_head=10
+final_request_epoch=10
+final_generation=0
+scope=bitmap-ready diagnostic latency, NOT UI display latency
+tail_note=tail continue/commit recorded separately; NOT summed with the preview wall

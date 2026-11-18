@@ -1,0 +1,14 @@
+diagnostic=temporary-cfgtest-02010-page25-late-edit-feasibility-probe
+timed=NO_untimed_probe
+fixture=/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate
+fixture_main_sha256=8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+fixture_aux_sha256=d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+late_edit_text=\par Edited suffix after the captured warm-aux first page.\par
+
+late_edit_insertion_offset=101552
+checkpoint=AfterShippedPages(25)
+declared_edited_physical_page=27
+page_evidence=retained late-edit PDFs inspected BEFORE this probe: /var/tmp/lrs-page-probe-2026-11-16/primary-uninstrumented/artifacts/02010-warmaux-page25/branch-sample/main.pdf and .../expected-inmemory/main.pdf (27 pages; pdftotext page 27 contains the marker, pages <=26 do not)
+requested_page=27
+route=admit_main_suffix_edit+instantiate_edited+try_continue_until(page27)+existing checked snapshot_staged_replacement
+refusal_policy=retain typed refusal and STOP this row; no weaker clone route, no marker/page shift, no guard waiver

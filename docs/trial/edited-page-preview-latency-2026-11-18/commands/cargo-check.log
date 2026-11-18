@@ -1,0 +1,78 @@
+   --> crates/lrs-vm/src/session/preview_latency_tests.rs:806:40
+    |
+806 |         p0: if control { None } else { Some(p0) },
+    |                                        ^^^^^--^
+    |                                             |
+    |                                             this argument influences the type of `Some`
+note: tuple variant defined here
+   --> /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/option.rs:606:4
+
+error[E0599]: no method named `dedup` found for array `[&str; 9]` in the current scope
+    --> crates/lrs-vm/src/session/preview_latency_tests.rs:1858:16
+     |
+1858 |         sorted.dedup();
+     |                ^^^^^ method not found in `[&str; 9]`
+
+error[E0382]: borrow of moved value: `edited_owner`
+    --> crates/lrs-vm/src/session/preview_latency_tests.rs:1589:34
+     |
+1409 |         let mut edited_owner = capture
+     |             ---------------- move occurs because `edited_owner` has type `session::CompileAttempt`, which does not implement the `Copy` trait
+...
+1523 |             .commit()
+     |              -------- `edited_owner` moved due to this method call
+...
+1589 |             artifacts: artifacts(&mut edited_owner),
+     |                                  ^^^^^^^^^^^^^^^^^ value borrowed here after move
+     |
+note: `session::CompileAttempt::commit` takes ownership of the receiver `self`, which moves `edited_owner`
+    --> crates/lrs-vm/src/session/mod.rs:932:26
+     |
+ 932 |     pub(crate) fn commit(self) -> Result<CommittedAttempt, CommitError> {
+     |                          ^^^^
+
+warning: unused variable: `source`
+    --> crates/lrs-vm/src/session/preview_latency_tests.rs:1928:9
+     |
+1928 |     let source = String::from_utf8(source_bytes.clone()).expect("02010 source is UTF-8");
+     |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_source`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+Some errors have detailed explanations: E0308, E0382, E0599.
+For more information about an error, try `rustc --explain E0308`.
+warning: `lrs-vm` (lib test) generated 1 warning
+error: could not compile `lrs-vm` (lib test) due to 3 previous errors; 1 warning emitted
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+warning: unused import: `PathBuf`
+  --> crates/lrs-vm/tests/linebreak_14043.rs:18:23
+   |
+18 | use std::path::{Path, PathBuf};
+   |                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lrs-vm` (test "linebreak_14043") generated 1 warning (run `cargo fix --test "linebreak_14043" -p lrs-vm` to apply 1 suggestion)
+    Checking lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9/crates/lrs-vm)
+    Checking lrs-kpse v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9/crates/lrs-kpse)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.57s
+18 | use std::path::{Path, PathBuf};
+   |                       ^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lrs-vm` (test "linebreak_14043") generated 1 warning (run `cargo fix --test "linebreak_14043" -p lrs-vm` to apply 1 suggestion)
+    Checking lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9/crates/lrs-vm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.43s

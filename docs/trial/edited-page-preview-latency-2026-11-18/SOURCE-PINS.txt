@@ -1,0 +1,22 @@
+generated_utc=2026-11-18T11:35:00Z
+base_head=dca28c10d992cf02b4fb1dd7e8f215049250da93
+branch=t3/edited-preview-latency-research
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+accepted_crates=475c6a7c95fa465717e14f961f71ddf933defe3e
+protected_diff_41cc_to_base_head=EMPTY (0 bytes; recorded in run-driver.log before the build and in every restore-trap entry)
+protected_source_status_after_trap=clean (0 diffs; restore-trap.log)
+temporary_patch=commands/temporary-cfgtest.patch
+temporary_patch_sha256=0248daba1856083ea13e6b33dccc578aa39b85d30ced664b3a9fed7c68665ba4
+temporary_patch_bytes=111330
+temporary_patch_scope=4 files, all #[cfg(test)]
+executed_release_helper=commands/frozen/lrs_vm-preview-latency-release
+executed_helper_bytes=10911560
+33c77c7a459a79eba8833e2798db132060807eebfb4441db449b67ae25a6d49d  executed release helper (frozen 2026-11-18T11:26:41Z, 544 --list names incl. 4 preview_latency tests)
+frozen_helper_executed_before_run=YES (sha + freeze time + --list recorded before the first execution)
+dev_shakedown_helper=/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644 (dev profile, retained, not evidence for release numbers)
+genuine_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+genuine_format_bytes=11326570
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+evidence_root=/var/tmp/lrs-preview-latency-2026-11-18-1056
+tests_executed=4 (two_export_determinism_control, stale_same_byte_request_control, primary_row, late_02010_page25_checkpoint_probe)
+full_suite_not_run=540 others filtered out; accepted 834/0/66/schema 33 NOT rerun

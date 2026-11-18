@@ -1,0 +1,6 @@
+   Compiling bincode v1.3.3
+   Compiling lrs-kpse v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9/crates/lrs-kpse)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-3f357e37-6c57090a36a786b9/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 08s
+  Executable unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_kpse-9f397dd53ccdeda7)
+  Executable unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)

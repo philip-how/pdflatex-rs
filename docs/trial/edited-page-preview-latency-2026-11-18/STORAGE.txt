@@ -1,0 +1,33 @@
+# Storage record — 2026-11-18 latency research
+
+Root preflight BEFORE launch (root-only, recorded 10:53Z in
+`/var/tmp/latex-rs-cache-maintenance-2026-11-18-twenty-ninth.json`):
+no active compilers; 29th cleanup removed ONLY inactive old `.rlib`/`.rmeta`
+(1,636,180,492 B / 878 files); 5,149,356,032 B free at 10:53; 1,254 retained
+executable/format pins UNCHANGED.
+
+Child gates rechecked before each build/run stage (bytes free on /var/tmp,
+floors: first stage 4 GiB + 500 MB = 4,819,255,296; later stages 3 GiB +
+500 MB = 3,745,513,472; hard stop before 1.5 GiB):
+
+| stage (UTC) | free before | gate | result |
+|---|---:|---|---|
+| first dev cargo check 11:13 | 4,893,483,008 | ≥ 4,819,255,296 | PASS |
+| dev test build 11:18 | 4,884,611,072 | ≥ 3,745,513,472 | PASS |
+| release build 11:24 | 4,879,409,152 | ≥ 3,745,513,472 | PASS |
+| after release build | 4,870,205,440 | — | — |
+| run control 11:26:41 | 4,869,906,432 | ≥ 3,745,513,472 | PASS |
+| run stale 11:26:42 | 4,869,152,768 | ≥ 3,745,513,472 | PASS |
+| run primary 11:26:42 | 4,868,722,688 | ≥ 3,745,513,472 | PASS |
+| run probe 11:26:46 | 4,865,830,912 | ≥ 3,745,513,472 | PASS |
+| final after driver 11:26:47 | 4,863,483,904 | — | above all floors |
+
+Never below the 1.5 GiB hard stop. NO cleanup of caches, incremental data,
+old runs, evidence, source, history, helpers, formats or executables was
+performed by the child at any point. Sole canonical serial target
+`/var/tmp/hyperref-canonical-role-2026-11-15/target`, `CARGO_INCREMENTAL=0`,
+`-j1`, `TMPDIR=/var/tmp`, no competing writer or duplicate target. Genuine
+format path/SHA unchanged, never rebuilt/overwritten. Evidence root
+`/var/tmp/lrs-preview-latency-2026-11-18-1056` (≈17 MB) retained with all
+dev runs, raw rows, PDFs, PNGs, terminal/status pairs, inventories and
+cargo logs.
