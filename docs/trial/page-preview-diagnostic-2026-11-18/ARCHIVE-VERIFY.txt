@@ -1,0 +1,18 @@
+Self-excluded manifest and fresh git-archive verification
+===========================================================
+
+manifest=MANIFEST.sha256
+manifest_entries_first_commit=53
+manifest_entries_this_commit=54 including this note
+manifest_rule=all committed files in this packet except MANIFEST.sha256 itself
+precommit_staged_tree=938f13122c866e78ec783a8666cb579a75be0726
+precommit_archive_sha256=41bb8b0161dd0a2eeffaf1fef7bb2e2185bc0fc0a33e355746000e38a10b3000
+precommit_manifest_check=53/53 OK
+commit=78c634a507b60395c6c2e9cc54c147f35dbf11dd
+commit_tree=938f13122c866e78ec783a8666cb579a75be0726 (equals precommit tree)
+postcommit_head_archive_sha256=cc88ad25abbb75e7ecf41d85e1a0a33ede016ca009b8a5249417f0d86a88b746
+postcommit_manifest_check=53/53 OK
+archive_command=git archive --format=tar <tree-or-HEAD> | tar -xf - -C <fresh-empty-dir>
+manifest_command=(cd <archive>/docs/trial/page-preview-diagnostic-2026-11-18 && sha256sum -c MANIFEST.sha256)
+note=tar archive SHA differs between tree and HEAD because git archive includes a commit/tree comment header; the verified tree hash and all file MANIFEST entries matched.
+this_note=the exact staged-tree/archive hashes for this second docs commit are in its commit message; MANIFEST covers this file.
