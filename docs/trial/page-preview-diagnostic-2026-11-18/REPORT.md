@@ -78,7 +78,11 @@ new asset capability was used.
 The embedded one-pager was built first by an ordinary isolated helper. The
 full clean oracle was run in a separate `clean/` directory copied from the same
 source inputs with the same fixed-clock ordinary profile; it is not candidate
-output used as its own oracle.
+output used as its own oracle. The session profile was `BATCH_MODE`, e-TeX,
+terminal captured, stdin closed, clock fixed at `946684800s/0us`, continuity
+disabled, observation disabled; no shell DTO, startup replay or prefix replay
+was used. No used-but-bodyless slot occurred and the existing finalizer
+returned the one-page result; no slot was deleted or body synthesized.
 
 ## Ownership / original continuation
 
