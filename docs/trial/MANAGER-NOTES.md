@@ -1,9 +1,49 @@
 # latex-rs compact current handoff
 
-Actual2026-11-18~04:38UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
+Actual2026-11-18~04:40UTC. SupersedesALLolderACTIVElabels. Priorfullhandoff archived
 manager-history/MANAGER-NOTES-THROUGH-2026-11-17T235100Z.md; archiveonlyspecifichistory.
 
-## Sustained measurement COMPLETE / preview diagnostic next — actual04:38UTC
+## ACTIVE private preview diagnostic — launch2026-11-18T04:39:35UTC
+
+CURRENTpaidtaskId node:delegated-task:command%3Amcp%3A60554447-971d-464b-80c7-bed92c9178c0%3Adelegate-task%3Ab3044037-3f3c-41d9-ab69-6ccbf75f346e
+NEWresearchthread thread:delegated-task:command%3Amcp%3A60554447-971d-464b-80c7-bed92c9178c0%3Adelegate-task%3Ab3044037-3f3c-41d9-ab69-6ccbf75f346e
+OpenCodeGo DeepSeek opencode-go/deepseek-v4.1-flash variantmax. RequiredLOCALbase
+2e88511d28a0b49ddd4f9ee205830de360e56d6e accepted41cc/834/schema33. Prior70417
+sustainedresearchCOMPLETE, allhistoricowner/DS/Sol/designCOMPLETE, no otherbuilds.
+Budget50–55cap60 STOP05:40UTCearliercapwins BEFORE05:55buffer. SAME75b3enabled/
+boundc5ecnext18Nov05:55 VERIFIED04:39 BEFOREpaidlaunch. Atbuffer task_cancelALL
+latestACTIVEpaidIDs immediately NEVERthreadinterrupt, preserveWIP, don'tcancel
+stalecompleteIDs. No polls/providercheckpoint/bypass/fallback.
+
+Authoritative ROOT-PAGE-PREVIEW-SPIKE-PLAN.md +previewmapROOT-ASSESSMENT. Temporary
+CFGTESTONLY oneE2E ordinarycontinuityDISABLED/fixedclock/3pagefixture withactual
+Type1/ToUnicode+PNG+importForm selectedpage2; no customdrawingmetadata/forwardlinks.
+Actualsnapshot+freshclone one-pageview+EXISTINGfinalizer, mandatoryCatalog/Pages/
+xref/TRAILERremain (customadditionsonlysuppressed). No newserializer/renumbering/
+rawPagebodyrewrite/slotdelete/syntheticbody/rendererweakening. ExternalpreviewONLY,
+NEVERpublish/FileLayerentry/commit/ticket. Twofreshcloneexports+originalowner/
+snapshot/cachefacts; continueSAME ORIGINALowner normalcommit PDF/log/aux/terminal/
+status/pages EXACTcleanordinaryoracle. ActualSAMEpdftoppm150+300dpi decodedpixels/
+dimensions EXACTpreview1vscorrespondingcleanfinalpage; retainPDFs/PNGs/logs/versions/
+actualsourceobjects, honestmismatch/refusal+differencecounts. No actualUI/latency/
+copycost/performance/publicpreviewclaim; renderedartifactproofonly.
+Allhelpercode cfgtestTEMPORARYpatch+ACTUALrestoretrap, protectedsourceEXACT41cc
+beforedocs-onlycommit, no permanentproductionAPI/guard/ordinaryfinishchanges.
+Nochildren/models/Arena/reviews/fullsuite/corpus/reference/format/timingcampaign/
+sourceGO/PR/maintrial/siblingpush/managerPLAN/rootplanedits. Onefrozenreleasehelper/
+list/sourcepins/actualcounts+compactfreshgitarchivemanifest inclforceaddedlogs.
+IfincompleteSTOPpreserveWIP; at10SAMEresearchthread/branch AFTERread, no newworktree.
+
+Root25thcleanupNOWRITERS1140416484B/369compilerfiles/796executable+formatpinsunchanged,
+free5074268160B04:36>=4GiB+500MBplannedallowance; actualOWNERpeak/floor EACHbuild/run/
+evidencestage first>=4GiBPLUSpeak/later>=3GiBPLUSallowance/hardBEFORE1.5GiB.
+SolecanonicalserialCARGO_INCREMENTAL0/-j1/TMPDIRvar/tmp/no competingwriter/duplicate/
+childcleanup/floorreinterpretation, unsafeSTOPpreserveWIP/handoffroot. Alloldsource/
+history/proofs/helpers/formats/runs/executables preserved. TwoArena reservesnotroutine.
+Sustainedassessment+reprohardening fresharchive24entriesvalid432_da02; mergedresearch
+source/configemptydiff41cc; no suite rerun or permanentengine/sourcegateclaim.
+
+## Sustained completion assessment
 
 Task70417d52 COMPLETE, allhistoricdelegatesCOMPLETE/noactivepaidtasks/builds until
 newpreviewID. Researchdocs517c3924 merged4a548c6f, protectedsourceEXACTaccepted41cc/
