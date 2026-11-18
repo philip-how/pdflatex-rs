@@ -1,0 +1,10 @@
+test1=session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit
+test1_result=1 passed; 0 failed; 541 filtered out (10:32:01Z, 4.46s)
+test2=session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects
+test2_result=1 passed; 0 failed; 541 filtered out (10:32:06Z, 2.99s)
+invocation=<frozen-helper> --exact <test-name> --test-threads=1 --nocapture
+env=LRS_EDITED_PREVIEW_PROOF=1 LRS_SESSION_FORMAT=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt LRS_EDITED_PREVIEW_OUT=<evidence>/primary LRS_EDITED_PREVIEW_CONTROL_OUT=<evidence>/control
+helper=commands/frozen/lrs_vm-edited-preview-debug sha256 787f373009d886c441f763c0aabbf9e6e231183a76dd532986e1ed13b4eefd18
+build=cargo test --locked -p lrs-vm --lib --no-run -j1 (CARGO_INCREMENTAL=0, canonical target, TMPDIR=/var/tmp)
+full_suite=NOT_RUN
+accepted_834_suite=NOT_RERUN

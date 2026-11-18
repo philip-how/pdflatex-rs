@@ -1,0 +1,105 @@
+=== frozen helper 2026-11-18T10:25:01Z ===
+f01227ab588ec5cc288966659491fd469a5b2085a482576b5a7e56f838d39d18  /var/tmp/lrs-edited-preview-diagnostic-2026-11-18-1012/commands/frozen/lrs_vm-edited-preview-debug
+=== test 1: primary edited-continuity proof ===
+free_before_test1=4866469888
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit ... 
+thread 'session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit' (1747696) panicked at crates/lrs-vm/src/session/edited_preview_tests.rs:300:9:
+warm baseline pass 1 failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 541 filtered out; finished in 1.46s
+
+test1_exit=101
+free_after_test1=4866355200
+=== test 2: stale-request control ===
+free_before_test2=4866355200
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects ... 
+thread 'session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects' (1747707) panicked at crates/lrs-vm/src/session/edited_preview_tests.rs:300:9:
+warm baseline pass 1 failed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 541 filtered out; finished in 1.43s
+
+test2_exit=101
+free_after_test2=4866220032
+=== driver complete 2026-11-18T10:25:04Z ===
+=== frozen helper 2026-11-18T10:28:22Z ===
+4f5d210e116988cf5afd67b4ab1e8b8ad1fc8b0d3b1c65d9289c0d94f48f8a87  /var/tmp/lrs-edited-preview-diagnostic-2026-11-18-1012/commands/frozen/lrs_vm-edited-preview-debug
+=== test 1: primary edited-continuity proof ===
+free_before_test1=4757700608
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit ... 
+thread 'session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit' (1751364) panicked at crates/lrs-vm/src/session/edited_preview_tests.rs:568:54:
+pause edited owner: AlreadyFinished
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 541 filtered out; finished in 4.47s
+
+test1_exit=101
+free_after_test1=4757004288
+=== test 2: stale-request control ===
+free_before_test2=4757004288
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects ... 
+thread 'session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects' (1751375) panicked at crates/lrs-vm/src/session/edited_preview_tests.rs:568:54:
+pause edited owner: AlreadyFinished
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 541 filtered out; finished in 2.94s
+
+test2_exit=101
+free_after_test2=4756619264
+=== driver complete 2026-11-18T10:28:29Z ===
+=== frozen helper 2026-11-18T10:32:01Z ===
+787f373009d886c441f763c0aabbf9e6e231183a76dd532986e1ed13b4eefd18  /var/tmp/lrs-edited-preview-diagnostic-2026-11-18-1012/commands/frozen/lrs_vm-edited-preview-debug
+=== test 1: primary edited-continuity proof ===
+free_before_test1=4638810112
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_staged_snapshot_preview_and_same_owner_commit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 4.46s
+
+test1_exit=0
+free_after_test1=4637974528
+=== test 2: stale-request control ===
+free_before_test2=4637974528
+
+running 1 test
+test session::edited_preview_tests::edited_continuity_newer_same_byte_request_refuses_before_durable_effects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 2.99s
+
+test2_exit=0
+free_after_test2=4637536256
+=== driver complete 2026-11-18T10:32:09Z ===

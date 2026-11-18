@@ -1,0 +1,7 @@
+renderer=pdftoppm version 25.03.0
+selected_index=2
+render_utc=2026-11-18T10:34:08Z
+pdftoppm -png -r 150 -f 1 -l 1 -singlefile preview-a.pdf preview-150
+pdftoppm -png -r 150 -f 2 -l 2 -singlefile oracle1/main.pdf clean-p2-150
+pdftoppm -png -r 300 -f 1 -l 1 -singlefile preview-a.pdf preview-300
+pdftoppm -png -r 300 -f 2 -l 2 -singlefile oracle1/main.pdf clean-p2-300

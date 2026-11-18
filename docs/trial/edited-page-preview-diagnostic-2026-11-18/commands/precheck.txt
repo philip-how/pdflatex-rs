@@ -1,0 +1,10 @@
+generated_utc=2026-11-18T10:18:43Z
+base_head=f5e21e6f243dc25accb40ba2d6da70362ca3c27f
+branch=t3/cfgtest-page-preview-diagnostic
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+protected_diff_41cc_to_HEAD=0B
+worktree_status_before_patch_apply=4 modified/untracked paths (the 4 temporary cfgtest paths)
+ M crates/lrs-vm/src/pdf/mod.rs
+ M crates/lrs-vm/src/pdf/object.rs
+ M crates/lrs-vm/src/session/mod.rs
+?? crates/lrs-vm/src/session/edited_preview_tests.rs

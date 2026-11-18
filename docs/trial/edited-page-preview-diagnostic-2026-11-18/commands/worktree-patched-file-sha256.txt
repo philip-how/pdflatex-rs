@@ -1,0 +1,4 @@
+ba484206ea0222531c6db45b04f0dca05d50465ca68397c3dc632588134364d5  crates/lrs-vm/src/pdf/mod.rs
+58c7bbe9d08d4fbbf8f72b2bdbe286d1194578cc7d7a63f59dedf4a2d62ef0e4  crates/lrs-vm/src/pdf/object.rs
+c50ea86bbeca0dc8dbd600f6676c234d1a84a8942b467a7ee29c21c8206c9e91  crates/lrs-vm/src/session/mod.rs
+53a27b82e5ff3925ff31c4a35458dc6b7e80706261f9c471fd16c9bc6548f4f1  crates/lrs-vm/src/session/edited_preview_tests.rs
