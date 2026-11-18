@@ -1,0 +1,67 @@
+START 2026-11-18T04:53:09Z OUT=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501c FREE=5568929792
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-ea4b3f66-078748ad288aecb4/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.95s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 1 test
+test session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation ... 
+thread 'session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation' (1506932) panicked at crates/lrs-vm/src/session/preview_spike_tests.rs:112:9:
+owner commit: preview path entered publication
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 540 filtered out; finished in 2.37s
+
+error: test failed, to rerun pass `-p lrs-vm --lib`
+Command exited with non-zero status 101
+	Command being timed: "/usr/bin/timeout 1200 /home/philip/.cargo/bin/cargo test --locked -p lrs-vm --lib preview_spike_one_page_clone_export_and_owner_continuation -- --nocapture --test-threads=1"
+	User time (seconds): 23.86
+	System time (seconds): 1.36
+	Percent of CPU this job got: 144%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:17.41
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1560792
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1550
+	Minor (reclaiming a frame) page faults: 787334
+	Voluntary context switches: 3573
+	Involuntary context switches: 281
+	Swaps: 0
+	File system inputs: 281160
+	File system outputs: 503240
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 101
+EXIT=101 END 2026-11-18T04:53:27Z FREE_AFTER=5568237568
+restore-trap-ran

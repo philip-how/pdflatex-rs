@@ -1,0 +1,12 @@
+{
+  "recorded_at_utc": "2026-11-18T04:49:42Z",
+  "reason": "first-task build headroom for bounded page-preview diagnostic",
+  "no_writers_verified": true,
+  "removed": ["/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/incremental"],
+  "removed_bytes_du": 761362761,
+  "free_bytes_before": 4818038784,
+  "free_bytes_after": 5579296768,
+  "preserved": ["source", "history", "proofs", "helpers", "formats", "old_runs", "executables"],
+  "canonical_target": "/var/tmp/hyperref-canonical-role-2026-11-15/target",
+  "cargo_incremental": 0
+}

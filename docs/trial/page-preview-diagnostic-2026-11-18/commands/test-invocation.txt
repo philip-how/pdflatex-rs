@@ -1,0 +1,5 @@
+test_name=session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation
+test_result=1 passed; 0 failed; 540 filtered out
+invocation=cargo test --locked -p lrs-vm --lib preview_spike_one_page_clone_export_and_owner_continuation -- --nocapture --test-threads=1
+full_suite=NOT_RUN
+accepted_834_suite=NOT_RERUN

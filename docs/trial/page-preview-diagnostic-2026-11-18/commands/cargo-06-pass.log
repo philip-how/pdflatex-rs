@@ -1,0 +1,56 @@
+START 2026-11-18T04:53:45Z OUT=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d FREE=5575483392
+warning: unused import: `dictionary`
+ --> vendor/lopdf/src/object_stream.rs:2:13
+  |
+2 | use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
+  |             ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> vendor/lopdf/src/datetime.rs:157:21
+    |
+157 | pub struct DateTime(String);
+    |            -------- ^^^^^^
+    |            |
+    |            field in this struct
+    |
+    = help: consider removing this field
+    = note: `DateTime` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `lopdf` (lib) generated 2 warnings (run `cargo fix --lib -p lopdf` to apply 1 suggestion)
+   Compiling lrs-vm v0.1.0 (/home/philip/.t3/worktrees/latex-rs/t3-ea4b3f66-078748ad288aecb4/crates/lrs-vm)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.85s
+     Running unittests src/lib.rs (/var/tmp/hyperref-canonical-role-2026-11-15/target/debug/deps/lrs_vm-a7deaa6d1f4f3644)
+
+running 1 test
+test session::preview_spike_tests::preview_spike_one_page_clone_export_and_owner_continuation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 540 filtered out; finished in 2.28s
+
+	Command being timed: "/usr/bin/timeout 1200 /home/philip/.cargo/bin/cargo test --locked -p lrs-vm --lib preview_spike_one_page_clone_export_and_owner_continuation -- --nocapture --test-threads=1"
+	User time (seconds): 23.69
+	System time (seconds): 1.46
+	Percent of CPU this job got: 146%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:17.21
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 1569112
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1691
+	Minor (reclaiming a frame) page faults: 789243
+	Voluntary context switches: 3905
+	Involuntary context switches: 310
+	Swaps: 0
+	File system inputs: 362128
+	File system outputs: 503312
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+EXIT=0 END 2026-11-18T04:54:02Z FREE_AFTER=5574975488
+restore-trap-ran

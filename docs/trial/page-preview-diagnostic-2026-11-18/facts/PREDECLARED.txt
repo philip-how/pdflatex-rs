@@ -1,0 +1,14 @@
+diagnostic=temporary-cfgtest-one-page-preview
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+source=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/template/article.tex
+source_sha256=918a8160327e2a94bbdc9788e8551986f12933209a578cb5114a5a0e9c5fba8d
+embedded=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/template/embedded.pdf
+embedded_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+image=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/template/loom.png
+image_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+pause=AfterShippedPages(2)
+renderer=/usr/bin/pdftoppm
+renderer_flags=-png -r 150|300 -f 1 -l 1 -singlefile
+clean_page_flags=-png -r 150|300 -f <selected_index> -l <selected_index> -singlefile
+preview_dir=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/preview
+attempt_dir=/var/tmp/lrs-page-preview-diagnostic-2026-11-18-0501d/attempt

@@ -1,0 +1,16 @@
+generated_utc=2026-11-18T04:57:54Z
+base_head=2e88511d28a0b49ddd4f9ee205830de360e56d6e
+branch=t3/root-preview-render-diagnostic
+crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+accepted_docs=198903dc41f733e15f811786991086a1d030b849
+protected_diff_41cc_to_head=EMPTY
+protected_source_status_after_trap=clean (0 diffs in crates/Cargo/vendor/scripts/bench)
+live_patch_restore_trap=present in cargo-06-pass.log
+giant_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format_bytes=11326570
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+frozen_helper=/var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554
+frozen_helper_bytes=108792672
+986bb74c542e379df6d2b7c5cb7cb796c330df13567deffab2fa38ef7e5794c9  /var/tmp/lrs-repeat-root-final-2026-11-17/helpers/lrs_vm-repeated-final-41cc4554
+frozen_helper_executed=NO
