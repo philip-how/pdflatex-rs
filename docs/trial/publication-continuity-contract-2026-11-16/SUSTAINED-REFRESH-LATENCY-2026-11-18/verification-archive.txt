@@ -1,0 +1,5 @@
+{
+  "run": "/home/philip/.cache/latex-rs-tmp-archive-2026-11-14/opencode/sustained-refresh-latency-2026-11-18",
+  "checks": 1832,
+  "failures": []
+}

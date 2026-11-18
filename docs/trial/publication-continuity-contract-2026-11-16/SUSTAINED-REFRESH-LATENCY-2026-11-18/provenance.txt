@@ -1,0 +1,19 @@
+repo=/home/philip/.t3/worktrees/latex-rs/t3-e94c026b-27d2e330f94929d6
+branch=t3/refresh-continuity-measurement
+head_at_build=92a1f54218837caf1b2915543a45fd9db85695e2
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+accepted_suite=834 passed / 0 failed / 66 ignored / 25 sections / schema 33 (supplied, not rerun)
+fixture=/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate
+baseline_source_sha256=8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375
+baseline_lines=1738
+warm_aux_sha256=d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+warm_aux_bytes=9160
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+helper=/var/tmp/lrs-sustained-refresh-2026-11-18/helpers/lrs_vm-sustained-41cc4554
+helper_sha256=3ae40f8f6c1633a34f6276b8ab839f157a3f7069cc3988bc2d994f9c4b04a5ef
+canonical_target=/var/tmp/hyperref-canonical-role-2026-11-15/target
+serial=CARGO_INCREMENTAL=0 -j1 TMPDIR=/var/tmp
+run=/var/tmp/lrs-sustained-refresh-2026-11-18/final1
+external_archive=/home/philip/.cache/latex-rs-tmp-archive-2026-11-14/opencode/sustained-refresh-latency-2026-11-18

@@ -1,0 +1,10 @@
+actual_free_before_build_B=4707127296
+actual_free_after_build_B=4711997440
+actual_free_before_run_B=4700606464
+actual_free_after_run_B=4642271232
+actual_free_after_raw_archive_copy_B=4566822912
+comparable_prior_build_plus_run_delta_B=170000000
+run_delta_B=58335232
+archive_copy_delta_B=70500000
+hard_floor_B=1610612736
+result=no cleanup, no duplicate target, no floor approach
