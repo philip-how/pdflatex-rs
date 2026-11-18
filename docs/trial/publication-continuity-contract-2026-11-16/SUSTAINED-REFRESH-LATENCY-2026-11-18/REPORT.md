@@ -152,6 +152,12 @@ these runs. The dominant sustained B cost is the early full-document
 continuation (~217 ms of ~288 ms); the late pass is mostly typesetting from
 page 25 (~32 ms) plus ~42 ms fixed admission/instantiate/commit.
 
+Artifact/terminal getter and scalar diagnostics are separate reported phases
+but are included in every wall: artifact ≈0.02 ms and diagnostics ≈0.0004 ms,
+with source write ≈0.07 ms and request ≈0.003 ms. Residuals were 7.8–10.2 µs
+for non-refresh passes and 0.38–0.40 ms for B refresh passes; no phase sum is
+substituted for the wall.
+
 ## Scalar diagnostics and budgets (actual, not growth claims)
 
 Across all 36 edit passes the recorded values were constant unless noted:
