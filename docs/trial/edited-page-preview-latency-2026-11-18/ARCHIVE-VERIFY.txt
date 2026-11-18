@@ -1,0 +1,18 @@
+Self-excluded manifest and fresh git-archive verification
+===========================================================
+
+manifest=MANIFEST.sha256
+manifest_rule=all committed files in this packet except MANIFEST.sha256 itself
+manifest_command=(cd <archive>/docs/trial/edited-page-preview-latency-2026-11-18 && sha256sum -c MANIFEST.sha256)
+archive_command=git archive --format=tar <tree-or-HEAD> | tar -xf - -C <fresh-empty-dir>
+note=tar archive SHA differs between tree and HEAD because git archive
+includes a commit/tree comment header; the exact staged-tree hash, precommit
+archive SHA and the post-commit fresh-archive manifest result for this commit
+are recorded in its commit message. The manifest covers this file.
+
+Verification performed before the docs-only commit:
+- working tree restored EXACTLY to the accepted tree (restore trap 11:26:47Z;
+  git status empty; protected diff 41cc4554..HEAD = 0 bytes);
+- fresh git archive of the staged tree extracted to a fresh empty directory;
+- sha256sum -c MANIFEST.sha256 passed over the extracted packet
+  (303/303 OK before MANIFEST.sha256 itself was appended to the archive).

@@ -1,0 +1,4 @@
+declared_warm_passes=2
+aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
+aux_bytes=373
+aux_stable_under_declared_passes=true

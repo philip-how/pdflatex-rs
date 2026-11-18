@@ -1,0 +1,17 @@
+status=SUPPORTED
+scope=untimed_one_correctness_probe_only_no_timing_claim
+checkpoint=AfterShippedPages(25)
+requested_page=27
+checkpoint_fingerprint=0f2a3472b4ca1f3b
+staged_fingerprint=8038e4430016d860
+ledger_entries_at_checkpoint=8693
+preview_pdf=/var/tmp/lrs-preview-latency-2026-11-18-1056/dev-runs/probe-fresh5/probe-preview.pdf
+preview_sha256=a45155b8afe79c6d1d041b5a05705fe2c59bce5f119bea5486a4f132410c657f
+preview_text_has_late_edit_marker=true
+pixels_equal=true
+bitmap=1275x1650
+candidate_pdf_sha256=6692a0468c73e9e4d669b31e953975d0092dca71324f3e479ab6415d52a5dea8
+oracle_pdf_sha256=6692a0468c73e9e4d669b31e953975d0092dca71324f3e479ab6415d52a5dea8
+aux_sha256=d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca
+e1_head=2 request_epoch=2 generation=0
+note=staged-reuse route supported at the actual edited page for THIS fixture; a real-paper latency campaign is root's next decision

@@ -1,0 +1,17 @@
+diagnostic=temporary-cfgtest-latency-controls-untimed
+control=true
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/lrs-preview-latency-2026-11-18-1056/dev-runs/stale-fresh/template/article.tex
+source_sha256=59292b0e83c57494e17b696e82be8d7f1750030c6a42a488977ea4500caa3d9f
+original_marker=Selected page two text A B a.
+edited_marker=Selected page two EDITED text A B a.
+embedded_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+image_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+warmup_passes=2
+profile=FieldSensitive+ContinuityEnabled+FixedClock946684800+CapturedTerminal+ClosedStdin
+original_boundary=EndPreamble
+pause=AfterShippedPages(2)
+renderer=/usr/bin/pdftoppm
+renderer_flags=-png -r 150 -f 1 -l 1 -singlefile
+timed=NO_control_only

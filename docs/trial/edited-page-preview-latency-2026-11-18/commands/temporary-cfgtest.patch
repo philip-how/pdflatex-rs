@@ -1,0 +1,2596 @@
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index 1c8b9fc3..ecb4e066 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -1169,6 +1169,220 @@ impl PdfDocument {
+     }
+ }
+ 
++/// Test-only value facts for the temporary edit-to-bitmap latency research.
++/// These are not a public API, a serialization format or an object-closure
++/// proof; identity-bearing owners are deliberately excluded because a deep
++/// clone recreates fresh owners by design.
++#[cfg(test)]
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct PreviewFacts {
++    pub(crate) selected_page: PdfObjId,
++    pub(crate) selected_parent: PdfObjId,
++    pub(crate) selected_content: PdfObjId,
++    pub(crate) selected_resources: PdfObjId,
++    pub(crate) page_body_sha256: [u8; 32],
++    pub(crate) content_body_sha256: [u8; 32],
++    pub(crate) resources_body_sha256: [u8; 32],
++    pub(crate) page_count: usize,
++    pub(crate) font_count: usize,
++    pub(crate) slot_count: usize,
++    pub(crate) dest_names: usize,
++    pub(crate) image_data_entries: usize,
++    pub(crate) pending_objects: Vec<i32>,
++    pub(crate) form_active: usize,
++    pub(crate) total_pages: i32,
++    /// Cursor/token digest of the paused interpreter position.
++    pub(crate) token_signature: String,
++    pub(crate) done: bool,
++    pub(crate) fatal: bool,
++    pub(crate) pdf_aborted: bool,
++}
++
++#[cfg(test)]
++fn page_ref(body: &[u8], key: &[u8]) -> Option<PdfObjId> {
++    let start = body.windows(key.len()).position(|window| window == key)? + key.len();
++    let mut number = 0u32;
++    let mut digits = 0usize;
++    for &byte in &body[start..] {
++        if byte.is_ascii_digit() {
++            number = number.checked_mul(10)?.checked_add((byte - b'0') as u32)?;
++            digits += 1;
++        } else if digits > 0 {
++            break;
++        } else if byte == b' ' || byte == b'\n' || byte == b'\r' || byte == b'\t' {
++            continue;
++        } else {
++            return None;
++        }
++    }
++    (digits > 0).then_some(PdfObjId(number))
++}
++
++/// Test-only read of the actual last committed page and the paused cursor.
++#[cfg(test)]
++pub(crate) fn preview_facts(vm: &crate::Vm) -> Result<PreviewFacts, String> {
++    use std::hash::{Hash, Hasher};
++    let doc = vm.pdf_doc.as_ref().ok_or("preview facts: no PDF document")?;
++    let selected = doc
++        .pages
++        .last()
++        .ok_or("preview facts: no committed page")?;
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(selected.object)
++        .ok_or("preview facts: selected page body missing")?;
++    let content = page_ref(page_body, b"/Contents")
++        .ok_or("preview facts: selected page /Contents reference missing")?;
++    let resources = page_ref(page_body, b"/Resources")
++        .ok_or("preview facts: selected page /Resources reference missing")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(content)
++        .ok_or("preview facts: selected content body missing")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(resources)
++        .ok_or("preview facts: selected resources body missing")?;
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    vm.cur_tok.hash(&mut hasher);
++    vm.cur_cmd.hash(&mut hasher);
++    vm.cur_chr.hash(&mut hasher);
++    vm.after_token.hash(&mut hasher);
++    vm.cur_input().loc.hash(&mut hasher);
++    vm.input_stack.len().hash(&mut hasher);
++    Ok(PreviewFacts {
++        selected_page: selected.object,
++        selected_parent: selected.parent,
++        selected_content: content,
++        selected_resources: resources,
++        page_body_sha256: crate::checkpoint::sha256(page_body),
++        content_body_sha256: crate::checkpoint::sha256(content_body),
++        resources_body_sha256: crate::checkpoint::sha256(resources_body),
++        page_count: doc.page_count(),
++        font_count: doc.fonts.len(),
++        slot_count: vm.state.pdf_objects.slot_count(),
++        dest_names: vm.state.pdf_objects.dest_names().len(),
++        image_data_entries: vm.pdf_image_data.len(),
++        pending_objects: vm.pdf_pending_objects.clone(),
++        form_active: vm.pdf_form_active.len(),
++        total_pages: vm.total_pages,
++        token_signature: format!("{:016x}", hasher.finish()),
++        done: vm.done,
++        fatal: vm.fatal,
++        pdf_aborted: vm.pdf_aborted,
++    })
++}
++
++/// Test-only one-page view over a fresh exhaustive VM clone.  It consumes
++/// only clone-local owners, keeps every prefix font/object, retains the last
++/// actual committed page, clears the clone's named destinations, and calls
++/// the existing finalizer unchanged.  It writes only to an explicit external
++/// diagnostic path with create-new semantics; it never touches a Host
++/// publisher, session FileLayer, overlay entry or commit set.
++#[cfg(test)]
++pub(crate) fn export_one_page_preview(
++    vm: &mut crate::Vm,
++    path: &std::path::Path,
++) -> Result<PreviewFacts, String> {
++    use std::io::Write;
++    let before = preview_facts(vm)?;
++    let mut doc = vm
++        .pdf_doc
++        .take()
++        .ok_or("preview export: no PDF document")?;
++    if doc.pages.len() != before.page_count || before.page_count == 0 {
++        return Err("preview export: committed page count changed before selection".into());
++    }
++    let selected = doc.pages.last().cloned().expect("checked non-empty");
++    doc.pages = vec![selected];
++    vm.state.pdf_objects.clear_dest_names_for_preview();
++
++    let gentounicode = vm.eqtb.int_par(crate::eqtb::PDF_GEN_TOUNICODE_CODE) > 0;
++    let omit_charset = vm.eqtb.int_par(crate::eqtb::PDF_OMIT_CHARSET_CODE) != 0;
++    let map = vm.pdf.glyph_to_unicode.clone();
++    let metadata = meta::PdfMetaRender {
++        info_custom: None,
++        omit_info: true,
++        omit_date: true,
++        suppress_ptex: 0,
++        ptex_underscore: false,
++        creation_date: String::new(),
++        catalog_toks: None,
++        names_toks: None,
++        openaction: None,
++        outline: None,
++        trailer_toks: None,
++        trailer_id: None,
++    };
++    let finished = doc.finish(
++        &mut vm.state.pdf_objects,
++        gentounicode,
++        &map,
++        None,
++        metadata,
++        &mut vm.pdf_font_cache,
++        &vm.pdf_font_attrs,
++        omit_charset,
++    )?;
++    if finished.pages != 1 {
++        return Err(format!(
++            "preview export: expected one page, finalizer reported {}",
++            finished.pages
++        ));
++    }
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_page)
++        .ok_or("preview export: selected page body disappeared")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_content)
++        .ok_or("preview export: selected content body disappeared")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_resources)
++        .ok_or("preview export: selected resources body disappeared")?;
++    for (label, actual, expected) in [
++        (
++            "page",
++            crate::checkpoint::sha256(page_body),
++            before.page_body_sha256,
++        ),
++        (
++            "content",
++            crate::checkpoint::sha256(content_body),
++            before.content_body_sha256,
++        ),
++        (
++            "resources",
++            crate::checkpoint::sha256(resources_body),
++            before.resources_body_sha256,
++        ),
++    ] {
++        if actual != expected {
++            return Err(format!(
++                "preview export: selected {label} body changed during finalization"
++            ));
++        }
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .write(true)
++        .create_new(true)
++        .open(path)
++        .map_err(|error| format!("preview export: create {}: {error}", path.display()))?;
++    file.write_all(&finished.bytes)
++        .map_err(|error| format!("preview export: write {}: {error}", path.display()))?;
++    file.sync_all()
++        .map_err(|error| format!("preview export: sync {}: {error}", path.display()))?;
++    Ok(before)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 1a7f4c91..43b5a0b3 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -416,6 +416,15 @@ impl ObjectStore {
+         }
+     }
+ 
++    /// Test-only preview view operation: clear only the clone's named
++    /// destination table so the existing finalizer does not emit a name tree
++    /// whose targets are outside the one-page preview tree.  The diagnostic
++    /// fixtures declare no cross-page navigation, so this is normally empty.
++    #[cfg(test)]
++    pub(crate) fn clear_dest_names_for_preview(&mut self) {
++        self.dest_names.clear();
++    }
++
+     pub(crate) fn raw_object_counters(&self) -> (i32, i32, i32, i32) {
+         (self.user_count, self.last_obj, self.xform_count, self.last_xform)
+     }
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 6153da58..08a36d86 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -38,6 +38,8 @@ mod observation_tests;
+ #[cfg(test)]
+ mod page_threshold_tests;
+ #[cfg(test)]
++mod preview_latency_tests;
++#[cfg(test)]
+ mod progressive_pause_tests;
+ mod retention;
+ #[cfg(test)]
+diff --git a/crates/lrs-vm/src/session/preview_latency_tests.rs b/crates/lrs-vm/src/session/preview_latency_tests.rs
+new file mode 100644
+index 00000000..e644d841
+--- /dev/null
++++ b/crates/lrs-vm/src/session/preview_latency_tests.rs
+@@ -0,0 +1,2332 @@
++//! One bounded temporary `cfg(test)` measurement: the continuous
++//! edit-to-decoded-bitmap wall for the edited-continuity preview route, plus
++//! untimed determinism/stale controls and one untimed real-paper late-edit
++//! feasibility probe, per `ROOT-PREVIEW-LATENCY-PLAN.md`.  This module and
++//! its crate-private pdf helpers are removed before the evidence-only
++//! documentation commit.
++//!
++//! Primary row (all guards unchanged, one immutable EndPreamble `C`):
++//!
++//! - normal three-page `article`, REAL warm aux byte-stable under two
++//!   declared ordinary passes, fixed clock, captured terminal, closed stdin,
++//!   FieldSensitive observation + continuity enabled throughout;
++//! - `C` captured once at EndPreamble; ordinary P0 publication; then NINE
++//!   pre-declared distinct page-2 markers, each written to the LIVE disk
++//!   inside the continuous wall, with a fresh explicit source request and
++//!   unchanged full `admit_main_suffix_edit`/`instantiate_edited` from `C`;
++//! - the SAME edited owner paused at actual shipped page 2, the EXISTING
++//!   `snapshot_staged_replacement` (validation AND clone), ONE additional
++//!   exhaustive `deep_clone_vm`, the existing one-page finalizer writing an
++//!   external create-new PDF including sync, `pdftoppm -r 150` launch and
++//!   render, and PNG load/decode/convert-RGBA in this process;
++//! - the wall starts immediately before the disk main write and ends when
++//!   the 150 dpi RGBA bitmap of the newly shipped edited page is available
++//!   here; edits 1-2 are warmups, edits 3-9 are measured; every sample is
++//!   retained, no discard/retry/rescue;
++//! - after the wall the SAME edited owner continues and commits through the
++//!   ordinary verified path with receipt/seal checks; tail continuation and
++//!   commit durations are recorded separately and are NOT summed with the
++//!   preview wall;
++//! - per edit, the prepass filesystem is copied to an independent oracle
++//!   BEFORE the wall; after timing ONLY the actual admitted main bytes are
++//!   put into those old prepass inputs; the ordinary clean oracle run and
++//!   every hash/text/pixel validation happen outside the wall;
++//! - live generation stays 0; the aux must stay byte-stable across all
++//!   publications or the row stops and reports honestly.
++
++use std::fmt::Write as _;
++use std::path::{Path, PathBuf};
++use std::time::Instant;
++
++use super::snapshot::{
++    deep_clone_vm, BranchToken, RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary,
++};
++use super::snapshot_tests::{
++    artifacts, assert_same_artifacts, copy_tree_preserving, format_path, mtime_ns, terminal,
++};
++use super::*;
++use crate::pdf::{export_one_page_preview, preview_facts, PreviewFacts};
++
++const PROOF_ENV: &str = "LRS_PREVIEW_LATENCY_PROOF";
++const CONTROL_OUT_ENV: &str = "LRS_PREVIEW_LATENCY_CONTROL_OUT";
++const STALE_OUT_ENV: &str = "LRS_PREVIEW_LATENCY_STALE_OUT";
++const OUT_ENV: &str = "LRS_PREVIEW_LATENCY_OUT";
++const PROBE_OUT_ENV: &str = "LRS_PREVIEW_LATENCY_PROBE_OUT";
++const DECLARED_WARM_PASSES: usize = 2;
++const TOTAL_EDITS: usize = 9;
++const FIRST_MEASURED_EDIT: usize = 3;
++const MEASURED_EDITS: usize = TOTAL_EDITS - FIRST_MEASURED_EDIT + 1;
++const PDFTOPPM: &str = "/usr/bin/pdftoppm";
++const PDFTOTEXT: &str = "/usr/bin/pdftotext";
++const RENDER_DPI: &str = "150";
++const PAGE_TARGET: i32 = 2;
++const PROBE_FIXTURE: &str =
++    "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate";
++const PROBE_CHECKPOINT_PAGE: i32 = 25;
++const PROBE_REQUESTED_PAGE: i32 = 27;
++const PROBE_LATE_EDIT: &str =
++    "\\par Edited suffix after the captured warm-aux first page.\\par\n";
++
++const EMBEDDED_SOURCE: &str = "\\documentclass{article}\n\\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\\font\\ec=ecrm1000 at 10pt\n\\begin{document}\n\\ec Embedded page two.\n\\end{document}\n";
++
++const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
++\\pdfcompresslevel=0\n\
++\\pdfobjcompresslevel=0\n\
++\\pdfgentounicode=1\n\
++\\pdfglyphtounicode{A}{0041}\n\
++\\pdfglyphtounicode{B}{0042}\n\
++\\pdfglyphtounicode{a}{0061}\n\
++\\font\\ec=ecrm1000 at 10pt\n\
++\\begin{document}\n\
++\\section{Page one}\\label{sec:one}\n\
++\\ec Page one text A B a.\n\
++\\newpage\n\
++\\section{Selected page two}\n\
++\\ec Selected page two text A B a. Ref \\ref{sec:one}.\n\
++\\par\\medskip\n\
++\\pdfximage width 3cm height 2cm {loom.png}\\pdfrefximage\\pdflastximage\n\
++\\par\n\
++\\pdfximage width 4cm height 2cm {embedded.pdf}\\pdfrefximage\\pdflastximage\n\
++\\newpage\n\
++\\section{Page three}\n\
++\\ec Page three text. No preview.\n\
++\\end{document}\n";
++
++const ORIGINAL_MARKER: &str = "Selected page two text A B a.";
++const CONTROL_MARKER: &str = "Selected page two EDITED text A B a.";
++const EDITED_MARKERS: [&str; TOTAL_EDITS] = [
++    "Selected page two EDITED1 text A B a.",
++    "Selected page two EDITED2 text A B a.",
++    "Selected page two EDITED3 text A B a.",
++    "Selected page two EDITED4 text A B a.",
++    "Selected page two EDITED5 text A B a.",
++    "Selected page two EDITED6 text A B a.",
++    "Selected page two EDITED7 text A B a.",
++    "Selected page two EDITED8 text A B a.",
++    "Selected page two EDITED9 text A B a.",
++];
++
++fn edited_source(edit: usize) -> String {
++    assert!((1..=TOTAL_EDITS).contains(&edit), "edit index {edit}");
++    let marker = EDITED_MARKERS[edit - 1];
++    assert_eq!(ARTICLE_SOURCE.matches(ORIGINAL_MARKER).count(), 1);
++    let edited = ARTICLE_SOURCE.replacen(ORIGINAL_MARKER, marker, 1);
++    assert_ne!(edited, ARTICLE_SOURCE, "edit {edit} marker must apply");
++    assert_eq!(edited.matches(marker).count(), 1);
++    edited
++}
++
++fn hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex(&crate::checkpoint::sha256(bytes))
++}
++
++fn repo_root() -> PathBuf {
++    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
++        .parent()
++        .and_then(Path::parent)
++        .expect("workspace root")
++        .to_path_buf()
++}
++
++fn plain_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn field_sensitive_continuity_profile() -> SessionProfile {
++    SessionProfile {
++        continuity: ContinuityPolicy::Enabled,
++        observation: ObservationPolicy::FieldSensitive,
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn disk_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "main.tex".into(),
++        },
++        job_name: Some("main".into()),
++    }
++}
++
++fn embedded_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "embedded.tex".into(),
++        },
++        job_name: Some("embedded".into()),
++    }
++}
++
++fn gated_format() -> Option<PathBuf> {
++    let format = format_path();
++    if format.is_none() {
++        assert!(
++            !std::env::var_os(PROOF_ENV).is_some(),
++            "bounded latency research requires the genuine format"
++        );
++    }
++    format
++}
++
++fn require_out(env: &str) -> PathBuf {
++    let out = PathBuf::from(std::env::var_os(env).expect("set the OUT environment variable"));
++    assert!(
++        !out.exists(),
++        "refusing to reuse an existing OUT root: {}",
++        out.display()
++    );
++    out
++}
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++struct InventoryEntry {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    ino: u64,
++    nlink: u64,
++    sha256: String,
++}
++
++fn inventory(root: &Path) -> Vec<InventoryEntry> {
++    use std::os::unix::fs::MetadataExt;
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<InventoryEntry>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let bytes = std::fs::read(&path).expect("read inventory file");
++                let meta = std::fs::metadata(&path).expect("inventory metadata");
++                out.push(InventoryEntry {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                    sha256: sha(&bytes),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn inventory_tsv(entries: &[InventoryEntry]) -> String {
++    let mut out = String::new();
++    writeln!(out, "rel\tlen\tmtime_ns\tino\tnlink\tsha256").unwrap();
++    for entry in entries {
++        writeln!(
++            out,
++            "{}\t{}\t{}\t{}\t{}\t{}",
++            entry.rel, entry.len, entry.mtime_ns, entry.ino, entry.nlink, entry.sha256
++        )
++        .unwrap();
++    }
++    out
++}
++
++#[derive(Clone, Debug)]
++struct PassEvidence {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++    durable: Vec<(String, Vec<u8>)>,
++}
++
++fn durable_from_commit(root: &Path, committed: &Committed) -> Vec<(String, Vec<u8>)> {
++    let mut out = Vec::new();
++    for file in committed.published() {
++        let rel = file
++            .path
++            .strip_prefix(root)
++            .unwrap_or(&file.path)
++            .to_string_lossy()
++            .into_owned();
++        let bytes = std::fs::read(&file.path).expect("published bytes");
++        out.push((rel, bytes));
++    }
++    out.sort_by(|a, b| a.0.cmp(&b.0));
++    out
++}
++
++fn run_clean_oracle(format: &Path, dir: &Path) -> PassEvidence {
++    let session = Session::new(format, dir, plain_profile()).expect("oracle session");
++    let mut attempt = session.start(disk_request()).expect("oracle attempt");
++    let status = attempt.try_run().expect("oracle run");
++    assert!(!status.exit_failure, "oracle run failed");
++    let files = artifacts(&mut attempt);
++    let term = terminal(&attempt);
++    let committed = attempt.commit().expect("oracle commit");
++    let durable = durable_from_commit(dir, &committed.files);
++    PassEvidence {
++        artifacts: files,
++        terminal: term,
++        status,
++        durable,
++    }
++}
++
++fn assert_same_pass(candidate: &PassEvidence, oracle: &PassEvidence, label: &str) {
++    assert_eq!(
++        candidate.status.exit_failure, oracle.status.exit_failure,
++        "{label}: exit status"
++    );
++    assert_eq!(
++        candidate.status.pages, oracle.status.pages,
++        "{label}: pages"
++    );
++    assert_eq!(candidate.terminal, oracle.terminal, "{label}: terminal bytes");
++    assert_same_artifacts(&oracle.artifacts, &candidate.artifacts, label);
++    let map = |pass: &PassEvidence| {
++        pass.durable
++            .iter()
++            .cloned()
++            .collect::<std::collections::BTreeMap<String, Vec<u8>>>()
++    };
++    assert_eq!(map(candidate), map(oracle), "{label}: durable bytes");
++}
++
++fn status_tsv(status: &AttemptStatus) -> String {
++    format!(
++        "exit_failure={}\npages={}\n",
++        status.exit_failure, status.pages
++    )
++}
++
++fn artifact_named<'a>(files: &'a [(String, Vec<u8>)], name: &str) -> &'a [u8] {
++    &files
++        .iter()
++        .find(|(candidate, _)| candidate == name)
++        .unwrap_or_else(|| panic!("missing artifact {name}"))
++        .1
++}
++
++fn run_embedded(format: &Path, out: &Path) -> PathBuf {
++    let dir = out.join("embedded-run");
++    std::fs::create_dir_all(&dir).expect("embedded dir");
++    std::fs::write(dir.join("embedded.tex"), EMBEDDED_SOURCE).expect("embedded source");
++    let session = Session::new(format, &dir, plain_profile()).expect("embedded session");
++    let mut attempt = session.start(embedded_request()).expect("embedded attempt");
++    let status = attempt.try_run().expect("embedded ordinary run");
++    assert!(!status.exit_failure, "embedded run failed");
++    assert_eq!(status.pages, 1, "embedded fixture must be one page");
++    let committed = attempt.commit().expect("embedded commit");
++    committed
++        .files
++        .pdf
++        .as_ref()
++        .expect("embedded published PDF")
++        .path
++        .clone()
++}
++
++/// Declared warm baseline: two ordinary passes over the same source, each
++/// committed. The aux must be byte-stable across the declared passes or the
++/// research records an honest refusal (no settling loop, no mtime repair).
++fn warm_real_aux(format: &Path, out: &Path, template: &Path) -> (PathBuf, Vec<u8>, Vec<u8>) {
++    let baseline = out.join("baseline");
++    std::fs::create_dir_all(&baseline).expect("baseline dir");
++    std::fs::write(baseline.join("main.tex"), ARTICLE_SOURCE).expect("baseline source");
++    std::fs::copy(template.join("loom.png"), baseline.join("loom.png")).expect("baseline image");
++    std::fs::copy(template.join("embedded.pdf"), baseline.join("embedded.pdf"))
++        .expect("baseline embedded fixture");
++    let mut aux_bytes: Option<Vec<u8>> = None;
++    for pass in 1..=DECLARED_WARM_PASSES {
++        let session = Session::new(format, &baseline, plain_profile())
++            .expect("warm baseline session");
++        let mut attempt = session.start(disk_request()).expect("warm attempt");
++        let status = attempt.try_run().expect("warm baseline run");
++        assert!(!status.exit_failure, "warm baseline pass {pass} failed");
++        attempt.commit().expect("warm baseline commit");
++        let aux = std::fs::read(baseline.join("main.aux")).expect("warm aux after commit");
++        if let Some(previous) = &aux_bytes {
++            if previous != &aux {
++                let mut refusal = String::new();
++                writeln!(refusal, "category=AuxNotStableUnderDeclaredWarmPasses").unwrap();
++                writeln!(refusal, "declared_passes={DECLARED_WARM_PASSES}").unwrap();
++                writeln!(refusal, "pass1_aux_sha256={}", sha(previous)).unwrap();
++                writeln!(refusal, "pass{pass}_aux_sha256={}", sha(&aux)).unwrap();
++                writeln!(refusal, "action=HONEST_REFUSAL_NO_SETTLING").unwrap();
++                std::fs::write(out.join("REFUSAL-aux-unstable.txt"), refusal)
++                    .expect("refusal record");
++                panic!(
++                    "REFUSAL: aux not stable under the declared {DECLARED_WARM_PASSES} \
++                     warm baseline passes; refusing without settling"
++                );
++            }
++        }
++        aux_bytes = Some(aux);
++    }
++    let aux = aux_bytes.expect("declared warm passes ran");
++    (baseline, aux.clone(), aux)
++}
++
++fn facts_line(out: &mut String, label: &str, facts: &PreviewFacts) {
++    writeln!(out, "{label}.page={}", facts.selected_page.0).unwrap();
++    writeln!(out, "{label}.parent={}", facts.selected_parent.0).unwrap();
++    writeln!(out, "{label}.content={}", facts.selected_content.0).unwrap();
++    writeln!(out, "{label}.resources={}", facts.selected_resources.0).unwrap();
++    writeln!(out, "{label}.page_body_sha256={}", hex(&facts.page_body_sha256)).unwrap();
++    writeln!(out, "{label}.content_body_sha256={}", hex(&facts.content_body_sha256)).unwrap();
++    writeln!(
++        out,
++        "{label}.resources_body_sha256={}",
++        hex(&facts.resources_body_sha256)
++    )
++    .unwrap();
++    writeln!(out, "{label}.page_count={}", facts.page_count).unwrap();
++    writeln!(out, "{label}.font_count={}", facts.font_count).unwrap();
++    writeln!(out, "{label}.slot_count={}", facts.slot_count).unwrap();
++    writeln!(out, "{label}.dest_names={}", facts.dest_names).unwrap();
++    writeln!(out, "{label}.image_data_entries={}", facts.image_data_entries).unwrap();
++    writeln!(out, "{label}.pending_objects={:?}", facts.pending_objects).unwrap();
++    writeln!(out, "{label}.form_active={}", facts.form_active).unwrap();
++    writeln!(out, "{label}.total_pages={}", facts.total_pages).unwrap();
++    writeln!(out, "{label}.token_signature={}", facts.token_signature).unwrap();
++    writeln!(out, "{label}.done={}", facts.done).unwrap();
++    writeln!(out, "{label}.fatal={}", facts.fatal).unwrap();
++    writeln!(out, "{label}.pdf_aborted={}", facts.pdf_aborted).unwrap();
++}
++
++// ---------------------------------------------------------------------------
++// External renderer and in-process PNG decode
++// ---------------------------------------------------------------------------
++
++fn render_page(pdf: &Path, page: i32, png: &Path) -> Result<(), String> {
++    assert!(!png.exists(), "render output already exists: {}", png.display());
++    let stem = png.with_extension("");
++    let output = std::process::Command::new(PDFTOPPM)
++        .arg("-png")
++        .arg("-r")
++        .arg(RENDER_DPI)
++        .arg("-f")
++        .arg(page.to_string())
++        .arg("-l")
++        .arg(page.to_string())
++        .arg("-singlefile")
++        .arg(pdf)
++        .arg(&stem)
++        .output()
++        .map_err(|error| format!("render {}: launch: {error}", pdf.display()))?;
++    if !output.status.success() {
++        return Err(format!(
++            "render {}: pdftoppm exit {:?}: {}",
++            pdf.display(),
++            output.status,
++            String::from_utf8_lossy(&output.stderr)
++        ));
++    }
++    if !png.is_file() {
++        return Err(format!(
++            "render {}: pdftoppm produced no PNG at {}",
++            pdf.display(),
++            png.display()
++        ));
++    }
++    Ok(())
++}
++
++struct DecodedBitmap {
++    width: u32,
++    height: u32,
++    rgba: Vec<u8>,
++}
++
++/// PNG load + parse + full sample decode (inflate and unfilter through the
++/// existing engine decoder) + conversion to 8-bit RGBA in this process.
++fn decode_png_rgba(path: &Path) -> Result<DecodedBitmap, String> {
++    let bytes = std::fs::read(path).map_err(|error| format!("png load: {error}"))?;
++    let parsed = crate::pdf::image::parse_image(&bytes, None)
++        .map_err(|error| format!("png parse {}: {error:?}", path.display()))?;
++    let info = parsed
++        .png
++        .ok_or_else(|| format!("png decode: {} is not a PNG", path.display()))?;
++    let samples =
++        crate::pdf::image::decode_png(&info).map_err(|error| format!("png decode: {error:?}"))?;
++    let pixels = info.width as usize * info.height as usize;
++    let mut rgba = Vec::with_capacity(pixels * 4);
++    match (info.color_type, info.bit_depth) {
++        (2, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 3, "RGB sample count");
++            for pixel in samples.samples.chunks_exact(3) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(255);
++            }
++        }
++        (6, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 4, "RGBA sample count");
++            for pixel in samples.samples.chunks_exact(4) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(pixel[3] as u8);
++            }
++        }
++        other => {
++            return Err(format!(
++                "png decode: unexpected pdftoppm output color_type/bit_depth {other:?}"
++            ));
++        }
++    }
++    Ok(DecodedBitmap {
++        width: info.width,
++        height: info.height,
++        rgba,
++    })
++}
++
++fn assert_bitmaps_equal(candidate: &DecodedBitmap, clean: &DecodedBitmap, label: &str) {
++    assert_eq!(candidate.width, clean.width, "{label}: width");
++    assert_eq!(candidate.height, clean.height, "{label}: height");
++    assert_eq!(
++        candidate.rgba, clean.rgba,
++        "{label}: decoded RGBA bytes differ"
++    );
++}
++
++fn pdf_text(pdf: &Path) -> Result<String, String> {
++    let output = std::process::Command::new(PDFTOTEXT)
++        .arg(pdf)
++        .arg("-")
++        .output()
++        .map_err(|error| format!("pdftotext {}: launch: {error}", pdf.display()))?;
++    if !output.status.success() {
++        return Err(format!(
++            "pdftotext {}: exit {:?}",
++            pdf.display(),
++            output.status
++        ));
++    }
++    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
++}
++
++// ---------------------------------------------------------------------------
++// Shared edited context for the two untimed controls
++// ---------------------------------------------------------------------------
++
++/// Shared context through the valid edited pause and staged capture, plus one
++/// external preview export. The determinism control adds the second export
++/// and the same-owner continuation/commit against clean oracles; the stale
++/// control registers a newer same-byte request and proves the refusal.
++struct EditedContext {
++    out: PathBuf,
++    run: PathBuf,
++    session: Session,
++    capture: SessionSnapshot,
++    capture_fingerprint: String,
++    edited: CompileAttempt,
++    boundary: SnapshotBoundary,
++    owner_before: PreviewFacts,
++    staged: SessionSnapshot,
++    staged_fingerprint: String,
++    staged_facts: PreviewFacts,
++    preview_a: PathBuf,
++    facts_a: PreviewFacts,
++    owner_branch_token: BranchToken,
++    counters_at_capture: (Option<u64>, Option<u64>, Option<u64>),
++    oracle0: Option<(PassEvidence, PathBuf)>,
++    oracle1: Option<(PassEvidence, PathBuf)>,
++    p0: Option<CommittedAttempt>,
++    control: bool,
++}
++
++#[allow(clippy::type_complexity)]
++fn build_edited_context(format: &Path, out: &Path, control: bool) -> EditedContext {
++    std::fs::create_dir_all(out).expect("context root");
++
++    let template = out.join("template");
++    std::fs::create_dir_all(&template).expect("template dir");
++    std::fs::write(template.join("article.tex"), ARTICLE_SOURCE).expect("article source");
++    let loom = repo_root().join("legacy/examples/assets/loom.png");
++    assert!(loom.is_file(), "existing local PNG missing");
++    std::fs::copy(&loom, template.join("loom.png")).expect("copy loom fixture");
++    let embedded_pdf = run_embedded(format, out);
++    std::fs::copy(&embedded_pdf, template.join("embedded.pdf")).expect("copy embedded fixture");
++    write_control_predeclared(out, format, &template, control);
++
++    let (baseline, aux1, aux2) = warm_real_aux(format, out, &template);
++    assert_eq!(aux1, aux2, "declared warm passes disagree on the aux");
++    {
++        let mut warm = String::new();
++        writeln!(warm, "declared_warm_passes={DECLARED_WARM_PASSES}").unwrap();
++        writeln!(warm, "aux_sha256={}", sha(&aux1)).unwrap();
++        writeln!(warm, "aux_bytes={}", aux1.len()).unwrap();
++        writeln!(warm, "aux_stable_under_declared_passes=true").unwrap();
++        std::fs::write(out.join("warm-aux.txt"), warm).expect("warm aux facts");
++    }
++
++    let run = out.join("run");
++    copy_tree_preserving(&baseline, &run);
++
++    let session = Session::new(format, &run, field_sensitive_continuity_profile())
++        .expect("field-sensitive continuity session");
++    let mut owner = session.start(disk_request()).expect("continuity start");
++    match owner
++        .try_run_until(SnapshotBoundary::EndPreamble)
++        .expect("pause at EndPreamble")
++    {
++        RunUntil::Paused(status) => assert_eq!(status.pages, 0),
++        RunUntil::Finished(status) => panic!("finished before EndPreamble: {status:?}"),
++    }
++    assert_eq!(owner.phase(), AttemptPhase::Paused);
++    let capture = owner.snapshot().expect("original EndPreamble snapshot C");
++    assert_eq!(capture.boundary(), SnapshotBoundary::EndPreamble);
++    let capture_fingerprint = capture.fingerprint();
++    let capture_id = std::sync::Arc::clone(&capture.capture_id);
++    let capture_continuity = capture.continuity.as_ref().expect("capture continuity binding");
++    assert_eq!(capture_continuity.capture_request_epoch, 1);
++    assert_eq!(capture_continuity.capture_head, 0);
++    assert_eq!(session.continuity_request_epoch(), Some(1));
++    assert_eq!(session.continuity_head(), Some(0));
++    assert_eq!(session.continuity_generation(), Some(0));
++    assert!(
++        capture
++            .observation_ledger()
++            .expect("FieldSensitive observation ledger")
++            .entries()
++            .iter()
++            .any(|event| matches!(event, Observation::MetaProbe { .. })),
++        "FieldSensitive observation must stay enabled on the edited path"
++    );
++
++    // Independent P0 oracle copied from the actual prepass world before any
++    // original publication write; never candidate postoutputs.
++    let prepass0 = inventory(&run);
++    std::fs::write(out.join("prepass0-inventory.tsv"), inventory_tsv(&prepass0))
++        .expect("prepass0 inventory");
++    let oracle0 = if control {
++        None
++    } else {
++        let oracle0_dir = out.join("oracle0");
++        copy_tree_preserving(&run, &oracle0_dir);
++        let evidence = run_clean_oracle(format, &oracle0_dir);
++        std::fs::write(out.join("oracle0-terminal.bin"), &evidence.terminal)
++            .expect("oracle0 terminal");
++        std::fs::write(out.join("oracle0-status.txt"), status_tsv(&evidence.status))
++            .expect("oracle0 status");
++        Some((evidence, oracle0_dir))
++    };
++
++    owner.try_continue().expect("continue original to P0");
++    let artifacts0 = artifacts(&mut owner);
++    let terminal0 = terminal(&owner);
++    let p0 = owner.commit().expect("normal P0 publication");
++    assert_eq!(p0.continuity_head, Some(1));
++    assert_eq!(session.continuity_head(), Some(1));
++    assert_eq!(session.continuity_generation(), Some(0));
++    std::fs::write(out.join("p0-terminal.bin"), &terminal0).expect("P0 terminal bytes");
++    std::fs::write(out.join("p0-status.txt"), status_tsv(&p0.status)).expect("P0 status");
++    if let Some((oracle0, _)) = &oracle0 {
++        let candidate0 = PassEvidence {
++            artifacts: artifacts0,
++            terminal: terminal0,
++            status: p0.status,
++            durable: durable_from_commit(&run, &p0.files),
++        };
++        assert_same_pass(&candidate0, oracle0, "field-sensitive P0");
++    }
++
++    // Declared unread main edit, written to the LIVE disk before admission
++    // and any derived capture; enough unread suffix (page three) remains.
++    let source = std::fs::read_to_string(run.join("main.tex")).expect("original source");
++    assert_eq!(source, ARTICLE_SOURCE, "live main source changed before edit");
++    assert_eq!(source.matches(ORIGINAL_MARKER).count(), 1, "marker count");
++    let edited_source_text = source.replacen(ORIGINAL_MARKER, CONTROL_MARKER, 1);
++    std::fs::write(run.join("main.tex"), &edited_source_text)
++        .expect("declared unread main edit");
++    assert_eq!(
++        std::fs::read(run.join("main.tex")).expect("live edited main"),
++        edited_source_text.as_bytes(),
++        "live disk must carry the edited main before derived capture"
++    );
++
++    let prepass1 = inventory(&run);
++    std::fs::write(out.join("prepass1-inventory.tsv"), inventory_tsv(&prepass1))
++        .expect("prepass1 inventory");
++    let oracle1 = if control {
++        None
++    } else {
++        let oracle1_dir = out.join("oracle1");
++        copy_tree_preserving(&run, &oracle1_dir);
++        let evidence = run_clean_oracle(format, &oracle1_dir);
++        std::fs::write(out.join("oracle1-terminal.bin"), &evidence.terminal)
++            .expect("oracle1 terminal");
++        std::fs::write(out.join("oracle1-status.txt"), status_tsv(&evidence.status))
++            .expect("oracle1 status");
++        Some((evidence, oracle1_dir))
++    };
++
++    session
++        .request_source_revision(&disk_request())
++        .expect("explicit edited source request");
++    assert_eq!(session.continuity_request_epoch(), Some(2));
++    let admission = capture
++        .admit_main_suffix_edit(&session, EditedInput::Disk)
++        .expect("unchanged full field-sensitive admission");
++    assert!(std::sync::Arc::ptr_eq(&admission.snapshot_id, &capture_id));
++    let ticket = admission
++        .continuity
++        .as_ref()
++        .expect("bound continuity ticket")
++        .ticket
++        .clone();
++    assert_eq!(ticket.request_epoch(), 2);
++    assert_eq!(ticket.expected_head(), 1);
++
++    let mut edited = capture
++        .instantiate_edited(admission)
++        .expect("instantiate the edited owner");
++
++    let page_target = ShippedPageTarget::new(PAGE_TARGET).expect("positive page target");
++    let boundary = SnapshotBoundary::AfterShippedPages(page_target);
++    let pause = match edited.try_continue_until(page_target).expect("pause edited owner") {
++        RunUntil::Paused(status) => status,
++        RunUntil::Finished(status) => {
++            panic!("edited owner finished before page target: {status:?}")
++        }
++    };
++    assert_eq!(edited.phase(), AttemptPhase::Paused);
++    assert_eq!(pause.pages, PAGE_TARGET, "actual shipped pages at pause; never relabelled");
++    let owner_before = preview_facts(edited.vm()).expect("edited owner facts at pause");
++    assert_eq!(owner_before.page_count as i32, pause.pages);
++    assert!(owner_before.pending_objects.is_empty(), "pending raw objects at pause");
++    assert_eq!(owner_before.form_active, 0, "in-flight form at pause");
++    assert!(owner_before.font_count > 0, "fixture must use Type1 fonts");
++    assert!(owner_before.image_data_entries > 0, "fixture must load the PNG");
++    assert!(
++        edited.vm().state.pdf_imports.open_count() > 0,
++        "fixture must import the embedded PDF"
++    );
++
++    let owner_branch_token = edited.branch_token().expect("edited branch token").clone();
++
++    let counters_at_capture = (
++        session.continuity_head(),
++        session.continuity_request_epoch(),
++        session.continuity_generation(),
++    );
++    assert_eq!(counters_at_capture, (Some(1), Some(2), Some(0)));
++
++    // Existing staged replacement capture with every guard unchanged.
++    let staged = edited
++        .snapshot_staged_replacement()
++        .expect("existing snapshot_staged_replacement must validate unchanged guards");
++    assert_eq!(staged.boundary(), boundary);
++    let staged_binding = staged.staged.as_ref().expect("staged binding");
++    assert_eq!(staged_binding.from_generation, 0);
++    assert_eq!(staged_binding.to_generation, 1, "prospective snapshot-local generation");
++    assert_eq!(staged_binding.request_epoch, 2);
++    assert_eq!(staged_binding.head_before, 1);
++    assert_eq!(staged_binding.head_after, 2, "prospective snapshot-local head");
++    let staged_continuity = staged.continuity.as_ref().expect("staged continuity record");
++    assert_eq!(staged_continuity.capture_request_epoch, 2);
++    assert_eq!(staged_continuity.capture_head, 1);
++    assert_eq!(staged_continuity.capture_generation, 1);
++    let staged_fingerprint = staged.fingerprint();
++    let staged_facts = preview_facts(staged.captured_vm()).expect("staged captured facts");
++    assert_eq!(
++        staged_facts, owner_before,
++        "staged captured VM differs from the paused edited owner"
++    );
++
++    // One external preview export from a finalizer-only exhaustive clone.
++    let preview_dir = out.join("preview");
++    std::fs::create_dir_all(&preview_dir).expect("preview dir");
++    let preview_a = preview_dir.join("preview-a.pdf");
++    assert!(!preview_a.exists(), "preview export path already exists");
++    let mut clone_a = deep_clone_vm(staged.captured_vm()).expect("exhaustive deep clone A");
++    let facts_a = export_one_page_preview(&mut clone_a, &preview_a)
++        .expect("one-page preview export A");
++    drop(clone_a);
++    assert_eq!(facts_a, owner_before, "clone A source facts differ");
++    assert_eq!(
++        (
++            session.continuity_head(),
++            session.continuity_request_epoch(),
++            session.continuity_generation()
++        ),
++        counters_at_capture,
++        "live head/request/generation changed during capture or export"
++    );
++    assert_eq!(
++        preview_facts(staged.captured_vm()).expect("staged facts after export A"),
++        staged_facts,
++        "staged snapshot mutated by export A"
++    );
++    assert_eq!(staged.fingerprint(), staged_fingerprint);
++
++    EditedContext {
++        out: out.to_path_buf(),
++        run,
++        session,
++        capture,
++        capture_fingerprint,
++        edited,
++        boundary,
++        owner_before,
++        staged,
++        staged_fingerprint,
++        staged_facts,
++        preview_a,
++        facts_a,
++        owner_branch_token,
++        counters_at_capture,
++        oracle0,
++        oracle1,
++        p0: if control { None } else { Some(p0) },
++        control,
++    }
++}
++
++fn write_control_predeclared(out: &Path, format: &Path, template: &Path, control: bool) {
++    let source = std::fs::read(template.join("article.tex")).expect("article bytes");
++    let embedded = std::fs::read(template.join("embedded.pdf")).expect("embedded bytes");
++    let image = std::fs::read(template.join("loom.png")).expect("image bytes");
++    let mut text = String::new();
++    writeln!(text, "diagnostic=temporary-cfgtest-latency-controls-untimed").unwrap();
++    writeln!(text, "control={control}").unwrap();
++    writeln!(text, "format={}", format.display()).unwrap();
++    writeln!(text, "format_sha256={}", sha(&std::fs::read(format).expect("format bytes"))).unwrap();
++    writeln!(text, "source={}", template.join("article.tex").display()).unwrap();
++    writeln!(text, "source_sha256={}", sha(&source)).unwrap();
++    writeln!(text, "original_marker={ORIGINAL_MARKER}").unwrap();
++    writeln!(text, "edited_marker={CONTROL_MARKER}").unwrap();
++    writeln!(text, "embedded_sha256={}", sha(&embedded)).unwrap();
++    writeln!(text, "image_sha256={}", sha(&image)).unwrap();
++    writeln!(text, "warmup_passes={DECLARED_WARM_PASSES}").unwrap();
++    writeln!(text, "profile=FieldSensitive+ContinuityEnabled+FixedClock946684800+CapturedTerminal+ClosedStdin").unwrap();
++    writeln!(text, "original_boundary=EndPreamble").unwrap();
++    writeln!(text, "pause=AfterShippedPages({PAGE_TARGET})").unwrap();
++    writeln!(text, "renderer={PDFTOPPM}").unwrap();
++    writeln!(text, "renderer_flags=-png -r {RENDER_DPI} -f 1 -l 1 -singlefile").unwrap();
++    writeln!(text, "timed=NO_control_only").unwrap();
++    std::fs::write(out.join("PREDECLARED.txt"), text).expect("predeclared file");
++}
++
++fn assert_c_unchanged(
++    capture: &SessionSnapshot,
++    capture_fingerprint: &str,
++    staged: &SessionSnapshot,
++    staged_fingerprint: &str,
++    staged_facts: &PreviewFacts,
++) {
++    assert_eq!(
++        capture.fingerprint(),
++        capture_fingerprint,
++        "original C mutated"
++    );
++    assert_eq!(
++        &preview_facts(staged.captured_vm()).expect("staged facts"),
++        staged_facts,
++        "diagnostic snapshot mutated"
++    );
++    assert_eq!(staged.fingerprint(), staged_fingerprint);
++}
++
++// ---------------------------------------------------------------------------
++// Control 1: untimed two-export determinism + exact same-owner commit
++// ---------------------------------------------------------------------------
++
++#[test]
++fn edited_preview_latency_two_export_determinism_control() {
++    let Some(format) = gated_format() else {
++        return;
++    };
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set LRS_PREVIEW_LATENCY_PROOF=1 for the bounded research"
++    );
++    let out = require_out(CONTROL_OUT_ENV);
++    let EditedContext {
++        out,
++        run,
++        session,
++        capture,
++        capture_fingerprint,
++        mut edited,
++        owner_before,
++        staged,
++        staged_fingerprint,
++        staged_facts,
++        preview_a,
++        facts_a,
++        owner_branch_token,
++        counters_at_capture,
++        oracle0: _,
++        oracle1,
++        p0,
++        control: _,
++        ..
++    } = build_edited_context(&format, &out, false);
++
++    // Second independent export from the same validated captured snapshot.
++    let preview_b = out.join("preview").join("preview-b.pdf");
++    assert!(!preview_b.exists(), "second preview path already exists");
++    let mut clone_b = deep_clone_vm(staged.captured_vm()).expect("exhaustive deep clone B");
++    let facts_b = export_one_page_preview(&mut clone_b, &preview_b)
++        .expect("one-page preview export B");
++    drop(clone_b);
++    assert_eq!(facts_b, facts_a, "two fresh-clone exports disagree");
++    let bytes_a = std::fs::read(&preview_a).expect("preview A bytes");
++    let bytes_b = std::fs::read(&preview_b).expect("preview B bytes");
++    assert_eq!(bytes_a, bytes_b, "two fresh-clone preview PDFs differ");
++
++    assert_eq!(
++        preview_facts(edited.vm()).expect("owner facts after preview"),
++        owner_before,
++        "edited owner mutated by preview exports"
++    );
++    assert_eq!(
++        (
++            session.continuity_head(),
++            session.continuity_request_epoch(),
++            session.continuity_generation()
++        ),
++        counters_at_capture,
++        "live head/request/generation changed during the second export"
++    );
++    assert_c_unchanged(
++        &capture,
++        &capture_fingerprint,
++        &staged,
++        &staged_fingerprint,
++        &staged_facts,
++    );
++
++    // Continue the SAME edited owner and commit through the ordinary
++    // verified path; normal receipt/seal behaviour, no artificial seal.
++    let final_status = edited.try_continue().expect("continue same edited owner");
++    let e1_artifacts = artifacts(&mut edited);
++    let e1_terminal = terminal(&edited);
++    let committed = edited
++        .commit()
++        .expect("ordinary verified commit of the same edited owner");
++    assert_eq!(committed.status, final_status);
++    assert_eq!(committed.continuity_head, Some(2));
++    assert_eq!(session.continuity_head(), Some(2));
++    assert_eq!(session.continuity_request_epoch(), Some(2));
++    assert_eq!(
++        session.continuity_generation(),
++        Some(0),
++        "generation advanced for a preview"
++    );
++    assert!(committed.files.continuity_seal.is_some(), "E1 normal seal");
++    let e1_seal = committed.files.continuity_seal.as_ref().expect("E1 seal");
++    assert!(
++        e1_seal.binds_branch(&owner_branch_token),
++        "E1 seal must bind the same edited owner's branch token"
++    );
++    assert_eq!(e1_seal.head_before(), 1);
++    assert_eq!(e1_seal.head_after(), 2);
++    assert_eq!(e1_seal.request_epoch(), 2);
++    assert_eq!(e1_seal.generation(), 0);
++    let candidate1 = PassEvidence {
++        artifacts: e1_artifacts,
++        terminal: e1_terminal.clone(),
++        status: committed.status,
++        durable: durable_from_commit(&run, &committed.files),
++    };
++    let (oracle1, oracle1_dir) = oracle1.as_ref().expect("edited clean oracle");
++    assert_same_pass(&candidate1, oracle1, "edited E1 same-owner commit");
++
++    // Named published union only; no preview path or filename may enter it.
++    let root = run.canonicalize().expect("canonical run root");
++    let mut names: Vec<String> = committed
++        .files
++        .published()
++        .iter()
++        .map(|file| {
++            let canonical = file.path.canonicalize().expect("canonical published path");
++            assert!(
++                canonical.starts_with(&root),
++                "published path escaped the attempt root: {}",
++                file.path.display()
++            );
++            let name = file.path.file_name().expect("published file name").to_string_lossy();
++            assert!(
++                !name.to_ascii_lowercase().contains("preview"),
++                "preview filename entered publication: {name}"
++            );
++            name.into_owned()
++        })
++        .collect();
++    names.sort();
++    let mut oracle_names: Vec<String> = oracle1
++        .durable
++        .iter()
++        .map(|(name, _)| name.clone())
++        .collect();
++    oracle_names.sort();
++    assert_eq!(names, oracle_names, "published name union differs from clean oracle");
++    std::fs::write(out.join("e1-terminal.bin"), &e1_terminal).expect("E1 terminal");
++    std::fs::write(out.join("e1-status.txt"), status_tsv(&committed.status))
++        .expect("E1 status");
++    assert!(
++        artifact_named(&candidate1.artifacts, "main.aux")
++            == artifact_named(&oracle1.artifacts, "main.aux"),
++        "aux bytes differ from the clean edited oracle"
++    );
++    let candidate_pdf =
++        std::fs::read(&committed.files.pdf.as_ref().expect("published PDF").path)
++            .expect("candidate PDF bytes");
++    let oracle_pdf = std::fs::read(oracle1_dir.join("main.pdf")).expect("oracle PDF bytes");
++    assert_eq!(candidate_pdf, oracle_pdf, "durable PDF bytes differ");
++
++    assert_c_unchanged(
++        &capture,
++        &capture_fingerprint,
++        &staged,
++        &staged_fingerprint,
++        &staged_facts,
++    );
++    let capture_continuity = capture.continuity.as_ref().expect("capture continuity");
++
++    let mut report = String::new();
++    writeln!(report, "status=PASS").unwrap();
++    writeln!(report, "scope=untimed_two_export_determinism_and_exact_owner_control").unwrap();
++    writeln!(report, "run_dir={}", run.display()).unwrap();
++    writeln!(report, "oracle1_dir={}", oracle1_dir.display()).unwrap();
++    writeln!(report, "preview_a={}", preview_a.display()).unwrap();
++    writeln!(report, "preview_b={}", preview_b.display()).unwrap();
++    writeln!(report, "preview_a_sha256={}", sha(&bytes_a)).unwrap();
++    writeln!(report, "preview_b_sha256={}", sha(&bytes_b)).unwrap();
++    writeln!(report, "preview_identical={}", bytes_a == bytes_b).unwrap();
++    writeln!(report, "preview_bytes={}", bytes_a.len()).unwrap();
++    writeln!(report, "original_marker={ORIGINAL_MARKER}").unwrap();
++    writeln!(report, "edited_marker={CONTROL_MARKER}").unwrap();
++    writeln!(report, "capture_fingerprint={}", capture_fingerprint).unwrap();
++    writeln!(report, "staged_fingerprint={}", staged_fingerprint).unwrap();
++    writeln!(report, "capture_request_epoch={}", capture_continuity.capture_request_epoch).unwrap();
++    writeln!(report, "capture_head={}", capture_continuity.capture_head).unwrap();
++    writeln!(report, "p0_head={}", p0.as_ref().expect("P0").continuity_head.unwrap_or(0)).unwrap();
++    writeln!(report, "e1_head={}", committed.continuity_head.unwrap_or(0)).unwrap();
++    writeln!(
++        report,
++        "live_request_epoch_after={}",
++        session.continuity_request_epoch().unwrap_or(0)
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "live_generation_after={}",
++        session.continuity_generation().unwrap_or(0)
++    )
++    .unwrap();
++    writeln!(report, "candidate_pdf_sha256={}", sha(&candidate_pdf)).unwrap();
++    writeln!(report, "oracle_pdf_sha256={}", sha(&oracle_pdf)).unwrap();
++    writeln!(report, "e1_terminal_sha256={}", sha(&e1_terminal)).unwrap();
++    writeln!(report, "oracle1_terminal_sha256={}", sha(&oracle1.terminal)).unwrap();
++    writeln!(report, "pixel_gate=NOT_RUN_CONTROL_ONLY_NO_TIMING").unwrap();
++    facts_line(&mut report, "owner_before", &owner_before);
++    facts_line(&mut report, "staged_before", &staged_facts);
++    facts_line(&mut report, "facts_a", &facts_a);
++    std::fs::write(out.join("determinism-facts.txt"), report).expect("determinism facts");
++}
++
++// ---------------------------------------------------------------------------
++// Control 2: untimed stale same-byte request refusal
++// ---------------------------------------------------------------------------
++
++#[test]
++fn edited_preview_latency_stale_same_byte_request_control() {
++    let Some(format) = gated_format() else {
++        return;
++    };
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set LRS_PREVIEW_LATENCY_PROOF=1 for the bounded research"
++    );
++    let out = require_out(STALE_OUT_ENV);
++    let EditedContext {
++        out,
++        run,
++        session,
++        capture,
++        capture_fingerprint,
++        mut edited,
++        owner_before,
++        staged,
++        staged_fingerprint,
++        staged_facts,
++        preview_a,
++        counters_at_capture,
++        ..
++    } = build_edited_context(&format, &out, true);
++
++    let at_pause = inventory(&run);
++    std::fs::write(out.join("control-inventory-at-pause.tsv"), inventory_tsv(&at_pause))
++        .expect("control inventory at pause");
++
++    // Register a NEWER same-byte source request, then continue the old owner.
++    assert_eq!(
++        (
++            session.continuity_head(),
++            session.continuity_request_epoch(),
++            session.continuity_generation()
++        ),
++        counters_at_capture,
++        "live counters drifted before the newer request"
++    );
++    let main_bytes = std::fs::read(run.join("main.tex")).expect("edited main bytes");
++    session
++        .request_source_revision(&disk_request())
++        .expect("newer same-byte explicit request");
++    assert_eq!(session.continuity_request_epoch(), Some(3));
++    assert_eq!(
++        std::fs::read(run.join("main.tex")).expect("main after newer request"),
++        main_bytes,
++        "same-byte request must not rewrite the live main source"
++    );
++
++    let before = inventory(&run);
++    let status = edited.try_continue().expect("old owner continues normally");
++    assert_eq!(status.pages, 3);
++    assert_eq!(session.continuity_head(), Some(1));
++
++    let error = edited
++        .commit()
++        .expect_err("stale same-byte request must refuse before durable effects");
++    let typed = format!("{error:?}");
++    assert!(
++        matches!(error, CommitError::ContinuityNotReady { .. }),
++        "typed refusal category must be ContinuityNotReady: {typed}"
++    );
++    assert!(
++        typed.contains("stale source request"),
++        "refusal must carry the StaleSourceRequest fact: {typed}"
++    );
++
++    let after = inventory(&run);
++    assert_eq!(after, before, "durable effects occurred before the refusal");
++    assert_eq!(after, at_pause, "durable world changed since the valid pause");
++
++    assert_eq!(session.continuity_head(), Some(1));
++    assert_eq!(session.continuity_request_epoch(), Some(3));
++    assert_eq!(session.continuity_generation(), Some(0));
++    assert!(
++        !matches!(
++            session.continuity_owner().expect("owner").borrow().state(),
++            PublicationOwnerState::Unknown(_)
++        ),
++        "owner must not be Unknown after a pre-write refusal"
++    );
++
++    // The static preview file may remain on disk; no UI/cancel claim.
++    assert!(preview_a.is_file(), "static preview export missing");
++
++    let mut report = String::new();
++    writeln!(report, "status=PASS").unwrap();
++    writeln!(report, "scope=untimed_stale_same_byte_request_refusal").unwrap();
++    writeln!(report, "typed_category=CommitError::ContinuityNotReady").unwrap();
++    writeln!(report, "typed_error={}", typed.replace('\n', " ")).unwrap();
++    writeln!(report, "newer_request_epoch=3").unwrap();
++    writeln!(report, "same_byte=true").unwrap();
++    writeln!(report, "live_head={}", session.continuity_head().unwrap_or(0)).unwrap();
++    writeln!(
++        report,
++        "live_request_epoch={}",
++        session.continuity_request_epoch().unwrap_or(0)
++    )
++    .unwrap();
++    writeln!(report, "live_generation={}", session.continuity_generation().unwrap_or(0)).unwrap();
++    writeln!(report, "durable_inventory_unchanged=true").unwrap();
++    writeln!(report, "preview_static_file_remains=true").unwrap();
++    writeln!(report, "ui_stale_display_claim=NONE").unwrap();
++    writeln!(report, "renderer_cancel_claim=NONE").unwrap();
++    writeln!(report, "display_ticket_claim=NONE").unwrap();
++    writeln!(report, "preview_a={}", preview_a.display()).unwrap();
++    writeln!(
++        report,
++        "preview_a_sha256={}",
++        sha(&std::fs::read(&preview_a).expect("preview bytes"))
++    )
++    .unwrap();
++    facts_line(&mut report, "owner_before", &owner_before);
++    std::fs::write(out.join("control-facts.txt"), report).expect("control facts");
++
++    assert_c_unchanged(
++        &capture,
++        &capture_fingerprint,
++        &staged,
++        &staged_fingerprint,
++        &staged_facts,
++    );
++}
++
++// ---------------------------------------------------------------------------
++// Primary row: continuous edit-to-decoded-bitmap wall
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Debug)]
++struct PhaseRow {
++    edit: usize,
++    measured: bool,
++    wall_ns: u128,
++    write_ns: u128,
++    request_ns: u128,
++    admission_ns: u128,
++    instantiate_ns: u128,
++    continue_ns: u128,
++    staged_capture_ns: u128,
++    extra_clone_ns: u128,
++    export_pdf_ns: u128,
++    render_ns: u128,
++    decode_ns: u128,
++    phase_sum_ns: u128,
++    tail_continue_ns: u128,
++    tail_commit_ns: u128,
++}
++
++fn row_tsv(row: &PhaseRow) -> String {
++    format!(
++        "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
++        row.edit,
++        row.measured,
++        row.wall_ns,
++        row.write_ns,
++        row.request_ns,
++        row.admission_ns,
++        row.instantiate_ns,
++        row.continue_ns,
++        row.staged_capture_ns,
++        row.extra_clone_ns,
++        row.export_pdf_ns,
++        row.render_ns,
++        row.decode_ns,
++        row.phase_sum_ns,
++        row.wall_ns as i128 - row.phase_sum_ns as i128,
++        row.tail_continue_ns,
++        row.tail_commit_ns,
++    )
++}
++
++fn median(sorted: &[u128]) -> u128 {
++    assert!(!sorted.is_empty());
++    sorted[sorted.len() / 2]
++}
++
++fn ms(ns: u128) -> String {
++    format!("{:.3}", ns as f64 / 1_000_000.0)
++}
++
++#[test]
++fn edited_preview_latency_primary_row() {
++    let Some(format) = gated_format() else {
++        return;
++    };
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set LRS_PREVIEW_LATENCY_PROOF=1 for the bounded research"
++    );
++    let out = require_out(OUT_ENV);
++
++    let template = out.join("template");
++    std::fs::create_dir_all(&template).expect("template dir");
++    std::fs::write(template.join("article.tex"), ARTICLE_SOURCE).expect("article source");
++    let loom = repo_root().join("legacy/examples/assets/loom.png");
++    assert!(loom.is_file(), "existing local PNG missing");
++    std::fs::copy(&loom, template.join("loom.png")).expect("copy loom fixture");
++    let embedded_pdf = run_embedded(&format, &out);
++    std::fs::copy(&embedded_pdf, template.join("embedded.pdf")).expect("copy embedded fixture");
++    write_primary_predeclared(&out, &format, &template);
++
++    let (baseline, warm_aux, _) = warm_real_aux(&format, &out, &template);
++    let run = out.join("run");
++    copy_tree_preserving(&baseline, &run);
++
++    let session = Session::new(&format, &run, field_sensitive_continuity_profile())
++        .expect("field-sensitive continuity session");
++    let mut owner = session.start(disk_request()).expect("continuity start");
++    match owner
++        .try_run_until(SnapshotBoundary::EndPreamble)
++        .expect("pause at EndPreamble")
++    {
++        RunUntil::Paused(status) => assert_eq!(status.pages, 0),
++        RunUntil::Finished(status) => panic!("finished before EndPreamble: {status:?}"),
++    }
++    assert_eq!(owner.phase(), AttemptPhase::Paused);
++    // The ONE immutable EndPreamble capture reused by every edit.
++    let capture = owner.snapshot().expect("original EndPreamble snapshot C");
++    assert_eq!(capture.boundary(), SnapshotBoundary::EndPreamble);
++    let capture_fingerprint = capture.fingerprint();
++    let capture_id = std::sync::Arc::clone(&capture.capture_id);
++    let capture_continuity = capture.continuity.as_ref().expect("capture continuity binding");
++    assert_eq!(capture_continuity.capture_request_epoch, 1);
++    assert_eq!(capture_continuity.capture_head, 0);
++    assert_eq!(session.continuity_request_epoch(), Some(1));
++    assert_eq!(session.continuity_head(), Some(0));
++    assert_eq!(session.continuity_generation(), Some(0));
++    assert!(
++        capture
++            .observation_ledger()
++            .expect("FieldSensitive observation ledger")
++            .entries()
++            .iter()
++            .any(|event| matches!(event, Observation::MetaProbe { .. })),
++        "FieldSensitive observation must stay enabled on the edited path"
++    );
++
++    // Independent P0 oracle from the actual prepass world, copied BEFORE any
++    // original publication write.
++    let prepass0 = inventory(&run);
++    std::fs::write(out.join("prepass0-inventory.tsv"), inventory_tsv(&prepass0))
++        .expect("prepass0 inventory");
++    let oracle0_dir = out.join("oracle0");
++    copy_tree_preserving(&run, &oracle0_dir);
++    let oracle0 = run_clean_oracle(&format, &oracle0_dir);
++    std::fs::write(out.join("oracle0-terminal.bin"), &oracle0.terminal)
++        .expect("oracle0 terminal");
++    std::fs::write(out.join("oracle0-status.txt"), status_tsv(&oracle0.status))
++        .expect("oracle0 status");
++
++    owner.try_continue().expect("continue original to P0");
++    let artifacts0 = artifacts(&mut owner);
++    let terminal0 = terminal(&owner);
++    let p0 = owner.commit().expect("normal P0 publication");
++    assert_eq!(p0.continuity_head, Some(1));
++    assert_eq!(session.continuity_head(), Some(1));
++    assert_eq!(session.continuity_generation(), Some(0));
++    std::fs::write(out.join("p0-terminal.bin"), &terminal0).expect("P0 terminal bytes");
++    std::fs::write(out.join("p0-status.txt"), status_tsv(&p0.status)).expect("P0 status");
++    let candidate0 = PassEvidence {
++        artifacts: artifacts0,
++        terminal: terminal0,
++        status: p0.status,
++        durable: durable_from_commit(&run, &p0.files),
++    };
++    assert_same_pass(&candidate0, &oracle0, "field-sensitive P0");
++    let aux_after_p0 = std::fs::read(run.join("main.aux")).expect("aux after P0");
++    assert_eq!(
++        aux_after_p0, warm_aux,
++        "aux not byte-stable through P0; refusing without settling"
++    );
++
++    let preview_dir = out.join("preview");
++    std::fs::create_dir_all(&preview_dir).expect("preview dir");
++    let render_dir = out.join("render");
++    std::fs::create_dir_all(&render_dir).expect("render dir");
++
++    let mut rows: Vec<PhaseRow> = Vec::new();
++    let mut raw_append = String::new();
++    let rows_header = "edit\tmeasured\twall_ns\twrite_ns\trequest_ns\tadmission_ns\tinstantiate_ns\t\
++         continue_ns\tstaged_capture_ns\textra_clone_ns\texport_pdf_ns\trender_ns\t\
++         decode_ns\tphase_sum_ns\tsum_minus_wall_ns\ttail_continue_ns\ttail_commit_ns";
++    let write_rows = |out: &Path, rows: &[PhaseRow]| {
++        let mut text = format!("{rows_header}\n");
++        for row in rows {
++            text.push_str(&row_tsv(row));
++            text.push('\n');
++        }
++        std::fs::write(out.join("rows.tsv"), text).expect("rows file");
++    };
++    write_rows(&out, &rows);
++    std::fs::write(out.join("rows-raw-append.log"), &raw_append).expect("raw append file");
++
++    let mut facts = String::new();
++    writeln!(facts, "primary_row=status=RUNNING").unwrap();
++    writeln!(facts, "capture_fingerprint={}", capture_fingerprint).unwrap();
++    writeln!(facts, "capture_request_epoch={}", capture_continuity.capture_request_epoch).unwrap();
++    writeln!(facts, "capture_head={}", capture_continuity.capture_head).unwrap();
++    writeln!(facts, "capture_generation={}", capture_continuity.capture_generation).unwrap();
++    writeln!(facts, "warm_aux_sha256={}", sha(&warm_aux)).unwrap();
++    writeln!(facts, "p0_head={}", p0.continuity_head.unwrap_or(0)).unwrap();
++
++    for edit in 1..=TOTAL_EDITS {
++        // ---- untimed pre-wall stage: prepass oracle copy ----
++        let prepass = inventory(&run);
++        std::fs::write(
++            out.join(format!("prepass{edit}-inventory.tsv")),
++            inventory_tsv(&prepass),
++        )
++        .expect("prepass inventory");
++        let oracle_dir = out.join(format!("oracle{edit}"));
++        copy_tree_preserving(&run, &oracle_dir);
++        let preview_pdf = preview_dir.join(format!("preview-{edit}.pdf"));
++        let preview_png = render_dir.join(format!("preview-{edit}.png"));
++        assert!(
++            !preview_pdf.exists(),
++            "preview export path already exists: {}",
++            preview_pdf.display()
++        );
++        assert!(
++            !preview_png.exists(),
++            "render output path already exists: {}",
++            preview_png.display()
++        );
++        assert_eq!(
++            (session.continuity_head(), session.continuity_request_epoch()),
++            (Some(edit as u64), Some(edit as u64)),
++            "live head/epoch before edit {edit} request"
++        );
++
++        let edited_source = edited_source(edit);
++
++        // ---- continuous wall: source write -> decoded RGBA available ----
++        let wall = Instant::now();
++        let t0 = Instant::now();
++        std::fs::write(run.join("main.tex"), &edited_source)
++            .expect("write the new disk main inside the wall");
++        let t1 = Instant::now();
++        session
++            .request_source_revision(&disk_request())
++            .expect("explicit edited source request inside the wall");
++        let t2 = Instant::now();
++        let admission = capture
++            .admit_main_suffix_edit(&session, EditedInput::Disk)
++            .unwrap_or_else(|error| panic!("edit {edit}: admission refused: {error:?}"));
++        let t3 = Instant::now();
++        assert!(std::sync::Arc::ptr_eq(&admission.snapshot_id, &capture_id));
++        let mut edited_owner = capture
++            .instantiate_edited(admission)
++            .unwrap_or_else(|error| panic!("edit {edit}: instantiate refused: {error:?}"));
++        let t4 = Instant::now();
++        let page_target = ShippedPageTarget::new(PAGE_TARGET).expect("positive page target");
++        match edited_owner
++            .try_continue_until(page_target)
++            .unwrap_or_else(|error| panic!("edit {edit}: continuation error: {error:?}"))
++        {
++            RunUntil::Paused(status) => assert_eq!(
++                status.pages, PAGE_TARGET,
++                "edit {edit}: actual shipped pages at pause"
++            ),
++            RunUntil::Finished(status) => {
++                panic!("edit {edit}: owner finished before page target: {status:?}")
++            }
++        }
++        let t5 = Instant::now();
++        let staged = edited_owner
++            .snapshot_staged_replacement()
++            .unwrap_or_else(|error| panic!("edit {edit}: staged capture refused: {error:?}"));
++        let t6 = Instant::now();
++        let mut export_clone = deep_clone_vm(staged.captured_vm())
++            .unwrap_or_else(|error| panic!("edit {edit}: exhaustive clone failed: {error:?}"));
++        let t7 = Instant::now();
++        export_one_page_preview(&mut export_clone, &preview_pdf)
++            .unwrap_or_else(|error| panic!("edit {edit}: preview export failed: {error:?}"));
++        drop(export_clone);
++        let t8 = Instant::now();
++        render_page(&preview_pdf, 1, &preview_png)
++            .unwrap_or_else(|error| panic!("edit {edit}: render failed: {error}"));
++        let t9 = Instant::now();
++        let bitmap = decode_png_rgba(&preview_png)
++            .unwrap_or_else(|error| panic!("edit {edit}: decode failed: {error}"));
++        let t10 = Instant::now();
++        let wall_total = t10.saturating_duration_since(wall);
++
++        // ---- untimed post-wall stage ----
++        let row = PhaseRow {
++            edit,
++            measured: edit >= FIRST_MEASURED_EDIT,
++            wall_ns: wall_total.as_nanos(),
++            write_ns: t1.saturating_duration_since(t0).as_nanos(),
++            request_ns: t2.saturating_duration_since(t1).as_nanos(),
++            admission_ns: t3.saturating_duration_since(t2).as_nanos(),
++            instantiate_ns: t4.saturating_duration_since(t3).as_nanos(),
++            continue_ns: t5.saturating_duration_since(t4).as_nanos(),
++            staged_capture_ns: t6.saturating_duration_since(t5).as_nanos(),
++            extra_clone_ns: t7.saturating_duration_since(t6).as_nanos(),
++            export_pdf_ns: t8.saturating_duration_since(t7).as_nanos(),
++            render_ns: t9.saturating_duration_since(t8).as_nanos(),
++            decode_ns: t10.saturating_duration_since(t9).as_nanos(),
++            phase_sum_ns: t10.saturating_duration_since(t0).as_nanos(),
++            tail_continue_ns: 0,
++            tail_commit_ns: 0,
++        };
++        raw_append.push_str(&row_tsv(&row));
++        raw_append.push('\n');
++        std::fs::write(out.join("rows-raw-append.log"), &raw_append)
++            .expect("raw append before tail");
++
++        // Pause and staged-capture facts (unchanged guards, all outside the
++        // wall).
++        let pause_facts = preview_facts(edited_owner.vm())
++            .unwrap_or_else(|error| panic!("edit {edit}: facts: {error}"));
++        assert_eq!(pause_facts.page_count as i32, PAGE_TARGET);
++        assert!(pause_facts.pending_objects.is_empty());
++        assert_eq!(pause_facts.form_active, 0);
++        assert!(pause_facts.font_count > 0);
++        assert!(pause_facts.image_data_entries > 0);
++        assert!(
++            edited_owner.vm().state.pdf_imports.open_count() > 0,
++            "edit {edit}: embedded import must be open at the pause"
++        );
++        let staged_binding = staged.staged.as_ref().expect("staged binding");
++        assert_eq!(
++            staged.boundary(),
++            SnapshotBoundary::AfterShippedPages(page_target),
++            "edit {edit}: staged capture boundary"
++        );
++        assert_eq!(staged_binding.from_generation, 0);
++        assert_eq!(staged_binding.to_generation, 1);
++        assert_eq!(staged_binding.request_epoch, edit as u64 + 1);
++        assert_eq!(staged_binding.head_before, edit as u64);
++        assert_eq!(staged_binding.head_after, edit as u64 + 1);
++        let staged_continuity = staged.continuity.as_ref().expect("staged continuity record");
++        assert_eq!(staged_continuity.capture_request_epoch, edit as u64 + 1);
++        assert_eq!(staged_continuity.capture_head, edit as u64);
++        assert_eq!(staged_continuity.capture_generation, 1);
++        let staged_fingerprint = staged.fingerprint();
++        let staged_facts = preview_facts(staged.captured_vm()).expect("staged captured facts");
++        assert_eq!(
++            staged_facts, pause_facts,
++            "edit {edit}: staged captured VM differs from the paused edited owner"
++        );
++        assert_eq!(
++            (session.continuity_head(), session.continuity_request_epoch(), session.continuity_generation()),
++            (Some(edit as u64), Some(edit as u64 + 1), Some(0)),
++            "edit {edit}: live counters changed during capture/export"
++        );
++
++        // Tail: continue the SAME edited owner and commit with every guard.
++        let owner_branch_token = edited_owner
++            .branch_token()
++            .expect("edited branch token")
++            .clone();
++        let tail0 = Instant::now();
++        let final_status = edited_owner
++            .try_continue()
++            .unwrap_or_else(|error| panic!("edit {edit}: tail continuation: {error:?}"));
++        let tail_continue = tail0.elapsed();
++        assert_eq!(final_status.pages, 3, "edit {edit}: tail must reach three pages");
++        let candidate_artifacts = artifacts(&mut edited_owner);
++        let candidate_terminal = terminal(&edited_owner);
++        let commit0 = Instant::now();
++        let committed = edited_owner
++            .commit()
++            .unwrap_or_else(|error| panic!("edit {edit}: commit refused: {error:?}"));
++        let tail_commit = commit0.elapsed();
++        let mut row = row;
++        row.tail_continue_ns = tail_continue.as_nanos();
++        row.tail_commit_ns = tail_commit.as_nanos();
++        rows.push(row);
++        write_rows(&out, &rows);
++
++        // Commit facts: head/epoch/generation and the receipt seal.
++        assert_eq!(committed.status, final_status);
++        assert_eq!(committed.continuity_head, Some(edit as u64 + 1));
++        assert_eq!(session.continuity_head(), Some(edit as u64 + 1));
++        assert_eq!(session.continuity_request_epoch(), Some(edit as u64 + 1));
++        assert_eq!(
++            session.continuity_generation(),
++            Some(0),
++            "edit {edit}: generation advanced for a preview"
++        );
++        let seal = committed
++            .files
++            .continuity_seal
++            .as_ref()
++            .unwrap_or_else(|| panic!("edit {edit}: normal seal missing"));
++        assert!(
++            seal.binds_branch(&owner_branch_token),
++            "edit {edit}: seal must bind the same edited owner's branch token"
++        );
++        assert_eq!(seal.head_before(), edit as u64);
++        assert_eq!(seal.head_after(), edit as u64 + 1);
++        assert_eq!(seal.request_epoch(), edit as u64 + 1);
++        assert_eq!(seal.generation(), 0);
++
++        // Aux must stay byte-stable through the publication.
++        let aux_after = std::fs::read(run.join("main.aux")).expect("aux after commit");
++        if aux_after != warm_aux {
++            let mut refusal = String::new();
++            writeln!(refusal, "category=AuxNotStableAcrossEditedPublications").unwrap();
++            writeln!(refusal, "edit={edit}").unwrap();
++            writeln!(refusal, "warm_aux_sha256={}", sha(&warm_aux)).unwrap();
++            writeln!(refusal, "edit{edit}_aux_sha256={}", sha(&aux_after)).unwrap();
++            writeln!(refusal, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++            std::fs::write(out.join("REFUSAL-aux-unstable.txt"), refusal)
++                .expect("refusal record");
++            panic!(
++                "REFUSAL: aux not byte-stable after edit {edit}; stopping without rescue"
++            );
++        }
++
++        // Oracle: put ONLY the actually admitted main bytes into the old
++        // prepass inputs; every other file stays prepublication.
++        let admitted_main = std::fs::read(run.join("main.tex"))
++            .expect("actual admitted main bytes still on disk");
++        assert_eq!(
++            admitted_main,
++            edited_source.as_bytes(),
++            "edit {edit}: admitted main differs from the declared marker source"
++        );
++        std::fs::write(oracle_dir.join("main.tex"), &admitted_main)
++            .expect("put the actual admitted main into the prepass oracle inputs");
++        let oracle = run_clean_oracle(&format, &oracle_dir);
++        std::fs::write(out.join(format!("oracle{edit}-terminal.bin")), &oracle.terminal)
++            .expect("oracle terminal");
++        std::fs::write(out.join(format!("oracle{edit}-status.txt")), status_tsv(&oracle.status))
++            .expect("oracle status");
++        let candidate = PassEvidence {
++            artifacts: candidate_artifacts,
++            terminal: candidate_terminal,
++            status: committed.status,
++            durable: durable_from_commit(&run, &committed.files),
++        };
++        std::fs::write(
++            out.join(format!("e{edit}-terminal.bin")),
++            &candidate.terminal,
++        )
++        .expect("candidate terminal");
++        std::fs::write(
++            out.join(format!("e{edit}-status.txt")),
++            status_tsv(&committed.status),
++        )
++        .expect("candidate status");
++        assert_same_pass(&candidate, &oracle, "edited same-owner commit");
++        let candidate_pdf =
++            std::fs::read(&committed.files.pdf.as_ref().expect("published PDF").path)
++                .expect("candidate PDF bytes");
++        let oracle_pdf = std::fs::read(oracle_dir.join("main.pdf")).expect("oracle PDF bytes");
++        assert_eq!(candidate_pdf, oracle_pdf, "edit {edit}: durable PDF bytes differ");
++
++        // Published name union: no preview path may enter publication.
++        let root = run.canonicalize().expect("canonical run root");
++        let mut names: Vec<String> = committed
++            .files
++            .published()
++            .iter()
++            .map(|file| {
++                let canonical = file.path.canonicalize().expect("canonical published path");
++                assert!(
++                    canonical.starts_with(&root),
++                    "published path escaped the attempt root: {}",
++                    file.path.display()
++                );
++                let name = file
++                    .path
++                    .file_name()
++                    .expect("published file name")
++                    .to_string_lossy();
++                assert!(
++                    !name.to_ascii_lowercase().contains("preview"),
++                    "edit {edit}: preview filename entered publication: {name}"
++                );
++                name.into_owned()
++            })
++            .collect();
++        names.sort();
++        let mut oracle_names: Vec<String> =
++            oracle.durable.iter().map(|(name, _)| name.clone()).collect();
++        oracle_names.sort();
++        assert_eq!(names, oracle_names, "edit {edit}: published name union differs");
++
++        // Pixel gate: decoded preview pixels equal the corresponding clean
++        // page at the same declared density.
++        let clean_png = render_dir.join(format!("clean-{edit}.png"));
++        render_page(&oracle_dir.join("main.pdf"), PAGE_TARGET, &clean_png)
++            .unwrap_or_else(|error| panic!("edit {edit}: clean render failed: {error}"));
++        let clean_bitmap = decode_png_rgba(&clean_png)
++            .unwrap_or_else(|error| panic!("edit {edit}: clean decode failed: {error}"));
++        assert_bitmaps_equal(&bitmap, &clean_bitmap, "edit {edit} pixels");
++
++        // Text gate: the preview page carries the actual edited marker, not
++        // an unchanged earlier page and not the unread page three.
++        let preview_text = pdf_text(&preview_pdf)
++            .unwrap_or_else(|error| panic!("edit {edit}: preview text: {error}"));
++        assert!(
++            preview_text.contains(EDITED_MARKERS[edit - 1]),
++            "edit {edit}: preview text lacks the edited marker"
++        );
++        assert!(
++            !preview_text.contains("Page three text"),
++            "edit {edit}: preview leaked page three"
++        );
++        let clean_text = pdf_text(&oracle_dir.join("main.pdf"))
++            .unwrap_or_else(|error| panic!("edit {edit}: clean text: {error}"));
++        assert!(
++            clean_text.contains(EDITED_MARKERS[edit - 1]),
++            "edit {edit}: clean oracle text lacks the edited marker"
++        );
++
++        // Immutable C and the staged snapshot through the whole round.
++        assert_eq!(
++            capture.fingerprint(), capture_fingerprint,
++            "edit {edit}: original C mutated"
++        );
++        assert_eq!(
++            preview_facts(staged.captured_vm()).expect("staged facts after commit"),
++            staged_facts,
++            "edit {edit}: staged snapshot mutated"
++        );
++        assert_eq!(staged.fingerprint(), staged_fingerprint);
++
++        // Facts lines for this edit (evidence write outside the wall).
++        let row_index = rows.len() - 1;
++        writeln!(facts, "edit{edit}.measured={}", edit >= FIRST_MEASURED_EDIT).unwrap();
++        writeln!(facts, "edit{edit}.marker={}", EDITED_MARKERS[edit - 1]).unwrap();
++        writeln!(facts, "edit{edit}.wall_ms={}", ms(rows[row_index].wall_ns)).unwrap();
++        writeln!(facts, "edit{edit}.head_before={}", edit).unwrap();
++        writeln!(facts, "edit{edit}.head_after={}", edit + 1).unwrap();
++        writeln!(facts, "edit{edit}.request_epoch={}", edit + 1).unwrap();
++        writeln!(facts, "edit{edit}.generation=0").unwrap();
++        writeln!(facts, "edit{edit}.staged_fingerprint={}", staged_fingerprint).unwrap();
++        writeln!(facts, "edit{edit}.preview_pdf={}", preview_pdf.display()).unwrap();
++        writeln!(facts, "edit{edit}.preview_png={}", preview_png.display()).unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.preview_sha256={}",
++            sha(&std::fs::read(&preview_pdf).expect("preview bytes"))
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.clean_png={}",
++            clean_png.display()
++        )
++        .unwrap();
++        writeln!(facts, "edit{edit}.pixels_equal=true").unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.bitmap={}x{}",
++            bitmap.width, bitmap.height
++        )
++        .unwrap();
++        writeln!(facts, "edit{edit}.text_marker_present=true").unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.candidate_pdf_sha256={}",
++            sha(&candidate_pdf)
++        )
++        .unwrap();
++        writeln!(facts, "edit{edit}.oracle_pdf_sha256={}", sha(&oracle_pdf)).unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.aux_sha256={}",
++            sha(&aux_after)
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.tail_continue_ms={}",
++            ms(rows[row_index].tail_continue_ns)
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "edit{edit}.tail_commit_ms={}",
++            ms(rows[row_index].tail_commit_ns)
++        )
++        .unwrap();
++        std::fs::write(out.join("primary-facts.txt"), &facts).expect("primary facts append");
++    }
++
++    // ---- summary over the declared measured set (edits 3-9) ----
++    let measured: Vec<&PhaseRow> = rows
++        .iter()
++        .filter(|row| row.measured)
++        .collect();
++    assert_eq!(
++        measured.len(),
++        MEASURED_EDITS,
++        "measured sample count must be exactly {MEASURED_EDITS}"
++    );
++    let mut summary = String::new();
++    writeln!(summary, "primary_row=status=PASS").unwrap();
++    writeln!(summary, "edits_total={TOTAL_EDITS}").unwrap();
++    writeln!(summary, "warmup_edits=1-2").unwrap();
++    writeln!(
++        summary,
++        "measured_edits={FIRST_MEASURED_EDIT}-{TOTAL_EDITS} (n={MEASURED_EDITS}, all retained)"
++    )
++    .unwrap();
++    let walls: Vec<u128> = {
++        let mut w: Vec<u128> = measured.iter().map(|row| row.wall_ns).collect();
++        w.sort_unstable();
++        w
++    };
++    let sum_walls: u128 = walls.iter().sum();
++    writeln!(summary, "wall_ms_min={}", ms(walls[0])).unwrap();
++    writeln!(summary, "wall_ms_median={}", ms(median(&walls))).unwrap();
++    writeln!(
++        summary,
++        "wall_ms_mean={}",
++        ms(sum_walls / walls.len() as u128)
++    )
++    .unwrap();
++    writeln!(summary, "wall_ms_max={}", ms(walls[walls.len() - 1])).unwrap();
++    for (label, pick) in [
++        ("write", (|row: &PhaseRow| row.write_ns) as fn(&PhaseRow) -> u128),
++        ("request", |row: &PhaseRow| row.request_ns),
++        ("admission", |row: &PhaseRow| row.admission_ns),
++        ("instantiate", |row: &PhaseRow| row.instantiate_ns),
++        ("continue", |row: &PhaseRow| row.continue_ns),
++        ("staged_capture", |row: &PhaseRow| row.staged_capture_ns),
++        ("extra_clone", |row: &PhaseRow| row.extra_clone_ns),
++        ("export_pdf", |row: &PhaseRow| row.export_pdf_ns),
++        ("render", |row: &PhaseRow| row.render_ns),
++        ("decode", |row: &PhaseRow| row.decode_ns),
++        ("tail_continue", |row: &PhaseRow| row.tail_continue_ns),
++        ("tail_commit", |row: &PhaseRow| row.tail_commit_ns),
++    ] {
++        let mut values: Vec<u128> = measured.iter().map(|row| pick(row)).collect();
++        values.sort_unstable();
++        writeln!(
++            summary,
++            "{label}_ms_median={}",
++            ms(median(&values))
++        )
++        .unwrap();
++    }
++    writeln!(summary, "reconciliation=phase_sum_minus_wall_ns_per_row_in_rows_tsv").unwrap();
++    writeln!(summary, "generation=0_throughout").unwrap();
++    writeln!(summary, "capture_fingerprint={capture_fingerprint}").unwrap();
++    writeln!(
++        summary,
++        "final_head={}",
++        session.continuity_head().unwrap_or(0)
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "final_request_epoch={}",
++        session.continuity_request_epoch().unwrap_or(0)
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "final_generation={}",
++        session.continuity_generation().unwrap_or(0)
++    )
++    .unwrap();
++    assert_eq!(
++        capture.fingerprint(), capture_fingerprint,
++        "original C mutated across the whole row"
++    );
++    writeln!(facts, "c_immutable_final=true").unwrap();
++    writeln!(facts, "aux_sha256_final={}", sha(&warm_aux)).unwrap();
++    writeln!(facts, "primary_row=status=PASS").unwrap();
++    writeln!(facts, "summary=summary.txt").unwrap();
++    std::fs::write(out.join("primary-facts.txt"), facts).expect("primary facts final");
++    writeln!(summary, "scope=bitmap-ready diagnostic latency, NOT UI display latency").unwrap();
++    writeln!(
++        summary,
++        "tail_note=tail continue/commit recorded separately; NOT summed with the preview wall"
++    )
++    .unwrap();
++    std::fs::write(out.join("summary.txt"), summary).expect("summary");
++}
++
++fn write_primary_predeclared(out: &Path, format: &Path, template: &Path) {
++    let source = std::fs::read(template.join("article.tex")).expect("article bytes");
++    let embedded = std::fs::read(template.join("embedded.pdf")).expect("embedded bytes");
++    let image = std::fs::read(template.join("loom.png")).expect("image bytes");
++    let mut text = String::new();
++    writeln!(text, "diagnostic=temporary-cfgtest-edit-to-bitmap-latency-primary-row").unwrap();
++    writeln!(text, "format={}", format.display()).unwrap();
++    writeln!(text, "format_sha256={}", sha(&std::fs::read(format).expect("format bytes"))).unwrap();
++    writeln!(text, "source={}", template.join("article.tex").display()).unwrap();
++    writeln!(text, "source_sha256={}", sha(&source)).unwrap();
++    writeln!(text, "original_marker={ORIGINAL_MARKER}").unwrap();
++    for (index, marker) in EDITED_MARKERS.iter().enumerate() {
++        writeln!(text, "edited_marker_{}={}", index + 1, marker).unwrap();
++    }
++    writeln!(text, "edited_markers_total={}", EDITED_MARKERS.len()).unwrap();
++    writeln!(text, "markers_distinct={}", {
++        let mut sorted: Vec<&str> = EDITED_MARKERS.to_vec();
++        sorted.sort_unstable();
++        sorted.dedup();
++        sorted.len() == EDITED_MARKERS.len()
++    })
++    .unwrap();
++    writeln!(text, "embedded_sha256={}", sha(&embedded)).unwrap();
++    writeln!(text, "image_sha256={}", sha(&image)).unwrap();
++    writeln!(text, "warmup_passes={DECLARED_WARM_PASSES}").unwrap();
++    writeln!(text, "edits_total={TOTAL_EDITS}").unwrap();
++    writeln!(text, "edits_warmup=1-2").unwrap();
++    writeln!(text, "edits_measured={FIRST_MEASURED_EDIT}-{TOTAL_EDITS} (n={MEASURED_EDITS})").unwrap();
++    writeln!(text, "profile=FieldSensitive+ContinuityEnabled+FixedClock946684800+CapturedTerminal+ClosedStdin").unwrap();
++    writeln!(text, "original_boundary=EndPreamble").unwrap();
++    writeln!(text, "immutable_c=count=1 (reused by every edit admission)").unwrap();
++    writeln!(text, "pause=AfterShippedPages({PAGE_TARGET})").unwrap();
++    writeln!(text, "renderer={PDFTOPPM}").unwrap();
++    writeln!(text, "renderer_flags=-png -r {RENDER_DPI} -f 1 -l 1 -singlefile").unwrap();
++    writeln!(
++        text,
++        "clean_page_flags=-png -r {RENDER_DPI} -f {PAGE_TARGET} -l {PAGE_TARGET} -singlefile"
++    )
++    .unwrap();
++    writeln!(text, "pixel_gate=exact decoded RGBA byte equality").unwrap();
++    writeln!(
++        text,
++        "primary_wall=source-write,request,admission,instantiate_edited,continue-page{PAGE_TARGET},\
++         staged-capture-validation-plus-clone,one-extra-deep-clone,finalizer-external-pdf-io-sync,\
++         pdftoppm-launch-render-output,png-load-decode-rgba"
++    )
++    .unwrap();
++    writeln!(text, "wall_clock=std::time::Instant").unwrap();
++    writeln!(text, "cpu_pin=3 (driver taskset), serial, CARGO_INCREMENTAL=0, warm cache via warmups").unwrap();
++    writeln!(text, "tail=continue+commit recorded separately after the wall").unwrap();
++    writeln!(
++        text,
++        "oracle=prepass copy BEFORE wall; ONLY actual admitted main copied after; ordinary clean run outside wall"
++    )
++    .unwrap();
++    writeln!(text, "generation=0 throughout").unwrap();
++    std::fs::write(out.join("PREDECLARED.txt"), text).expect("predeclared file");
++}
++
++// ---------------------------------------------------------------------------
++// Untimed real-paper feasibility probe: 02010 warm aux, page-25 checkpoint,
++// known unread late edit; request the ACTUAL edited physical page (27,
++// established from retained late-edit PDFs before this probe) and try the
++// existing checked staged capture there.  Any refusal is retained verbatim
++// and stops this row; no weaker clone route, no marker/page shift, no guard
++// change.
++// ---------------------------------------------------------------------------
++
++#[test]
++fn edited_preview_late_02010_page25_checkpoint_probe() {
++    let Some(format) = gated_format() else {
++        return;
++    };
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set LRS_PREVIEW_LATENCY_PROOF=1 for the bounded research"
++    );
++    let out = require_out(PROBE_OUT_ENV);
++    std::fs::create_dir_all(&out).expect("probe root");
++    let fixture = PathBuf::from(PROBE_FIXTURE);
++    if !fixture.join("main.tex").is_file() {
++        let mut report = String::new();
++        writeln!(report, "status=SKIPPED_NO_FIXTURE").unwrap();
++        writeln!(report, "fixture={}", fixture.display()).unwrap();
++        std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++        return;
++    }
++
++    let source_bytes = std::fs::read(fixture.join("main.tex")).expect("02010 source");
++    let marker = b"\\end{document}";
++    let offset = source_bytes
++        .windows(marker.len())
++        .rposition(|window| window == marker)
++        .expect("02010 final end document");
++    let mut edited_bytes = source_bytes.clone();
++    edited_bytes.splice(
++        offset..offset,
++        PROBE_LATE_EDIT.as_bytes().iter().copied(),
++    );
++    assert_ne!(edited_bytes, source_bytes, "probe edit must apply");
++    let fixture_aux = std::fs::read(fixture.join("main.aux")).expect("02010 warm aux");
++
++    // Declared BEFORE executing the probe: the physical page carrying the
++    // edited marker, established by inspecting the retained late-edit PDFs
++    // from the 2026-11-16 page-probe campaign (marker present on page 27,
++    // absent on pages 1-26 of both retained late-edit PDFs).
++    let mut predeclared = String::new();
++    writeln!(predeclared, "diagnostic=temporary-cfgtest-02010-page25-late-edit-feasibility-probe").unwrap();
++    writeln!(predeclared, "timed=NO_untimed_probe").unwrap();
++    writeln!(predeclared, "fixture={}", fixture.display()).unwrap();
++    writeln!(predeclared, "fixture_main_sha256={}", sha(&source_bytes)).unwrap();
++    writeln!(predeclared, "fixture_aux_sha256={}", sha(&fixture_aux)).unwrap();
++    writeln!(predeclared, "late_edit_text={PROBE_LATE_EDIT}").unwrap();
++    writeln!(predeclared, "late_edit_insertion_offset={offset}").unwrap();
++    writeln!(predeclared, "checkpoint=AfterShippedPages({PROBE_CHECKPOINT_PAGE})").unwrap();
++    writeln!(predeclared, "declared_edited_physical_page={PROBE_REQUESTED_PAGE}").unwrap();
++    writeln!(
++        predeclared,
++        "page_evidence=retained late-edit PDFs inspected BEFORE this probe: \
++         /var/tmp/lrs-page-probe-2026-11-16/primary-uninstrumented/artifacts/\
++         02010-warmaux-page25/branch-sample/main.pdf and .../expected-inmemory/main.pdf \
++         (27 pages; pdftotext page 27 contains the marker, pages <=26 do not)"
++    )
++    .unwrap();
++    writeln!(predeclared, "requested_page={PROBE_REQUESTED_PAGE}").unwrap();
++    writeln!(
++        predeclared,
++        "route=admit_main_suffix_edit+instantiate_edited+try_continue_until(page{PROBE_REQUESTED_PAGE})+\
++         existing checked snapshot_staged_replacement"
++    )
++    .unwrap();
++    writeln!(
++        predeclared,
++        "refusal_policy=retain typed refusal and STOP this row; no weaker clone route, \
++         no marker/page shift, no guard waiver"
++    )
++    .unwrap();
++    std::fs::write(out.join("PROBE-PREDECLARED.txt"), predeclared)
++        .expect("probe predeclared");
++
++    let run = out.join("run");
++    copy_tree_preserving(&fixture, &run);
++    let baseline_inv = inventory(&run);
++    std::fs::write(
++        out.join("probe-baseline-inventory.tsv"),
++        inventory_tsv(&baseline_inv),
++    )
++    .expect("probe baseline inventory");
++
++    let session = Session::new(&format, &run, field_sensitive_continuity_profile())
++        .expect("probe session");
++    let mut owner = session.start(disk_request()).expect("probe owner start");
++    let checkpoint = SnapshotBoundary::after_shipped_pages(PROBE_CHECKPOINT_PAGE)
++        .expect("positive checkpoint page");
++    match owner
++        .try_run_until(checkpoint)
++        .expect("probe run to checkpoint")
++    {
++        RunUntil::Paused(status) => assert_eq!(
++            status.pages, PROBE_CHECKPOINT_PAGE,
++            "actual shipped pages at the checkpoint"
++        ),
++        RunUntil::Finished(status) => {
++            panic!("02010 finished before the page-25 checkpoint: {status:?}")
++        }
++    }
++    assert_eq!(owner.phase(), AttemptPhase::Paused);
++    let checkpoint_snapshot = owner
++        .snapshot()
++        .expect("existing page-25 checkpoint capture C2");
++    assert_eq!(
++        checkpoint_snapshot.boundary(),
++        SnapshotBoundary::AfterShippedPages(
++            ShippedPageTarget::new(PROBE_CHECKPOINT_PAGE).expect("checkpoint target")
++        )
++    );
++    let checkpoint_fingerprint = checkpoint_snapshot.fingerprint();
++    let checkpoint_continuity = checkpoint_snapshot
++        .continuity
++        .as_ref()
++        .expect("checkpoint continuity binding");
++    assert_eq!(checkpoint_continuity.capture_request_epoch, 1);
++    assert_eq!(checkpoint_continuity.capture_head, 0);
++    assert_eq!(
++        checkpoint_continuity.capture_generation, 0,
++        "checkpoint capture generation"
++    );
++    let ledger_entries = checkpoint_snapshot
++        .observation_ledger()
++        .expect("FieldSensitive observation ledger")
++        .entries()
++        .len();
++    assert!(ledger_entries > 0, "FieldSensitive observation must stay enabled");
++
++    // P0: finish and commit the original so the live world is published.
++    let final_status = owner.try_continue().expect("finish 02010 P0");
++    assert_eq!(final_status.pages, PROBE_REQUESTED_PAGE);
++    let p0_terminal = terminal(&owner);
++    let p0 = owner.commit().expect("02010 P0 commit");
++    assert_eq!(p0.continuity_head, Some(1));
++    std::fs::write(out.join("p0-terminal.bin"), &p0_terminal).expect("P0 terminal");
++    std::fs::write(out.join("p0-status.txt"), status_tsv(&p0.status)).expect("P0 status");
++    let aux_after_p0 = std::fs::read(run.join("main.aux")).expect("aux after P0");
++    if aux_after_p0 != fixture_aux {
++        let mut report = String::new();
++        writeln!(report, "status=STOPPED_ROW").unwrap();
++        writeln!(report, "category=AuxNotStableThroughProbeP0").unwrap();
++        writeln!(report, "fixture_aux_sha256={}", sha(&fixture_aux)).unwrap();
++        writeln!(report, "p0_aux_sha256={}", sha(&aux_after_p0)).unwrap();
++        writeln!(report, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++        std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++        return;
++    }
++    // The prepass for the edit is the post-P0 published world: copy it BEFORE
++    // the live edit is written; only the actually admitted main goes into
++    // these old inputs AFTER the route has run.
++    let prepass = inventory(&run);
++    std::fs::write(out.join("probe-prepass-inventory.tsv"), inventory_tsv(&prepass))
++        .expect("probe prepass inventory");
++    let oracle_dir = out.join("oracle-edited");
++    copy_tree_preserving(&run, &oracle_dir);
++
++    // Known unread late main edit on the live disk, then the ordinary route.
++    std::fs::write(run.join("main.tex"), &edited_bytes).expect("probe late edit");
++    session
++        .request_source_revision(&disk_request())
++        .expect("probe explicit edited request");
++    assert_eq!(session.continuity_request_epoch(), Some(2));
++
++    let admission = match checkpoint_snapshot.admit_main_suffix_edit(&session, EditedInput::Disk)
++    {
++        Ok(admission) => admission,
++        Err(error) => {
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=AdmissionRefused").unwrap();
++            writeln!(report, "typed_error={error:?}").unwrap();
++            writeln!(report, "checkpoint=AfterShippedPages({PROBE_CHECKPOINT_PAGE})").unwrap();
++            writeln!(report, "requested_page={PROBE_REQUESTED_PAGE}").unwrap();
++            writeln!(report, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++    };
++    let mut edited_owner = match checkpoint_snapshot.instantiate_edited(admission) {
++        Ok(owner) => owner,
++        Err(error) => {
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=InstantiateRefused").unwrap();
++            writeln!(report, "typed_error={error:?}").unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++    };
++    let probe_branch_token = edited_owner
++        .branch_token()
++        .expect("probe branch token")
++        .clone();
++
++    // Request the ACTUAL edited page, not an earlier unchanged page.
++    let page_target = match ShippedPageTarget::new(PROBE_REQUESTED_PAGE) {
++        Ok(target) => target,
++        Err(error) => {
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=PageTargetInvalid").unwrap();
++            writeln!(report, "typed_error={error:?}").unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++    };
++    let paused_at_edited_page = match edited_owner.try_continue_until(page_target) {
++        Ok(RunUntil::Paused(status)) => status,
++        Ok(RunUntil::Finished(status)) => {
++            let capture_refusal = match edited_owner.snapshot_staged_replacement() {
++                Ok(_) => String::from("unexpectedly succeeded after finishing"),
++                Err(error) => format!("{error:?}"),
++            };
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=PauseUnavailableAtEditedPage").unwrap();
++            writeln!(
++                report,
++                "typed_outcome=RunUntil::Finished(pages={})",
++                status.pages
++            )
++            .unwrap();
++            writeln!(report, "staged_capture_after_finish={capture_refusal}").unwrap();
++            writeln!(
++                report,
++                "note=the last page ships during \\end{{document}}; no safe top-of-main_control \
++                 pause exists after it, so no checked staged snapshot can be taken at page \
++                 {PROBE_REQUESTED_PAGE}"
++            )
++            .unwrap();
++            writeln!(report, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++        Err(error) => {
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=ContinueUntilError").unwrap();
++            writeln!(report, "typed_error={error:?}").unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++    };
++    assert_eq!(
++        paused_at_edited_page.pages, PROBE_REQUESTED_PAGE,
++        "actual shipped pages at the probe pause"
++    );
++
++    // The existing checked staged capture at the actual edited page.
++    let staged = match edited_owner.snapshot_staged_replacement() {
++        Ok(staged) => staged,
++        Err(error) => {
++            let mut report = String::new();
++            writeln!(report, "status=STOPPED_ROW").unwrap();
++            writeln!(report, "category=StagedCaptureRefusedAtEditedPage").unwrap();
++            writeln!(report, "typed_error={error:?}").unwrap();
++            writeln!(report, "boundary=AfterShippedPages({PROBE_REQUESTED_PAGE})").unwrap();
++            let paused_vm = edited_owner.vm();
++            writeln!(
++                report,
++                "paused_facts.pages={} pending={:?} done={} fatal={} pdf_aborted={}",
++                paused_vm.total_pages,
++                paused_vm.pdf_pending_objects,
++                paused_vm.done,
++                paused_vm.fatal,
++                paused_vm.pdf_aborted
++            )
++            .unwrap();
++            let cursor = &paused_vm.files[0];
++            writeln!(
++                report,
++                "main_file_next={} main_file_lines={} eof={}",
++                cursor.next,
++                cursor.lines.len(),
++                cursor.next >= cursor.lines.len()
++            )
++            .unwrap();
++            writeln!(report, "action=HONEST_REFUSAL_STOP_NO_RESCUE").unwrap();
++            writeln!(
++                report,
++                "note=this refusal may show staged-reuse admission is stricter than a \
++                 future preview-only clone contract; REPORT, not fixed here"
++            )
++            .unwrap();
++            std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++            return;
++        }
++    };
++    let staged_binding = staged.staged.as_ref().expect("probe staged binding");
++    assert_eq!(staged_binding.from_generation, 0);
++    assert_eq!(staged_binding.to_generation, 1);
++    assert_eq!(staged_binding.request_epoch, 2);
++    assert_eq!(staged_binding.head_before, 1);
++    assert_eq!(staged_binding.head_after, 2);
++    let staged_fingerprint = staged.fingerprint();
++    let staged_facts = preview_facts(staged.captured_vm()).expect("probe staged facts");
++
++    // One external preview export from an exhaustive clone of the staged VM.
++    let preview_pdf = out.join("probe-preview.pdf");
++    assert!(!preview_pdf.exists());
++    let mut export_clone = deep_clone_vm(staged.captured_vm()).expect("probe exhaustive clone");
++    export_one_page_preview(&mut export_clone, &preview_pdf)
++        .expect("probe one-page preview export");
++    drop(export_clone);
++    let preview_png = out.join("probe-preview.png");
++    render_page(&preview_pdf, 1, &preview_png).expect("probe render");
++    let bitmap = decode_png_rgba(&preview_png).expect("probe decode");
++
++    // The edit feedback must be the actual edited page: the preview carries
++    // the late-edit marker, not an unchanged earlier page.
++    let preview_text = pdf_text(&preview_pdf).expect("probe preview text");
++    let marker_plain = "Edited suffix after the captured warm-aux first page.";
++    assert!(
++        preview_text.contains(marker_plain),
++        "probe preview text lacks the late-edit marker; refusing to present an \
++         unchanged earlier page as edit feedback"
++    );
++
++    // Continue + commit the SAME probe owner through the ordinary verified
++    // path and compare with the independent ordinary clean oracle.
++    let tail_status = edited_owner.try_continue().expect("probe tail continuation");
++    assert_eq!(tail_status.pages, PROBE_REQUESTED_PAGE);
++    let probe_artifacts = artifacts(&mut edited_owner);
++    let probe_terminal = terminal(&edited_owner);
++    let committed = edited_owner.commit().expect("probe ordinary verified commit");
++    assert_eq!(committed.continuity_head, Some(2));
++    let seal = committed
++        .files
++        .continuity_seal
++        .as_ref()
++        .expect("probe normal seal");
++    assert!(
++        seal.binds_branch(&probe_branch_token),
++        "probe seal must bind the same edited owner's branch token"
++    );
++    let candidate = PassEvidence {
++        artifacts: probe_artifacts,
++        terminal: probe_terminal.clone(),
++        status: committed.status,
++        durable: durable_from_commit(&run, &committed.files),
++    };
++    std::fs::write(out.join("probe-e1-terminal.bin"), &probe_terminal)
++        .expect("probe candidate terminal");
++    std::fs::write(out.join("probe-e1-status.txt"), status_tsv(&committed.status))
++        .expect("probe candidate status");
++
++    let admitted_main = std::fs::read(run.join("main.tex")).expect("probe admitted main");
++    assert_eq!(admitted_main, edited_bytes);
++    std::fs::write(oracle_dir.join("main.tex"), &admitted_main)
++        .expect("probe oracle admitted main");
++    let oracle = run_clean_oracle(&format, &oracle_dir);
++    std::fs::write(out.join("probe-oracle-terminal.bin"), &oracle.terminal)
++        .expect("probe oracle terminal");
++    std::fs::write(out.join("probe-oracle-status.txt"), status_tsv(&oracle.status))
++        .expect("probe oracle status");
++    assert_same_pass(&candidate, &oracle, "probe edited same-owner commit");
++    let candidate_pdf =
++        std::fs::read(&committed.files.pdf.as_ref().expect("published PDF").path)
++            .expect("probe candidate PDF bytes");
++    let oracle_pdf = std::fs::read(oracle_dir.join("main.pdf")).expect("probe oracle PDF bytes");
++    assert_eq!(candidate_pdf, oracle_pdf, "probe durable PDF bytes differ");
++
++    // Clean page 27 pixels at the same declared density.
++    let clean_png = out.join("probe-clean.png");
++    render_page(&oracle_dir.join("main.pdf"), PROBE_REQUESTED_PAGE, &clean_png)
++        .expect("probe clean render");
++    let clean_bitmap = decode_png_rgba(&clean_png).expect("probe clean decode");
++    assert_bitmaps_equal(&bitmap, &clean_bitmap, "probe pixels");
++
++    // Immutable checkpoint C2 through the whole probe.
++    assert_eq!(
++        checkpoint_snapshot.fingerprint(), checkpoint_fingerprint,
++        "probe checkpoint C2 mutated"
++    );
++    assert_eq!(
++        preview_facts(staged.captured_vm()).expect("probe staged facts after commit"),
++        staged_facts,
++        "probe staged snapshot mutated"
++    );
++    assert_eq!(staged.fingerprint(), staged_fingerprint);
++
++    let mut report = String::new();
++    writeln!(report, "status=SUPPORTED").unwrap();
++    writeln!(report, "scope=untimed_one_correctness_probe_only_no_timing_claim").unwrap();
++    writeln!(report, "checkpoint=AfterShippedPages({PROBE_CHECKPOINT_PAGE})").unwrap();
++    writeln!(report, "requested_page={PROBE_REQUESTED_PAGE}").unwrap();
++    writeln!(report, "checkpoint_fingerprint={checkpoint_fingerprint}").unwrap();
++    writeln!(report, "staged_fingerprint={staged_fingerprint}").unwrap();
++    writeln!(report, "ledger_entries_at_checkpoint={ledger_entries}").unwrap();
++    writeln!(report, "preview_pdf={}", preview_pdf.display()).unwrap();
++    writeln!(
++        report,
++        "preview_sha256={}",
++        sha(&std::fs::read(&preview_pdf).expect("probe preview bytes"))
++    )
++    .unwrap();
++    writeln!(report, "preview_text_has_late_edit_marker=true").unwrap();
++    writeln!(report, "pixels_equal=true").unwrap();
++    writeln!(
++        report,
++        "bitmap={}x{}",
++        bitmap.width, bitmap.height
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "candidate_pdf_sha256={}",
++        sha(&candidate_pdf)
++    )
++    .unwrap();
++    writeln!(report, "oracle_pdf_sha256={}", sha(&oracle_pdf)).unwrap();
++    writeln!(
++        report,
++        "aux_sha256={}",
++        sha(&std::fs::read(run.join("main.aux")).expect("probe final aux"))
++    )
++    .unwrap();
++    writeln!(report, "e1_head=2 request_epoch=2 generation=0").unwrap();
++    writeln!(
++        report,
++        "note=staged-reuse route supported at the actual edited page for THIS fixture; \
++         a real-paper latency campaign is root's next decision"
++    )
++    .unwrap();
++    std::fs::write(out.join("PROBE-RESULT.txt"), report).expect("probe result");
++}

@@ -1,0 +1,37 @@
+diagnostic=temporary-cfgtest-edit-to-bitmap-latency-primary-row
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/lrs-preview-latency-2026-11-18-1056/dev-runs/primary-fresh2/template/article.tex
+source_sha256=59292b0e83c57494e17b696e82be8d7f1750030c6a42a488977ea4500caa3d9f
+original_marker=Selected page two text A B a.
+edited_marker_1=Selected page two EDITED1 text A B a.
+edited_marker_2=Selected page two EDITED2 text A B a.
+edited_marker_3=Selected page two EDITED3 text A B a.
+edited_marker_4=Selected page two EDITED4 text A B a.
+edited_marker_5=Selected page two EDITED5 text A B a.
+edited_marker_6=Selected page two EDITED6 text A B a.
+edited_marker_7=Selected page two EDITED7 text A B a.
+edited_marker_8=Selected page two EDITED8 text A B a.
+edited_marker_9=Selected page two EDITED9 text A B a.
+edited_markers_total=9
+markers_distinct=true
+embedded_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+image_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+warmup_passes=2
+edits_total=9
+edits_warmup=1-2
+edits_measured=3-9 (n=7)
+profile=FieldSensitive+ContinuityEnabled+FixedClock946684800+CapturedTerminal+ClosedStdin
+original_boundary=EndPreamble
+immutable_c=count=1 (reused by every edit admission)
+pause=AfterShippedPages(2)
+renderer=/usr/bin/pdftoppm
+renderer_flags=-png -r 150 -f 1 -l 1 -singlefile
+clean_page_flags=-png -r 150 -f 2 -l 2 -singlefile
+pixel_gate=exact decoded RGBA byte equality
+primary_wall=source-write,request,admission,instantiate_edited,continue-page2,staged-capture-validation-plus-clone,one-extra-deep-clone,finalizer-external-pdf-io-sync,pdftoppm-launch-render-output,png-load-decode-rgba
+wall_clock=std::time::Instant
+cpu_pin=3 (driver taskset), serial, CARGO_INCREMENTAL=0, warm cache via warmups
+tail=continue+commit recorded separately after the wall
+oracle=prepass copy BEFORE wall; ONLY actual admitted main copied after; ordinary clean run outside wall
+generation=0 throughout

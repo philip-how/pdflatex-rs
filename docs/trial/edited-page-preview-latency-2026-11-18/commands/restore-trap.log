@@ -1,0 +1,4 @@
+=== restore trap fired 2026-11-18T11:26:47Z ===
+--- status after restore (must be empty) ---
+--- diff stat after restore (must be empty) ---
+protected_diff_41cc_to_HEAD_bytes=0

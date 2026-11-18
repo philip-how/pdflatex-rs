@@ -1,0 +1,22 @@
+\documentclass{article}
+\pdfcompresslevel=0
+\pdfobjcompresslevel=0
+\pdfgentounicode=1
+\pdfglyphtounicode{A}{0041}
+\pdfglyphtounicode{B}{0042}
+\pdfglyphtounicode{a}{0061}
+\font\ec=ecrm1000 at 10pt
+\begin{document}
+\section{Page one}\label{sec:one}
+\ec Page one text A B a.
+\newpage
+\section{Selected page two}
+\ec Selected page two EDITED6 text A B a. Ref \ref{sec:one}.
+\par\medskip
+\pdfximage width 3cm height 2cm {loom.png}\pdfrefximage\pdflastximage
+\par
+\pdfximage width 4cm height 2cm {embedded.pdf}\pdfrefximage\pdflastximage
+\newpage
+\section{Page three}
+\ec Page three text. No preview.
+\end{document}
