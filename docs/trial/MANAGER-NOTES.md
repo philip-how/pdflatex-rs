@@ -55,11 +55,17 @@ the same 900x600 viewport bit-for-bit as pdftoppm with AA enabled and text
 hinting off. This is parity, without timing. Sources and outputs: `/var/tmp/lrs-poppler-direct-probe.xElQuO`.
 Prototype a warm, isolated renderer process without adding a default dependency.
 
-Active Neon High warm worker prototype at local base `26e2d38d`, scratch only,
-shared root read-only. Task
-`node:delegated-task:command%3Amcp%3Afa6724d0-5c16-4087-8bc6-ff2a339a2973%3Adelegate-task%3Abe118d0c-f1fc-4f74-80af-f20298ffa72f`.
-65-minute cap, completion wakes root. Standalone C++ only, one matched
-viewport test, no production change. Launch free 4,904,873,984 B.
+Warm worker prototype completed in `/var/tmp/lrs-warm-poppler-worker-2026-12-05`.
+Matched viewport raster transport: 16.035 ms fresh Poppler vs 7.216 ms warm
+worker, paired saving 8.652 ms, nine exact frames, separate 5.439 ms startup.
+This measures PDF bytes to RGBA only. See the scratch receipt.
+
+Active Neon High opt-in integration on base `eee4ac64`, isolated checkout:
+`node:delegated-task:command%3Amcp%3Ad3fccd19-9551-447b-82ff-f520b247a532%3Adelegate-task%3A4919a438-1bc2-4315-bf86-261225e5f5e3`.
+100-minute cap, completion wakes root. No default native dependency or public API.
+Root removed 938,056,645 B of inactive compiler libraries and checked 2,201
+pins with no writers. Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-warm-integration.json`.
+Free before launch 5,128,982,528 B; first-build floor 4 GiB plus at least 500 MiB.
 
 ## Provider switch and resume
 
