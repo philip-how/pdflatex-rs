@@ -187,7 +187,8 @@ Candidate `325035be` in `t3-3d706a33-9628d93b1f0b89c2`. Four focused passes.
 Real 27-page paper, editing page 27 while viewing page 25: 68.044 to 30.324 ms
 median viewport latency, 37.753 ms paired saving, exact preview bytes and
 pixels. Final free space was 4,662,886,400 B, below the next first-build floor.
-Active Grok High source review with Fast off and 256k:
+Grok High issued a scoped GO with Fast off and 256k. Integrated locally.
+Full admission, current request checks, and earlier fallback all remain.
 `node:delegated-task:command%3Amcp%3A442f2c60-2c58-4651-a8fb-1fc5cd1399e1%3Adelegate-task%3Ab462705c-b539-40ee-bb41-42094d1e7316`.
 
 ## Provider switch and resume

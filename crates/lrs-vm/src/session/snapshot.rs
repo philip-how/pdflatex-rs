@@ -135,6 +135,29 @@ impl SnapshotBoundary {
     pub(crate) fn after_shipped_pages(pages: i32) -> Result<SnapshotBoundary, SnapshotTargetError> {
         ShippedPageTarget::new(pages).map(SnapshotBoundary::AfterShippedPages)
     }
+
+    /// True only when this boundary metadata and actual shipped physical page
+    /// count genuinely match an exact pause at `target_page`.
+    ///
+    /// `EndPreamble` is unrelated; `AfterFirstShipout` matches only when both
+    /// `target_page` and `actual_shipped_pages` are `1`;
+    /// `AfterShippedPages(bound)` matches only when `bound == target_page` and
+    /// `actual_shipped_pages == target_page.get()` (rejecting overshot or
+    /// mislabeled captures).
+    pub(crate) fn matches_exact_shipped_page(
+        self,
+        actual_shipped_pages: i32,
+        target_page: ShippedPageTarget,
+    ) -> bool {
+        if actual_shipped_pages != target_page.get() {
+            return false;
+        }
+        match self {
+            SnapshotBoundary::EndPreamble => false,
+            SnapshotBoundary::AfterFirstShipout => target_page.get() == 1,
+            SnapshotBoundary::AfterShippedPages(bound) => bound == target_page,
+        }
+    }
 }
 
 /// Opaque process-local identity for one successful original continuity run.
@@ -706,6 +729,13 @@ impl SessionSnapshot {
     /// Actual shipped physical page count captured in this immutable snapshot.
     pub(crate) fn shipped_pages(&self) -> i32 {
         self.vm.total_pages
+    }
+
+    /// True only when this snapshot's actual shipped page count and genuine
+    /// boundary metadata exactly match `target_page`.
+    pub(crate) fn is_exact_target_page(&self, target_page: ShippedPageTarget) -> bool {
+        self.boundary
+            .matches_exact_shipped_page(self.shipped_pages(), target_page)
     }
 
     pub(crate) fn lineage(&self) -> Option<&SnapshotLineage> {

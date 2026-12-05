@@ -144,7 +144,9 @@ pub(crate) struct RetainedPreviewTimings {
 /// [`SnapshotRetention`] pool. The live paused `owner` is returned for
 /// caller-controlled tail continuation, staging, commit, or discard.
 pub(crate) struct RetainedPagePreview {
-    /// Pool retention id of the selected checkpoint strictly before the target page.
+    /// Pool retention id of the selected checkpoint (strictly before the
+    /// target page on the default route, or verified exact-target / earlier
+    /// fallback on [`preview_page_from_retention_allowing_exact_target`]).
     pub(crate) selected_id: RetentionId,
     /// Actual shipped physical page count captured in the selected checkpoint.
     pub(crate) selected_captured_pages: i32,
@@ -156,6 +158,14 @@ pub(crate) struct RetainedPagePreview {
     pub(crate) owner: CompileAttempt,
     /// Per-phase wall timings for this preview call.
     pub(crate) timings: RetainedPreviewTimings,
+}
+
+impl RetainedPagePreview {
+    /// True when the selected checkpoint was already captured at the exported
+    /// target page, so no pre-preview continuation ran.
+    pub(crate) fn used_exact_target_capture(&self) -> bool {
+        self.selected_captured_pages == self.preview.page_number as i32
+    }
 }
 
 /// Result of opt-in retained-checkpoint page preview through a
@@ -268,9 +278,15 @@ fn prepare_retained_page_preview(
     expected_run: &RunToken,
     edited: EditedInput<'_>,
     target_page: ShippedPageTarget,
+    allow_exact_target: bool,
 ) -> Result<PreparedRetainedPreview, RetainedPreviewError> {
     let t_select = Instant::now();
-    let selected = match pool.select_before_page(session, expected_run, edited, target_page) {
+    let selection = if allow_exact_target {
+        pool.select_at_or_before_page(session, expected_run, edited, target_page)
+    } else {
+        pool.select_before_page(session, expected_run, edited, target_page)
+    };
+    let selected = match selection {
         SelectionOutcome::Selected(selected) => selected,
         SelectionOutcome::NotSelected(failure) => {
             return Err(RetainedPreviewError::Selection(failure));
@@ -279,6 +295,15 @@ fn prepare_retained_page_preview(
     let select = t_select.elapsed();
     let selected_id = selected.id.clone();
     let selected_captured_pages = selected.snapshot.shipped_pages();
+    let exact_target_hit =
+        allow_exact_target && selected.snapshot.is_exact_target_page(target_page);
+
+    if !exact_target_hit && selected_captured_pages >= target_page.get() {
+        return Err(RetainedPreviewError::TargetPageOvershot {
+            requested_page: target_page.get(),
+            actual_pages: selected_captured_pages,
+        });
+    }
 
     let t_instantiate = Instant::now();
     let mut owner = selected
@@ -286,28 +311,48 @@ fn prepare_retained_page_preview(
         .map_err(RetainedPreviewError::Instantiate)?;
     let instantiate = t_instantiate.elapsed();
 
-    let t_continue = Instant::now();
-    let status = match owner
-        .try_continue_until(target_page)
-        .map_err(RetainedPreviewError::Continue)?
-    {
-        RunUntil::Paused(status) => status,
-        RunUntil::Finished(status) => {
-            return Err(RetainedPreviewError::DocumentEndedBeforeTarget {
+    let continue_to_page = if exact_target_hit {
+        if owner.phase() != AttemptPhase::Paused {
+            return Err(RetainedPreviewError::Continue(
+                SnapshotContinueError::NotPaused,
+            ));
+        }
+        let actual_pages = owner.status().pages;
+        let exact_owner_boundary = owner.paused_at.is_some_and(|boundary| {
+            boundary.matches_exact_shipped_page(actual_pages, target_page)
+        });
+        if !exact_owner_boundary {
+            return Err(RetainedPreviewError::TargetPageOvershot {
                 requested_page: target_page.get(),
-                actual_pages: status.pages,
-                exit_failure: status.exit_failure,
+                actual_pages,
             });
         }
-    };
-    let continue_to_page = t_continue.elapsed();
+        Duration::ZERO
+    } else {
+        let t_continue = Instant::now();
+        let status = match owner
+            .try_continue_until(target_page)
+            .map_err(RetainedPreviewError::Continue)?
+        {
+            RunUntil::Paused(status) => status,
+            RunUntil::Finished(status) => {
+                return Err(RetainedPreviewError::DocumentEndedBeforeTarget {
+                    requested_page: target_page.get(),
+                    actual_pages: status.pages,
+                    exit_failure: status.exit_failure,
+                });
+            }
+        };
+        let elapsed = t_continue.elapsed();
 
-    if status.pages != target_page.get() {
-        return Err(RetainedPreviewError::TargetPageOvershot {
-            requested_page: target_page.get(),
-            actual_pages: status.pages,
-        });
-    }
+        if status.pages != target_page.get() {
+            return Err(RetainedPreviewError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: status.pages,
+            });
+        }
+        elapsed
+    };
 
     let t_export = Instant::now();
     let preview = owner
@@ -334,28 +379,11 @@ fn prepare_retained_page_preview(
     })
 }
 
-/// Choose the latest admissible checkpoint strictly before `target_page` from
-/// an existing read-only [`SnapshotRetention`] pool, instantiate it, continue
-/// to that exact physical page, export a standalone one-page PDF preview, and
-/// rasterize it through the caller-chosen [`PreviewRasterBackend`].
-///
-/// Reuses the full retention selector, edit admission, continuity/world/head/
-/// generation checks, and paused-owner preview export without modifying the
-/// pool, falling back to a clean compile, or committing. Returns the paused
-/// owner at `target_page` so the caller controls any subsequent tail
-/// continuation, staging, commit, or discard.
-pub(crate) fn preview_page_from_retention(
-    pool: &SnapshotRetention,
-    session: &Session,
-    expected_run: &RunToken,
-    edited: EditedInput<'_>,
-    target_page: ShippedPageTarget,
+fn finish_retained_page_preview(
+    prepared: PreparedRetainedPreview,
     raster_backend: &mut PreviewRasterBackend,
     raster_request: PreviewRasterRequest,
 ) -> Result<RetainedPagePreview, RetainedPreviewError> {
-    let prepared =
-        prepare_retained_page_preview(pool, session, expected_run, edited, target_page)?;
-
     let t_raster = Instant::now();
     let raster = raster_backend
         .rasterize_preview(&prepared.preview, raster_request)
@@ -378,6 +406,70 @@ pub(crate) fn preview_page_from_retention(
     })
 }
 
+/// Choose the latest admissible checkpoint strictly before `target_page` from
+/// an existing read-only [`SnapshotRetention`] pool, instantiate it, continue
+/// to that exact physical page, export a standalone one-page PDF preview, and
+/// rasterize it through the caller-chosen [`PreviewRasterBackend`].
+///
+/// Reuses the full retention selector, edit admission, continuity/world/head/
+/// generation checks, and paused-owner preview export without modifying the
+/// pool, falling back to a clean compile, or committing. Returns the paused
+/// owner at `target_page` so the caller controls any subsequent tail
+/// continuation, staging, commit, or discard.
+pub(crate) fn preview_page_from_retention(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut PreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<RetainedPagePreview, RetainedPreviewError> {
+    let prepared = prepare_retained_page_preview(
+        pool,
+        session,
+        expected_run,
+        edited,
+        target_page,
+        false,
+    )?;
+    finish_retained_page_preview(prepared, raster_backend, raster_request)
+}
+
+/// Explicit opt-in fast route for retained-checkpoint page preview that may
+/// consider a verified exact-target capture at `target_page` ahead of the
+/// existing strictly-earlier checkpoint fallback.
+///
+/// When an exact-target capture passes all normal session, continuity, world,
+/// request-epoch, readset, prefix, and `admit_main_suffix_edit` checks and its
+/// actual shipped count and genuine boundary metadata match `target_page`,
+/// this derives the same paused edited owner via `SelectedCheckpoint::instantiate`,
+/// skips pre-preview continuation (`timings.continue_to_page == Duration::ZERO`),
+/// and exports its already-shipped page through `export_last_shipped_page_preview`
+/// while preserving the pending control token and final publication checks for
+/// subsequent tail continuation and commit. When no verified exact-target
+/// capture is admissible (for example, the edit changed the viewed prefix), it
+/// falls back safely to the existing strictly-earlier checkpoint route.
+pub(crate) fn preview_page_from_retention_allowing_exact_target(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut PreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<RetainedPagePreview, RetainedPreviewError> {
+    let prepared = prepare_retained_page_preview(
+        pool,
+        session,
+        expected_run,
+        edited,
+        target_page,
+        true,
+    )?;
+    finish_retained_page_preview(prepared, raster_backend, raster_request)
+}
+
 /// Opt-in retained-checkpoint page preview backed by a one-entry
 /// [`CachedPreviewRasterBackend`].
 ///
@@ -397,8 +489,14 @@ pub(crate) fn preview_page_from_retention_cached(
     raster_backend: &mut CachedPreviewRasterBackend,
     raster_request: PreviewRasterRequest,
 ) -> Result<CachedRetainedPagePreview, RetainedPreviewError> {
-    let prepared =
-        prepare_retained_page_preview(pool, session, expected_run, edited, target_page)?;
+    let prepared = prepare_retained_page_preview(
+        pool,
+        session,
+        expected_run,
+        edited,
+        target_page,
+        false,
+    )?;
 
     let t_raster = Instant::now();
     let (raster, raster_cache_hit) = raster_backend
