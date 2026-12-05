@@ -90,6 +90,11 @@ Focused Grok High source review, Fast off and 256k:
 `node:delegated-task:command%3Amcp%3Acf550de3-5a93-449a-9b2b-0160227d52b6%3Adelegate-task%3A22eb6295-99ae-4768-94a6-f23569c8ff37`.
 Grok cleared the production changes. Integrated locally. Neon owns source work.
 
+Active Neon High preview pipeline optimization from `0c71db82`: use the
+latest admissible retained checkpoint before the requested physical page.
+Task `node:delegated-task:command%3Amcp%3A5646a710-7785-49ba-a11d-2e98fef6ea9b%3Adelegate-task%3A0b181948-6468-420f-a81b-0f84b0a52f38`.
+100-minute cap, no polling. Launch free 5,454,905,344 B.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
