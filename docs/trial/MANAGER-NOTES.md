@@ -12,13 +12,22 @@ measurement and review as short checks that support implementation. The
 reviewed 49 ms article result is sufficient to choose the next source change.
 A longer-paper comparison can wait until it informs a concrete design decision.
 
-Active Neon High implementation, local base `8d3a17a9`: remove whole-VM
+Completed Neon High implementation, local base `8d3a17a9`: remove whole-VM
 copies from paused-page preview export. Return one-page PDF bytes from
 a PDF-only finalization view. Keep owner/commit isolation and require one
 focused correctness check and one bounded paired measurement.
 Task `node:delegated-task:command%3Amcp%3A973abe3d-81a5-4f4b-9d6e-ed90c0cbb33e%3Adelegate-task%3Ade36df44-e74b-42d9-84dc-297a60525677`.
-100-minute cap, completion wakes root. First build floor 4 GiB + at least
-750 MiB. No compiler active at launch, about 5.59 GB free.
+Candidate `491091e2` in `t3-569b6ade-c95c7fd5b7e0149f`. One focused
+paired run: 47.063 to 36.266 ms median, paired saving 10.979 ms with
+exact preview PDF, bitmap and final publication. The old arm includes
+the staged snapshot drop within the wall. Eight focused preview and
+three PDF tests passed. No second benchmark planned.
+Active focused Codex 6.2 Sol High source gate:
+`node:delegated-task:command%3Amcp%3A155a26e6-9d3b-481b-91b6-642f91237bd1%3Adelegate-task%3Abe3731e2-6591-439e-a9d6-3c2102421b81`.
+15-minute cap, completion wakes root. Next engineering decision should
+target the roughly 21 ms remaining raster path or the still-expensive
+edited instantiation where a concrete design can remove work. Avoid
+another general benchmark campaign.
 
 ## Provider switch and resume
 
