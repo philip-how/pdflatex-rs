@@ -138,6 +138,12 @@ Shared capture candidate `2b9a7a37`: 3.309 ms paired preview saving on
 24 focused passes. Grok High scoped GO (256k, Fast off); integrated locally:
 `node:delegated-task:command%3Amcp%3A33b2b53f-79d6-45f8-bcbc-eb7077e9a820%3Adelegate-task%3A34a7675e-dad0-4db7-a4df-f0c50df88920`.
 
+Active Neon High opt-in unchanged-frame optimization from `45e2b538`:
+reuse a bounded raster only for exact PDF/request/backend identity, after
+fresh admission and export. Task
+`node:delegated-task:command%3Amcp%3A3e603faa-9d4c-4ebf-885a-fb2356d3d96d%3Adelegate-task%3Afc5ad3a6-94c1-4f9a-9903-3e71c28ffc5c`.
+90-minute cap, no polling. Launch free 5.34 GB.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
