@@ -1567,7 +1567,7 @@ fn edit_negative_forged_expected_line_facts_refused_with_identical_raw() {
         .expect("external disk source open");
 
     let mut forged = admission.readset.clone();
-    match &mut forged.observations[index] {
+    match &mut Arc::make_mut(&mut forged.observations)[index] {
         Observation::SourceOpen { line_count, .. } => *line_count += 1,
         _ => unreachable!(),
     }
@@ -1576,7 +1576,7 @@ fn edit_negative_forged_expected_line_facts_refused_with_identical_raw() {
     assert_eq!(error.category, "ExternalSourceLinesChanged", "{error:?}");
 
     let mut forged = admission.readset.clone();
-    match &mut forged.observations[index] {
+    match &mut Arc::make_mut(&mut forged.observations)[index] {
         Observation::SourceOpen {
             translated_lines_sha256,
             ..
@@ -1761,7 +1761,7 @@ fn field_sensitive_captured_unavailable_probe_refuses_edited_reuse() {
         .expect("explicit failure probe")
         .clone();
     let mut forged = admission.readset.clone();
-    forged.observations.push(unavailable);
+    Arc::make_mut(&mut forged.observations).push(unavailable);
     let error = super::edit::validate_readset(&forged, &admission.source)
         .expect_err("captured metadata failure must keep reuse unavailable");
     assert_eq!(error.category, "ExternalScalarMetadataUnavailable");
@@ -1831,7 +1831,7 @@ fn field_sensitive_scalar_runtime_guard_uses_actual_selected_field() {
 
     let mut readset = admission.readset.clone();
     readset.policy = ObservationPolicy::FieldSensitive;
-    readset.observations = probe_events;
+    readset.observations = Arc::new(probe_events);
     let mut layer = FileLayer::with_policy(
         run_root.clone(),
         run_root.clone(),
@@ -1902,7 +1902,7 @@ fn field_sensitive_scalar_runtime_does_not_use_overlay_receipt_as_external() {
 
     let mut readset = admission.readset.clone();
     readset.policy = ObservationPolicy::FieldSensitive;
-    readset.observations = overlay_events;
+    readset.observations = Arc::new(overlay_events);
     let mut layer = FileLayer::with_policy(
         run_root.clone(),
         run_root.clone(),

@@ -526,22 +526,72 @@ pub(crate) struct DerivedSourceBaseline {
     pub(crate) current_inode: Option<(u64, u64)>,
 }
 
+/// Immutable read-only readset evidence captured once per `SessionSnapshot`
+/// and shared across admissions and derived attempts via `Arc`.
+///
+/// Attempt-owned `OutputWrite` and `OutputVersion` events are omitted here
+/// because `EditReadset` queries and `validate_readset` treat them as no-ops;
+/// the snapshot's `ObservationLedger` still retains the complete sequence for
+/// baseline, aliasing, and staged-closure checks.
+pub(crate) struct CapturedReadset {
+    pub(crate) observations: Arc<Vec<Observation>>,
+    inherited_late_lookups: Arc<[LateLookup]>,
+    pub(crate) policy: ObservationPolicy,
+    pub(crate) local_baseline: Arc<LocalBaselineFingerprint>,
+    pub(crate) resolver_baseline: Arc<ResolverBaselineIdentity>,
+}
+
+pub(crate) fn is_readset_observation(event: &Observation) -> bool {
+    !matches!(
+        event,
+        Observation::OutputVersion { .. } | Observation::OutputWrite { .. }
+    )
+}
+
+pub(crate) fn capture_readset_evidence(vm: &crate::Vm) -> Option<Arc<CapturedReadset>> {
+    let ledger = vm.host.observation_ledger()?;
+    if !ledger.enabled() {
+        return None;
+    }
+    let local_baseline = ledger.local_baseline_arc()?;
+    let resolver_baseline = ledger.resolver_baseline_arc()?;
+    let observations: Vec<Observation> = ledger
+        .entries()
+        .iter()
+        .filter(|event| is_readset_observation(event))
+        .cloned()
+        .collect();
+    let inherited_late_lookups: Arc<[LateLookup]> = vm
+        .host
+        .attempt_layer()
+        .and_then(FileLayer::edit_guard)
+        .map(|guard| Arc::from(guard.late_lookups.as_slice()))
+        .unwrap_or_else(|| Arc::from([]));
+    Some(Arc::new(CapturedReadset {
+        observations: Arc::new(observations),
+        inherited_late_lookups,
+        policy: ledger.policy(),
+        local_baseline,
+        resolver_baseline,
+    }))
+}
+
 #[derive(Clone)]
 pub(crate) struct EditReadset {
-    pub(crate) observations: Vec<Observation>,
+    pub(crate) observations: Arc<Vec<Observation>>,
     // A late lookup binds entry spelling/link text as well as canonical target.
     // Ledger replay alone has weaker semantics; preserve these obligations when
     // a promoted snapshot becomes a new admission and guard.
-    inherited_late_lookups: Vec<LateLookup>,
+    inherited_late_lookups: Arc<[LateLookup]>,
     /// Captured observation profile.  FieldSensitive legitimately mixes full
     /// `Stat` (import) with scalar probes; any probe under another profile is
     /// a mismatch and fails closed.
     pub(crate) policy: ObservationPolicy,
-    pub(crate) local_baseline: LocalBaselineFingerprint,
+    pub(crate) local_baseline: Arc<LocalBaselineFingerprint>,
     /// Derived verified current world when continuity is enabled.  Captured
     /// observations/local baseline remain immutable history.
-    pub(crate) expected_world: Option<ExpectedLocalWorld>,
-    pub(crate) resolver_baseline: ResolverBaselineIdentity,
+    pub(crate) expected_world: Option<Arc<ExpectedLocalWorld>>,
+    pub(crate) resolver_baseline: Arc<ResolverBaselineIdentity>,
     pub(crate) env_sha256: [u8; 32],
     pub(crate) cwd: PathBuf,
     pub(crate) resolver: Arc<Kpse>,
@@ -1135,7 +1185,7 @@ impl EditReadset {
     }
 
     fn expected_whole_hash(&self, id: &Path) -> Option<[u8; 32]> {
-        for event in &self.observations {
+        for event in self.observations.iter() {
             match event {
                 Observation::SourceOpen {
                     target,
@@ -1211,6 +1261,24 @@ impl EditReadset {
             _ => None,
         })
     }
+
+    #[cfg(test)]
+    fn deep_clone_for_test(&self) -> EditReadset {
+        EditReadset {
+            observations: Arc::new((*self.observations).clone()),
+            inherited_late_lookups: Arc::from(self.inherited_late_lookups.as_ref()),
+            policy: self.policy,
+            local_baseline: Arc::new((*self.local_baseline).clone()),
+            expected_world: self
+                .expected_world
+                .as_ref()
+                .map(|world| Arc::new((**world).clone())),
+            resolver_baseline: Arc::new((*self.resolver_baseline).clone()),
+            env_sha256: self.env_sha256,
+            cwd: self.cwd.clone(),
+            resolver: Arc::clone(&self.resolver),
+        }
+    }
 }
 
 pub(crate) struct ExpectedLookup {
@@ -1241,10 +1309,10 @@ pub(crate) fn validate_readset(
             "inherited lookup budget exceeded",
         ));
     }
-    for lookup in &readset.inherited_late_lookups {
+    for lookup in readset.inherited_late_lookups.iter() {
         validate_late_lookup(readset, &view, lookup)?;
     }
-    for event in &readset.observations {
+    for event in readset.observations.iter() {
         match event {
             Observation::SourceOpen {
                 file_index,
@@ -2887,7 +2955,7 @@ pub(crate) fn admit(
         edited_raw_sha256,
     )?;
     if let Some(admission) = &continuity {
-        readset.expected_world = Some(admission.expected_world.clone());
+        readset.expected_world = Some(Arc::clone(&admission.expected_world));
     }
     validate_readset(&readset, &source).map_err(EditAdmissionError::ReadsetChanged)?;
     if !env_matches(session, &readset.resolver_baseline) {
@@ -2999,7 +3067,7 @@ fn build_continuity_admission(
     .map_err(EditAdmissionError::Continuity)?;
     Ok(Some(ContinuityAdmission {
         ticket,
-        expected_world: world,
+        expected_world: Arc::new(world),
         main,
     }))
 }
@@ -3052,6 +3120,19 @@ fn build_readset(
     snapshot: &super::snapshot::SessionSnapshot,
     session: &Session,
 ) -> Result<EditReadset, EditAdmissionError> {
+    if let Some(captured) = snapshot.captured_readset.as_ref() {
+        return Ok(EditReadset {
+            observations: Arc::clone(&captured.observations),
+            inherited_late_lookups: Arc::clone(&captured.inherited_late_lookups),
+            policy: captured.policy,
+            local_baseline: Arc::clone(&captured.local_baseline),
+            expected_world: None,
+            resolver_baseline: Arc::clone(&captured.resolver_baseline),
+            env_sha256: env_sha256(&session.env.vars),
+            cwd: session.env.cwd.clone(),
+            resolver: Arc::clone(session.resolver()),
+        });
+    }
     let ledger = snapshot
         .vm
         .host
@@ -3073,18 +3154,18 @@ fn build_readset(
         .clone();
     let resolver = Arc::new(session.resolver().fresh_memo_view());
     Ok(EditReadset {
-        observations: ledger.entries().to_vec(),
+        observations: Arc::new(ledger.entries().iter().cloned().collect()),
         inherited_late_lookups: snapshot
             .vm
             .host
             .attempt_layer()
             .and_then(FileLayer::edit_guard)
-            .map(|guard| guard.late_lookups.clone())
-            .unwrap_or_default(),
+            .map(|guard| Arc::from(guard.late_lookups.as_slice()))
+            .unwrap_or_else(|| Arc::from([])),
         policy: ledger.policy(),
-        local_baseline: local,
+        local_baseline: Arc::new(local),
         expected_world: None,
-        resolver_baseline,
+        resolver_baseline: Arc::new(resolver_baseline),
         env_sha256: env_sha256(&session.env.vars),
         cwd: session.env.cwd.clone(),
         resolver,
@@ -3133,8 +3214,20 @@ pub(crate) fn derive(
     }
     let branch_resolver = Arc::new(admission.readset.resolver.fresh_memo_view());
     layer.rebind_resolver(Arc::clone(&branch_resolver));
+    let readset = {
+        #[cfg(test)]
+        if snapshot.captured_readset.is_none() {
+            admission.readset.deep_clone_for_test()
+        } else {
+            admission.readset.clone()
+        }
+        #[cfg(not(test))]
+        {
+            admission.readset.clone()
+        }
+    };
     let guard = EditGuard::new(
-        admission.readset.clone(),
+        readset,
         admission.source.clone(),
         admission.edited_raw_sha256,
         admission.edited_raw.len() as u64,
@@ -3358,12 +3451,12 @@ mod validate_readset_read_tests {
                 xord_sha256: [0; 32],
             };
             let base_readset = EditReadset {
-                observations: Vec::new(),
-                inherited_late_lookups: Vec::new(),
+                observations: Arc::new(Vec::new()),
+                inherited_late_lookups: Arc::from([]),
                 policy: ObservationPolicy::Enabled,
-                local_baseline,
+                local_baseline: Arc::new(local_baseline),
                 expected_world: None,
-                resolver_baseline,
+                resolver_baseline: Arc::new(resolver_baseline),
                 env_sha256: env_sha256(&env_map),
                 cwd: canonical_root,
                 resolver,
@@ -3399,11 +3492,11 @@ mod validate_readset_read_tests {
             whole_sha256: [u8; 32],
         ) -> EditReadset {
             let mut readset = self.base_readset.clone();
-            readset.local_baseline = LocalBaselineFingerprint::capture(
+            readset.local_baseline = Arc::new(LocalBaselineFingerprint::capture(
                 std::slice::from_ref(&self.base_readset.cwd),
                 LocalBaselineCaps::default(),
-            );
-            readset.observations.push(Observation::Read {
+            ));
+            Arc::make_mut(&mut readset.observations).push(Observation::Read {
                 seq: 1,
                 target,
                 mode,
@@ -3618,18 +3711,18 @@ mod validate_readset_read_tests {
         assert_eq!(reads.len(), 4);
 
         let mut readset = fixture.base_readset.clone();
-        readset.local_baseline = LocalBaselineFingerprint::capture(
+        readset.local_baseline = Arc::new(LocalBaselineFingerprint::capture(
             std::slice::from_ref(&fixture.base_readset.cwd),
             LocalBaselineCaps::default(),
-        );
-        readset.observations = reads;
+        ));
+        readset.observations = Arc::new(reads);
         validate_readset(&readset, &fixture.main)
             .expect("all observe_read records must validate cleanly");
 
         // Flip result_sha256 on each recorded Observation::Read independently.
         for idx in 0..readset.observations.len() {
             let mut forged = readset.clone();
-            match &mut forged.observations[idx] {
+            match &mut Arc::make_mut(&mut forged.observations)[idx] {
                 Observation::Read { result_sha256, .. } => result_sha256[0] ^= 0xff,
                 _ => unreachable!(),
             }

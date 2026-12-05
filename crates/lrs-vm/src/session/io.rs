@@ -578,8 +578,21 @@ impl FileLayer {
         &self.ledger
     }
 
-    pub(crate) fn bind_resolver_baseline(&mut self, baseline: ResolverBaselineIdentity) {
+    pub(crate) fn bind_resolver_baseline(
+        &mut self,
+        baseline: impl Into<Arc<ResolverBaselineIdentity>>,
+    ) {
         self.ledger.bind_resolver_baseline(baseline);
+    }
+
+    /// Freeze captured ledger entries into immutable shared prefix storage.
+    pub(crate) fn freeze_observation_ledger_shared(&mut self) {
+        self.ledger.freeze_shared();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unshare_observation_ledger_for_test(&mut self) {
+        self.ledger.unshare_for_test();
     }
 
     /// Capture the bounded local-document baseline once, at snapshot time.

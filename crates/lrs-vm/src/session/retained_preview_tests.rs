@@ -663,6 +663,139 @@ TAIL-MARKER\n\
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn shared_capture_readset_filters_outputs_preserves_ledger_and_catches_fresh_changes() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("shared-capture-readset");
+    let template = build_article_template(&format, &root);
+    let run_dir = root.join("run");
+    copy_tree_preserving(&template, &run_dir);
+    let session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
+    let mut p0 = session.start(disk_request()).expect("p0 start");
+    match p0
+        .try_run_until(SnapshotBoundary::after_shipped_pages(1).unwrap())
+        .expect("pause page 1")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+        RunUntil::Finished(st) => panic!("finished early: {st:?}"),
+    }
+
+    let snapshot = p0.snapshot().expect("capture snapshot");
+    let snap_ledger = snapshot.observation_ledger().expect("snapshot ledger");
+    assert!(snap_ledger.shared_prefix_len_for_test() > 0);
+    assert_eq!(snap_ledger.tail_len_for_test(), 0);
+    let output_count = snap_ledger
+        .entries()
+        .iter()
+        .filter(|e| matches!(e, Observation::OutputVersion { .. } | Observation::OutputWrite { .. }))
+        .count();
+    assert!(
+        output_count > 0,
+        "article page-1 capture must record output events in the full ledger"
+    );
+    let captured = snapshot
+        .captured_readset
+        .as_ref()
+        .expect("snapshot must pre-capture readset evidence");
+    let expected_non_output: Vec<Observation> = snap_ledger
+        .entries()
+        .iter()
+        .filter(|e| super::edit::is_readset_observation(e))
+        .cloned()
+        .collect();
+    assert_eq!(*captured.observations, expected_non_output);
+    assert_eq!(
+        captured.observations.len() + output_count,
+        snap_ledger.entries().len()
+    );
+
+    // Finish and commit p0 so continuity head advances cleanly.
+    let done = p0.try_continue().expect("finish p0");
+    assert!(!done.exit_failure);
+    p0.commit().expect("commit p0");
+
+    // Two successive admissions reuse the exact same Arc-shared immutable
+    // readset observations, local baseline, and resolver baseline without
+    // deep-copying, and share the session's immutable resolver baseline.
+    let edit1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(run_dir.join("main.tex"), &edit1).expect("write edit 1");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request edit 1");
+    let adm1 = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admit edit 1");
+    let adm2 = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admit edit 1 second time");
+    assert!(Arc::ptr_eq(&adm1.readset.observations, &captured.observations));
+    assert!(Arc::ptr_eq(&adm2.readset.observations, &captured.observations));
+    assert!(Arc::ptr_eq(&adm1.readset.local_baseline, &captured.local_baseline));
+    assert!(Arc::ptr_eq(&adm1.readset.resolver_baseline, &captured.resolver_baseline));
+    assert!(adm1.readset.resolver.shares_immutable_baseline(session.resolver()));
+
+    // Instantiating branches shares the frozen observation-ledger prefix, and
+    // continuing appends only into the branch's private tail without copying
+    // the shared prefix or disturbing the snapshot or sibling branch.
+    let mut b1 = snapshot.instantiate_edited(adm1).expect("instantiate b1");
+    let b2 = snapshot.instantiate_edited(adm2).expect("instantiate b2");
+    assert!(
+        b1.observation_ledger()
+            .expect("b1 ledger")
+            .shares_prefix_with_for_test(snap_ledger)
+    );
+    assert!(
+        b2.observation_ledger()
+            .expect("b2 ledger")
+            .shares_prefix_with_for_test(snap_ledger)
+    );
+    assert_eq!(b1.observation_ledger().unwrap().tail_len_for_test(), 0);
+    assert_eq!(b2.observation_ledger().unwrap().tail_len_for_test(), 0);
+
+    let b1_status = b1.try_continue().expect("continue b1");
+    assert!(!b1_status.exit_failure);
+    let b1_ledger = b1.observation_ledger().expect("b1 ledger after continue");
+    assert!(b1_ledger.shares_prefix_with_for_test(snap_ledger));
+    assert!(
+        b1_ledger.tail_len_for_test() > 0,
+        "continuation must append new events to private tail"
+    );
+    assert_eq!(snap_ledger.tail_len_for_test(), 0);
+    assert_eq!(b2.observation_ledger().unwrap().tail_len_for_test(), 0);
+
+    // Mutating the local directory after a valid admission must STILL be caught
+    // freshly by both a new admission (no cross-validation caching) and b1's
+    // commit revalidation.
+    std::fs::write(run_dir.join("unexpected-new-file.tex"), b"fresh change\n")
+        .expect("write local mutation");
+    let err = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .err()
+        .expect("fresh local mutation must refuse admission");
+    assert!(
+        matches!(
+            err,
+            super::edit::EditAdmissionError::ReadsetChanged(ref m)
+                if m.category == "LocalBaselineChanged"
+        ),
+        "expected LocalBaselineChanged, got {err:?}"
+    );
+    let commit_err = b1.commit().expect_err("fresh local mutation must refuse commit");
+    let commit_msg = format!("{commit_err:?}");
+    assert!(
+        commit_msg.contains("LocalBaselineChanged")
+            || commit_msg.contains("world")
+            || commit_msg.contains("Stale"),
+        "expected fresh commit refusal, got {commit_msg}"
+    );
+    b2.discard();
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// Short paired release timing comparison in the exact same `preview_page_from_retention`
 /// workflow (2 warmup + 7 measured, alternating order):
 /// - Arm A (forced preamble): bounded pool containing only `EndPreamble` (page 0)
@@ -735,7 +868,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
         total_initial_run_ns: u128,
     }
 
-    let build_arm = |name: &str, extra_pages: &[i32]| -> PerfArm {
+    let build_arm = |name: &str, extra_pages: &[i32], unshare_capture: bool| -> PerfArm {
         let run_dir = root.join(name);
         copy_tree_preserving(&template_dir, &run_dir);
         let session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
@@ -743,6 +876,15 @@ fn paired_release_retained_checkpoint_preview_perf() {
         let mut p0 = session.start(disk_request()).expect("p0 start");
         let run_token = p0.run_token().expect("run token").clone();
         let mut pool = SnapshotRetention::new(NonZeroUsize::new(1 + extra_pages.len()).unwrap());
+
+        let retain_one = |pool: &mut SnapshotRetention, owner: &CompileAttempt| {
+            let mut snap = owner.snapshot().expect("capture snapshot");
+            if unshare_capture {
+                snap.unshare_readset_capture_for_test();
+            }
+            let snap = Arc::new(snap);
+            pool.retain(&session, snap).expect("retain snapshot");
+        };
 
         let mut capture_setup_ns = 0u128;
         match p0
@@ -753,7 +895,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
         let t_cap = Instant::now();
-        retain_paused(&mut pool, &session, &p0);
+        retain_one(&mut pool, &p0);
         capture_setup_ns += t_cap.elapsed().as_nanos();
 
         for &page in extra_pages {
@@ -765,7 +907,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
             let t_cap = Instant::now();
-            retain_paused(&mut pool, &session, &p0);
+            retain_one(&mut pool, &p0);
             capture_setup_ns += t_cap.elapsed().as_nanos();
         }
 
@@ -785,8 +927,13 @@ fn paired_release_retained_checkpoint_preview_perf() {
         }
     };
 
-    let arm_a = build_arm("arm-a-preamble", &[]);
-    let arm_b = build_arm("arm-b-retained", &arm_b_pages);
+    let capture_pair_check = std::env::var_os("LRS_CAPTURE_PAIR_CHECK").is_some();
+    let arm_a = if capture_pair_check {
+        build_arm("arm-a-unshared", &arm_b_pages, true)
+    } else {
+        build_arm("arm-a-preamble", &[], false)
+    };
+    let arm_b = build_arm("arm-b-retained", &arm_b_pages, false);
 
     let req = PreviewRasterRequest::viewport(150, vp);
     let (mut backend, backend_label) = match resolve_worker_binary() {
@@ -1057,7 +1204,13 @@ fn paired_release_retained_checkpoint_preview_perf() {
          CAPTURE_SETUP: A_preamble(1_snap) capture_only={:.3}ms initial_run_total={:.3}ms | \
          B_retained({}_snaps {:?}) capture_only={:.3}ms initial_run_total={:.3}ms (extra_capture={:+.3}ms)\n\
          pair\trole\torder\ta_sel_ms\tb_sel_ms\ta_inst_ms\tb_inst_ms\ta_cont_ms\tb_cont_ms\ta_exp_ms\tb_exp_ms\ta_rast_ms\tb_rast_ms\ta_pdf_ms\tb_pdf_ms\ta_vp_ms\tb_vp_ms\tvp_save_ms\ta_tail_ms\tb_tail_ms",
-        if use_02010 { "PAIRED_RETAINED_PREVIEW_02010_P27" } else { "PAIRED_RETAINED_PREVIEW_ARTICLE_P2" },
+        if capture_pair_check {
+            if use_02010 { "PAIRED_CAPTURE_UNSHARED_VS_SHARED_02010_P27" } else { "PAIRED_CAPTURE_UNSHARED_VS_SHARED_ARTICLE_P2" }
+        } else if use_02010 {
+            "PAIRED_RETAINED_PREVIEW_02010_P27"
+        } else {
+            "PAIRED_RETAINED_PREVIEW_ARTICLE_P2"
+        },
         backend_label,
         target_page.get(),
         ms(arm_a.capture_setup_ns),
@@ -1069,14 +1222,15 @@ fn paired_release_retained_checkpoint_preview_perf() {
         msi(arm_b.capture_setup_ns as i128 - arm_a.capture_setup_ns as i128),
     );
 
-    let (mut a_sel, mut b_sel) = (vec![], vec![]);
-    let (mut a_inst, mut b_inst) = (vec![], vec![]);
+    let (mut a_sel, mut b_sel, mut s_sel) = (vec![], vec![], vec![]);
+    let (mut a_inst, mut b_inst, mut s_inst) = (vec![], vec![], vec![]);
     let (mut a_cont, mut b_cont) = (vec![], vec![]);
     let (mut a_exp, mut b_exp) = (vec![], vec![]);
     let (mut a_rast, mut b_rast) = (vec![], vec![]);
     let (mut a_pdf, mut b_pdf, mut s_pdf) = (vec![], vec![], vec![]);
     let (mut a_vp, mut b_vp, mut s_vp) = (vec![], vec![], vec![]);
-    let (mut a_tail, mut b_tail) = (vec![], vec![]);
+    let (mut a_tail, mut b_tail, mut s_tail) = (vec![], vec![], vec![]);
+    let (mut a_whole, mut b_whole, mut s_whole) = (vec![], vec![], vec![]);
     let mut first_rgba: Option<Vec<u8>> = None;
 
     for pair in 1..=9 {
@@ -1097,7 +1251,15 @@ fn paired_release_retained_checkpoint_preview_perf() {
             (ra, rb)
         };
 
-        assert_eq!(ra.captured_pages, 0, "Arm A must start from EndPreamble");
+        if capture_pair_check {
+            assert_eq!(
+                ra.captured_pages,
+                if use_02010 { 25 } else { 1 },
+                "Arm A (unshared) must select same latest admissible checkpoint as Arm B"
+            );
+        } else {
+            assert_eq!(ra.captured_pages, 0, "Arm A must start from EndPreamble");
+        }
         assert_eq!(
             rb.captured_pages,
             if use_02010 { 25 } else { 1 },
@@ -1175,8 +1337,10 @@ fn paired_release_retained_checkpoint_preview_perf() {
         if measured {
             a_sel.push(ra.select_ns);
             b_sel.push(rb.select_ns);
+            s_sel.push(ra.select_ns as i128 - rb.select_ns as i128);
             a_inst.push(ra.inst_ns);
             b_inst.push(rb.inst_ns);
+            s_inst.push(ra.inst_ns as i128 - rb.inst_ns as i128);
             a_cont.push(ra.cont_ns);
             b_cont.push(rb.cont_ns);
             a_exp.push(ra.export_ns);
@@ -1191,6 +1355,12 @@ fn paired_release_retained_checkpoint_preview_perf() {
             s_vp.push(sv);
             a_tail.push(ra.tail_commit_ns);
             b_tail.push(rb.tail_commit_ns);
+            s_tail.push(ra.tail_commit_ns as i128 - rb.tail_commit_ns as i128);
+            let wa = ra.edit_to_vp_ns + ra.tail_commit_ns;
+            let wb = rb.edit_to_vp_ns + rb.tail_commit_ns;
+            a_whole.push(wa);
+            b_whole.push(wb);
+            s_whole.push(wa as i128 - wb as i128);
         }
     }
 
@@ -1200,18 +1370,21 @@ fn paired_release_retained_checkpoint_preview_perf() {
 
     println!(
         "SUMMARY (n=7): \
-         select A={:.3}ms B={:.3}ms | \
-         instantiate A={:.3}ms B={:.3}ms | \
+         select A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
+         instantiate A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
          continue A={:.3}ms B={:.3}ms ({:.2}x) | \
          export A={:.3}ms B={:.3}ms | \
          raster A={:.3}ms B={:.3}ms | \
          edit_to_pdf A={:.3}ms B={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
          edit_to_viewport A={:.3}ms B={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
-         tail_commit A={:.3}ms B={:.3}ms",
+         tail_commit A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
+         whole_edit_commit A={:.3}ms B={:.3}ms paired_save={:+.3}ms ({:.2}x)",
         ms(median_u128(&a_sel)),
         ms(median_u128(&b_sel)),
+        msi(median_i128(&s_sel)),
         ms(median_u128(&a_inst)),
         ms(median_u128(&b_inst)),
+        msi(median_i128(&s_inst)),
         ms(median_u128(&a_cont)),
         ms(median_u128(&b_cont)),
         median_u128(&a_cont) as f64 / median_u128(&b_cont).max(1) as f64,
@@ -1229,6 +1402,11 @@ fn paired_release_retained_checkpoint_preview_perf() {
         median_u128(&a_vp) as f64 / median_u128(&b_vp).max(1) as f64,
         ms(median_u128(&a_tail)),
         ms(median_u128(&b_tail)),
+        msi(median_i128(&s_tail)),
+        ms(median_u128(&a_whole)),
+        ms(median_u128(&b_whole)),
+        msi(median_i128(&s_whole)),
+        median_u128(&a_whole) as f64 / median_u128(&b_whole).max(1) as f64,
     );
 
     let _ = std::fs::remove_dir_all(&root);

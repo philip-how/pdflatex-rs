@@ -114,7 +114,7 @@ fn xord() -> [u8; 256] {
     std::array::from_fn(|i| i as u8)
 }
 
-fn observations(layer: &FileLayer) -> &[Observation] {
+fn observations(layer: &FileLayer) -> super::observation::LedgerEntries<'_> {
     layer.ledger().entries()
 }
 
@@ -990,7 +990,7 @@ fn field_sensitive_true_lookup_absence_has_only_lookup_receipt() {
     assert!(layer.find_file("absent.bin", Format::Tex).is_none());
     let events = observations(&layer);
     assert!(matches!(
-        events,
+        events.to_vec().as_slice(),
         [Observation::Lookup { absence: true, .. }]
     ));
     assert!(!events

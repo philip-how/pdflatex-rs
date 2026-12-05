@@ -290,6 +290,9 @@ pub(crate) struct SessionSnapshot {
     /// Process-local token binding edit admissions to this exact snapshot.
     pub(crate) capture_id: Arc<()>,
     pub(crate) edit_baseline: EditSnapshotBaseline,
+    /// Immutable read-only readset evidence captured once for this snapshot
+    /// and shared across admissions and derived attempts via `Arc`.
+    pub(crate) captured_readset: Option<Arc<edit::CapturedReadset>>,
     pub(crate) vm: Vm,
     /// Continuity-only original-run lineage.  `None` on the ordinary path.
     pub(crate) lineage: Option<SnapshotLineage>,
@@ -494,10 +497,13 @@ impl CompileAttempt {
             }
             None => None,
         };
-        // Freeze the snapshot's control-sequence table into a shared immutable
-        // base so every instantiated branch shares existing names and hash
-        // buckets in O(1) while keeping branch mutations private.
+        // Freeze the snapshot's control-sequence table and observation ledger
+        // into shared immutable storage so every admission and instantiated
+        // branch shares captured read-only data in O(1) while keeping branch
+        // mutations private.
         vm.state.eqtb.cs.freeze_shared();
+        vm.host.freeze_observation_ledger_shared();
+        let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -508,6 +514,7 @@ impl CompileAttempt {
             source_arg: self.source_arg.clone(),
             capture_id: Arc::new(()),
             edit_baseline,
+            captured_readset,
             vm,
             lineage: self.lineage.clone(),
             continuity,
@@ -653,6 +660,8 @@ impl CompileAttempt {
             main,
         };
         vm.state.eqtb.cs.freeze_shared();
+        vm.host.freeze_observation_ledger_shared();
+        let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -666,6 +675,7 @@ impl CompileAttempt {
                 source: derived.source,
                 prefix: derived.prefix,
             },
+            captured_readset,
             vm,
             lineage: Some(SnapshotLineage::StagedReplacement { run }),
             continuity: Some(continuity),
@@ -856,6 +866,16 @@ impl SessionSnapshot {
     #[cfg(test)]
     pub(crate) fn unshare_cs_table_for_test(&mut self) {
         self.vm.state.eqtb.cs.unshare_for_test();
+    }
+
+    /// Flatten shared observation-ledger storage and drop pre-captured readset
+    /// evidence so paired release benchmarks can compare the pre-change
+    /// unshared capture/admission path against the shared path on the exact
+    /// same captured state.
+    #[cfg(test)]
+    pub(crate) fn unshare_readset_capture_for_test(&mut self) {
+        self.vm.host.unshare_observation_ledger_for_test();
+        self.captured_readset = None;
     }
 
     #[cfg(test)]

@@ -20,6 +20,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use lrs_kpse::{Format, KpseSourceProvenance};
 use sha2::{Digest, Sha256};
@@ -675,24 +676,162 @@ impl LocalBaselineFingerprint {
     }
 }
 
+/// Maximum number of immutable shared prefix chunks retained before
+/// [`ObservationLedger::freeze_shared`] flattens them into a single slice.
+const MAX_SHARED_OBSERVATION_CHUNKS: usize = 8;
+
+/// Immutable captured prefix shared across snapshots and instantiated branches.
+/// Ordinary runs and unfrozen attempts keep [`SharedPrefix::Empty`] with zero
+/// heap allocation.
+#[derive(Clone, Debug, Default)]
+enum SharedPrefix {
+    #[default]
+    Empty,
+    Single(Arc<[Observation]>),
+    Chunks(Arc<[Arc<[Observation]>]>),
+}
+
+/// Borrowed view over an [`ObservationLedger`]'s logical entry sequence
+/// (immutable shared prefix followed by branch-private tail).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct LedgerEntries<'a> {
+    prefix: &'a SharedPrefix,
+    shared_len: usize,
+    tail: &'a [Observation],
+}
+
+impl<'a> LedgerEntries<'a> {
+    pub(crate) fn len(&self) -> usize {
+        self.shared_len + self.tail.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub(crate) fn iter(&self) -> LedgerEntriesIter<'a> {
+        match self.prefix {
+            SharedPrefix::Empty => LedgerEntriesIter {
+                chunks: &[],
+                current: self.tail.iter(),
+                tail: None,
+                remaining: self.tail.len(),
+            },
+            SharedPrefix::Single(chunk) => LedgerEntriesIter {
+                chunks: &[],
+                current: chunk.iter(),
+                tail: Some(self.tail.iter()),
+                remaining: self.shared_len + self.tail.len(),
+            },
+            SharedPrefix::Chunks(chunks) => {
+                if let Some((first, rest)) = chunks.split_first() {
+                    LedgerEntriesIter {
+                        chunks: rest,
+                        current: first.iter(),
+                        tail: Some(self.tail.iter()),
+                        remaining: self.shared_len + self.tail.len(),
+                    }
+                } else {
+                    LedgerEntriesIter {
+                        chunks: &[],
+                        current: self.tail.iter(),
+                        tail: None,
+                        remaining: self.tail.len(),
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn to_vec(&self) -> Vec<Observation> {
+        let mut out = Vec::with_capacity(self.len());
+        out.extend(self.iter().cloned());
+        out
+    }
+
+    #[cfg(test)]
+    pub(crate) fn contains(&self, value: &Observation) -> bool {
+        self.iter().any(|item| item == value)
+    }
+}
+
+pub(crate) struct LedgerEntriesIter<'a> {
+    chunks: &'a [Arc<[Observation]>],
+    current: std::slice::Iter<'a, Observation>,
+    tail: Option<std::slice::Iter<'a, Observation>>,
+    remaining: usize,
+}
+
+impl<'a> Iterator for LedgerEntriesIter<'a> {
+    type Item = &'a Observation;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            if let Some(item) = self.current.next() {
+                self.remaining -= 1;
+                return Some(item);
+            }
+            if let Some((first, rest)) = self.chunks.split_first() {
+                self.chunks = rest;
+                self.current = first.iter();
+                continue;
+            }
+            if let Some(tail) = self.tail.take() {
+                self.current = tail;
+                continue;
+            }
+            return None;
+        }
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.remaining, Some(self.remaining))
+    }
+}
+
+impl ExactSizeIterator for LedgerEntriesIter<'_> {}
+
+impl<'a> IntoIterator for LedgerEntries<'a> {
+    type Item = &'a Observation;
+    type IntoIter = LedgerEntriesIter<'a>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl<'a> IntoIterator for &LedgerEntries<'a> {
+    type Item = &'a Observation;
+    type IntoIter = LedgerEntriesIter<'a>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 /// Typed observation owner cloned with the attempt/snapshot.
 #[derive(Clone, Debug)]
 pub(crate) struct ObservationLedger {
     policy: ObservationPolicy,
-    entries: Vec<Observation>,
+    shared_prefix: SharedPrefix,
+    shared_len: usize,
+    tail: Vec<Observation>,
     next_seq: u64,
     overflowed: bool,
     unavailable: Option<ObservationUnavailable>,
     hashed_bytes: u64,
-    resolver_baseline: Option<ResolverBaselineIdentity>,
-    local_baseline: Option<LocalBaselineFingerprint>,
+    resolver_baseline: Option<Arc<ResolverBaselineIdentity>>,
+    local_baseline: Option<Arc<LocalBaselineFingerprint>>,
 }
 
 impl Default for ObservationLedger {
     fn default() -> ObservationLedger {
         ObservationLedger {
             policy: ObservationPolicy::Disabled,
-            entries: Vec::new(),
+            shared_prefix: SharedPrefix::Empty,
+            shared_len: 0,
+            tail: Vec::new(),
             next_seq: 0,
             overflowed: false,
             unavailable: Some(ObservationUnavailable::Disabled),
@@ -724,8 +863,16 @@ impl ObservationLedger {
         self.policy
     }
 
-    pub(crate) fn entries(&self) -> &[Observation] {
-        &self.entries
+    pub(crate) fn len(&self) -> usize {
+        self.shared_len + self.tail.len()
+    }
+
+    pub(crate) fn entries(&self) -> LedgerEntries<'_> {
+        LedgerEntries {
+            prefix: &self.shared_prefix,
+            shared_len: self.shared_len,
+            tail: &self.tail,
+        }
     }
 
     pub(crate) fn overflowed(&self) -> bool {
@@ -741,11 +888,90 @@ impl ObservationLedger {
     }
 
     pub(crate) fn resolver_baseline(&self) -> Option<&ResolverBaselineIdentity> {
-        self.resolver_baseline.as_ref()
+        self.resolver_baseline.as_deref()
+    }
+
+    pub(crate) fn resolver_baseline_arc(&self) -> Option<Arc<ResolverBaselineIdentity>> {
+        self.resolver_baseline.clone()
     }
 
     pub(crate) fn local_baseline(&self) -> Option<&LocalBaselineFingerprint> {
-        self.local_baseline.as_ref()
+        self.local_baseline.as_deref()
+    }
+
+    pub(crate) fn local_baseline_arc(&self) -> Option<Arc<LocalBaselineFingerprint>> {
+        self.local_baseline.clone()
+    }
+
+    /// Freeze owned `tail` entries into immutable shared prefix storage so a
+    /// snapshot and every instantiated branch share captured observations in
+    /// O(1), while continuation writes append into an empty private `tail`
+    /// without copying the shared prefix.
+    pub(crate) fn freeze_shared(&mut self) {
+        if self.tail.is_empty() {
+            return;
+        }
+        let tail = std::mem::take(&mut self.tail);
+        let added = tail.len();
+        match std::mem::take(&mut self.shared_prefix) {
+            SharedPrefix::Empty => {
+                self.shared_prefix = SharedPrefix::Single(Arc::from(tail));
+                self.shared_len = added;
+            }
+            SharedPrefix::Single(first) => {
+                let second: Arc<[Observation]> = Arc::from(tail);
+                self.shared_prefix = SharedPrefix::Chunks(Arc::from([first, second]));
+                self.shared_len += added;
+            }
+            SharedPrefix::Chunks(chunks) => {
+                if chunks.len() >= MAX_SHARED_OBSERVATION_CHUNKS {
+                    let mut flat = Vec::with_capacity(self.shared_len + added);
+                    for chunk in chunks.iter() {
+                        flat.extend(chunk.iter().cloned());
+                    }
+                    flat.extend(tail);
+                    self.shared_len = flat.len();
+                    self.shared_prefix = SharedPrefix::Single(Arc::from(flat));
+                } else {
+                    let mut next = Vec::with_capacity(chunks.len() + 1);
+                    next.extend(chunks.iter().cloned());
+                    next.push(Arc::from(tail));
+                    self.shared_prefix = SharedPrefix::Chunks(Arc::from(next));
+                    self.shared_len += added;
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unshare_for_test(&mut self) {
+        if self.shared_len == 0 {
+            return;
+        }
+        let mut flat = Vec::with_capacity(self.len());
+        flat.extend(self.entries().iter().cloned());
+        self.shared_prefix = SharedPrefix::Empty;
+        self.shared_len = 0;
+        self.tail = flat;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shared_prefix_len_for_test(&self) -> usize {
+        self.shared_len
+    }
+
+    #[cfg(test)]
+    pub(crate) fn tail_len_for_test(&self) -> usize {
+        self.tail.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shares_prefix_with_for_test(&self, other: &ObservationLedger) -> bool {
+        match (&self.shared_prefix, &other.shared_prefix) {
+            (SharedPrefix::Single(a), SharedPrefix::Single(b)) => Arc::ptr_eq(a, b),
+            (SharedPrefix::Chunks(a), SharedPrefix::Chunks(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
     }
 
     /// Future edit admission requires an opt-in, non-overflowed ledger.  The
@@ -770,13 +996,16 @@ impl ObservationLedger {
         if !first {
             let seq = self.next_seq;
             self.next_seq = self.next_seq.saturating_add(1);
-            self.entries.push(Observation::LedgerOverflow { seq });
+            self.tail.push(Observation::LedgerOverflow { seq });
         }
     }
 
-    pub(crate) fn bind_resolver_baseline(&mut self, baseline: ResolverBaselineIdentity) {
+    pub(crate) fn bind_resolver_baseline(
+        &mut self,
+        baseline: impl Into<Arc<ResolverBaselineIdentity>>,
+    ) {
         if self.enabled() {
-            self.resolver_baseline = Some(baseline);
+            self.resolver_baseline = Some(baseline.into());
         }
     }
 
@@ -793,7 +1022,7 @@ impl ObservationLedger {
                 _ => ObservationUnavailable::LocalBaselineOverflow,
             });
         }
-        self.local_baseline = Some(baseline);
+        self.local_baseline = Some(Arc::new(baseline));
     }
 
     /// Reserve hash budget before any bytes are hashed.  Returns false when
@@ -819,13 +1048,13 @@ impl ObservationLedger {
         if !self.enabled() || self.overflowed {
             return;
         }
-        if self.entries.len() >= MAX_OBSERVATIONS {
+        if self.len() >= MAX_OBSERVATIONS {
             self.mark_overflow(ObservationUnavailable::LedgerOverflow);
             return;
         }
         let seq = self.next_seq;
         self.next_seq = self.next_seq.saturating_add(1);
-        self.entries.push(event(seq));
+        self.tail.push(event(seq));
     }
 }
 
@@ -1045,5 +1274,119 @@ mod tests {
         );
         assert!(!bytes_capped.edit_available());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    fn dummy_lookup(seq: u64, tag: u8) -> Observation {
+        Observation::Lookup {
+            seq,
+            request: vec![tag],
+            format: Format::Tex,
+            origin: None,
+            target: None,
+            absence: true,
+        }
+    }
+
+    #[test]
+    fn shared_prefix_isolates_sibling_writes_and_preserves_multigen_order() {
+        let mut base = ObservationLedger::new(ObservationPolicy::FieldSensitive);
+        for tag in 0u8..5 {
+            base.record(|seq| dummy_lookup(seq, tag));
+        }
+        assert_eq!(base.shared_prefix_len_for_test(), 0);
+        assert_eq!(base.tail_len_for_test(), 5);
+
+        base.freeze_shared();
+        assert_eq!(base.shared_prefix_len_for_test(), 5);
+        assert_eq!(base.tail_len_for_test(), 0);
+
+        let mut branch_a = base.clone();
+        let mut branch_b = base.clone();
+        assert!(branch_a.shares_prefix_with_for_test(&base));
+        assert!(branch_b.shares_prefix_with_for_test(&base));
+
+        // First continuation writes append only into each branch's private tail;
+        // shared prefix pointer identity and sibling state stay untouched.
+        branch_a.record(|seq| dummy_lookup(seq, 100));
+        branch_b.record(|seq| dummy_lookup(seq, 200));
+        branch_b.record(|seq| dummy_lookup(seq, 201));
+
+        assert!(branch_a.shares_prefix_with_for_test(&base));
+        assert!(branch_b.shares_prefix_with_for_test(&base));
+        assert_eq!(base.entries().len(), 5);
+        assert_eq!(branch_a.entries().len(), 6);
+        assert_eq!(branch_a.tail_len_for_test(), 1);
+        assert_eq!(branch_b.entries().len(), 7);
+        assert_eq!(branch_b.tail_len_for_test(), 2);
+
+        let seqs_a: Vec<(u64, u8)> = branch_a
+            .entries()
+            .iter()
+            .map(|e| match e {
+                Observation::Lookup { seq, request, .. } => (*seq, request[0]),
+                _ => unreachable!(),
+            })
+            .collect();
+        assert_eq!(seqs_a, vec![(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 100)]);
+
+        // Exercise multi-generation freezing past MAX_SHARED_OBSERVATION_CHUNKS
+        // so both Chunks and flattening back to Single preserve exact order.
+        let mut chain = branch_b;
+        let mut expected_next_seq = 7u64;
+        for generation in 0..(MAX_SHARED_OBSERVATION_CHUNKS + 4) {
+            chain.freeze_shared();
+            assert_eq!(chain.tail_len_for_test(), 0);
+            let tag = 10u8 + generation as u8;
+            chain.record(|seq| dummy_lookup(seq, tag));
+            expected_next_seq += 1;
+        }
+        assert_eq!(chain.entries().len(), expected_next_seq as usize);
+        for (idx, event) in chain.entries().iter().enumerate() {
+            match event {
+                Observation::Lookup { seq, .. } => assert_eq!(*seq, idx as u64),
+                other => panic!("unexpected observation at {idx}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn shared_prefix_preserves_exact_overflow_boundary_and_marker() {
+        let mut base = ObservationLedger::new(ObservationPolicy::Enabled);
+        for i in 0..(MAX_OBSERVATIONS - 1) {
+            base.record(|seq| dummy_lookup(seq, (i & 0xff) as u8));
+        }
+        assert!(!base.overflowed());
+        assert_eq!(base.entries().len(), MAX_OBSERVATIONS - 1);
+
+        base.freeze_shared();
+        let mut branch = base.clone();
+        assert!(branch.shares_prefix_with_for_test(&base));
+
+        // Slot MAX_OBSERVATIONS - 1 fits cleanly in private tail.
+        branch.record(|seq| dummy_lookup(seq, 77));
+        assert!(!branch.overflowed());
+        assert!(branch.edit_admission_available());
+        assert_eq!(branch.entries().len(), MAX_OBSERVATIONS);
+        assert_eq!(branch.tail_len_for_test(), 1);
+
+        // Next record crosses MAX_OBSERVATIONS, records one LedgerOverflow marker
+        // with exact next_seq, and drops subsequent records without affecting base.
+        branch.record(|seq| dummy_lookup(seq, 88));
+        branch.record(|seq| dummy_lookup(seq, 99));
+        assert!(branch.overflowed());
+        assert!(!branch.edit_admission_available());
+        assert_eq!(branch.unavailable(), Some(&ObservationUnavailable::LedgerOverflow));
+        assert_eq!(branch.entries().len(), MAX_OBSERVATIONS + 1);
+        assert_eq!(
+            branch.entries().iter().last(),
+            Some(&Observation::LedgerOverflow {
+                seq: MAX_OBSERVATIONS as u64,
+            })
+        );
+
+        // Snapshot base remains clean and unaffected.
+        assert!(!base.overflowed());
+        assert!(base.edit_admission_available());
+        assert_eq!(base.entries().len(), MAX_OBSERVATIONS - 1);
     }
 }
