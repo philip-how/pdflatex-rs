@@ -34,10 +34,13 @@ Root reclaimed 408,975,867 bytes in inactive .rlib/.rmeta files from two old
 targets, after checking no writers and preserving 2,000 pins.
 Receipt: `/var/tmp/latex-rs-cache-maintenance-2026-12-05-preview-fix.json`.
 
-Next target: remove file writes and full-page bitmap work from viewport
-previews. Root probed the retained article preview with the same Poppler:
-stdin PDF equals path input and two 900x600 crops at 150 DPI exactly match
-the corresponding full-page pixels. This is a feasibility check, not timing.
+Active Neon High implementation on local base `5c555c77`: render a requested
+viewport from in-memory preview PDF bytes. No preview file or offscreen bitmap.
+Root confirmed same Poppler stdin parity and two exact 900x600 crops at 150 DPI.
+Task `node:delegated-task:command%3Amcp%3A155a26e6-9d3b-481b-91b6-642f91237bd1%3Adelegate-task%3A80d4c7ad-8a20-4bf8-b587-2a4295eaabf1`.
+90-minute cap, completion wakes root. First floor 4 GiB + at least 750 MiB,
+launch free 5,449,670,656 B. One focused parity/latency check for equal viewport
+pixels. No expanded benchmark or public/UI scope.
 
 ## Provider switch and resume
 
