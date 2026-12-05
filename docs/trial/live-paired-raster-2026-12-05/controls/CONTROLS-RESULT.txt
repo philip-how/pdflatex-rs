@@ -1,0 +1,56 @@
+scope=focused in-memory P6 parser negative/bounds/capture/positive controls (no broad suite)
+verified_runtime_cpu_pin=expected=3, affinity=[3], running_cpu=3, cpus_allowed_list=3
+wrong_magic_p5=REJECTED expected_needle=magic accepted=true
+wrong_magic_p5.error=ppm parse: wrong magic (expected P6), head "P5\n1 1\n255\n\0\0\0"
+wrong_magic_lowercase=REJECTED expected_needle=magic accepted=true
+wrong_magic_lowercase.error=ppm parse: wrong magic (expected P6), head "p6\n1 1\n255\n\0\0\0"
+magic_not_followed_by_whitespace=REJECTED expected_needle=whitespace accepted=true
+magic_not_followed_by_whitespace.error=ppm parse: expected one header whitespace byte at offset 2, found 0x78
+bad_width_nonnumeric=REJECTED expected_needle=digits accepted=true
+bad_width_nonnumeric.error=ppm parse: expected decimal digits at offset 3, found Some(120)
+bad_height_nonnumeric=REJECTED expected_needle=digits accepted=true
+bad_height_nonnumeric.error=ppm parse: expected decimal digits at offset 5, found Some(121)
+empty_width_token=REJECTED expected_needle=digits accepted=true
+empty_width_token.error=ppm parse: expected decimal digits at offset 3, found Some(10)
+unsupported_maxval_16bit=REJECTED expected_needle=maxval accepted=true
+unsupported_maxval_16bit.error=ppm parse: unsupported maxval 65535 (require 8-bit 255)
+unsupported_maxval_zero=REJECTED expected_needle=maxval accepted=true
+unsupported_maxval_zero.error=ppm parse: unsupported maxval 0 (require 8-bit 255)
+truncated_raster=REJECTED expected_needle=truncated accepted=true
+truncated_raster.error=ppm parse: truncated binary raster: expected 12 bytes, found 5
+trailing_extra_data=REJECTED expected_needle=extra accepted=true
+trailing_extra_data.error=ppm parse: trailing extra data after the raster: expected 3 bytes, found 4
+width_token_overflow=REJECTED expected_needle=overflows accepted=true
+width_token_overflow.error=ppm parse: header token overflows u32
+pixel_count_overflow=REJECTED expected_needle=overflows accepted=true
+pixel_count_overflow.error=ppm parse: pixel byte count overflows u64
+raster_two_bytes_short=REJECTED expected_needle=truncated accepted=true
+raster_two_bytes_short.error=ppm parse: truncated binary raster: expected 3 bytes, found 2
+zero_width=REJECTED expected_needle=zero accepted=true
+zero_width.error=ppm parse: zero dimension rejected (width/height must be >= 1)
+zero_height=REJECTED expected_needle=zero accepted=true
+zero_height.error=ppm parse: zero dimension rejected (width/height must be >= 1)
+comment_byte_rejected=REJECTED expected_needle=digits accepted=true
+comment_byte_rejected.error=ppm parse: expected decimal digits at offset 3, found Some(35)
+double_separator_rejected=REJECTED expected_needle=digits accepted=true
+double_separator_rejected.error=ppm parse: expected decimal digits at offset 5, found Some(32)
+missing_final_separator=REJECTED expected_needle=truncated accepted=true
+missing_final_separator.error=ppm parse: truncated before the next header token
+width_exceeds_fixture_bound=REJECTED expected_needle=exceed explicit bound accepted=true
+width_exceeds_fixture_bound.error=ppm parse: dimensions 1242x1 exceed explicit bound 1241x1754
+height_exceeds_fixture_bound=REJECTED expected_needle=exceed explicit bound accepted=true
+height_exceeds_fixture_bound.error=ppm parse: dimensions 1x1755 exceed explicit bound 1241x1754
+rgb_payload_exceeds_explicit_bound=REJECTED expected_needle=RGB payload accepted=true
+rgb_payload_exceeds_explicit_bound.error=ppm parse: RGB payload 18 bytes exceeds explicit bound 12 bytes
+rgba_expansion_exceeds_explicit_bound=REJECTED expected_needle=RGBA expansion accepted=true
+rgba_expansion_exceeds_explicit_bound.error=ppm parse: RGBA expansion 36 bytes exceeds explicit bound 32 bytes
+bounded_capture_exact_limit=PASS
+bounded_capture_limit_plus_one=REJECTED error=ppm capture: output exceeded explicit capture bound (16 bytes)
+binary_as_whitespace_preserved=PASS
+binary_all_whitespace_variants_preserved=PASS
+positive_tiny=PASS
+representative_ppm=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/cas/ppm/c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526.ppm
+representative_ppm_bytes=6530159
+representative_ppm_sha256=c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526
+representative_parse=PASS 1241x1754
+representative_rgba_sha256=03c57b1e27255f606912cf13b02bdae430eff7c558a6f7f4004b5d59ca5b26bc

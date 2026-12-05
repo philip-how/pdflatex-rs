@@ -1,0 +1,13 @@
+=== clean pre-mutation precheck 2026-12-05T04:22:15Z ===
+pwd=/home/philip/.t3/worktrees/latex-rs/t3-33d92ba2-bdf4c05166a68fc9
+branch=t3/paired-live-raster-experiment
+head=a151f186c529dab841269e9753692cec6d56d8de
+crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+accepted=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+protected_diff_41cc_to_HEAD_bytes=0
+--- git status --porcelain (must be empty) ---
+--- git diff --stat (must be empty) ---
+--- git diff --cached --stat (must be empty) ---
+--- active cargo/rustc/cc1/ld check ---
+NONE
+free_before_mutation=5641170944

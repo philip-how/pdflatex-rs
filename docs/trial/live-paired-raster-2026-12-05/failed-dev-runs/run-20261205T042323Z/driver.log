@@ -1,0 +1,16 @@
+=== driver start 2026-12-05T04:23:23Z ===
+run_dir=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042323Z
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-33d92ba2-bdf4c05166a68fc9
+staged_patch=/var/tmp/lrs-live-paired-raster-2026-12-05/staging/temporary-cfgtest.patch
+pre_mutation_check=CLEAN_EXACT
+renderer_pin_recorded=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042323Z/commands/renderer-pin.txt
+gate pre_mutation PASS free=5659992064 floor=5368709120 margin=291282944 (4GiB+1GiB_first_build)
+patch_sha256=9743bcf276ad7e61810f9bc4b5ff6c9b8326b0e0c71cf7d9d9604bbf9c321119
+patch_bytes=124300
+patched_file_hashes_recorded=4
+patch_reverse_applicability=OK
+gate release_build PASS free=5659734016 floor=5368709120 margin=291024896 (4GiB+1GiB_first_build)
+build_cmd=CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1 --message-format=json-render-diagnostics
+release_build_exit=0
+free_pre_build=5659734016 free_min_during_build=5659492352 free_post_build=5692764160 observed_peak_drop_bytes=241664
+ERROR: release helper executable not found in cargo JSON

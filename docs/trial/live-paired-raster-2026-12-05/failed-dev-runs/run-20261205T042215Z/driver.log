@@ -1,0 +1,16 @@
+=== driver start 2026-12-05T04:22:15Z ===
+run_dir=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042215Z
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-33d92ba2-bdf4c05166a68fc9
+staged_patch=/var/tmp/lrs-live-paired-raster-2026-12-05/staging/temporary-cfgtest.patch
+pre_mutation_check=CLEAN_EXACT
+renderer_pin_recorded=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042215Z/commands/renderer-pin.txt
+gate pre_mutation PASS free=5641011200 floor=5368709120 margin=272302080 (4GiB+1GiB_first_build)
+patch_sha256=385e3d7d31e1867b35f937960a90b15632dd8cb3d4a810a2a55251105d44f4cc
+patch_bytes=124305
+patched_file_hashes_recorded=4
+patch_reverse_applicability=OK
+gate release_build PASS free=5640753152 floor=5368709120 margin=272044032 (4GiB+1GiB_first_build)
+build_cmd=CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1 --message-format=json-render-diagnostics
+release_build_exit=101
+free_pre_build=5640753152 free_min_during_build=5640749056 free_post_build=5669486592 observed_peak_drop_bytes=4096
+ERROR: release build failed with rc=101; see /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042215Z/commands/cargo-release-build.log

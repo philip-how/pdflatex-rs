@@ -1,0 +1,33 @@
+base_head=a151f186c529dab841269e9753692cec6d56d8de
+branch=t3/paired-live-raster-experiment
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+accepted_crates=475c6a7c95fa465717e14f961f71ddf933defe3e
+pre_mutation_check=CLEAN_EXACT (commands/pre-mutation-check.txt; 0-byte protected diff vs 41cc4554)
+restore_trap_installed=BEFORE any mutation (2026-12-05T04:25:50Z)
+restore_trap_fired=2026-12-05T04:27:52Z (driver_exit=0; status/diff/cached diff empty; protected diff 0 bytes)
+temporary_patch=commands/temporary-cfgtest.patch
+temporary_patch_sha256=9743bcf276ad7e61810f9bc4b5ff6c9b8326b0e0c71cf7d9d9604bbf9c321119
+temporary_patch_bytes=124300
+temporary_patch_scope=4 files, all #[cfg(test)] (commands/worktree-patched-file-sha256.txt)
+build_command=CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1 --message-format=json-render-diagnostics
+canonical_target=/var/tmp/hyperref-canonical-role-2026-11-15/target
+compiled_artifact=/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+frozen_helper=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/commands/frozen/lrs_vm-live-paired-raster-release
+frozen_helper_bytes=10940296
+frozen_helper_sha256=1b82ce009cc129ddde60fe83ca4ce8ef19795944b36e845597218e0c20d7dbcb
+frozen_utc=2026-12-05T04:27:46Z
+frozen_test_list_total=542 (540 base + 2 live_paired_raster_tests; commands/frozen/test-list.txt)
+frozen_helper_rehashed_before_each_invocation=YES (2/2 exact matches in commands/test-execution.log)
+renderer_binary=/usr/bin/pdftoppm
+renderer_version=25.03.0
+renderer_sha256=6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3
+pdftotext_binary=/usr/bin/pdftotext
+pdftotext_version=25.03.0
+pdftotext_sha256=451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c
+genuine_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+genuine_format_bytes=11326570
+genuine_format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+raw_evidence_root=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z
+failed_dev_runs=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042215Z (rc=101), /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042323Z (rc=8)
+tests_executed=2 (live_paired_raster_primary_campaign, live_paired_raster_parser_controls)
+full_suite_not_run=540 base tests filtered out; accepted suite/corpus/format NOT rerun

@@ -1,0 +1,73 @@
+=== renderer and toolchain pin 2026-12-05T04:25:50Z ===
+--- binary hashes ---
+6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3  /usr/bin/pdftoppm
+451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c  /usr/bin/pdftotext
+--- pdftoppm -v ---
+pdftoppm version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+--- pdftoppm -h ---
+pdftoppm version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+Usage: pdftoppm [options] [PDF-file [PPM-file-prefix]]
+  -f <int>                                 : first page to print
+  -l <int>                                 : last page to print
+  -o                                       : print only odd pages
+  -e                                       : print only even pages
+  -singlefile                              : write only the first page and do not add digits
+  -scale-dimension-before-rotation         : for rotated pdf, resize dimensions before the rotation
+  -r <fp>                                  : resolution, in DPI (default is 150)
+  -rx <fp>                                 : X resolution, in DPI (default is 150)
+  -ry <fp>                                 : Y resolution, in DPI (default is 150)
+  -scale-to <int>                          : scales each page to fit within scale-to*scale-to pixel box
+  -scale-to-x <int>                        : scales each page horizontally to fit in scale-to-x pixels
+  -scale-to-y <int>                        : scales each page vertically to fit in scale-to-y pixels
+  -x <int>                                 : x-coordinate of the crop area top left corner
+  -y <int>                                 : y-coordinate of the crop area top left corner
+  -W <int>                                 : width of crop area in pixels (default is 0)
+  -H <int>                                 : height of crop area in pixels (default is 0)
+  -sz <int>                                : size of crop square in pixels (sets W and H)
+  -cropbox                                 : use the crop box rather than media box
+  -hide-annotations                        : do not show annotations
+  -mono                                    : generate a monochrome PBM file
+  -gray                                    : generate a grayscale PGM file
+  -displayprofile <string>                 : ICC color profile to use as the display profile
+  -defaultgrayprofile <string>             : ICC color profile to use as the DefaultGray color space
+  -defaultrgbprofile <string>              : ICC color profile to use as the DefaultRGB color space
+  -defaultcmykprofile <string>             : ICC color profile to use as the DefaultCMYK color space
+  -sep <string>                            : single character separator between name and page number, default - 
+  -forcenum                                : force page number even if there is only one page 
+  -png                                     : generate a PNG file
+  -jpeg                                    : generate a JPEG file
+  -jpegcmyk                                : generate a CMYK JPEG file
+  -jpegopt <string>                        : jpeg options, with format <opt1>=<val1>[,<optN>=<valN>]*
+  -overprint                               : enable overprint
+  -tiff                                    : generate a TIFF file
+  -tiffcompression <string>                : set TIFF compression: none, packbits, jpeg, lzw, deflate
+  -freetype <string>                       : enable FreeType font rasterizer: yes, no
+  -thinlinemode <string>                   : set thin line mode: none, solid, shape. Default: none
+  -aa <string>                             : enable font anti-aliasing: yes, no
+  -aaVector <string>                       : enable vector anti-aliasing: yes, no
+  -opw <string>                            : owner password (for encrypted files)
+  -upw <string>                            : user password (for encrypted files)
+  -q                                       : don't print any messages or errors
+  -progress                                : print progress info
+  -v                                       : print copyright and version info
+  -h                                       : print usage information
+  -help                                    : print usage information
+  --help                                   : print usage information
+  -?                                       : print usage information
+--- pdftotext -v ---
+pdftotext version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+--- toolchain ---
+cargo 1.99.1 (5f94df478 2026-08-27)
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+Linux philip-lenovo 6.17.0-41-generic #41-Ubuntu SMP PREEMPT_DYNAMIC Sat Jun 20 18:01:40 UTC 2026 x86_64 GNU/Linux
+nproc=8
+driver_affinity=pid 35266's current affinity list: 0-7
+--- genuine format ---
+11326570 /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt

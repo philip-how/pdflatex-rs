@@ -1,0 +1,24 @@
+Self-excluded manifest, fresh git-archive check, and independent verifier
+=========================================================================
+
+manifest=MANIFEST.sha256
+manifest_rule=all committed files in this packet except MANIFEST.sha256 itself
+
+1. Packet-only fresh archive verification (self-contained; requires no /var/tmp or git):
+   git archive --format=tar HEAD -- docs/trial/live-paired-raster-2026-12-05 | tar -xf - -C <fresh-empty-dir>
+   (cd <fresh-empty-dir>/docs/trial/live-paired-raster-2026-12-05 && sha256sum -c MANIFEST.sha256)
+   python3 <fresh-empty-dir>/docs/trial/live-paired-raster-2026-12-05/verify-packet.py --packet-only
+
+2. Full independent verification (run from a complete checkout with preserved /var/tmp evidence):
+   python3 docs/trial/live-paired-raster-2026-12-05/verify-packet.py
+   This performs zero disk writes: it verifies MANIFEST.sha256, git clean protected tree vs
+   41cc4554 and HEAD:crates=475c6a7c, in-memory patch reconstruction against a151f186 matching
+   commands/worktree-patched-file-sha256.txt, all 325 entries of RAW-MANIFEST.sha256 under
+   /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z, frozen helper and host
+   pdftoppm/pdftotext hashes, all timing arithmetic and predeclared criteria, independent
+   Pillow + pure-Python P6 pixel parity across all 9 pairs, and pdfinfo/pdftotext checks on
+   all 18 preview PDFs and 18 oracle PDFs.
+
+3. Protected tree and crates tree checks:
+   git diff 41cc4554d22dbd793dc1fecab4f939ceb37da9df HEAD -- crates scripts bench Cargo.toml Cargo.lock vendor .cargo | wc -c
+   git rev-parse HEAD:crates

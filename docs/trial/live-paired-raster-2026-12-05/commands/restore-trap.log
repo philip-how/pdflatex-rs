@@ -1,0 +1,9 @@
+=== restore trap installed 2026-12-05T04:25:50Z BEFORE any mutation ===
+=== restore trap fired 2026-12-05T04:27:52Z driver_exit=0 ===
+head_after=a151f186c529dab841269e9753692cec6d56d8de
+crates_after=475c6a7c95fa465717e14f961f71ddf933defe3e
+--- status after restore (must be empty) ---
+--- diff stat after restore (must be empty) ---
+--- cached diff stat after restore (must be empty) ---
+protected_diff_41cc_to_HEAD_bytes=0
+free_after_restore=5531160576

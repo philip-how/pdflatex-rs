@@ -1,0 +1,34 @@
+=== driver start 2026-12-05T04:25:50Z ===
+run_dir=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-33d92ba2-bdf4c05166a68fc9
+staged_patch=/var/tmp/lrs-live-paired-raster-2026-12-05/staging/temporary-cfgtest.patch
+pre_mutation_check=CLEAN_EXACT
+renderer_pin_recorded=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/commands/renderer-pin.txt
+gate pre_mutation PASS free=5684592640 floor=5368709120 margin=315883520 (4GiB+1GiB_first_build)
+patch_sha256=9743bcf276ad7e61810f9bc4b5ff6c9b8326b0e0c71cf7d9d9604bbf9c321119
+patch_bytes=124300
+patched_file_hashes_recorded=4
+patch_reverse_applicability=OK
+gate release_build PASS free=5684334592 floor=5368709120 margin=315625472 (4GiB+1GiB_first_build)
+build_cmd=CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1 --message-format=json-render-diagnostics
+release_build_exit=0
+free_pre_build=5684334592 free_min_during_build=5652361216 free_post_build=5684883456 observed_peak_drop_bytes=31973376
+release_helper_source=/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+gate pre_freeze PASS free=5684781056 floor=3745513472 margin=1939267584 (3GiB+500MiB_later_stage)
+frozen_helper=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/commands/frozen/lrs_vm-live-paired-raster-release
+frozen_sha256=1b82ce009cc129ddde60fe83ca4ce8ef19795944b36e845597218e0c20d7dbcb
+frozen_bytes=10940296
+frozen_utc=2026-12-05T04:27:46Z
+test_list_exit=0
+test_list_total=542
+test_list_live_paired_raster=2
+gate pre_run_live_paired_raster_primary_campaign PASS free=5673787392 floor=3745513472 margin=1928273920 (3GiB+500MiB_later_stage)
+live_paired_raster_primary_campaign_exit=0
+free_after_live_paired_raster_primary_campaign=5531144192
+gate post_run_live_paired_raster_primary_campaign PASS free=5531144192 floor=3745513472 margin=1785630720 (3GiB+500MiB_later_stage)
+representative_ppm_for_controls=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/cas/ppm/c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526.ppm
+gate pre_run_live_paired_raster_parser_controls PASS free=5531144192 floor=3745513472 margin=1785630720 (3GiB+500MiB_later_stage)
+live_paired_raster_parser_controls_exit=0
+free_after_live_paired_raster_parser_controls=5531131904
+gate post_run_live_paired_raster_parser_controls PASS free=5531131904 floor=3745513472 margin=1785618432 (3GiB+500MiB_later_stage)
+=== driver complete 2026-12-05T04:27:52Z ===
