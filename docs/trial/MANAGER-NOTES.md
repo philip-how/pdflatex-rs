@@ -71,10 +71,12 @@ Worker integration candidate `254c1d69` in `t3-d638cce2-987c8f28ff2b2c78`.
 Five focused passes. Same-fixture paired edit-to-viewport medians
 28.855 to 20.451 ms, 8.242 ms paired saving, nine exact viewport frames.
 Warm full-page mode can lose one edge pixel because Poppler C++ rounds
-fractional page sizes differently. Candidate awaits focused Cursor Grok High
-review, Fast off, 256k:
+fractional page sizes differently. Cursor Grok High issued a scoped GO with
+Fast off and 256k:
 `node:delegated-task:command%3Amcp%3A76d966dc-d3c6-43d8-8043-7d55510759d5%3Adelegate-task%3A73df4ccd-45b8-43f5-890f-47a496bd1b60`.
-15-minute cap. Codex coordinates only; source fixes go to Neon.
+Reviewed source integrated locally. Warm full-page returns its own bounded
+dimensions, while explicit viewport remains the bit-exact comparison path.
+Codex coordinates only; source fixes go to Neon.
 
 ## Provider switch and resume
 
