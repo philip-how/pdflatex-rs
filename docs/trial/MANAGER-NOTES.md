@@ -217,7 +217,10 @@ Candidate `7a12d00f` in `t3-a652e7fe-3bbc03f6a87941a9`. Same uncached
 page-27 visible edit: median viewport wall 49.846 to 45.650 ms, 4.142 ms
 paired saving. Preview plus commit saved 8.474 ms paired. Frozen helper
 `/var/tmp/lrs-readset-cache-v2-release`; 51 focused tests reported passed.
-Active focused Grok High gate on filesystem freshness and lookup semantics:
+Grok High scoped GO on filesystem freshness and lookup semantics. Integrated
+locally. Admission and commit each sample again. Within one validation call,
+a repeated observation shares the first filesystem sample for the same key,
+so a concurrent change after that sample can be missed within the call.
 `node:delegated-task:command%3Amcp%3Ab9474362-dbb1-41b5-bde5-19a8b4e4b900%3Adelegate-task%3A8564d830-3b36-4468-8f00-d7c5f8a2c642`.
 
 ## Provider switch and resume
