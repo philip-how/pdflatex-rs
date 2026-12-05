@@ -223,6 +223,14 @@ a repeated observation shares the first filesystem sample for the same key,
 so a concurrent change after that sample can be missed within the call.
 `node:delegated-task:command%3Amcp%3Ab9474362-dbb1-41b5-bde5-19a8b4e4b900%3Adelegate-task%3A8564d830-3b36-4468-8f00-d7c5f8a2c642`.
 
+Active Neon High engine optimization from `d2ba875e`: reduce actual TeX
+continuation cost for visible-content edits, with one focused regression
+and one short paired measurement. 90-minute cap.
+`node:delegated-task:command%3Amcp%3A03264578-8d98-4839-ad66-0d1426383689%3Adelegate-task%3Acdebf0ed-7e6a-48ed-b5c0-743c294232ee`.
+Root reclaimed 307,413,821 B of inactive compiler libraries with no writers
+and 2,833 pins unchanged. Free before launch 5,230,219,264 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-tex-replay.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
