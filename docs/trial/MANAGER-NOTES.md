@@ -78,6 +78,11 @@ Reviewed source integrated locally. Warm full-page returns its own bounded
 dimensions, while explicit viewport remains the bit-exact comparison path.
 Codex coordinates only; source fixes go to Neon.
 
+Active Neon High engine optimization from `671a30b0`: reduce edited-snapshot
+instantiation copies; one focused clone/isolation check and paired timing.
+Task `node:delegated-task:command%3Amcp%3A473b6a42-b27c-4c4f-b862-17488c7e67fe%3Adelegate-task%3A806e1bb2-ef1e-4525-b000-0b5b7302f482`.
+100-minute cap, no polling. Launch free 5,730,238,464 B.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
