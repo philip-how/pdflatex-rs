@@ -88,8 +88,9 @@ pub(crate) use observation::{
 };
 #[allow(unused_imports)]
 pub(crate) use preview::{
-    PausedPagePreview, PreviewExportError, RetainedPagePreview, RetainedPreviewError,
-    RetainedPreviewTimings, preview_page_from_retention,
+    CachedRetainedPagePreview, PausedPagePreview, PreviewExportError, RetainedPagePreview,
+    RetainedPreviewError, RetainedPreviewTimings, preview_page_from_retention,
+    preview_page_from_retention_cached,
 };
 #[allow(unused_imports)]
 pub(crate) use preview_raster::{
@@ -98,8 +99,8 @@ pub(crate) use preview_raster::{
 };
 #[allow(unused_imports)]
 pub(crate) use preview_raster_worker::{
-    PreviewRasterBackend, SUPPORTED_POPPLER_VERSION, WORKER_PROTO_VERSION,
-    WarmPopplerPreviewRasterizer,
+    CachedPreviewRasterBackend, PreviewRasterBackend, SUPPORTED_POPPLER_VERSION,
+    WORKER_PROTO_VERSION, WarmPopplerPreviewRasterizer,
 };
 
 use std::collections::HashMap;
