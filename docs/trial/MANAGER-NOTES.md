@@ -88,7 +88,7 @@ article instantiation, 1.443 ms for edit-to-viewport, 1.560 ms for paper
 instantiation. Focused branch isolation, format bytes and output parity pass.
 Focused Grok High source review, Fast off and 256k:
 `node:delegated-task:command%3Amcp%3Acf550de3-5a93-449a-9b2b-0160227d52b6%3Adelegate-task%3A22eb6295-99ae-4768-94a6-f23569c8ff37`.
-No review reruns or Codex implementations; Neon owns fixes if needed.
+Grok cleared the production changes. Integrated locally. Neon owns source work.
 
 ## Provider switch and resume
 

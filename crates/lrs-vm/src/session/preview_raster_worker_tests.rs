@@ -777,3 +777,583 @@ fn paired_release_warm_worker_vs_single_shot_viewport_perf() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(
+        Path::new(PDFTOPPM).is_file(),
+        "pdftoppm missing at {PDFTOPPM}"
+    );
+
+    let root = scratch("shared-cs-table-isolation");
+    let template = build_article_template(&format, &root);
+
+    // Verify ordinary non-snapshotted attempt keeps CsTable unshared.
+    let ordinary_dir = root.join("ordinary");
+    super::snapshot_tests::copy_tree_preserving(&template, &ordinary_dir);
+    let ordinary_session = Session::new(
+        &format,
+        &ordinary_dir,
+        SessionProfile {
+            clock: ClockProfile::Fixed {
+                secs: 946_684_800,
+                micros: 0,
+            },
+            terminal: TerminalPolicy::Capture,
+            stdin: StdinPolicy::Closed,
+            observation: ObservationPolicy::FieldSensitive,
+            continuity: ContinuityPolicy::Disabled,
+            ..SessionProfile::default()
+        },
+    )
+    .expect("ordinary session");
+    let mut ordinary = ordinary_session.start(disk_request()).expect("ordinary attempt");
+    match ordinary
+        .try_run_until(super::snapshot::SnapshotBoundary::EndPreamble)
+        .expect("ordinary pause")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 0),
+        RunUntil::Finished(status) => panic!("finished early: {status:?}"),
+    }
+    assert!(
+        ordinary.vm().state.eqtb.cs.shared_base_ptr().is_none(),
+        "ordinary path must not allocate a shared CsTable base"
+    );
+    let snap = ordinary.snapshot().expect("snapshot");
+    let _snap_ptr = snap
+        .captured_vm()
+        .state
+        .eqtb
+        .cs
+        .shared_base_ptr()
+        .expect("captured snapshot must freeze shared CsTable base");
+    assert_eq!(snap.captured_vm().state.eqtb.cs.local_entry_counts(), (0, 0, 0));
+    assert!(
+        ordinary.vm().state.eqtb.cs.shared_base_ptr().is_none(),
+        "snapshot capture must leave live owner unshared"
+    );
+    let snap_fp_before = snap.fingerprint();
+    drop(ordinary);
+
+    // Live continuity chain with two distinct edited branches creating
+    // disjoint branch-local control sequences and edited page-2 text.
+    let chain = start_warm_continuity_chain(&format, &template, &root, "live");
+    let chain_ptr = chain
+        .capture
+        .captured_vm()
+        .state
+        .eqtb
+        .cs
+        .shared_base_ptr()
+        .expect("chain capture must freeze shared CsTable base");
+    assert_eq!(
+        chain.capture.captured_vm().state.eqtb.cs.local_entry_counts(),
+        (0, 0, 0)
+    );
+    let chain_fp_before = chain.capture.fingerprint();
+
+    let edited_a = ARTICLE_SOURCE.replace(
+        ORIGINAL_MARKER,
+        "\\def\\branchALocalMacro{alpha}\\expandafter\\def\\csname branchACsnameOne\\endcsname{1}\\branchALocalMacro{} EDITED1",
+    );
+    let edited_b = ARTICLE_SOURCE.replace(
+        ORIGINAL_MARKER,
+        "\\def\\branchBLocalMacro{beta}\\expandafter\\def\\csname branchBCsnameTwo\\endcsname{2}\\branchBLocalMacro{} EDITED2",
+    );
+
+    // Admit and instantiate branch B first (kept paused to test isolation),
+    // then supersede with branch A as the live request.
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_b).expect("write B");
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request B");
+    let adm_b = chain
+        .capture
+        .admit_main_suffix_edit(&chain.session, EditedInput::Disk)
+        .expect("admit B");
+    let mut branch_b = chain
+        .capture
+        .instantiate_edited(adm_b)
+        .expect("instantiate B");
+
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_a).expect("write A");
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request A");
+    let adm_a = chain
+        .capture
+        .admit_main_suffix_edit(&chain.session, EditedInput::Disk)
+        .expect("admit A");
+    let mut branch_a = chain
+        .capture
+        .instantiate_edited(adm_a)
+        .expect("instantiate A");
+
+    assert_eq!(
+        branch_a.vm().state.eqtb.cs.shared_base_ptr(),
+        Some(chain_ptr)
+    );
+    assert_eq!(
+        branch_b.vm().state.eqtb.cs.shared_base_ptr(),
+        Some(chain_ptr)
+    );
+    assert_eq!(branch_a.vm().state.eqtb.cs.local_entry_counts(), (0, 0, 0));
+    assert_eq!(branch_b.vm().state.eqtb.cs.local_entry_counts(), (0, 0, 0));
+
+    // Continue branch A to page 2 and verify private csnames stay isolated.
+    match branch_a
+        .try_continue_until(ShippedPageTarget::new(2).expect("target 2"))
+        .expect("continue A to page 2")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 2),
+        RunUntil::Finished(status) => panic!("A finished early: {status:?}"),
+    }
+    assert!(
+        branch_a.vm().state.eqtb.lookup(b"branchALocalMacro").is_some(),
+        "branch A must intern its local macro"
+    );
+    assert!(
+        branch_a.vm().state.eqtb.lookup(b"branchACsnameOne").is_some(),
+        "branch A must intern its local csname"
+    );
+    assert_eq!(
+        chain.capture.captured_vm().state.eqtb.lookup(b"branchALocalMacro"),
+        None,
+        "snapshot must not see branch A csnames"
+    );
+    assert_eq!(
+        branch_b.vm().state.eqtb.lookup(b"branchALocalMacro"),
+        None,
+        "sibling branch B must not see branch A csnames"
+    );
+    assert_eq!(
+        chain.capture.captured_vm().state.eqtb.cs.local_entry_counts(),
+        (0, 0, 0)
+    );
+    assert_eq!(branch_b.vm().state.eqtb.cs.local_entry_counts(), (0, 0, 0));
+
+    // Staged replacement snapshot on branch A keeps sharing the frozen base.
+    let staged_a = branch_a
+        .snapshot_staged_replacement()
+        .expect("staged replacement on A");
+    assert_eq!(
+        staged_a.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(chain_ptr),
+        "staged replacement must keep sharing the frozen CsTable base"
+    );
+
+    // Export page-2 preview PDF from branch A and verify pixel parity against
+    // an independent clean oracle run of edited_a.
+    let preview_a = branch_a
+        .export_last_shipped_page_preview()
+        .expect("preview A");
+    assert_eq!(preview_a.page_number, 2);
+
+    let oracle_a = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-a");
+    let vp = PixelViewport {
+        x: 180,
+        y: 260,
+        width: 900,
+        height: 600,
+    };
+    let rasterizer = PopplerPreviewRasterizer::new();
+    let preview_rgba = rasterizer
+        .rasterize_preview(&preview_a, PreviewRasterRequest::viewport(150, vp))
+        .expect("raster preview A");
+
+    // Rasterize page 2 of clean oracle PDF at the exact same viewport via pdftoppm.
+    let oracle_pdf_path = root.join("oracle-a-main.pdf");
+    std::fs::write(&oracle_pdf_path, &oracle_a.pdf_bytes).expect("write oracle pdf");
+    let oracle_ppm = std::process::Command::new(PDFTOPPM)
+        .args([
+            "-r",
+            "150",
+            "-f",
+            "2",
+            "-l",
+            "2",
+            "-singlefile",
+            "-x",
+            "180",
+            "-y",
+            "260",
+            "-W",
+            "900",
+            "-H",
+            "600",
+        ])
+        .arg(&oracle_pdf_path)
+        .output()
+        .expect("pdftoppm oracle");
+    assert!(oracle_ppm.status.success(), "pdftoppm oracle failed");
+    let oracle_rgba = super::preview_raster::parse_p6_to_rgba(
+        &oracle_ppm.stdout,
+        PreviewRasterRequest::viewport(150, vp),
+        PreviewRasterLimits::default(),
+    )
+    .expect("decode oracle P6");
+    assert_eq!(preview_rgba.width, oracle_rgba.width);
+    assert_eq!(preview_rgba.height, oracle_rgba.height);
+    assert_eq!(
+        preview_rgba.rgba, oracle_rgba.rgba,
+        "shared CsTable preview viewport pixels must match clean oracle page 2 bit-for-bit"
+    );
+
+    // Continue and commit branch A; verify exact full publication vs clean oracle.
+    let final_a = branch_a.try_continue().expect("continue A to finish");
+    assert!(!final_a.exit_failure && final_a.pages == 3);
+    let term_a = terminal(&branch_a);
+    let committed_a = branch_a.commit().expect("commit A");
+    assert_committed_matches_oracle(&committed_a, &term_a, &oracle_a, "shared-cs branch A");
+
+    // Continue paused branch B independently (uncommitted) and verify it sees
+    // only its own local csnames and completes cleanly.
+    let final_b = branch_b.try_continue().expect("continue B to finish");
+    assert!(!final_b.exit_failure && final_b.pages == 3);
+    assert!(branch_b.vm().state.eqtb.lookup(b"branchBLocalMacro").is_some());
+    assert!(branch_b.vm().state.eqtb.lookup(b"branchBCsnameTwo").is_some());
+    assert_eq!(branch_b.vm().state.eqtb.lookup(b"branchALocalMacro"), None);
+
+    // Both snapshots remained immutable throughout.
+    assert_eq!(snap.fingerprint(), snap_fp_before);
+    assert_eq!(chain.capture.fingerprint(), chain_fp_before);
+    assert_eq!(
+        chain.capture.captured_vm().state.eqtb.cs.local_entry_counts(),
+        (0, 0, 0)
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Small paired release timing comparison on the accepted 3-page article
+/// (`EDITED1`..`EDITED9`, 2 warmup + 7 measured, alternating order) comparing:
+/// - Arm A: unshared `CsTable` baseline (`unshare_cs_table_for_test`)
+/// - Arm B: production structurally shared `CsTable` (`Arc<CsBase>`)
+/// Reports affected phase (`instantiate_ms`, `drop_owner_ms`), continuation
+/// (`continue_ms`), whole pre-raster wall (`edit_to_pdf_ms`), and whole
+/// edit-to-warm-viewport wall (`edit_to_viewport_ms`, 150 DPI 900x600 at
+/// 180,260), plus a small 27-page `02010` instantiation check if present.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn paired_release_shared_cs_table_instantiation_perf() {
+    use std::hint::black_box;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let Some(worker_bin) = resolve_worker_binary() else {
+        return;
+    };
+
+    let root = scratch("shared-cs-table-paired-perf");
+    let template = build_article_template(&format, &root);
+    let mut chain_a = start_warm_continuity_chain(&format, &template, &root, "arm-a");
+    chain_a.capture.unshare_cs_table_for_test();
+    assert!(chain_a.capture.captured_vm().state.eqtb.cs.shared_base_ptr().is_none());
+
+    let chain_b = start_warm_continuity_chain(&format, &template, &root, "arm-b");
+    assert!(chain_b.capture.captured_vm().state.eqtb.cs.shared_base_ptr().is_some());
+
+    let vp = PixelViewport {
+        x: 180,
+        y: 260,
+        width: 900,
+        height: 600,
+    };
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let mut warm =
+        WarmPopplerPreviewRasterizer::start(&worker_bin, PreviewRasterLimits::default())
+            .expect("start warm Poppler worker");
+
+    struct ArmRun {
+        inst_ns: u128,
+        cont_ns: u128,
+        edit_to_pdf_ns: u128,
+        e2e_ns: u128,
+        drop_ns: u128,
+        preview_bytes: Vec<u8>,
+        rgba: Vec<u8>,
+        committed: CommittedAttempt,
+        term: Vec<u8>,
+    }
+
+    let run_arm = |chain: &super::preview_tests::WarmContinuityChain,
+                   edited_source: &str,
+                   warm: &mut WarmPopplerPreviewRasterizer,
+                   expected_head: u64|
+     -> ArmRun {
+        let t_all = Instant::now();
+        std::fs::write(chain.run_dir.join("main.tex"), edited_source).expect("write edit");
+        chain
+            .session
+            .request_source_revision(&disk_request())
+            .expect("request edit");
+        let admission = chain
+            .capture
+            .admit_main_suffix_edit(&chain.session, EditedInput::Disk)
+            .expect("admit edit");
+        let t_ins = Instant::now();
+        let mut owner = chain
+            .capture
+            .instantiate_edited(admission)
+            .expect("instantiate edit");
+        let inst_ns = t_ins.elapsed().as_nanos();
+        let t_cont = Instant::now();
+        match owner
+            .try_continue_until(ShippedPageTarget::new(2).expect("target 2"))
+            .expect("continue to page 2")
+        {
+            RunUntil::Paused(status) => assert_eq!(status.pages, 2),
+            RunUntil::Finished(status) => panic!("finished early: {status:?}"),
+        }
+        let cont_ns = t_cont.elapsed().as_nanos();
+        let preview = owner
+            .export_last_shipped_page_preview()
+            .expect("export paused preview");
+        let edit_to_pdf_ns = t_all.elapsed().as_nanos();
+        let frame = warm.rasterize_preview(&preview, req).expect("warm viewport");
+        let e2e_ns = t_all.elapsed().as_nanos();
+
+        let final_status = owner.try_continue().expect("continue to finish");
+        assert!(!final_status.exit_failure && final_status.pages == 3);
+        let term = terminal(&owner);
+        let t_drop = Instant::now();
+        let committed = owner.commit().expect("commit");
+        let drop_ns = t_drop.elapsed().as_nanos();
+        assert_eq!(committed.continuity_head, Some(expected_head));
+
+        ArmRun {
+            inst_ns,
+            cont_ns,
+            edit_to_pdf_ns,
+            e2e_ns,
+            drop_ns,
+            preview_bytes: preview.bytes,
+            rgba: frame.rgba,
+            committed,
+            term,
+        }
+    };
+
+    println!(
+        "SCOPE=PAIRED_SHARED_CS_TABLE_ARTICLE_150DPI_900x600_WARM_WORKER\n\
+         pair\tedit\trole\torder\ta_inst_ms\tb_inst_ms\tinst_save_ms\ta_cont_ms\tb_cont_ms\ta_pdf_ms\tb_pdf_ms\tpdf_save_ms\ta_e2e_ms\tb_e2e_ms\te2e_save_ms\ta_commit_drop_ms\tb_commit_drop_ms"
+    );
+
+    let (mut a_inst, mut b_inst, mut s_inst) = (vec![], vec![], vec![]);
+    let (mut a_cont, mut b_cont) = (vec![], vec![]);
+    let (mut a_pdf, mut b_pdf, mut s_pdf) = (vec![], vec![], vec![]);
+    let (mut a_e2e, mut b_e2e, mut s_e2e) = (vec![], vec![], vec![]);
+    let (mut a_drop, mut b_drop, mut s_drop) = (vec![], vec![], vec![]);
+
+    for (idx, marker) in EDITED_MARKERS.iter().enumerate() {
+        let pair = idx + 1;
+        let measured = pair >= 3;
+        let role = if measured { "measured" } else { "warmup" };
+        let a_first = pair % 2 == 1;
+        let order = if a_first { "A_then_B" } else { "B_then_A" };
+        let edited_source = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, marker);
+        let expected_head = (pair + 1) as u64;
+
+        let (ra, rb) = if a_first {
+            let ra = run_arm(&chain_a, &edited_source, &mut warm, expected_head);
+            let rb = run_arm(&chain_b, &edited_source, &mut warm, expected_head);
+            (ra, rb)
+        } else {
+            let rb = run_arm(&chain_b, &edited_source, &mut warm, expected_head);
+            let ra = run_arm(&chain_a, &edited_source, &mut warm, expected_head);
+            (ra, rb)
+        };
+
+        assert_eq!(ra.preview_bytes, rb.preview_bytes, "pair {pair}: preview PDF diverged");
+        assert_eq!(ra.rgba, rb.rgba, "pair {pair}: RGBA diverged");
+        let oracle = run_clean_oracle(&format, &chain_b.run_dir, &root, &format!("p{pair}"));
+        assert_committed_matches_oracle(&ra.committed, &ra.term, &oracle, &format!("pair {pair} A"));
+        assert_committed_matches_oracle(&rb.committed, &rb.term, &oracle, &format!("pair {pair} B"));
+
+        let si = ra.inst_ns as i128 - rb.inst_ns as i128;
+        let sp = ra.edit_to_pdf_ns as i128 - rb.edit_to_pdf_ns as i128;
+        let se = ra.e2e_ns as i128 - rb.e2e_ns as i128;
+        let sd = ra.drop_ns as i128 - rb.drop_ns as i128;
+        let ms = |ns: u128| ns as f64 / 1_000_000.0;
+        let msi = |ns: i128| ns as f64 / 1_000_000.0;
+
+        println!(
+            "{pair}\tEDITED{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}",
+            ms(ra.inst_ns),
+            ms(rb.inst_ns),
+            msi(si),
+            ms(ra.cont_ns),
+            ms(rb.cont_ns),
+            ms(ra.edit_to_pdf_ns),
+            ms(rb.edit_to_pdf_ns),
+            msi(sp),
+            ms(ra.e2e_ns),
+            ms(rb.e2e_ns),
+            msi(se),
+            ms(ra.drop_ns),
+            ms(rb.drop_ns),
+        );
+
+        if measured {
+            a_inst.push(ra.inst_ns);
+            b_inst.push(rb.inst_ns);
+            s_inst.push(si);
+            a_cont.push(ra.cont_ns);
+            b_cont.push(rb.cont_ns);
+            a_pdf.push(ra.edit_to_pdf_ns);
+            b_pdf.push(rb.edit_to_pdf_ns);
+            s_pdf.push(sp);
+            a_e2e.push(ra.e2e_ns);
+            b_e2e.push(rb.e2e_ns);
+            s_e2e.push(se);
+            a_drop.push(ra.drop_ns);
+            b_drop.push(rb.drop_ns);
+            s_drop.push(sd);
+        }
+    }
+
+    warm.shutdown().expect("shutdown warm worker");
+
+    let median_i128 = |values: &[i128]| -> i128 {
+        let mut s = values.to_vec();
+        s.sort_unstable();
+        s[s.len() / 2]
+    };
+    let ms = |ns: u128| ns as f64 / 1_000_000.0;
+    let msi = |ns: i128| ns as f64 / 1_000_000.0;
+
+    println!(
+        "SUMMARY_ARTICLE (n=7): \
+         instantiate A={:.3}ms B={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
+         continue A={:.3}ms B={:.3}ms | \
+         edit_to_pdf A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
+         edit_to_viewport A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
+         commit_drop A={:.3}ms B={:.3}ms paired_save={:+.3}ms",
+        ms(median_u128(&a_inst)),
+        ms(median_u128(&b_inst)),
+        msi(median_i128(&s_inst)),
+        median_u128(&a_inst) as f64 / median_u128(&b_inst).max(1) as f64,
+        ms(median_u128(&a_cont)),
+        ms(median_u128(&b_cont)),
+        ms(median_u128(&a_pdf)),
+        ms(median_u128(&b_pdf)),
+        msi(median_i128(&s_pdf)),
+        ms(median_u128(&a_e2e)),
+        ms(median_u128(&b_e2e)),
+        msi(median_i128(&s_e2e)),
+        ms(median_u128(&a_drop)),
+        ms(median_u128(&b_drop)),
+        msi(median_i128(&s_drop)),
+    );
+
+    // Secondary scaling check on 27-page arxiv-2401.02010 at AfterShippedPages(25).
+    let p02010 = Path::new(
+        "/home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate",
+    );
+    if p02010.join("main.tex").is_file() {
+        let dir2 = root.join("02010");
+        std::fs::create_dir_all(&dir2).expect("mkdir 02010");
+        for entry in std::fs::read_dir(p02010).expect("readdir 02010") {
+            let entry = entry.expect("entry");
+            if entry.file_type().expect("ft").is_file() {
+                std::fs::copy(entry.path(), dir2.join(entry.file_name())).expect("copy 02010");
+            }
+        }
+        let session2 = Session::new(
+            &format,
+            &dir2,
+            SessionProfile {
+                clock: ClockProfile::Fixed {
+                    secs: 946_684_800,
+                    micros: 0,
+                },
+                terminal: TerminalPolicy::Capture,
+                stdin: StdinPolicy::Closed,
+                observation: ObservationPolicy::FieldSensitive,
+                continuity: ContinuityPolicy::Disabled,
+                ..SessionProfile::default()
+            },
+        )
+        .expect("02010 session");
+        let mut att2 = session2.start(disk_request()).expect("02010 start");
+        match att2
+            .try_run_until(super::snapshot::SnapshotBoundary::AfterShippedPages(
+                ShippedPageTarget::new(25).expect("target 25"),
+            ))
+            .expect("02010 pause 25")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 25),
+            RunUntil::Finished(st) => panic!("02010 finished early: {st:?}"),
+        }
+        let mut snap_a = att2.snapshot().expect("02010 snap A");
+        snap_a.unshare_cs_table_for_test();
+        let snap_b = att2.snapshot().expect("02010 snap B");
+
+        let (mut a_c, mut b_c, mut s_c, mut a_d, mut b_d, mut s_d) =
+            (vec![], vec![], vec![], vec![], vec![], vec![]);
+        for idx in 0..7 {
+            let a_first = idx % 2 == 0;
+            let (ac, ad, bc, bd) = if a_first {
+                let t0 = Instant::now();
+                let va = black_box(snap_a.instantiate(&session2).expect("inst A"));
+                let ac = t0.elapsed().as_nanos();
+                let t1 = Instant::now();
+                drop(black_box(va));
+                let ad = t1.elapsed().as_nanos();
+
+                let t2 = Instant::now();
+                let vb = black_box(snap_b.instantiate(&session2).expect("inst B"));
+                let bc = t2.elapsed().as_nanos();
+                let t3 = Instant::now();
+                drop(black_box(vb));
+                let bd = t3.elapsed().as_nanos();
+                (ac, ad, bc, bd)
+            } else {
+                let t2 = Instant::now();
+                let vb = black_box(snap_b.instantiate(&session2).expect("inst B"));
+                let bc = t2.elapsed().as_nanos();
+                let t3 = Instant::now();
+                drop(black_box(vb));
+                let bd = t3.elapsed().as_nanos();
+
+                let t0 = Instant::now();
+                let va = black_box(snap_a.instantiate(&session2).expect("inst A"));
+                let ac = t0.elapsed().as_nanos();
+                let t1 = Instant::now();
+                drop(black_box(va));
+                let ad = t1.elapsed().as_nanos();
+                (ac, ad, bc, bd)
+            };
+            if idx >= 2 {
+                a_c.push(ac);
+                b_c.push(bc);
+                s_c.push(ac as i128 - bc as i128);
+                a_d.push(ad);
+                b_d.push(bd);
+                s_d.push(ad as i128 - bd as i128);
+            }
+        }
+        println!(
+            "SUMMARY_02010_P25 (n=5): \
+             instantiate A={:.3}ms B={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
+             drop A={:.3}ms B={:.3}ms paired_save={:+.3}ms",
+            ms(median_u128(&a_c)),
+            ms(median_u128(&b_c)),
+            msi(median_i128(&s_c)),
+            median_u128(&a_c) as f64 / median_u128(&b_c).max(1) as f64,
+            ms(median_u128(&a_d)),
+            ms(median_u128(&b_d)),
+            msi(median_i128(&s_d)),
+        );
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}

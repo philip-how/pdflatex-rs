@@ -15,6 +15,11 @@
 //! Ownership rules:
 //! - `TokenList` (`Rc<[Token]>`), `FontFace`, `ParsedVf` and packet byte
 //!   slices are immutable handles; cloning keeps source sharing.
+//! - `Eqtb.cs` (`CsTable`) is frozen into an immutable `Arc<CsBase>` when a
+//!   `SessionSnapshot` is captured; instantiated branches share that base in
+//!   O(1) while keeping branch-local internings, frozen font-slot allocations,
+//!   and `set_name` overrides in private branch storage. Ordinary runs never
+//!   freeze a shared base.
 //! - `CharInfoStore` is `Rc<RefCell<Vec<CharInfo>>>` and is mutable.  The
 //!   clone keeps one fresh store per source identity, so source `char_base`
 //!   aliases survive and branches cannot mutate each other.  `State.fonts` is
@@ -489,6 +494,10 @@ impl CompileAttempt {
             }
             None => None,
         };
+        // Freeze the snapshot's control-sequence table into a shared immutable
+        // base so every instantiated branch shares existing names and hash
+        // buckets in O(1) while keeping branch mutations private.
+        vm.state.eqtb.cs.freeze_shared();
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -580,7 +589,7 @@ impl CompileAttempt {
         let head_after = head
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("publication head overflow".into()))?;
-        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
+        let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let derived = edit::capture_derived_edit_baseline_with_parent(&vm, ticket, parent_revision)
             .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
         check_revision_child(
@@ -643,6 +652,7 @@ impl CompileAttempt {
             world_digest: world.world_digest(),
             main,
         };
+        vm.state.eqtb.cs.freeze_shared();
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
                 session: Arc::clone(&self.session_identity()),
@@ -833,6 +843,14 @@ impl SessionSnapshot {
     #[cfg(test)]
     pub(crate) fn captured_vm(&self) -> &Vm {
         &self.vm
+    }
+
+    /// Flatten the shared control-sequence base back into private storage so
+    /// paired release benchmarks can compare the unshared baseline against
+    /// shared snapshot instantiation on the exact same captured state.
+    #[cfg(test)]
+    pub(crate) fn unshare_cs_table_for_test(&mut self) {
+        self.vm.state.eqtb.cs.unshare_for_test();
     }
 
     #[cfg(test)]
