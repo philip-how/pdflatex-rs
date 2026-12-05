@@ -1,23 +1,29 @@
 # latex-rs compact current handoff
 
-Actual2026-11-20~10:01UTC Friday allowed-clock guard run; provider still BLOCKED. Provider BLOCK below supersedes all older ACTIVE labels.
+Updated 2026-12-05 UTC. User authorized Antigravity Gemini 4 Neon High
+for engineering and research. Manager is Codex 6.2 Sol High.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
+The November provider block and DeepSeek pricing chain are recorded in 803f21c0.
 
-## BLOCKED provider quota — no active delegates/builds
+## Provider switch and resume
 
-Actual18Nov12:16UTC. OpenCode Go MONTHLY USAGE LIMIT reached. Latest GLM rastertask
-f391549a terminalFAILED, activeRunId=null/pending0; all prior tasks COMPLETE.
-NO automatic OpenCodeGo/DeepSeek/GLM retry, free-model/provider fallback, ExtraUsage,
-Arena route or failedchildrestart until USER resolves/authorizes next action.
-Grok onehour permission expired10:51. TwoArena strategic reserves remain untouched.
-At20Nov10:00 actual latestnotes/root clean/no compiler, no active paid IDs; no
-cancellations needed, no provider/engineering launch. FIRST updated SAME75b3/c5ec
-and VERIFIED enabled/binding/exactnext2026-11-23T00:55:00.000Z. Friday10:00->Monday
-00:55 chain honored, no weekend/extra wakeups. No quota retry or fallback authorized.
-Provider monthly BLOCK unchanged; allowed clock is NOT permission to retry.
-Pricing schedule remains enabled/bound SAME75b3/c5ec NEXT23Nov00:55 VERIFIED20Nov10:00;
-maintain existing guardchain/metadata ONLY while provider blocked, no paidlaunch.
-No cargo/rustc process on recovery; no source/evidence deletion/build/execution.
+Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
+retired OpenCode Go from this workflow after its November 18 monthly limit.
+Do not retry the failed Go task or automatically switch providers if Neon hits
+its limit. Preserve work and report the exact failure.
+
+Paused the existing DeepSeek pricing task
+`scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be`. Readback confirmed
+`enabled=false`, `nextRunAt=null`, and the original manager binding
+`c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47`. The old schedule was specific to
+DeepSeek. No replacement schedule was created.
+
+First Neon task is a new isolated audit of the existing raster transport run.
+The original GLM task failed at the provider limit. It is terminal, as are the
+earlier delegates. At preflight the trial tree was clean, no cargo/rustc process
+was found, and /var/tmp had 5,513,019,392 bytes free. The audit needs no build.
+
+## Preserved raster transport run
 
 Failed taskId node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
 thread:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
@@ -34,7 +40,7 @@ UNREVIEWED. Rootdidnotrerun. Actualfree4517662720B12:14, no cleanup performed.
 Resumeaudit REQUIRED: childreinterpreted failedFIRSTbuildgate aslaterstage despite
 explicitno-floorshift; reported initialcargo-not-foundlog overwritten. Neither
 waived nor independentlyassessed. Don't silentlyrerun/replace/discard samples or
-claimlackofdeviation. No automaticnewwork until USER resolvesprovider decision.
+claim a clean process. The user has since switched the provider to Antigravity.
 
 ## Accepted measurement / root decision
 
@@ -60,43 +66,19 @@ STILL retained notdeleted;11:35labels editorialnotobserved; four exactinvocation
 1passed/543filtered EACH,540base names neverexecuted. Originalrawrows/pins preserved.
 Intermediatecandidatepublications overwritten normally; runtimeassertions/digests/
 terminalstatuspairs+oraclechain, not separateintermediatecandidatePDFcopies.
-No further Grok: user's window EXPIRED10:51. TWO Arena reserves untouched.
+## Review and advisory routing
 
-NEXT authoritative ROOT-RASTER-TRANSPORT-PLAN.md undercontinuitycontracts. ONE new
-isolated GLM5.3 OpenCodeGo variantmax research after rootpreflight: fixed accepted
-threepage edit9preview andrealpaper page27preview, SAMEpdftoppm/150dpi/rasterflags;
-PNGfile+existingenginePNGdecode vsbinaryPPMstdout+strictP6RGB->RGBA. RequireEXACT
-pixels/dimensions/alpha/fullsamplecount; pairedcounterbalanced2warmups+n7 perinput,
-CPU3/frozenactualRELEASEhelper/sourcepins/list BEFORErun, allsamplesretained.
-No engine/session/capture/guardchanges; fixedPDF-to-bitmap NOTsourceedit/UI saving.
-No attributionsolelyPNGencode/decode orsubtractingoldmedians. Outside-timerindependent
-Pillow/parserchecks/representativerawPPM/PNG+per-samplerefs, focusedparsernegatives.
-No children/models/reviewers/Arena/fullsuite/corpus/format/API/UI/inprocessrenderer/
-sourceGO/managerPLAN edits/cleanup. Budget45–65cap80, rootownsnextdecision.
+User renewed Cursor Grok 4.7 High for review. Explicitly set
+`reasoning_effort=high` and `fastMode=false`. Compare Grok with Codex 6.2 Sol High
+on the same candidate and evidence when there is a meaningful review question.
+Track reproduced findings, false positives, and useful coverage. Use Grok for
+lighter reviews where it earns that role. Keep the independent Sol High source gate.
 
-## Pricing and provider instructions
-
-FIRST actual UTC + this compact file. Paid OpenCodeGo DEEPSEEK NEVER weekdays
-[01:00,04:00),[06:00,10:00)UTC; buffers00:55/05:55. Forbidden/buffer: recover ALL
-latest ACTIVE DS taskIds and task_cancel immediately NEVER thread interrupt;
-preserve WIP root. No DS paid checkpoint/provider bypass/automatic fallback.
-SAME scheduled-task:75b3d8e5-e3ff-45ee-bf56-ee5278c612be, SAME bound manager
-c5ec5f34-3310-45d2-a5f1-ab3c9e8e6a47. Enabled next2026-11-23T00:55:00.000Z VERIFIED
-at20Nov10:00 Friday allowed-clock guard run. Provider BLOCK still prevents all engineering launches. At buffer schedule ONE04:00 resume; at allowed resume
-FIRST update SAME task next future buffer + VERIFY enabled/boundThreadId/nextRunAt
-BEFORE DS launch. Chain00:55->04->05:55->10->nextweekday00:55;Friday10->Monday00:55.
-No polls/watchers/extra wakeups. Delegate next=end turn after metadata/push.
-
-User18Nov09:51 authorized Grok4.7 HIGH Cursor/fastMode=false for ONE HOUR;
-THAT WINDOW EXPIRED~10:51UTC. Both reviews completed before it. No new Grok
-launch/restart under old permission. GLM5.3 coding via OpenCodeGo remains
-user-authorized, INCLUDING DS pricing pause; not an inferred fallback.
-Verified target opencode/opencode-go/glm-5.3/options variant=max. Capabilities
-already checked09:52; repeat only error/provider change. Old Grok target was
-cursor/grok-4.7/reasoning_effort=high/fastMode=false explicitly(defaultfast=true).
-TWO Arena strategic reserves untouched/not routine. No provider fallback.
-New reviews/rechecks NEW delegate_task, continuation after thread_read.
-Root owns small repairs; independent Sol source gate remains if source proposed.
+Ask Neon for hypotheses and counterarguments. Decide review disagreements using
+reproducible failures and the supported contract before requesting changes.
+Arena can be used more freely for consequential architecture or performance
+choices. Claude Opus 5.5 on Antigravity is an option for a short, high-level second
+opinion given its tight usage limit. Neither is an automatic provider fallback.
 
 ## Accepted engine / scope unchanged
 
@@ -148,18 +130,17 @@ PreviewFacts is selectedbody/count/cursor diagnostic, not complete graph hash.
 Root records /var/tmp/lrs-edited-preview-root-check-2026-11-18; smallfiles inpacket.
 No latency/visibility/cancellation/API/source gate claimed. All guards unchanged.
 
-GLM trial closed previous DS packet's pin/terminal-pair/cleanup process gaps;
-reviewer found both bounded results sound. Different tasks: no model ranking or
-speed comparison. Continue GLM for next measurement, not universal preference.
-
 ## Next research authority
 
-Read FULL docs/trial/publication-continuity-contract-2026-11-16/
-ROOT-RASTER-TRANSPORT-PLAN.md; supersedes old completed preview-latency brief.
-Use latest LOCAL root, temporary cfgtest releasehelper/exactrestoration41cc,
-standalone docs-only feature/bothremotes/fresharchive, no PR/maintrialpush.
-Record new active taskId immediately after launch; follow completion/endturn,
-NO polling. GLM is explicitly user-authorized, no automatic providerfallback.
+Read the full `ROOT-RASTER-TRANSPORT-PLAN.md` under the publication continuity
+contract for the experiment design. Its provider references are historical.
+Use a new isolated Neon audit from the latest local trial. Check the preserved
+helper, patch, raw rows, pairing, pixels, markers, and timing boundaries before
+deciding whether the data are reportable. Keep the storage floor violation and
+lost first cargo failure log explicit. No new timing, helper execution, build,
+or cleanup is authorized for this audit. Publish a docs-only evidence packet on
+the feature branch if evidence supports it, or state the gaps. Root owns
+acceptance and the next measurement decision.
 
 ## Storage and preserved pins
 
