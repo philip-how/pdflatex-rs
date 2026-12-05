@@ -149,6 +149,12 @@ while viewing unchanged page 2, 7.593 ms paired saving. Eight focused passes.
 Grok High scoped GO (256k, Fast off). Integrated locally:
 `node:delegated-task:command%3Amcp%3A7b43b9a0-661a-4791-ae75-5671799f9e14%3Adelegate-task%3Ad96f7f11-ae46-4302-8e6f-cd99e7074521`.
 
+Active Neon High retained-preview refresh integration from `483494fc`:
+preview first, explicit staged capture and verified publication/promotion.
+Task `node:delegated-task:command%3Amcp%3A1d73ca81-b801-43a6-95e9-99a7752ced1a%3Adelegate-task%3A2f9b075b-121c-4548-934c-bf594332d703`.
+100-minute cap; launch free 5,061,480,448 B. If checkout reduces headroom
+below the first-build floor, preserve untested source for root.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
