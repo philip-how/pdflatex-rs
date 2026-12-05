@@ -1,0 +1,3 @@
+utc	stage	free_bytes	floor_bytes	hard_stop_bytes	margin_bytes	allowance	result
+2026-12-05T04:22:15Z	pre_mutation	5641011200	5368709120	1610612736	272302080	4GiB+1GiB_first_build	PASS
+2026-12-05T04:22:15Z	release_build	5640753152	5368709120	1610612736	272044032	4GiB+1GiB_first_build	PASS

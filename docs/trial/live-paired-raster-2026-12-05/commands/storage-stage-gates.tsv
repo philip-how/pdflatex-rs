@@ -1,0 +1,8 @@
+utc	stage	free_bytes	floor_bytes	hard_stop_bytes	margin_bytes	allowance	result
+2026-12-05T04:25:51Z	pre_mutation	5684592640	5368709120	1610612736	315883520	4GiB+1GiB_first_build	PASS
+2026-12-05T04:25:51Z	release_build	5684334592	5368709120	1610612736	315625472	4GiB+1GiB_first_build	PASS
+2026-12-05T04:27:46Z	pre_freeze	5684781056	3745513472	1610612736	1939267584	3GiB+500MiB_later_stage	PASS
+2026-12-05T04:27:46Z	pre_run_live_paired_raster_primary_campaign	5673787392	3745513472	1610612736	1928273920	3GiB+500MiB_later_stage	PASS
+2026-12-05T04:27:52Z	post_run_live_paired_raster_primary_campaign	5531144192	3745513472	1610612736	1785630720	3GiB+500MiB_later_stage	PASS
+2026-12-05T04:27:52Z	pre_run_live_paired_raster_parser_controls	5531144192	3745513472	1610612736	1785630720	3GiB+500MiB_later_stage	PASS
+2026-12-05T04:27:52Z	post_run_live_paired_raster_parser_controls	5531131904	3745513472	1610612736	1785618432	3GiB+500MiB_later_stage	PASS

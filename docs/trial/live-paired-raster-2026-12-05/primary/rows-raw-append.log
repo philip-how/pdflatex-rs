@@ -1,0 +1,9 @@
+1	EDITED1	false	A_then_B	a_wall_ns=150819809	a_phase_sum_ns=150819780	a_wall_minus_phase_sum_ns=29	b_wall_ns=56946656	b_phase_sum_ns=56946637	b_wall_minus_phase_sum_ns=19	a_minus_b_wall_ns=93873153
+2	EDITED2	false	B_then_A	a_wall_ns=131085454	a_phase_sum_ns=131085433	a_wall_minus_phase_sum_ns=21	b_wall_ns=52856094	b_phase_sum_ns=52856074	b_wall_minus_phase_sum_ns=20	a_minus_b_wall_ns=78229360
+3	EDITED3	true	A_then_B	a_wall_ns=128834354	a_phase_sum_ns=128834262	a_wall_minus_phase_sum_ns=92	b_wall_ns=49494083	b_phase_sum_ns=49494063	b_wall_minus_phase_sum_ns=20	a_minus_b_wall_ns=79340271
+4	EDITED4	true	B_then_A	a_wall_ns=131327026	a_phase_sum_ns=131327006	a_wall_minus_phase_sum_ns=20	b_wall_ns=54546253	b_phase_sum_ns=54546161	b_wall_minus_phase_sum_ns=92	a_minus_b_wall_ns=76780773
+5	EDITED5	true	A_then_B	a_wall_ns=131844148	a_phase_sum_ns=131844111	a_wall_minus_phase_sum_ns=37	b_wall_ns=49518506	b_phase_sum_ns=49518486	b_wall_minus_phase_sum_ns=20	a_minus_b_wall_ns=82325642
+6	EDITED6	true	B_then_A	a_wall_ns=132809195	a_phase_sum_ns=132809175	a_wall_minus_phase_sum_ns=20	b_wall_ns=53388641	b_phase_sum_ns=53388620	b_wall_minus_phase_sum_ns=21	a_minus_b_wall_ns=79420554
+7	EDITED7	true	A_then_B	a_wall_ns=130393867	a_phase_sum_ns=130393845	a_wall_minus_phase_sum_ns=22	b_wall_ns=48872676	b_phase_sum_ns=48872645	b_wall_minus_phase_sum_ns=31	a_minus_b_wall_ns=81521191
+8	EDITED8	true	B_then_A	a_wall_ns=132284989	a_phase_sum_ns=132284970	a_wall_minus_phase_sum_ns=19	b_wall_ns=52657034	b_phase_sum_ns=52657015	b_wall_minus_phase_sum_ns=19	a_minus_b_wall_ns=79627955
+9	EDITED9	true	A_then_B	a_wall_ns=128306860	a_phase_sum_ns=128306829	a_wall_minus_phase_sum_ns=31	b_wall_ns=49610670	b_phase_sum_ns=49610651	b_wall_minus_phase_sum_ns=19	a_minus_b_wall_ns=78696190

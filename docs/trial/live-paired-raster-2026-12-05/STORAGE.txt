@@ -1,0 +1,33 @@
+Storage gates and canonical build discipline (2026-12-05)
+=========================================================
+
+Host filesystem: /dev/nvme0n1p3 (/, /var/tmp, worktree)
+Canonical target: /var/tmp/hyperref-canonical-role-2026-11-15/target (sole target)
+Build flags: CARGO_INCREMENTAL=0, -j1, TMPDIR=/var/tmp, -p lrs-vm --lib --release --no-run
+Competing compilers before mutation/build: NONE (recorded in commands/pre-mutation-check.txt)
+Child cleanup/cache eviction: NONE
+
+Mandatory floors enforced by commands/run-experiment.sh:
+- First-build floor (4 GiB + 1 GiB anticipated peak): 5,368,709,120 B
+- Later-stage floor (3 GiB + 500 MiB evidence):       3,745,513,472 B
+- Hard stop floor (1.5 GiB):                          1,610,612,736 B
+
+Observed readings in successful run (run-20261205T042550Z):
+- pre_mutation:                             5,684,592,640 B >= 5,368,709,120 B (PASS, +315,883,520 B)
+- release_build (pre):                      5,684,334,592 B >= 5,368,709,120 B (PASS, +315,625,472 B)
+- release_build (1 Hz trace min free):      5,652,361,216 B (observed peak drop 31,973,376 B / ~30.5 MiB)
+- release_build (post):                     5,684,883,456 B
+- pre_freeze:                               5,684,781,056 B >= 3,745,513,472 B (PASS, +1,939,267,584 B)
+- pre_run_live_paired_raster_primary_campaign:  5,673,787,392 B >= 3,745,513,472 B (PASS, +1,928,273,920 B)
+- post_run_live_paired_raster_primary_campaign: 5,531,144,192 B >= 3,745,513,472 B (PASS, +1,785,630,720 B)
+- pre_run_live_paired_raster_parser_controls:   5,531,144,192 B >= 3,745,513,472 B (PASS, +1,785,630,720 B)
+- post_run_live_paired_raster_parser_controls:  5,531,131,904 B >= 3,745,513,472 B (PASS, +1,785,618,432 B)
+- after_restore_trap:                       5,531,160,576 B
+
+Observed raw evidence footprint (run-20261205T042550Z): ~147 MiB total
+(131 MiB content-addressed PPM/RGBA rasters across 9 distinct edits, 11 MiB frozen helper,
+~5 MiB PDFs/PNGs/oracles/receipts/logs), well inside the 500 MiB evidence allowance.
+
+Failed dev run pre-build readings (both passed first-build floor, both preserved intact):
+- run-20261205T042215Z (rc=101): pre_mutation 5,641,011,200 B, release_build 5,640,753,152 B, after restore 5,669,515,264 B
+- run-20261205T042323Z (rc=8):   pre_mutation 5,659,992,064 B, release_build 5,659,734,016 B, after restore 5,692,755,968 B

@@ -1,0 +1,17 @@
+[PASS] MANIFEST.sha256 verified (147 files, exact set)
+[PASS] storage-stage-gates.tsv verified (all 7 gates PASS, exact floors)
+[PASS] pre-mutation check and restore trap log verified
+[PASS] frozen helper pin (1b82ce009cc1..., 542 tests) and both exit-0 runs verified
+[PASS] renderer-pin.txt verified (pdftoppm 25.03.0 version, help, hash)
+[PASS] all 9 timing rows & summary stats reproduced exactly (A med=131.327 ms, B med=49.611 ms, paired A-B med=79.421 ms, both predeclared criteria PASS)
+[PASS] affinity-load.tsv verified (CPU 3 across all 20 checkpoints)
+[PASS] all 20 prepass inventories and all 20 status/terminal oracle pairs verified
+[PASS] controls/CONTROLS-RESULT.txt verified (22 negative/bounds + capture + binary-ws + positive + rep PPM)
+[PASS] pair 9 preview PDF & RGBA hashes match accepted Nov 18 edit 9 bit-for-bit
+[PASS] both failed development runs preserved with clean restore-trap receipts
+[PASS] git HEAD:crates=475c6a7c95fa465717e14f961f71ddf933defe3e and protected diff vs 41cc4554 is 0 bytes
+[PASS] in-memory patch reconstruction matched all 4 pinned file hashes (zero disk writes)
+[PASS] RAW-MANIFEST.sha256 verified (325 raw files under /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z)
+[PASS] frozen release helper and host /usr/bin/pdftoppm + /usr/bin/pdftotext hashes verified
+[PASS] independent Pillow + pure-Python P6 pixel checks & pdfinfo/pdftotext passed for all 9 pairs
+ALL VERIFICATION CHECKS PASSED

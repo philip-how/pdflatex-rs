@@ -1,0 +1,42 @@
+diagnostic=temporary-cfgtest-paired-live-edit-to-rgba-raster-transport
+fixture=accepted-three-page-article
+second_corpus_case=NONE
+format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+source=/var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/template/article.tex
+source_sha256=59292b0e83c57494e17b696e82be8d7f1750030c6a42a488977ea4500caa3d9f
+embedded_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+image_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+original_marker=Selected page two text A B a.
+edited_marker_1=Selected page two EDITED1 text A B a.
+edited_marker_2=Selected page two EDITED2 text A B a.
+edited_marker_3=Selected page two EDITED3 text A B a.
+edited_marker_4=Selected page two EDITED4 text A B a.
+edited_marker_5=Selected page two EDITED5 text A B a.
+edited_marker_6=Selected page two EDITED6 text A B a.
+edited_marker_7=Selected page two EDITED7 text A B a.
+edited_marker_8=Selected page two EDITED8 text A B a.
+edited_marker_9=Selected page two EDITED9 text A B a.
+edited_markers_total=9
+warmup_passes=2
+profile=FieldSensitive+ContinuityEnabled+FixedClock946684800+CapturedTerminal+ClosedStdin
+chains=two_independent_equivalently_warmed_continuity_chains (run-a, run-b), one immutable EndPreamble C per chain
+pause=AfterShippedPages(2)
+pairs_total=9
+warmup_pairs=1-2
+measured_pairs=3-9 (n=7, all retained)
+pairing=identical_edit_id_per_pair
+counterbalance=odd pairs A_then_B, even pairs B_then_A
+shared_exports=NONE (each arm creates its own fresh one-page export)
+renderer=/usr/bin/pdftoppm
+arm_a_route=/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile <arm_a_preview_pdf> <fresh_png_stem> + exact accepted engine parse_image/decode_png + RGBA
+arm_b_route=/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile <arm_b_preview_pdf> [output prefix omitted -> true binary P6 stdout, bounded capture <= 6530206 B] + strict bounded P6 8-bit RGB parser + RGBA
+explicit_fixture_bounds=width<=1241, height<=1754, rgb<=6530142, rgba<=8706856, capture<=6530206
+timed_wall=continuous from each arm's live disk main.tex write through full 8-bit RGBA ready in this process
+outside_wall=oracle setup/runs, evidence retention/CAS, exact RGBA/text comparisons, tail continue and same-owner commit (tail timed separately)
+predeclared_criterion_1=B_wall_median_ms <= 65.000 (65000000 ns)
+predeclared_criterion_2=median_per_pair_A_minus_B_ms >= 60.000 (60000000 ns)
+reporting_policy=retain all 9 pairs, evaluate both criteria separately, report actual data regardless of result, no threshold rescue or median subtraction
+mismatch_policy=preserve exact decoded pixels and both arms raw bytes (PNG, PPM, RGBA, clean PNG/RGBA, preview PDFs) before refusing
+buffer_policy=content-address successful samples after timing and drop all raster buffers at end of each pair
+verified_runtime_cpu_pin=expected=3, affinity=[3], running_cpu=3, cpus_allowed_list=3

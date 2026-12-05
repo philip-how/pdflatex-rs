@@ -1,0 +1,22 @@
+=== test live_paired_raster_primary_campaign start 2026-12-05T04:27:46Z ===
+pre_exec_frozen_sha256=1b82ce009cc129ddde60fe83ca4ce8ef19795944b36e845597218e0c20d7dbcb
+pre_exec_loadavg=1.13 0.76 0.39 1/793 36921
+exec_cmd=taskset -c 3 /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/commands/frozen/lrs_vm-live-paired-raster-release --exact session::live_paired_raster_tests::live_paired_raster_primary_campaign --test-threads=1 --nocapture
+
+running 1 test
+test session::live_paired_raster_tests::live_paired_raster_primary_campaign ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 5.41s
+
+live_paired_raster_primary_campaign_exit=0
+=== test live_paired_raster_parser_controls start 2026-12-05T04:27:52Z ===
+pre_exec_frozen_sha256=1b82ce009cc129ddde60fe83ca4ce8ef19795944b36e845597218e0c20d7dbcb
+pre_exec_loadavg=1.12 0.76 0.39 1/792 37020
+exec_cmd=taskset -c 3 /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/commands/frozen/lrs_vm-live-paired-raster-release --exact session::live_paired_raster_tests::live_paired_raster_parser_controls --test-threads=1 --nocapture
+
+running 1 test
+test session::live_paired_raster_tests::live_paired_raster_parser_controls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 0.02s
+
+live_paired_raster_parser_controls_exit=0

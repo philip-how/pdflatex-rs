@@ -160,9 +160,9 @@ Task `node:delegated-task:command%3Amcp%3Ad958b18e-9a51-45b8-8f75-c85b4fa6ebe3%3
 Local candidate `f53732e5`, worktree `t3-33d92ba2-bdf4c05166a68fc9`, packet
 `docs/trial/live-paired-raster-2026-12-05`. Owner reports A 131.327 ms, B
 49.611 ms and paired saving 79.421 ms, measured on the three-page article only.
-Independent Codex Sol 6.2 High review active, task
-`node:delegated-task:command%3Amcp%3Ad5736602-68c1-468c-9320-9dfb576fc4fe%3Adelegate-task%3Ac0f64c48-56cf-405f-b51e-7c312955e0cc`.
-Root assessment pending. Completion wakes root. No polling.
+Independent Codex Sol 6.2 High review completed and reproduced all nine raster
+pairs and both timing targets. Accepted as a bounded measurement. See the
+packet's `ROOT-ASSESSMENT.md` for the corrected receipt and next comparison.
 Root storage record `/var/tmp/latex-rs-cache-maintenance-2026-12-05-raster.json`.
 Reclaimed 1,433,468,976 B from 660 inactive libraries in five old isolated
 targets and verified 1,561 executable/format pins unchanged. Launch preflight

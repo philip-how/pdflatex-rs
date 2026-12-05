@@ -1,0 +1,19 @@
+pair	arm	order	argv_joined
+1	A	A_then_B	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-01-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-01-a
+1	B	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-01-b.pdf
+2	A	B_then_A	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-02-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-02-a
+2	B	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-02-b.pdf
+3	A	A_then_B	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-03-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-03-a
+3	B	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-03-b.pdf
+4	A	B_then_A	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-04-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-04-a
+4	B	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-04-b.pdf
+5	A	A_then_B	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-05-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-05-a
+5	B	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-05-b.pdf
+6	A	B_then_A	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-06-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-06-a
+6	B	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-06-b.pdf
+7	A	A_then_B	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-07-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-07-a
+7	B	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-07-b.pdf
+8	A	B_then_A	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-08-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-08-a
+8	B	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-08-b.pdf
+9	A	A_then_B	/usr/bin/pdftoppm -png -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-a/pair-09-a.pdf /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/render-a/pair-09-a
+9	B	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-live-paired-raster-2026-12-05/run-20261205T042550Z/primary/preview-b/pair-09-b.pdf
