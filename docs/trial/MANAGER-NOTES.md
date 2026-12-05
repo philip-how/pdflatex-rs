@@ -223,7 +223,7 @@ a repeated observation shares the first filesystem sample for the same key,
 so a concurrent change after that sample can be missed within the call.
 `node:delegated-task:command%3Amcp%3Ab9474362-dbb1-41b5-bde5-19a8b4e4b900%3Adelegate-task%3A8564d830-3b36-4468-8f00-d7c5f8a2c642`.
 
-Quota-blocked Neon High engine optimization from `d2ba875e`: reduce actual TeX
+Completed Neon High engine optimization from `d2ba875e`: reduce actual TeX
 continuation cost for visible-content edits, with one focused regression
 and one short paired measurement. 90-minute cap.
 `node:delegated-task:command%3Amcp%3A03264578-8d98-4839-ad66-0d1426383689%3Adelegate-task%3Acdebf0ed-7e6a-48ed-b5c0-743c294232ee`.
@@ -233,8 +233,13 @@ Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-tex-replay.json`.
 Antigravity returned individual quota reached at 2026-12-05 17:44 UTC,
 with 1h08m until reset (about 18:52 UTC). The isolated checkout
 `t3-c5d0e4a0-29c622c57080220a` is clean at `d2ba875e`. No relay build or
-profiling process remained. Resume this task in place once authorized;
-no provider fallback or scheduled retry.
+profiling process remained. Neon later resumed in place and committed
+`a55ca4a6`, reducing PDF shipout work. On the same 27-page paper, replay
+saved 1.559 ms paired from page 25 and 13.006 ms from the preamble.
+Visible late edit-to-viewport medians 45.732 to 44.141 ms. 53 focused tests
+passed. Frozen measured helper `/var/tmp/lrs-shipout-fast-release`.
+Active Grok High gate on ordinary shipout, font and VF cache behavior:
+`node:delegated-task:command%3Amcp%3A03efb309-0649-463a-bf59-fb414c1027ea%3Adelegate-task%3A99fd6717-1a1d-47e6-8409-2d40f858a0d2`.
 
 ## Provider switch and resume
 
