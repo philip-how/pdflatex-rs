@@ -155,6 +155,14 @@ Task `node:delegated-task:command%3Amcp%3A1d73ca81-b801-43a6-95e9-99a7752ced1a%3
 100-minute cap; launch free 5,061,480,448 B. If checkout reduces headroom
 below the first-build floor, preserve untested source for root.
 
+Untested WIP `0103762e` stopped below the build floor. Root reclaimed
+348,479,610 B in inactive compiler libraries, verified 2,554 retained pins,
+and resumed the same Neon thread at 5,136,646,144 B free. Receipt:
+`/var/tmp/latex-rs-cache-maintenance-2026-12-06-preview-refresh.json`.
+Active focused build/test continuation:
+`node:delegated-task:command%3Amcp%3A72298e30-21cb-43eb-853e-ee2ee1c29dbf%3Athread-send%3A0007ecff-265a-46e8-bcd3-66e1492884cf`.
+55-minute cap, no polling.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
