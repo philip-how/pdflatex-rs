@@ -178,6 +178,12 @@ when no exact capture exists, and later exact promotion. Three focused
 passes. Diff-only Grok GO; integrated locally:
 `node:delegated-task:command%3Amcp%3A9205ae2b-f2f7-4b11-a512-d90f970a8e69%3Adelegate-task%3A7dfaa530-a328-43df-9422-95a8269508ca`.
 
+Active Neon High exact displayed-page checkpoint experiment from `363b797b`:
+explicit opt-in, unchanged prefix proven by full admission, no replay when
+the physical page and stored boundary both exactly match. Task
+`node:delegated-task:command%3Amcp%3A7adf1fb2-aa80-4e9d-aae8-c950e449bb8b%3Adelegate-task%3A265e8bf0-ad1f-471e-8ba2-997b0abe97f6`.
+90-minute cap, no polling. Launch free 5,110,829,056 B.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
