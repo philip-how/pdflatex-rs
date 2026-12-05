@@ -78,10 +78,17 @@ Reviewed source integrated locally. Warm full-page returns its own bounded
 dimensions, while explicit viewport remains the bit-exact comparison path.
 Codex coordinates only; source fixes go to Neon.
 
-Active Neon High engine optimization from `671a30b0`: reduce edited-snapshot
+Completed Neon High engine optimization from `671a30b0`: reduce edited-snapshot
 instantiation copies; one focused clone/isolation check and paired timing.
 Task `node:delegated-task:command%3Amcp%3A473b6a42-b27c-4c4f-b862-17488c7e67fe%3Adelegate-task%3A806e1bb2-ef1e-4525-b000-0b5b7302f482`.
 100-minute cap, no polling. Launch free 5,730,238,464 B.
+
+Control-sequence sharing candidate `610d8515`: 1.417 ms paired savings for
+article instantiation, 1.443 ms for edit-to-viewport, 1.560 ms for paper
+instantiation. Focused branch isolation, format bytes and output parity pass.
+Focused Grok High source review, Fast off and 256k:
+`node:delegated-task:command%3Amcp%3Acf550de3-5a93-449a-9b2b-0160227d52b6%3Adelegate-task%3A22eb6295-99ae-4768-94a6-f23569c8ff37`.
+No review reruns or Codex implementations; Neon owns fixes if needed.
 
 ## Provider switch and resume
 
