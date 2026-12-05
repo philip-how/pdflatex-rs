@@ -155,9 +155,14 @@ transport evidence audit packet for endpoints, acceptance checks, and limits.
 The November `ROOT-RASTER-TRANSPORT-PLAN.md` is historical fixed-PDF scope.
 Root owns review and any subsequent production decision.
 
-Active Antigravity Neon High live paired experiment, base `a151f186`.
+Antigravity Neon High live paired experiment completed, base `a151f186`.
 Task `node:delegated-task:command%3Amcp%3Ad958b18e-9a51-45b8-8f75-c85b4fa6ebe3%3Adelegate-task%3A7872a308-9b4c-4a8a-9302-da8188e443d8`.
-100-minute cap. Completion wakes root. No polling.
+Local candidate `f53732e5`, worktree `t3-33d92ba2-bdf4c05166a68fc9`, packet
+`docs/trial/live-paired-raster-2026-12-05`. Owner reports A 131.327 ms, B
+49.611 ms and paired saving 79.421 ms, measured on the three-page article only.
+Independent Codex Sol 6.2 High review active, task
+`node:delegated-task:command%3Amcp%3Ad5736602-68c1-468c-9320-9dfb576fc4fe%3Adelegate-task%3Ac0f64c48-56cf-405f-b51e-7c312955e0cc`.
+Root assessment pending. Completion wakes root. No polling.
 Root storage record `/var/tmp/latex-rs-cache-maintenance-2026-12-05-raster.json`.
 Reclaimed 1,433,468,976 B from 660 inactive libraries in five old isolated
 targets and verified 1,561 executable/format pins unchanged. Launch preflight
