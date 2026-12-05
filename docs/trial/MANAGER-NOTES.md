@@ -75,15 +75,16 @@ terminalstatuspairs+oraclechain, not separateintermediatecandidatePDFcopies.
 ## Review and advisory routing
 
 User renewed Cursor Grok 4.7 High for review. Explicitly set
-`reasoning_effort=high` and `fastMode=false`. Compare Grok with Codex 6.2 Sol High
-on the same candidate and evidence when there is a meaningful review question.
+`reasoning_effort=high` and `fastMode=false`. Run 6.2 Sol High through Codex.
+Compare the two on the same candidate and evidence when there is a meaningful review question.
 Track reproduced findings, false positives, and useful coverage. Use Grok for
 lighter reviews where it earns that role. Keep the independent Sol High source gate.
 
 Ask Neon for hypotheses and counterarguments. Decide review disagreements using
 reproducible failures and the supported contract before requesting changes.
-Arena can be used more freely for consequential architecture or performance
-choices. Claude Opus 5.5 on Antigravity is an option for a short, high-level second
+Use the Arena router through OpenCode for consequential architecture or performance
+choices. This authorization is specific to the router. Claude Opus 5.5 on
+Antigravity is an option for a short, high-level second
 opinion given its tight usage limit. Neither is an automatic provider fallback.
 
 ## Accepted engine / scope unchanged
