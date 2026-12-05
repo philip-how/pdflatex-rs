@@ -820,6 +820,164 @@ fn paired_release_retained_checkpoint_preview_perf() {
         }
     };
 
+    if std::env::var_os("LRS_EXPORT_PAIR_CHECK").is_some() {
+        let ms = |ns: u128| ns as f64 / 1_000_000.0;
+        let msi = |ns: i128| ns as f64 / 1_000_000.0;
+        let median_i128 = |values: &[i128]| -> i128 {
+            let mut s = values.to_vec();
+            s.sort_unstable();
+            s[s.len() / 2]
+        };
+        let mut exact_exp = Vec::new();
+        let mut fast_exp = Vec::new();
+        let mut save_exp = Vec::new();
+        let mut exact_rast = Vec::new();
+        let mut fast_rast = Vec::new();
+        let mut save_rast = Vec::new();
+        let mut exact_er = Vec::new();
+        let mut fast_er = Vec::new();
+        let mut save_er = Vec::new();
+        let mut exact_len = 0usize;
+        let mut fast_len = 0usize;
+
+        println!(
+            "SCOPE=PAIRED_EXPORT_EXACT_VS_REACHABLE_{} BACKEND={} TARGET_PAGE={}\n\
+             pair\trole\torder\texact_exp_ms\tfast_exp_ms\texp_save_ms\texact_rast_ms\tfast_rast_ms\trast_save_ms\texact_er_ms\tfast_er_ms\ter_save_ms\texact_bytes\tfast_bytes",
+            if use_02010 { "02010_P27" } else { "ARTICLE_P2" },
+            backend_label,
+            target_page.get(),
+        );
+
+        for pair in 1..=9 {
+            let measured = pair >= 3;
+            let role = if measured { "measured" } else { "warmup" };
+            let exact_first = pair % 2 == 1;
+            let order = if exact_first { "E_then_F" } else { "F_then_E" };
+            let edited_source = make_edited_source(pair);
+            std::fs::write(arm_b.run_dir.join("main.tex"), &edited_source).expect("write edit");
+            arm_b
+                .session
+                .request_source_revision(&disk_request())
+                .expect("request edit");
+            let selected = match arm_b.pool.select_before_page(
+                &arm_b.session,
+                &arm_b.run_token,
+                EditedInput::Disk,
+                target_page,
+            ) {
+                SelectionOutcome::Selected(s) => s,
+                SelectionOutcome::NotSelected(f) => panic!("select failed: {f:?}"),
+            };
+            let mut owner = selected.instantiate().expect("instantiate");
+            match owner.try_continue_until(target_page).expect("continue") {
+                RunUntil::Paused(st) => assert_eq!(st.pages, target_page.get()),
+                RunUntil::Finished(st) => panic!("finished early: {st:?}"),
+            }
+
+            let run_arm = |use_fast: bool, backend: &mut PreviewRasterBackend| {
+                let t0 = Instant::now();
+                let preview = if use_fast {
+                    owner.export_last_shipped_page_preview()
+                } else {
+                    owner.export_last_shipped_page_preview_exact()
+                }
+                .expect("export preview");
+                let exp_ns = t0.elapsed().as_nanos();
+                let t1 = Instant::now();
+                let raster = backend
+                    .rasterize_preview(&preview, req)
+                    .expect("raster preview");
+                let rast_ns = t1.elapsed().as_nanos();
+                (exp_ns, rast_ns, preview.bytes.len(), raster.rgba)
+            };
+
+            let ((e_exp, e_rast, e_len, e_rgba), (f_exp, f_rast, f_len, f_rgba)) = if exact_first {
+                let e = run_arm(false, &mut backend);
+                let f = run_arm(true, &mut backend);
+                (e, f)
+            } else {
+                let f = run_arm(true, &mut backend);
+                let e = run_arm(false, &mut backend);
+                (e, f)
+            };
+            assert_eq!(e_rgba, f_rgba, "pair {pair}: exact vs reachable RGBA mismatch");
+            exact_len = e_len;
+            fast_len = f_len;
+
+            let final_status = owner.try_continue().expect("continue tail");
+            assert!(!final_status.exit_failure && final_status.pages == expected_total_pages);
+            let term = terminal(&owner);
+            let committed = owner.commit().expect("commit tail");
+            assert_eq!(committed.continuity_head, Some((pair + 1) as u64));
+
+            if pair == 3 || pair == 9 {
+                let oracle = run_clean_oracle(&format, &arm_b.run_dir, &root, &format!("ep{pair}"));
+                let oracle_rgba = rasterize_oracle_page(
+                    &oracle.pdf_bytes,
+                    target_page.get() as usize,
+                    req,
+                    &root.join(format!("oracle-ep{pair}.pdf")),
+                );
+                assert_eq!(f_rgba, oracle_rgba.rgba, "pair {pair}: oracle RGBA mismatch");
+                assert_committed_matches_oracle(&committed, &term, &oracle, &format!("ep{pair}"));
+            }
+
+            let e_er = e_exp + e_rast;
+            let f_er = f_exp + f_rast;
+            let se = e_exp as i128 - f_exp as i128;
+            let sr = e_rast as i128 - f_rast as i128;
+            let ser = e_er as i128 - f_er as i128;
+            println!(
+                "{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:+.3}\t{e_len}\t{f_len}",
+                ms(e_exp),
+                ms(f_exp),
+                msi(se),
+                ms(e_rast),
+                ms(f_rast),
+                msi(sr),
+                ms(e_er),
+                ms(f_er),
+                msi(ser),
+            );
+            if measured {
+                exact_exp.push(e_exp);
+                fast_exp.push(f_exp);
+                save_exp.push(se);
+                exact_rast.push(e_rast);
+                fast_rast.push(f_rast);
+                save_rast.push(sr);
+                exact_er.push(e_er);
+                fast_er.push(f_er);
+                save_er.push(ser);
+            }
+        }
+        if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+            warm.shutdown().expect("shutdown warm worker");
+        }
+        println!(
+            "SUMMARY (n=7): export exact={:.3}ms fast={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
+             raster exact={:.3}ms fast={:.3}ms paired_save={:+.3}ms | \
+             export+raster exact={:.3}ms fast={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
+             preview_bytes exact={} fast={} ({:.2}x smaller)",
+            ms(median_u128(&exact_exp)),
+            ms(median_u128(&fast_exp)),
+            msi(median_i128(&save_exp)),
+            median_u128(&exact_exp) as f64 / median_u128(&fast_exp).max(1) as f64,
+            ms(median_u128(&exact_rast)),
+            ms(median_u128(&fast_rast)),
+            msi(median_i128(&save_rast)),
+            ms(median_u128(&exact_er)),
+            ms(median_u128(&fast_er)),
+            msi(median_i128(&save_er)),
+            median_u128(&exact_er) as f64 / median_u128(&fast_er).max(1) as f64,
+            exact_len,
+            fast_len,
+            exact_len as f64 / fast_len.max(1) as f64,
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        return;
+    }
+
     struct EditMeasure {
         captured_pages: i32,
         select_ns: u128,

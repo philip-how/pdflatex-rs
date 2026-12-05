@@ -124,7 +124,7 @@ Launch free about 5.28 GB.
 Preview export candidate `050ab654`: 27-page export 14.449 to 3.053 ms,
 export+raster paired saving 14.852 ms, 9 exact viewport comparisons,
 21 focused passes. Limited typed fast path, others use existing export.
-Focused Grok High review active, Fast off, 256k:
+Focused Grok High GO, Fast off, 256k. Integrated locally:
 `node:delegated-task:command%3Amcp%3A0e6cdcbd-a6af-4e65-9139-e8f139341cd1%3Adelegate-task%3A16da1e04-9ffb-43ef-950a-7be2475ca9d6`.
 
 ## Provider switch and resume

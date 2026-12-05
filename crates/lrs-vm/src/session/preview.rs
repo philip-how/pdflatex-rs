@@ -8,10 +8,11 @@
 //!
 //! - borrows `&self` (the paused owner, `Vm`, `PdfDocument`, `GlyphToUnicode`,
 //!   and empty `FontAttrStore` are never mutated or cloned as a whole);
-//! - clones only finalization-mutable PDF tables (`ObjectStore` serialization
-//!   state without persistent definitions or named destinations, and
-//!   `FontCache` descriptors/subset tags without the parsed font map or face
-//!   lookup caches);
+//! - when the selected page has provably closed native-font-only typed
+//!   dependencies and no pre-existing font descriptors or custom font
+//!   attributes, uses a sparse conventional-xref fast path that retains only
+//!   the selected page's objects and finalizes only the selected page's fonts;
+//!   unsupported shapes fall back to the exact full-store PDF-only preview path;
 //! - never calls `snapshot_staged_replacement`, `deep_clone_vm`, TeX replay,
 //!   staging, promotion, file publication, or disk I/O;
 //! - preserves pause, liveness, continuity ticket/request currency, output
@@ -320,6 +321,22 @@ impl CompileAttempt {
     pub(crate) fn export_last_shipped_page_preview(
         &self,
     ) -> Result<PausedPagePreview, PreviewExportError> {
+        self.export_last_shipped_page_preview_inner(true)
+    }
+
+    /// Test-only entry point exercising the exact full-store preview path
+    /// directly for parity and paired comparisons.
+    #[cfg(test)]
+    pub(crate) fn export_last_shipped_page_preview_exact(
+        &self,
+    ) -> Result<PausedPagePreview, PreviewExportError> {
+        self.export_last_shipped_page_preview_inner(false)
+    }
+
+    fn export_last_shipped_page_preview_inner(
+        &self,
+        allow_reachable_fast_path: bool,
+    ) -> Result<PausedPagePreview, PreviewExportError> {
         if self.phase != AttemptPhase::Paused || self.paused_at.is_none() {
             return Err(PreviewExportError::NotPaused);
         }
@@ -613,24 +630,50 @@ impl CompileAttempt {
         let font_attrs = merged_font_attrs
             .as_ref()
             .unwrap_or(&self.vm.pdf_font_attrs);
+        live_objects
+            .check_no_unfilled_used_objects()
+            .map_err(PreviewExportError::Finalization)?;
 
-        let mut preview_objects = live_objects.clone_for_preview_finalization();
-        preview_objects.set_stream_compress_level(live_compress);
-        let mut preview_font_cache = self.vm.pdf_font_cache.clone_for_finalization();
         let gentounicode = self.vm.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
         let omit_charset = self.vm.eqtb.int_par(PDF_OMIT_CHARSET_CODE) != 0;
 
-        let bytes = doc
-            .finish_one_page_preview(
-                selection,
-                &mut preview_objects,
+        let fast_bytes = if allow_reachable_fast_path
+            && selection.reachable_fonts_only
+            && content_id == selection.stream_object
+            && resources_id == selection.resources_object
+            && self.vm.pdf_font_cache.has_no_finalization_state()
+        {
+            doc.finish_one_page_preview_reachable(
+                &selection,
+                live_objects,
                 gentounicode,
                 &self.vm.pdf.glyph_to_unicode,
-                &mut preview_font_cache,
                 font_attrs,
                 omit_charset,
             )
-            .map_err(PreviewExportError::Finalization)?;
+            .map_err(PreviewExportError::Finalization)?
+        } else {
+            None
+        };
+
+        let bytes = match fast_bytes {
+            Some(bytes) => bytes,
+            None => {
+                let mut preview_objects = live_objects.clone_for_preview_finalization();
+                preview_objects.set_stream_compress_level(live_compress);
+                let mut preview_font_cache = self.vm.pdf_font_cache.clone_for_finalization();
+                doc.finish_one_page_preview(
+                    &selection,
+                    &mut preview_objects,
+                    gentounicode,
+                    &self.vm.pdf.glyph_to_unicode,
+                    &mut preview_font_cache,
+                    font_attrs,
+                    omit_charset,
+                )
+                .map_err(PreviewExportError::Finalization)?
+            }
+        };
 
         Ok(PausedPagePreview {
             bytes,
