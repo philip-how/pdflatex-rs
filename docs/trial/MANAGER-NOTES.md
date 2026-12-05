@@ -5,6 +5,21 @@ for engineering and research. Manager is Codex 6.2 Sol High.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
 The November provider block and DeepSeek pricing chain are recorded in 803f21c0.
 
+## Current engineering priority
+
+The user wants aggressive interactive performance improvements. Treat
+measurement and review as short checks that support implementation. The
+reviewed 49 ms article result is sufficient to choose the next source change.
+A longer-paper comparison can wait until it informs a concrete design decision.
+
+Active Neon High implementation, local base `8d3a17a9`: remove whole-VM
+copies from paused-page preview export. Return one-page PDF bytes from
+a PDF-only finalization view. Keep owner/commit isolation and require one
+focused correctness check and one bounded paired measurement.
+Task `node:delegated-task:command%3Amcp%3A973abe3d-81a5-4f4b-9d6e-ed90c0cbb33e%3Adelegate-task%3Ade36df44-e74b-42d9-84dc-297a60525677`.
+100-minute cap, completion wakes root. First build floor 4 GiB + at least
+750 MiB. No compiler active at launch, about 5.59 GB free.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
@@ -182,7 +197,7 @@ Independent Codex 6.2 Sol High review completed:
 `node:delegated-task:command%3Amcp%3A973abe3d-81a5-4f4b-9d6e-ed90c0cbb33e%3Adelegate-task%3A3074b399-e598-4385-8f85-bff37e77d427`.
 Root accepted the corrected docs-only packet as a bounded workflow benchmark.
 It records the fixture-pin and failure-retention corrections and the independent
-review. No active benchmark or review. First build floor 4 GiB + at least 1 GiB. Root prelaunch reclaimed 869,937,405 B
+review. No active benchmark or review of this result. First build floor 4 GiB + at least 1 GiB. Root prelaunch reclaimed 869,937,405 B
 from 308 inactive compiler libraries in old isolated targets, with no writers
 and 1,924 retained executable/format pins verified. Free 6,289,453,056 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-pdftex-launch.json`.
