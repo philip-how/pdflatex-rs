@@ -206,6 +206,14 @@ and no renderer dispatch on seven hits. No measurable miss penalty on
 viewport pans or displayed-page edits in the short comparison.
 Frozen measured helper `/var/tmp/lrs-cached-exact-preview-release`.
 
+Active Neon High implementation from `ef9258ed` targets actual visible-page
+edits on the 27-page paper, where frame reuse does not help. One performance
+change, one focused check and one bounded paired release measurement.
+`node:delegated-task:command%3Amcp%3A89c6a719-c314-455a-91db-5d7abdd3baef%3Adelegate-task%3Ac438bf47-8105-463a-8620-894ddf10ab4f`.
+90-minute cap. Root reclaimed 311,199,957 B of inactive compiler libraries
+with no writers and 2,780 pins unchanged. Free before launch 5,227,606,016 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-visible-edit.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
