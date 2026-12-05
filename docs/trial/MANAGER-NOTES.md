@@ -98,9 +98,9 @@ Task `node:delegated-task:command%3Amcp%3A5646a710-7785-49ba-a11d-2e98fef6ea9b%3
 Retained-preview candidate `3fd19457`: real 27-page late edit, page-25
 checkpoint vs forced preamble, 68.971 vs 248.669 ms edit-to-viewport with
 exact pixels, 179.526 ms paired saving. Three extra captures cost 35.203 ms
-in measured capture time. 22 focused passes. Grok High focused gate active:
+in measured capture time. 22 focused passes. Grok High scoped GO:
 `node:delegated-task:command%3Amcp%3A1296cc4b-594c-42bc-90fc-0631786d57c5%3Adelegate-task%3A68dd7930-aa2e-40d0-b61f-43b80f540ea0`.
-15-minute cap; no broad review or second campaign.
+Integrated locally. No second campaign.
 
 ## Provider switch and resume
 

@@ -693,6 +693,11 @@ impl SessionSnapshot {
         self.boundary
     }
 
+    /// Actual shipped physical page count captured in this immutable snapshot.
+    pub(crate) fn shipped_pages(&self) -> i32 {
+        self.vm.total_pages
+    }
+
     pub(crate) fn lineage(&self) -> Option<&SnapshotLineage> {
         self.lineage.as_ref()
     }

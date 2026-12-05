@@ -50,6 +50,8 @@ mod preview_tests;
 mod progressive_pause_tests;
 mod retention;
 #[cfg(test)]
+mod retained_preview_tests;
+#[cfg(test)]
 mod retention_tests;
 #[cfg(test)]
 mod refresh_tests;
@@ -85,7 +87,10 @@ pub(crate) use observation::{
     SourceOrigin, TargetIdentity,
 };
 #[allow(unused_imports)]
-pub(crate) use preview::{PausedPagePreview, PreviewExportError};
+pub(crate) use preview::{
+    PausedPagePreview, PreviewExportError, RetainedPagePreview, RetainedPreviewError,
+    RetainedPreviewTimings, preview_page_from_retention,
+};
 #[allow(unused_imports)]
 pub(crate) use preview_raster::{
     DEFAULT_PDFTOPPM_PATH, PixelViewport, PopplerPreviewRasterizer, PreviewRasterError,

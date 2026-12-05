@@ -19,7 +19,7 @@ use super::edit::{
     EditSnapshotBaseline, EditUnavailableReason, EditedInput, MainSourceBaseline, MainSourceOrigin,
     SessionEditAdmission, SourceRevisionWitness,
 };
-use super::snapshot::{BranchToken, RunToken, SessionSnapshot, SnapshotError};
+use super::snapshot::{BranchToken, RunToken, SessionSnapshot, ShippedPageTarget, SnapshotError};
 
 /// A lifetime-bound id.  The opaque pool token prevents a raw numeric id from
 /// another pool being accepted by `remove`; ids are also never reused inside
@@ -112,6 +112,10 @@ pub(crate) enum RemoveError {
 
 #[derive(Clone, Debug)]
 pub(crate) enum CandidateRejection {
+    CapturedAtOrAfterTargetPage {
+        captured_pages: i32,
+        target_page: i32,
+    },
     PrefixLength {
         prefix_len: u64,
         edited_len: usize,
@@ -168,6 +172,12 @@ pub(crate) enum SelectionFailureKind {
     NoPrefixCompatible {
         earliest_prefix_len: u64,
         edited_len: usize,
+    },
+    /// Every retained checkpoint in the pool was captured at or after the
+    /// requested shipped page, so none can pause strictly before it.
+    NoCheckpointBeforePage {
+        target_page: i32,
+        earliest_captured_pages: i32,
     },
 }
 
@@ -990,6 +1000,31 @@ impl SnapshotRetention {
         expected_run: &RunToken,
         edited: EditedInput<'_>,
     ) -> SelectionOutcome {
+        self.select_with_page_limit(session, expected_run, edited, None)
+    }
+
+    /// Read-only selection restricted to retained checkpoints whose actual
+    /// captured shipped page count is strictly before `target_page`.
+    /// Filtering on actual captured pages happens before candidate ranking and
+    /// admission, reusing the exact session, continuity, world, prefix and
+    /// full edit-admission checks of [`SnapshotRetention::select`].
+    pub(crate) fn select_before_page(
+        &self,
+        session: &Session,
+        expected_run: &RunToken,
+        edited: EditedInput<'_>,
+        target_page: ShippedPageTarget,
+    ) -> SelectionOutcome {
+        self.select_with_page_limit(session, expected_run, edited, Some(target_page))
+    }
+
+    fn select_with_page_limit(
+        &self,
+        session: &Session,
+        expected_run: &RunToken,
+        edited: EditedInput<'_>,
+        before_page: Option<ShippedPageTarget>,
+    ) -> SelectionOutcome {
         let Some(affinity) = &self.affinity else {
             return SelectionOutcome::NotSelected(SelectionFailure::new(
                 SelectionFailureKind::EmptyPool,
@@ -1094,13 +1129,45 @@ impl SnapshotRetention {
             }
         };
         let disk_input = affinity.source.origin == MainSourceOrigin::Disk;
-        let earliest_prefix_len = self
-            .entries
+        let mut candidates = Vec::new();
+        let mut order: Vec<usize> = Vec::with_capacity(self.entries.len());
+        let mut earliest_captured_pages: Option<i32> = None;
+        for (index, entry) in self.entries.iter().enumerate() {
+            let captured_pages = entry.snapshot.shipped_pages();
+            earliest_captured_pages = Some(match earliest_captured_pages {
+                Some(earliest) => earliest.min(captured_pages),
+                None => captured_pages,
+            });
+            if let Some(target_page) = before_page {
+                if captured_pages >= target_page.get() {
+                    candidates.push(CandidateFailure {
+                        id: entry.id.clone(),
+                        rejection: CandidateRejection::CapturedAtOrAfterTargetPage {
+                            captured_pages,
+                            target_page: target_page.get(),
+                        },
+                    });
+                    continue;
+                }
+            }
+            order.push(index);
+        }
+        if let Some(target_page) = before_page {
+            if order.is_empty() {
+                return SelectionOutcome::NotSelected(SelectionFailure::with_candidates(
+                    SelectionFailureKind::NoCheckpointBeforePage {
+                        target_page: target_page.get(),
+                        earliest_captured_pages: earliest_captured_pages.unwrap_or(0),
+                    },
+                    candidates,
+                ));
+            }
+        }
+        let earliest_prefix_len = order
             .iter()
-            .map(|entry| entry.prefix.raw_prefix_len)
+            .map(|&index| self.entries[index].prefix.raw_prefix_len)
             .min()
             .unwrap_or(0);
-        let mut order: Vec<usize> = (0..self.entries.len()).collect();
         order.sort_by(|&a, &b| {
             let left = &self.entries[a].prefix;
             let right = &self.entries[b].prefix;
@@ -1111,7 +1178,6 @@ impl SnapshotRetention {
                 .then_with(|| self.entries[b].id.value.cmp(&self.entries[a].id.value))
         });
 
-        let mut candidates = Vec::new();
         let mut prefix_compatible = 0usize;
         let mut latest_capture_epoch = 0u64;
         let mut admission_attempted = false;
