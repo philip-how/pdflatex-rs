@@ -8,7 +8,8 @@ archive_command=git archive --format=tar HEAD -- docs/trial/raster-transport-evi
 full_verifier_command=python3 docs/trial/raster-transport-evidence-audit-2026-12-05/verify-audit.py
 Run full_verifier_command from a complete checkout. It reads the sibling blocked
 and accepted preview-latency packets, the preserved local /var/tmp evidence,
-the original worktree, and the canonical target binary. The packet-only archive
+the original worktree, and the frozen historical binary. It reports whether the
+mutable canonical build output still matches the historical binary. The packet-only archive
 procedure above verifies its self-excluded manifest.
 protected_diff_command=git diff 41cc4554d22dbd793dc1fecab4f939ceb37da9df -- crates legacy src | wc -c
 crates_tree_command=git rev-parse HEAD:crates

@@ -13,6 +13,12 @@ in the original helper's failure retention. The corrected packet keeps the
 original Neon commit and Sol review in history. Earlier DeepSeek preview work
 had different tasks and does not provide a controlled model comparison.
 
+At the original audit and independent review, the canonical output matched the
+frozen November helper. The subsequent live build reused that Cargo path for
+a different helper. Both versions are preserved in separate frozen copies.
+The verifier checks the immutable historical copy and reports the current
+canonical path match separately.
+
 ## Live paired comparison
 
 Use the accepted three-page article fixture, immutable checkpoint, and nine
