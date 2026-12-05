@@ -5,7 +5,7 @@
 //! `!!` elements only use the database; elements in a tree with a loaded
 //! database never fall back to the disk, matching `kpsearch`'s behaviour.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -14,8 +14,15 @@ use crate::{display_candidate, Format, Kpse};
 #[derive(Clone, Debug)]
 pub(crate) struct DiskEntry {
     pub name: OsString,
+    pub lower_name: String,
     pub is_dir: bool,
     pub is_file: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct DiskListing {
+    pub readable: bool,
+    pub entries: Vec<DiskEntry>,
 }
 
 #[derive(Clone, Debug)]
@@ -29,6 +36,15 @@ struct Element {
     db_only: bool,
     base: String,
     tokens: Vec<Token>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct ParsedElement {
+    db_only: bool,
+    display_base: String,
+    resolved_base: PathBuf,
+    tokens: Vec<Token>,
+    db_match: Option<(usize, String)>,
 }
 
 pub(crate) fn parse_bool(value: &str) -> Option<bool> {
@@ -74,6 +90,34 @@ impl Kpse {
         elements
     }
 
+    pub(crate) fn parsed_elements(&self, format: Format) -> Arc<Vec<ParsedElement>> {
+        if let Some(found) = self.parsed_elements_cache.lock().unwrap().get(&format) {
+            return found.clone();
+        }
+        let raw_elements = self.elements(format);
+        let mut parsed = Vec::with_capacity(raw_elements.len());
+        for raw in raw_elements.iter() {
+            let Some(element) = parse_element(raw) else {
+                continue;
+            };
+            let resolved_base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
+            let db_match = self.database_for(&resolved_base.to_string_lossy());
+            parsed.push(ParsedElement {
+                db_only: element.db_only,
+                display_base: element.base,
+                resolved_base,
+                tokens: element.tokens,
+                db_match,
+            });
+        }
+        let parsed = Arc::new(parsed);
+        self.parsed_elements_cache
+            .lock()
+            .unwrap()
+            .insert(format, parsed.clone());
+        parsed
+    }
+
     pub(crate) fn search(
         &self,
         _name: &str,
@@ -83,17 +127,18 @@ impl Kpse {
         overlay: Option<&dyn Fn(&Path) -> bool>,
         overlay_paths: Option<&dyn Fn() -> Vec<PathBuf>>,
     ) -> Option<(PathBuf, crate::SearchOrigin)> {
-        let elements = self.elements(format);
-        for raw in elements.iter() {
-            let Some(element) = parse_element(raw) else {
-                continue;
-            };
-            let base = crate::self_absolute(self.cwd.as_deref(), Path::new(&element.base));
-            if let Some((db_index, base_rel)) = self.database_for(&base.to_string_lossy()) {
-                if let Some(found) =
-                    self.search_database(db_index, &base_rel, &element.tokens, variants, casefold)
-                {
-                    let display = display_candidate(&element.base, &base, &found);
+        let elements = self.parsed_elements(format);
+        for element in elements.iter() {
+            if let Some((db_index, base_rel)) = &element.db_match {
+                if let Some(found) = self.search_database(
+                    *db_index,
+                    base_rel,
+                    &element.tokens,
+                    variants,
+                    casefold,
+                ) {
+                    let display =
+                        display_candidate(&element.display_base, &element.resolved_base, &found);
                     return Some((display, crate::SearchOrigin::Database));
                 }
                 continue;
@@ -102,8 +147,8 @@ impl Kpse {
                 continue;
             }
             if let Some(found) = self.search_disk(
-                &element.base,
-                &base,
+                &element.display_base,
+                &element.resolved_base,
                 &element.tokens,
                 variants,
                 casefold,
@@ -211,6 +256,39 @@ impl Kpse {
     ) -> Option<PathBuf> {
         let present = |path: &Path| path.is_file() || overlay.is_some_and(|probe| probe(path));
         if tokens.is_empty() {
+            if self.snapshot_disk_listings
+                && overlay.is_none()
+                && variants
+                    .iter()
+                    .all(|v| !v.is_empty() && !v.contains('/') && v != "." && v != "..")
+            {
+                let listing = self.read_dir(resolved_base);
+                if listing.readable {
+                    for variant in variants {
+                        let exact = OsStr::new(variant);
+                        if let Some(entry) = listing
+                            .entries
+                            .iter()
+                            .find(|entry| entry.is_file && entry.name == exact)
+                        {
+                            let path = resolved_base.join(&entry.name);
+                            return Some(display_candidate(display_base, resolved_base, &path));
+                        }
+                        if casefold {
+                            let lower = variant.to_lowercase();
+                            if let Some(entry) = listing
+                                .entries
+                                .iter()
+                                .find(|entry| entry.is_file && entry.lower_name == lower)
+                            {
+                                let path = resolved_base.join(&entry.name);
+                                return Some(display_candidate(display_base, resolved_base, &path));
+                            }
+                        }
+                    }
+                    return None;
+                }
+            }
             for variant in variants {
                 let path = resolved_base.join(variant);
                 if present(&path) {
@@ -265,7 +343,7 @@ impl Kpse {
             queue.push_back(root.to_path_buf());
             while let Some(dir) = queue.pop_front() {
                 out.push(dir.clone());
-                for entry in self.read_dir(&dir).iter() {
+                for entry in self.read_dir(&dir).entries.iter() {
                     if entry.is_dir && !entry.name.to_string_lossy().starts_with('.') {
                         queue.push_back(dir.join(&entry.name));
                     }
@@ -280,34 +358,45 @@ impl Kpse {
         out
     }
 
-    pub(crate) fn read_dir(&self, path: &Path) -> Arc<Vec<DiskEntry>> {
+    pub(crate) fn read_dir(&self, path: &Path) -> Arc<DiskListing> {
         if let Some(found) = self.listings.lock().unwrap().get(path) {
             return found.clone();
         }
         let mut entries = Vec::new();
-        if let Ok(iter) = std::fs::read_dir(path) {
-            for entry in iter.flatten() {
-                let file_path = entry.path();
-                entries.push(DiskEntry {
-                    name: entry.file_name(),
-                    is_dir: file_path.is_dir(),
-                    is_file: file_path.is_file(),
-                });
+        let readable = match std::fs::read_dir(path) {
+            Ok(iter) => {
+                for entry in iter.flatten() {
+                    let file_path = entry.path();
+                    let name = entry.file_name();
+                    let lower_name = name.to_string_lossy().to_lowercase();
+                    let (is_dir, is_file) = match std::fs::metadata(&file_path) {
+                        Ok(meta) => (meta.is_dir(), meta.is_file()),
+                        Err(_) => (false, false),
+                    };
+                    entries.push(DiskEntry {
+                        name,
+                        lower_name,
+                        is_dir,
+                        is_file,
+                    });
+                }
+                true
             }
-        }
-        let entries = Arc::new(entries);
+            Err(_) => false,
+        };
+        let listing = Arc::new(DiskListing { readable, entries });
         self.listings
             .lock()
             .unwrap()
-            .insert(path.to_path_buf(), entries.clone());
-        entries
+            .insert(path.to_path_buf(), listing.clone());
+        listing
     }
 
     pub(crate) fn casefold_path(&self, path: &Path) -> Option<PathBuf> {
         let parent = path.parent()?;
         let base = path.file_name()?.to_string_lossy().to_lowercase();
-        for entry in self.read_dir(parent).iter() {
-            if entry.is_file && entry.name.to_string_lossy().to_lowercase() == base {
+        for entry in self.read_dir(parent).entries.iter() {
+            if entry.is_file && entry.lower_name == base {
                 return Some(parent.join(&entry.name));
             }
         }

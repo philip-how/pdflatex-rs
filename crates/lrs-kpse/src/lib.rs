@@ -15,7 +15,7 @@ mod format;
 mod search;
 
 pub use format::Format;
-use search::DiskEntry;
+use search::{DiskListing, ParsedElement};
 
 #[derive(Debug)]
 pub enum Error {
@@ -53,9 +53,14 @@ pub struct Kpse {
     /// Bound directory for relative search elements and explicit relative
     /// names.  `None` keeps the historical process-cwd behaviour.
     pub(crate) cwd: Option<PathBuf>,
-    pub(crate) elements_cache: Mutex<HashMap<Format, Arc<Vec<String>>>>,
+    pub(crate) elements_cache: Arc<Mutex<HashMap<Format, Arc<Vec<String>>>>>,
+    pub(crate) parsed_elements_cache: Arc<Mutex<HashMap<Format, Arc<Vec<ParsedElement>>>>>,
     pub(crate) disk_scan_cache: Mutex<HashMap<String, Arc<Vec<PathBuf>>>>,
-    pub(crate) listings: Mutex<HashMap<PathBuf, Arc<Vec<DiskEntry>>>>,
+    pub(crate) listings: Mutex<HashMap<PathBuf, Arc<DiskListing>>>,
+    /// Only true on single-pass read-only validation views created by
+    /// [`Kpse::fresh_readonly_validation_view`], where directory contents are
+    /// snapshotted once per validation pass.
+    pub(crate) snapshot_disk_listings: bool,
     /// Whether immutable source bytes were retained at load time.
     pub(crate) tracked_sources: bool,
     /// Every database root that was considered, and whether `ls-R` loaded.
@@ -208,9 +213,11 @@ impl Kpse {
             try_std_extension_first,
             casefold,
             cwd,
-            elements_cache: Mutex::new(HashMap::new()),
+            elements_cache: Arc::new(Mutex::new(HashMap::new())),
+            parsed_elements_cache: Arc::new(Mutex::new(HashMap::new())),
             disk_scan_cache: Mutex::new(HashMap::new()),
             listings: Mutex::new(HashMap::new()),
+            snapshot_disk_listings: false,
             tracked_sources: track_sources,
             db_candidates,
         })
@@ -227,12 +234,24 @@ impl Kpse {
             try_std_extension_first: self.try_std_extension_first,
             casefold: self.casefold,
             cwd: self.cwd.clone(),
-            elements_cache: Mutex::new(HashMap::new()),
+            elements_cache: Arc::clone(&self.elements_cache),
+            parsed_elements_cache: Arc::clone(&self.parsed_elements_cache),
             disk_scan_cache: Mutex::new(HashMap::new()),
             listings: Mutex::new(HashMap::new()),
+            snapshot_disk_listings: false,
             tracked_sources: self.tracked_sources,
             db_candidates: self.db_candidates.clone(),
         }
+    }
+
+    /// A private single-pass read-only validation view with empty volatile
+    /// directory caches that may reuse a fresh directory listing across exact
+    /// disk probes within that single validation pass.
+    #[doc(hidden)]
+    pub fn fresh_readonly_validation_view(&self) -> Kpse {
+        let mut view = self.fresh_memo_view();
+        view.snapshot_disk_listings = true;
+        view
     }
 
     /// True when both views share the exact immutable config/database
@@ -297,6 +316,7 @@ impl Kpse {
     /// negative listing observed by an earlier attempt.
     pub fn clear_caches(&self) {
         self.elements_cache.lock().unwrap().clear();
+        self.parsed_elements_cache.lock().unwrap().clear();
         self.disk_scan_cache.lock().unwrap().clear();
         self.listings.lock().unwrap().clear();
     }

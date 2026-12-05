@@ -1306,7 +1306,10 @@ mod tests {
 
 // Match kpathsea's readability check without opening a device or FIFO.
 pub(crate) fn readable_input(path: &Path) -> bool {
-    if path.is_dir() {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return false;
+    };
+    if meta.is_dir() {
         return false;
     }
     #[cfg(unix)]

@@ -13,6 +13,8 @@
 //! overlay.  A branch guard rejects late unreceipted observations and commit
 //! revalidates the whole readset before any durable publication.
 
+use std::collections::{HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1098,9 +1100,12 @@ impl EditGuard {
                 ));
             }
         }
-        let view = self.readset.resolver.fresh_memo_view();
+        let mut cache = ValidationCache::new(
+            &self.readset,
+            self.readset.resolver.fresh_readonly_validation_view(),
+        );
         for lookup in &self.late_lookups {
-            validate_late_lookup(&self.readset, &view, lookup)?;
+            validate_late_lookup(&self.readset, &mut cache, lookup)?;
         }
         for resource in &self.late_resources {
             let Some(expected) = resource.whole_sha256 else {
@@ -1123,9 +1128,9 @@ impl EditGuard {
             }
         }
         for (target, probe) in &self.late_scalar_probes {
-            validate_scalar_probe(target, probe)?;
+            cache.validate_scalar_probe(target, probe)?;
         }
-        validate_readset(&self.readset, &self.source)
+        validate_readset_with_cache(&self.readset, &self.source, &mut cache)
     }
 }
 
@@ -1287,6 +1292,352 @@ pub(crate) struct ExpectedLookup {
     pub(crate) origin: Option<LookupVia>,
 }
 
+struct ResolvedLookup {
+    entry: PathBuf,
+    via: LookupVia,
+    canonical: Option<PathBuf>,
+}
+
+struct VerifiedExternalFile {
+    dev_ino: (u64, u64),
+    nlink: u64,
+    len: usize,
+    raw_sha256: [u8; 32],
+    identity_lines: Option<(usize, [u8; 32])>,
+    bytes: Option<Vec<u8>>,
+    keep_bytes_for_range: bool,
+}
+
+impl VerifiedExternalFile {
+    fn identity_lines(&mut self) -> (usize, [u8; 32]) {
+        if let Some(lines) = self.identity_lines {
+            return lines;
+        }
+        let raw = self
+            .bytes
+            .as_deref()
+            .expect("pre-scanned SourceOpen file retained raw bytes");
+        let computed = super::observation::identity_lines_count_and_sha256(raw);
+        self.identity_lines = Some(computed);
+        if !self.keep_bytes_for_range {
+            self.bytes = None;
+        }
+        computed
+    }
+}
+
+struct CachedScalarEntry {
+    symlink: Option<PathBuf>,
+    canonical: PathBuf,
+    meta: Option<(u64, Option<i64>)>,
+}
+
+/// Strictly single-validation memoization context created fresh per
+/// [`validate_readset`] / [`EditGuard::revalidate`] invocation and dropped on
+/// return.  Never persists across validations, so every admission and commit
+/// still performs fresh filesystem/resolver verification while avoiding
+/// repeated reads, hashes, lookups, scalar probes, and prefix `canonicalize`
+/// walks for identical paths/requests within the same validation pass.
+struct ValidationCache<'a> {
+    view: Kpse,
+    lookup_cache: HashMap<(&'a [u8], Format), Option<ResolvedLookup>>,
+    canonical_cache: HashMap<OsString, Option<PathBuf>>,
+    cwd_entries: Option<Option<HashSet<OsString>>>,
+    scalar_entry_cache: HashMap<OsString, CachedScalarEntry>,
+    file_cache: HashMap<&'a Path, VerifiedExternalFile>,
+    needs_source_lines: HashSet<&'a Path>,
+    needs_range_bytes: HashSet<&'a Path>,
+}
+
+impl<'a> ValidationCache<'a> {
+    fn new(readset: &'a EditReadset, view: Kpse) -> Self {
+        let mut needs_source_lines = HashSet::new();
+        let mut needs_range_bytes = HashSet::new();
+        for event in readset.observations.iter() {
+            match event {
+                Observation::SourceOpen {
+                    file_index,
+                    target,
+                    origin: SourceOrigin::Disk,
+                    ..
+                } if *file_index != 0 => {
+                    needs_source_lines.insert(target.id.as_path());
+                }
+                Observation::Read {
+                    target,
+                    mode: ReadMode::Range { .. },
+                    phase: ReadPhase::ExternalInputBaseline,
+                    ..
+                } => {
+                    needs_range_bytes.insert(target.id.as_path());
+                }
+                _ => {}
+            }
+        }
+        ValidationCache {
+            view,
+            lookup_cache: HashMap::new(),
+            canonical_cache: HashMap::new(),
+            cwd_entries: None,
+            scalar_entry_cache: HashMap::new(),
+            file_cache: HashMap::new(),
+            needs_source_lines,
+            needs_range_bytes,
+        }
+    }
+
+    fn canonicalize_cached(&mut self, path: &Path) -> Option<PathBuf> {
+        let raw_key = path.as_os_str();
+        if let Some(cached) = self.canonical_cache.get(raw_key) {
+            return cached.clone();
+        }
+        let result = self.canonicalize_uncached(path);
+        self.canonical_cache
+            .insert(raw_key.to_os_string(), result.clone());
+        result
+    }
+
+    fn canonicalize_uncached(&mut self, path: &Path) -> Option<PathBuf> {
+        use std::os::unix::ffi::OsStrExt;
+        let bytes = path.as_os_str().as_bytes();
+        if bytes == b"/" {
+            return Some(PathBuf::from("/"));
+        }
+        if !bytes.starts_with(b"/") || bytes.ends_with(b"/") {
+            return std::fs::canonicalize(path).ok();
+        }
+        // Only apply parent-memoized single-lstat fast path to strictly
+        // normalized absolute paths (no empty/`//`, `.`, or `..` segments).
+        if bytes[1..]
+            .split(|&b| b == b'/')
+            .any(|seg| seg.is_empty() || seg == b"." || seg == b"..")
+        {
+            return std::fs::canonicalize(path).ok();
+        }
+        let (Some(parent), Some(file_name)) = (path.parent(), path.file_name()) else {
+            return std::fs::canonicalize(path).ok();
+        };
+        let Some(canon_parent) = self.canonicalize_cached(parent) else {
+            return std::fs::canonicalize(path).ok();
+        };
+        let candidate = canon_parent.join(file_name);
+        match std::fs::symlink_metadata(&candidate) {
+            Ok(meta) if !meta.file_type().is_symlink() => Some(candidate),
+            _ => std::fs::canonicalize(path).ok(),
+        }
+    }
+
+    fn cwd_may_contain_simple_name(&mut self, cwd: &Path, name: &[u8]) -> bool {
+        use std::os::unix::ffi::OsStrExt;
+        if name.is_empty() || name.contains(&b'/') || name == b"." || name == b".." {
+            return true;
+        }
+        let entries = self.cwd_entries.get_or_insert_with(|| {
+            std::fs::read_dir(cwd)
+                .ok()
+                .map(|iter| iter.flatten().map(|entry| entry.file_name()).collect())
+        });
+        match entries {
+            Some(set) => set.contains(OsStr::from_bytes(name)),
+            None => true,
+        }
+    }
+
+    fn resolve_lookup(
+        &mut self,
+        readset: &EditReadset,
+        request: &'a [u8],
+        format: Format,
+    ) -> Option<&ResolvedLookup> {
+        let key = (request, format);
+        if !self.lookup_cache.contains_key(&key) {
+            let check_local = self.cwd_may_contain_simple_name(&readset.cwd, request);
+            let resolved = resolve_external_lookup_with_local_hint(
+                readset,
+                &self.view,
+                request,
+                format,
+                check_local,
+            )
+            .map(|(entry, via)| {
+                let canonical = self.canonicalize_cached(&entry);
+                ResolvedLookup {
+                    entry,
+                    via,
+                    canonical,
+                }
+            });
+            self.lookup_cache.insert(key, resolved);
+        }
+        self.lookup_cache.get(&key).and_then(|entry| entry.as_ref())
+    }
+
+    fn validate_scalar_probe(
+        &mut self,
+        target: &TargetIdentity,
+        probe: &MetaProbeKind,
+    ) -> Result<(), EditMismatch> {
+        if matches!(probe, MetaProbeKind::Unavailable) {
+            return validate_scalar_probe(target, probe);
+        }
+        let entry_key = target.entry_path.as_os_str();
+        if !self.scalar_entry_cache.contains_key(entry_key) {
+            let entry_meta = std::fs::symlink_metadata(&target.entry_path).map_err(|error| {
+                EditMismatch::new(
+                    "ExternalScalarEntryMissing",
+                    format!("{}: {error}", target.entry_path.display()),
+                )
+            })?;
+            let is_symlink = entry_meta.file_type().is_symlink();
+            let current_symlink = if is_symlink {
+                Some(std::fs::read_link(&target.entry_path).map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalScalarProvenanceChanged",
+                        format!("{}: {error}", target.entry_path.display()),
+                    )
+                })?)
+            } else {
+                None
+            };
+            if current_symlink != target.symlink {
+                return Err(EditMismatch::new(
+                    "ExternalScalarProvenanceChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            let Some(canonical) = self.canonicalize_cached(&target.entry_path) else {
+                return Err(EditMismatch::new(
+                    "ExternalScalarProvenanceChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            };
+            if canonical != target.id {
+                return Err(EditMismatch::new(
+                    "ExternalScalarProvenanceChanged",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+            let meta = if !is_symlink && canonical == target.entry_path {
+                Some(extract_len_mtime(&entry_meta))
+            } else {
+                std::fs::metadata(&canonical)
+                    .ok()
+                    .map(|m| extract_len_mtime(&m))
+            };
+            self.scalar_entry_cache.insert(
+                entry_key.to_os_string(),
+                CachedScalarEntry {
+                    symlink: current_symlink,
+                    canonical,
+                    meta,
+                },
+            );
+        }
+        let cached = self
+            .scalar_entry_cache
+            .get(entry_key)
+            .expect("inserted scalar entry");
+        if cached.symlink != target.symlink || cached.canonical != target.id {
+            return Err(EditMismatch::new(
+                "ExternalScalarProvenanceChanged",
+                target.entry_path.display().to_string(),
+            ));
+        }
+        match probe {
+            MetaProbeKind::Size { len } => {
+                let Some((actual_len, _)) = cached.meta else {
+                    return Err(EditMismatch::new(
+                        "ExternalScalarMetadataMissing",
+                        target.id.display().to_string(),
+                    ));
+                };
+                if actual_len != *len {
+                    return Err(EditMismatch::new(
+                        "ExternalScalarSizeChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            MetaProbeKind::ModDate { mtime } => {
+                let Some((_, actual_mtime)) = cached.meta else {
+                    return Err(EditMismatch::new(
+                        "ExternalScalarMetadataMissing",
+                        target.id.display().to_string(),
+                    ));
+                };
+                if actual_mtime != *mtime {
+                    return Err(EditMismatch::new(
+                        "ExternalScalarDateChanged",
+                        target.id.display().to_string(),
+                    ));
+                }
+            }
+            MetaProbeKind::Unavailable => unreachable!("handled above"),
+        }
+        Ok(())
+    }
+
+    fn verify_external_file(
+        &mut self,
+        target: &'a TargetIdentity,
+        missing_category: &'static str,
+    ) -> Result<&mut VerifiedExternalFile, EditMismatch> {
+        use std::collections::hash_map::Entry;
+        use std::io::Read as _;
+        use std::os::unix::fs::MetadataExt;
+
+        let path = target.id.as_path();
+        match self.file_cache.entry(path) {
+            Entry::Occupied(occupied) => {
+                let file = occupied.into_mut();
+                check_target_identity_fields(target, file.dev_ino, file.nlink)?;
+                Ok(file)
+            }
+            Entry::Vacant(vacant) => {
+                let mut f = match std::fs::File::open(path) {
+                    Ok(f) => f,
+                    Err(open_error) => {
+                        validate_external_identity(target)?;
+                        return Err(EditMismatch::new(
+                            missing_category,
+                            format!("{}: {open_error}", path.display()),
+                        ));
+                    }
+                };
+                let meta = f.metadata().map_err(|error| {
+                    EditMismatch::new(
+                        "ExternalIdentityMissing",
+                        format!("{}: {error}", path.display()),
+                    )
+                })?;
+                let dev_ino = (meta.dev(), meta.ino());
+                let nlink = meta.nlink();
+                check_target_identity_fields(target, dev_ino, nlink)?;
+                let cap = usize::try_from(meta.len())
+                    .unwrap_or(0)
+                    .min(64 * 1024 * 1024);
+                let mut data = Vec::with_capacity(cap);
+                f.read_to_end(&mut data).map_err(|error| {
+                    EditMismatch::new(missing_category, format!("{}: {error}", path.display()))
+                })?;
+                let raw_sha256 = crate::checkpoint::sha256(&data);
+                let len = data.len();
+                let keep_bytes_for_range = self.needs_range_bytes.contains(path);
+                let keep_bytes = keep_bytes_for_range || self.needs_source_lines.contains(path);
+                Ok(vacant.insert(VerifiedExternalFile {
+                    dev_ino,
+                    nlink,
+                    len,
+                    raw_sha256,
+                    identity_lines: None,
+                    bytes: keep_bytes.then_some(data),
+                    keep_bytes_for_range,
+                }))
+            }
+        }
+    }
+}
+
 /// Validate every external observation in a readset against the current
 /// filesystem and the fresh resolver view.  Main-source edits are deliberately
 /// excluded here; the guard binds the admitted main bytes separately.
@@ -1294,9 +1645,20 @@ pub(crate) fn validate_readset(
     readset: &EditReadset,
     main: &MainSourceBaseline,
 ) -> Result<(), EditMismatch> {
+    let mut cache = ValidationCache::new(
+        readset,
+        readset.resolver.fresh_readonly_validation_view(),
+    );
+    validate_readset_with_cache(readset, main, &mut cache)
+}
+
+fn validate_readset_with_cache<'a>(
+    readset: &'a EditReadset,
+    main: &MainSourceBaseline,
+    cache: &mut ValidationCache<'a>,
+) -> Result<(), EditMismatch> {
     readset.validate_policy()?;
     revalidate_resolver(readset)?;
-    let view = readset.resolver.fresh_memo_view();
     if readset.inherited_late_lookups.len() > MAX_LATE_LOOKUPS
         || readset
             .inherited_late_lookups
@@ -1310,7 +1672,7 @@ pub(crate) fn validate_readset(
         ));
     }
     for lookup in readset.inherited_late_lookups.iter() {
-        validate_late_lookup(readset, &view, lookup)?;
+        validate_late_lookup(readset, cache, lookup)?;
     }
     for event in readset.observations.iter() {
         match event {
@@ -1336,21 +1698,14 @@ pub(crate) fn validate_readset(
                     }
                     SourceOrigin::OutputOverlay => continue,
                 }
-                validate_external_identity(target)?;
-                let raw = std::fs::read(&target.id).map_err(|error| {
-                    EditMismatch::new(
-                        "ExternalSourceMissing",
-                        format!("{}: {error}", target.id.display()),
-                    )
-                })?;
-                if crate::checkpoint::sha256(&raw) != *raw_sha256 {
+                let file = cache.verify_external_file(target, "ExternalSourceMissing")?;
+                if file.raw_sha256 != *raw_sha256 {
                     return Err(EditMismatch::new(
                         "ExternalSourceChanged",
                         target.id.display().to_string(),
                     ));
                 }
-                let (actual_count, actual_sha) =
-                    super::observation::identity_lines_count_and_sha256(&raw);
+                let (actual_count, actual_sha) = file.identity_lines();
                 if actual_count != *line_count || actual_sha != *lines_sha {
                     return Err(EditMismatch::new(
                         "ExternalSourceLinesChanged",
@@ -1366,14 +1721,8 @@ pub(crate) fn validate_readset(
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
             } => {
-                validate_external_identity(target)?;
-                let data = std::fs::read(&target.id).map_err(|error| {
-                    EditMismatch::new(
-                        "ExternalReadMissing",
-                        format!("{}: {error}", target.id.display()),
-                    )
-                })?;
-                let actual_whole_sha256 = crate::checkpoint::sha256(&data);
+                let file = cache.verify_external_file(target, "ExternalReadMissing")?;
+                let actual_whole_sha256 = file.raw_sha256;
                 if actual_whole_sha256 != *whole_sha256 {
                     return Err(EditMismatch::new(
                         "ExternalInputChanged",
@@ -1386,17 +1735,21 @@ pub(crate) fn validate_readset(
                         requested,
                         returned,
                     } => {
-                        let start = (*offset).min(data.len());
-                        let end = start.saturating_add(*requested).min(data.len());
+                        let start = (*offset).min(file.len);
+                        let end = start.saturating_add(*requested).min(file.len);
                         if end.saturating_sub(start) != *returned {
                             return Err(EditMismatch::new(
                                 "ExternalRangeShapeChanged",
                                 target.id.display().to_string(),
                             ));
                         }
-                        if start == 0 && end == data.len() {
+                        if start == 0 && end == file.len {
                             actual_whole_sha256
                         } else {
+                            let data = file
+                                .bytes
+                                .as_deref()
+                                .expect("pre-scanned partial Range file retained raw bytes");
                             crate::checkpoint::sha256(&data[start..end])
                         }
                     }
@@ -1454,7 +1807,7 @@ pub(crate) fn validate_readset(
                     ));
                 }
                 if matches!(phase, ReadPhase::ExternalInputBaseline) {
-                    validate_scalar_probe(target, probe)?;
+                    cache.validate_scalar_probe(target, probe)?;
                 }
                 // Source-overlay/owned-output scalar views are internal and
                 // retain their event-time phase/generation; no durable replay.
@@ -1465,14 +1818,8 @@ pub(crate) fn validate_readset(
                 phase: ReadPhase::ExternalInputBaseline,
                 ..
             } => {
-                validate_external_identity(target)?;
-                let data = std::fs::read(&target.id).map_err(|error| {
-                    EditMismatch::new(
-                        "ExternalInputMissing",
-                        format!("{}: {error}", target.id.display()),
-                    )
-                })?;
-                if crate::checkpoint::sha256(&data) != *bytes_sha256 {
+                let file = cache.verify_external_file(target, "ExternalInputMissing")?;
+                if file.raw_sha256 != *bytes_sha256 {
                     return Err(EditMismatch::new(
                         "ExternalInputChanged",
                         target.id.display().to_string(),
@@ -1487,9 +1834,9 @@ pub(crate) fn validate_readset(
                 absence,
                 ..
             } => {
-                validate_lookup_observation(
+                let _ = validate_lookup_observation(
                     readset,
-                    &view,
+                    cache,
                     request,
                     *format,
                     *origin,
@@ -1649,16 +1996,22 @@ pub(crate) fn validate_scalar_probe(
     Ok(())
 }
 
-fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatch> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = std::fs::metadata(&target.id).map_err(|error| {
-        EditMismatch::new(
-            "ExternalIdentityMissing",
-            format!("{}: {error}", target.id.display()),
-        )
-    })?;
+fn extract_len_mtime(meta: &std::fs::Metadata) -> (u64, Option<i64>) {
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_secs() as i64);
+    (meta.len(), mtime)
+}
+
+fn check_target_identity_fields(
+    target: &TargetIdentity,
+    dev_ino: (u64, u64),
+    nlink: u64,
+) -> Result<(), EditMismatch> {
     if let Some(expected) = target.inode {
-        if (meta.dev(), meta.ino()) != expected {
+        if dev_ino != expected {
             return Err(EditMismatch::new(
                 "TargetIdentityChanged",
                 target.id.display().to_string(),
@@ -1666,7 +2019,7 @@ fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatc
         }
     }
     if let Some(expected) = target.nlink {
-        if meta.nlink() != expected {
+        if nlink != expected {
             return Err(EditMismatch::new(
                 "TargetIdentityChanged",
                 target.id.display().to_string(),
@@ -1676,21 +2029,35 @@ fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatc
     Ok(())
 }
 
+fn validate_external_identity(target: &TargetIdentity) -> Result<(), EditMismatch> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(&target.id).map_err(|error| {
+        EditMismatch::new(
+            "ExternalIdentityMissing",
+            format!("{}: {error}", target.id.display()),
+        )
+    })?;
+    check_target_identity_fields(target, (meta.dev(), meta.ino()), meta.nlink())
+}
+
 /// Replay FileLayer's external lookup policy without any lossy conversion.
 /// UTF-8 requests use configured search precedence; byte-only requests use
 /// exact-local then local suffix variants, and never enter Kpse's text path.
-fn resolve_external_lookup(
+fn resolve_external_lookup_with_local_hint(
     readset: &EditReadset,
     view: &Kpse,
     request: &[u8],
     format: Format,
+    check_local: bool,
 ) -> Option<(PathBuf, LookupVia)> {
     use std::os::unix::ffi::OsStrExt;
-    let local = readset
-        .cwd
-        .join(Path::new(std::ffi::OsStr::from_bytes(request)));
-    if crate::host::readable_input(&local) {
-        return Some((local, LookupVia::Local));
+    if check_local {
+        let local = readset
+            .cwd
+            .join(Path::new(std::ffi::OsStr::from_bytes(request)));
+        if crate::host::readable_input(&local) {
+            return Some((local, LookupVia::Local));
+        }
     }
     if std::str::from_utf8(request).is_err() {
         for variant in crate::host::byte_name_variants(request, format) {
@@ -1720,19 +2087,19 @@ fn resolve_external_lookup(
     Some((path, origin))
 }
 
-fn validate_lookup_observation(
+fn validate_lookup_observation<'a, 'c>(
     readset: &EditReadset,
-    view: &Kpse,
-    request: &[u8],
+    cache: &'c mut ValidationCache<'a>,
+    request: &'a [u8],
     format: Format,
     origin: Option<LookupVia>,
     target: Option<&TargetIdentity>,
     absence: bool,
-) -> Result<Option<(PathBuf, LookupVia)>, EditMismatch> {
+) -> Result<Option<&'c ResolvedLookup>, EditMismatch> {
     if origin == Some(LookupVia::Overlay) {
         return Ok(None);
     }
-    let found = resolve_external_lookup(readset, view, request, format);
+    let found = cache.resolve_lookup(readset, request, format);
     if absence {
         return if found.is_none() {
             Ok(None)
@@ -1743,30 +2110,30 @@ fn validate_lookup_observation(
             ))
         };
     }
-    let Some((entry, via)) = found else {
+    let Some(resolved) = found else {
         return Err(EditMismatch::new(
             "LookupBecameAbsent",
             String::from_utf8_lossy(request).into_owned(),
         ));
     };
-    let canonical = std::fs::canonicalize(&entry).unwrap_or_else(|_| entry.clone());
-    if target.is_some_and(|target| target.id != canonical) || origin != Some(via) {
+    let canonical = resolved.canonical.as_deref().unwrap_or(&resolved.entry);
+    if target.is_some_and(|target| target.id != canonical) || origin != Some(resolved.via) {
         return Err(EditMismatch::new(
             "LookupPathChanged",
             String::from_utf8_lossy(request).into_owned(),
         ));
     }
-    Ok(Some((entry, via)))
+    Ok(Some(resolved))
 }
 
-fn validate_late_lookup(
+fn validate_late_lookup<'a>(
     readset: &EditReadset,
-    view: &Kpse,
-    lookup: &LateLookup,
+    cache: &mut ValidationCache<'a>,
+    lookup: &'a LateLookup,
 ) -> Result<(), EditMismatch> {
     let selected = validate_lookup_observation(
         readset,
-        view,
+        cache,
         &lookup.request,
         lookup.format,
         lookup.origin,
@@ -1776,16 +2143,16 @@ fn validate_late_lookup(
     let Some(target) = &lookup.target else {
         return Ok(());
     };
-    let Some((entry, origin)) = selected else {
+    let Some(resolved) = selected else {
         return Err(EditMismatch::new(
             "LookupBecameAbsent",
             target.entry_path.display().to_string(),
         ));
     };
-    if entry != target.entry_path
-        || Some(origin) != lookup.origin
-        || std::fs::canonicalize(&entry).ok().as_ref() != Some(&target.id)
-        || std::fs::read_link(&entry).ok() != target.symlink
+    if resolved.entry != target.entry_path
+        || Some(resolved.via) != lookup.origin
+        || resolved.canonical.as_ref() != Some(&target.id)
+        || std::fs::read_link(&resolved.entry).ok() != target.symlink
     {
         return Err(EditMismatch::new(
             "LateLookupIdentityChanged",
@@ -3730,5 +4097,260 @@ mod validate_readset_read_tests {
                 .expect_err("forged result_sha256 on observe_read record must fail");
             assert_eq!(err.category, "ExternalReadResultChanged", "index={idx}");
         }
+    }
+
+    #[test]
+    fn validate_readset_single_pass_cache_preserves_duplicates_symlinks_and_freshness() {
+        let fixture = ReadFixture::new("single-pass-cache");
+        let data = b"line one  \r\nline two\n";
+        let target = fixture.write_external_file("shared.tex", data);
+        let raw_sha = crate::checkpoint::sha256(data);
+        let (line_count, lines_sha) = super::super::observation::identity_lines_count_and_sha256(data);
+        let slice_sha = crate::checkpoint::sha256(&data[5..10]);
+        let mut wrong_sha = raw_sha;
+        wrong_sha[0] ^= 0x55;
+        let mut wrong_lines_sha = lines_sha;
+        wrong_lines_sha[0] ^= 0x33;
+
+        // Also create a local lookup target + symlinked file + symlinked dir for canonicalize parity.
+        let lookup_path = fixture.root.join("pkg.tex");
+        std::fs::write(&lookup_path, b"\\relax\n").unwrap();
+        let lookup_canon = std::fs::canonicalize(&lookup_path).unwrap();
+        let lookup_meta = std::fs::metadata(&lookup_canon).unwrap();
+        let lookup_target = TargetIdentity {
+            id: lookup_canon.clone(),
+            entry_path: lookup_canon.clone(),
+            symlink: None,
+            inode: Some((lookup_meta.dev(), lookup_meta.ino())),
+            nlink: Some(lookup_meta.nlink()),
+        };
+
+        let link_file = fixture.root.join("ext").join("link_shared.tex");
+        std::os::unix::fs::symlink(&target.id, &link_file).unwrap();
+        let link_dir = fixture.root.join("ext_link");
+        std::os::unix::fs::symlink(fixture.root.join("ext"), &link_dir).unwrap();
+        let dangling = fixture.root.join("ext").join("dangling.tex");
+        std::os::unix::fs::symlink(fixture.root.join("ext").join("missing_target.tex"), &dangling)
+            .unwrap();
+
+        let make_readset = |observations: Vec<Observation>| -> EditReadset {
+            let mut readset = fixture.base_readset.clone();
+            readset.local_baseline = Arc::new(LocalBaselineFingerprint::capture(
+                std::slice::from_ref(&fixture.base_readset.cwd),
+                LocalBaselineCaps::default(),
+            ));
+            readset.observations = Arc::new(observations);
+            readset
+        };
+
+        // 1. Canonicalize cache parity across normal, symlink file, symlink dir, trailing slash,
+        //    dot/dotdot, dangling symlink, and missing paths.
+        let mut cache = ValidationCache::new(
+            &fixture.base_readset,
+            fixture.base_readset.resolver.fresh_memo_view(),
+        );
+        let probe_paths = [
+            target.id.clone(),
+            lookup_canon.clone(),
+            link_file.clone(),
+            link_dir.join("shared.tex"),
+            link_dir.join("link_shared.tex"),
+            PathBuf::from(format!("{}/", target.id.display())),
+            PathBuf::from(format!("{}/.", target.id.display())),
+            fixture.root.join("ext").join("..").join("ext").join("shared.tex"),
+            dangling.clone(),
+            fixture.root.join("ext").join("does_not_exist.tex"),
+        ];
+        for path in &probe_paths {
+            let expected = std::fs::canonicalize(path).ok();
+            let got1 = cache.canonicalize_cached(path);
+            let got2 = cache.canonicalize_cached(path);
+            assert_eq!(got1, expected, "first canonicalize_cached mismatch for {}", path.display());
+            assert_eq!(got2, expected, "cached canonicalize_cached mismatch for {}", path.display());
+        }
+
+        // 2. Duplicate observations across OpenInput, SourceOpen, Read(Whole), Read(Range),
+        //    Lookup, and MetaProbe (Size + ModDate on same entry_path).
+        let target_meta = std::fs::metadata(&target.id).unwrap();
+        let (target_len, target_mtime) = extract_len_mtime(&target_meta);
+        let base_obs = vec![
+            Observation::OpenInput {
+                seq: 1,
+                stream: 0,
+                target: target.clone(),
+                bytes_sha256: raw_sha,
+                lines: line_count,
+                phase: ReadPhase::ExternalInputBaseline,
+            },
+            Observation::SourceOpen {
+                seq: 2,
+                file_index: 1,
+                target: target.clone(),
+                origin: SourceOrigin::Disk,
+                raw_len: data.len() as u64,
+                raw_sha256: raw_sha,
+                translated_lines_sha256: lines_sha,
+                line_count,
+                xord_sha256: [0; 32],
+            },
+            Observation::Read {
+                seq: 3,
+                target: target.clone(),
+                mode: ReadMode::Whole,
+                result_sha256: raw_sha,
+                whole_sha256: raw_sha,
+                phase: ReadPhase::ExternalInputBaseline,
+            },
+            Observation::Read {
+                seq: 4,
+                target: target.clone(),
+                mode: ReadMode::Range {
+                    offset: 5,
+                    requested: 5,
+                    returned: 5,
+                },
+                result_sha256: slice_sha,
+                whole_sha256: raw_sha,
+                phase: ReadPhase::ExternalInputBaseline,
+            },
+            Observation::Lookup {
+                seq: 5,
+                request: b"pkg.tex".to_vec(),
+                format: Format::Tex,
+                origin: Some(LookupVia::Local),
+                target: Some(lookup_target.clone()),
+                absence: false,
+            },
+            Observation::Lookup {
+                seq: 6,
+                request: b"pkg.tex".to_vec(),
+                format: Format::Tex,
+                origin: Some(LookupVia::Local),
+                target: Some(lookup_target.clone()),
+                absence: false,
+            },
+            Observation::MetaProbe {
+                seq: 7,
+                target: target.clone(),
+                probe: MetaProbeKind::Size { len: target_len },
+                phase: ReadPhase::ExternalInputBaseline,
+            },
+            Observation::MetaProbe {
+                seq: 8,
+                target: target.clone(),
+                probe: MetaProbeKind::ModDate {
+                    mtime: target_mtime,
+                },
+                phase: ReadPhase::ExternalInputBaseline,
+            },
+        ];
+        let mut valid = make_readset(base_obs.clone());
+        valid.policy = ObservationPolicy::FieldSensitive;
+        validate_readset(&valid, &fixture.main).expect("valid duplicated readset must pass");
+
+        let make_fs_readset = |obs: Vec<Observation>| -> EditReadset {
+            let mut r = make_readset(obs);
+            r.policy = ObservationPolicy::FieldSensitive;
+            r
+        };
+
+        // Forged inode on the cached second observation (SourceOpen) must still fail closed.
+        let mut forged_inode = base_obs.clone();
+        if let Observation::SourceOpen { target, .. } = &mut forged_inode[1] {
+            target.inode = Some((0, 0));
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_inode), &fixture.main)
+                .expect_err("forged inode on cached file must fail")
+                .category,
+            "TargetIdentityChanged"
+        );
+
+        // Forged translated_lines_sha256 on SourceOpen after OpenInput must still fail closed.
+        let mut forged_lines = base_obs.clone();
+        if let Observation::SourceOpen {
+            translated_lines_sha256,
+            ..
+        } = &mut forged_lines[1]
+        {
+            *translated_lines_sha256 = wrong_lines_sha;
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_lines), &fixture.main)
+                .expect_err("forged lines digest on SourceOpen after OpenInput must fail")
+                .category,
+            "ExternalSourceLinesChanged"
+        );
+
+        // Forged partial range digest after Read(Whole) must still fail closed.
+        let mut forged_range = base_obs.clone();
+        if let Observation::Read { result_sha256, .. } = &mut forged_range[3] {
+            *result_sha256 = wrong_sha;
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_range), &fixture.main)
+                .expect_err("forged partial range digest on cached file must fail")
+                .category,
+            "ExternalReadResultChanged"
+        );
+
+        // Forged second Lookup (same request/format) must still fail closed.
+        let mut forged_lookup_origin = base_obs.clone();
+        if let Observation::Lookup { origin, .. } = &mut forged_lookup_origin[5] {
+            *origin = Some(LookupVia::Disk);
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_lookup_origin), &fixture.main)
+                .expect_err("forged origin on cached duplicate lookup must fail")
+                .category,
+            "LookupPathChanged"
+        );
+
+        let mut forged_lookup_absence = base_obs.clone();
+        if let Observation::Lookup { absence, .. } = &mut forged_lookup_absence[5] {
+            *absence = true;
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_lookup_absence), &fixture.main)
+                .expect_err("forged absence on cached duplicate lookup must fail")
+                .category,
+            "AbsenceBecamePresent"
+        );
+
+        // Forged second MetaProbe (ModDate / provenance on cached entry_path) must still fail closed.
+        let mut forged_probe_date = base_obs.clone();
+        if let Observation::MetaProbe { probe, .. } = &mut forged_probe_date[7] {
+            *probe = MetaProbeKind::ModDate {
+                mtime: target_mtime.map(|m| m.saturating_sub(10)),
+            };
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_probe_date), &fixture.main)
+                .expect_err("forged ModDate on cached scalar entry must fail")
+                .category,
+            "ExternalScalarDateChanged"
+        );
+
+        let mut forged_probe_id = base_obs.clone();
+        if let Observation::MetaProbe { target, .. } = &mut forged_probe_id[7] {
+            target.id = lookup_canon.clone();
+        }
+        assert_eq!(
+            validate_readset(&make_fs_readset(forged_probe_id), &fixture.main)
+                .expect_err("forged canonical id on cached scalar entry must fail")
+                .category,
+            "ExternalScalarProvenanceChanged"
+        );
+
+        // 3. Freshness across consecutive validate_readset calls (no cross-call caching).
+        let mut mutated = data.to_vec();
+        mutated[0] = b'L';
+        std::fs::write(&target.id, &mutated).unwrap();
+        assert_eq!(
+            validate_readset(&valid, &fixture.main)
+                .expect_err("in-place mutation must be caught on next validate_readset")
+                .category,
+            "ExternalInputChanged"
+        );
     }
 }
