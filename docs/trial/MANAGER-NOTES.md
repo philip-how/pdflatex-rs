@@ -8,7 +8,9 @@ The November provider block and DeepSeek pricing chain are recorded in 803f21c0.
 ## Current engineering priority
 
 The user wants aggressive interactive performance improvements. Treat
-measurement and review as short checks that support implementation. The
+measurement and review as short checks that support implementation.
+The manager should coordinate and make decisions. Have Neon implement and
+fix source issues to conserve Codex usage. Keep Codex review use selective. The
 reviewed 49 ms article result is sufficient to choose the next source change.
 A longer-paper comparison can wait until it informs a concrete design decision.
 
@@ -140,6 +142,8 @@ terminalstatuspairs+oraclechain, not separateintermediatecandidatePDFcopies.
 User renewed Cursor Grok 4.7 High for review. Always select the shorter context
 window and explicitly set `reasoning_effort=high` and `fastMode=false`.
 Run 6.2 Sol High through Codex.
+The later Cursor smoke test `a2bdb236` used 256k / High / Fast off and
+again failed at `Cursor Agent SDK worker.register` before reading files.
 Compare the two on the same candidate and evidence when there is a meaningful review question.
 Track reproduced findings, false positives, and useful coverage. Use Grok for
 lighter reviews where it earns that role. Keep the independent Sol High source gate.
