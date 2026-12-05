@@ -3827,3 +3827,780 @@ fn paired_release_retained_preview_refresh_perf() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_exact_target_reuse_fallback_refusals_and_oracle() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let target_1 = ShippedPageTarget::new(1).unwrap();
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+    let target_3 = ShippedPageTarget::new(3).unwrap();
+
+    // 0. Exact-boundary metadata predicate checks.
+    assert!(!SnapshotBoundary::EndPreamble.matches_exact_shipped_page(0, target_1));
+    assert!(!SnapshotBoundary::EndPreamble.matches_exact_shipped_page(1, target_1));
+    assert!(SnapshotBoundary::AfterFirstShipout.matches_exact_shipped_page(1, target_1));
+    assert!(!SnapshotBoundary::AfterFirstShipout.matches_exact_shipped_page(2, target_1));
+    assert!(!SnapshotBoundary::AfterFirstShipout.matches_exact_shipped_page(2, target_2));
+    assert!(SnapshotBoundary::AfterShippedPages(target_2).matches_exact_shipped_page(2, target_2));
+    assert!(!SnapshotBoundary::AfterShippedPages(target_1).matches_exact_shipped_page(2, target_2));
+    assert!(!SnapshotBoundary::AfterShippedPages(target_2).matches_exact_shipped_page(3, target_2));
+    assert!(!SnapshotBoundary::AfterShippedPages(target_2).matches_exact_shipped_page(3, target_3));
+
+    let root = scratch("retained-preview-exact-target");
+    let template = build_article_template(&format, &root);
+    let chain = start_article_pool_chain(&format, &template, &root, "live");
+
+    let vp = PixelViewport {
+        x: 180,
+        y: 260,
+        width: 900,
+        height: 600,
+    };
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let mut backend = PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new());
+
+    // 1. Stale/unadvanced request epoch must refuse before instantiation/export/raster.
+    match preview_page_from_retention_allowing_exact_target(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::Selection(failure)) => {
+            assert!(
+                matches!(failure.kind, SelectionFailureKind::RequestNotAdvanced { .. }),
+                "expected RequestNotAdvanced, got {:?}",
+                failure.kind
+            );
+        }
+        Ok(_) => panic!("unadvanced request_epoch must refuse on exact-target route"),
+        Err(other) => panic!("unexpected unadvanced error: {other}"),
+    }
+
+    // 2. Off-page edit strictly in unread suffix of exact-target page-2 capture (edit on page 3):
+    //    - default earlier-only route still selects page 1 (unchanged);
+    //    - opt-in exact-target route selects page 2 with zero pre-preview continuation,
+    //      produces bit-identical page-2 PDF and RGBA pixels to both earlier-only and clean oracle,
+    //      preserves the pending token, and publishes the exact final document via the same owner.
+    let edited_p3 = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three EXACT-TARGET suffix edit. No preview.",
+    );
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p3).expect("write page-3 edit");
+    let oracle_p3 = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-p3");
+    let oracle_p3_p2_rgba = rasterize_oracle_page(
+        &oracle_p3.pdf_bytes,
+        2,
+        req,
+        &root.join("oracle-p3-p2.pdf"),
+    );
+
+    let files_before_preview = record_files(&chain.run_dir);
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request page-3 edit");
+
+    let earlier_res = preview_page_from_retention(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut backend,
+        req,
+    )
+    .expect("default earlier-only preview");
+    assert_eq!(earlier_res.selected_id, chain.id_p1);
+    assert_eq!(earlier_res.selected_captured_pages, 1);
+    assert!(!earlier_res.used_exact_target_capture());
+    assert_eq!(earlier_res.raster.rgba, oracle_p3_p2_rgba.rgba);
+    let earlier_pdf_bytes = earlier_res.preview.bytes.clone();
+    let _ = earlier_res.owner.discard();
+
+    let mut exact_res = preview_page_from_retention_allowing_exact_target(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut backend,
+        req,
+    )
+    .expect("opt-in exact-target preview");
+    assert_eq!(exact_res.selected_id, chain.id_p2);
+    assert_eq!(exact_res.selected_captured_pages, 2);
+    assert!(exact_res.used_exact_target_capture());
+    assert_eq!(
+        exact_res.timings.continue_to_page,
+        std::time::Duration::ZERO,
+        "exact-target hit must not run pre-preview continuation"
+    );
+    assert_eq!(exact_res.preview.page_number, 2);
+    assert_eq!(exact_res.preview.continuity_request_epoch, Some(2));
+    assert_eq!(exact_res.preview.continuity_head, Some(1));
+    assert_eq!(exact_res.preview.continuity_generation, Some(0));
+    assert_eq!(exact_res.owner.phase(), AttemptPhase::Paused);
+    assert_eq!(exact_res.owner.status().pages, 2);
+    assert_eq!(
+        files_before_preview,
+        record_files(&chain.run_dir),
+        "exact-target preview must not touch durable files before commit"
+    );
+    assert_eq!(
+        exact_res.preview.bytes, earlier_pdf_bytes,
+        "exact-target exported one-page PDF must match earlier-checkpoint export"
+    );
+    assert_eq!(
+        exact_res.raster.rgba, oracle_p3_p2_rgba.rgba,
+        "exact-target page-2 pixels must match clean oracle bit-for-bit"
+    );
+
+    let st_p3 = exact_res.owner.try_continue().expect("continue exact-target owner");
+    assert!(!st_p3.exit_failure && st_p3.pages == 3);
+    let term_p3 = terminal(&exact_res.owner);
+    let committed_p3 = exact_res.owner.commit().expect("commit exact-target owner");
+    assert_eq!(committed_p3.continuity_head, Some(2));
+    assert_committed_matches_oracle(&committed_p3, &term_p3, &oracle_p3, "exact-target p3 edit");
+
+    // 3. Edit that changes the viewed page-2 prefix must NOT reuse page-2 capture;
+    //    it must fall back safely to page-1 capture, re-typeset page 2, match updated oracle
+    //    pixels, and publish the exact final document via the same owner.
+    let edited_p2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p2).expect("write page-2 edit");
+    let oracle_p2 = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-p2");
+    let oracle_p2_rgba = rasterize_oracle_page(
+        &oracle_p2.pdf_bytes,
+        2,
+        req,
+        &root.join("oracle-p2-p2.pdf"),
+    );
+    assert_ne!(
+        oracle_p2_rgba.rgba, oracle_p3_p2_rgba.rgba,
+        "page-2 edit must visibly change page-2 pixels"
+    );
+
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request page-2 edit");
+    let mut fallback_res = preview_page_from_retention_allowing_exact_target(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut backend,
+        req,
+    )
+    .expect("exact-target route fallback on viewed-prefix edit");
+    assert_eq!(fallback_res.selected_id, chain.id_p1);
+    assert_eq!(fallback_res.selected_captured_pages, 1);
+    assert!(!fallback_res.used_exact_target_capture());
+    assert_eq!(fallback_res.preview.page_number, 2);
+    assert_eq!(
+        fallback_res.raster.rgba, oracle_p2_rgba.rgba,
+        "changed viewed prefix must render updated page-2 pixels"
+    );
+
+    let st_p2 = fallback_res.owner.try_continue().expect("continue fallback owner");
+    assert!(!st_p2.exit_failure && st_p2.pages == 3);
+    let term_p2 = terminal(&fallback_res.owner);
+    let committed_p2 = fallback_res.owner.commit().expect("commit fallback owner");
+    assert_eq!(committed_p2.continuity_head, Some(3));
+    assert_committed_matches_oracle(&committed_p2, &term_p2, &oracle_p2, "exact-target fallback p2");
+
+    // 4. Genuine AfterFirstShipout (shipped_pages == 1) is accepted as exact target for page 1,
+    //    while an after-target page-2 capture is refused when requesting page 1.
+    let afs_dir = root.join("after-first-shipout");
+    copy_tree_preserving(&template, &afs_dir);
+    let afs_session =
+        Session::new(&format, &afs_dir, continuity_profile()).expect("afs continuity session");
+    let mut afs_p0 = afs_session.start(disk_request()).expect("afs p0 start");
+    let afs_run = afs_p0.run_token().expect("afs run token").clone();
+    match afs_p0
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause AfterFirstShipout")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+        RunUntil::Finished(st) => panic!("finished before AfterFirstShipout: {st:?}"),
+    }
+    let snap_afs = Arc::new(afs_p0.snapshot().expect("capture AfterFirstShipout"));
+    assert_eq!(snap_afs.boundary(), SnapshotBoundary::AfterFirstShipout);
+    assert_eq!(snap_afs.shipped_pages(), 1);
+    match afs_p0.try_continue_until(target_2).expect("pause page 2") {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 2),
+        RunUntil::Finished(st) => panic!("finished before page 2: {st:?}"),
+    }
+    let snap_after = Arc::new(afs_p0.snapshot().expect("capture page 2"));
+    let afs_end = afs_p0.try_continue().expect("finish afs p0");
+    assert!(!afs_end.exit_failure && afs_end.pages == 3);
+    afs_p0.commit().expect("commit afs p0");
+
+    let mut only_after_pool = SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let after_id = match only_after_pool
+        .retain(&afs_session, Arc::clone(&snap_after))
+        .expect("retain page 2")
+    {
+        RetainOutcome::Retained { id, .. } | RetainOutcome::AlreadyRetained(id) => id,
+    };
+
+    let edited_after_p1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    std::fs::write(afs_dir.join("main.tex"), &edited_after_p1).expect("write afs edit");
+    let oracle_afs = run_clean_oracle(&format, &afs_dir, &root, "oracle-afs");
+    let oracle_afs_p1 = rasterize_oracle_page(
+        &oracle_afs.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-afs-p1.pdf"),
+    );
+    afs_session
+        .request_source_revision(&disk_request())
+        .expect("request afs edit");
+
+    match preview_page_from_retention_allowing_exact_target(
+        &only_after_pool,
+        &afs_session,
+        &afs_run,
+        EditedInput::Disk,
+        target_1,
+        &mut backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::Selection(failure)) => {
+            assert_eq!(
+                failure.kind,
+                SelectionFailureKind::NoCheckpointAtOrBeforePage {
+                    target_page: 1,
+                    earliest_captured_pages: 2,
+                }
+            );
+            assert!(failure.candidates.iter().any(|c| {
+                c.id == after_id
+                    && matches!(
+                        c.rejection,
+                        CandidateRejection::CapturedAtOrAfterTargetPage {
+                            captured_pages: 2,
+                            target_page: 1,
+                        }
+                    )
+            }));
+        }
+        Ok(_) => panic!("after-target capture must never be selected"),
+        Err(other) => panic!("unexpected after-target error: {other}"),
+    }
+
+    let mut afs_pool = SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let afs_id = match afs_pool.retain(&afs_session, snap_afs).expect("retain afs") {
+        RetainOutcome::Retained { id, .. } | RetainOutcome::AlreadyRetained(id) => id,
+    };
+    let mut afs_res = preview_page_from_retention_allowing_exact_target(
+        &afs_pool,
+        &afs_session,
+        &afs_run,
+        EditedInput::Disk,
+        target_1,
+        &mut backend,
+        req,
+    )
+    .expect("genuine AfterFirstShipout exact-target preview");
+    assert_eq!(afs_res.selected_id, afs_id);
+    assert_eq!(afs_res.selected_captured_pages, 1);
+    assert!(afs_res.used_exact_target_capture());
+    assert_eq!(afs_res.timings.continue_to_page, std::time::Duration::ZERO);
+    assert_eq!(afs_res.raster.rgba, oracle_afs_p1.rgba);
+    let afs_st = afs_res.owner.try_continue().expect("continue afs owner");
+    assert!(!afs_st.exit_failure && afs_st.pages == 3);
+    let afs_term = terminal(&afs_res.owner);
+    let afs_committed = afs_res.owner.commit().expect("commit afs owner");
+    assert_committed_matches_oracle(&afs_committed, &afs_term, &oracle_afs, "AfterFirstShipout");
+
+    // 5. Overshot/mislabeled capture (boundary AfterShippedPages(2) that actually shipped >= 3
+    //    pages in one multi-page shipout): must never be treated as an exact-target capture for
+    //    its overshot page count, must refuse when alone, and must safely fall back to page 1.
+    let overshoot_source = "\\documentclass{article}\n\
+\\pdfcompresslevel=0\n\
+\\pdfobjcompresslevel=0\n\
+\\begin{document}\n\
+Page one intro.\n\
+Page one text.\n\
+\\newpage\n\
+\\begingroup\n\
+\\output={}\n\
+\\setbox0=\\vbox{\\hbox{Page two line.}\\penalty-10000\\hbox{Page three line.}\\penalty-10000\\hbox{Page four line.}}\n\
+\\unvbox0\n\
+\\par\n\
+\\endgroup\n\
+TAIL-ONE\n\
+\\newpage\n\
+Page five text.\n\
+TAIL-TWO\n\
+\\end{document}\n";
+
+    let ov_tpl = root.join("overshoot-template");
+    std::fs::create_dir_all(&ov_tpl).expect("ov template dir");
+    std::fs::write(ov_tpl.join("main.tex"), overshoot_source).expect("write overshoot tex");
+    let warm_profile = SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        ..SessionProfile::default()
+    };
+    let warm_session = Session::new(&format, &ov_tpl, warm_profile).expect("ov warm session");
+    let mut ov_total_pages = 0i32;
+    for _ in 0..2 {
+        let mut attempt = warm_session.start(disk_request()).expect("ov warm start");
+        let st = attempt.try_run().expect("ov warm run");
+        assert!(!st.exit_failure);
+        ov_total_pages = st.pages;
+        attempt.commit().expect("ov warm commit");
+    }
+    let _ = std::fs::remove_file(ov_tpl.join("main.pdf"));
+    let _ = std::fs::remove_file(ov_tpl.join("main.log"));
+
+    let ov_dir = root.join("overshoot-live");
+    copy_tree_preserving(&ov_tpl, &ov_dir);
+    let ov_session =
+        Session::new(&format, &ov_dir, continuity_profile()).expect("ov continuity session");
+    let mut ov_p0 = ov_session.start(disk_request()).expect("ov p0 start");
+    let ov_run = ov_p0.run_token().expect("ov run token").clone();
+    match ov_p0
+        .try_run_until(SnapshotBoundary::AfterShippedPages(target_1))
+        .expect("ov pause p1")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+        RunUntil::Finished(st) => panic!("ov finished before page 1: {st:?}"),
+    }
+    let ov_snap_p1 = Arc::new(ov_p0.snapshot().expect("capture ov p1"));
+
+    let actual_overshoot_pages = match ov_p0.try_continue_until(target_2).expect("ov pause p2") {
+        RunUntil::Paused(st) => {
+            assert!(
+                st.pages >= 3,
+                "expected multi-page overshoot (>= 3), got {}",
+                st.pages
+            );
+            st.pages
+        }
+        RunUntil::Finished(st) => panic!("ov finished before overshoot: {st:?}"),
+    };
+    let ov_snap_overshot = Arc::new(ov_p0.snapshot().expect("capture overshot"));
+    assert_eq!(
+        ov_snap_overshot.boundary(),
+        SnapshotBoundary::AfterShippedPages(target_2)
+    );
+    assert_eq!(ov_snap_overshot.shipped_pages(), actual_overshoot_pages);
+    let ov_end = ov_p0.try_continue().expect("ov p0 finish");
+    assert!(!ov_end.exit_failure && ov_end.pages == ov_total_pages);
+    ov_p0.commit().expect("ov p0 commit");
+
+    let overshoot_target = ShippedPageTarget::new(actual_overshoot_pages).unwrap();
+    let edited_ov = overshoot_source.replace("TAIL-TWO", "TAIL-TWO-EDITED");
+    std::fs::write(ov_dir.join("main.tex"), &edited_ov).expect("write ov edit");
+    let oracle_ov = run_clean_oracle(&format, &ov_dir, &root, "oracle-ov");
+    let oracle_ov_rgba = rasterize_oracle_page(
+        &oracle_ov.pdf_bytes,
+        actual_overshoot_pages as usize,
+        req,
+        &root.join("oracle-ov-page.pdf"),
+    );
+    ov_session
+        .request_source_revision(&disk_request())
+        .expect("request ov edit");
+
+    let mut only_overshot_pool = SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let overshot_only_id = match only_overshot_pool
+        .retain(&ov_session, Arc::clone(&ov_snap_overshot))
+        .expect("retain overshot")
+    {
+        RetainOutcome::Retained { id, .. } | RetainOutcome::AlreadyRetained(id) => id,
+    };
+    match preview_page_from_retention_allowing_exact_target(
+        &only_overshot_pool,
+        &ov_session,
+        &ov_run,
+        EditedInput::Disk,
+        overshoot_target,
+        &mut backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::Selection(failure)) => {
+            assert_eq!(
+                failure.kind,
+                SelectionFailureKind::NoCheckpointAtOrBeforePage {
+                    target_page: actual_overshoot_pages,
+                    earliest_captured_pages: actual_overshoot_pages,
+                }
+            );
+            assert!(failure.candidates.iter().any(|c| {
+                c.id == overshot_only_id
+                    && matches!(
+                        c.rejection,
+                        CandidateRejection::InexactTargetBoundary {
+                            boundary,
+                            captured_pages,
+                            target_page,
+                        } if boundary == SnapshotBoundary::AfterShippedPages(target_2)
+                            && captured_pages == actual_overshoot_pages
+                            && target_page == actual_overshoot_pages
+                    )
+            }));
+        }
+        Ok(_) => panic!("overshot/mislabeled capture must never be accepted as exact-target"),
+        Err(other) => panic!("unexpected overshot error: {other}"),
+    }
+
+    let mut ov_fallback_pool = SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+    let ov_p1_id = match ov_fallback_pool
+        .retain(&ov_session, ov_snap_p1)
+        .expect("retain ov p1")
+    {
+        RetainOutcome::Retained { id, .. } | RetainOutcome::AlreadyRetained(id) => id,
+    };
+    ov_fallback_pool
+        .retain(&ov_session, ov_snap_overshot)
+        .expect("retain ov overshot");
+
+    let mut ov_res = preview_page_from_retention_allowing_exact_target(
+        &ov_fallback_pool,
+        &ov_session,
+        &ov_run,
+        EditedInput::Disk,
+        overshoot_target,
+        &mut backend,
+        req,
+    )
+    .expect("fallback past overshot capture to earlier page-1 capture");
+    assert_eq!(ov_res.selected_id, ov_p1_id);
+    assert_eq!(ov_res.selected_captured_pages, 1);
+    assert!(!ov_res.used_exact_target_capture());
+    assert_eq!(ov_res.raster.rgba, oracle_ov_rgba.rgba);
+    let ov_st = ov_res.owner.try_continue().expect("continue ov fallback");
+    assert!(!ov_st.exit_failure && ov_st.pages == ov_total_pages);
+    let ov_term = terminal(&ov_res.owner);
+    let ov_committed = ov_res.owner.commit().expect("commit ov fallback");
+    assert_committed_matches_oracle(&ov_committed, &ov_term, &oracle_ov, "overshot fallback");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Small paired release timing comparing the default earlier-only retained
+/// preview (`preview_page_from_retention`) against the opt-in exact-target
+/// route (`preview_page_from_retention_allowing_exact_target`) on an off-page
+/// suffix edit after a retained exact-target checkpoint.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn paired_release_retained_preview_exact_target_perf() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
+    let use_02010 = fixture_02010.join("main.tex").is_file()
+        && fixture_02010.join("main.aux").is_file();
+    let root = scratch("retained-preview-exact-target-perf");
+
+    let (
+        fixture_label,
+        template_dir,
+        original_source,
+        pool_pages,
+        target_page,
+        expected_earlier_pages,
+        expected_total_pages,
+        vp,
+    ) = if use_02010 {
+        let tpl = root.join("template-02010");
+        std::fs::create_dir_all(&tpl).expect("tpl dir");
+        for name in ["main.tex", "main.aux"] {
+            std::fs::copy(fixture_02010.join(name), tpl.join(name))
+                .expect("copy 02010 template");
+        }
+        let src = std::fs::read_to_string(tpl.join("main.tex")).expect("read 02010");
+        (
+            "02010_p25_on_p27_edit",
+            tpl,
+            src,
+            vec![10i32, 20, 25],
+            ShippedPageTarget::new(25).unwrap(),
+            20i32,
+            27i32,
+            PixelViewport {
+                x: 150,
+                y: 700,
+                width: 900,
+                height: 600,
+            },
+        )
+    } else {
+        let tpl = build_article_template(&format, &root);
+        (
+            "article_p2_on_p3_edit",
+            tpl,
+            ARTICLE_SOURCE.to_string(),
+            vec![1i32, 2],
+            ShippedPageTarget::new(2).unwrap(),
+            1i32,
+            3i32,
+            PixelViewport {
+                x: 180,
+                y: 260,
+                width: 900,
+                height: 600,
+            },
+        )
+    };
+
+    struct Arm {
+        run_dir: PathBuf,
+        session: Session,
+        run_token: RunToken,
+        pool: SnapshotRetention,
+    }
+
+    let build_arm = |name: &str| -> Arm {
+        let run_dir = root.join(name);
+        copy_tree_preserving(&template_dir, &run_dir);
+        let session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
+        let mut p0 = session.start(disk_request()).expect("p0 start");
+        let run_token = p0.run_token().expect("run token").clone();
+        let mut pool = SnapshotRetention::new(NonZeroUsize::new(1 + pool_pages.len()).unwrap());
+
+        match p0
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("pause EndPreamble")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+            RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+        }
+        retain_paused(&mut pool, &session, &p0);
+
+        for &page in &pool_pages {
+            match p0
+                .try_continue_until(ShippedPageTarget::new(page).unwrap())
+                .expect("continue to capture page")
+            {
+                RunUntil::Paused(st) => assert_eq!(st.pages, page),
+                RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
+            }
+            retain_paused(&mut pool, &session, &p0);
+        }
+
+        let st = p0.try_continue().expect("finish initial run");
+        assert!(!st.exit_failure && st.pages == expected_total_pages);
+        let committed = p0.commit().expect("commit initial run");
+        assert_eq!(committed.continuity_head, Some(1));
+
+        Arm {
+            run_dir,
+            session,
+            run_token,
+            pool,
+        }
+    };
+
+    let arm_b = build_arm("arm-earlier-only");
+    let arm_e = build_arm("arm-exact-target");
+    let req = PreviewRasterRequest::viewport(150, vp);
+
+    let worker_bin = resolve_worker_binary();
+    let (mut backend, backend_label) = match &worker_bin {
+        Some(worker) => (
+            PreviewRasterBackend::WarmWorker(
+                WarmPopplerPreviewRasterizer::start(worker, PreviewRasterLimits::default())
+                    .expect("start warm worker"),
+            ),
+            "warm_worker",
+        ),
+        None => (
+            PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+            "single_shot",
+        ),
+    };
+
+    let make_edited = |pair: usize| -> String {
+        if use_02010 {
+            let marker = "\\end{document}";
+            let offset = original_source.rfind(marker).expect("02010 \\end{document}");
+            let insertion = format!(
+                "\\par Off-page suffix edit {pair} after page-25 exact capture.\\par\n"
+            );
+            let mut out = original_source.clone();
+            out.insert_str(offset, &insertion);
+            out
+        } else {
+            ARTICLE_SOURCE.replace(
+                "Page three text. No preview.",
+                &format!("Page three EXACT-PERF-{pair} text. No preview."),
+            )
+        }
+    };
+
+    let ms = |ns: u128| ns as f64 / 1_000_000.0;
+    let msi = |ns: i128| ns as f64 / 1_000_000.0;
+    let median_i128 = |values: &[i128]| -> i128 {
+        let mut s = values.to_vec();
+        s.sort_unstable();
+        s[s.len() / 2]
+    };
+
+    println!(
+        "SCOPE=PAIRED_EXACT_TARGET_REUSE FIXTURE={fixture_label} BACKEND={backend_label} TARGET_PAGE={}\n\
+         pair\trole\torder\tb_cont_ms\te_cont_ms\tb_vp_ms\te_vp_ms\tvp_save_ms\tb_whole_ms\te_whole_ms\twhole_save_ms",
+        target_page.get()
+    );
+
+    let mut b_cont = Vec::new();
+    let mut e_cont = Vec::new();
+    let mut b_vp = Vec::new();
+    let mut e_vp = Vec::new();
+    let mut s_vp = Vec::new();
+    let mut b_whole = Vec::new();
+    let mut e_whole = Vec::new();
+    let mut s_whole = Vec::new();
+
+    for pair in 1..=6usize {
+        let measured = pair >= 2;
+        let role = if measured { "measured" } else { "warmup" };
+        let b_first = pair % 2 == 1;
+        let order = if b_first { "B_then_E" } else { "E_then_B" };
+        let edited_source = make_edited(pair);
+        let expected_head = (pair + 1) as u64;
+
+        let run_arm = |arm: &Arm, allow_exact: bool, backend: &mut PreviewRasterBackend| {
+            let t_all = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &edited_source).expect("write edit");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("request edit");
+            let mut res = if allow_exact {
+                preview_page_from_retention_allowing_exact_target(
+                    &arm.pool,
+                    &arm.session,
+                    &arm.run_token,
+                    EditedInput::Disk,
+                    target_page,
+                    backend,
+                    req,
+                )
+            } else {
+                preview_page_from_retention(
+                    &arm.pool,
+                    &arm.session,
+                    &arm.run_token,
+                    EditedInput::Disk,
+                    target_page,
+                    backend,
+                    req,
+                )
+            }
+            .expect("retained preview");
+            let vp_ns = t_all.elapsed().as_nanos();
+            let cont_ns = res.timings.continue_to_page.as_nanos();
+            if allow_exact {
+                assert_eq!(res.selected_captured_pages, target_page.get());
+                assert!(res.used_exact_target_capture());
+                assert_eq!(cont_ns, 0);
+            } else {
+                assert_eq!(res.selected_captured_pages, expected_earlier_pages);
+                assert!(!res.used_exact_target_capture());
+            }
+            let st = res.owner.try_continue().expect("continue tail");
+            assert!(!st.exit_failure && st.pages == expected_total_pages);
+            let term = terminal(&res.owner);
+            let committed = res.owner.commit().expect("commit tail");
+            assert_eq!(committed.continuity_head, Some(expected_head));
+            let whole_ns = t_all.elapsed().as_nanos();
+            (
+                cont_ns,
+                vp_ns,
+                whole_ns,
+                res.preview.bytes,
+                res.raster.rgba,
+                committed,
+                term,
+            )
+        };
+
+        let (rb, re) = if b_first {
+            let rb = run_arm(&arm_b, false, &mut backend);
+            let re = run_arm(&arm_e, true, &mut backend);
+            (rb, re)
+        } else {
+            let re = run_arm(&arm_e, true, &mut backend);
+            let rb = run_arm(&arm_b, false, &mut backend);
+            (rb, re)
+        };
+
+        assert_eq!(rb.3, re.3, "pair {pair}: exported preview PDF diverged");
+        assert_eq!(rb.4, re.4, "pair {pair}: preview RGBA diverged");
+        if pair == 2 || pair == 6 {
+            let oracle = run_clean_oracle(&format, &arm_e.run_dir, &root, &format!("oracle-{pair}"));
+            let oracle_rgba = rasterize_oracle_page(
+                &oracle.pdf_bytes,
+                target_page.get() as usize,
+                req,
+                &root.join(format!("oracle-{pair}.pdf")),
+            );
+            assert_eq!(re.4, oracle_rgba.rgba, "pair {pair}: oracle RGBA mismatch");
+            assert_committed_matches_oracle(&rb.5, &rb.6, &oracle, &format!("pair {pair} B"));
+            assert_committed_matches_oracle(&re.5, &re.6, &oracle, &format!("pair {pair} E"));
+        }
+
+        let vp_save = rb.1 as i128 - re.1 as i128;
+        let whole_save = rb.2 as i128 - re.2 as i128;
+        println!(
+            "{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:+.3}",
+            ms(rb.0),
+            ms(re.0),
+            ms(rb.1),
+            ms(re.1),
+            msi(vp_save),
+            ms(rb.2),
+            ms(re.2),
+            msi(whole_save),
+        );
+        if measured {
+            b_cont.push(rb.0);
+            e_cont.push(re.0);
+            b_vp.push(rb.1);
+            e_vp.push(re.1);
+            s_vp.push(vp_save);
+            b_whole.push(rb.2);
+            e_whole.push(re.2);
+            s_whole.push(whole_save);
+        }
+    }
+
+    println!(
+        "EXACT_TARGET_SUMMARY (n=5, fixture={fixture_label}, backend={backend_label}): \
+         cont B={:.3}ms E={:.3}ms | vp B={:.3}ms E={:.3}ms save={:+.3}ms ({:.2}x) | \
+         whole B={:.3}ms E={:.3}ms save={:+.3}ms ({:.2}x)",
+        ms(median_u128(&b_cont)),
+        ms(median_u128(&e_cont)),
+        ms(median_u128(&b_vp)),
+        ms(median_u128(&e_vp)),
+        msi(median_i128(&s_vp)),
+        median_u128(&b_vp) as f64 / median_u128(&e_vp).max(1) as f64,
+        ms(median_u128(&b_whole)),
+        ms(median_u128(&e_whole)),
+        msi(median_i128(&s_whole)),
+        median_u128(&b_whole) as f64 / median_u128(&e_whole).max(1) as f64,
+    );
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+        warm.shutdown().expect("shutdown warm worker");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
