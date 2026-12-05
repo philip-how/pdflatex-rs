@@ -116,6 +116,11 @@ Sixteen focused passes. Grok High scoped GO (Fast off, 256k):
 `node:delegated-task:command%3Amcp%3Af199ae34-5c15-4b23-8cc1-8d33967e4cc7%3Adelegate-task%3A189dfcea-04ac-46ad-8c05-a5c5f5b2cd54`.
 Integrated locally. Both digest comparisons and error order retained.
 
+Active Neon High long-document preview export optimization from `68125c3b`.
+Task `node:delegated-task:command%3Amcp%3Adaa196ed-c99d-425f-8bc9-aacb48f78963%3Adelegate-task%3A970fab98-6497-485a-a996-0bdf5f86d8a5`.
+One source improvement and paired check, no polling; 100-minute cap.
+Launch free about 5.28 GB.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
