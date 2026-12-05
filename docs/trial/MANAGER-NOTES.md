@@ -127,6 +127,12 @@ export+raster paired saving 14.852 ms, 9 exact viewport comparisons,
 Focused Grok High GO, Fast off, 256k. Integrated locally:
 `node:delegated-task:command%3Amcp%3A0e6cdcbd-a6af-4e65-9139-e8f139341cd1%3Adelegate-task%3A16da1e04-9ffb-43ef-950a-7be2475ca9d6`.
 
+Active Neon High readset construction optimization from `66b67880`.
+Task `node:delegated-task:command%3Amcp%3A2f9b43e3-711c-4427-b490-594dad9f2f4e%3Adelegate-task%3Adc78177f-cdb7-4a7f-82a8-701d865ac195`.
+One scoped source change and one paired check. 95-minute cap, no polling.
+Launch free 5,618,352,128 B after removing 620,322,634 B of inactive libraries;
+2,499 pins verified. Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-readset-sharing.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
