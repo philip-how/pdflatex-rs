@@ -1,0 +1,22 @@
+=== test live_paired_pdftex_primary_campaign start 2026-12-05T08:20:58Z ===
+pre_exec_frozen_sha256=42c71825cbe780378a822b6ea561ceac48bb64ecf508e7e628995903adc325ae
+pre_exec_loadavg=0.92 0.43 0.19 1/979 80259
+exec_cmd=taskset -c 3 /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/commands/frozen/lrs_vm-paired-pdftex-release --exact session::live_paired_pdftex_tests::live_paired_pdftex_primary_campaign --test-threads=1 --nocapture
+
+running 1 test
+test session::live_paired_pdftex_tests::live_paired_pdftex_primary_campaign ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 4.62s
+
+live_paired_pdftex_primary_campaign_exit=0
+=== test live_paired_pdftex_controls start 2026-12-05T08:21:02Z ===
+pre_exec_frozen_sha256=42c71825cbe780378a822b6ea561ceac48bb64ecf508e7e628995903adc325ae
+pre_exec_loadavg=0.93 0.44 0.20 1/978 80394
+exec_cmd=taskset -c 3 /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/commands/frozen/lrs_vm-paired-pdftex-release --exact session::live_paired_pdftex_tests::live_paired_pdftex_controls --test-threads=1 --nocapture
+
+running 1 test
+test session::live_paired_pdftex_tests::live_paired_pdftex_controls ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 541 filtered out; finished in 0.21s
+
+live_paired_pdftex_controls_exit=0

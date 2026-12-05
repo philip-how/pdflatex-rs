@@ -1,0 +1,41 @@
+=== driver start 2026-12-05T08:18:29Z ===
+run_dir=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-c39b0843-2f2f49b9496c1678
+staged_patch=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/staging/temporary-cfgtest.patch
+pre_mutation_check=CLEAN_EXACT
+pin_ok lrs_format=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea (/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt)
+pin_ok pdftex_bin=1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b (/home/philip/.TinyTeX/bin/x86_64-linux/pdftex)
+pin_ok pdftex_fmt=4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946 (/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt)
+pin_ok pdftoppm=6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3 (/usr/bin/pdftoppm)
+pin_ok pdftotext=451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c (/usr/bin/pdftotext)
+pin_ok pdfinfo=5ca99a665d4655d10ba414bb48c76cf7a23335e5a8e2421104cd07069494580b (/usr/bin/pdfinfo)
+pins_recorded=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/commands/renderer-and-engine-pins.txt
+gate pre_mutation PASS free=6015340544 floor=5368709120 margin=646631424 (4GiB+1GiB_first_build)
+patch_sha256=10754855809df1e76a57a014437a89c3b2f3f39e69b321582f98cd5892e99c76
+patch_bytes=174092
+patched_file_hashes_recorded=4
+patch_reverse_applicability=OK
+gate release_build PASS free=6014980096 floor=5368709120 margin=646270976 (4GiB+1GiB_first_build)
+build_cmd=CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/var/tmp/hyperref-canonical-role-2026-11-15/target TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1 --message-format=json-render-diagnostics
+release_build_exit=0
+free_pre_build=6014980096 free_min_during_build=5991284736 free_post_build=6023921664 observed_peak_drop_bytes=23695360
+release_helper_source=/var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+gate pre_freeze PASS free=6023655424 floor=3745513472 margin=2278141952 (3GiB+500MiB_later_stage)
+frozen_helper=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/commands/frozen/lrs_vm-paired-pdftex-release
+frozen_sha256=42c71825cbe780378a822b6ea561ceac48bb64ecf508e7e628995903adc325ae
+frozen_bytes=11000368
+frozen_utc=2026-12-05T08:20:58Z
+test_list_exit=0
+test_list_total=542
+test_list_paired_pdftex=2
+gate pre_run_live_paired_pdftex_primary_campaign PASS free=6012604416 floor=3745513472 margin=2267090944 (3GiB+500MiB_later_stage)
+live_paired_pdftex_primary_campaign_exit=0
+free_after_live_paired_pdftex_primary_campaign=5871398912
+gate post_run_live_paired_pdftex_primary_campaign PASS free=5871398912 floor=3745513472 margin=2125885440 (3GiB+500MiB_later_stage)
+rep_a_ppm_for_controls=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/cas/ppm/c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526.ppm
+rep_b_ppm_for_controls=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/cas/ppm/c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526.ppm
+gate pre_run_live_paired_pdftex_controls PASS free=5871398912 floor=3745513472 margin=2125885440 (3GiB+500MiB_later_stage)
+live_paired_pdftex_controls_exit=0
+free_after_live_paired_pdftex_controls=5871259648
+gate post_run_live_paired_pdftex_controls PASS free=5871259648 floor=3745513472 margin=2125746176 (3GiB+500MiB_later_stage)
+=== driver complete 2026-12-05T08:21:03Z ===
