@@ -155,6 +155,15 @@ transport evidence audit packet for endpoints, acceptance checks, and limits.
 The November `ROOT-RASTER-TRANSPORT-PLAN.md` is historical fixed-PDF scope.
 Root owns review and any subsequent production decision.
 
+Active Antigravity Neon High live paired experiment, base `a151f186`.
+Task `node:delegated-task:command%3Amcp%3Ad958b18e-9a51-45b8-8f75-c85b4fa6ebe3%3Adelegate-task%3A7872a308-9b4c-4a8a-9302-da8188e443d8`.
+100-minute cap. Completion wakes root. No polling.
+Root storage record `/var/tmp/latex-rs-cache-maintenance-2026-12-05-raster.json`.
+Reclaimed 1,433,468,976 B from 660 inactive libraries in five old isolated
+targets and verified 1,561 executable/format pins unchanged. Launch preflight
+5,917,536,256 B. Recheck before the first build against 4 GiB + 1 GiB (or higher
+actual anticipated peak), later 3 GiB + allowance, hard stop before 1.5 GiB.
+
 ## Storage and preserved pins
 
 ROOT30th cleanup NOWRITERS891287131B/416 inactiveold .rlib/.rmeta files,
