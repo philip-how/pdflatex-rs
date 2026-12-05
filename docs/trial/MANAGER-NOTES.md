@@ -53,6 +53,12 @@ the same 900x600 viewport bit-for-bit as pdftoppm with AA enabled and text
 hinting off. This is parity, without timing. Sources and outputs: `/var/tmp/lrs-poppler-direct-probe.xElQuO`.
 Prototype a warm, isolated renderer process without adding a default dependency.
 
+Active Neon High warm worker prototype at local base `26e2d38d`, scratch only,
+shared root read-only. Task
+`node:delegated-task:command%3Amcp%3Afa6724d0-5c16-4087-8bc6-ff2a339a2973%3Adelegate-task%3Abe118d0c-f1fc-4f74-80af-f20298ffa72f`.
+65-minute cap, completion wakes root. Standalone C++ only, one matched
+viewport test, no production change. Launch free 4,904,873,984 B.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
