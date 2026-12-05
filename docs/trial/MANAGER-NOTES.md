@@ -102,6 +102,14 @@ in measured capture time. 22 focused passes. Grok High scoped GO:
 `node:delegated-task:command%3Amcp%3A1296cc4b-594c-42bc-90fc-0631786d57c5%3Adelegate-task%3A68dd7930-aa2e-40d0-b61f-43b80f540ea0`.
 Integrated locally. No second campaign.
 
+Active Neon High readset optimization from `a9222005`: reuse the actual
+whole digest for identical whole-result bytes within a single read validation.
+Both captured comparisons and all freshness checks remain. Task
+`node:delegated-task:command%3Amcp%3A61afe560-8ca0-4fc3-9188-725017d985f8%3Adelegate-task%3Ad3a4972e-debd-45a5-86ca-7e487c9be712`.
+80-minute cap. Launch free 5,586,669,568 B after removing 634,071,225 B of
+inactive compiler libraries; preserved 2,344 pins. Receipt:
+`/var/tmp/latex-rs-cache-maintenance-2026-12-05-readset.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
