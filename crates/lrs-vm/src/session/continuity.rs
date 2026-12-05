@@ -1276,7 +1276,7 @@ pub(crate) struct ContinuitySnapshot {
 #[derive(Clone)]
 pub(crate) struct ContinuityAdmission {
     pub(crate) ticket: ContinuityTicket,
-    pub(crate) expected_world: ExpectedLocalWorld,
+    pub(crate) expected_world: Arc<ExpectedLocalWorld>,
     pub(crate) main: MainSourceIdentity,
 }
 

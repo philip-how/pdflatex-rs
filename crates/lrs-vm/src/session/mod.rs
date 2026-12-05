@@ -332,7 +332,7 @@ pub(crate) struct Session {
     env: SessionEnv,
     profile: SessionProfile,
     resolver: Arc<Kpse>,
-    resolver_baseline: Option<ResolverBaselineIdentity>,
+    resolver_baseline: Option<Arc<ResolverBaselineIdentity>>,
     format: FormatBaseline,
     startup: Duration,
     /// Serial publication-continuity coordinator beside the VM.  `None` on
@@ -461,7 +461,7 @@ impl Session {
         // Capture the immutable resolver provenance from the actual bytes that
         // were parsed, before any attempt can read a source or resource.
         let resolver_baseline = if tracked {
-            ResolverBaselineIdentity::capture(&resolver.source_provenance(), &vars)
+            ResolverBaselineIdentity::capture(&resolver.source_provenance(), &vars).map(Arc::new)
         } else {
             None
         };
@@ -660,7 +660,7 @@ impl Session {
             self.profile.observation,
         );
         if let Some(baseline) = &self.resolver_baseline {
-            layer.bind_resolver_baseline(baseline.clone());
+            layer.bind_resolver_baseline(Arc::clone(baseline));
         }
         if let Some(handle) = &self.continuity {
             // The initial derived world comes exactly once from pre-run

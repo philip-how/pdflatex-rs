@@ -135,7 +135,7 @@ Launch free 5,618,352,128 B after removing 620,322,634 B of inactive libraries;
 
 Shared capture candidate `2b9a7a37`: 3.309 ms paired preview saving on
 27-page late edit, 49.741 ms median; 4.611 ms paired preview+commit saving.
-24 focused passes. Grok High gate active (256k, Fast off):
+24 focused passes. Grok High scoped GO (256k, Fast off); integrated locally:
 `node:delegated-task:command%3Amcp%3A33b2b53f-79d6-45f8-bcbc-eb7077e9a820%3Adelegate-task%3A34a7675e-dad0-4db7-a4df-f0c50df88920`.
 
 ## Provider switch and resume

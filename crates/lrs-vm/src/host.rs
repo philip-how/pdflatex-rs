@@ -341,6 +341,22 @@ impl Host {
         }
     }
 
+    /// Freeze the captured observation ledger into shared immutable prefix
+    /// storage so snapshots and instantiated branches share prefix entries in
+    /// O(1) while branch-local continuation writes stay private.
+    pub(crate) fn freeze_observation_ledger_shared(&mut self) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.freeze_observation_ledger_shared();
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unshare_observation_ledger_for_test(&mut self) {
+        if let Some(attempt) = self.attempt.as_mut() {
+            attempt.layer.unshare_observation_ledger_for_test();
+        }
+    }
+
     pub(crate) fn source_overlay_bytes(&self, id: &Path) -> Option<Vec<u8>> {
         self.attempt
             .as_ref()
