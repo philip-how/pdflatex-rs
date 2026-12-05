@@ -2520,7 +2520,7 @@ fn retained_preview_refresh_early_then_late_matches_oracle_and_preserves_preambl
     );
 
     let early1_preview_timings = early1_preview.timings;
-    let early1_finish_timings = match early1_preview.pending.finish_and_promote(&session) {
+    let early1_finish_timings = match early1_preview.finish_and_promote(&session) {
         RetainedRefreshDisposition::Promoted {
             committed,
             terminal_bytes,
@@ -2640,7 +2640,7 @@ fn retained_preview_refresh_early_then_late_matches_oracle_and_preserves_preambl
     );
     assert!(early2_preview.preamble_captured);
     assert_eq!(early2_preview.raster.rgba, oracle_early2_rgba.rgba);
-    match early2_preview.pending.finish_and_promote(&session) {
+    match early2_preview.finish_and_promote(&session) {
         RetainedRefreshDisposition::Promoted {
             committed,
             terminal_bytes,
@@ -2781,7 +2781,7 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
     assert_eq!(res_cancel.raster.rgba, oracle_early_p1.rgba);
     assert!(res_cancel.pending.pool().has_staged());
     assert_eq!(res_cancel.pending.pool().staged_len(), 1);
-    let cancelled = res_cancel.pending.cancel();
+    let cancelled = res_cancel.cancel();
     assert!(cancelled.staged_cancelled);
     assert_eq!(cancelled.status.pages, 1);
     assert!(!chain.pool.has_staged());
@@ -2929,7 +2929,7 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
         )
         .expect("cap2 preview");
         assert!(cap_preview.preamble_captured);
-        match cap_preview.pending.finish_and_promote(&cap_session) {
+        match cap_preview.finish_and_promote(&cap_session) {
             RetainedRefreshDisposition::StageFailed {
                 stage:
                     RetainedRefreshStagePoint::LaterCapture {
@@ -2975,7 +2975,7 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
         .session
         .request_source_revision(&disk_request())
         .expect("superseding request");
-    match commit_fail_preview.pending.finish_and_promote(&chain.session) {
+    match commit_fail_preview.finish_and_promote(&chain.session) {
         RetainedRefreshDisposition::CommitFailed {
             error: CommitError::ContinuityNotReady { .. },
             staged_cancelled: true,
@@ -3018,7 +3018,7 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
         !empty_promote_preview.preamble_captured,
         "selected page-1 owner cannot capture preamble"
     );
-    match empty_promote_preview.pending.finish_and_promote(&chain.session) {
+    match empty_promote_preview.finish_and_promote(&chain.session) {
         RetainedRefreshDisposition::CommittedNotPromoted {
             committed,
             terminal_bytes,
@@ -3069,7 +3069,7 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
     assert_eq!(skip_preview.selected_id, chain.id_p0);
     assert!(skip_preview.preamble_captured);
     assert_eq!(skip_preview.pending.pool().staged_len(), 1);
-    match skip_preview.pending.finish_and_promote(&chain.session) {
+    match skip_preview.finish_and_promote(&chain.session) {
         RetainedRefreshDisposition::Promoted {
             committed,
             terminal_bytes,
@@ -3371,7 +3371,14 @@ fn paired_release_retained_preview_refresh_perf() {
                 .request_source_revision(&disk_request())
                 .expect("req r early");
             let plan = RetainedRefreshPlan::new(true, capture_targets.clone()).expect("plan");
-            let early_res = preview_page_from_retention_with_refresh(
+            let RetainedPreviewRefresh {
+                selected_captured_pages: early_sel_pages,
+                preamble_captured,
+                raster: early_raster,
+                timings: early_timings,
+                pending: early_pending,
+                ..
+            } = preview_page_from_retention_with_refresh(
                 &mut arm.pool,
                 &arm.session,
                 &arm.run_token,
@@ -3383,12 +3390,12 @@ fn paired_release_retained_preview_refresh_perf() {
             )
             .expect("r early preview with refresh");
             let early_vp_ns = t_early.elapsed().as_nanos();
-            assert_eq!(early_res.selected_captured_pages, 0);
-            assert!(early_res.preamble_captured);
-            let pre_cap_ns = early_res.timings.preamble_capture.as_nanos();
-            let early_rgba = early_res.raster.rgba;
+            assert_eq!(early_sel_pages, 0);
+            assert!(preamble_captured);
+            let pre_cap_ns = early_timings.preamble_capture.as_nanos();
+            let early_rgba = early_raster.rgba;
             let (later_caps_ns, commit_ns, promote_ns, promoted_gen) =
-                match early_res.pending.finish_and_promote(&arm.session) {
+                match early_pending.finish_and_promote(&arm.session) {
                     RetainedRefreshDisposition::Promoted {
                         committed,
                         promoted_generation,

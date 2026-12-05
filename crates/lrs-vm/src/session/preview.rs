@@ -686,6 +686,21 @@ pub(crate) struct RetainedPreviewRefresh<'pool> {
     pub(crate) pending: PendingRetainedRefresh<'pool>,
 }
 
+impl<'pool> RetainedPreviewRefresh<'pool> {
+    /// Consume this preview+refresh handle, cancelling its staged replacement
+    /// set and discarding the paused owner so the pool borrow ends immediately.
+    pub(crate) fn cancel(self) -> RetainedRefreshCancelled {
+        self.pending.cancel()
+    }
+
+    /// Consume this preview+refresh handle, finishing the paused owner,
+    /// collecting later captures, committing, and promoting on verified commit
+    /// so the pool borrow ends immediately.
+    pub(crate) fn finish_and_promote(self, session: &Session) -> RetainedRefreshDisposition {
+        self.pending.finish_and_promote(session)
+    }
+}
+
 struct ActiveStageGuard<'pool> {
     pool: Option<&'pool mut SnapshotRetention>,
     branch: BranchToken,
