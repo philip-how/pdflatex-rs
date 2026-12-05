@@ -34,13 +34,24 @@ Root reclaimed 408,975,867 bytes in inactive .rlib/.rmeta files from two old
 targets, after checking no writers and preserving 2,000 pins.
 Receipt: `/var/tmp/latex-rs-cache-maintenance-2026-12-05-preview-fix.json`.
 
-Active Neon High implementation on local base `5c555c77`: render a requested
-viewport from in-memory preview PDF bytes. No preview file or offscreen bitmap.
-Root confirmed same Poppler stdin parity and two exact 900x600 crops at 150 DPI.
-Task `node:delegated-task:command%3Amcp%3A155a26e6-9d3b-481b-91b6-642f91237bd1%3Adelegate-task%3A80d4c7ad-8a20-4bf8-b587-2a4295eaabf1`.
-90-minute cap, completion wakes root. First floor 4 GiB + at least 750 MiB,
-launch free 5,449,670,656 B. One focused parity/latency check for equal viewport
-pixels. No expanded benchmark or public/UI scope.
+Completed Neon High viewport raster implementation at `aafb8e48` in
+`t3-62a899d6-637e0f0593f4ce8d`. One paired run on the article at 150 DPI:
+900x600 viewport raster median 22.919 to 14.541 ms, median paired saving
+8.447 ms, nine exact pixel pairs. Shared edit-to-PDF plus viewport wall
+medians 36.815 to 28.426 ms. Full-page memfd-only change was small (0.690 ms
+paired) and kept separate. Linux opt-in, no public UI.
+Root fixed Poppler's equal-size out-of-bounds quirk by bounding crops to
+the generated MediaBox. The bounds round inward and viewport export refuses
+custom page geometry. The focused source review confirmed both equal-size out-of-bounds cases are
+closed and flagged a late-success deadline race. Root fixed the exit check.
+Three focused release tests passed on the final source, performance case
+ignored, no timing rerun. Frozen helper and logs: `/var/tmp/lrs-viewport-bound-fix.AhInBE`.
+
+Next target is the per-edit renderer process cost. A scratch direct C++ probe
+with the installed Poppler 25.03.0 library and matching Debian headers rendered
+the same 900x600 viewport bit-for-bit as pdftoppm with AA enabled and text
+hinting off. This is parity, without timing. Sources and outputs: `/var/tmp/lrs-poppler-direct-probe.xElQuO`.
+Prototype a warm, isolated renderer process without adding a default dependency.
 
 ## Provider switch and resume
 

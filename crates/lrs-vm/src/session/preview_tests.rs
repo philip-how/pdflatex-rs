@@ -29,7 +29,7 @@ const EMBEDDED_SOURCE: &str = "\\documentclass{article}\n\
 \\ec Embedded page two.\n\
 \\end{document}\n";
 
-const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
+pub(super) const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
 \\pdfcompresslevel=0\n\
 \\pdfobjcompresslevel=0\n\
 \\pdfgentounicode=1\n\
@@ -52,8 +52,8 @@ const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
 \\ec Page three text. No preview.\n\
 \\end{document}\n";
 
-const ORIGINAL_MARKER: &str = "Selected page two text A B a.";
-const EDITED_MARKERS: [&str; 9] = [
+pub(super) const ORIGINAL_MARKER: &str = "Selected page two text A B a.";
+pub(super) const EDITED_MARKERS: [&str; 9] = [
     "Selected page two EDITED1 text A B a.",
     "Selected page two EDITED2 text A B a.",
     "Selected page two EDITED3 text A B a.",
@@ -65,9 +65,9 @@ const EDITED_MARKERS: [&str; 9] = [
     "Selected page two EDITED9 text A B a.",
 ];
 
-const EXPECTED_PAIR1_PREVIEW_SHA256: &str =
+pub(super) const EXPECTED_PAIR1_PREVIEW_SHA256: &str =
     "45af5f69f0553e0d34826a3cd2b0d15bf84d1a02a55706f73fa118b8ae1e3106";
-const PDFTOPPM: &str = "/usr/bin/pdftoppm";
+pub(super) const PDFTOPPM: &str = "/usr/bin/pdftoppm";
 
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -77,7 +77,7 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn require_format() -> Option<PathBuf> {
+pub(super) fn require_format() -> Option<PathBuf> {
     if lrs_kpse::default_selfdir().is_none() {
         eprintln!("skipping preview test: TeX selfdir missing");
         return None;
@@ -89,7 +89,7 @@ fn require_format() -> Option<PathBuf> {
     path
 }
 
-fn hex_sha256(bytes: &[u8]) -> String {
+pub(super) fn hex_sha256(bytes: &[u8]) -> String {
     let digest = crate::checkpoint::sha256(bytes);
     let mut out = String::with_capacity(64);
     for byte in digest {
@@ -121,7 +121,7 @@ fn continuity_profile() -> SessionProfile {
     }
 }
 
-fn disk_request() -> CompileRequest {
+pub(super) fn disk_request() -> CompileRequest {
     CompileRequest {
         source: SourceInput::Disk {
             path: "main.tex".to_string(),
@@ -130,7 +130,7 @@ fn disk_request() -> CompileRequest {
     }
 }
 
-fn build_article_template(format: &Path, root: &Path) -> PathBuf {
+pub(super) fn build_article_template(format: &Path, root: &Path) -> PathBuf {
     let embedded_dir = root.join("embedded");
     std::fs::create_dir_all(&embedded_dir).expect("embedded dir");
     std::fs::write(embedded_dir.join("embedded.tex"), EMBEDDED_SOURCE).expect("embedded tex");
@@ -177,14 +177,14 @@ fn build_article_template(format: &Path, root: &Path) -> PathBuf {
     template
 }
 
-struct CleanOracle {
-    status: AttemptStatus,
-    terminal: Vec<u8>,
-    published: BTreeMap<String, Vec<u8>>,
-    pdf_bytes: Vec<u8>,
+pub(super) struct CleanOracle {
+    pub(super) status: AttemptStatus,
+    pub(super) terminal: Vec<u8>,
+    pub(super) published: BTreeMap<String, Vec<u8>>,
+    pub(super) pdf_bytes: Vec<u8>,
 }
 
-fn run_clean_oracle(format: &Path, template_or_live_dir: &Path, root: &Path, tag: &str) -> CleanOracle {
+pub(super) fn run_clean_oracle(format: &Path, template_or_live_dir: &Path, root: &Path, tag: &str) -> CleanOracle {
     let dir = root.join(format!("oracle-{tag}"));
     copy_tree_preserving(template_or_live_dir, &dir);
     let session = Session::new(format, &dir, plain_profile()).expect("oracle session");
@@ -212,7 +212,7 @@ fn run_clean_oracle(format: &Path, template_or_live_dir: &Path, root: &Path, tag
     }
 }
 
-fn assert_committed_matches_oracle(
+pub(super) fn assert_committed_matches_oracle(
     committed: &CommittedAttempt,
     candidate_terminal: &[u8],
     oracle: &CleanOracle,
@@ -249,14 +249,14 @@ fn assert_committed_matches_oracle(
     }
 }
 
-struct WarmContinuityChain {
-    run_dir: PathBuf,
-    session: Session,
-    capture: SessionSnapshot,
-    capture_id: Arc<()>,
+pub(super) struct WarmContinuityChain {
+    pub(super) run_dir: PathBuf,
+    pub(super) session: Session,
+    pub(super) capture: SessionSnapshot,
+    pub(super) capture_id: Arc<()>,
 }
 
-fn start_warm_continuity_chain(
+pub(super) fn start_warm_continuity_chain(
     format: &Path,
     template: &Path,
     root: &Path,
@@ -371,7 +371,7 @@ fn parse_p6_rgba(ppm: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
     Ok((width, height, rgba))
 }
 
-fn render_preview_pdf_p6_rgba(pdf_path: &Path) -> (u32, u32, Vec<u8>) {
+pub(super) fn render_preview_pdf_p6_rgba(pdf_path: &Path) -> (u32, u32, Vec<u8>) {
     let output = Command::new(PDFTOPPM)
         .args(["-r", "150", "-f", "1", "-l", "1", "-singlefile"])
         .arg(pdf_path)
@@ -388,7 +388,7 @@ fn render_preview_pdf_p6_rgba(pdf_path: &Path) -> (u32, u32, Vec<u8>) {
     parse_p6_rgba(&output.stdout).expect("parse P6 RGBA")
 }
 
-fn write_preview_file_synced(path: &Path, bytes: &[u8]) {
+pub(super) fn write_preview_file_synced(path: &Path, bytes: &[u8]) {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -398,7 +398,7 @@ fn write_preview_file_synced(path: &Path, bytes: &[u8]) {
     file.sync_all().expect("sync preview file");
 }
 
-fn median_u128(values: &[u128]) -> u128 {
+pub(super) fn median_u128(values: &[u128]) -> u128 {
     let mut sorted = values.to_vec();
     sorted.sort_unstable();
     let mid = sorted.len() / 2;

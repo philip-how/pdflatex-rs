@@ -44,6 +44,9 @@ pub(crate) struct PausedPagePreview {
     pub(crate) continuity_head: Option<u64>,
     /// Continuity checkpoint generation verified at export time, if continuity is enabled.
     pub(crate) continuity_generation: Option<u64>,
+    /// Conservative whole-point extent of the engine-generated MediaBox.
+    /// Custom page attributes can change the renderer's coordinate space.
+    pub(super) viewport_size_bp: Option<[u32; 2]>,
 }
 
 /// Typed fail-closed refusal for paused-owner one-page preview export.
@@ -394,6 +397,11 @@ impl CompileAttempt {
                 "selected page dictionary has no explicit /MediaBox (inherited page box unsupported)".into(),
             ));
         }
+        let viewport_size_bp = if selection.has_custom_attrs {
+            None
+        } else {
+            generated_media_box_whole_points(page_body)
+        };
 
         let merged_font_attrs = self
             .vm
@@ -429,8 +437,28 @@ impl CompileAttempt {
             continuity_request_epoch,
             continuity_head,
             continuity_generation,
+            viewport_size_bp,
         })
     }
+}
+
+/// This is only called for the generated, unrotated, zero-origin page
+/// dictionary. Truncating the formatted points gives a conservative extent.
+fn generated_media_box_whole_points(body: &[u8]) -> Option<[u32; 2]> {
+    let line = body
+        .split(|byte| *byte == b'\n')
+        .find_map(|line| line.strip_prefix(b"/MediaBox [0 0 "))?;
+    let line = std::str::from_utf8(line.strip_suffix(b"]")?).ok()?;
+    let (width, height) = line.split_once(' ')?;
+    let whole_points = |value: &str| -> Option<u32> {
+        let (whole, fractional) = value.split_once('.').unwrap_or((value, ""));
+        if !whole.bytes().chain(fractional.bytes()).all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let points = whole.parse().ok()?;
+        (points > 0).then_some(points)
+    };
+    Some([whole_points(width)?, whole_points(height)?])
 }
 
 fn is_pdf_ws(byte: u8) -> bool {

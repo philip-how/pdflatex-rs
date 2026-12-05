@@ -240,6 +240,7 @@ impl PdfDocument {
 struct CommittedPage {
     object: PdfObjId,
     parent: PdfObjId,
+    has_custom_attrs: bool,
 }
 
 /// Selected committed page identity for crate-private one-page preview export.
@@ -248,6 +249,7 @@ pub(crate) struct PreviewPageSelection {
     pub(crate) page_number: usize,
     pub(crate) page_object: PdfObjId,
     pub(crate) parent_object: PdfObjId,
+    pub(crate) has_custom_attrs: bool,
 }
 
 /// The object numbers reserved at the start of one accepted page
@@ -405,6 +407,7 @@ impl PdfDocument {
             page_number: self.pages.len(),
             page_object: page.object,
             parent_object: page.parent,
+            has_custom_attrs: page.has_custom_attrs,
         })
     }
 
@@ -607,6 +610,7 @@ impl PdfDocument {
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
+            has_custom_attrs: page_attr.is_some_and(|attrs| !attrs.is_empty()),
         });
         Ok(build.page)
     }
@@ -880,6 +884,7 @@ impl PdfDocument {
         let selected = [CommittedPage {
             object: selection.page_object,
             parent: selection.parent_object,
+            has_custom_attrs: selection.has_custom_attrs,
         }];
         let parents = [selection.parent_object];
         let metadata = meta::PdfMetaRender {
