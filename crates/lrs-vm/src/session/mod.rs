@@ -95,6 +95,7 @@ pub(crate) use preview::{
     RetainedRefreshFinishTimings, RetainedRefreshPlan, RetainedRefreshPlanError,
     RetainedRefreshStagePoint, preview_page_from_retention,
     preview_page_from_retention_allowing_exact_target, preview_page_from_retention_cached,
+    preview_page_from_retention_cached_allowing_exact_target,
     preview_page_from_retention_with_refresh,
 };
 #[allow(unused_imports)]
