@@ -507,13 +507,29 @@ impl<'a> PacketReader<'a> {
     }
 }
 
+/// Cached per-VF fast-path lookup tables alongside the canonical `ParsedVf`.
+#[derive(Clone)]
+struct VfEntry {
+    parsed: Rc<ParsedVf>,
+    /// Direct 256-entry packet table (avoids per-char `HashMap` hashing).
+    packet_table: Rc<[Option<Rc<[u8]>>; 256]>,
+    /// For characters whose entire packet is a single `set_char_0..127` byte
+    /// using `default_local`, the target byte in the default local font.
+    simple_chars: Rc<[Option<u8>; 256]>,
+    default_local_font: Option<FontId>,
+}
+
 /// Runtime `pdf_font_type` / `vf_*` arrays.  Not serialized and cleared on
 /// format load.
 #[derive(Default)]
 #[derive(Clone)]
 pub struct VfStore {
     kinds: Vec<Option<VfKind>>,
-    fonts: Vec<Option<Rc<ParsedVf>>>,
+    fonts: Vec<Option<VfEntry>>,
+    /// TFM names already probed for `<name>.vf` via `Host` and confirmed absent
+    /// (`VfKind::Real`), avoiding redundant negative Kpse probes for additional
+    /// sizes of the same real font.
+    real_names: std::collections::HashSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -535,8 +551,18 @@ impl VfStore {
         self.kinds[index] = Some(kind);
     }
 
+    pub(crate) fn is_known_real_name(&self, tfm_name: &str) -> bool {
+        self.real_names.contains(tfm_name)
+    }
+
+    pub(crate) fn mark_real_name(&mut self, tfm_name: &str) {
+        self.real_names.insert(tfm_name.to_string());
+    }
+
     pub fn font(&self, font: FontId) -> Option<Rc<ParsedVf>> {
-        self.fonts.get(font.0 as usize).and_then(Clone::clone)
+        self.fonts
+            .get(font.0 as usize)
+            .and_then(|entry| entry.as_ref().map(|e| Rc::clone(&e.parsed)))
     }
 
     pub fn insert(&mut self, font: FontId, parsed: ParsedVf) {
@@ -544,40 +570,68 @@ impl VfStore {
         if self.fonts.len() <= index {
             self.fonts.resize_with(index + 1, || None);
         }
-        self.fonts[index] = Some(Rc::new(parsed));
+        let default_local_font = parsed
+            .locals
+            .get(parsed.default_local)
+            .map(|local| local.font);
+        let mut packet_table: [Option<Rc<[u8]>>; 256] = std::array::from_fn(|_| None);
+        let mut simple_chars = [None; 256];
+        for (&ch, pkt) in &parsed.packets {
+            packet_table[ch as usize] = Some(Rc::clone(pkt));
+            if default_local_font.is_some() && pkt.len() == 1 && pkt[0] <= 127 {
+                simple_chars[ch as usize] = Some(pkt[0]);
+            }
+        }
+        self.fonts[index] = Some(VfEntry {
+            parsed: Rc::new(parsed),
+            packet_table: Rc::new(packet_table),
+            simple_chars: Rc::new(simple_chars),
+            default_local_font,
+        });
     }
 
     pub fn packet(&self, font: FontId, character: u8) -> Option<Rc<[u8]>> {
-        self.font(font)
-            .and_then(|parsed| parsed.packets.get(&character).cloned())
+        self.fonts
+            .get(font.0 as usize)
+            .and_then(Option::as_ref)
+            .and_then(|entry| entry.packet_table[character as usize].clone())
+    }
+
+    pub(crate) fn simple_vf(&self, font: FontId) -> Option<(FontId, Rc<[Option<u8>; 256]>)> {
+        let entry = self.fonts.get(font.0 as usize)?.as_ref()?;
+        let local = entry.default_local_font?;
+        Some((local, Rc::clone(&entry.simple_chars)))
     }
 
     pub fn local(&self, font: FontId, external: u32) -> Option<FontId> {
-        self.font(font).and_then(|parsed| {
-            parsed
-                .locals
-                .iter()
-                .find(|local| local.external == external)
-                .map(|local| local.font)
-        })
+        let entry = self.fonts.get(font.0 as usize)?.as_ref()?;
+        entry
+            .parsed
+            .locals
+            .iter()
+            .find(|local| local.external == external)
+            .map(|local| local.font)
     }
 
     /// `vf_i_fnts[vf_default_font[f]]`.
     pub fn default_local(&self, font: FontId) -> Option<FontId> {
-        self.font(font)
-            .and_then(|parsed| parsed.locals.get(parsed.default_local).map(|local| local.font))
+        self.fonts
+            .get(font.0 as usize)
+            .and_then(Option::as_ref)
+            .and_then(|entry| entry.default_local_font)
     }
 
     pub fn reset(&mut self) {
         self.kinds.clear();
         self.fonts.clear();
+        self.real_names.clear();
     }
 
     /// True only before any VF packet was decoded (`vf_*` C arrays empty).
     /// The checkpoint profile rejects deferred VF state, not just open
     /// streams or PDF objects.
     pub(crate) fn is_empty(&self) -> bool {
-        self.kinds.is_empty() && self.fonts.is_empty()
+        self.kinds.is_empty() && self.fonts.is_empty() && self.real_names.is_empty()
     }
 }
 

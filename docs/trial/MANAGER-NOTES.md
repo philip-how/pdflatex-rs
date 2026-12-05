@@ -238,7 +238,8 @@ profiling process remained. Neon later resumed in place and committed
 saved 1.559 ms paired from page 25 and 13.006 ms from the preamble.
 Visible late edit-to-viewport medians 45.732 to 44.141 ms. 53 focused tests
 passed. Frozen measured helper `/var/tmp/lrs-shipout-fast-release`.
-Active Grok High gate on ordinary shipout, font and VF cache behavior:
+Grok High scoped GO on ordinary shipout, font and VF cache behavior.
+Integrated locally using the reviewed source. No benchmark rerun.
 `node:delegated-task:command%3Amcp%3A03efb309-0649-463a-bf59-fb414c1027ea%3Adelegate-task%3A99fd6717-1a1d-47e6-8409-2d40f858a0d2`.
 
 ## Provider switch and resume

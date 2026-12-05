@@ -17,26 +17,102 @@ const TJ_FLUSH_THRESHOLD: i32 = 0o100_000;
 
 const BILLION: f64 = 1_000_000_000.0;
 
+const TEN_POW: [i64; 10] = [
+    1,
+    10,
+    100,
+    1_000,
+    10_000,
+    100_000,
+    1_000_000,
+    10_000_000,
+    100_000_000,
+    1_000_000_000,
+];
+
+#[inline]
+fn ten_pow(k: u32) -> i64 {
+    if (k as usize) < TEN_POW.len() {
+        TEN_POW[k as usize]
+    } else {
+        10i64.pow(k)
+    }
+}
+
+#[inline]
+fn push_u64(out: &mut Vec<u8>, mut value: u64) {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (value % 10) as u8;
+        value /= 10;
+        if value == 0 {
+            break;
+        }
+    }
+    out.extend_from_slice(&buf[i..]);
+}
+
+#[inline]
+fn push_i64(out: &mut Vec<u8>, value: i64) {
+    if value < 0 {
+        out.push(b'-');
+        push_u64(out, value.unsigned_abs());
+    } else {
+        push_u64(out, value as u64);
+    }
+}
+
+#[inline]
+fn push_real_bytes(out: &mut Vec<u8>, m: i32, d: u32) {
+    let mut m = m as i64;
+    if m < 0 {
+        out.push(b'-');
+        m = -m;
+    }
+    let scale = ten_pow(d);
+    push_u64(out, (m / scale) as u64);
+    m %= scale;
+    if m > 0 {
+        out.push(b'.');
+        if d == 0 {
+            return;
+        }
+        let mut d = d - 1;
+        while m < ten_pow(d) {
+            out.push(b'0');
+            d -= 1;
+        }
+        while m % 10 == 0 {
+            m /= 10;
+        }
+        push_u64(out, m as u64);
+    }
+}
+
 /// `divide_scaled` (`pdftex.web:15825`).  Returns `(result, scaled_out)`;
 /// `scaled_out` is the amount of `s` that the printed value represents and
 /// is used to advance `pdf_origin_h`/`pdf_origin_v`.
+#[inline]
 pub fn divide_scaled(s: i32, m: i32, dd: u32) -> (i32, i32) {
     assert!(m > 0, "divide_scaled by non-positive modulus");
     assert!(dd <= 9, "divide_scaled digit count out of range");
+    if s == 0 {
+        return (0, 0);
+    }
     let sign = if s < 0 { -1i64 } else { 1i64 };
     let s_abs = (s as i64).abs();
     let m64 = m as i64;
-    let mut q = s_abs / m64;
-    let mut r = s_abs % m64;
-    for _ in 0..dd {
-        q = 10 * q + (10 * r) / m64;
-        r = (10 * r) % m64;
-    }
+    let ten_pow = TEN_POW[dd as usize];
+    // `s_abs <= 2^31` and `ten_pow <= 10^9`, so `s_abs * ten_pow <= 2.15e18 < i64::MAX`.
+    let num = s_abs * ten_pow;
+    let mut q = num / m64;
+    let mut r = num % m64;
     if 2 * r >= m64 {
         q += 1;
         r -= m64;
     }
-    let ten_pow = 10i64.pow(dd);
     let scaled_out = sign * (s_abs - r / ten_pow);
     ((sign * q) as i32, scaled_out as i32)
 }
@@ -84,33 +160,10 @@ pub fn vet_glue(value: f64) -> f64 {
 
 /// `pdf_print_real` (`pdftex.web:15935`) without a trailing newline.
 pub fn format_real(m: i32, d: u32) -> String {
-    let mut out = String::new();
-    let mut m = m as i64;
-    if m < 0 {
-        out.push('-');
-        m = -m;
-    }
-    let ten_pow = |k: u32| 10i64.pow(k);
-    out.push_str(&(m / ten_pow(d)).to_string());
-    m %= ten_pow(d);
-    if m > 0 {
-        out.push('.');
-        let mut d = d;
-        if d == 0 {
-            // `m` can only be zero here when d == 0.
-            return out;
-        }
-        d -= 1;
-        while m < ten_pow(d) {
-            out.push('0');
-            d -= 1;
-        }
-        while m % 10 == 0 {
-            m /= 10;
-        }
-        out.push_str(&m.to_string());
-    }
-    out
+    let mut out = Vec::with_capacity(16);
+    push_real_bytes(&mut out, m, d);
+    // `push_real_bytes` only emits ASCII '-', '.', and '0'..='9'.
+    String::from_utf8(out).expect("ASCII decimal real")
 }
 
 /// `pdf_print_bp` at a fixed decimal-digit setting.
@@ -226,7 +279,9 @@ impl ContentBuilder {
     }
 
     pub fn new(digits: u32, origin_v: i32) -> ContentBuilder {
-        ContentBuilder::new_with_text_page_height(digits, origin_v, origin_v)
+        let mut builder = ContentBuilder::new_with_text_page_height(digits, origin_v, origin_v);
+        builder.out.reserve(4096);
+        builder
     }
 
     /// Page traversal supplies the frozen media height.  Form traversal has
@@ -329,11 +384,11 @@ impl ContentBuilder {
             let dv = i32::try_from(dv).map_err(|_| ())?;
             self.push_str("1 0 0 1 ");
             let (units, out) = divide_scaled(dh, ONE_HUNDRED_BP, self.digits + 2);
-            self.push_str(&format_real(units, self.digits));
+            push_real_bytes(&mut self.out, units, self.digits);
             self.origin_h += out;
             self.out.push(b' ');
             let (units, out) = divide_scaled(dv, ONE_HUNDRED_BP, self.digits + 2);
-            self.push_str(&format_real(units, self.digits));
+            push_real_bytes(&mut self.out, units, self.digits);
             self.origin_v -= out;
             self.push_str(" cm\n");
         }
@@ -372,6 +427,16 @@ impl ContentBuilder {
     /// is the TFM size in scaled points; the printed size is that value in
     /// bp at four decimals (`pdf_font_size` uses `scaled_out`).
     fn set_font(&mut self, font: u32, size_sp: i32) {
+        if self.last_font == Some(font) && self.last_size6 == size_sp {
+            if self.font == Some(font) && self.font_size_sp == size_sp {
+                return;
+            }
+            self.font = Some(font);
+            self.font_size_sp = size_sp;
+            let (_, size_out) = divide_scaled(size_sp, ONE_HUNDRED_BP, 6);
+            self.font_size6 = size_out;
+            return;
+        }
         self.font = Some(font);
         self.font_size_sp = size_sp;
         // pdfTeX compares the raw `font_size` (sp), not the printed value,
@@ -379,11 +444,11 @@ impl ContentBuilder {
         // (the printed bp value projected back into sp).
         let (printed, size_out) = divide_scaled(size_sp, ONE_HUNDRED_BP, 6);
         self.font_size6 = size_out;
-        if self.last_font == Some(font) && self.last_size6 == size_sp {
-            return;
-        }
-        let text = format_real(printed, 4);
-        self.push_str(&format!("/F{font} {text} Tf"));
+        self.push_str("/F");
+        push_u64(&mut self.out, font as u64);
+        self.out.push(b' ');
+        push_real_bytes(&mut self.out, printed, 4);
+        self.push_str(" Tf");
         self.last_font = Some(font);
         self.last_size6 = size_sp;
     }
@@ -396,16 +461,16 @@ impl ContentBuilder {
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
         self.out.push(b' ');
         if tm_a != 0 || self.cur_tm_a != 0 {
-            self.push_str(&format_real(1000 + tm_a, 3));
+            push_real_bytes(&mut self.out, 1000 + tm_a, 3);
             self.push_str(" 0 0 1 ");
             let (x_units, x_out) =
                 divide_scaled(cur_h - self.origin_h, ONE_HUNDRED_BP, self.digits + 2);
-            self.push_str(&format_real(x_units, self.digits));
+            push_real_bytes(&mut self.out, x_units, self.digits);
             self.h = self.origin_h + x_out;
             self.out.push(b' ');
             let (v_units, v_out) =
                 divide_scaled(self.origin_v - cur_v, ONE_HUNDRED_BP, self.digits + 2);
-            self.push_str(&format_real(v_units, self.digits));
+            push_real_bytes(&mut self.out, v_units, self.digits);
             self.v = self.origin_v - v_out;
             self.push_str(" Tm");
             self.cur_tm_a = tm_a;
@@ -420,9 +485,9 @@ impl ContentBuilder {
             } else {
                 (0, 0)
             };
-            self.push_str(&format_real(x_units, self.digits));
+            push_real_bytes(&mut self.out, x_units, self.digits);
             self.out.push(b' ');
-            self.push_str(&format_real(v_units, self.digits));
+            push_real_bytes(&mut self.out, v_units, self.digits);
             self.push_str(" Td");
             self.h = self.tj_start_h + x_out;
             self.v -= v_out;
@@ -465,7 +530,9 @@ impl ContentBuilder {
         let cur_v = i32::try_from(cur_v).map_err(|_| ())?;
         let diff = cur_h as i64 - (self.tj_start_h as i64 + self.delta_h as i64);
         let diff = i32::try_from(diff).map_err(|_| ())?;
-        let (s, s_out) = if self.cur_tm_a == 0 {
+        let (s, s_out) = if diff == 0 {
+            (0, 0)
+        } else if self.cur_tm_a == 0 {
             divide_scaled(diff, self.font_size6, 3)
         } else {
             // `pdftex.web:16266-16276`: the TJ adjustment and its cursor
@@ -518,7 +585,7 @@ impl ContentBuilder {
             if self.doing_string {
                 self.out.push(b')');
             }
-            self.push_str(&(-s).to_string());
+            push_i64(&mut self.out, -(s as i64));
             self.out.push(b'(');
             self.delta_h += s_out;
         }
@@ -528,10 +595,15 @@ impl ContentBuilder {
     }
 
     /// `pdf_print_char`: octal-escape protected bytes.
+    #[inline]
     pub fn print_char(&mut self, c: u8) {
         if c <= 32 || c == 92 || c == 40 || c == 41 || c > 127 {
-            self.out.push(b'\\');
-            self.push_str(&format!("{c:03o}"));
+            self.out.extend_from_slice(&[
+                b'\\',
+                b'0' + (c >> 6),
+                b'0' + ((c >> 3) & 7),
+                b'0' + (c & 7),
+            ]);
         } else {
             self.out.push(c);
         }
@@ -540,6 +612,7 @@ impl ContentBuilder {
     /// `adv_char_width` (`pdftex.web:15901`): accumulate the rounded
     /// advance in 1/10000 em, compensating the current `Tm a` so the
     /// cursor and the PDF reader stay synchronized.
+    #[inline]
     pub fn advance_char_width(&mut self, width: i32) {
         if self.cur_tm_a == 0 {
             let (_, s_out) = divide_scaled(width, self.font_size6, 4);
@@ -563,13 +636,12 @@ impl ContentBuilder {
     }
 
     pub fn print_bp(&mut self, s: i32) {
-        let text = format_bp(s, self.digits);
-        self.push_str(&text);
+        let (m, _) = divide_scaled(s, ONE_HUNDRED_BP, self.digits + 2);
+        push_real_bytes(&mut self.out, m, self.digits);
     }
 
     pub fn print_real(&mut self, m: i32, d: u32) {
-        let text = format_real(m, d);
-        self.push_str(&text);
+        push_real_bytes(&mut self.out, m, d);
     }
 
     /// `pdf_set_origin_temp` (`pdftex.web:16029`).  It never updates the

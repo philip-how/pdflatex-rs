@@ -274,6 +274,36 @@ pub(crate) struct PageBuild {
     pub stream: PdfObjId,
 }
 
+/// Compact 256-bit set of character codes marked used on a [`PdfFont`].
+/// Replaces per-character `BTreeSet<u8>` insertions on the shipout hot path
+/// while materializing the exact same sorted set during font finalization.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct CharBitmap([u64; 4]);
+
+impl CharBitmap {
+    #[inline]
+    pub(crate) fn insert(&mut self, code: u8) {
+        self.0[(code >> 6) as usize] |= 1u64 << (code & 63);
+    }
+
+    pub(crate) fn extend_btree_set(&self, dst: &mut BTreeSet<u8>) {
+        for (word_idx, &word) in self.0.iter().enumerate() {
+            let mut bits = word;
+            while bits != 0 {
+                let tz = bits.trailing_zeros() as usize;
+                dst.insert(((word_idx << 6) | tz) as u8);
+                bits &= bits - 1;
+            }
+        }
+    }
+
+    pub(crate) fn to_btree_set(&self) -> BTreeSet<u8> {
+        let mut set = BTreeSet::new();
+        self.extend_btree_set(&mut set);
+        set
+    }
+}
+
 /// Runtime font resource (`/F<canonical>`), shared by all VM fonts with the
 /// same map identity and TFM name at any size (design §8.3).  Filled at
 /// document finalization so late `\pdfglyphtounicode` updates are visible.
@@ -287,7 +317,7 @@ pub(crate) struct PdfFont {
     /// descriptor's `/XHeight` fallback uses this metric, which lives in the
     /// font's persistent parameter table rather than `FontInfo`.
     pub x_height: i32,
-    pub used: BTreeSet<u8>,
+    pub used: CharBitmap,
 }
 
 #[derive(Clone)]
@@ -442,26 +472,45 @@ impl PdfDocument {
         info: FontInfo,
         x_height: i32,
     ) -> PdfObjId {
+        self.use_font_entry(objects, canonical, face, info, x_height).0
+    }
+
+    /// Register or look up a font resource, returning `(object, doc_font_index)`.
+    pub(crate) fn use_font_entry(
+        &mut self,
+        objects: &mut ObjectStore,
+        canonical: u32,
+        face: Rc<FontFace>,
+        info: FontInfo,
+        x_height: i32,
+    ) -> (PdfObjId, usize) {
         if let Some(&index) = self.font_index.get(&canonical) {
-            return self.fonts[index].object;
+            return (self.fonts[index].object, index);
         }
         let object = objects.reserve(PdfObjectKind::Font);
-        self.font_index.insert(canonical, self.fonts.len());
+        let index = self.fonts.len();
+        self.font_index.insert(canonical, index);
         self.fonts.push(PdfFont {
             canonical,
             object,
             face,
             info,
             x_height,
-            used: BTreeSet::new(),
+            used: CharBitmap::default(),
         });
-        object
+        (object, index)
     }
 
     pub fn mark_char(&mut self, canonical: u32, code: u8) {
         if let Some(&index) = self.font_index.get(&canonical) {
             self.fonts[index].used.insert(code);
         }
+    }
+
+    /// Direct O(1) character marking by stable [`PdfDocument::fonts`] index.
+    #[inline]
+    pub(crate) fn mark_char_at(&mut self, index: usize, code: u8) {
+        self.fonts[index].used.insert(code);
     }
 
     /// Representative VM font numbers of every registered PDF font resource.
@@ -478,10 +527,18 @@ impl PdfDocument {
     /// Allows a hot-path caller that already has the resource to reuse its
     /// identity without building the full owned [`FontInfo`] snapshot again.
     pub(crate) fn font_resource(&self, tfm_name: &str) -> Option<(u32, PdfObjId)> {
+        self.font_resource_entry(tfm_name)
+            .map(|(canonical, object, _)| (canonical, object))
+    }
+
+    /// Existing resource `(canonical, object, doc_font_index)` for this exact
+    /// TFM name.
+    pub(crate) fn font_resource_entry(&self, tfm_name: &str) -> Option<(u32, PdfObjId, usize)> {
         self.fonts
             .iter()
-            .find(|font| font.face.tfm_name == tfm_name)
-            .map(|font| (font.canonical, font.object))
+            .enumerate()
+            .find(|(_, font)| font.face.tfm_name == tfm_name)
+            .map(|(index, font)| (font.canonical, font.object, index))
     }
 
     /// Fonts used on one page as `(canonical resource number, object)`.
@@ -689,15 +746,18 @@ impl PdfDocument {
         // body is written immediately.  Programs/descriptors are written only
         // afterwards by `writefontstuff`.  Keeping this order is required for
         // source object numbers and object-stream membership.
+        let mut used_sets: Vec<Option<BTreeSet<u8>>> = vec![None; self.fonts.len()];
         let mut enc_used: HashMap<&[u8], BTreeSet<u8>> = HashMap::new();
         for &index in font_indices {
             let font = &self.fonts[index];
+            let used = font.used.to_btree_set();
             if let Some(enc_file) = font.face.enc_file.as_deref() {
                 enc_used
                     .entry(enc_file)
                     .or_default()
-                    .extend(font.used.iter().copied());
+                    .extend(used.iter().copied());
             }
+            used_sets[index] = Some(used);
         }
         let mut enc_objects: HashMap<&[u8], PdfObjId> = HashMap::new();
         let mut enc_order: Vec<&[u8]> = Vec::new();
@@ -712,7 +772,8 @@ impl PdfDocument {
                     enc_order.push(enc_file);
                 }
             }
-            let (first, last) = font::char_range(font.info.bc, font.info.ec, &font.used);
+            let used = used_sets[index].as_ref().expect("materialized above");
+            let (first, last) = font::char_range(font.info.bc, font.info.ec, used);
             widths[index] = Some(Self::write_widths(objects, &font.info, first, last));
         }
 
@@ -733,12 +794,13 @@ impl PdfDocument {
         });
         for index in descriptor_order {
             let font = &self.fonts[index];
+            let used = used_sets[index].as_ref().expect("materialized above");
             font_cache.mark_native_used(
                 objects,
                 &font.face,
                 &font.info,
                 font.x_height,
-                &font.used,
+                used,
             );
         }
         font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
@@ -775,7 +837,7 @@ impl PdfDocument {
             let tfm_name = &font.face.tfm_name;
             let enc_file = font.face.enc_file.as_deref();
             let info = &font.info;
-            let used = &font.used;
+            let used = used_sets[index].as_ref().expect("materialized above");
             let font_object = font.object;
             let descriptor_key = &font.face.descriptor_key;
             let shared = font_cache
