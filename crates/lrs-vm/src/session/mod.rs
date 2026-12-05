@@ -41,6 +41,9 @@ mod preview;
 mod preview_raster;
 #[cfg(test)]
 mod preview_raster_tests;
+mod preview_raster_worker;
+#[cfg(test)]
+mod preview_raster_worker_tests;
 #[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
@@ -87,6 +90,11 @@ pub(crate) use preview::{PausedPagePreview, PreviewExportError};
 pub(crate) use preview_raster::{
     DEFAULT_PDFTOPPM_PATH, PixelViewport, PopplerPreviewRasterizer, PreviewRasterError,
     PreviewRasterLimits, PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult,
+};
+#[allow(unused_imports)]
+pub(crate) use preview_raster_worker::{
+    PreviewRasterBackend, SUPPORTED_POPPLER_VERSION, WORKER_PROTO_VERSION,
+    WarmPopplerPreviewRasterizer,
 };
 
 use std::collections::HashMap;

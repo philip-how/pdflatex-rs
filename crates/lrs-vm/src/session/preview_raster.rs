@@ -158,6 +158,14 @@ pub(crate) enum PreviewRasterError {
     },
     /// Pipe I/O or process-wait error.
     Io(String),
+    /// Warm Poppler worker startup handshake failed or reported an unsupported version.
+    WorkerHandshake(String),
+    /// Warm Poppler worker violated binary framing, version, id, length, or closed prematurely.
+    WorkerProtocol(String),
+    /// Warm Poppler worker returned a well-framed recoverable render failure.
+    WorkerRenderFailed(String),
+    /// Warm Poppler worker client is closed or poisoned after an earlier fatal failure.
+    WorkerUnavailable(String),
 }
 
 impl fmt::Display for PreviewRasterError {
@@ -213,6 +221,18 @@ impl fmt::Display for PreviewRasterError {
             }
             PreviewRasterError::Io(reason) => {
                 write!(f, "preview raster I/O error: {reason}")
+            }
+            PreviewRasterError::WorkerHandshake(reason) => {
+                write!(f, "warm Poppler worker handshake failed: {reason}")
+            }
+            PreviewRasterError::WorkerProtocol(reason) => {
+                write!(f, "warm Poppler worker protocol error: {reason}")
+            }
+            PreviewRasterError::WorkerRenderFailed(reason) => {
+                write!(f, "warm Poppler worker render failed: {reason}")
+            }
+            PreviewRasterError::WorkerUnavailable(reason) => {
+                write!(f, "warm Poppler worker unavailable: {reason}")
             }
         }
     }
@@ -274,21 +294,7 @@ impl PopplerPreviewRasterizer {
         preview: &PausedPagePreview,
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
-        if let PreviewRasterRegion::Viewport(viewport) = request.region {
-            let [width_bp, height_bp] = preview.viewport_size_bp.ok_or_else(|| {
-                PreviewRasterError::InvalidGeometry(
-                    "viewport requires a generated page box without custom attributes".into(),
-                )
-            })?;
-            let pixels = |points| u64::from(points) * u64::from(request.dpi) / 72;
-            if u64::from(viewport.x) + u64::from(viewport.width) > pixels(width_bp)
-                || u64::from(viewport.y) + u64::from(viewport.height) > pixels(height_bp)
-            {
-                return Err(PreviewRasterError::InvalidGeometry(
-                    "viewport extends outside the conservative page bounds".into(),
-                ));
-            }
-        }
+        validate_preview_viewport_bounds(preview, request)?;
         self.rasterize_bytes(&preview.bytes, request)
     }
 
@@ -319,16 +325,29 @@ impl PopplerPreviewRasterizer {
     }
 }
 
-struct ValidatedRequest {
-    effective_max_stdout: usize,
-    initial_stdout_capacity: usize,
+pub(super) fn validate_preview_viewport_bounds(
+    preview: &PausedPagePreview,
+    request: PreviewRasterRequest,
+) -> Result<(), PreviewRasterError> {
+    if let PreviewRasterRegion::Viewport(viewport) = request.region {
+        let [width_bp, height_bp] = preview.viewport_size_bp.ok_or_else(|| {
+            PreviewRasterError::InvalidGeometry(
+                "viewport requires a generated page box without custom attributes".into(),
+            )
+        })?;
+        let pixels = |points| u64::from(points) * u64::from(request.dpi) / 72;
+        if u64::from(viewport.x) + u64::from(viewport.width) > pixels(width_bp)
+            || u64::from(viewport.y) + u64::from(viewport.height) > pixels(height_bp)
+        {
+            return Err(PreviewRasterError::InvalidGeometry(
+                "viewport extends outside the conservative page bounds".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
-fn validate_inputs(
-    pdf_bytes: &[u8],
-    request: PreviewRasterRequest,
-    limits: PreviewRasterLimits,
-) -> Result<ValidatedRequest, PreviewRasterError> {
+pub(super) fn validate_limits(limits: PreviewRasterLimits) -> Result<u64, PreviewRasterError> {
     if limits.max_pdf_bytes == 0
         || limits.max_dpi == 0
         || limits.max_width == 0
@@ -341,16 +360,28 @@ fn validate_inputs(
             "raster limits and timeout must be non-zero".into(),
         ));
     }
+    Ok(limits.timeout.as_millis().min(u64::MAX as u128) as u64)
+}
+
+pub(super) fn validate_request_common(
+    pdf_bytes: &[u8],
+    request: PreviewRasterRequest,
+    max_pdf_bytes: usize,
+    max_dpi: u32,
+    max_width: u32,
+    max_height: u32,
+    max_pixels: usize,
+) -> Result<Option<usize>, PreviewRasterError> {
     if pdf_bytes.is_empty() {
         return Err(PreviewRasterError::InvalidInput(
             "empty PDF byte buffer".into(),
         ));
     }
-    if pdf_bytes.len() > limits.max_pdf_bytes {
+    if pdf_bytes.len() > max_pdf_bytes {
         return Err(PreviewRasterError::InvalidInput(format!(
             "PDF size {} exceeds max_pdf_bytes {}",
             pdf_bytes.len(),
-            limits.max_pdf_bytes
+            max_pdf_bytes
         )));
     }
     if !pdf_bytes.starts_with(b"%PDF-") {
@@ -358,27 +389,15 @@ fn validate_inputs(
             "input bytes do not begin with %PDF- header".into(),
         ));
     }
-    if request.dpi == 0 || request.dpi > limits.max_dpi {
+    if request.dpi == 0 || request.dpi > max_dpi {
         return Err(PreviewRasterError::InvalidGeometry(format!(
             "DPI {} outside allowed range 1..={}",
-            request.dpi, limits.max_dpi
+            request.dpi, max_dpi
         )));
     }
 
     match request.region {
-        PreviewRasterRegion::FullPage => {
-            let max_pixels_by_dims =
-                (limits.max_width as usize).saturating_mul(limits.max_height as usize);
-            let effective_max_pixels = limits.max_pixels.min(max_pixels_by_dims);
-            let max_from_pixels = effective_max_pixels
-                .saturating_mul(3)
-                .saturating_add(MAX_P6_HEADER_BYTES);
-            let effective_max_stdout = limits.max_stdout_bytes.min(max_from_pixels);
-            Ok(ValidatedRequest {
-                effective_max_stdout,
-                initial_stdout_capacity: (64 * 1024).min(effective_max_stdout),
-            })
-        }
+        PreviewRasterRegion::FullPage => Ok(None),
         PreviewRasterRegion::Viewport(vp) => {
             if vp.width == 0 || vp.height == 0 {
                 return Err(PreviewRasterError::InvalidGeometry(format!(
@@ -386,7 +405,7 @@ fn validate_inputs(
                     vp.width, vp.height
                 )));
             }
-            // `pdftoppm` parses `-x/-y/-W/-H` as 32-bit signed `int`.
+            // Poppler parses crop coordinates as 32-bit signed `int`.
             if i32::try_from(vp.x).is_err()
                 || i32::try_from(vp.y).is_err()
                 || i32::try_from(vp.width).is_err()
@@ -407,10 +426,10 @@ fn validate_inputs(
                     vp.x, vp.width, vp.y, vp.height
                 )));
             }
-            if vp.width > limits.max_width || vp.height > limits.max_height {
+            if vp.width > max_width || vp.height > max_height {
                 return Err(PreviewRasterError::InvalidGeometry(format!(
                     "viewport {}x{} exceeds max dimensions {}x{}",
-                    vp.width, vp.height, limits.max_width, limits.max_height
+                    vp.width, vp.height, max_width, max_height
                 )));
             }
             let pixels = (vp.width as usize)
@@ -418,17 +437,112 @@ fn validate_inputs(
                 .ok_or_else(|| {
                     PreviewRasterError::InvalidGeometry("viewport pixel count overflow".into())
                 })?;
-            if pixels > limits.max_pixels {
+            if pixels > max_pixels {
                 return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport pixel count {pixels} exceeds max_pixels {}",
-                    limits.max_pixels
+                    "viewport pixel count {pixels} exceeds max_pixels {max_pixels}",
                 )));
             }
-            let rgb_bytes = pixels.checked_mul(3).ok_or_else(|| {
-                PreviewRasterError::InvalidGeometry("viewport RGB byte count overflow".into())
-            })?;
             let _rgba_bytes = pixels.checked_mul(4).ok_or_else(|| {
                 PreviewRasterError::InvalidGeometry("viewport RGBA byte count overflow".into())
+            })?;
+            Ok(Some(pixels))
+        }
+    }
+}
+
+pub(super) fn validate_output_dimensions(
+    width: u32,
+    height: u32,
+    request: PreviewRasterRequest,
+    max_width: u32,
+    max_height: u32,
+    max_pixels: usize,
+) -> Result<usize, PreviewRasterError> {
+    match request.region {
+        PreviewRasterRegion::Viewport(vp) => {
+            if width != vp.width || height != vp.height {
+                return Err(PreviewRasterError::UnexpectedDimensions {
+                    expected: Some((vp.width, vp.height)),
+                    actual: (width, height),
+                    reason: "Poppler crop output dimensions did not match requested viewport"
+                        .into(),
+                });
+            }
+        }
+        PreviewRasterRegion::FullPage => {
+            if width > max_width || height > max_height {
+                return Err(PreviewRasterError::UnexpectedDimensions {
+                    expected: None,
+                    actual: (width, height),
+                    reason: format!(
+                        "full-page dimensions exceed configured max {max_width}x{max_height}",
+                    ),
+                });
+            }
+        }
+    }
+
+    let pixels = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| PreviewRasterError::UnexpectedDimensions {
+            expected: match request.region {
+                PreviewRasterRegion::FullPage => None,
+                PreviewRasterRegion::Viewport(vp) => Some((vp.width, vp.height)),
+            },
+            actual: (width, height),
+            reason: "pixel count overflow".into(),
+        })?;
+    if pixels > max_pixels {
+        return Err(PreviewRasterError::UnexpectedDimensions {
+            expected: match request.region {
+                PreviewRasterRegion::FullPage => None,
+                PreviewRasterRegion::Viewport(vp) => Some((vp.width, vp.height)),
+            },
+            actual: (width, height),
+            reason: format!("pixel count {pixels} exceeds configured max_pixels {max_pixels}"),
+        });
+    }
+    Ok(pixels)
+}
+
+struct ValidatedRequest {
+    effective_max_stdout: usize,
+    initial_stdout_capacity: usize,
+}
+
+fn validate_inputs(
+    pdf_bytes: &[u8],
+    request: PreviewRasterRequest,
+    limits: PreviewRasterLimits,
+) -> Result<ValidatedRequest, PreviewRasterError> {
+    let _ = validate_limits(limits)?;
+    let viewport_pixels = validate_request_common(
+        pdf_bytes,
+        request,
+        limits.max_pdf_bytes,
+        limits.max_dpi,
+        limits.max_width,
+        limits.max_height,
+        limits.max_pixels,
+    )?;
+
+    match viewport_pixels {
+        None => {
+            let max_pixels_by_dims =
+                (limits.max_width as usize).saturating_mul(limits.max_height as usize);
+            let effective_max_pixels = limits.max_pixels.min(max_pixels_by_dims);
+            let max_from_pixels = effective_max_pixels
+                .saturating_mul(3)
+                .saturating_add(MAX_P6_HEADER_BYTES);
+            let effective_max_stdout = limits.max_stdout_bytes.min(max_from_pixels);
+            Ok(ValidatedRequest {
+                effective_max_stdout,
+                initial_stdout_capacity: (64 * 1024).min(effective_max_stdout),
+            })
+        }
+        Some(pixels) => {
+            let rgb_bytes = pixels.checked_mul(3).ok_or_else(|| {
+                PreviewRasterError::InvalidGeometry("viewport RGB byte count overflow".into())
             })?;
             if rgb_bytes > limits.max_stdout_bytes {
                 return Err(PreviewRasterError::InvalidGeometry(format!(
@@ -489,47 +603,14 @@ pub(crate) fn parse_p6_to_rgba(
         )));
     }
 
-    match request.region {
-        PreviewRasterRegion::Viewport(vp) => {
-            if width != vp.width || height != vp.height {
-                return Err(PreviewRasterError::UnexpectedDimensions {
-                    expected: Some((vp.width, vp.height)),
-                    actual: (width, height),
-                    reason: "Poppler crop output dimensions did not match requested viewport"
-                        .into(),
-                });
-            }
-        }
-        PreviewRasterRegion::FullPage => {
-            if width > limits.max_width || height > limits.max_height {
-                return Err(PreviewRasterError::UnexpectedDimensions {
-                    expected: None,
-                    actual: (width, height),
-                    reason: format!(
-                        "full-page dimensions exceed configured max {}x{}",
-                        limits.max_width, limits.max_height
-                    ),
-                });
-            }
-        }
-    }
-
-    let pixels = (width as usize)
-        .checked_mul(height as usize)
-        .ok_or_else(|| PreviewRasterError::MalformedP6("P6 pixel count overflow".into()))?;
-    if pixels > limits.max_pixels {
-        return Err(PreviewRasterError::UnexpectedDimensions {
-            expected: match request.region {
-                PreviewRasterRegion::FullPage => None,
-                PreviewRasterRegion::Viewport(vp) => Some((vp.width, vp.height)),
-            },
-            actual: (width, height),
-            reason: format!(
-                "pixel count {pixels} exceeds configured max_pixels {}",
-                limits.max_pixels
-            ),
-        });
-    }
+    let pixels = validate_output_dimensions(
+        width,
+        height,
+        request,
+        limits.max_width,
+        limits.max_height,
+        limits.max_pixels,
+    )?;
     let expected_rgb = pixels
         .checked_mul(3)
         .ok_or_else(|| PreviewRasterError::MalformedP6("P6 RGB byte count overflow".into()))?;
@@ -631,6 +712,167 @@ fn run_pdftoppm_in_memory(
 }
 
 #[cfg(target_os = "linux")]
+pub(super) struct ChildGuard {
+    child: Option<std::process::Child>,
+}
+
+#[cfg(target_os = "linux")]
+impl ChildGuard {
+    pub(super) fn new(child: std::process::Child) -> Self {
+        Self { child: Some(child) }
+    }
+
+    pub(super) fn pid(&self) -> Option<u32> {
+        self.child.as_ref().map(std::process::Child::id)
+    }
+
+    pub(super) fn take_stdin(&mut self) -> Option<std::process::ChildStdin> {
+        self.child.as_mut().and_then(|child| child.stdin.take())
+    }
+
+    pub(super) fn take_stdout(&mut self) -> Option<std::process::ChildStdout> {
+        self.child.as_mut().and_then(|child| child.stdout.take())
+    }
+
+    pub(super) fn take_stderr(&mut self) -> Option<std::process::ChildStderr> {
+        self.child.as_mut().and_then(|child| child.stderr.take())
+    }
+
+    pub(super) fn try_wait(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
+        match self.child.as_mut() {
+            Some(child) => {
+                if let Some(status) = child.try_wait()? {
+                    self.child = None;
+                    Ok(Some(status))
+                } else {
+                    Ok(None)
+                }
+            }
+            None => Ok(None),
+        }
+    }
+
+    pub(super) fn kill_and_reap(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        self.kill_and_reap();
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn set_nonblocking(fd: std::os::fd::RawFd) -> Result<(), PreviewRasterError> {
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(PreviewRasterError::Io(format!(
+            "fcntl(F_GETFL) failed: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(PreviewRasterError::Io(format!(
+            "fcntl(F_SETFL, O_NONBLOCK) failed: {}",
+            std::io::Error::last_os_error()
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+pub(super) enum DrainOutcome {
+    Blocked,
+    Eof,
+    LimitExceeded,
+    DeadlineExceeded,
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn drain_pipe(
+    fd: std::os::fd::RawFd,
+    buf: &mut Vec<u8>,
+    max_bytes: usize,
+    deadline: std::time::Instant,
+    scratch: &mut [u8],
+) -> Result<DrainOutcome, PreviewRasterError> {
+    loop {
+        if std::time::Instant::now() >= deadline {
+            return Ok(DrainOutcome::DeadlineExceeded);
+        }
+        let n = unsafe {
+            libc::read(
+                fd,
+                scratch.as_mut_ptr().cast::<libc::c_void>(),
+                scratch.len(),
+            )
+        };
+        if n > 0 {
+            let n = n as usize;
+            if buf.len().saturating_add(n) > max_bytes {
+                return Ok(DrainOutcome::LimitExceeded);
+            }
+            buf.extend_from_slice(&scratch[..n]);
+            continue;
+        }
+        if n == 0 {
+            return Ok(DrainOutcome::Eof);
+        }
+        let err = std::io::Error::last_os_error();
+        match err.kind() {
+            std::io::ErrorKind::WouldBlock => return Ok(DrainOutcome::Blocked),
+            std::io::ErrorKind::Interrupted => continue,
+            _ => {
+                return Err(PreviewRasterError::Io(format!(
+                    "nonblocking pipe read failed: {err}"
+                )))
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn wait_child_exit_before_deadline(
+    guard: &mut ChildGuard,
+    deadline: std::time::Instant,
+    timeout_ms: u64,
+    label: &str,
+) -> Result<std::process::ExitStatus, PreviewRasterError> {
+    let mut backoff_us = 100u64;
+    loop {
+        if std::time::Instant::now() >= deadline {
+            guard.kill_and_reap();
+            return Err(PreviewRasterError::Timeout { timeout_ms });
+        }
+        let result = guard.try_wait();
+        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            guard.kill_and_reap();
+            return Err(PreviewRasterError::Timeout { timeout_ms });
+        }
+        match result {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) => {
+                let sleep_dur = Duration::from_micros(backoff_us).min(remaining);
+                std::thread::sleep(sleep_dur);
+                backoff_us = (backoff_us.saturating_mul(2)).min(5_000);
+            }
+            Err(err) => {
+                guard.kill_and_reap();
+                return Err(PreviewRasterError::Io(format!(
+                    "waiting for {label} failed: {err}"
+                )));
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn run_pdftoppm_in_memory(
     pdftoppm_path: &Path,
     pdf_bytes: &[u8],
@@ -639,55 +881,10 @@ fn run_pdftoppm_in_memory(
     effective_max_stdout: usize,
     initial_stdout_capacity: usize,
 ) -> Result<Vec<u8>, PreviewRasterError> {
-    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
     use std::os::unix::process::ExitStatusExt;
-    use std::process::{Child, ChildStderr, ChildStdout, Command, Stdio};
+    use std::process::{Command, Stdio};
     use std::time::Instant;
-
-    struct ChildGuard {
-        child: Option<Child>,
-    }
-
-    impl ChildGuard {
-        fn new(child: Child) -> Self {
-            Self { child: Some(child) }
-        }
-
-        fn take_stdout(&mut self) -> Option<ChildStdout> {
-            self.child.as_mut().and_then(|child| child.stdout.take())
-        }
-
-        fn take_stderr(&mut self) -> Option<ChildStderr> {
-            self.child.as_mut().and_then(|child| child.stderr.take())
-        }
-
-        fn try_wait(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
-            match self.child.as_mut() {
-                Some(child) => {
-                    if let Some(status) = child.try_wait()? {
-                        self.child = None;
-                        Ok(Some(status))
-                    } else {
-                        Ok(None)
-                    }
-                }
-                None => Ok(None),
-            }
-        }
-
-        fn kill_and_reap(&mut self) {
-            if let Some(mut child) = self.child.take() {
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
-    }
-
-    impl Drop for ChildGuard {
-        fn drop(&mut self) {
-            self.kill_and_reap();
-        }
-    }
 
     fn create_pdf_memfd(pdf_bytes: &[u8]) -> Result<OwnedFd, PreviewRasterError> {
         let name = b"lrs-preview-pdf\0";
@@ -752,72 +949,6 @@ fn run_pdftoppm_in_memory(
         }
 
         Ok(fd)
-    }
-
-    fn set_nonblocking(fd: RawFd) -> Result<(), PreviewRasterError> {
-        let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
-        if flags < 0 {
-            return Err(PreviewRasterError::Io(format!(
-                "fcntl(F_GETFL) failed: {}",
-                std::io::Error::last_os_error()
-            )));
-        }
-        if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
-            return Err(PreviewRasterError::Io(format!(
-                "fcntl(F_SETFL, O_NONBLOCK) failed: {}",
-                std::io::Error::last_os_error()
-            )));
-        }
-        Ok(())
-    }
-
-    enum DrainOutcome {
-        Blocked,
-        Eof,
-        LimitExceeded,
-        DeadlineExceeded,
-    }
-
-    fn drain_pipe(
-        fd: RawFd,
-        buf: &mut Vec<u8>,
-        max_bytes: usize,
-        deadline: Instant,
-        scratch: &mut [u8],
-    ) -> Result<DrainOutcome, PreviewRasterError> {
-        loop {
-            if Instant::now() >= deadline {
-                return Ok(DrainOutcome::DeadlineExceeded);
-            }
-            let n = unsafe {
-                libc::read(
-                    fd,
-                    scratch.as_mut_ptr().cast::<libc::c_void>(),
-                    scratch.len(),
-                )
-            };
-            if n > 0 {
-                let n = n as usize;
-                if buf.len().saturating_add(n) > max_bytes {
-                    return Ok(DrainOutcome::LimitExceeded);
-                }
-                buf.extend_from_slice(&scratch[..n]);
-                continue;
-            }
-            if n == 0 {
-                return Ok(DrainOutcome::Eof);
-            }
-            let err = std::io::Error::last_os_error();
-            match err.kind() {
-                std::io::ErrorKind::WouldBlock => return Ok(DrainOutcome::Blocked),
-                std::io::ErrorKind::Interrupted => continue,
-                _ => {
-                    return Err(PreviewRasterError::Io(format!(
-                        "nonblocking pipe read failed: {err}"
-                    )))
-                }
-            }
-        }
     }
 
     let timeout_ms = limits.timeout.as_millis().min(u64::MAX as u128) as u64;
@@ -1002,33 +1133,7 @@ fn run_pdftoppm_in_memory(
 
     // Both pipes are closed. Observe exit within the same deadline, even if
     // the last backoff slept past it.
-    let mut backoff_us = 100u64;
-    let status = loop {
-        if Instant::now() >= deadline {
-            guard.kill_and_reap();
-            return Err(PreviewRasterError::Timeout { timeout_ms });
-        }
-        let result = guard.try_wait();
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            guard.kill_and_reap();
-            return Err(PreviewRasterError::Timeout { timeout_ms });
-        }
-        match result {
-            Ok(Some(status)) => break status,
-            Ok(None) => {
-                let sleep_dur = Duration::from_micros(backoff_us).min(remaining);
-                std::thread::sleep(sleep_dur);
-                backoff_us = (backoff_us.saturating_mul(2)).min(5_000);
-            }
-            Err(err) => {
-                guard.kill_and_reap();
-                return Err(PreviewRasterError::Io(format!(
-                    "waiting for pdftoppm failed: {err}"
-                )));
-            }
-        }
-    };
+    let status = wait_child_exit_before_deadline(&mut guard, deadline, timeout_ms, "pdftoppm")?;
 
     if !status.success() {
         return Err(PreviewRasterError::ProcessFailed {
