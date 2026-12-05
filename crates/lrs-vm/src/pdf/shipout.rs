@@ -262,6 +262,29 @@ struct MarkAnchor {
 }
 
 /// Page/form-local resource lists (`pdf_font_list`/`pdf_xform_list`).
+/// Per-shipout cache entry for a `VfKind::Real` font whose first-use
+/// `ensure_vf_kind` + `pdf_font_for` + `resources.add_font` already succeeded
+/// during the current page or Form XObject traversal.
+#[derive(Clone, Copy)]
+struct ResolvedRealFont {
+    canonical: u32,
+    doc_font_index: u32,
+    size_sp: i32,
+    tm_a: i32,
+}
+
+/// Per-shipout cached font entry: either a physical (`VfKind::Real`) font or a
+/// virtual font whose default local font is already a resolved physical font.
+#[derive(Clone)]
+enum ResolvedShipoutFont {
+    Real(ResolvedRealFont),
+    SimpleVf {
+        local_font: FontId,
+        local_real: ResolvedRealFont,
+        simple_chars: std::rc::Rc<[Option<u8>; 256]>,
+    },
+}
+
 /// Fonts are shared globally by canonical number; XObjects are recorded once
 /// per object number in first-reference order.
 #[derive(Default)]
@@ -269,9 +292,49 @@ struct PdfResources {
     fonts: Vec<(u32, PdfObjId)>,
     xforms: Vec<PdfObjId>,
     images: Vec<PdfObjId>,
+    resolved: Vec<Option<ResolvedShipoutFont>>,
 }
 
 impl PdfResources {
+    #[inline]
+    fn resolved_font(&self, font: FontId) -> Option<&ResolvedShipoutFont> {
+        self.resolved.get(font.0 as usize).and_then(Option::as_ref)
+    }
+
+    #[inline]
+    fn resolved_real_font(&self, font: FontId) -> Option<ResolvedRealFont> {
+        match self.resolved_font(font) {
+            Some(ResolvedShipoutFont::Real(real)) => Some(*real),
+            _ => None,
+        }
+    }
+
+    fn cache_real_font(&mut self, font: FontId, resolved: ResolvedRealFont) {
+        let index = font.0 as usize;
+        if self.resolved.len() <= index {
+            self.resolved.resize(index + 1, None);
+        }
+        self.resolved[index] = Some(ResolvedShipoutFont::Real(resolved));
+    }
+
+    fn cache_simple_vf(
+        &mut self,
+        font: FontId,
+        local_font: FontId,
+        local_real: ResolvedRealFont,
+        simple_chars: std::rc::Rc<[Option<u8>; 256]>,
+    ) {
+        let index = font.0 as usize;
+        if self.resolved.len() <= index {
+            self.resolved.resize(index + 1, None);
+        }
+        self.resolved[index] = Some(ResolvedShipoutFont::SimpleVf {
+            local_font,
+            local_real,
+            simple_chars,
+        });
+    }
+
     fn add_font(&mut self, resource: u32, object: PdfObjId) {
         if !self.fonts.iter().any(|(r, _)| *r == resource) {
             self.fonts.push((resource, object));
@@ -659,21 +722,21 @@ impl Vm {
         &mut self,
         font: FontId,
         code: u8,
-    ) -> Result<(u32, i32, PdfObjId, i32), ShipoutError> {
+    ) -> Result<(u32, i32, PdfObjId, i32, usize), ShipoutError> {
         let mut resource_font = font;
         while let Some(base) = self.font_expand.auto_expand_base(resource_font) {
             resource_font = base;
         }
-        // The map/face lookup still runs on every call, in source order, so a
-        // first use of a sharing size performs its own `fmlookup` and any
-        // warning/failure appears at the same glyph.  The owned `FontInfo`
+        // The map/face lookup runs on the first use of every distinct `FontId`
+        // in source order, so a sharing size performs its own `fmlookup` and
+        // any warning/failure appears at the same glyph.  The owned `FontInfo`
         // snapshot is only needed when this call creates the resource.
         let existing = {
             let info = &self.state.fonts[resource_font.0 as usize];
             self.pdf_doc
                 .as_ref()
                 .expect("initialized")
-                .font_resource(&info.name)
+                .font_resource_entry(&info.name)
         };
         let face_result = {
             let info = &self.state.fonts[resource_font.0 as usize];
@@ -685,7 +748,7 @@ impl Vm {
             font: resource_font,
             name: e.0.clone(),
         })?;
-        let (canonical, object) = match existing {
+        let (canonical, object, doc_font_index) = match existing {
             Some(resource) => resource,
             None => {
                 let info = self.font(resource_font).clone();
@@ -696,20 +759,21 @@ impl Vm {
                     .expect("initialized")
                     .canonical_font(&info.name)
                     .unwrap_or(resource_font.0);
-                let object = self.pdf_doc.as_mut().expect("initialized").use_font(
-                    &mut self.state.pdf_objects,
-                    canonical,
-                    face,
-                    info,
-                    x_height,
-                );
-                (canonical, object)
+                let (object, doc_font_index) =
+                    self.pdf_doc.as_mut().expect("initialized").use_font_entry(
+                        &mut self.state.pdf_objects,
+                        canonical,
+                        face,
+                        info,
+                        x_height,
+                    );
+                (canonical, object, doc_font_index)
             }
         };
         self.pdf_doc
             .as_mut()
             .expect("initialized")
-            .mark_char(canonical, code);
+            .mark_char_at(doc_font_index, code);
         self.font_expand.mark_used(font);
         // pdf_init_font recursively initializes an auto-expanded font's
         // base (pdftex.web:16126-16135); pdf_use_font marks that base used.
@@ -722,7 +786,7 @@ impl Vm {
             used_base = base;
         }
         let tm_a = self.font_expand.auto_expand_ratio(font);
-        Ok((canonical, self.font(font).size, object, tm_a))
+        Ok((canonical, self.font(font).size, object, tm_a, doc_font_index))
     }
 
     /// `tfm_lookup`/`read_font_info` for a VF local font (`pdftex.web:17500`,
@@ -840,12 +904,18 @@ impl Vm {
             }
         }
 
-        let info = self.font(font).clone();
-        let file = format!("{}.vf", info.name);
+        if self.pdf_vf.is_known_real_name(&self.state.fonts[font.0 as usize].name) {
+            self.pdf_vf.set_kind(font, VfKind::Real);
+            return Ok(VfKind::Real);
+        }
+        let file = format!("{}.vf", self.state.fonts[font.0 as usize].name);
         let Some((path, _display)) = self.host.find_file_io(&file, lrs_kpse::Format::Vf) else {
+            let name = self.state.fonts[font.0 as usize].name.clone();
+            self.pdf_vf.mark_real_name(&name);
             self.pdf_vf.set_kind(font, VfKind::Real);
             return Ok(VfKind::Real);
         };
+        let info = self.font(font).clone();
         let data = self
             .host
             .read_file_io(&path, crate::session::ReadMode::Whole)
@@ -865,8 +935,9 @@ impl Vm {
     }
 
     /// `output_one_char` (`pdftex.web:18440-18449`): classify the font, then
-    /// either paint one physical glyph or interpret its virtual packet.  The
-    /// caller applies the outer font's advance after this returns.
+    /// either paint one physical glyph or interpret its virtual packet.
+    /// Returns the character's advance width in `font`; the caller applies the
+    /// outer font's advance after this returns.
     #[allow(clippy::too_many_arguments)]
     fn vf_output_char(
         &mut self,
@@ -877,13 +948,80 @@ impl Vm {
         resources: &mut PdfResources,
         depth: i32,
         at: NodeId,
-    ) -> Result<(), ShipoutError> {
+    ) -> Result<i32, ShipoutError> {
+        if let Some(cached) = resources.resolved_font(font) {
+            match cached {
+                ResolvedShipoutFont::Real(resolved) => {
+                    return self.pdf_emit_cached_char(
+                        font, character, *resolved, content, cursor, at,
+                    );
+                }
+                ResolvedShipoutFont::SimpleVf {
+                    local_font,
+                    local_real,
+                    simple_chars,
+                } => {
+                    if depth < vf::VF_MAX_RECURSION {
+                        if let Some(local_char) = simple_chars[character as usize] {
+                            self.pdf_emit_cached_char(
+                                *local_font,
+                                local_char,
+                                *local_real,
+                                content,
+                                cursor,
+                                at,
+                            )?;
+                            return Ok(self.font(font).char_width(character));
+                        }
+                    }
+                    self.vf_do_packet(font, character, content, cursor, resources, depth, at)?;
+                    return Ok(self.font(font).char_width(character));
+                }
+            }
+        }
         match self.ensure_vf_kind(font)? {
             VfKind::Virtual => {
-                self.vf_do_packet(font, character, content, cursor, resources, depth, at)
+                self.vf_do_packet(font, character, content, cursor, resources, depth, at)?;
+                if let Some((local_font, simple_chars)) = self.pdf_vf.simple_vf(font) {
+                    if let Some(local_real) = resources.resolved_real_font(local_font) {
+                        resources.cache_simple_vf(font, local_font, local_real, simple_chars);
+                    }
+                }
+                Ok(self.font(font).char_width(character))
             }
             VfKind::Real => self.pdf_emit_char(font, character, content, cursor, resources, at),
         }
+    }
+
+    /// Hot path for a physical font already resolved in this shipout.
+    #[inline]
+    fn pdf_emit_cached_char(
+        &mut self,
+        font: FontId,
+        character: u8,
+        resolved: ResolvedRealFont,
+        content: &mut ContentBuilder,
+        cursor: &Cursor,
+        at: NodeId,
+    ) -> Result<i32, ShipoutError> {
+        self.pdf_doc
+            .as_mut()
+            .expect("initialized")
+            .mark_char_at(resolved.doc_font_index as usize, character);
+        content
+            .begin_string(
+                cursor.h,
+                cursor.v,
+                font,
+                resolved.canonical,
+                resolved.size_sp,
+                resolved.tm_a,
+            )
+            .map_err(|_| ShipoutError::DimensionOverflow { at })?;
+        content.print_char(character);
+        let width = self.font(font).char_width(character);
+        content.advance_char_width(width);
+        Ok(width)
     }
 
     /// One physical character: resolve its Type 1 face, start/extend the PDF
@@ -897,16 +1035,28 @@ impl Vm {
         cursor: &Cursor,
         resources: &mut PdfResources,
         at: NodeId,
-    ) -> Result<(), ShipoutError> {
-        let (resource, size_sp, object, tm_a) = self.pdf_font_for(font, character)?;
+    ) -> Result<i32, ShipoutError> {
+        let (resource, size_sp, object, tm_a, doc_font_index) =
+            self.pdf_font_for(font, character)?;
         resources.add_font(resource, object);
+        if let Ok(doc_font_index) = u32::try_from(doc_font_index) {
+            resources.cache_real_font(
+                font,
+                ResolvedRealFont {
+                    canonical: resource,
+                    doc_font_index,
+                    size_sp,
+                    tm_a,
+                },
+            );
+        }
         content
             .begin_string(cursor.h, cursor.v, font, resource, size_sp, tm_a)
             .map_err(|_| ShipoutError::DimensionOverflow { at })?;
         content.print_char(character);
         let width = self.font(font).char_width(character);
         content.advance_char_width(width);
-        Ok(())
+        Ok(width)
     }
 
     /// `do_vf_packet` (`pdftex.web:18410-18458`): interpret one character
@@ -1089,9 +1239,9 @@ impl Vm {
             }
             if let Some((paint_char, char_move)) = paint {
                 let f = require_font(f)?;
-                self.vf_output_char(f, paint_char, content, cursor, resources, depth, at)?;
+                let width = self.vf_output_char(f, paint_char, content, cursor, resources, depth, at)?;
                 if char_move {
-                    cursor.h += self.font(f).char_width(paint_char) as i64;
+                    cursor.h += width as i64;
                 }
             }
         }
@@ -1381,7 +1531,9 @@ impl Vm {
         // `<Create link annotations for the current hbox if needed>`
         // (`pdftex.web:18790`): a still-open running link gets one annotation
         // segment for every hbox at its start nesting level.
-        self.append_running_links(level, this_box, left_edge, base_line, content.page_height())?;
+        if !self.pdf_marks.link_stack.is_empty() {
+            self.append_running_links(level, this_box, left_edge, base_line, content.page_height())?;
+        }
         let g_order = this_box.glue_order;
         let g_sign = this_box.glue_sign;
         let glue_set = this_box.glue_set;
@@ -1389,33 +1541,32 @@ impl Vm {
         let mut cur_g = 0i32;
         let mut p = this_box.list;
         while let Some(id) = p {
-            let node = self
-                .nodes
-                .get(id)
-                .cloned()
-                .ok_or(ShipoutError::UnsupportedNode {
-                    node: "dangling node",
-                    at: id,
-                })?;
-            match node {
-                Node::Char { font, character } => {
-                    self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
-                    let width = self.font(font).char_width(character);
+            match self.nodes.get(id) {
+                None => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "dangling node",
+                        at: id,
+                    });
+                }
+                Some(&Node::Char { font, character }) => {
+                    let width =
+                        self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
                     cursor.h += width as i64;
                 }
-                Node::Ligature {
+                Some(&Node::Ligature {
                     font, character, ..
-                } => {
+                }) => {
                     // Paint the ligature's own character; `list` is only the
                     // diagnostic component text and is never traversed.
-                    self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
-                    let width = self.font(font).char_width(character);
+                    let width =
+                        self.vf_output_char(font, character, content, cursor, resources, 0, id)?;
                     cursor.h += width as i64;
                 }
-                Node::HList(child) => {
+                Some(Node::HList(child)) => {
                     if child.list.is_none() {
                         cursor.h += child.width as i64;
                     } else {
+                        let child = child.clone();
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
                         self.hlist_out(&child, content, cursor, resources, level)?;
@@ -1423,10 +1574,11 @@ impl Vm {
                         cursor.v = base_line;
                     }
                 }
-                Node::VList(child) => {
+                Some(Node::VList(child)) => {
                     if child.list.is_none() {
                         cursor.h += child.width as i64;
                     } else {
+                        let child = child.clone();
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
                         self.vlist_out(&child, content, cursor, resources, level)?;
@@ -1434,11 +1586,11 @@ impl Vm {
                         cursor.v = base_line;
                     }
                 }
-                Node::Rule {
+                Some(&Node::Rule {
                     width,
                     height,
                     depth,
-                } => {
+                }) => {
                     let mut rule_ht = height as i64;
                     let mut rule_dp = depth as i64;
                     let rule_wd = width as i64;
@@ -1458,11 +1610,11 @@ impl Vm {
                     }
                     cursor.h += rule_wd;
                 }
-                Node::Glue {
+                Some(&Node::Glue {
                     spec,
                     subtype,
                     leader,
-                } => {
+                }) => {
                     let rule_wd =
                         effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
                     match leader {
@@ -1473,15 +1625,15 @@ impl Vm {
                         None => cursor.h += rule_wd,
                     }
                 }
-                Node::Kern { width, .. } => {
+                Some(&Node::Kern { width, .. }) => {
                     cursor.h += width as i64;
                 }
-                Node::MarginKern { width, .. } => {
+                Some(&Node::MarginKern { width, .. }) => {
                     // pdftex.web:14712: margin kernels advance `cur_h` and
                     // paint no character.
                     cursor.h += width as i64;
                 }
-                Node::Math { subtype, width } => {
+                Some(&Node::Math { subtype, width }) => {
                     if subtype > 1 {
                         return Err(ShipoutError::UnsupportedNode {
                             node: "LR math direction",
@@ -1490,24 +1642,24 @@ impl Vm {
                     }
                     cursor.h += width as i64;
                 }
-                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                Some(&Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     object,
                     width,
                     height: _,
                     depth: _,
-                })) => {
+                }))) => {
                     // `<Output a Form node in a hlist>` (`pdftex.web:37151`):
                     // paint at the baseline, then advance by the node's width.
                     self.out_form(id, object, content, cursor, resources)?;
                     cursor.h += width as i64;
                     cursor.v = base_line;
                 }
-                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                Some(&Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     object,
                     width,
                     height: _,
                     depth,
-                })) => {
+                }))) => {
                     // `<Output a Image node in a hlist>` (`pdftex.web:37137`):
                     // `cur_v := base_line + pdf_depth`, paint, advance width.
                     let save_v = cursor.v;
@@ -1516,29 +1668,36 @@ impl Vm {
                     cursor.h += width as i64;
                     cursor.v = save_v;
                 }
-                Node::Whatsit(w) => self.out_whatsit(
-                    id,
-                    w,
-                    content,
-                    cursor,
-                    resources,
-                    level,
-                    this_box,
-                    MarkAnchor {
-                        left_edge,
-                        y: base_line,
-                    },
-                )?,
-                Node::Ins { .. }
-                | Node::Mark { .. }
-                | Node::Adjust(_)
-                | Node::Disc { .. }
-                | Node::Penalty { .. } => {}
-                Node::Unset(_)
-                | Node::Noad(_)
-                | Node::Style { .. }
-                | Node::Choice { .. }
-                | Node::Span { .. } => {
+                Some(Node::Whatsit(w)) => {
+                    let w = w.clone();
+                    self.out_whatsit(
+                        id,
+                        w,
+                        content,
+                        cursor,
+                        resources,
+                        level,
+                        this_box,
+                        MarkAnchor {
+                            left_edge,
+                            y: base_line,
+                        },
+                    )?;
+                }
+                Some(
+                    Node::Ins { .. }
+                    | Node::Mark { .. }
+                    | Node::Adjust(_)
+                    | Node::Disc { .. }
+                    | Node::Penalty { .. },
+                ) => {}
+                Some(
+                    Node::Unset(_)
+                    | Node::Noad(_)
+                    | Node::Style { .. }
+                    | Node::Choice { .. }
+                    | Node::Span { .. },
+                ) => {
                     return Err(ShipoutError::UnsupportedNode {
                         node: node_name(&self.nodes, id),
                         at: id,
@@ -1570,31 +1729,30 @@ impl Vm {
         let mut cur_g = 0i32;
         let mut p = this_box.list;
         while let Some(id) = p {
-            let node = self
-                .nodes
-                .get(id)
-                .cloned()
-                .ok_or(ShipoutError::UnsupportedNode {
-                    node: "dangling node",
-                    at: id,
-                })?;
-            match node {
-                Node::Char { .. } => {
+            match self.nodes.get(id) {
+                None => {
+                    return Err(ShipoutError::UnsupportedNode {
+                        node: "dangling node",
+                        at: id,
+                    });
+                }
+                Some(Node::Char { .. }) => {
                     return Err(ShipoutError::UnsupportedNode {
                         node: "character in vertical list",
                         at: id,
                     });
                 }
-                Node::Ligature { .. } => {
+                Some(Node::Ligature { .. }) => {
                     return Err(ShipoutError::UnsupportedNode {
                         node: "ligature in vertical list",
                         at: id,
                     });
                 }
-                Node::HList(child) => {
+                Some(Node::HList(child)) => {
                     if child.list.is_none() {
                         cursor.v += child.height as i64 + child.depth as i64;
                     } else {
+                        let child = child.clone();
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
@@ -1603,10 +1761,11 @@ impl Vm {
                         cursor.h = left_edge;
                     }
                 }
-                Node::VList(child) => {
+                Some(Node::VList(child)) => {
                     if child.list.is_none() {
                         cursor.v += child.height as i64 + child.depth as i64;
                     } else {
+                        let child = child.clone();
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
@@ -1615,11 +1774,11 @@ impl Vm {
                         cursor.h = left_edge;
                     }
                 }
-                Node::Rule {
+                Some(&Node::Rule {
                     width,
                     height,
                     depth,
-                } => {
+                }) => {
                     let rule_wd = if width == NULL_FLAG {
                         this_box.width as i64
                     } else {
@@ -1634,11 +1793,11 @@ impl Vm {
                         cursor.h = left_edge;
                     }
                 }
-                Node::Glue {
+                Some(&Node::Glue {
                     spec,
                     subtype,
                     leader,
-                } => {
+                }) => {
                     let rule_ht =
                         effective_glue(&spec, g_sign, g_order, glue_set, &mut cur_glue, &mut cur_g);
                     match leader {
@@ -1649,21 +1808,21 @@ impl Vm {
                         None => cursor.v += rule_ht,
                     }
                 }
-                Node::Kern { width, .. } => {
+                Some(&Node::Kern { width, .. }) => {
                     cursor.v += width as i64;
                 }
-                Node::Math { .. } => {
+                Some(Node::Math { .. }) => {
                     return Err(ShipoutError::UnsupportedNode {
                         node: "math in vertical list",
                         at: id,
                     });
                 }
-                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                Some(&Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     object,
                     width: _,
                     height,
                     depth,
-                })) => {
+                }))) => {
                     // `<Output a Form node in a vlist>` (`pdftex.web:37049`):
                     // advance by the node height, paint, then leave depth.
                     cursor.v += height as i64;
@@ -1673,12 +1832,12 @@ impl Vm {
                     cursor.v = save_v + depth as i64;
                     cursor.h = left_edge;
                 }
-                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                Some(&Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     object,
                     width: _,
                     height,
                     depth,
-                })) => {
+                }))) => {
                     // `<Output a Image node in a vlist>` (`pdftex.web:37076`):
                     // advance by height+depth, paint from the new baseline.
                     cursor.v += height as i64 + depth as i64;
@@ -1688,30 +1847,37 @@ impl Vm {
                     cursor.v = save_v;
                     cursor.h = left_edge;
                 }
-                Node::Whatsit(w) => self.out_whatsit(
-                    id,
-                    w,
-                    content,
-                    cursor,
-                    resources,
-                    level,
-                    this_box,
-                    MarkAnchor {
-                        left_edge,
-                        y: top_edge + this_box.height as i64,
-                    },
-                )?,
-                Node::Ins { .. }
-                | Node::Mark { .. }
-                | Node::Adjust(_)
-                | Node::Disc { .. }
-                | Node::MarginKern { .. }
-                | Node::Penalty { .. } => {}
-                Node::Unset(_)
-                | Node::Noad(_)
-                | Node::Style { .. }
-                | Node::Choice { .. }
-                | Node::Span { .. } => {
+                Some(Node::Whatsit(w)) => {
+                    let w = w.clone();
+                    self.out_whatsit(
+                        id,
+                        w,
+                        content,
+                        cursor,
+                        resources,
+                        level,
+                        this_box,
+                        MarkAnchor {
+                            left_edge,
+                            y: top_edge + this_box.height as i64,
+                        },
+                    )?;
+                }
+                Some(
+                    Node::Ins { .. }
+                    | Node::Mark { .. }
+                    | Node::Adjust(_)
+                    | Node::Disc { .. }
+                    | Node::MarginKern { .. }
+                    | Node::Penalty { .. },
+                ) => {}
+                Some(
+                    Node::Unset(_)
+                    | Node::Noad(_)
+                    | Node::Style { .. }
+                    | Node::Choice { .. }
+                    | Node::Span { .. },
+                ) => {
                     return Err(ShipoutError::UnsupportedNode {
                         node: node_name(&self.nodes, id),
                         at: id,
@@ -4612,5 +4778,217 @@ mod tests {
             other => panic!("unexpected form cycle error: {other:?}"),
         }
         assert!(vm.state.pdf_objects.form_is_written(form) == false);
+    }
+
+    #[test]
+    fn fast_shipout_font_cache_bitmap_and_content_arithmetic_match_reference() {
+        // 1. Exhaustive boundary parity for single-division `divide_scaled`
+        //    against the reference base-10 long-division loop.
+        fn reference_divide_scaled(s: i32, m: i32, dd: u32) -> (i32, i32) {
+            let sign = if s < 0 { -1i64 } else { 1i64 };
+            let s_abs = (s as i64).abs();
+            let m64 = m as i64;
+            let mut q = s_abs / m64;
+            let mut r = s_abs % m64;
+            for _ in 0..dd {
+                q = 10 * q + (10 * r) / m64;
+                r = (10 * r) % m64;
+            }
+            if 2 * r >= m64 {
+                q += 1;
+                r -= m64;
+            }
+            let ten_pow = 10i64.pow(dd);
+            let scaled_out = sign * (s_abs - r / ten_pow);
+            ((sign * q) as i32, scaled_out as i32)
+        }
+
+        let dividends = [
+            0,
+            1,
+            -1,
+            2,
+            -2,
+            65_536,
+            -65_536,
+            491_520,
+            -491_520,
+            655_360,
+            -655_360,
+            6_578_176,
+            -6_578_176,
+            21_474_836,
+            -21_474_836,
+            i32::MAX,
+            i32::MIN,
+            i32::MIN + 1,
+        ];
+        let divisors = [1, 2, 3, 7, 1000, 655_360, 652_897, content::ONE_HUNDRED_BP, i32::MAX];
+        for dd in 0..=9u32 {
+            for &s in &dividends {
+                for &m in &divisors {
+                    assert_eq!(
+                        content::divide_scaled(s, m, dd),
+                        reference_divide_scaled(s, m, dd),
+                        "divide_scaled mismatch for s={s} m={m} dd={dd}"
+                    );
+                }
+            }
+        }
+
+        // 2. Zero-allocation `ContentBuilder::print_char` octal escaping matches
+        //    `format!("\\{c:03o}")` for all 256 bytes, and `format_real` matches
+        //    decimal edge cases.
+        let mut cb = ContentBuilder::new(4, 6_553_600);
+        for c in 0u8..=255 {
+            cb.print_char(c);
+        }
+        let mut expected = Vec::new();
+        for c in 0u8..=255 {
+            if c <= 32 || c == 92 || c == 40 || c == 41 || c > 127 {
+                expected.extend_from_slice(format!("\\{c:03o}").as_bytes());
+            } else {
+                expected.push(c);
+            }
+        }
+        assert_eq!(cb.into_bytes(), expected);
+        assert_eq!(content::format_real(0, 4), "0");
+        assert_eq!(content::format_real(-50, 4), "-0.005");
+        assert_eq!(content::format_real(12_340, 4), "1.234");
+        assert_eq!(content::format_real(i32::MIN, 0), "-2147483648");
+
+        // 3. `CharBitmap` reproduces `BTreeSet<u8>` across all 4 u64 words.
+        let mut bitmap = crate::pdf::CharBitmap::default();
+        let mut expected_set = std::collections::BTreeSet::new();
+        for c in [0u8, 1, 31, 63, 64, 65, 127, 128, 191, 192, 254, 255] {
+            bitmap.insert(c);
+            expected_set.insert(c);
+        }
+        assert_eq!(bitmap.to_btree_set(), expected_set);
+
+        // 4. Per-shipout `ResolvedShipoutFont` cache (`Real` + `SimpleVf`),
+        //    `FontCache::faces_by_slot`, and `VfStore::real_names` keep
+        //    distinct `FontId`s (even when sharing one TFM name at different
+        //    sizes) separate across multiple pages and record every painted
+        //    glyph in `CharBitmap`.
+        let mut vm = crate::Vm::new(crate::cmd::BATCH_MODE, true).unwrap();
+        vm.init_primitives();
+        vm.history = crate::cmd::SPOTLESS;
+        vm.selector = crate::NO_PRINT;
+        vm.job_name = "shipout-fast-reg".to_string();
+        vm.eqtb.set_code(CodeKind::Cat, b'{', 1);
+        vm.eqtb.set_code(CodeKind::Cat, b'}', 2);
+        vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+        vm.assign_int_par(PDF_COMPRESS_LEVEL_CODE, 0, true);
+        vm.assign_int_par(PDF_OBJCOMPRESSLEVEL_CODE, 0, true);
+        let has_ptmr7t = vm
+            .host
+            .find_file_io("ptmr7t.vf", lrs_kpse::Format::Vf)
+            .is_some();
+        let src: &[u8] = if has_ptmr7t {
+            b"\\font\\a=cmr10 at 10pt\n\
+            \\font\\b=cmr10 at 20pt\n\
+            \\font\\va=ptmr7t at 10pt\n\
+            \\font\\vb=ptmr7t at 14pt\n\
+            \\shipout\\vbox{\\hbox{\\a !Hello World \\b Big \\a Again \\va abcde \\vb fghij}}\n\
+            \\shipout\\vbox{\\hbox{\\b Second \\a Page~ \\va klmno \\vb pqrst}}\n\
+            \\end\n"
+        } else {
+            b"\\font\\a=cmr10 at 10pt\n\
+            \\font\\b=cmr10 at 20pt\n\
+            \\shipout\\vbox{\\hbox{\\a !Hello World \\b Big \\a Again}}\n\
+            \\shipout\\vbox{\\hbox{\\b Second \\a Page~}}\n\
+            \\end\n"
+        };
+        let f = crate::FileData {
+            name: "shipout-fast-reg".to_string(),
+            display: "shipout-fast-reg.tex".to_string(),
+            lines: src.split(|&b| b == b'\n').map(|l| l.to_vec()).collect(),
+            next: 0,
+        };
+        vm.files.push(f);
+        vm.begin_file_reading(0);
+        vm.cur_input_mut().state = crate::LexState::NewLine;
+        let first_line = vm.files[0].lines[0].clone();
+        vm.files[0].next = 1;
+        vm.store_line(&first_line);
+        vm.cur_input_mut().line = 1;
+        vm.main_control();
+        assert!(
+            !vm.exit_failure(),
+            "unexpected TeX failure: history={} fatal={} pdf_aborted={}",
+            vm.history,
+            vm.fatal,
+            vm.pdf_aborted
+        );
+        assert_eq!(vm.total_pages, 2);
+        let doc = vm.pdf_doc.take().expect("pdf_doc");
+        let expected_canonicals = if has_ptmr7t { 2 } else { 1 };
+        assert_eq!(
+            doc.font_canonicals().len(),
+            expected_canonicals,
+            "shared TFM sizes must collapse to one canonical resource per TFM name"
+        );
+        assert!(vm.pdf_vf.is_known_real_name("cmr10"));
+        let metadata = crate::pdf::meta::PdfMetaRender {
+            info_custom: None,
+            omit_info: true,
+            omit_date: true,
+            suppress_ptex: 0,
+            ptex_underscore: false,
+            creation_date: String::new(),
+            catalog_toks: None,
+            names_toks: None,
+            openaction: None,
+            outline: None,
+            trailer_toks: None,
+            trailer_id: None,
+        };
+        let map = vm.state.pdf.glyph_to_unicode.clone();
+        let finished = doc
+            .finish(
+                &mut vm.state.pdf_objects,
+                false,
+                &map,
+                None,
+                metadata,
+                &mut vm.pdf_font_cache,
+                &vm.pdf_font_attrs,
+                false,
+            )
+            .expect("finish pdf");
+        let pdf_text = String::from_utf8_lossy(&finished.bytes);
+        // Both sizes share one canonical `/F` resource yet emit distinct `Tf` sizes on both pages.
+        let expected_10pt = if has_ptmr7t { 5 } else { 3 };
+        assert_eq!(
+            pdf_text.matches("9.9626 Tf").count(),
+            expected_10pt,
+            "expected 10pt Tf switches: {pdf_text}"
+        );
+        assert_eq!(
+            pdf_text.matches("19.9253 Tf").count(),
+            2,
+            "expected 20pt Tf switches: {pdf_text}"
+        );
+        assert!(pdf_text.contains("(!Hello)"), "page 1 text missing");
+        assert!(pdf_text.contains("(Second)"), "page 2 text missing");
+        if has_ptmr7t {
+            assert_eq!(
+                pdf_text.matches("13.9477 Tf").count(),
+                2,
+                "expected 14pt VF local Tf switches: {pdf_text}"
+            );
+            assert!(pdf_text.contains("(abcde)"), "page 1 VF text missing: {pdf_text}");
+            assert!(pdf_text.contains("(klmno)"), "page 2 VF text missing: {pdf_text}");
+        }
+        // `!` (33) on page 1 and `~` (126) on page 2 must both be marked in `CharBitmap`.
+        assert!(
+            pdf_text.contains("/FirstChar 33\n"),
+            "FirstChar must reflect page 1 `!`"
+        );
+        assert!(
+            pdf_text.contains("/LastChar 126\n"),
+            "LastChar must reflect page 2 `~`"
+        );
     }
 }

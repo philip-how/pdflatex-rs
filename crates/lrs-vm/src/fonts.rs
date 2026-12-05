@@ -472,36 +472,48 @@ impl FontInfo {
     }
 
     /// The width of character `c`, or 0 when it does not exist.
+    #[inline]
     pub fn char_width(&self, c: u8) -> i32 {
-        if self.char_exists(c) {
-            self.widths[self.char_info(c).width_index as usize]
-        } else {
-            0
+        if self.bc <= c && c <= self.ec {
+            let info = self.char_info(c);
+            if info.exists() {
+                return self.widths[info.width_index as usize];
+            }
         }
+        0
     }
 
+    #[inline]
     pub fn char_height(&self, c: u8) -> i32 {
-        if self.char_exists(c) {
-            self.heights[self.char_info(c).height_index as usize]
-        } else {
-            0
+        if self.bc <= c && c <= self.ec {
+            let info = self.char_info(c);
+            if info.exists() {
+                return self.heights[info.height_index as usize];
+            }
         }
+        0
     }
 
+    #[inline]
     pub fn char_depth(&self, c: u8) -> i32 {
-        if self.char_exists(c) {
-            self.depths[self.char_info(c).depth_index as usize]
-        } else {
-            0
+        if self.bc <= c && c <= self.ec {
+            let info = self.char_info(c);
+            if info.exists() {
+                return self.depths[info.depth_index as usize];
+            }
         }
+        0
     }
 
+    #[inline]
     pub fn char_italic(&self, c: u8) -> i32 {
-        if self.char_exists(c) {
-            self.italics[self.char_info(c).italic_index as usize]
-        } else {
-            0
+        if self.bc <= c && c <= self.ec {
+            let info = self.char_info(c);
+            if info.exists() {
+                return self.italics[info.italic_index as usize];
+            }
         }
+        0
     }
 
     /// pdfTeX `get_tag_code` (`pdftex.web:13455-13471`): 1 for a ligature,

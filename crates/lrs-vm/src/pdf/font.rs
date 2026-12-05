@@ -170,10 +170,15 @@ impl FontMap {
 
     /// `fmlookup` (`mapfile.c:641-656`): exact TFM lookup, marking the
     /// entry `in_use`.  A later `=`/`-` operation refuses to touch it.
-    fn lookup_tfm(&mut self, tfm: &str) -> Option<MapEntry> {
+    fn lookup_tfm_slot(&mut self, tfm: &str) -> Option<(usize, MapEntry)> {
         let slot = *self.tfm_entries.get(tfm)?;
         self.slots[slot].in_use = true;
-        Some(self.slots[slot].entry.clone())
+        Some((slot, self.slots[slot].entry.clone()))
+    }
+
+    #[cfg(test)]
+    fn lookup_tfm(&mut self, tfm: &str) -> Option<MapEntry> {
+        self.lookup_tfm_slot(tfm).map(|(_, entry)| entry)
     }
 
     pub fn error_for(&self, tfm: &str) -> Option<&str> {
@@ -554,6 +559,11 @@ pub struct FontFace {
 pub struct FontCache {
     map: FontMap,
     faces: HashMap<FontId, Rc<FontFace>>,
+    /// Already-loaded native faces keyed by their pinned `FontMap` slot index.
+    /// Once `lookup_tfm_slot` marks a slot `in_use`, no later `=`/`-` map
+    /// operation may replace or delete it, and the first `FontId` on that slot
+    /// already performed the `Host` lookup and read of its `.pfb`/`.enc` files.
+    faces_by_slot: HashMap<usize, Rc<FontFace>>,
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
     /// subset tag.  Shared across every inclusion and page selection.  Any
     /// map database change clears this cache: source `lookup_fontmap` runs
@@ -663,6 +673,7 @@ impl FontCache {
             && self.map.tfm_entries.is_empty()
             && self.map.ps_entries.is_empty()
             && self.faces.is_empty()
+            && self.faces_by_slot.is_empty()
             && self.replacement_faces.is_empty()
             && self.descriptors.is_empty()
             && self.used_tags.is_empty()
@@ -684,6 +695,7 @@ impl FontCache {
         FontCache {
             map: FontMap::default(),
             faces: HashMap::new(),
+            faces_by_slot: HashMap::new(),
             replacement_faces: HashMap::new(),
             descriptors: self.descriptors.clone(),
             used_tags: self.used_tags.clone(),
@@ -723,7 +735,7 @@ impl FontCache {
             return Ok(face.clone());
         }
         self.ensure_default_loaded(host.as_deref_mut());
-        let entry = self.map.lookup_tfm(&info.name).ok_or_else(|| {
+        let (slot, entry) = self.map.lookup_tfm_slot(&info.name).ok_or_else(|| {
             if let Some(error) = self.map.error_for(&info.name) {
                 FontError::new(error.to_string())
             } else {
@@ -733,8 +745,14 @@ impl FontCache {
         if let Some(reason) = &entry.unsupported {
             return Err(FontError::new(reason.clone()));
         }
+        if let Some(face) = self.faces_by_slot.get(&slot) {
+            let face = face.clone();
+            self.faces.insert(id, face.clone());
+            return Ok(face);
+        }
         let face = load_face_in(host.as_deref_mut(), &entry, FaceLoadPolicy::Native)?;
         let face = Rc::new(face);
+        self.faces_by_slot.insert(slot, face.clone());
         self.faces.insert(id, face.clone());
         Ok(face)
     }
