@@ -191,7 +191,7 @@ Grok High issued a scoped GO with Fast off and 256k. Integrated locally.
 Full admission, current request checks, and earlier fallback all remain.
 `node:delegated-task:command%3Amcp%3A442f2c60-2c58-4651-a8fb-1fc5cd1399e1%3Adelegate-task%3Ab462705c-b539-40ee-bb41-42094d1e7316`.
 
-Active Neon High implementation from `e16f55f3` combines exact-page
+Completed Neon High implementation from `e16f55f3` combines exact-page
 checkpoint selection with existing exact-PDF frame reuse. One focused test
 and one short paired page-25 view/page-27 edit measurement. 75-minute cap.
 `node:delegated-task:command%3Amcp%3A6256e71b-7207-4e83-930f-52a159af5f02%3Adelegate-task%3A13d3a686-915a-4cee-8f7d-657afe24bf0b`.
@@ -199,6 +199,12 @@ Root reclaimed 547,140,063 B of inactive compiler libraries with no writers
 and 2,647 pins unchanged. Free before launch 5,198,360,576 B. Frozen
 exact-target helper `/var/tmp/lrs-exact-target-325035be-release`.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-exact-frame.json`.
+Candidate `52cdf441` integrated locally after checking the small composition
+diff. Four focused release tests passed. Real page-25 view / page-27 edit:
+30.784 to 19.179 ms on cache hits, 11.579 ms paired saving, exact pixels,
+and no renderer dispatch on seven hits. No measurable miss penalty on
+viewport pans or displayed-page edits in the short comparison.
+Frozen measured helper `/var/tmp/lrs-cached-exact-preview-release`.
 
 ## Provider switch and resume
 

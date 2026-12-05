@@ -176,7 +176,10 @@ impl RetainedPagePreview {
 /// `owner`, fresh [`PausedPagePreview`] continuity metadata, and fresh
 /// [`RetainedPreviewTimings`].
 pub(crate) struct CachedRetainedPagePreview {
-    /// Pool retention id of the selected checkpoint strictly before the target page.
+    /// Pool retention id of the selected checkpoint (strictly before the
+    /// target page on [`preview_page_from_retention_cached`], or verified
+    /// exact-target / earlier fallback on
+    /// [`preview_page_from_retention_cached_allowing_exact_target`]).
     pub(crate) selected_id: RetentionId,
     /// Actual shipped physical page count captured in the selected checkpoint.
     pub(crate) selected_captured_pages: i32,
@@ -192,6 +195,14 @@ pub(crate) struct CachedRetainedPagePreview {
     pub(crate) owner: CompileAttempt,
     /// Per-phase wall timings for this preview call.
     pub(crate) timings: RetainedPreviewTimings,
+}
+
+impl CachedRetainedPagePreview {
+    /// True when the selected checkpoint was already captured at the exported
+    /// target page, so no pre-preview continuation ran.
+    pub(crate) fn used_exact_target_capture(&self) -> bool {
+        self.selected_captured_pages == self.preview.page_number as i32
+    }
 }
 
 /// Typed fail-closed refusal for [`preview_page_from_retention`].
@@ -470,6 +481,34 @@ pub(crate) fn preview_page_from_retention_allowing_exact_target(
     finish_retained_page_preview(prepared, raster_backend, raster_request)
 }
 
+fn finish_retained_page_preview_cached(
+    prepared: PreparedRetainedPreview,
+    raster_backend: &mut CachedPreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<CachedRetainedPagePreview, RetainedPreviewError> {
+    let t_raster = Instant::now();
+    let (raster, raster_cache_hit) = raster_backend
+        .rasterize_preview(&prepared.preview, raster_request)
+        .map_err(RetainedPreviewError::Raster)?;
+    let raster_elapsed = t_raster.elapsed();
+
+    Ok(CachedRetainedPagePreview {
+        selected_id: prepared.selected_id,
+        selected_captured_pages: prepared.selected_captured_pages,
+        preview: prepared.preview,
+        raster,
+        raster_cache_hit,
+        owner: prepared.owner,
+        timings: RetainedPreviewTimings {
+            select: prepared.select,
+            instantiate: prepared.instantiate,
+            continue_to_page: prepared.continue_to_page,
+            export: prepared.export,
+            raster: raster_elapsed,
+        },
+    })
+}
+
 /// Opt-in retained-checkpoint page preview backed by a one-entry
 /// [`CachedPreviewRasterBackend`].
 ///
@@ -497,28 +536,39 @@ pub(crate) fn preview_page_from_retention_cached(
         target_page,
         false,
     )?;
+    finish_retained_page_preview_cached(prepared, raster_backend, raster_request)
+}
 
-    let t_raster = Instant::now();
-    let (raster, raster_cache_hit) = raster_backend
-        .rasterize_preview(&prepared.preview, raster_request)
-        .map_err(RetainedPreviewError::Raster)?;
-    let raster_elapsed = t_raster.elapsed();
-
-    Ok(CachedRetainedPagePreview {
-        selected_id: prepared.selected_id,
-        selected_captured_pages: prepared.selected_captured_pages,
-        preview: prepared.preview,
-        raster,
-        raster_cache_hit,
-        owner: prepared.owner,
-        timings: RetainedPreviewTimings {
-            select: prepared.select,
-            instantiate: prepared.instantiate,
-            continue_to_page: prepared.continue_to_page,
-            export: prepared.export,
-            raster: raster_elapsed,
-        },
-    })
+/// Opt-in retained-checkpoint page preview combining verified exact-target
+/// checkpoint selection with a one-entry [`CachedPreviewRasterBackend`].
+///
+/// Runs the exact same session, continuity, world, request-epoch, readset,
+/// prefix, exact-boundary, and `admit_main_suffix_edit` checks, fresh edited
+/// owner instantiation, and paused-owner one-page PDF export as
+/// [`preview_page_from_retention_allowing_exact_target`]. Only after all of
+/// those succeed does it consult `raster_backend`'s exact-byte/request cache
+/// (verifying backend liveness and viewport bounds before any hit), allowing
+/// off-page edits to skip both pre-preview replay and renderer dispatch while
+/// preserving ordinary earlier-checkpoint fallback and cache miss behavior when
+/// displayed content or the raster request changes.
+pub(crate) fn preview_page_from_retention_cached_allowing_exact_target(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut CachedPreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<CachedRetainedPagePreview, RetainedPreviewError> {
+    let prepared = prepare_retained_page_preview(
+        pool,
+        session,
+        expected_run,
+        edited,
+        target_page,
+        true,
+    )?;
+    finish_retained_page_preview_cached(prepared, raster_backend, raster_request)
 }
 
 /// Caller-requested checkpoint replacement plan for
