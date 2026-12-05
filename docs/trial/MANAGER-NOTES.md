@@ -74,8 +74,9 @@ Intermediatecandidatepublications overwritten normally; runtimeassertions/digest
 terminalstatuspairs+oraclechain, not separateintermediatecandidatePDFcopies.
 ## Review and advisory routing
 
-User renewed Cursor Grok 4.7 High for review. Explicitly set
-`reasoning_effort=high` and `fastMode=false`. Run 6.2 Sol High through Codex.
+User renewed Cursor Grok 4.7 High for review. Always select the shorter context
+window and explicitly set `reasoning_effort=high` and `fastMode=false`.
+Run 6.2 Sol High through Codex.
 Compare the two on the same candidate and evidence when there is a meaningful review question.
 Track reproduced findings, false positives, and useful coverage. Use Grok for
 lighter reviews where it earns that role. Keep the independent Sol High source gate.
