@@ -169,6 +169,21 @@ targets and verified 1,561 executable/format pins unchanged. Launch preflight
 5,917,536,256 B. Recheck before the first build against 4 GiB + 1 GiB (or higher
 actual anticipated peak), later 3 GiB + allowance, hard stop before 1.5 GiB.
 
+Active matched interactive latex-rs vs pdfTeX benchmark, Antigravity Neon High,
+base `ea42b346`. Same article and edits, independently settled aux, same P6
+renderer to decoded page pixels, fresh pdfTeX per edit, separate latex-rs
+tail commit timer. Root brief in live paired packet `ROOT-ASSESSMENT.md`.
+Task `node:delegated-task:command%3Amcp%3A3a087c3f-f60e-4be1-96c8-1fbaa3fb470d%3Adelegate-task%3A7a977f7f-5b8d-41e5-b198-ec729a93e01e`.
+100-minute cap. Completion wakes root. No polling.
+First build floor 4 GiB + at least 1 GiB. Root prelaunch reclaimed 869,937,405 B
+from 308 inactive compiler libraries in old isolated targets, with no writers
+and 1,924 retained executable/format pins verified. Free 6,289,453,056 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-pdftex-launch.json`.
+Earlier cleanup receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-pdftex-interactive.json`.
+Both frozen historical helpers are immutable. The later release build reused a
+canonical build path, so the historical audit verifier now treats the live
+cache match as diagnostic and verifies the exact frozen November helper.
+
 ## Storage and preserved pins
 
 ROOT30th cleanup NOWRITERS891287131B/416 inactiveold .rlib/.rmeta files,
