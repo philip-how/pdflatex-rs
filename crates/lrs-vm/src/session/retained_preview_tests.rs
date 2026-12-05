@@ -12,8 +12,8 @@ use super::preview_tests::{
     require_format, run_clean_oracle, ARTICLE_SOURCE, EDITED_MARKERS, ORIGINAL_MARKER, PDFTOPPM,
 };
 use super::retention::{
-    CandidateRejection, RetainOutcome, RetentionId, SelectionFailureKind, SelectionOutcome,
-    SnapshotRetention,
+    CandidateRejection, PromoteError, RetainOutcome, RetentionId, SelectionFailureKind,
+    SelectionOutcome, SnapshotRetention, StageError,
 };
 use super::snapshot::{RunToken, RunUntil, ShippedPageTarget, SnapshotBoundary};
 use super::snapshot_tests::{copy_tree_preserving, record_files, scratch, terminal};
@@ -2334,5 +2334,1496 @@ fn paired_release_retained_preview_last_frame_cache_perf() {
     cached_backend
         .shutdown_worker()
         .expect("shutdown cached warm worker");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+fn edit_source_line(source: &str, line: usize, from: &str, to: &str) -> String {
+    let mut lines: Vec<String> = source.lines().map(str::to_string).collect();
+    let target = lines.get_mut(line - 1).expect("source line");
+    let replaced = target.replacen(from, to, 1);
+    assert_ne!(replaced, *target, "line {line} marker `{from}` must apply");
+    *target = replaced;
+    let mut out = lines.join("\n");
+    if source.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_refresh_early_then_late_matches_oracle_and_preserves_preamble() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
+    let use_02010 = fixture_02010.join("main.tex").is_file()
+        && fixture_02010.join("main.aux").is_file();
+    let root = scratch("retained-preview-refresh-early-late");
+
+    let (
+        fixture_label,
+        template_dir,
+        original_source,
+        expected_total_pages,
+        capture_pages,
+        early_target,
+        late_target,
+        expected_late_selected_pages,
+        vp,
+    ) = if use_02010 {
+        let tpl = root.join("template-02010");
+        std::fs::create_dir_all(&tpl).expect("tpl dir");
+        for name in ["main.tex", "main.aux"] {
+            std::fs::copy(fixture_02010.join(name), tpl.join(name)).expect("copy 02010 template");
+        }
+        let src = std::fs::read_to_string(tpl.join("main.tex")).expect("read 02010");
+        (
+            "02010",
+            tpl,
+            src,
+            27i32,
+            vec![10i32, 20, 25],
+            ShippedPageTarget::new(2).unwrap(),
+            ShippedPageTarget::new(26).unwrap(),
+            25i32,
+            PixelViewport {
+                x: 150,
+                y: 700,
+                width: 900,
+                height: 600,
+            },
+        )
+    } else {
+        let tpl = build_article_template(&format, &root);
+        (
+            "article",
+            tpl,
+            ARTICLE_SOURCE.to_string(),
+            3i32,
+            vec![1i32, 2],
+            ShippedPageTarget::new(1).unwrap(),
+            ShippedPageTarget::new(3).unwrap(),
+            2i32,
+            PixelViewport {
+                x: 180,
+                y: 260,
+                width: 900,
+                height: 600,
+            },
+        )
+    };
+
+    let run_dir = root.join("live");
+    copy_tree_preserving(&template_dir, &run_dir);
+    let session = Session::new(&format, &run_dir, continuity_profile()).expect("continuity session");
+    let mut p0 = session.start(disk_request()).expect("p0 start");
+    let run_token = p0.run_token().expect("run token").clone();
+    let mut pool = SnapshotRetention::new(NonZeroUsize::new(1 + capture_pages.len()).unwrap());
+
+    match p0
+        .try_run_until(SnapshotBoundary::EndPreamble)
+        .expect("pause EndPreamble")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+        RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+    }
+    let id_p0 = retain_paused(&mut pool, &session, &p0);
+    for &page in &capture_pages {
+        match p0
+            .try_continue_until(ShippedPageTarget::new(page).unwrap())
+            .expect("pause capture page")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, page),
+            RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
+        }
+        let _ = retain_paused(&mut pool, &session, &p0);
+    }
+    let p0_status = p0.try_continue().expect("finish p0");
+    assert!(!p0_status.exit_failure && p0_status.pages == expected_total_pages);
+    let p0_committed = p0.commit().expect("commit p0");
+    assert_eq!(p0_committed.continuity_head, Some(1));
+    assert_eq!(pool.len(), 1 + capture_pages.len());
+    assert_eq!(pool.generation(), 0);
+
+    let capture_targets: Vec<ShippedPageTarget> = capture_pages
+        .iter()
+        .map(|&page| ShippedPageTarget::new(page).unwrap())
+        .collect();
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let mut backend = match resolve_worker_binary() {
+        Some(worker) => PreviewRasterBackend::WarmWorker(
+            WarmPopplerPreviewRasterizer::start(&worker, PreviewRasterLimits::default())
+                .expect("start warm worker"),
+        ),
+        None => PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+    };
+
+    // 1. Early prefix edit #1 (invalidates all later checkpoints):
+    //    explicitly request preview + replacement plan preserving preamble + later captures.
+    let early1_source = if use_02010 {
+        edit_source_line(&original_source, 178, "classical", "classic01")
+    } else {
+        original_source.replace("Page one text A B a.", "Page one t01t A B a.")
+    };
+    std::fs::write(run_dir.join("main.tex"), &early1_source).expect("write early1");
+    let oracle_early1 = run_clean_oracle(&format, &run_dir, &root, "early1");
+    let oracle_early1_rgba = rasterize_oracle_page(
+        &oracle_early1.pdf_bytes,
+        early_target.get() as usize,
+        req,
+        &root.join("oracle-early1.pdf"),
+    );
+
+    let files_before_early1 = record_files(&run_dir);
+    session
+        .request_source_revision(&disk_request())
+        .expect("request early1");
+    let early1_plan =
+        RetainedRefreshPlan::new(true, capture_targets.clone()).expect("early1 refresh plan");
+    let early1_preview = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        early_target,
+        early1_plan,
+        &mut backend,
+        req,
+    )
+    .expect("preview early1 with refresh");
+
+    assert_eq!(early1_preview.selected_id, id_p0);
+    assert_eq!(early1_preview.selected_captured_pages, 0);
+    assert!(early1_preview.preamble_captured);
+    assert_eq!(early1_preview.preview.page_number, early_target.get() as usize);
+    assert_eq!(
+        early1_preview.raster.rgba, oracle_early1_rgba.rgba,
+        "{fixture_label} early1 preview pixels must match clean oracle bit-for-bit"
+    );
+    assert_eq!(early1_preview.pending.owner().phase(), AttemptPhase::Paused);
+    assert_eq!(
+        early1_preview.pending.owner().status().pages,
+        early_target.get()
+    );
+    assert_eq!(early1_preview.pending.pool().generation(), 0);
+    assert_eq!(early1_preview.pending.pool().len(), 1 + capture_pages.len());
+    assert!(early1_preview.pending.pool().has_staged());
+    assert_eq!(early1_preview.pending.pool().staged_len(), 1);
+    assert_eq!(session.continuity_head(), Some(1));
+    assert_eq!(
+        files_before_early1,
+        record_files(&run_dir),
+        "preview with refresh must not publish or touch durable files before finish"
+    );
+
+    let early1_preview_timings = early1_preview.timings;
+    let early1_finish_timings = match early1_preview.finish_and_promote(&session) {
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation,
+            preamble_captured,
+            captured_pages,
+            skipped_capture_pages,
+            timings,
+        } => {
+            assert_eq!(promoted_generation, 1);
+            assert!(preamble_captured);
+            assert_eq!(captured_pages, capture_pages);
+            assert!(skipped_capture_pages.is_empty());
+            assert_eq!(committed.continuity_head, Some(2));
+            assert!(committed.continuity_seal.is_some());
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("early1 terminal"),
+                &oracle_early1,
+                "early1 refresh commit",
+            );
+            timings
+        }
+        other => panic!("expected Promoted for early1, got {other:?}"),
+    };
+    assert_eq!(pool.generation(), 1);
+    assert_eq!(pool.len(), 1 + capture_pages.len());
+    assert!(!pool.has_staged());
+    assert_eq!(session.continuity_generation(), Some(1));
+
+    // 2. Late edit #1 after promoted g1:
+    //    existing preview-only path selects the refreshed late checkpoint (page 25 on 02010 / page 2 on article).
+    let late1_source = if use_02010 {
+        edit_source_line(&early1_source, 1520, "variety", "varie01")
+    } else {
+        early1_source.replace(
+            "Page three text. No preview.",
+            "Page three t01t. No preview.",
+        )
+    };
+    std::fs::write(run_dir.join("main.tex"), &late1_source).expect("write late1");
+    let oracle_late1 = run_clean_oracle(&format, &run_dir, &root, "late1");
+    let oracle_late1_rgba = rasterize_oracle_page(
+        &oracle_late1.pdf_bytes,
+        late_target.get() as usize,
+        req,
+        &root.join("oracle-late1.pdf"),
+    );
+    let files_before_late1 = record_files(&run_dir);
+    session
+        .request_source_revision(&disk_request())
+        .expect("request late1");
+    let mut late1_preview = preview_page_from_retention(
+        &pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        late_target,
+        &mut backend,
+        req,
+    )
+    .expect("preview late1 from refreshed g1 pool");
+    assert_eq!(
+        late1_preview.selected_captured_pages, expected_late_selected_pages,
+        "{fixture_label} late1 must select refreshed g1 checkpoint"
+    );
+    assert_eq!(late1_preview.preview.page_number, late_target.get() as usize);
+    assert_eq!(
+        late1_preview.raster.rgba, oracle_late1_rgba.rgba,
+        "{fixture_label} late1 preview pixels must match clean oracle bit-for-bit"
+    );
+    assert_eq!(pool.generation(), 1);
+    assert!(!pool.has_staged());
+    assert_eq!(files_before_late1, record_files(&run_dir));
+
+    let late1_status = late1_preview.owner.try_continue().expect("finish late1");
+    assert!(!late1_status.exit_failure && late1_status.pages == expected_total_pages);
+    let late1_term = terminal(&late1_preview.owner);
+    let late1_committed = late1_preview.owner.commit().expect("commit late1");
+    assert_eq!(late1_committed.continuity_head, Some(3));
+    assert_committed_matches_oracle(&late1_committed, &late1_term, &oracle_late1, "late1 commit");
+
+    // 3. Second early edit #2: proves the derived preamble captured in g1 survived promotion
+    //    and enables g1 -> g2 preview + refresh without losing early fallback.
+    let early2_source = if use_02010 {
+        edit_source_line(&late1_source, 178, "classic01", "classic02")
+    } else {
+        late1_source.replace("Page one t01t A B a.", "Page one t02t A B a.")
+    };
+    std::fs::write(run_dir.join("main.tex"), &early2_source).expect("write early2");
+    let oracle_early2 = run_clean_oracle(&format, &run_dir, &root, "early2");
+    let oracle_early2_rgba = rasterize_oracle_page(
+        &oracle_early2.pdf_bytes,
+        early_target.get() as usize,
+        req,
+        &root.join("oracle-early2.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("request early2");
+    let early2_plan =
+        RetainedRefreshPlan::new(true, capture_targets).expect("early2 refresh plan");
+    let early2_preview = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        early_target,
+        early2_plan,
+        &mut backend,
+        req,
+    )
+    .expect("preview early2 from g1 derived preamble");
+    assert_eq!(
+        early2_preview.selected_captured_pages, 0,
+        "early2 must select g1 derived preamble checkpoint"
+    );
+    assert!(early2_preview.preamble_captured);
+    assert_eq!(early2_preview.raster.rgba, oracle_early2_rgba.rgba);
+    match early2_preview.finish_and_promote(&session) {
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation,
+            preamble_captured,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert_eq!(promoted_generation, 2);
+            assert!(preamble_captured);
+            assert_eq!(captured_pages, capture_pages);
+            assert!(skipped_capture_pages.is_empty());
+            assert_eq!(committed.continuity_head, Some(4));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("early2 terminal"),
+                &oracle_early2,
+                "early2 refresh g2 commit",
+            );
+        }
+        other => panic!("expected Promoted for early2, got {other:?}"),
+    }
+    assert_eq!(pool.generation(), 2);
+    assert_eq!(pool.len(), 1 + capture_pages.len());
+    assert!(!pool.has_staged());
+    assert_eq!(session.continuity_generation(), Some(2));
+
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+    let early1_preview_wall = early1_preview_timings.preview.select
+        + early1_preview_timings.preview.instantiate
+        + early1_preview_timings.preview.continue_to_page
+        + early1_preview_timings.preview.export
+        + early1_preview_timings.preview.raster;
+    let late1_preview_wall = late1_preview.timings.select
+        + late1_preview.timings.instantiate
+        + late1_preview.timings.continue_to_page
+        + late1_preview.timings.export
+        + late1_preview.timings.raster;
+    eprintln!(
+        "RETAINED_PREVIEW_REFRESH fixture={fixture_label} \
+         early1(sel=p0->g1): preview={:.3}ms begin={:.3}ms preamble_cap={:.3}ms \
+         tail_cont={:.3}ms later_caps={:.3}ms commit={:.3}ms promote={:.3}ms | \
+         late1(sel=p{}@g1): preview={:.3}ms commit={:.3}ms | g2_promoted=true",
+        ms(early1_preview_wall),
+        ms(early1_preview_timings.begin_staged),
+        ms(early1_preview_timings.preamble_capture),
+        ms(early1_finish_timings.continue_tail),
+        ms(early1_finish_timings.later_captures),
+        ms(early1_finish_timings.commit),
+        ms(early1_finish_timings.promote),
+        late1_preview.selected_captured_pages,
+        ms(late1_preview_wall),
+        ms(late1_committed.timings.publication),
+    );
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+        warm.shutdown().expect("shutdown warm worker");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let target_1 = ShippedPageTarget::new(1).unwrap();
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+    let target_99 = ShippedPageTarget::new(99).unwrap();
+
+    // 1. Plan validation refuses empty and non-increasing capture lists.
+    assert_eq!(
+        RetainedRefreshPlan::new(false, Vec::new()),
+        Err(RetainedRefreshPlanError::Empty)
+    );
+    assert_eq!(
+        RetainedRefreshPlan::new(true, vec![target_2, target_1]),
+        Err(RetainedRefreshPlanError::NonIncreasingCapturePages {
+            previous: 2,
+            next: 1,
+        })
+    );
+    assert_eq!(
+        RetainedRefreshPlan::new(true, vec![target_1, target_1]),
+        Err(RetainedRefreshPlanError::NonIncreasingCapturePages {
+            previous: 1,
+            next: 1,
+        })
+    );
+
+    let root = scratch("retained-preview-refresh-dispositions");
+    let template = build_article_template(&format, &root);
+    let mut chain = start_article_pool_chain(&format, &template, &root, "live");
+
+    let req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 180,
+            y: 260,
+            width: 900,
+            height: 600,
+        },
+    );
+    let mut backend = PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new());
+
+    // 2. Explicit cancel() and implicit Drop both retire staged set without modifying pool or disk.
+    let early_edit = ARTICLE_SOURCE.replace("Page one text A B a.", "Page one t01t A B a.");
+    std::fs::write(chain.run_dir.join("main.tex"), &early_edit).expect("write early");
+    let oracle_early = run_clean_oracle(&format, &chain.run_dir, &root, "early-cancel");
+    let oracle_early_p1 = rasterize_oracle_page(
+        &oracle_early.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-early-p1.pdf"),
+    );
+    let files_before = record_files(&chain.run_dir);
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req cancel");
+    let res_cancel = preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(true, vec![target_1, target_2]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview for cancel");
+    assert_eq!(res_cancel.selected_id, chain.id_p0);
+    assert!(res_cancel.preamble_captured);
+    assert_eq!(res_cancel.raster.rgba, oracle_early_p1.rgba);
+    assert!(res_cancel.pending.pool().has_staged());
+    assert_eq!(res_cancel.pending.pool().staged_len(), 1);
+    let cancelled = res_cancel.cancel();
+    assert!(cancelled.staged_cancelled);
+    assert_eq!(cancelled.status.pages, 1);
+    assert!(!chain.pool.has_staged());
+    assert_eq!(chain.pool.generation(), 0);
+    assert_eq!(chain.pool.len(), 3);
+    assert_eq!(chain.session.continuity_head(), Some(1));
+    assert_eq!(files_before, record_files(&chain.run_dir));
+
+    // Implicit Drop retirement.
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req drop");
+    {
+        let res_drop = preview_page_from_retention_with_refresh(
+            &mut chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_1,
+            RetainedRefreshPlan::new(true, vec![target_1, target_2]).unwrap(),
+            &mut backend,
+            req,
+        )
+        .expect("preview for drop");
+        assert!(res_drop.pending.pool().has_staged());
+    }
+    assert!(!chain.pool.has_staged());
+    assert_eq!(chain.pool.generation(), 0);
+    assert_eq!(chain.pool.len(), 3);
+    assert_eq!(chain.session.continuity_head(), Some(1));
+    assert_eq!(files_before, record_files(&chain.run_dir));
+
+    // 3. AlreadyActive refuses before selection/instantiation and preserves pre-existing staged set.
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req already active");
+    let pre_existing_branch = match chain
+        .pool
+        .select_before_page(&chain.session, &chain.run_token, EditedInput::Disk, target_1)
+    {
+        SelectionOutcome::Selected(sel) => sel.instantiate().expect("instantiate pre-existing"),
+        SelectionOutcome::NotSelected(f) => panic!("select pre-existing failed: {f:?}"),
+    };
+    chain
+        .pool
+        .begin_staged(&chain.session, &pre_existing_branch)
+        .expect("begin pre-existing staged");
+    assert!(chain.pool.has_staged());
+    match preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(true, vec![target_1]).unwrap(),
+        &mut backend,
+        req,
+    ) {
+        Err(RetainedPreviewRefreshError::Stage {
+            stage: RetainedRefreshStagePoint::BeginStaged,
+            error: StageError::AlreadyActive,
+        }) => {}
+        Ok(_) => panic!("expected AlreadyActive refusal"),
+        Err(other) => panic!("unexpected error for AlreadyActive: {other}"),
+    }
+    assert!(
+        chain.pool.has_staged(),
+        "AlreadyActive refusal must never cancel or disturb the pre-existing staged set"
+    );
+    assert!(chain.pool.cancel_staged());
+    pre_existing_branch.discard();
+
+    // 4. Preview-phase error (DocumentEndedBeforeTarget) cancels its own staged set cleanly.
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req end-before-target");
+    match preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_99,
+        RetainedRefreshPlan::new(true, vec![target_1, target_2]).unwrap(),
+        &mut backend,
+        req,
+    ) {
+        Err(RetainedPreviewRefreshError::Preview(
+            RetainedPreviewError::DocumentEndedBeforeTarget {
+                requested_page: 99,
+                actual_pages: 3,
+                ..
+            },
+        )) => {}
+        Ok(_) => panic!("expected DocumentEndedBeforeTarget"),
+        Err(other) => panic!("unexpected error for target 99: {other}"),
+    }
+    assert!(!chain.pool.has_staged());
+    assert_eq!(chain.pool.generation(), 0);
+    assert_eq!(chain.session.continuity_head(), Some(1));
+    assert_eq!(files_before, record_files(&chain.run_dir));
+
+    // 5. StageFailed(Capacity) during post-preview capture cancels staged set and preserves pool.
+    {
+        let cap_dir = root.join("cap2");
+        copy_tree_preserving(&template, &cap_dir);
+        let cap_session =
+            Session::new(&format, &cap_dir, continuity_profile()).expect("cap2 session");
+        let mut cap_p0 = cap_session.start(disk_request()).expect("cap2 start");
+        let cap_run_token = cap_p0.run_token().expect("cap2 run").clone();
+        let mut cap_pool = SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
+        match cap_p0
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("cap2 EndPreamble")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+            RunUntil::Finished(st) => panic!("finished early: {st:?}"),
+        }
+        let _ = retain_paused(&mut cap_pool, &cap_session, &cap_p0);
+        match cap_p0.try_continue_until(target_1).expect("cap2 p1") {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+            RunUntil::Finished(st) => panic!("finished early: {st:?}"),
+        }
+        let _ = retain_paused(&mut cap_pool, &cap_session, &cap_p0);
+        let st = cap_p0.try_continue().expect("cap2 finish");
+        assert!(!st.exit_failure && st.pages == 3);
+        assert_eq!(cap_p0.commit().expect("cap2 commit").continuity_head, Some(1));
+
+        std::fs::write(cap_dir.join("main.tex"), &early_edit).expect("cap2 write");
+        let cap_files_before = record_files(&cap_dir);
+        cap_session
+            .request_source_revision(&disk_request())
+            .expect("cap2 req");
+        let cap_preview = preview_page_from_retention_with_refresh(
+            &mut cap_pool,
+            &cap_session,
+            &cap_run_token,
+            EditedInput::Disk,
+            target_1,
+            RetainedRefreshPlan::new(true, vec![target_1, target_2]).unwrap(),
+            &mut backend,
+            req,
+        )
+        .expect("cap2 preview");
+        assert!(cap_preview.preamble_captured);
+        match cap_preview.finish_and_promote(&cap_session) {
+            RetainedRefreshDisposition::StageFailed {
+                stage:
+                    RetainedRefreshStagePoint::LaterCapture {
+                        requested_page: 2,
+                        actual_pages: 2,
+                    },
+                error: StageError::Capacity,
+                staged_cancelled: true,
+                preamble_captured: true,
+                captured_pages,
+                ..
+            } => {
+                assert_eq!(captured_pages, vec![1]);
+            }
+            other => panic!("expected StageFailed(Capacity) at page 2, got {other:?}"),
+        }
+        assert!(!cap_pool.has_staged());
+        assert_eq!(cap_pool.generation(), 0);
+        assert_eq!(cap_pool.len(), 2);
+        assert_eq!(cap_session.continuity_head(), Some(1));
+        assert_eq!(cap_files_before, record_files(&cap_dir));
+    }
+
+    // 6. CommitFailed(ContinuityNotReady) when a newer request arrives between preview and finish.
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req commit-fail");
+    let commit_fail_preview = preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        RetainedRefreshPlan::new(true, Vec::new()).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview for commit-fail");
+    assert!(commit_fail_preview.preamble_captured);
+    // Advance request epoch while paused -> commit must fail closed without durable writes.
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("superseding request");
+    match commit_fail_preview.finish_and_promote(&chain.session) {
+        RetainedRefreshDisposition::CommitFailed {
+            error: CommitError::ContinuityNotReady { .. },
+            staged_cancelled: true,
+            preamble_captured: true,
+            ..
+        } => {}
+        other => panic!("expected CommitFailed(ContinuityNotReady), got {other:?}"),
+    }
+    assert!(!chain.pool.has_staged());
+    assert_eq!(chain.pool.generation(), 0);
+    assert_eq!(chain.pool.len(), 3);
+    assert_eq!(chain.session.continuity_head(), Some(1));
+    assert_eq!(files_before, record_files(&chain.run_dir));
+
+    // 7. CommittedNotPromoted(PromoteError::Empty):
+    //    late edit selects p1 (not EndPreamble -> preamble_captured == false) and requested page 99
+    //    is past document end -> commit succeeds (head advances, matches clean oracle), promote
+    //    refuses with Empty, staged set is retired, old pool stays at generation 0.
+    let late_edit = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(chain.run_dir.join("main.tex"), &late_edit).expect("write late edit");
+    let oracle_late = run_clean_oracle(&format, &chain.run_dir, &root, "late-empty-promote");
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req empty promote");
+    let empty_promote_preview = preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        RetainedRefreshPlan::new(true, vec![target_99]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview for empty promote");
+    assert_eq!(empty_promote_preview.selected_id, chain.id_p1);
+    assert_eq!(empty_promote_preview.selected_captured_pages, 1);
+    assert!(
+        !empty_promote_preview.preamble_captured,
+        "selected page-1 owner cannot capture preamble"
+    );
+    match empty_promote_preview.finish_and_promote(&chain.session) {
+        RetainedRefreshDisposition::CommittedNotPromoted {
+            committed,
+            terminal_bytes,
+            promote_error: PromoteError::Empty,
+            staged_cancelled: true,
+            preamble_captured: false,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert!(captured_pages.is_empty());
+            assert_eq!(skipped_capture_pages, vec![99]);
+            assert_eq!(committed.continuity_head, Some(2));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("late terminal"),
+                &oracle_late,
+                "committed not promoted",
+            );
+        }
+        other => panic!("expected CommittedNotPromoted(Empty), got {other:?}"),
+    }
+    assert!(!chain.pool.has_staged());
+    assert_eq!(chain.pool.generation(), 0);
+    assert_eq!(chain.pool.len(), 3);
+    assert_eq!(chain.session.continuity_head(), Some(2));
+    assert_eq!(chain.session.continuity_generation(), Some(0));
+
+    // 8. Preview page 2 with plan [1, 2] + preserve_preamble:
+    //    does NOT pause at page 1 in preview wall; finish skips page 1, captures page 2 right at
+    //    the preview pause, commits, and promotes g1 with [preamble(0), p2].
+    std::fs::write(chain.run_dir.join("main.tex"), &early_edit).expect("write early again");
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("req skip-and-capture");
+    let skip_preview = preview_page_from_retention_with_refresh(
+        &mut chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        RetainedRefreshPlan::new(true, vec![target_1, target_2]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview page 2 with plan [1, 2]");
+    assert_eq!(skip_preview.selected_id, chain.id_p0);
+    assert!(skip_preview.preamble_captured);
+    assert_eq!(skip_preview.pending.pool().staged_len(), 1);
+    match skip_preview.finish_and_promote(&chain.session) {
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation: 1,
+            preamble_captured: true,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert_eq!(captured_pages, vec![2]);
+            assert_eq!(skipped_capture_pages, vec![1]);
+            assert_eq!(committed.continuity_head, Some(3));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("early terminal"),
+                &oracle_early,
+                "skip p1 capture p2",
+            );
+        }
+        other => panic!("expected Promoted with skipped [1] and captured [2], got {other:?}"),
+    }
+    assert_eq!(chain.pool.generation(), 1);
+    assert_eq!(chain.pool.len(), 2);
+    assert!(!chain.pool.has_staged());
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_refresh_multi_shipout_overshoot_skips_and_preserves_pool() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let overshoot_source = "\\documentclass{article}\n\
+\\pdfcompresslevel=0\n\
+\\pdfobjcompresslevel=0\n\
+\\begin{document}\n\
+Page one intro.\n\
+Page one text.\n\
+\\newpage\n\
+\\begingroup\n\
+\\output={}\n\
+\\setbox0=\\vbox{\\hbox{Page two line.}\\penalty-10000\\hbox{Page three line.}\\penalty-10000\\hbox{Page four line.}}\n\
+\\unvbox0\n\
+\\par\n\
+\\endgroup\n\
+TAIL-ONE\n\
+\\newpage\n\
+Page five text.\n\
+TAIL-TWO\n\
+\\end{document}\n";
+
+    let root = scratch("retained-preview-refresh-overshoot");
+    let template = root.join("warm-template");
+    std::fs::create_dir_all(&template).expect("template dir");
+    std::fs::write(template.join("main.tex"), overshoot_source).expect("write overshoot tex");
+
+    // Two warm passes so main.aux stabilizes and EndPreamble is reachable.
+    let warm_profile = SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        ..SessionProfile::default()
+    };
+    let warm_session = Session::new(&format, &template, warm_profile).expect("warm session");
+    let mut prev_aux: Option<Vec<u8>> = None;
+    let mut total_pages = 0i32;
+    for pass in 1..=2 {
+        let mut attempt = warm_session.start(disk_request()).expect("warm attempt");
+        let st = attempt.try_run().expect("warm run");
+        assert!(!st.exit_failure, "warm pass {pass} failed");
+        total_pages = st.pages;
+        attempt.commit().expect("warm commit");
+        let aux = std::fs::read(template.join("main.aux")).expect("warm aux");
+        if let Some(prev) = &prev_aux {
+            assert_eq!(prev, &aux, "warm aux did not stabilize");
+        }
+        prev_aux = Some(aux);
+    }
+    let _ = std::fs::remove_file(template.join("main.pdf"));
+    let _ = std::fs::remove_file(template.join("main.log"));
+
+    let run_dir = root.join("live");
+    copy_tree_preserving(&template, &run_dir);
+    let session = Session::new(&format, &run_dir, continuity_profile()).expect("continuity session");
+    let mut p0 = session.start(disk_request()).expect("p0 start");
+    let run_token = p0.run_token().expect("run token").clone();
+    let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
+
+    match p0
+        .try_run_until(SnapshotBoundary::EndPreamble)
+        .expect("p0 EndPreamble")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+        RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+    }
+    let id_p0 = retain_paused(&mut pool, &session, &p0);
+
+    let target_1 = ShippedPageTarget::new(1).unwrap();
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+    match p0.try_continue_until(target_1).expect("p0 page 1") {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+        RunUntil::Finished(st) => panic!("finished before page 1: {st:?}"),
+    }
+    let _id_p1 = retain_paused(&mut pool, &session, &p0);
+
+    // Probe the actual multi-page shipout overshoot count (>= 3) on target 2 without retaining it.
+    let actual_overshoot_pages = match p0.try_continue_until(target_2).expect("p0 probe target 2") {
+        RunUntil::Paused(st) => {
+            assert!(
+                st.pages >= 3,
+                "expected multi-page default_output overshoot (>= 3), got {}",
+                st.pages
+            );
+            st.pages
+        }
+        RunUntil::Finished(st) => panic!("overshoot fixture finished early: {st:?}"),
+    };
+    let later_clean_page = actual_overshoot_pages + 1;
+    let final_page = later_clean_page + 1;
+    assert_eq!(total_pages, final_page);
+
+    let p0_done = p0.try_continue().expect("p0 finish");
+    assert!(!p0_done.exit_failure && p0_done.pages == total_pages);
+    let p0_commit = p0.commit().expect("p0 commit");
+    assert_eq!(p0_commit.continuity_head, Some(1));
+    assert_eq!(pool.len(), 2);
+    assert_eq!(pool.generation(), 0);
+
+    let target_overshot = ShippedPageTarget::new(actual_overshoot_pages).unwrap();
+    let target_later = ShippedPageTarget::new(later_clean_page).unwrap();
+    let target_final = ShippedPageTarget::new(final_page).unwrap();
+    let req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 180,
+            y: 180,
+            width: 900,
+            height: 600,
+        },
+    );
+    let mut backend = PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new());
+
+    // 1. Plan requests [2, actual_overshoot_pages] with preserve_preamble=false:
+    //    - target 2 overshoots to actual_overshoot_pages -> skipped, never staged;
+    //    - target actual_overshoot_pages matches current_pages but paused_at is stale
+    //      AfterShippedPages(2) -> conservatively skipped, never boundary-mislabeled;
+    //    - same edited owner commits cleanly (head -> 2, matches oracle), promote refuses
+    //      with PromoteError::Empty, staged set is cancelled, and old pool stays untouched at g0.
+    let edit1 = overshoot_source.replace("Page one text.", "Page one ED01.");
+    std::fs::write(run_dir.join("main.tex"), &edit1).expect("write edit1");
+    let oracle1 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit1");
+    let oracle1_p1 = rasterize_oracle_page(
+        &oracle1.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-overshoot-edit1-p1.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit1");
+    let preview1 = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(false, vec![target_2, target_overshot]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview edit1 page 1");
+    assert_eq!(preview1.selected_id, id_p0);
+    assert!(!preview1.preamble_captured);
+    assert_eq!(preview1.raster.rgba, oracle1_p1.rgba);
+    match preview1.finish_and_promote(&session) {
+        RetainedRefreshDisposition::CommittedNotPromoted {
+            committed,
+            terminal_bytes,
+            promote_error: PromoteError::Empty,
+            staged_cancelled: true,
+            preamble_captured: false,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert!(
+                captured_pages.is_empty(),
+                "overshot and stale-boundary pages must not be staged: {captured_pages:?}"
+            );
+            assert_eq!(skipped_capture_pages, vec![2, actual_overshoot_pages]);
+            assert_eq!(committed.continuity_head, Some(2));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("edit1 terminal"),
+                &oracle1,
+                "overshoot empty promote commit",
+            );
+        }
+        other => panic!("expected CommittedNotPromoted(Empty), got {other:?}"),
+    }
+    assert!(!pool.has_staged());
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 2);
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(0));
+
+    // 2. Plan requests [2, actual_overshoot_pages, later_clean_page] with preserve_preamble=true:
+    //    - 2 and actual_overshoot_pages are skipped;
+    //    - later_clean_page pauses cleanly with exact AfterShippedPages(later_clean_page) and is
+    //      staged alongside derived preamble;
+    //    - pool promotes cleanly to g1 with ONLY [preamble(0), later_clean_page], and a follow-up
+    //      late edit selects later_clean_page with exact boundary metadata and oracle parity.
+    let edit2 = overshoot_source.replace("Page one text.", "Page one ED02.");
+    std::fs::write(run_dir.join("main.tex"), &edit2).expect("write edit2");
+    let oracle2 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit2");
+    let oracle2_p1 = rasterize_oracle_page(
+        &oracle2.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-overshoot-edit2-p1.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit2");
+    let preview2 = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(true, vec![target_2, target_overshot, target_later]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview edit2 page 1");
+    assert_eq!(preview2.selected_id, id_p0);
+    assert!(preview2.preamble_captured);
+    assert_eq!(preview2.raster.rgba, oracle2_p1.rgba);
+    match preview2.finish_and_promote(&session) {
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation: 1,
+            preamble_captured: true,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert_eq!(captured_pages, vec![later_clean_page]);
+            assert_eq!(skipped_capture_pages, vec![2, actual_overshoot_pages]);
+            assert_eq!(committed.continuity_head, Some(3));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("edit2 terminal"),
+                &oracle2,
+                "overshoot promoted commit",
+            );
+        }
+        other => panic!("expected Promoted with [later_clean_page], got {other:?}"),
+    }
+    assert!(!pool.has_staged());
+    assert_eq!(pool.generation(), 1);
+    assert_eq!(pool.len(), 2);
+
+    // Verify follow-up late edit selects the promoted later_clean_page with exact boundary metadata.
+    let edit3 = edit2.replace("TAIL-TWO", "TAIL-ED2");
+    std::fs::write(run_dir.join("main.tex"), &edit3).expect("write edit3");
+    let oracle3 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit3");
+    let oracle3_final = rasterize_oracle_page(
+        &oracle3.pdf_bytes,
+        final_page as usize,
+        req,
+        &root.join("oracle-overshoot-edit3-final.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit3");
+    match pool.select_before_page(&session, &run_token, EditedInput::Disk, target_final) {
+        SelectionOutcome::Selected(sel) => {
+            assert_eq!(sel.snapshot.shipped_pages(), later_clean_page);
+            assert_eq!(
+                sel.snapshot.boundary(),
+                SnapshotBoundary::AfterShippedPages(target_later)
+            );
+        }
+        SelectionOutcome::NotSelected(failure) => {
+            panic!("expected promoted later_clean_page selection, got {failure:?}");
+        }
+    }
+    let mut late_preview = preview_page_from_retention(
+        &pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_final,
+        &mut backend,
+        req,
+    )
+    .expect("preview final page from promoted later_clean_page");
+    assert_eq!(late_preview.selected_captured_pages, later_clean_page);
+    assert_eq!(late_preview.preview.page_number, final_page as usize);
+    assert_eq!(late_preview.raster.rgba, oracle3_final.rgba);
+    let late_st = late_preview.owner.try_continue().expect("finish edit3");
+    assert!(!late_st.exit_failure && late_st.pages == total_pages);
+    let late_term = terminal(&late_preview.owner);
+    let late_commit = late_preview.owner.commit().expect("commit edit3");
+    assert_eq!(late_commit.continuity_head, Some(4));
+    assert_committed_matches_oracle(&late_commit, &late_term, &oracle3, "overshoot edit3 commit");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn paired_release_retained_preview_refresh_perf() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
+    let use_02010 = fixture_02010.join("main.tex").is_file()
+        && fixture_02010.join("main.aux").is_file();
+    let root = scratch("retained-preview-refresh-paired-perf");
+
+    let (
+        fixture_label,
+        template_dir,
+        original_source,
+        expected_total_pages,
+        capture_pages,
+        early_target,
+        late_target,
+        expected_late_refreshed_pages,
+        vp,
+    ) = if use_02010 {
+        let tpl = root.join("template-02010");
+        std::fs::create_dir_all(&tpl).expect("tpl dir");
+        for name in ["main.tex", "main.aux"] {
+            std::fs::copy(fixture_02010.join(name), tpl.join(name)).expect("copy 02010");
+        }
+        let src = std::fs::read_to_string(tpl.join("main.tex")).expect("read 02010");
+        (
+            "02010",
+            tpl,
+            src,
+            27i32,
+            vec![10i32, 20, 25],
+            ShippedPageTarget::new(2).unwrap(),
+            ShippedPageTarget::new(26).unwrap(),
+            25i32,
+            PixelViewport {
+                x: 150,
+                y: 700,
+                width: 900,
+                height: 600,
+            },
+        )
+    } else {
+        let tpl = build_article_template(&format, &root);
+        (
+            "article",
+            tpl,
+            ARTICLE_SOURCE.to_string(),
+            3i32,
+            vec![1i32, 2],
+            ShippedPageTarget::new(1).unwrap(),
+            ShippedPageTarget::new(3).unwrap(),
+            2i32,
+            PixelViewport {
+                x: 180,
+                y: 260,
+                width: 900,
+                height: 600,
+            },
+        )
+    };
+
+    struct RefreshPerfArm {
+        run_dir: PathBuf,
+        session: Session,
+        run_token: RunToken,
+        pool: SnapshotRetention,
+    }
+
+    let build_arm = |name: &str| -> RefreshPerfArm {
+        let run_dir = root.join(name);
+        copy_tree_preserving(&template_dir, &run_dir);
+        let session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
+        let mut p0 = session.start(disk_request()).expect("p0 start");
+        let run_token = p0.run_token().expect("run token").clone();
+        let mut pool = SnapshotRetention::new(NonZeroUsize::new(1 + capture_pages.len()).unwrap());
+        match p0
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("EndPreamble")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+            RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+        }
+        let _ = retain_paused(&mut pool, &session, &p0);
+        for &page in &capture_pages {
+            match p0
+                .try_continue_until(ShippedPageTarget::new(page).unwrap())
+                .expect("capture page")
+            {
+                RunUntil::Paused(st) => assert_eq!(st.pages, page),
+                RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
+            }
+            let _ = retain_paused(&mut pool, &session, &p0);
+        }
+        let st = p0.try_continue().expect("finish p0");
+        assert!(!st.exit_failure && st.pages == expected_total_pages);
+        assert_eq!(p0.commit().expect("commit p0").continuity_head, Some(1));
+        RefreshPerfArm {
+            run_dir,
+            session,
+            run_token,
+            pool,
+        }
+    };
+
+    let mut arm_u = build_arm("arm-unrefreshed");
+    let mut arm_r = build_arm("arm-refreshed");
+
+    let capture_targets: Vec<ShippedPageTarget> = capture_pages
+        .iter()
+        .map(|&page| ShippedPageTarget::new(page).unwrap())
+        .collect();
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let (mut backend, backend_label) = match resolve_worker_binary() {
+        Some(worker) => (
+            PreviewRasterBackend::WarmWorker(
+                WarmPopplerPreviewRasterizer::start(&worker, PreviewRasterLimits::default())
+                    .expect("start warm worker"),
+            ),
+            "warm_worker",
+        ),
+        None => (
+            PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+            "single_shot",
+        ),
+    };
+
+    let ms = |ns: u128| ns as f64 / 1_000_000.0;
+    let msi = |ns: i128| ns as f64 / 1_000_000.0;
+    let median_i128 = |values: &[i128]| -> i128 {
+        let mut s = values.to_vec();
+        s.sort_unstable();
+        s[s.len() / 2]
+    };
+
+    println!(
+        "SCOPE=PAIRED_RETAINED_PREVIEW_REFRESH_{} BACKEND={backend_label} EARLY_PAGE={} LATE_PAGE={}\n\
+         pair\trole\torder\tu_early_vp_ms\tr_early_vp_ms\tr_pre_cap_ms\tr_later_caps_ms\tr_commit_ms\tr_promote_ms\tu_late_vp_ms\tr_late_vp_ms\tlate_save_ms\tu_late_sel\tr_late_sel\tr_gen",
+        fixture_label.to_uppercase(),
+        early_target.get(),
+        late_target.get(),
+    );
+
+    let mut u_early_vp = Vec::new();
+    let mut r_early_vp = Vec::new();
+    let mut r_pre_cap = Vec::new();
+    let mut r_later_caps = Vec::new();
+    let mut r_commit = Vec::new();
+    let mut r_promote = Vec::new();
+    let mut u_late_vp = Vec::new();
+    let mut r_late_vp = Vec::new();
+    let mut s_late_vp = Vec::new();
+
+    // 2 warmup + 5 measured pairs; each pair does early prefix edit -> late edit.
+    for pair in 1..=7usize {
+        let measured = pair >= 3;
+        let role = if measured { "measured" } else { "warmup" };
+        let u_first = pair % 2 == 1;
+        let order = if u_first { "U_then_R" } else { "R_then_U" };
+
+        let early_source = if use_02010 {
+            let mut s = edit_source_line(
+                &original_source,
+                178,
+                "classical",
+                &format!("classic{pair:02}"),
+            );
+            if pair > 1 {
+                s = edit_source_line(&s, 1520, "variety", &format!("varie{:02}", pair - 1));
+            }
+            s
+        } else {
+            let mut s = original_source.replace(
+                "Page one text A B a.",
+                &format!("Page one t{pair:02}t A B a."),
+            );
+            if pair > 1 {
+                s = s.replace(
+                    "Page three text. No preview.",
+                    &format!("Page three t{:02}t. No preview.", pair - 1),
+                );
+            }
+            s
+        };
+        let late_source = if use_02010 {
+            edit_source_line(&early_source, 1520, &if pair > 1 { format!("varie{:02}", pair - 1) } else { "variety".to_string() }, &format!("varie{pair:02}"))
+        } else {
+            early_source.replace(
+                &if pair > 1 {
+                    format!("Page three t{:02}t. No preview.", pair - 1)
+                } else {
+                    "Page three text. No preview.".to_string()
+                },
+                &format!("Page three t{pair:02}t. No preview."),
+            )
+        };
+
+        let expected_early_head = (2 * pair) as u64;
+        let expected_late_head = (2 * pair + 1) as u64;
+
+        let run_u = |arm: &mut RefreshPerfArm, backend: &mut PreviewRasterBackend| {
+            // Early edit without refresh.
+            let t_early = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &early_source).expect("write u early");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("req u early");
+            let mut early_res = preview_page_from_retention(
+                &arm.pool,
+                &arm.session,
+                &arm.run_token,
+                EditedInput::Disk,
+                early_target,
+                backend,
+                req,
+            )
+            .expect("u early preview");
+            let early_vp_ns = t_early.elapsed().as_nanos();
+            assert_eq!(early_res.selected_captured_pages, 0);
+            let st = early_res.owner.try_continue().expect("u early finish");
+            assert!(!st.exit_failure && st.pages == expected_total_pages);
+            let early_commit = early_res.owner.commit().expect("u early commit");
+            assert_eq!(early_commit.continuity_head, Some(expected_early_head));
+
+            // Late edit: unrefreshed g0 pool must fall back to EndPreamble (page 0).
+            let t_late = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &late_source).expect("write u late");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("req u late");
+            let mut late_res = preview_page_from_retention(
+                &arm.pool,
+                &arm.session,
+                &arm.run_token,
+                EditedInput::Disk,
+                late_target,
+                backend,
+                req,
+            )
+            .expect("u late preview");
+            let late_vp_ns = t_late.elapsed().as_nanos();
+            assert_eq!(late_res.selected_captured_pages, 0);
+            let st = late_res.owner.try_continue().expect("u late finish");
+            assert!(!st.exit_failure && st.pages == expected_total_pages);
+            let late_term = terminal(&late_res.owner);
+            let late_commit = late_res.owner.commit().expect("u late commit");
+            assert_eq!(late_commit.continuity_head, Some(expected_late_head));
+            assert_eq!(arm.pool.generation(), 0);
+            (
+                early_vp_ns,
+                late_vp_ns,
+                late_res.selected_captured_pages,
+                early_res.raster.rgba,
+                late_res.preview.bytes,
+                late_res.raster.rgba,
+                late_commit,
+                late_term,
+            )
+        };
+
+        let run_r = |arm: &mut RefreshPerfArm, backend: &mut PreviewRasterBackend| {
+            // Early edit WITH explicit refresh plan.
+            let t_early = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &early_source).expect("write r early");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("req r early");
+            let plan = RetainedRefreshPlan::new(true, capture_targets.clone()).expect("plan");
+            let RetainedPreviewRefresh {
+                selected_captured_pages: early_sel_pages,
+                preamble_captured,
+                raster: early_raster,
+                timings: early_timings,
+                pending: early_pending,
+                ..
+            } = preview_page_from_retention_with_refresh(
+                &mut arm.pool,
+                &arm.session,
+                &arm.run_token,
+                EditedInput::Disk,
+                early_target,
+                plan,
+                backend,
+                req,
+            )
+            .expect("r early preview with refresh");
+            let early_vp_ns = t_early.elapsed().as_nanos();
+            assert_eq!(early_sel_pages, 0);
+            assert!(preamble_captured);
+            let pre_cap_ns = early_timings.preamble_capture.as_nanos();
+            let early_rgba = early_raster.rgba;
+            let (later_caps_ns, commit_ns, promote_ns, promoted_gen) =
+                match early_pending.finish_and_promote(&arm.session) {
+                    RetainedRefreshDisposition::Promoted {
+                        committed,
+                        promoted_generation,
+                        captured_pages,
+                        timings,
+                        ..
+                    } => {
+                        assert_eq!(committed.continuity_head, Some(expected_early_head));
+                        assert_eq!(promoted_generation, pair as u64);
+                        assert_eq!(captured_pages, capture_pages);
+                        (
+                            timings.later_captures.as_nanos(),
+                            timings.commit.as_nanos(),
+                            timings.promote.as_nanos(),
+                            promoted_generation,
+                        )
+                    }
+                    other => panic!("pair {pair}: expected Promoted, got {other:?}"),
+                };
+
+            // Late edit: refreshed pool selects latest checkpoint strictly before late_target.
+            let t_late = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &late_source).expect("write r late");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("req r late");
+            let mut late_res = preview_page_from_retention(
+                &arm.pool,
+                &arm.session,
+                &arm.run_token,
+                EditedInput::Disk,
+                late_target,
+                backend,
+                req,
+            )
+            .expect("r late preview");
+            let late_vp_ns = t_late.elapsed().as_nanos();
+            assert_eq!(
+                late_res.selected_captured_pages,
+                expected_late_refreshed_pages
+            );
+            let st = late_res.owner.try_continue().expect("r late finish");
+            assert!(!st.exit_failure && st.pages == expected_total_pages);
+            let late_term = terminal(&late_res.owner);
+            let late_commit = late_res.owner.commit().expect("r late commit");
+            assert_eq!(late_commit.continuity_head, Some(expected_late_head));
+            (
+                early_vp_ns,
+                pre_cap_ns,
+                later_caps_ns,
+                commit_ns,
+                promote_ns,
+                late_vp_ns,
+                late_res.selected_captured_pages,
+                promoted_gen,
+                early_rgba,
+                late_res.preview.bytes,
+                late_res.raster.rgba,
+                late_commit,
+                late_term,
+            )
+        };
+
+        let (ru, rr) = if u_first {
+            let ru = run_u(&mut arm_u, &mut backend);
+            let rr = run_r(&mut arm_r, &mut backend);
+            (ru, rr)
+        } else {
+            let rr = run_r(&mut arm_r, &mut backend);
+            let ru = run_u(&mut arm_u, &mut backend);
+            (ru, rr)
+        };
+
+        assert_eq!(ru.3, rr.8, "pair {pair}: early preview RGBA diverged");
+        assert_eq!(ru.4, rr.9, "pair {pair}: late preview PDF diverged");
+        assert_eq!(ru.5, rr.10, "pair {pair}: late preview RGBA diverged");
+
+        if pair == 3 || pair == 7 {
+            let oracle = run_clean_oracle(&format, &arm_r.run_dir, &root, &format!("pair-{pair}"));
+            let oracle_rgba = rasterize_oracle_page(
+                &oracle.pdf_bytes,
+                late_target.get() as usize,
+                req,
+                &root.join(format!("oracle-pair-{pair}.pdf")),
+            );
+            assert_eq!(rr.10, oracle_rgba.rgba, "pair {pair}: oracle RGBA mismatch");
+            assert_committed_matches_oracle(&ru.6, &ru.7, &oracle, &format!("pair {pair} U"));
+            assert_committed_matches_oracle(&rr.11, &rr.12, &oracle, &format!("pair {pair} R"));
+        }
+
+        let late_save = ru.1 as i128 - rr.5 as i128;
+        println!(
+            "{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:+.3}\t{}\t{}\t{}",
+            ms(ru.0),
+            ms(rr.0),
+            ms(rr.1),
+            ms(rr.2),
+            ms(rr.3),
+            ms(rr.4),
+            ms(ru.1),
+            ms(rr.5),
+            msi(late_save),
+            ru.2,
+            rr.6,
+            rr.7,
+        );
+        if measured {
+            u_early_vp.push(ru.0);
+            r_early_vp.push(rr.0);
+            r_pre_cap.push(rr.1);
+            r_later_caps.push(rr.2);
+            r_commit.push(rr.3);
+            r_promote.push(rr.4);
+            u_late_vp.push(ru.1);
+            r_late_vp.push(rr.5);
+            s_late_vp.push(late_save);
+        }
+    }
+
+    println!(
+        "REFRESH_SUMMARY (n=5, fixture={fixture_label}): \
+         early_vp U={:.3}ms R={:.3}ms (preamble_cap={:.3}ms) | \
+         refresh_tail later_caps={:.3}ms commit={:.3}ms promote={:.3}ms | \
+         late_vp U(p0)={:.3}ms R(p{})={:.3}ms paired_save={:+.3}ms ({:.2}x)",
+        ms(median_u128(&u_early_vp)),
+        ms(median_u128(&r_early_vp)),
+        ms(median_u128(&r_pre_cap)),
+        ms(median_u128(&r_later_caps)),
+        ms(median_u128(&r_commit)),
+        ms(median_u128(&r_promote)),
+        ms(median_u128(&u_late_vp)),
+        expected_late_refreshed_pages,
+        ms(median_u128(&r_late_vp)),
+        msi(median_i128(&s_late_vp)),
+        median_u128(&u_late_vp) as f64 / median_u128(&r_late_vp).max(1) as f64,
+    );
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+        warm.shutdown().expect("shutdown warm worker");
+    }
     let _ = std::fs::remove_dir_all(&root);
 }

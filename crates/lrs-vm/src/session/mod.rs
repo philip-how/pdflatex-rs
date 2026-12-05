@@ -88,9 +88,13 @@ pub(crate) use observation::{
 };
 #[allow(unused_imports)]
 pub(crate) use preview::{
-    CachedRetainedPagePreview, PausedPagePreview, PreviewExportError, RetainedPagePreview,
-    RetainedPreviewError, RetainedPreviewTimings, preview_page_from_retention,
-    preview_page_from_retention_cached,
+    CachedRetainedPagePreview, PausedPagePreview, PendingRetainedRefresh, PreviewExportError,
+    RetainedPagePreview, RetainedPreviewError, RetainedPreviewRefresh,
+    RetainedPreviewRefreshError, RetainedPreviewRefreshTimings, RetainedPreviewTimings,
+    RetainedRefreshCancelled, RetainedRefreshContinueError, RetainedRefreshDisposition,
+    RetainedRefreshFinishTimings, RetainedRefreshPlan, RetainedRefreshPlanError,
+    RetainedRefreshStagePoint, preview_page_from_retention, preview_page_from_retention_cached,
+    preview_page_from_retention_with_refresh,
 };
 #[allow(unused_imports)]
 pub(crate) use preview_raster::{

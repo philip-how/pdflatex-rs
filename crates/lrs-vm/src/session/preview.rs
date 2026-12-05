@@ -29,13 +29,17 @@ use crate::pdf::PdfObjId;
 
 use super::continuity::ContinuityError;
 use super::edit::EditedInput;
+use super::io::CommitError;
 use super::preview_raster::{PreviewRasterError, PreviewRasterRequest, PreviewRasterResult};
 use super::preview_raster_worker::{CachedPreviewRasterBackend, PreviewRasterBackend};
-use super::retention::{RetentionId, SelectionFailure, SelectionOutcome, SnapshotRetention};
-use super::snapshot::{
-    RunToken, RunUntil, ShippedPageTarget, SnapshotContinueError, SnapshotError,
+use super::retention::{
+    PromoteError, RetentionId, SelectionFailure, SelectionOutcome, SnapshotRetention, StageError,
 };
-use super::{AttemptPhase, CompileAttempt, Session};
+use super::snapshot::{
+    BranchToken, RunToken, RunUntil, ShippedPageTarget, SnapshotBoundary, SnapshotContinueError,
+    SnapshotError,
+};
+use super::{AttemptError, AttemptPhase, AttemptStatus, CommittedAttempt, CompileAttempt, Session};
 
 /// In-memory one-page PDF preview returned by
 /// [`CompileAttempt::export_last_shipped_page_preview`].
@@ -415,6 +419,771 @@ pub(crate) fn preview_page_from_retention_cached(
             continue_to_page: prepared.continue_to_page,
             export: prepared.export,
             raster: raster_elapsed,
+        },
+    })
+}
+
+/// Caller-requested checkpoint replacement plan for
+/// [`preview_page_from_retention_with_refresh`].
+///
+/// The workflow invents no automatic refresh or pool policy: callers explicitly
+/// specify whether to preserve a derived preamble capture (when the selected
+/// owner permits it) and the strictly increasing shipped-page targets to
+/// capture after preview while finishing the same edited owner.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct RetainedRefreshPlan {
+    preserve_preamble: bool,
+    capture_pages: Vec<ShippedPageTarget>,
+}
+
+/// Typed validation refusal for [`RetainedRefreshPlan::new`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RetainedRefreshPlanError {
+    /// Plan requests neither preamble preservation nor any shipped-page capture.
+    Empty,
+    /// Requested capture pages must be strictly increasing with no duplicates.
+    NonIncreasingCapturePages { previous: i32, next: i32 },
+}
+
+impl std::fmt::Display for RetainedRefreshPlanError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RetainedRefreshPlanError::Empty => {
+                write!(f, "retained refresh plan requests no preamble or page captures")
+            }
+            RetainedRefreshPlanError::NonIncreasingCapturePages { previous, next } => write!(
+                f,
+                "retained refresh capture pages must be strictly increasing: {previous} followed by {next}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for RetainedRefreshPlanError {}
+
+impl RetainedRefreshPlan {
+    pub(crate) fn new(
+        preserve_preamble: bool,
+        capture_pages: Vec<ShippedPageTarget>,
+    ) -> Result<RetainedRefreshPlan, RetainedRefreshPlanError> {
+        if !preserve_preamble && capture_pages.is_empty() {
+            return Err(RetainedRefreshPlanError::Empty);
+        }
+        for pair in capture_pages.windows(2) {
+            if pair[1].get() <= pair[0].get() {
+                return Err(RetainedRefreshPlanError::NonIncreasingCapturePages {
+                    previous: pair[0].get(),
+                    next: pair[1].get(),
+                });
+            }
+        }
+        Ok(RetainedRefreshPlan {
+            preserve_preamble,
+            capture_pages,
+        })
+    }
+
+    pub(crate) fn preserve_preamble(&self) -> bool {
+        self.preserve_preamble
+    }
+
+    pub(crate) fn capture_pages(&self) -> &[ShippedPageTarget] {
+        &self.capture_pages
+    }
+}
+
+/// Exact staging step where a [`StageError`] occurred.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RetainedRefreshStagePoint {
+    BeginStaged,
+    PreambleCapture,
+    LaterCapture {
+        requested_page: i32,
+        actual_pages: i32,
+    },
+}
+
+/// Per-phase wall timings recorded by [`preview_page_from_retention_with_refresh`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RetainedPreviewRefreshTimings {
+    /// Base preview timings (`select`, `instantiate`, `continue_to_page`, `export`, `raster`).
+    pub(crate) preview: RetainedPreviewTimings,
+    /// `SnapshotRetention::begin_staged` setup time.
+    pub(crate) begin_staged: Duration,
+    /// Derived preamble `capture_staged` time when `preserve_preamble` was
+    /// requested and the selected owner started at `EndPreamble`.
+    pub(crate) preamble_capture: Duration,
+}
+
+/// Per-phase wall timings recorded by [`PendingRetainedRefresh::finish_and_promote`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RetainedRefreshFinishTimings {
+    /// Continuation from the preview pause across requested capture targets to document end.
+    pub(crate) continue_tail: Duration,
+    /// Cumulative `SnapshotRetention::capture_staged` time for post-preview captures.
+    pub(crate) later_captures: Duration,
+    /// Durable `CompileAttempt::commit` time (publication and continuity verification).
+    pub(crate) commit: Duration,
+    /// `SnapshotRetention::promote_staged` time (offside build and generation advance).
+    pub(crate) promote: Duration,
+}
+
+/// Typed fail-closed refusal during [`preview_page_from_retention_with_refresh`].
+///
+/// Any staged replacement begun by this call is cancelled before returning; a
+/// pre-existing staged set and the live pool remain untouched, and no durable
+/// files are written.
+#[derive(Debug)]
+pub(crate) enum RetainedPreviewRefreshError {
+    /// Selection, instantiation, continuation to target page, export, or rasterization failed.
+    Preview(RetainedPreviewError),
+    /// `SnapshotRetention::begin_staged` or optional derived preamble capture failed.
+    Stage {
+        stage: RetainedRefreshStagePoint,
+        error: StageError,
+    },
+}
+
+impl std::fmt::Display for RetainedPreviewRefreshError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RetainedPreviewRefreshError::Preview(error) => error.fmt(f),
+            RetainedPreviewRefreshError::Stage { stage, error } => {
+                write!(f, "retained preview refresh staging failed at {stage:?}: {error:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RetainedPreviewRefreshError {}
+
+/// Continuation failure during [`PendingRetainedRefresh::finish_and_promote`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum RetainedRefreshContinueError {
+    UntilPage {
+        requested_page: i32,
+        error: SnapshotContinueError,
+    },
+    Finish(AttemptError),
+}
+
+impl std::fmt::Display for RetainedRefreshContinueError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RetainedRefreshContinueError::UntilPage {
+                requested_page,
+                error,
+            } => write!(
+                f,
+                "retained refresh continuation to page {requested_page} failed: {error}"
+            ),
+            RetainedRefreshContinueError::Finish(error) => {
+                write!(f, "retained refresh tail completion failed: {error}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RetainedRefreshContinueError {}
+
+/// Outcome of explicitly cancelling a [`PendingRetainedRefresh`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RetainedRefreshCancelled {
+    /// Last recorded status of the discarded paused owner.
+    pub(crate) status: AttemptStatus,
+    /// Whether this branch's active staged replacement set was cancelled in the pool.
+    pub(crate) staged_cancelled: bool,
+}
+
+/// Explicit typed disposition returned by
+/// [`PendingRetainedRefresh::finish_and_promote`].
+///
+/// On every non-`Promoted` disposition, this branch's staged set has been
+/// cancelled/retired and the old pool remains untouched. When publication
+/// already succeeded (`CommittedNotPromoted`), the verified [`CommittedAttempt`]
+/// is returned intact and the post-commit continuity head is never rolled back.
+#[derive(Debug)]
+pub(crate) enum RetainedRefreshDisposition {
+    /// Same edited owner published cleanly and `promote_staged` installed the
+    /// replacement pool at `promoted_generation`.
+    Promoted {
+        committed: CommittedAttempt,
+        terminal_bytes: Option<Vec<u8>>,
+        promoted_generation: u64,
+        preamble_captured: bool,
+        captured_pages: Vec<i32>,
+        skipped_capture_pages: Vec<i32>,
+        timings: RetainedRefreshFinishTimings,
+    },
+    /// Same edited owner published cleanly (head advanced), but `promote_staged`
+    /// refused; the staged set was retired and the old pool was left untouched.
+    CommittedNotPromoted {
+        committed: CommittedAttempt,
+        terminal_bytes: Option<Vec<u8>>,
+        promote_error: PromoteError,
+        staged_cancelled: bool,
+        preamble_captured: bool,
+        captured_pages: Vec<i32>,
+        skipped_capture_pages: Vec<i32>,
+        timings: RetainedRefreshFinishTimings,
+    },
+    /// `CompileAttempt::commit` refused or failed; the staged set was retired
+    /// and `promote_staged` was never called.
+    CommitFailed {
+        error: CommitError,
+        status: AttemptStatus,
+        staged_cancelled: bool,
+        preamble_captured: bool,
+        captured_pages: Vec<i32>,
+        skipped_capture_pages: Vec<i32>,
+        timings: RetainedRefreshFinishTimings,
+    },
+    /// A post-preview `SnapshotRetention::capture_staged` call failed; the
+    /// staged set was retired and the attempt was discarded without publishing.
+    StageFailed {
+        stage: RetainedRefreshStagePoint,
+        error: StageError,
+        status: AttemptStatus,
+        staged_cancelled: bool,
+        preamble_captured: bool,
+        captured_pages: Vec<i32>,
+        skipped_capture_pages: Vec<i32>,
+        timings: RetainedRefreshFinishTimings,
+    },
+    /// Tail continuation failed; the staged set was retired and the attempt was
+    /// discarded without publishing.
+    ContinueFailed {
+        error: RetainedRefreshContinueError,
+        status: AttemptStatus,
+        staged_cancelled: bool,
+        preamble_captured: bool,
+        captured_pages: Vec<i32>,
+        skipped_capture_pages: Vec<i32>,
+        timings: RetainedRefreshFinishTimings,
+    },
+}
+
+/// Preview pixels plus the live staged refresh handle returned by
+/// [`preview_page_from_retention_with_refresh`].
+///
+/// Destructuring lets callers use `preview` and `raster` immediately while
+/// deciding whether to call [`PendingRetainedRefresh::finish_and_promote`] or
+/// [`PendingRetainedRefresh::cancel`] (or simply drop `pending` to retire it).
+pub(crate) struct RetainedPreviewRefresh<'pool> {
+    /// Pool retention id of the selected checkpoint strictly before the target page.
+    pub(crate) selected_id: RetentionId,
+    /// Actual shipped physical page count captured in the selected checkpoint.
+    pub(crate) selected_captured_pages: i32,
+    /// Whether a derived preamble capture was staged at `EndPreamble` from the selected owner.
+    pub(crate) preamble_captured: bool,
+    /// Standalone one-page PDF preview exported from the paused owner at the target page.
+    pub(crate) preview: PausedPagePreview,
+    /// Rasterized RGBA8888 frame produced by the caller-chosen raster backend.
+    pub(crate) raster: PreviewRasterResult,
+    /// Per-phase preview and staging timings.
+    pub(crate) timings: RetainedPreviewRefreshTimings,
+    /// Live paused edited owner bound to the pool's active staged replacement set.
+    pub(crate) pending: PendingRetainedRefresh<'pool>,
+}
+
+impl<'pool> RetainedPreviewRefresh<'pool> {
+    /// Consume this preview+refresh handle, cancelling its staged replacement
+    /// set and discarding the paused owner so the pool borrow ends immediately.
+    pub(crate) fn cancel(self) -> RetainedRefreshCancelled {
+        self.pending.cancel()
+    }
+
+    /// Consume this preview+refresh handle, finishing the paused owner,
+    /// collecting later captures, committing, and promoting on verified commit
+    /// so the pool borrow ends immediately.
+    pub(crate) fn finish_and_promote(self, session: &Session) -> RetainedRefreshDisposition {
+        self.pending.finish_and_promote(session)
+    }
+}
+
+struct ActiveStageGuard<'pool> {
+    pool: Option<&'pool mut SnapshotRetention>,
+    branch: BranchToken,
+}
+
+impl<'pool> ActiveStageGuard<'pool> {
+    fn new(pool: &'pool mut SnapshotRetention, branch: BranchToken) -> Self {
+        Self {
+            pool: Some(pool),
+            branch,
+        }
+    }
+
+    fn pool_mut(&mut self) -> &mut SnapshotRetention {
+        self.pool
+            .as_mut()
+            .map(|pool| &mut **pool)
+            .expect("active stage guard")
+    }
+
+    fn cancel(mut self) -> bool {
+        self.pool
+            .take()
+            .is_some_and(|pool| pool.cancel_staged_for_branch(&self.branch))
+    }
+
+    fn into_parts(mut self) -> (&'pool mut SnapshotRetention, BranchToken) {
+        let pool = self.pool.take().expect("active stage guard");
+        let branch = self.branch.clone();
+        (pool, branch)
+    }
+
+    fn disarm(mut self) {
+        let _ = self.pool.take();
+    }
+}
+
+impl Drop for ActiveStageGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.cancel_staged_for_branch(&self.branch);
+        }
+    }
+}
+
+/// Live paused edited attempt paired with its active staged replacement slot on
+/// a [`SnapshotRetention`] pool.
+///
+/// Dropping this handle without calling [`PendingRetainedRefresh::finish_and_promote`]
+/// automatically cancels this branch's staged set in the pool and discards all
+/// attempt-local effects.
+pub(crate) struct PendingRetainedRefresh<'pool> {
+    pool: Option<&'pool mut SnapshotRetention>,
+    owner: Option<CompileAttempt>,
+    branch_token: BranchToken,
+    plan: RetainedRefreshPlan,
+    preamble_captured: bool,
+}
+
+impl<'pool> PendingRetainedRefresh<'pool> {
+    pub(crate) fn pool(&self) -> &SnapshotRetention {
+        self.pool
+            .as_ref()
+            .map(|pool| &**pool)
+            .expect("pending refresh active")
+    }
+
+    pub(crate) fn owner(&self) -> &CompileAttempt {
+        self.owner.as_ref().expect("pending refresh active")
+    }
+
+    #[cfg(test)]
+    pub(crate) fn owner_mut(&mut self) -> &mut CompileAttempt {
+        self.owner.as_mut().expect("pending refresh active")
+    }
+
+    pub(crate) fn preamble_captured(&self) -> bool {
+        self.preamble_captured
+    }
+
+    pub(crate) fn plan(&self) -> &RetainedRefreshPlan {
+        &self.plan
+    }
+
+    /// Explicitly cancel this branch's staged replacement set and discard the
+    /// paused edited owner without modifying the live pool or durable files.
+    pub(crate) fn cancel(mut self) -> RetainedRefreshCancelled {
+        let staged_cancelled = self
+            .pool
+            .take()
+            .is_some_and(|pool| pool.cancel_staged_for_branch(&self.branch_token));
+        let status = self
+            .owner
+            .take()
+            .expect("pending refresh active")
+            .discard();
+        RetainedRefreshCancelled {
+            status,
+            staged_cancelled,
+        }
+    }
+
+    /// Finish the paused edited owner while collecting caller-requested later
+    /// staged captures, commit via the verified continuity commit seal, and
+    /// promote the replacement pool only after verified publication.
+    pub(crate) fn finish_and_promote(mut self, session: &Session) -> RetainedRefreshDisposition {
+        let mut stage_guard = ActiveStageGuard::new(
+            self.pool.take().expect("pending refresh active"),
+            self.branch_token.clone(),
+        );
+        let mut owner = self.owner.take().expect("pending refresh active");
+        let plan = self.plan.clone();
+        let preamble_captured = self.preamble_captured;
+        let mut captured_pages = Vec::new();
+        let mut skipped_capture_pages = Vec::new();
+        let mut timings = RetainedRefreshFinishTimings::default();
+
+        for &requested_target in plan.capture_pages() {
+            if owner.phase() != AttemptPhase::Paused {
+                skipped_capture_pages.push(requested_target.get());
+                continue;
+            }
+            let current_pages = owner.status().pages;
+            if requested_target.get() < current_pages {
+                skipped_capture_pages.push(requested_target.get());
+                continue;
+            }
+            if requested_target.get() == current_pages {
+                if owner.paused_at != Some(SnapshotBoundary::AfterShippedPages(requested_target)) {
+                    skipped_capture_pages.push(requested_target.get());
+                    continue;
+                }
+                if captured_pages.last() == Some(&current_pages) {
+                    continue;
+                }
+                let t_cap = Instant::now();
+                if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+                    let staged_cancelled = stage_guard.cancel();
+                    let status = owner.discard();
+                    return RetainedRefreshDisposition::StageFailed {
+                        stage: RetainedRefreshStagePoint::LaterCapture {
+                            requested_page: requested_target.get(),
+                            actual_pages: current_pages,
+                        },
+                        error,
+                        status,
+                        staged_cancelled,
+                        preamble_captured,
+                        captured_pages,
+                        skipped_capture_pages,
+                        timings,
+                    };
+                }
+                timings.later_captures += t_cap.elapsed();
+                captured_pages.push(current_pages);
+                continue;
+            }
+
+            let t_cont = Instant::now();
+            let run_until = owner.try_continue_until(requested_target);
+            timings.continue_tail += t_cont.elapsed();
+            match run_until {
+                Ok(RunUntil::Paused(status)) => {
+                    if status.pages != requested_target.get()
+                        || owner.paused_at
+                            != Some(SnapshotBoundary::AfterShippedPages(requested_target))
+                    {
+                        skipped_capture_pages.push(requested_target.get());
+                        continue;
+                    }
+                    let t_cap = Instant::now();
+                    if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+                        let staged_cancelled = stage_guard.cancel();
+                        let status = owner.discard();
+                        return RetainedRefreshDisposition::StageFailed {
+                            stage: RetainedRefreshStagePoint::LaterCapture {
+                                requested_page: requested_target.get(),
+                                actual_pages: status.pages,
+                            },
+                            error,
+                            status,
+                            staged_cancelled,
+                            preamble_captured,
+                            captured_pages,
+                            skipped_capture_pages,
+                            timings,
+                        };
+                    }
+                    timings.later_captures += t_cap.elapsed();
+                    captured_pages.push(status.pages);
+                }
+                Ok(RunUntil::Finished(_)) => {
+                    skipped_capture_pages.push(requested_target.get());
+                }
+                Err(error) => {
+                    let staged_cancelled = stage_guard.cancel();
+                    let status = owner.discard();
+                    return RetainedRefreshDisposition::ContinueFailed {
+                        error: RetainedRefreshContinueError::UntilPage {
+                            requested_page: requested_target.get(),
+                            error,
+                        },
+                        status,
+                        staged_cancelled,
+                        preamble_captured,
+                        captured_pages,
+                        skipped_capture_pages,
+                        timings,
+                    };
+                }
+            }
+        }
+
+        if owner.phase() == AttemptPhase::Paused {
+            let t_cont = Instant::now();
+            let finish_res = owner.try_continue();
+            timings.continue_tail += t_cont.elapsed();
+            if let Err(error) = finish_res {
+                let staged_cancelled = stage_guard.cancel();
+                let status = owner.discard();
+                return RetainedRefreshDisposition::ContinueFailed {
+                    error: RetainedRefreshContinueError::Finish(error),
+                    status,
+                    staged_cancelled,
+                    preamble_captured,
+                    captured_pages,
+                    skipped_capture_pages,
+                    timings,
+                };
+            }
+        }
+
+        let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+        let status_before_commit = owner.status();
+        let t_commit = Instant::now();
+        let committed = match owner.commit() {
+            Ok(committed) => committed,
+            Err(error) => {
+                let staged_cancelled = stage_guard.cancel();
+                return RetainedRefreshDisposition::CommitFailed {
+                    error,
+                    status: status_before_commit,
+                    staged_cancelled,
+                    preamble_captured,
+                    captured_pages,
+                    skipped_capture_pages,
+                    timings,
+                };
+            }
+        };
+        timings.commit = t_commit.elapsed();
+
+        let t_promote = Instant::now();
+        let promoted_generation = match stage_guard.pool_mut().promote_staged(session, &committed) {
+            Ok(generation) => generation,
+            Err(promote_error) => {
+                let staged_cancelled = stage_guard.cancel();
+                return RetainedRefreshDisposition::CommittedNotPromoted {
+                    committed,
+                    terminal_bytes,
+                    promote_error,
+                    staged_cancelled,
+                    preamble_captured,
+                    captured_pages,
+                    skipped_capture_pages,
+                    timings,
+                };
+            }
+        };
+        timings.promote = t_promote.elapsed();
+        stage_guard.disarm();
+
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation,
+            preamble_captured,
+            captured_pages,
+            skipped_capture_pages,
+            timings,
+        }
+    }
+}
+
+impl Drop for PendingRetainedRefresh<'_> {
+    fn drop(&mut self) {
+        if let Some(pool) = self.pool.take() {
+            pool.cancel_staged_for_branch(&self.branch_token);
+        }
+        if let Some(owner) = self.owner.take() {
+            owner.discard();
+        }
+    }
+}
+
+/// Opt-in retained-checkpoint page preview joined with an explicit
+/// [`SnapshotRetention`] staged replacement plan.
+///
+/// Reuses the exact existing retention selector, edit admission,
+/// `SnapshotRetention::{begin_staged, capture_staged, cancel_staged_for_branch, promote_staged}`,
+/// paused-owner one-page preview export, and verified continuity commit seal:
+///
+/// - refuses immediately with `StageError::AlreadyActive` if `pool` already has
+///   an active staged replacement, without disturbing that pre-existing set;
+/// - begins staging on the instantiated edited owner and, when
+///   `plan.preserve_preamble()` is true and the selected checkpoint is an
+///   original or derived `EndPreamble` (0 shipped pages), captures the derived
+///   preamble before leaving `EndPreamble` so the refreshed pool retains early
+///   fallback;
+/// - continues straight to `target_page` (no inline reconstruction of later
+///   checkpoints, no full compile, and no commit in the preview wall), exports
+///   and rasterizes `target_page`, and returns both the preview pixels and a
+///   [`PendingRetainedRefresh`] handle for caller-controlled completion,
+///   post-preview capture collection, commit, promotion, or cancellation.
+pub(crate) fn preview_page_from_retention_with_refresh<'pool>(
+    pool: &'pool mut SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    plan: RetainedRefreshPlan,
+    raster_backend: &mut PreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<RetainedPreviewRefresh<'pool>, RetainedPreviewRefreshError> {
+    if pool.has_staged() {
+        return Err(RetainedPreviewRefreshError::Stage {
+            stage: RetainedRefreshStagePoint::BeginStaged,
+            error: StageError::AlreadyActive,
+        });
+    }
+
+    let t_select = Instant::now();
+    let selected = match pool.select_before_page(session, expected_run, edited, target_page) {
+        SelectionOutcome::Selected(selected) => selected,
+        SelectionOutcome::NotSelected(failure) => {
+            return Err(RetainedPreviewRefreshError::Preview(
+                RetainedPreviewError::Selection(failure),
+            ));
+        }
+    };
+    let select = t_select.elapsed();
+    let selected_id = selected.id.clone();
+    let selected_boundary = selected.snapshot.boundary();
+    let selected_captured_pages = selected.snapshot.shipped_pages();
+
+    let t_instantiate = Instant::now();
+    let mut owner = selected.instantiate().map_err(|error| {
+        RetainedPreviewRefreshError::Preview(RetainedPreviewError::Instantiate(error))
+    })?;
+    let instantiate = t_instantiate.elapsed();
+
+    let t_begin = Instant::now();
+    if let Err(error) = pool.begin_staged(session, &owner) {
+        owner.discard();
+        return Err(RetainedPreviewRefreshError::Stage {
+            stage: RetainedRefreshStagePoint::BeginStaged,
+            error,
+        });
+    }
+    let begin_staged = t_begin.elapsed();
+
+    let branch_token = owner
+        .branch_token()
+        .expect("begin_staged verified edited branch token")
+        .clone();
+    let mut stage_guard = ActiveStageGuard::new(pool, branch_token);
+
+    let mut preamble_captured = false;
+    let mut preamble_capture = Duration::ZERO;
+    if plan.preserve_preamble()
+        && selected_boundary == SnapshotBoundary::EndPreamble
+        && selected_captured_pages == 0
+    {
+        let t_preamble = Instant::now();
+        if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+            let _ = stage_guard.cancel();
+            owner.discard();
+            return Err(RetainedPreviewRefreshError::Stage {
+                stage: RetainedRefreshStagePoint::PreambleCapture,
+                error,
+            });
+        }
+        preamble_capture = t_preamble.elapsed();
+        preamble_captured = true;
+    }
+
+    let t_continue = Instant::now();
+    let status = match owner.try_continue_until(target_page) {
+        Ok(RunUntil::Paused(status)) => status,
+        Ok(RunUntil::Finished(status)) => {
+            let _ = stage_guard.cancel();
+            owner.discard();
+            return Err(RetainedPreviewRefreshError::Preview(
+                RetainedPreviewError::DocumentEndedBeforeTarget {
+                    requested_page: target_page.get(),
+                    actual_pages: status.pages,
+                    exit_failure: status.exit_failure,
+                },
+            ));
+        }
+        Err(error) => {
+            let _ = stage_guard.cancel();
+            owner.discard();
+            return Err(RetainedPreviewRefreshError::Preview(
+                RetainedPreviewError::Continue(error),
+            ));
+        }
+    };
+    let continue_to_page = t_continue.elapsed();
+
+    if status.pages != target_page.get() {
+        let _ = stage_guard.cancel();
+        owner.discard();
+        return Err(RetainedPreviewRefreshError::Preview(
+            RetainedPreviewError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: status.pages,
+            },
+        ));
+    }
+
+    let t_export = Instant::now();
+    let preview = match owner.export_last_shipped_page_preview() {
+        Ok(preview) => preview,
+        Err(error) => {
+            let _ = stage_guard.cancel();
+            owner.discard();
+            return Err(RetainedPreviewRefreshError::Preview(
+                RetainedPreviewError::Export(error),
+            ));
+        }
+    };
+    let export = t_export.elapsed();
+
+    if preview.page_number != target_page.get() as usize {
+        let _ = stage_guard.cancel();
+        owner.discard();
+        return Err(RetainedPreviewRefreshError::Preview(
+            RetainedPreviewError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: preview.page_number as i32,
+            },
+        ));
+    }
+
+    let t_raster = Instant::now();
+    let raster = match raster_backend.rasterize_preview(&preview, raster_request) {
+        Ok(raster) => raster,
+        Err(error) => {
+            let _ = stage_guard.cancel();
+            owner.discard();
+            return Err(RetainedPreviewRefreshError::Preview(
+                RetainedPreviewError::Raster(error),
+            ));
+        }
+    };
+    let raster_elapsed = t_raster.elapsed();
+
+    let (pool, branch_token) = stage_guard.into_parts();
+
+    Ok(RetainedPreviewRefresh {
+        selected_id,
+        selected_captured_pages,
+        preamble_captured,
+        preview,
+        raster,
+        timings: RetainedPreviewRefreshTimings {
+            preview: RetainedPreviewTimings {
+                select,
+                instantiate,
+                continue_to_page,
+                export,
+                raster: raster_elapsed,
+            },
+            begin_staged,
+            preamble_capture,
+        },
+        pending: PendingRetainedRefresh {
+            pool: Some(pool),
+            owner: Some(owner),
+            branch_token,
+            plan,
+            preamble_captured,
         },
     })
 }

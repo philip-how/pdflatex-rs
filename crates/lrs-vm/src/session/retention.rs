@@ -413,6 +413,21 @@ impl SnapshotRetention {
         self.staged.is_some()
     }
 
+    pub(crate) fn staged_matches_branch(&self, branch: &BranchToken) -> bool {
+        self.staged
+            .as_ref()
+            .is_some_and(|staged| staged.branch.same(branch))
+    }
+
+    pub(crate) fn cancel_staged_for_branch(&mut self, branch: &BranchToken) -> bool {
+        if self.staged_matches_branch(branch) {
+            self.staged = None;
+            true
+        } else {
+            false
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn set_next_id_for_test(&mut self, next_id: u64) {
         self.next_id = next_id;
