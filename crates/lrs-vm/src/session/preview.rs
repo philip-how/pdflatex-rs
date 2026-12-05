@@ -18,6 +18,7 @@
 //! - preserves pause, liveness, continuity ticket/request currency, output
 //!   mode, frozen-page, and fail-closed semantic checks.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::eqtb::{
@@ -29,7 +30,7 @@ use crate::pdf::PdfObjId;
 use super::continuity::ContinuityError;
 use super::edit::EditedInput;
 use super::preview_raster::{PreviewRasterError, PreviewRasterRequest, PreviewRasterResult};
-use super::preview_raster_worker::PreviewRasterBackend;
+use super::preview_raster_worker::{CachedPreviewRasterBackend, PreviewRasterBackend};
 use super::retention::{RetentionId, SelectionFailure, SelectionOutcome, SnapshotRetention};
 use super::snapshot::{
     RunToken, RunUntil, ShippedPageTarget, SnapshotContinueError, SnapshotError,
@@ -153,6 +154,32 @@ pub(crate) struct RetainedPagePreview {
     pub(crate) timings: RetainedPreviewTimings,
 }
 
+/// Result of opt-in retained-checkpoint page preview through a
+/// [`CachedPreviewRasterBackend`].
+///
+/// Shares the immutable [`PreviewRasterResult`] via [`Arc`] so hits and misses
+/// avoid cloning the full RGBA bitmap while always returning a fresh paused
+/// `owner`, fresh [`PausedPagePreview`] continuity metadata, and fresh
+/// [`RetainedPreviewTimings`].
+pub(crate) struct CachedRetainedPagePreview {
+    /// Pool retention id of the selected checkpoint strictly before the target page.
+    pub(crate) selected_id: RetentionId,
+    /// Actual shipped physical page count captured in the selected checkpoint.
+    pub(crate) selected_captured_pages: i32,
+    /// Standalone one-page PDF preview exported from the paused owner at the target page.
+    pub(crate) preview: PausedPagePreview,
+    /// Shared immutable RGBA8888 frame (freshly rasterized on miss, reused without
+    /// cloning full RGBA bytes on hit).
+    pub(crate) raster: Arc<PreviewRasterResult>,
+    /// Whether `raster` was reused from the one-entry last-frame cache without
+    /// running the rasterizer.
+    pub(crate) raster_cache_hit: bool,
+    /// Live paused attempt stopped at the requested shipped page.
+    pub(crate) owner: CompileAttempt,
+    /// Per-phase wall timings for this preview call.
+    pub(crate) timings: RetainedPreviewTimings,
+}
+
 /// Typed fail-closed refusal for [`preview_page_from_retention`].
 #[derive(Debug)]
 pub(crate) enum RetainedPreviewError {
@@ -220,25 +247,24 @@ impl std::fmt::Display for RetainedPreviewError {
 
 impl std::error::Error for RetainedPreviewError {}
 
-/// Choose the latest admissible checkpoint strictly before `target_page` from
-/// an existing read-only [`SnapshotRetention`] pool, instantiate it, continue
-/// to that exact physical page, export a standalone one-page PDF preview, and
-/// rasterize it through the caller-chosen [`PreviewRasterBackend`].
-///
-/// Reuses the full retention selector, edit admission, continuity/world/head/
-/// generation checks, and paused-owner preview export without modifying the
-/// pool, falling back to a clean compile, or committing. Returns the paused
-/// owner at `target_page` so the caller controls any subsequent tail
-/// continuation, staging, commit, or discard.
-pub(crate) fn preview_page_from_retention(
+struct PreparedRetainedPreview {
+    selected_id: RetentionId,
+    selected_captured_pages: i32,
+    preview: PausedPagePreview,
+    owner: CompileAttempt,
+    select: Duration,
+    instantiate: Duration,
+    continue_to_page: Duration,
+    export: Duration,
+}
+
+fn prepare_retained_page_preview(
     pool: &SnapshotRetention,
     session: &Session,
     expected_run: &RunToken,
     edited: EditedInput<'_>,
     target_page: ShippedPageTarget,
-    raster_backend: &mut PreviewRasterBackend,
-    raster_request: PreviewRasterRequest,
-) -> Result<RetainedPagePreview, RetainedPreviewError> {
+) -> Result<PreparedRetainedPreview, RetainedPreviewError> {
     let t_select = Instant::now();
     let selected = match pool.select_before_page(session, expected_run, edited, target_page) {
         SelectionOutcome::Selected(selected) => selected,
@@ -292,23 +318,102 @@ pub(crate) fn preview_page_from_retention(
         });
     }
 
+    Ok(PreparedRetainedPreview {
+        selected_id,
+        selected_captured_pages,
+        preview,
+        owner,
+        select,
+        instantiate,
+        continue_to_page,
+        export,
+    })
+}
+
+/// Choose the latest admissible checkpoint strictly before `target_page` from
+/// an existing read-only [`SnapshotRetention`] pool, instantiate it, continue
+/// to that exact physical page, export a standalone one-page PDF preview, and
+/// rasterize it through the caller-chosen [`PreviewRasterBackend`].
+///
+/// Reuses the full retention selector, edit admission, continuity/world/head/
+/// generation checks, and paused-owner preview export without modifying the
+/// pool, falling back to a clean compile, or committing. Returns the paused
+/// owner at `target_page` so the caller controls any subsequent tail
+/// continuation, staging, commit, or discard.
+pub(crate) fn preview_page_from_retention(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut PreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<RetainedPagePreview, RetainedPreviewError> {
+    let prepared =
+        prepare_retained_page_preview(pool, session, expected_run, edited, target_page)?;
+
     let t_raster = Instant::now();
     let raster = raster_backend
-        .rasterize_preview(&preview, raster_request)
+        .rasterize_preview(&prepared.preview, raster_request)
         .map_err(RetainedPreviewError::Raster)?;
     let raster_elapsed = t_raster.elapsed();
 
     Ok(RetainedPagePreview {
-        selected_id,
-        selected_captured_pages,
-        preview,
+        selected_id: prepared.selected_id,
+        selected_captured_pages: prepared.selected_captured_pages,
+        preview: prepared.preview,
         raster,
-        owner,
+        owner: prepared.owner,
         timings: RetainedPreviewTimings {
-            select,
-            instantiate,
-            continue_to_page,
-            export,
+            select: prepared.select,
+            instantiate: prepared.instantiate,
+            continue_to_page: prepared.continue_to_page,
+            export: prepared.export,
+            raster: raster_elapsed,
+        },
+    })
+}
+
+/// Opt-in retained-checkpoint page preview backed by a one-entry
+/// [`CachedPreviewRasterBackend`].
+///
+/// Runs the exact same latest-request/readset/prefix admission, checkpoint
+/// instantiation, exact physical page continuation pause, and paused-owner PDF
+/// export as [`preview_page_from_retention`]. Only after all of those succeed
+/// does it consult the single-entry last-frame cache owned by `raster_backend`,
+/// skipping rasterizer execution when the exported one-page PDF bytes, physical
+/// page, page bounds, and raster request match identically and the backend is
+/// verified healthy.
+pub(crate) fn preview_page_from_retention_cached(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut CachedPreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<CachedRetainedPagePreview, RetainedPreviewError> {
+    let prepared =
+        prepare_retained_page_preview(pool, session, expected_run, edited, target_page)?;
+
+    let t_raster = Instant::now();
+    let (raster, raster_cache_hit) = raster_backend
+        .rasterize_preview(&prepared.preview, raster_request)
+        .map_err(RetainedPreviewError::Raster)?;
+    let raster_elapsed = t_raster.elapsed();
+
+    Ok(CachedRetainedPagePreview {
+        selected_id: prepared.selected_id,
+        selected_captured_pages: prepared.selected_captured_pages,
+        preview: prepared.preview,
+        raster,
+        raster_cache_hit,
+        owner: prepared.owner,
+        timings: RetainedPreviewTimings {
+            select: prepared.select,
+            instantiate: prepared.instantiate,
+            continue_to_page: prepared.continue_to_page,
+            export: prepared.export,
             raster: raster_elapsed,
         },
     })

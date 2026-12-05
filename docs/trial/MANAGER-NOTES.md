@@ -146,7 +146,7 @@ fresh admission and export. Task
 
 Unchanged-frame candidate `45480483`: 14.629 to 7.132 ms for page-3 edits
 while viewing unchanged page 2, 7.593 ms paired saving. Eight focused passes.
-Grok High focused source gate active (256k, Fast off):
+Grok High scoped GO (256k, Fast off). Integrated locally:
 `node:delegated-task:command%3Amcp%3A7b43b9a0-661a-4791-ae75-5671799f9e14%3Adelegate-task%3Ad96f7f11-ae46-4302-8e6f-cd99e7074521`.
 
 ## Provider switch and resume

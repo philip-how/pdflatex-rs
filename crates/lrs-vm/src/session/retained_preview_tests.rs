@@ -1411,3 +1411,928 @@ fn paired_release_retained_checkpoint_preview_perf() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+fn worker_requests_sent(backend: &PreviewRasterBackend) -> Option<u64> {
+    match backend {
+        PreviewRasterBackend::SingleShot(_) => None,
+        PreviewRasterBackend::WarmWorker(worker) => Some(worker.requests_sent()),
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_last_frame_cache_hits_off_page_invalidates_and_matches_oracle() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("retained-preview-last-frame-cache");
+    let template = build_article_template(&format, &root);
+    let chain = start_article_pool_chain(&format, &template, &root, "live");
+
+    let vp = PixelViewport {
+        x: 180,
+        y: 260,
+        width: 900,
+        height: 600,
+    };
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let target_1 = ShippedPageTarget::new(1).unwrap();
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+
+    let worker_bin = resolve_worker_binary();
+    let raw_backend = match &worker_bin {
+        Some(worker) => PreviewRasterBackend::WarmWorker(
+            WarmPopplerPreviewRasterizer::start(worker, PreviewRasterLimits::default())
+                .expect("start warm worker"),
+        ),
+        None => PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+    };
+    let mut cached_backend = CachedPreviewRasterBackend::new(raw_backend);
+    assert!(!cached_backend.has_cached_frame());
+
+    // 0. Before advancing request_epoch past capture, admission refuses with RequestNotAdvanced.
+    match preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::Selection(failure)) => {
+            assert!(
+                matches!(failure.kind, SelectionFailureKind::RequestNotAdvanced { .. }),
+                "expected RequestNotAdvanced, got {:?}",
+                failure.kind
+            );
+        }
+        Ok(_) => panic!("unadvanced request_epoch must refuse"),
+        Err(other) => panic!("unexpected unadvanced request error: {other}"),
+    }
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 0, "refused request must not dispatch a worker request");
+    }
+
+    // 1. Off-page edit #1 on page 3 while requesting page 2: cold cache -> miss.
+    let edited_p3_v1 = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three EDITED1 text. No preview.",
+    );
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p3_v1).expect("write p3 edit 1");
+    let oracle_e1 = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-e1");
+    let oracle_e1_p2 = rasterize_oracle_page(&oracle_e1.pdf_bytes, 2, req, &root.join("o-e1.pdf"));
+
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request p3 edit 1");
+    let mut res1 = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        req,
+    )
+    .expect("preview page 2 on p3 edit 1");
+    assert!(!res1.raster_cache_hit, "cold cache must miss");
+    assert!(cached_backend.has_cached_frame());
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 1, "cold miss must dispatch exactly one worker request");
+    }
+    assert_eq!(res1.selected_id, chain.id_p1);
+    assert_eq!(res1.preview.page_number, 2);
+    assert_eq!(res1.preview.continuity_request_epoch, Some(2));
+    assert_eq!(res1.preview.continuity_head, Some(1));
+    assert_eq!(res1.raster.rgba, oracle_e1_p2.rgba);
+
+    let st1 = res1.owner.try_continue().expect("continue e1");
+    assert!(!st1.exit_failure && st1.pages == 3);
+    let term1 = terminal(&res1.owner);
+    let committed1 = res1.owner.commit().expect("commit e1");
+    assert_eq!(committed1.continuity_head, Some(2));
+    assert_committed_matches_oracle(&committed1, &term1, &oracle_e1, "cached p3 edit 1");
+
+    // 2. Off-page edit #2 on page 3 while still requesting page 2 -> identical exported PDF bytes:
+    //    must HIT cache, eliminate worker request, share Arc without RGBA clone, preserve fresh
+    //    continuity counters, and publish exact edited page 3 via the same returned owner.
+    let edited_p3_v2 = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three EDITED2 text. No preview.",
+    );
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p3_v2).expect("write p3 edit 2");
+    let oracle_e2 = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-e2");
+    let oracle_e2_p2 = rasterize_oracle_page(&oracle_e2.pdf_bytes, 2, req, &root.join("o-e2.pdf"));
+
+    let files_before_hit = record_files(&chain.run_dir);
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request p3 edit 2");
+    let mut res2 = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        req,
+    )
+    .expect("preview page 2 on p3 edit 2");
+    assert!(res2.raster_cache_hit, "off-page edit with identical page-2 PDF must hit cache");
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 1, "cache hit must NOT dispatch a worker request");
+    }
+    assert!(
+        Arc::ptr_eq(&res1.raster, &res2.raster),
+        "cache hit must reuse shared Arc<PreviewRasterResult> without cloning RGBA bytes"
+    );
+    assert_eq!(res2.preview.bytes, res1.preview.bytes);
+    assert_eq!(res2.preview.page_number, 2);
+    assert_eq!(res2.preview.continuity_request_epoch, Some(3));
+    assert_eq!(res2.preview.continuity_head, Some(2));
+    assert_eq!(files_before_hit, record_files(&chain.run_dir));
+    assert_eq!(res2.raster.rgba, oracle_e2_p2.rgba);
+
+    let st2 = res2.owner.try_continue().expect("continue e2");
+    assert!(!st2.exit_failure && st2.pages == 3);
+    let term2 = terminal(&res2.owner);
+    let committed2 = res2.owner.commit().expect("commit e2");
+    assert_eq!(committed2.continuity_head, Some(3));
+    assert_committed_matches_oracle(&committed2, &term2, &oracle_e2, "cached p3 edit 2");
+
+    // 3. Input/request mismatch and end-before-target must fail closed BEFORE consulting the
+    //    populated cache (neither weakens currentness nor dispatches a worker request).
+    let edited_p3_stale = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three STALE text. No preview.",
+    );
+    match preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Memory(edited_p3_stale.as_bytes()),
+        target_2,
+        &mut cached_backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::Selection(failure)) => {
+            assert!(
+                matches!(failure.kind, SelectionFailureKind::InputMismatch { .. }),
+                "expected InputMismatch, got {:?}",
+                failure.kind
+            );
+        }
+        Ok(_) => panic!("mismatched input must refuse before consulting last-frame cache"),
+        Err(other) => panic!("unexpected mismatched input error: {other}"),
+    }
+    match preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        ShippedPageTarget::new(4).unwrap(),
+        &mut cached_backend,
+        req,
+    ) {
+        Err(RetainedPreviewError::DocumentEndedBeforeTarget {
+            requested_page: 4,
+            actual_pages: 3,
+            exit_failure: false,
+        }) => {}
+        Ok(_) => panic!("out-of-range target page must refuse before consulting last-frame cache"),
+        Err(other) => panic!("unexpected end-before-target error: {other}"),
+    }
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 1, "refused requests must not dispatch a worker request");
+    }
+
+    // 4. Changed-page invalidation: editing page 2 changes preview PDF bytes -> miss.
+    let edited_p2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p2).expect("write p2 edit");
+    let oracle_p2 = run_clean_oracle(&format, &chain.run_dir, &root, "oracle-p2");
+    let oracle_p2_rgba =
+        rasterize_oracle_page(&oracle_p2.pdf_bytes, 2, req, &root.join("o-p2.pdf"));
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request p2 edit");
+
+    let mut res3 = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        req,
+    )
+    .expect("preview edited page 2");
+    assert!(!res3.raster_cache_hit, "edited target page must invalidate cache");
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 2, "changed-page miss must dispatch worker request #2");
+    }
+    assert!(!Arc::ptr_eq(&res2.raster, &res3.raster));
+    assert_ne!(res3.raster.rgba, res2.raster.rgba);
+    assert_eq!(res3.raster.rgba, oracle_p2_rgba.rgba);
+    let st3 = res3.owner.try_continue().expect("continue p2 edit");
+    assert!(!st3.exit_failure && st3.pages == 3);
+    let term3 = terminal(&res3.owner);
+    let committed3 = res3.owner.commit().expect("commit p2 edit");
+    assert_eq!(committed3.continuity_head, Some(4));
+    assert_committed_matches_oracle(&committed3, &term3, &oracle_p2, "cached p2 edit");
+
+    // 5. Request-geometry & physical-page invalidations on unchanged page 2 / page 1.
+    let shifted_req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 200,
+            y: 260,
+            width: 900,
+            height: 600,
+        },
+    );
+    let oracle_p2_shifted =
+        rasterize_oracle_page(&oracle_p2.pdf_bytes, 2, shifted_req, &root.join("o-p2-s.pdf"));
+    let res_shifted = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        shifted_req,
+    )
+    .expect("preview shifted viewport");
+    assert!(!res_shifted.raster_cache_hit, "changed viewport must miss");
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 3);
+    }
+    assert_eq!(res_shifted.raster.rgba, oracle_p2_shifted.rgba);
+    res_shifted.owner.discard();
+
+    let dpi_req = PreviewRasterRequest::viewport(
+        100,
+        PixelViewport {
+            x: 100,
+            y: 150,
+            width: 600,
+            height: 400,
+        },
+    );
+    let oracle_p2_dpi =
+        rasterize_oracle_page(&oracle_p2.pdf_bytes, 2, dpi_req, &root.join("o-p2-d.pdf"));
+    let res_dpi = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut cached_backend,
+        dpi_req,
+    )
+    .expect("preview changed DPI");
+    assert!(!res_dpi.raster_cache_hit, "changed DPI must miss");
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 4);
+    }
+    assert_eq!(res_dpi.raster.rgba, oracle_p2_dpi.rgba);
+    res_dpi.owner.discard();
+
+    let oracle_p1_dpi =
+        rasterize_oracle_page(&oracle_p2.pdf_bytes, 1, dpi_req, &root.join("o-p1-d.pdf"));
+    let res_p1 = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_1,
+        &mut cached_backend,
+        dpi_req,
+    )
+    .expect("preview page 1");
+    assert!(!res_p1.raster_cache_hit, "different physical page must miss");
+    if let Some(sent) = worker_requests_sent(cached_backend.backend()) {
+        assert_eq!(sent, 5);
+    }
+    assert_eq!(res_p1.preview.page_number, 1);
+    assert_eq!(res_p1.raster.rgba, oracle_p1_dpi.rgba);
+    res_p1.owner.discard();
+
+    // 6. Replacing backend requires a new CachedPreviewRasterBackend and cannot leak old pixels.
+    cached_backend
+        .shutdown_worker()
+        .expect("shutdown first cached backend");
+    let mut replacement = CachedPreviewRasterBackend::new(PreviewRasterBackend::SingleShot(
+        PopplerPreviewRasterizer::new(),
+    ));
+    let res_rep = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_1,
+        &mut replacement,
+        dpi_req,
+    )
+    .expect("preview on replacement backend");
+    assert!(!res_rep.raster_cache_hit, "replacement backend starts empty");
+    assert!(!Arc::ptr_eq(&res_p1.raster, &res_rep.raster));
+    assert_eq!(res_rep.raster.rgba, oracle_p1_dpi.rgba);
+    res_rep.owner.discard();
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn retained_preview_last_frame_cache_never_hides_poisoned_or_closed_worker() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("retained-preview-cache-poison");
+    let template = build_article_template(&format, &root);
+    let chain = start_article_pool_chain(&format, &template, &root, "live");
+
+    let req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 180,
+            y: 260,
+            width: 900,
+            height: 600,
+        },
+    );
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+
+    // Prime an off-page edit so page-2 PDF bytes stay identical across repeated calls.
+    let edited_p3_v1 = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three POISON1 text. No preview.",
+    );
+    std::fs::write(chain.run_dir.join("main.tex"), &edited_p3_v1).expect("write p3 poison 1");
+    chain
+        .session
+        .request_source_revision(&disk_request())
+        .expect("request p3 poison 1");
+
+    // (a) Probe worker that succeeds on request #1 (populates cache) and corrupts framing on
+    //     request #2 (miss -> poisons worker). Subsequent exact match for request #1 MUST fail
+    //     closed with WorkerUnavailable instead of returning cached pixels.
+    let probe_path = root.join("poison_probe.py");
+    let probe_src = r#"#!/usr/bin/python3
+import struct, sys
+
+stdin = sys.stdin.buffer
+stdout = sys.stdout.buffer
+
+def read_exact(n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = stdin.read(n - len(buf))
+        if not chunk:
+            return None
+        buf.extend(chunk)
+    return bytes(buf)
+
+stdout.write(b"LRSH" + struct.pack("<HHHHI", 1, 25, 3, 0, 1))
+stdout.flush()
+
+count = 0
+while True:
+    hdr = read_exact(36)
+    if hdr is None:
+        sys.exit(0)
+    magic, ver, flags, req_id, dpi, x, y, w, h, pdf_len = struct.unpack("<4sHHIIIIIII", hdr)
+    if read_exact(pdf_len) is None:
+        sys.exit(1)
+    count += 1
+    if count == 1:
+        payload = bytes([17, 34, 51, 255]) * (w * h)
+        stdout.write(b"LRSR" + struct.pack("<HHIIII", 1, 0, req_id, w, h, len(payload)))
+        stdout.write(payload)
+        stdout.flush()
+    else:
+        stdout.write(b"NOPE" + struct.pack("<HHIIII", 1, 0, req_id, 0, 0, 0))
+        stdout.flush()
+        sys.exit(0)
+"#;
+    std::fs::write(&probe_path, probe_src).expect("write probe");
+    let mut perms = std::fs::metadata(&probe_path).expect("stat probe").permissions();
+    perms.set_mode(0o755);
+    std::fs::set_permissions(&probe_path, perms).expect("chmod probe");
+
+    let mut probe_cached = CachedPreviewRasterBackend::new(PreviewRasterBackend::WarmWorker(
+        WarmPopplerPreviewRasterizer::start(&probe_path, PreviewRasterLimits::default())
+            .expect("start probe worker"),
+    ));
+    let first = preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut probe_cached,
+        req,
+    )
+    .expect("probe request 1 fills cache");
+    assert!(!first.raster_cache_hit);
+    assert!(probe_cached.has_cached_frame());
+    assert_eq!(worker_requests_sent(probe_cached.backend()), Some(1));
+    first.owner.discard();
+
+    // Miss on a different viewport poisons the probe worker.
+    let bad_miss_req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 184,
+            y: 260,
+            width: 900,
+            height: 600,
+        },
+    );
+    match preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut probe_cached,
+        bad_miss_req,
+    ) {
+        Err(RetainedPreviewError::Raster(PreviewRasterError::WorkerProtocol(_))) => {}
+        Ok(_) => panic!("probe request 2 must fail with WorkerProtocol"),
+        Err(other) => panic!("expected WorkerProtocol, got {other}"),
+    }
+    assert!(!probe_cached.has_cached_frame());
+    assert!(!probe_cached.backend().is_usable());
+
+    // Exact repeat of request #1 must fail closed with WorkerUnavailable (never serve cached pixels).
+    match preview_page_from_retention_cached(
+        &chain.pool,
+        &chain.session,
+        &chain.run_token,
+        EditedInput::Disk,
+        target_2,
+        &mut probe_cached,
+        req,
+    ) {
+        Err(RetainedPreviewError::Raster(PreviewRasterError::WorkerUnavailable(_))) => {}
+        Ok(_) => panic!("poisoned worker must not serve cached pixels"),
+        Err(other) => panic!("expected WorkerUnavailable, got {other}"),
+    }
+
+    // (b) Real warm worker killed externally while cache entry is live, plus shut-down worker.
+    if let Some(worker_bin) = resolve_worker_binary() {
+        let mut live_cached = CachedPreviewRasterBackend::new(PreviewRasterBackend::WarmWorker(
+            WarmPopplerPreviewRasterizer::start(&worker_bin, PreviewRasterLimits::default())
+                .expect("start real warm worker"),
+        ));
+        let warm_fill = preview_page_from_retention_cached(
+            &chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_2,
+            &mut live_cached,
+            req,
+        )
+        .expect("real worker fills cache");
+        assert!(!warm_fill.raster_cache_hit);
+        assert!(live_cached.has_cached_frame());
+        assert_eq!(worker_requests_sent(live_cached.backend()), Some(1));
+        warm_fill.owner.discard();
+
+        let pid = match live_cached.backend() {
+            PreviewRasterBackend::WarmWorker(w) => w.worker_pid().expect("worker pid"),
+            PreviewRasterBackend::SingleShot(_) => unreachable!(),
+        };
+        assert_eq!(unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) }, 0);
+        // Wait briefly for kernel to mark killed child zombie before testing cache-hit detection.
+        let stat_path = format!("/proc/{pid}/stat");
+        let wait_deadline = Instant::now() + std::time::Duration::from_millis(500);
+        while Instant::now() < wait_deadline {
+            match std::fs::read_to_string(&stat_path) {
+                Ok(stat) if stat.contains(") Z ") => break,
+                Err(_) => break,
+                _ => std::thread::sleep(std::time::Duration::from_millis(5)),
+            }
+        }
+
+        // Identical page-2 request would otherwise hit cache; must detect dead worker and fail closed.
+        match preview_page_from_retention_cached(
+            &chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_2,
+            &mut live_cached,
+            req,
+        ) {
+            Err(RetainedPreviewError::Raster(
+                PreviewRasterError::ProcessFailed { .. } | PreviewRasterError::WorkerProtocol(_),
+            )) => {}
+            Ok(_) => panic!("externally killed worker must not serve cached pixels"),
+            Err(other) => panic!("expected ProcessFailed or WorkerProtocol, got {other}"),
+        }
+        assert!(!live_cached.has_cached_frame());
+        assert!(!live_cached.backend().is_usable());
+        assert_eq!(worker_requests_sent(live_cached.backend()), Some(1));
+
+        match preview_page_from_retention_cached(
+            &chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_2,
+            &mut live_cached,
+            req,
+        ) {
+            Err(RetainedPreviewError::Raster(PreviewRasterError::WorkerUnavailable(_))) => {}
+            Ok(_) => panic!("subsequent call on poisoned worker must fail closed"),
+            Err(other) => panic!("expected WorkerUnavailable, got {other}"),
+        }
+
+        // Shut-down worker must also never serve cached pixels.
+        let mut closed_cached = CachedPreviewRasterBackend::new(PreviewRasterBackend::WarmWorker(
+            WarmPopplerPreviewRasterizer::start(&worker_bin, PreviewRasterLimits::default())
+                .expect("start warm worker for shutdown check"),
+        ));
+        let fill2 = preview_page_from_retention_cached(
+            &chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_2,
+            &mut closed_cached,
+            req,
+        )
+        .expect("fill before shutdown");
+        fill2.owner.discard();
+        assert!(closed_cached.has_cached_frame());
+        closed_cached.shutdown_worker().expect("clean shutdown");
+        assert!(!closed_cached.has_cached_frame());
+
+        match preview_page_from_retention_cached(
+            &chain.pool,
+            &chain.session,
+            &chain.run_token,
+            EditedInput::Disk,
+            target_2,
+            &mut closed_cached,
+            req,
+        ) {
+            Err(RetainedPreviewError::Raster(PreviewRasterError::WorkerUnavailable(_))) => {}
+            Ok(_) => panic!("shut-down worker must not serve cached pixels"),
+            Err(other) => panic!("expected WorkerUnavailable after shutdown, got {other}"),
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Short paired release timing comparison for the opt-in one-entry last-frame cache
+/// on the 3-page article at 150 DPI viewport:
+/// - Hit comparison (2 warmup + 7 measured, alternating order): edits on page 3 while
+///   requesting page 2 (uncached warm worker vs cached warm worker).
+/// - Miss cost check (1 warmup + 5 measured, alternating order): edits on page 2 while
+///   requesting page 2 (forced cache misses on every call).
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn paired_release_retained_preview_last_frame_cache_perf() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("retained-preview-last-frame-cache-perf");
+    let template = build_article_template(&format, &root);
+    let arm_u = start_article_pool_chain(&format, &template, &root, "arm-uncached");
+    let arm_c = start_article_pool_chain(&format, &template, &root, "arm-cached");
+
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+    let req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 180,
+            y: 260,
+            width: 900,
+            height: 600,
+        },
+    );
+
+    let worker_bin = resolve_worker_binary();
+    let make_backend = || match &worker_bin {
+        Some(worker) => (
+            PreviewRasterBackend::WarmWorker(
+                WarmPopplerPreviewRasterizer::start(worker, PreviewRasterLimits::default())
+                    .expect("start warm worker"),
+            ),
+            "warm_worker",
+        ),
+        None => (
+            PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+            "single_shot",
+        ),
+    };
+    let (mut uncached_backend, backend_label) = make_backend();
+    let (raw_cached_backend, _) = make_backend();
+    let mut cached_backend = CachedPreviewRasterBackend::new(raw_cached_backend);
+
+    let ms = |ns: u128| ns as f64 / 1_000_000.0;
+    let msi = |ns: i128| ns as f64 / 1_000_000.0;
+    let median_i128 = |values: &[i128]| -> i128 {
+        let mut s = values.to_vec();
+        s.sort_unstable();
+        s[s.len() / 2]
+    };
+
+    println!(
+        "SCOPE=PAIRED_LAST_FRAME_CACHE_ARTICLE_P2_ON_P3_EDIT BACKEND={backend_label} TARGET_PAGE=2\n\
+         pair\trole\torder\tu_rast_ms\tc_rast_ms\trast_save_ms\tu_vp_ms\tc_vp_ms\tvp_save_ms\tu_whole_ms\tc_whole_ms\tc_hit\tu_reqs\tc_reqs\tpdf_bytes"
+    );
+
+    let mut u_rast = Vec::new();
+    let mut c_rast = Vec::new();
+    let mut s_rast = Vec::new();
+    let mut u_vp = Vec::new();
+    let mut c_vp = Vec::new();
+    let mut s_vp = Vec::new();
+    let mut u_whole = Vec::new();
+    let mut c_whole = Vec::new();
+    let mut s_whole = Vec::new();
+    let mut pdf_bytes_len = 0usize;
+
+    for pair in 1..=9usize {
+        let measured = pair >= 3;
+        let role = if measured { "measured" } else { "warmup" };
+        let u_first = pair % 2 == 1;
+        let order = if u_first { "U_then_C" } else { "C_then_U" };
+        let edited_source = ARTICLE_SOURCE.replace(
+            "Page three text. No preview.",
+            &format!("Page three EDITED{pair} text. No preview."),
+        );
+        let expected_head = (pair + 1) as u64;
+
+        let run_u = |backend: &mut PreviewRasterBackend| {
+            let t_all = Instant::now();
+            std::fs::write(arm_u.run_dir.join("main.tex"), &edited_source).expect("write u");
+            arm_u
+                .session
+                .request_source_revision(&disk_request())
+                .expect("req u");
+            let mut res = preview_page_from_retention(
+                &arm_u.pool,
+                &arm_u.session,
+                &arm_u.run_token,
+                EditedInput::Disk,
+                target_2,
+                backend,
+                req,
+            )
+            .expect("uncached preview");
+            let vp_ns = t_all.elapsed().as_nanos();
+            let rast_ns = res.timings.raster.as_nanos();
+            let st = res.owner.try_continue().expect("continue u");
+            assert!(!st.exit_failure && st.pages == 3);
+            let term = terminal(&res.owner);
+            let committed = res.owner.commit().expect("commit u");
+            assert_eq!(committed.continuity_head, Some(expected_head));
+            let whole_ns = t_all.elapsed().as_nanos();
+            (rast_ns, vp_ns, whole_ns, res.preview.bytes, res.raster.rgba, committed, term)
+        };
+
+        let run_c = |backend: &mut CachedPreviewRasterBackend| {
+            let t_all = Instant::now();
+            std::fs::write(arm_c.run_dir.join("main.tex"), &edited_source).expect("write c");
+            arm_c
+                .session
+                .request_source_revision(&disk_request())
+                .expect("req c");
+            let mut res = preview_page_from_retention_cached(
+                &arm_c.pool,
+                &arm_c.session,
+                &arm_c.run_token,
+                EditedInput::Disk,
+                target_2,
+                backend,
+                req,
+            )
+            .expect("cached preview");
+            let vp_ns = t_all.elapsed().as_nanos();
+            let rast_ns = res.timings.raster.as_nanos();
+            let st = res.owner.try_continue().expect("continue c");
+            assert!(!st.exit_failure && st.pages == 3);
+            let term = terminal(&res.owner);
+            let committed = res.owner.commit().expect("commit c");
+            assert_eq!(committed.continuity_head, Some(expected_head));
+            let whole_ns = t_all.elapsed().as_nanos();
+            (
+                rast_ns,
+                vp_ns,
+                whole_ns,
+                res.preview.bytes,
+                res.raster,
+                res.raster_cache_hit,
+                committed,
+                term,
+            )
+        };
+
+        let (ru, rc) = if u_first {
+            let ru = run_u(&mut uncached_backend);
+            let rc = run_c(&mut cached_backend);
+            (ru, rc)
+        } else {
+            let rc = run_c(&mut cached_backend);
+            let ru = run_u(&mut uncached_backend);
+            (ru, rc)
+        };
+
+        assert_eq!(ru.3, rc.3, "pair {pair}: preview PDF diverged");
+        assert_eq!(ru.4, rc.4.rgba, "pair {pair}: preview RGBA diverged");
+        if pair == 1 {
+            assert!(!rc.5, "pair 1 must be cold miss");
+        } else {
+            assert!(rc.5, "pair {pair} off-page edit must hit last-frame cache");
+        }
+        let u_reqs = worker_requests_sent(&uncached_backend).unwrap_or(0);
+        let c_reqs = worker_requests_sent(cached_backend.backend()).unwrap_or(0);
+        if worker_bin.is_some() {
+            assert_eq!(u_reqs, pair as u64);
+            assert_eq!(c_reqs, 1, "cached warm worker must stay at 1 total request");
+        }
+
+        if pair == 3 || pair == 9 {
+            let oracle = run_clean_oracle(&format, &arm_c.run_dir, &root, &format!("hit-p{pair}"));
+            let oracle_rgba = rasterize_oracle_page(
+                &oracle.pdf_bytes,
+                2,
+                req,
+                &root.join(format!("oracle-hit-p{pair}.pdf")),
+            );
+            assert_eq!(rc.4.rgba, oracle_rgba.rgba, "pair {pair}: oracle RGBA mismatch");
+            assert_committed_matches_oracle(&ru.5, &ru.6, &oracle, &format!("hit p{pair} U"));
+            assert_committed_matches_oracle(&rc.6, &rc.7, &oracle, &format!("hit p{pair} C"));
+        }
+
+        pdf_bytes_len = rc.3.len();
+        let sr = ru.0 as i128 - rc.0 as i128;
+        let sv = ru.1 as i128 - rc.1 as i128;
+        let sw = ru.2 as i128 - rc.2 as i128;
+        println!(
+            "{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{}\t{u_reqs}\t{c_reqs}\t{pdf_bytes_len}",
+            ms(ru.0),
+            ms(rc.0),
+            msi(sr),
+            ms(ru.1),
+            ms(rc.1),
+            msi(sv),
+            ms(ru.2),
+            ms(rc.2),
+            rc.5,
+        );
+        if measured {
+            u_rast.push(ru.0);
+            c_rast.push(rc.0);
+            s_rast.push(sr);
+            u_vp.push(ru.1);
+            c_vp.push(rc.1);
+            s_vp.push(sv);
+            u_whole.push(ru.2);
+            c_whole.push(rc.2);
+            s_whole.push(sw);
+        }
+    }
+
+    println!(
+        "HIT_SUMMARY (n=7, pdf_bytes={pdf_bytes_len}): \
+         raster U={:.3}ms C={:.3}ms paired_save={:+.3}ms ({:.1}x) | \
+         edit_to_viewport U={:.3}ms C={:.3}ms paired_save={:+.3}ms ({:.2}x) | \
+         whole_edit_commit U={:.3}ms C={:.3}ms paired_save={:+.3}ms ({:.2}x)",
+        ms(median_u128(&u_rast)),
+        ms(median_u128(&c_rast)),
+        msi(median_i128(&s_rast)),
+        median_u128(&u_rast) as f64 / median_u128(&c_rast).max(1) as f64,
+        ms(median_u128(&u_vp)),
+        ms(median_u128(&c_vp)),
+        msi(median_i128(&s_vp)),
+        median_u128(&u_vp) as f64 / median_u128(&c_vp).max(1) as f64,
+        ms(median_u128(&u_whole)),
+        ms(median_u128(&c_whole)),
+        msi(median_i128(&s_whole)),
+        median_u128(&u_whole) as f64 / median_u128(&c_whole).max(1) as f64,
+    );
+
+    // Forced-miss overhead check (1 warmup + 5 measured): edit page 2 on every pair.
+    let mut mu_rast = Vec::new();
+    let mut mc_rast = Vec::new();
+    let mut ms_rast = Vec::new();
+    let mut mu_vp = Vec::new();
+    let mut mc_vp = Vec::new();
+    for idx in 0..6usize {
+        let measured = idx >= 1;
+        let u_first = idx % 2 == 0;
+        let edited_source = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[idx]);
+        let expected_head = (10 + idx + 1) as u64;
+
+        let run_u = |backend: &mut PreviewRasterBackend| {
+            let t_all = Instant::now();
+            std::fs::write(arm_u.run_dir.join("main.tex"), &edited_source).expect("write mu");
+            arm_u
+                .session
+                .request_source_revision(&disk_request())
+                .expect("req mu");
+            let mut res = preview_page_from_retention(
+                &arm_u.pool,
+                &arm_u.session,
+                &arm_u.run_token,
+                EditedInput::Disk,
+                target_2,
+                backend,
+                req,
+            )
+            .expect("uncached miss preview");
+            let vp_ns = t_all.elapsed().as_nanos();
+            let rast_ns = res.timings.raster.as_nanos();
+            let st = res.owner.try_continue().expect("continue mu");
+            assert!(!st.exit_failure && st.pages == 3);
+            let committed = res.owner.commit().expect("commit mu");
+            assert_eq!(committed.continuity_head, Some(expected_head));
+            (rast_ns, vp_ns, res.raster.rgba)
+        };
+
+        let run_c = |backend: &mut CachedPreviewRasterBackend| {
+            let t_all = Instant::now();
+            std::fs::write(arm_c.run_dir.join("main.tex"), &edited_source).expect("write mc");
+            arm_c
+                .session
+                .request_source_revision(&disk_request())
+                .expect("req mc");
+            let mut res = preview_page_from_retention_cached(
+                &arm_c.pool,
+                &arm_c.session,
+                &arm_c.run_token,
+                EditedInput::Disk,
+                target_2,
+                backend,
+                req,
+            )
+            .expect("cached miss preview");
+            let vp_ns = t_all.elapsed().as_nanos();
+            let rast_ns = res.timings.raster.as_nanos();
+            assert!(!res.raster_cache_hit, "page-2 edit must miss cache");
+            let st = res.owner.try_continue().expect("continue mc");
+            assert!(!st.exit_failure && st.pages == 3);
+            let committed = res.owner.commit().expect("commit mc");
+            assert_eq!(committed.continuity_head, Some(expected_head));
+            (rast_ns, vp_ns, res.raster)
+        };
+
+        let (ru, rc) = if u_first {
+            let ru = run_u(&mut uncached_backend);
+            let rc = run_c(&mut cached_backend);
+            (ru, rc)
+        } else {
+            let rc = run_c(&mut cached_backend);
+            let ru = run_u(&mut uncached_backend);
+            (ru, rc)
+        };
+        assert_eq!(ru.2, rc.2.rgba, "miss idx {idx}: RGBA diverged");
+        if measured {
+            mu_rast.push(ru.0);
+            mc_rast.push(rc.0);
+            ms_rast.push(rc.0 as i128 - ru.0 as i128);
+            mu_vp.push(ru.1);
+            mc_vp.push(rc.1);
+        }
+    }
+    println!(
+        "MISS_SUMMARY (n=5, forced page-2 edits): \
+         raster U={:.3}ms C_miss={:.3}ms paired_delta(C-U)={:+.3}ms | \
+         edit_to_viewport U={:.3}ms C_miss={:.3}ms | \
+         worker_reqs U={:?} C={:?}",
+        ms(median_u128(&mu_rast)),
+        ms(median_u128(&mc_rast)),
+        msi(median_i128(&ms_rast)),
+        ms(median_u128(&mu_vp)),
+        ms(median_u128(&mc_vp)),
+        worker_requests_sent(&uncached_backend),
+        worker_requests_sent(cached_backend.backend()),
+    );
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = uncached_backend {
+        warm.shutdown().expect("shutdown uncached warm worker");
+    }
+    cached_backend
+        .shutdown_worker()
+        .expect("shutdown cached warm worker");
+    let _ = std::fs::remove_dir_all(&root);
+}

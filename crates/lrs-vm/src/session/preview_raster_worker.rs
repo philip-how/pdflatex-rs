@@ -31,6 +31,7 @@
 //!   [`PreviewRasterError::WorkerUnavailable`] (no unsafe automatic reuse).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::preview::PausedPagePreview;
 use super::preview_raster::{
@@ -89,6 +90,13 @@ pub(crate) enum PreviewRasterBackend {
 }
 
 impl PreviewRasterBackend {
+    pub(crate) fn is_usable(&self) -> bool {
+        match self {
+            PreviewRasterBackend::SingleShot(_) => true,
+            PreviewRasterBackend::WarmWorker(worker) => worker.is_alive(),
+        }
+    }
+
     pub(crate) fn rasterize_preview(
         &mut self,
         preview: &PausedPagePreview,
@@ -103,11 +111,138 @@ impl PreviewRasterBackend {
     }
 }
 
+struct CachedPreviewFrame {
+    /// Exact complete standalone one-page preview PDF bytes (no unchecked digest).
+    pdf_bytes: Box<[u8]>,
+    /// 1-based physical page number of the exported committed page.
+    page_number: usize,
+    /// Conservative MediaBox extent validated against viewport requests.
+    viewport_size_bp: Option<[u32; 2]>,
+    /// Exact rasterization parameters (DPI and full-page or pixel viewport).
+    request: PreviewRasterRequest,
+    /// Shared immutable RGBA8888 bitmap (avoids cloning pixels on hit and miss).
+    raster: Arc<PreviewRasterResult>,
+}
+
+/// Crate-private, opt-in one-entry last-frame cache bound to one owned
+/// [`PreviewRasterBackend`] instance.
+///
+/// Owning the backend ensures renderer or configuration replacement requires a
+/// new cache instance and cannot leak pixels from a previous backend.
+pub(crate) struct CachedPreviewRasterBackend {
+    backend: PreviewRasterBackend,
+    last_frame: Option<CachedPreviewFrame>,
+}
+
+impl CachedPreviewRasterBackend {
+    pub(crate) fn new(backend: PreviewRasterBackend) -> Self {
+        Self {
+            backend,
+            last_frame: None,
+        }
+    }
+
+    pub(crate) fn backend(&self) -> &PreviewRasterBackend {
+        &self.backend
+    }
+
+    pub(crate) fn has_cached_frame(&self) -> bool {
+        self.last_frame.is_some()
+    }
+
+    pub(crate) fn clear_cache(&mut self) {
+        self.last_frame = None;
+    }
+
+    /// Clear any cached frame and, if backed by a warm worker, shut it down cleanly.
+    pub(crate) fn shutdown_worker(&mut self) -> Result<(), PreviewRasterError> {
+        self.last_frame = None;
+        match &mut self.backend {
+            PreviewRasterBackend::SingleShot(_) => Ok(()),
+            PreviewRasterBackend::WarmWorker(worker) => worker.shutdown(),
+        }
+    }
+
+    /// Drop any cached frame and return the owned [`PreviewRasterBackend`].
+    pub(crate) fn into_inner(self) -> PreviewRasterBackend {
+        self.backend
+    }
+
+    /// Rasterize an already-exported [`PausedPagePreview`], reusing the single
+    /// cached RGBA frame only when the exact complete PDF bytes, physical page,
+    /// page bounds, and raster request match identically and the owned backend
+    /// is verified healthy and ready.
+    ///
+    /// Returns `(raster, cache_hit)`.
+    pub(crate) fn rasterize_preview(
+        &mut self,
+        preview: &PausedPagePreview,
+        request: PreviewRasterRequest,
+    ) -> Result<(Arc<PreviewRasterResult>, bool), PreviewRasterError> {
+        let key_matches = self.last_frame.as_ref().is_some_and(|entry| {
+            entry.page_number == preview.page_number
+                && entry.request == request
+                && entry.viewport_size_bp == preview.viewport_size_bp
+                && entry.pdf_bytes.as_ref() == preview.bytes.as_slice()
+        });
+
+        if key_matches {
+            match &mut self.backend {
+                PreviewRasterBackend::WarmWorker(worker) => {
+                    if let Err(err) = worker.check_ready_for_cache_hit() {
+                        self.last_frame = None;
+                        return Err(err);
+                    }
+                    validate_preview_viewport_bounds(preview, request)?;
+                }
+                PreviewRasterBackend::SingleShot(rasterizer) => {
+                    validate_preview_viewport_bounds(preview, request)?;
+                    #[cfg(not(target_os = "linux"))]
+                    {
+                        let _ = rasterizer;
+                        self.last_frame = None;
+                        return Err(PreviewRasterError::UnsupportedPlatform(
+                            "in-memory Poppler preview rasterization requires Linux memfd",
+                        ));
+                    }
+                    #[cfg(target_os = "linux")]
+                    {
+                        validate_limits(rasterizer.limits())?;
+                    }
+                }
+            }
+            let entry = self.last_frame.as_ref().expect("matched cached entry");
+            return Ok((Arc::clone(&entry.raster), true));
+        }
+
+        match self.backend.rasterize_preview(preview, request) {
+            Ok(result) => {
+                let raster = Arc::new(result);
+                self.last_frame = Some(CachedPreviewFrame {
+                    pdf_bytes: Box::from(preview.bytes.as_slice()),
+                    page_number: preview.page_number,
+                    viewport_size_bp: preview.viewport_size_bp,
+                    request,
+                    raster: Arc::clone(&raster),
+                });
+                Ok((raster, false))
+            }
+            Err(err) => {
+                if !self.backend.is_usable() {
+                    self.last_frame = None;
+                }
+                Err(err)
+            }
+        }
+    }
+}
+
 /// Bounded reusable client owning one warm out-of-process Poppler worker child.
 pub(crate) struct WarmPopplerPreviewRasterizer {
     worker_path: PathBuf,
     limits: PreviewRasterLimits,
     poppler_version: (u16, u16, u16),
+    requests_sent: u64,
     #[cfg(target_os = "linux")]
     state: linux_impl::WorkerState,
 }
@@ -159,6 +294,7 @@ impl WarmPopplerPreviewRasterizer {
                 worker_path,
                 limits,
                 poppler_version,
+                requests_sent: 0,
                 state: linux_impl::WorkerState::Ready(live),
             })
         }
@@ -174,6 +310,10 @@ impl WarmPopplerPreviewRasterizer {
 
     pub(crate) fn poppler_version(&self) -> (u16, u16, u16) {
         self.poppler_version
+    }
+
+    pub(crate) fn requests_sent(&self) -> u64 {
+        self.requests_sent
     }
 
     pub(crate) fn is_alive(&self) -> bool {
@@ -264,6 +404,20 @@ impl WarmPopplerPreviewRasterizer {
         }
     }
 
+    pub(super) fn check_ready_for_cache_hit(&mut self) -> Result<(), PreviewRasterError> {
+        #[cfg(not(target_os = "linux"))]
+        {
+            Err(PreviewRasterError::UnsupportedPlatform(
+                "warm Poppler preview worker requires Linux",
+            ))
+        }
+
+        #[cfg(target_os = "linux")]
+        {
+            linux_impl::check_ready_for_cache_hit(&mut self.state, self.limits)
+        }
+    }
+
     fn rasterize_bytes(
         &mut self,
         pdf_bytes: &[u8],
@@ -279,7 +433,13 @@ impl WarmPopplerPreviewRasterizer {
 
         #[cfg(target_os = "linux")]
         {
-            linux_impl::rasterize_bytes(&mut self.state, self.limits, pdf_bytes, request)
+            linux_impl::rasterize_bytes(
+                &mut self.state,
+                &mut self.requests_sent,
+                self.limits,
+                pdf_bytes,
+                request,
+            )
         }
     }
 }
@@ -871,8 +1031,78 @@ mod linux_impl {
         Ok((live, poppler_version))
     }
 
+    pub(super) fn check_ready_for_cache_hit(
+        state: &mut WorkerState,
+        limits: PreviewRasterLimits,
+    ) -> Result<(), PreviewRasterError> {
+        let timeout_ms = validate_limits(limits)?;
+        let deadline = Instant::now().checked_add(limits.timeout).ok_or_else(|| {
+            PreviewRasterError::InvalidGeometry("raster timeout exceeds clock range".into())
+        })?;
+
+        match state {
+            WorkerState::Ready(live) => {
+                if live.next_request_id == 0 {
+                    return Err(PreviewRasterError::WorkerUnavailable(
+                        "warm Poppler worker request_id space exhausted".into(),
+                    ));
+                }
+            }
+            WorkerState::Closed => {
+                return Err(PreviewRasterError::WorkerUnavailable(
+                    "warm Poppler worker has been shut down".into(),
+                ));
+            }
+            WorkerState::Failed(reason) => {
+                return Err(PreviewRasterError::WorkerUnavailable(format!(
+                    "warm Poppler worker is unusable after earlier failure: {reason}"
+                )));
+            }
+        }
+
+        let mut stderr_buf = Vec::new();
+        let err = {
+            let WorkerState::Ready(live) = state else {
+                unreachable!("state checked Ready");
+            };
+            match live.guard.try_wait() {
+                Ok(Some(status)) => {
+                    drain_stderr_best_effort(
+                        live,
+                        &mut stderr_buf,
+                        limits.max_stderr_bytes,
+                        deadline,
+                        timeout_ms,
+                    );
+                    Some(PreviewRasterError::ProcessFailed {
+                        status_code: status.code(),
+                        signal: status.signal(),
+                        stderr: String::from_utf8_lossy(&stderr_buf).trim().to_string(),
+                    })
+                }
+                Ok(None) => check_idle_before_request(
+                    live,
+                    &mut stderr_buf,
+                    limits.max_stderr_bytes,
+                    deadline,
+                    timeout_ms,
+                )
+                .err(),
+                Err(io_err) => Some(PreviewRasterError::Io(format!(
+                    "waitpid(WNOHANG) on warm Poppler worker failed: {io_err}"
+                ))),
+            }
+        };
+
+        if let Some(err) = err {
+            return Err(poison(state, err));
+        }
+        Ok(())
+    }
+
     pub(super) fn rasterize_bytes(
         state: &mut WorkerState,
+        requests_sent: &mut u64,
         limits: PreviewRasterLimits,
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
@@ -968,6 +1198,7 @@ mod linux_impl {
             ) {
                 return Err(poison(state, err));
             }
+            *requests_sent = requests_sent.saturating_add(1);
             if let Err(err) = write_request_deadline(
                 live,
                 &req_raw,
