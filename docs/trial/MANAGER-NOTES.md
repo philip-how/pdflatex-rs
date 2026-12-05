@@ -178,11 +178,17 @@ when no exact capture exists, and later exact promotion. Three focused
 passes. Diff-only Grok GO; integrated locally:
 `node:delegated-task:command%3Amcp%3A9205ae2b-f2f7-4b11-a512-d90f970a8e69%3Adelegate-task%3A7dfaa530-a328-43df-9422-95a8269508ca`.
 
-Active Neon High exact displayed-page checkpoint experiment from `363b797b`:
+Completed Neon High exact displayed-page checkpoint experiment from `363b797b`:
 explicit opt-in, unchanged prefix proven by full admission, no replay when
 the physical page and stored boundary both exactly match. Task
 `node:delegated-task:command%3Amcp%3A7adf1fb2-aa80-4e9d-aae8-c950e449bb8b%3Adelegate-task%3A265e8bf0-ad1f-471e-8ba2-997b0abe97f6`.
 90-minute cap, no polling. Launch free 5,110,829,056 B.
+Candidate `325035be` in `t3-3d706a33-9628d93b1f0b89c2`. Four focused passes.
+Real 27-page paper, editing page 27 while viewing page 25: 68.044 to 30.324 ms
+median viewport latency, 37.753 ms paired saving, exact preview bytes and
+pixels. Final free space was 4,662,886,400 B, below the next first-build floor.
+Active Grok High source review with Fast off and 256k:
+`node:delegated-task:command%3Amcp%3A442f2c60-2c58-4651-a8fb-1fc5cd1399e1%3Adelegate-task%3Ab462705c-b539-40ee-bb41-42094d1e7316`.
 
 ## Provider switch and resume
 
