@@ -166,8 +166,13 @@ Completed focused build/test continuation:
 Refresh candidate `3efacbc8`: two focused passes, real 02010 early/late
 oracle parity. Early preview 62.086 to 68.496 ms with refresh; later preview
 233.853 to 50.999 ms, paired saving 182.854 ms. Capture/promotion overhead
-after early preview about 25.7 ms. Grok focused source gate active:
+after early preview about 25.7 ms. Grok found a post-preview overshoot defect:
 `node:delegated-task:command%3Amcp%3Acc1aae65-53a6-4a66-9742-2096c14ab3a4%3Adelegate-task%3A3dbf5a91-ff14-412a-b84f-6e917d382d93`.
+
+Hold refresh integration until overshot targets are explicitly skipped without
+staging an unrequested or mislabeled page. Active same-Neon repair:
+`node:delegated-task:command%3Amcp%3Aeef320b5-237e-4527-9fe3-2b50f3b32eea%3Athread-send%3A5ab7517f-c3cc-4c75-8c85-426e174241ac`.
+50-minute cap. Focused real multi-shipout regression only, no timing rerun.
 
 ## Provider switch and resume
 
