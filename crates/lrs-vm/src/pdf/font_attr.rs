@@ -150,6 +150,66 @@ impl Vm {
             }
         }
     }
+
+    /// Pure read-only counterpart of [`Vm::merge_pdf_font_attrs`] for
+    /// paused-owner preview export.  Returns `Ok(None)` without allocation
+    /// when no `\pdffontattr` or `\pdfnobuiltintounicode` entries exist, and
+    /// fails closed if an alias carries a conflicting attribute against its
+    /// canonical representative.
+    pub(crate) fn merged_pdf_font_attrs_for_preview(&self) -> Result<Option<FontAttrStore>, String> {
+        if self.pdf_font_attrs.is_empty() {
+            return Ok(None);
+        }
+        let Some(doc) = self.pdf_doc.as_ref() else {
+            return Ok(None);
+        };
+        let canonicals: BTreeSet<u32> = doc.font_canonicals().into_iter().collect();
+        let mut merged: Option<FontAttrStore> = None;
+        for index in 1..self.fonts.len() {
+            let font = FontId(index as u32);
+            if !self
+                .font_expand
+                .get(font)
+                .map(|info| info.used)
+                .unwrap_or(false)
+            {
+                continue;
+            }
+            let mut base = font;
+            while let Some(outer) = self.font_expand.auto_expand_base(base) {
+                base = outer;
+            }
+            let target = doc
+                .canonical_font(&self.font(base).name)
+                .unwrap_or(base.0);
+            if target != font.0 && canonicals.contains(&target) {
+                let representative = FontId(target);
+                let store = merged.as_ref().unwrap_or(&self.pdf_font_attrs);
+                let rep_attr = store.attr(representative).map(Vec::from);
+                let alias_attr = store.attr(font).map(Vec::from);
+                match (rep_attr, alias_attr) {
+                    (None, Some(attr)) => {
+                        merged
+                            .get_or_insert_with(|| self.pdf_font_attrs.clone())
+                            .set_attr(representative, attr);
+                    }
+                    (Some(attr), None) => {
+                        merged
+                            .get_or_insert_with(|| self.pdf_font_attrs.clone())
+                            .set_attr(font, attr);
+                    }
+                    (Some(rep), Some(alias)) if rep != alias => {
+                        return Err(format!(
+                            "conflicting \\pdffontattr between canonical font {} and alias {}",
+                            representative.0, font.0
+                        ));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(merged)
+    }
 }
 
 #[cfg(test)]

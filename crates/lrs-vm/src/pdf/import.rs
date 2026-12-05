@@ -597,6 +597,14 @@ impl SourceCache {
         self.entries.is_empty() && self.released.is_none()
     }
 
+    /// True if any open imported PDF still has queued indirect objects that
+    /// have not yet been flushed into the destination `ObjectStore`.
+    pub(crate) fn has_pending_queue(&self) -> bool {
+        self.entries
+            .values()
+            .any(|entry| !entry.source.queue.is_empty())
+    }
+
     /// `find_add_document` (`pdftoepdf.cc:186-226`).  Reuse an open document
     /// without touching its copied-object map; reuse a released document only
     /// when the file has not changed, then the caller starts with an empty

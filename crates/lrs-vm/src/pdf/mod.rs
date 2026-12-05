@@ -236,10 +236,18 @@ impl PdfDocument {
 
 /// One committed page.  The parent is the source-created Pages object
 /// (`pdftex.web:19408-19422`).
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct CommittedPage {
     object: PdfObjId,
     parent: PdfObjId,
+}
+
+/// Selected committed page identity for crate-private one-page preview export.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct PreviewPageSelection {
+    pub(crate) page_number: usize,
+    pub(crate) page_object: PdfObjId,
+    pub(crate) parent_object: PdfObjId,
 }
 
 /// The object numbers reserved at the start of one accepted page
@@ -390,6 +398,18 @@ impl PdfDocument {
 
     pub(crate) fn first_page(&self) -> Option<PdfObjId> {
         self.pages.first().map(|page| page.object)
+    }
+
+    pub(crate) fn last_committed_page(&self) -> Option<PreviewPageSelection> {
+        self.pages.last().map(|page| PreviewPageSelection {
+            page_number: self.pages.len(),
+            page_object: page.object,
+            parent_object: page.parent,
+        })
+    }
+
+    pub(crate) fn has_pages_object(&self, id: PdfObjId) -> bool {
+        self.pages_objects.contains(&id)
     }
 
     /// Register a font resource under its canonical VM font number.  The
@@ -592,7 +612,7 @@ impl PdfDocument {
     }
 
     fn write_font_objects(
-        &mut self,
+        &self,
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
@@ -607,26 +627,26 @@ impl PdfDocument {
         // body is written immediately.  Programs/descriptors are written only
         // afterwards by `writefontstuff`.  Keeping this order is required for
         // source object numbers and object-stream membership.
-        let mut enc_used: HashMap<Vec<u8>, BTreeSet<u8>> = HashMap::new();
+        let mut enc_used: HashMap<&[u8], BTreeSet<u8>> = HashMap::new();
         for font in &self.fonts {
-            if let Some(enc_file) = &font.face.enc_file {
+            if let Some(enc_file) = font.face.enc_file.as_deref() {
                 enc_used
-                    .entry(enc_file.clone())
+                    .entry(enc_file)
                     .or_default()
                     .extend(font.used.iter().copied());
             }
         }
-        let mut enc_objects: HashMap<Vec<u8>, PdfObjId> = HashMap::new();
-        let mut enc_order: Vec<Vec<u8>> = Vec::new();
+        let mut enc_objects: HashMap<&[u8], PdfObjId> = HashMap::new();
+        let mut enc_order: Vec<&[u8]> = Vec::new();
         let mut widths: Vec<Option<PdfObjId>> = vec![None; self.fonts.len()];
 
         for index in (0..self.fonts.len()).rev() {
             let font = &self.fonts[index];
-            if let Some(enc_file) = font.face.enc_file.as_ref() {
+            if let Some(enc_file) = font.face.enc_file.as_deref() {
                 if !enc_objects.contains_key(enc_file) {
                     let object = objects.reserve(PdfObjectKind::Other);
-                    enc_objects.insert(enc_file.clone(), object);
-                    enc_order.push(enc_file.clone());
+                    enc_objects.insert(enc_file, object);
+                    enc_order.push(enc_file);
                 }
             }
             let (first, last) = font::char_range(font.info.bc, font.info.ec, &font.used);
@@ -652,10 +672,10 @@ impl PdfDocument {
             let font = &self.fonts[index];
             font_cache.mark_native_used(
                 objects,
-                &font.face.clone(),
-                &font.info.clone(),
+                &font.face,
+                &font.info,
                 font.x_height,
-                &font.used.clone(),
+                &font.used,
             );
         }
         font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
@@ -663,16 +683,17 @@ impl PdfDocument {
         // `write_fontencodings` runs after descriptors and before font
         // dictionaries; the object numbers were reserved above.
         enc_order.sort();
-        for enc_file in &enc_order {
+        for &enc_file in &enc_order {
             let object = enc_objects[enc_file];
             let face_encoding = self
                 .fonts
                 .iter()
-                .find(|font| font.face.enc_file.as_ref() == Some(enc_file))
-                .map(|font| font.face.encoding.clone())
+                .find(|font| font.face.enc_file.as_deref() == Some(enc_file))
+                .map(|font| &font.face.encoding)
                 .expect("encoding came from a font");
-            let used_union = enc_used.get(enc_file).cloned().unwrap_or_default();
-            let body = Self::encoding_body(&face_encoding, &used_union);
+            let empty = BTreeSet::new();
+            let used_union = enc_used.get(enc_file).unwrap_or(&empty);
+            let body = Self::encoding_body(face_encoding, used_union);
             objects.put_level(object, body, 1);
         }
 
@@ -687,26 +708,22 @@ impl PdfDocument {
 
         for index in font_order {
             let font = &self.fonts[index];
-            let (face_encoding, tfm_name, enc_file, info, used, font_object) = (
-                font.face.encoding.clone(),
-                font.face.tfm_name.clone(),
-                font.face.enc_file.clone(),
-                font.info.clone(),
-                font.used.clone(),
-                font.object,
-            );
-            let descriptor_key = font.face.descriptor_key.clone();
+            let face_encoding = &font.face.encoding;
+            let tfm_name = &font.face.tfm_name;
+            let enc_file = font.face.enc_file.as_deref();
+            let info = &font.info;
+            let used = &font.used;
+            let font_object = font.object;
+            let descriptor_key = &font.face.descriptor_key;
             let shared = font_cache
-                .shared_font_objects(&descriptor_key)
+                .shared_font_objects(descriptor_key)
                 .ok_or_else(|| format!("missing shared descriptor for {tfm_name}"))?;
             let name = font_cache
-                .font_name(&descriptor_key)
+                .font_name(descriptor_key)
                 .ok_or_else(|| format!("missing font name for {tfm_name}"))?;
-            let (first, last) = font::char_range(info.bc, info.ec, &used);
+            let (first, last) = font::char_range(info.bc, info.ec, used);
             let widths = widths[index].expect("reserved in the width phase");
-            let encoding = enc_file
-                .as_ref()
-                .and_then(|file| enc_objects.get(file).copied());
+            let encoding = enc_file.and_then(|file| enc_objects.get(file).copied());
             // writefont.c: `fixedgentounicode > 0 && fo->fd != NULL &&
             // !pdffontnobuiltintounicode[fo->tex_font]`.  The custom
             // `\pdffontattr` string is printed only after this built-in
@@ -715,8 +732,7 @@ impl PdfDocument {
                 && !map.is_empty()
                 && !font_attrs.nobuiltin(crate::ids::FontId(font.canonical))
             {
-                let cmap =
-                    font::write_tounicode(&face_encoding, &tfm_name, enc_file.as_deref(), map);
+                let cmap = font::write_tounicode(face_encoding, tfm_name, enc_file, map);
                 let (payload, filter) = compress_bytes(&cmap, compress);
                 Some(Self::add_stream_body(objects, &payload, filter, ""))
             } else {
@@ -810,8 +826,9 @@ impl PdfDocument {
     /// the returned length and publishes the bytes.  `pages_attr` is read at
     /// this document-finalization point, so a late `\pdfpagesattr` applies to
     /// the root Pages object as in pdfTeX.
+    #[allow(clippy::too_many_arguments)]
     pub fn finish(
-        mut self,
+        self,
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
@@ -821,6 +838,94 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<FinishedPdf, String> {
+        let bytes = self.finish_pages(
+            &self.pages,
+            &self.pages_objects,
+            objects,
+            gentounicode,
+            map,
+            pages_attr,
+            metadata,
+            font_cache,
+            font_attrs,
+            omit_charset,
+            true,
+        )?;
+        Ok(FinishedPdf {
+            pages: self.pages.len(),
+            output_name: self.output_name,
+            bytes,
+        })
+    }
+
+    /// Finalize one already-committed page into standalone one-page PDF bytes
+    /// without mutating `self`.  `objects` and `font_cache` must be preview-
+    /// local copies; `map` and `font_attrs` are borrowed immutably.  Outlines,
+    /// named destinations, Info and custom catalog/names/trailer entries are
+    /// suppressed.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn finish_one_page_preview(
+        &self,
+        selection: PreviewPageSelection,
+        objects: &mut ObjectStore,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+        font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
+        omit_charset: bool,
+    ) -> Result<Vec<u8>, String> {
+        if selection.page_number == 0 || !self.has_pages_object(selection.parent_object) {
+            return Err("preview selection parent Pages object is not registered".to_string());
+        }
+        let selected = [CommittedPage {
+            object: selection.page_object,
+            parent: selection.parent_object,
+        }];
+        let parents = [selection.parent_object];
+        let metadata = meta::PdfMetaRender {
+            info_custom: None,
+            omit_info: true,
+            omit_date: true,
+            suppress_ptex: 0,
+            ptex_underscore: false,
+            creation_date: String::new(),
+            catalog_toks: None,
+            names_toks: None,
+            openaction: None,
+            outline: None,
+            trailer_toks: None,
+            trailer_id: None,
+        };
+        self.finish_pages(
+            &selected,
+            &parents,
+            objects,
+            gentounicode,
+            map,
+            None,
+            metadata,
+            font_cache,
+            font_attrs,
+            omit_charset,
+            false,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finish_pages(
+        &self,
+        pages: &[CommittedPage],
+        pages_objects: &[PdfObjId],
+        objects: &mut ObjectStore,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+        pages_attr: Option<&[u8]>,
+        metadata: crate::pdf::meta::PdfMetaRender,
+        font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
+        omit_charset: bool,
+        include_dest_names: bool,
+    ) -> Result<Vec<u8>, String> {
         self.write_font_objects(
             objects,
             gentounicode,
@@ -829,7 +934,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
         )?;
-        let root = self.build_pages_tree(objects, pages_attr)?;
+        let root = Self::build_pages_tree_for(pages, pages_objects, objects, pages_attr)?;
 
         // `<Output outlines>` (`pdftex.web:19739-19792`): the root outline
         // object is allocated after the pages tree and before the name tree.
@@ -838,7 +943,11 @@ impl PdfDocument {
             .as_ref()
             .map(|outline| Self::write_outlines(objects, outline));
 
-        let dest_names: Vec<(Vec<u8>, PdfObjId)> = objects.dest_names().to_vec();
+        let dest_names: Vec<(Vec<u8>, PdfObjId)> = if include_dest_names {
+            objects.dest_names().to_vec()
+        } else {
+            Vec::new()
+        };
         let names_tree =
             Self::build_name_tree(objects, &dest_names, metadata.names_toks.as_deref());
 
@@ -875,19 +984,14 @@ impl PdfDocument {
             Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
-        let bytes = objects.finish(
+        objects.finish(
             catalog,
             info,
             metadata.trailer_toks.as_deref(),
             metadata.trailer_id.as_deref(),
             self.config.major_version,
             self.config.minor_version,
-        )?;
-        Ok(FinishedPdf {
-            pages: self.pages.len(),
-            output_name: self.output_name,
-            bytes,
-        })
+        )
     }
 
     /// `<Output outlines>`/`<Output PDF outline entries>` (`pdftex.web`).
@@ -1052,8 +1156,9 @@ impl PdfDocument {
         Some(objects.add_level(PdfObjectKind::Other, dict, 1))
     }
 
-    fn build_pages_tree(
-        &self,
+    fn build_pages_tree_for(
+        committed_pages: &[CommittedPage],
+        pages_objects: &[PdfObjId],
         objects: &mut ObjectStore,
         pages_attr: Option<&[u8]>,
     ) -> Result<PdfObjId, String> {
@@ -1084,9 +1189,8 @@ impl PdfDocument {
         }
 
         let mut level = Vec::new();
-        for pages_object in &self.pages_objects {
-            let pages: Vec<_> = self
-                .pages
+        for pages_object in pages_objects {
+            let pages: Vec<_> = committed_pages
                 .iter()
                 .filter(|page| page.parent == *pages_object)
                 .map(|page| page.object)
@@ -1167,6 +1271,57 @@ impl PdfDocument {
         fill(&root, None, objects, pages_attr, true)?;
         Ok(root_id)
     }
+}
+
+/// Test-only reference exporter reproducing the historical staged-capture +
+/// `deep_clone_vm` one-page preview route (without writing a file).
+#[cfg(test)]
+pub(crate) fn baseline_export_one_page_preview_bytes(vm: &mut crate::Vm) -> Result<Vec<u8>, String> {
+    let mut doc = vm
+        .pdf_doc
+        .take()
+        .ok_or_else(|| "baseline preview export: no PDF document".to_string())?;
+    let selected = doc
+        .pages
+        .last()
+        .copied()
+        .ok_or_else(|| "baseline preview export: no committed page".to_string())?;
+    doc.pages = vec![selected];
+    vm.state.pdf_objects.clear_dest_names_for_preview();
+    let gentounicode = vm.eqtb.int_par(crate::eqtb::PDF_GEN_TOUNICODE_CODE) > 0;
+    let omit_charset = vm.eqtb.int_par(crate::eqtb::PDF_OMIT_CHARSET_CODE) != 0;
+    let map = vm.pdf.glyph_to_unicode.clone();
+    let metadata = meta::PdfMetaRender {
+        info_custom: None,
+        omit_info: true,
+        omit_date: true,
+        suppress_ptex: 0,
+        ptex_underscore: false,
+        creation_date: String::new(),
+        catalog_toks: None,
+        names_toks: None,
+        openaction: None,
+        outline: None,
+        trailer_toks: None,
+        trailer_id: None,
+    };
+    let finished = doc.finish(
+        &mut vm.state.pdf_objects,
+        gentounicode,
+        &map,
+        None,
+        metadata,
+        &mut vm.pdf_font_cache,
+        &vm.pdf_font_attrs,
+        omit_charset,
+    )?;
+    if finished.pages != 1 {
+        return Err(format!(
+            "baseline preview export: expected one page, finalizer reported {}",
+            finished.pages
+        ));
+    }
+    Ok(finished.bytes)
 }
 
 #[cfg(test)]
