@@ -116,10 +116,16 @@ Sixteen focused passes. Grok High scoped GO (Fast off, 256k):
 `node:delegated-task:command%3Amcp%3Af199ae34-5c15-4b23-8cc1-8d33967e4cc7%3Adelegate-task%3A189dfcea-04ac-46ad-8c05-a5c5f5b2cd54`.
 Integrated locally. Both digest comparisons and error order retained.
 
-Active Neon High long-document preview export optimization from `68125c3b`.
+Completed Neon High long-document preview export optimization from `68125c3b`.
 Task `node:delegated-task:command%3Amcp%3Adaa196ed-c99d-425f-8bc9-aacb48f78963%3Adelegate-task%3A970fab98-6497-485a-a996-0bdf5f86d8a5`.
 One source improvement and paired check, no polling; 100-minute cap.
 Launch free about 5.28 GB.
+
+Preview export candidate `050ab654`: 27-page export 14.449 to 3.053 ms,
+export+raster paired saving 14.852 ms, 9 exact viewport comparisons,
+21 focused passes. Limited typed fast path, others use existing export.
+Focused Grok High review active, Fast off, 256k:
+`node:delegated-task:command%3Amcp%3A0e6cdcbd-a6af-4e65-9139-e8f139341cd1%3Adelegate-task%3A16da1e04-9ffb-43ef-950a-7be2475ca9d6`.
 
 ## Provider switch and resume
 
