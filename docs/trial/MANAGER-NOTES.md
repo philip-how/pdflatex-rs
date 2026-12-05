@@ -23,11 +23,20 @@ The original GLM task failed at the provider limit. It is terminal, as are the
 earlier delegates. At preflight the trial tree was clean, no cargo/rustc process
 was found, and /var/tmp had 5,513,019,392 bytes free. The audit needs no build.
 
-Active 2026-12-05 UTC: Antigravity Gemini 4 Neon High, isolated audit, base
-`ba38abeb`, 60-minute cap. Completion wakes the manager. No polling.
-Task `node:delegated-task:command%3Amcp%3A6b513606-e615-4ae2-84ae-63ef823c9fd2%3Adelegate-task%3A6cf613bf-4380-49f2-bfa2-3b8b6f11bded`.
-Next decision after completion: read the packet and compare independent Grok
-and Sol review findings on the same evidence if a timing result is supportable.
+Neon audit completed 2026-12-05T04:02:48Z. Task
+`node:delegated-task:command%3Amcp%3A6b513606-e615-4ae2-84ae-63ef823c9fd2%3Adelegate-task%3A6cf613bf-4380-49f2-bfa2-3b8b6f11bded`.
+Local candidate `7173c54f` in `t3-dd4f10ac-535f4369a4150f15`, packet
+`docs/trial/raster-transport-evidence-audit-2026-12-05`. Root reran the manifest
+and verifier successfully. The run is a fixed-PDF signal with a confirmed
+first-build storage floor violation and incomplete logs. Disposition pending review.
+
+Active independent Codex 6.2 Sol High review, task
+`node:delegated-task:command%3Amcp%3Ad958b18e-9a51-45b8-8f75-c85b4fa6ebe3%3Adelegate-task%3Aaad9ef89-89ec-4756-b58d-4f749b85be05`.
+Two Cursor Grok 4.7 High attempts, `25949a03` and `ca0e95fa`, used
+`contextWindow=256k`, `fastMode=false`, and failed at SDK worker registration.
+Both are terminal. No further retry or alternate provider used for Grok.
+Completion wakes the manager. No polling. Root will assess the final review
+before accepting the report or authorizing another run.
 
 ## Preserved raster transport run
 
