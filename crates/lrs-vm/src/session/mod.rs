@@ -37,6 +37,9 @@ mod observation;
 mod observation_tests;
 #[cfg(test)]
 mod page_threshold_tests;
+mod preview;
+#[cfg(test)]
+mod preview_tests;
 #[cfg(test)]
 mod progressive_pause_tests;
 mod retention;
@@ -75,6 +78,8 @@ pub(crate) use observation::{
     ObservationUnavailable, OutputEvent, OutputRole, ReadPhase, ResolverBaselineIdentity,
     SourceOrigin, TargetIdentity,
 };
+#[allow(unused_imports)]
+pub(crate) use preview::{PausedPagePreview, PreviewExportError};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

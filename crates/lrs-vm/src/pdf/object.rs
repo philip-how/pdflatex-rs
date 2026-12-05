@@ -416,6 +416,11 @@ impl ObjectStore {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn clear_dest_names_for_preview(&mut self) {
+        self.dest_names.clear();
+    }
+
     pub(crate) fn raw_object_counters(&self) -> (i32, i32, i32, i32) {
         (self.user_count, self.last_obj, self.xform_count, self.last_xform)
     }
@@ -432,6 +437,48 @@ impl ObjectStore {
         id.0.checked_sub(1)
             .and_then(|index| self.slots.get(index as usize))
             .is_some_and(|slot| slot.used)
+    }
+
+    /// Clone only the serialization-relevant state needed to finalize a
+    /// standalone one-page preview without mutating the live owner.
+    ///
+    /// Persistent raw/form/ximage token definitions, object identifiers and
+    /// named destinations are omitted because preview finalization only fills
+    /// font objects, the one-page `/Pages` node, the catalog and xref/object
+    /// streams, and never emits a cross-page name tree.
+    pub(crate) fn clone_for_preview_finalization(&self) -> ObjectStore {
+        let slots = self
+            .slots
+            .iter()
+            .map(|slot| ObjectEntry {
+                kind: slot.kind,
+                raw: None,
+                form: None,
+                ximage: None,
+                rejected: false,
+                ident: None,
+                defined: false,
+                annot: false,
+                scheduled: false,
+                body: slot.body.clone(),
+                used: slot.used,
+                os: slot.os,
+            })
+            .collect();
+        ObjectStore {
+            slots,
+            user_count: 0,
+            last_obj: 0,
+            xform_count: 0,
+            last_xform: 0,
+            dest_names: Vec::new(),
+            object_stream_level: self.object_stream_level,
+            object_streams_enabled: self.object_streams_enabled,
+            stream_compress_level: self.stream_compress_level,
+            active_stream: self.active_stream.clone(),
+            completed_streams: self.completed_streams.clone(),
+            write_log: self.write_log.clone(),
+        }
     }
 
     /// Validate a runtime table against this persistent object table without

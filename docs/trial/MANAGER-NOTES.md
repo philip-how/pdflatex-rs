@@ -22,12 +22,22 @@ paired run: 47.063 to 36.266 ms median, paired saving 10.979 ms with
 exact preview PDF, bitmap and final publication. The old arm includes
 the staged snapshot drop within the wall. Eight focused preview and
 three PDF tests passed. No second benchmark planned.
-Active focused Codex 6.2 Sol High source gate:
-`node:delegated-task:command%3Amcp%3A155a26e6-9d3b-481b-91b6-642f91237bd1%3Adelegate-task%3Abe3731e2-6591-439e-a9d6-3c2102421b81`.
-15-minute cap, completion wakes root. Next engineering decision should
-target the roughly 21 ms remaining raster path or the still-expensive
-edited instantiation where a concrete design can remove work. Avoid
-another general benchmark campaign.
+Focused Codex 6.2 Sol High source gate caught an image whose color-space
+object was still unwritten at the pause. Root added a conservative preview
+refusal for explicit image color spaces and a two-page regression fixture.
+The same owner continued and published exactly. Release verification on the
+fixed source: nine preview tests passed, one performance case ignored, and
+three PDF tests passed. The performance numbers above are from the measured
+candidate before the small refusal. The earlier 834-test suite is historical.
+Build logs and frozen helpers: `/var/tmp/lrs-preview-fix-build`.
+Root reclaimed 408,975,867 bytes in inactive .rlib/.rmeta files from two old
+targets, after checking no writers and preserving 2,000 pins.
+Receipt: `/var/tmp/latex-rs-cache-maintenance-2026-12-05-preview-fix.json`.
+
+Next target: remove file writes and full-page bitmap work from viewport
+previews. Root probed the retained article preview with the same Poppler:
+stdin PDF equals path input and two 900x600 crops at 150 DPI exactly match
+the corresponding full-page pixels. This is a feasibility check, not timing.
 
 ## Provider switch and resume
 

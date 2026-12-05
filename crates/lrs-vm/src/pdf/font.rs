@@ -670,6 +670,22 @@ impl FontCache {
             && self.map_events.is_empty()
     }
 
+    /// Clone only the descriptor and subset-tag tables mutated during PDF
+    /// document finalization, skipping the parsed font map (`pdftex.map`),
+    /// face lookup caches, warnings and map events that finalization never
+    /// reads.
+    pub(crate) fn clone_for_finalization(&self) -> FontCache {
+        FontCache {
+            map: FontMap::default(),
+            faces: HashMap::new(),
+            replacement_faces: HashMap::new(),
+            descriptors: self.descriptors.clone(),
+            used_tags: self.used_tags.clone(),
+            warnings: Vec::new(),
+            map_events: Vec::new(),
+        }
+    }
+
     /// Resolve and cache the face for one VM font record.  The map lookup is
     /// pinned to this font id: a later map mutation cannot change a face that
     /// has already been used, but a newly loaded font record performs a fresh

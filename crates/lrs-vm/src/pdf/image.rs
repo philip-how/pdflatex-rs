@@ -271,6 +271,15 @@ impl ImageStore {
         self.table.entries.len()
     }
 
+    /// Explicit color spaces can refer to source PDF objects that are only
+    /// written at a later shipout.
+    pub(crate) fn has_explicit_color_space(&self) -> bool {
+        self.table
+            .entries
+            .iter()
+            .any(|image| image.colorspace_ref != 0)
+    }
+
     /// First shared transparent page-group object recorded by a persisted
     /// alpha PNG.  `undumpimagemeta` restores image metadata but not the C
     /// `transparent_page_group` global; the object itself is in `obj_tab`.

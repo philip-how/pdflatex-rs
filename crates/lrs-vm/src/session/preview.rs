@@ -1,0 +1,532 @@
+//! Crate-private, opt-in one-page preview export from a live paused
+//! [`CompileAttempt`].
+//!
+//! This exports standalone one-page PDF bytes for the last actually shipped
+//! page directly from already-committed PDF page objects and only the PDF
+//! finalization state needed by the existing [`PdfDocument`] / [`ObjectStore`]
+//! finalizer:
+//!
+//! - borrows `&self` (the paused owner, `Vm`, `PdfDocument`, `GlyphToUnicode`,
+//!   and empty `FontAttrStore` are never mutated or cloned as a whole);
+//! - clones only finalization-mutable PDF tables (`ObjectStore` serialization
+//!   state without persistent definitions or named destinations, and
+//!   `FontCache` descriptors/subset tags without the parsed font map or face
+//!   lookup caches);
+//! - never calls `snapshot_staged_replacement`, `deep_clone_vm`, TeX replay,
+//!   staging, promotion, file publication, or disk I/O;
+//! - preserves pause, liveness, continuity ticket/request currency, output
+//!   mode, frozen-page, and fail-closed semantic checks.
+
+use crate::eqtb::{
+    PDF_COMPRESS_LEVEL_CODE, PDF_DRAFTMODE_CODE, PDF_GEN_TOUNICODE_CODE, PDF_MAJOR_VERSION_CODE,
+    PDF_MINOR_VERSION_CODE, PDF_OMIT_CHARSET_CODE, PDF_OUTPUT_CODE, PDF_PAGES_ATTR_LOC,
+};
+use crate::pdf::PdfObjId;
+
+use super::continuity::ContinuityError;
+use super::{AttemptPhase, CompileAttempt};
+
+/// In-memory one-page PDF preview returned by
+/// [`CompileAttempt::export_last_shipped_page_preview`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PausedPagePreview {
+    /// Complete standalone one-page PDF bytes for the last actually shipped page.
+    pub(crate) bytes: Vec<u8>,
+    /// 1-based physical page number of the exported committed page.
+    pub(crate) page_number: usize,
+    /// Object id of the exported committed `/Page` dictionary.
+    pub(crate) page_object: PdfObjId,
+    /// Object id of the exported page's `/Parent` `/Pages` dictionary.
+    pub(crate) parent_object: PdfObjId,
+    /// Continuity request epoch verified at export time, if continuity is enabled.
+    pub(crate) continuity_request_epoch: Option<u64>,
+    /// Continuity publication head verified at export time, if continuity is enabled.
+    pub(crate) continuity_head: Option<u64>,
+    /// Continuity checkpoint generation verified at export time, if continuity is enabled.
+    pub(crate) continuity_generation: Option<u64>,
+}
+
+/// Typed fail-closed refusal for paused-owner one-page preview export.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PreviewExportError {
+    /// The attempt is not paused at a safe snapshot boundary.
+    NotPaused,
+    /// The attempt VM is finished, fatal, or PDF-aborted.
+    NotLive(&'static str),
+    /// The attempt's continuity ticket, request epoch, head, generation, or
+    /// verified world is no longer current.
+    Continuity(ContinuityError),
+    /// No committed PDF page exists to export.
+    NoCommittedPage,
+    /// Output mode, draft mode, PDF version, or compression settings are
+    /// unsupported or inconsistent with the frozen PDF header.
+    UnsupportedOutputMode(String),
+    /// Page settings or committed page objects are not frozen and quiescent.
+    NonFrozenPage(String),
+    /// Document-level inherited `/Pages` attributes, custom `/Catalog`,
+    /// `/Names`, `/Trailer`, or conflicting font attributes cannot be safely
+    /// established by a one-page preview.
+    UnsupportedSemantics(String),
+    /// Active loaded-checkpoint tracking guard or other unsupported session state.
+    Unsupported(String),
+    /// The existing PDF finalizer refused to serialize the preview.
+    Finalization(String),
+}
+
+impl std::fmt::Display for PreviewExportError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PreviewExportError::NotPaused => {
+                write!(f, "attempt is not paused at a snapshot boundary")
+            }
+            PreviewExportError::NotLive(reason) => write!(f, "preview attempt not live: {reason}"),
+            PreviewExportError::Continuity(error) => {
+                write!(f, "preview continuity refused: {error}")
+            }
+            PreviewExportError::NoCommittedPage => {
+                write!(f, "no committed PDF page is available to preview")
+            }
+            PreviewExportError::UnsupportedOutputMode(reason) => {
+                write!(f, "unsupported preview output mode: {reason}")
+            }
+            PreviewExportError::NonFrozenPage(reason) => {
+                write!(f, "preview page state is not frozen: {reason}")
+            }
+            PreviewExportError::UnsupportedSemantics(reason) => {
+                write!(f, "unsupported preview document semantics: {reason}")
+            }
+            PreviewExportError::Unsupported(reason) => {
+                write!(f, "preview export unsupported: {reason}")
+            }
+            PreviewExportError::Finalization(reason) => {
+                write!(f, "preview PDF finalization failed: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for PreviewExportError {}
+
+impl CompileAttempt {
+    /// Export standalone one-page PDF bytes for the last actually shipped page
+    /// of this paused attempt, without mutating the live owner, cloning the
+    /// full VM, staging, promoting, publishing, or writing files.
+    pub(crate) fn export_last_shipped_page_preview(
+        &self,
+    ) -> Result<PausedPagePreview, PreviewExportError> {
+        if self.phase != AttemptPhase::Paused || self.paused_at.is_none() {
+            return Err(PreviewExportError::NotPaused);
+        }
+        if self.vm.loaded_checkpoint_tracking != crate::LoadedCheckpointTracking::Disabled {
+            return Err(PreviewExportError::Unsupported(
+                "active loaded-checkpoint tracking guards are not preview-exportable".into(),
+            ));
+        }
+        if self.vm.done {
+            return Err(PreviewExportError::NotLive("attempt VM is already done"));
+        }
+        if self.vm.fatal {
+            return Err(PreviewExportError::NotLive("attempt VM is in a fatal state"));
+        }
+        if self.vm.pdf_aborted {
+            return Err(PreviewExportError::NotLive("PDF output has been aborted"));
+        }
+        if !self.vm.pdf_form_active.is_empty() {
+            return Err(PreviewExportError::NonFrozenPage(
+                "active Form XObject write is in progress".into(),
+            ));
+        }
+        if !self.vm.pdf_pending_objects.is_empty() {
+            return Err(PreviewExportError::NonFrozenPage(
+                "pending shipout objects have not been flushed".into(),
+            ));
+        }
+        if !self.vm.pdf_marks.annots.is_empty()
+            || !self.vm.pdf_marks.links.is_empty()
+            || !self.vm.pdf_marks.dests.is_empty()
+        {
+            return Err(PreviewExportError::NonFrozenPage(
+                "in-flight page marks have not been finalized".into(),
+            ));
+        }
+        if self.vm.state.pdf_imports.has_pending_queue() {
+            return Err(PreviewExportError::NonFrozenPage(
+                "imported PDF resource queue has not been flushed".into(),
+            ));
+        }
+
+        // An emitted image can refer to an object the owner will write on a
+        // later page. Until preview tracks those dependencies, refuse explicit
+        // color spaces, including those registered for an earlier page.
+        if self.vm.state.pdf_images.has_explicit_color_space() {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "explicit image color-space references are unsupported by one-page preview".into(),
+            ));
+        }
+
+        let (continuity_request_epoch, continuity_head, continuity_generation) =
+            match &self.continuity {
+                Some(ticket) => {
+                    let owner = ticket.handle().borrow();
+                    owner
+                        .check_publication(ticket)
+                        .map_err(PreviewExportError::Continuity)?;
+                    let world = owner.current_world().ok_or_else(|| {
+                        PreviewExportError::Continuity(ContinuityError::WorldUnavailable(
+                            "continuity owner has no verified current world",
+                        ))
+                    })?;
+                    if owner.latest_source() != Some(ticket.requested_source()) {
+                        return Err(PreviewExportError::Continuity(
+                            ContinuityError::SourceRequestMismatch(
+                                "ticket requested source does not match latest registered source"
+                                    .into(),
+                            ),
+                        ));
+                    }
+                    if let Some(bound_digest) = ticket.bound_world_digest() {
+                        if bound_digest != world.world_digest() {
+                            return Err(PreviewExportError::Continuity(
+                                ContinuityError::StaleWorld(
+                                    "ticket world digest no longer matches current continuity world"
+                                        .into(),
+                                ),
+                            ));
+                        }
+                    }
+                    if let (Some(declared), Some(main)) =
+                        (ticket.source_sha256(), ticket.bound_main())
+                    {
+                        if declared != main.raw_sha256 {
+                            return Err(PreviewExportError::Continuity(
+                                ContinuityError::SourceRequestMismatch(
+                                    "ticket source digest does not match admitted main source"
+                                        .into(),
+                                ),
+                            ));
+                        }
+                    }
+                    if let Some(parent) = &self.parent_revision {
+                        parent.validate().map_err(|error| {
+                            PreviewExportError::Unsupported(format!(
+                                "invalid parent revision witness: {error:?}"
+                            ))
+                        })?;
+                        if parent.generation != owner.generation() {
+                            return Err(PreviewExportError::Continuity(
+                                ContinuityError::StaleGeneration {
+                                    expected: owner.generation(),
+                                    actual: parent.generation,
+                                },
+                            ));
+                        }
+                    }
+                    (
+                        Some(owner.request_epoch()),
+                        Some(owner.head()),
+                        Some(owner.generation()),
+                    )
+                }
+                None => (None, None, None),
+            };
+
+        let live_output_mode = self.vm.eqtb.int_par(PDF_OUTPUT_CODE);
+        if live_output_mode <= 0 {
+            return Err(PreviewExportError::UnsupportedOutputMode(format!(
+                "\\pdfoutput is {live_output_mode} (non-PDF output mode)"
+            )));
+        }
+        let live_draftmode = self.vm.eqtb.int_par(PDF_DRAFTMODE_CODE);
+        if live_draftmode != 0 {
+            return Err(PreviewExportError::UnsupportedOutputMode(format!(
+                "\\pdfdraftmode is {live_draftmode} (draft mode unsupported)"
+            )));
+        }
+        let doc = self
+            .vm
+            .pdf_doc
+            .as_ref()
+            .ok_or(PreviewExportError::NoCommittedPage)?;
+        let fixed = doc.config();
+        if fixed.output_mode <= 0 || live_output_mode != fixed.output_mode {
+            return Err(PreviewExportError::UnsupportedOutputMode(format!(
+                "\\pdfoutput changed from frozen {} to {}",
+                fixed.output_mode, live_output_mode
+            )));
+        }
+        let live_major = self.vm.eqtb.int_par(PDF_MAJOR_VERSION_CODE);
+        let live_minor = self.vm.eqtb.int_par(PDF_MINOR_VERSION_CODE);
+        if live_major != fixed.major_version || live_minor != fixed.minor_version {
+            return Err(PreviewExportError::UnsupportedOutputMode(format!(
+                "PDF version changed from frozen {}.{} to {}.{}",
+                fixed.major_version, fixed.minor_version, live_major, live_minor
+            )));
+        }
+        let live_compress = self.vm.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
+        if !(0..=9).contains(&live_compress) {
+            return Err(PreviewExportError::UnsupportedOutputMode(format!(
+                "\\pdfcompresslevel {live_compress} is outside 0..=9"
+            )));
+        }
+
+        if !doc.digits_frozen() || !doc.page_settings_frozen() {
+            return Err(PreviewExportError::NonFrozenPage(
+                "PDF document page settings are not frozen".into(),
+            ));
+        }
+        let page_count = doc.page_count();
+        if page_count == 0 || self.vm.total_pages <= 0 {
+            return Err(PreviewExportError::NoCommittedPage);
+        }
+        if page_count != self.vm.total_pages as usize {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "committed PDF page count {page_count} disagrees with shipped page count {}",
+                self.vm.total_pages
+            )));
+        }
+
+        if !self.vm.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "non-empty \\pdfpagesattr inherited page attributes cannot be established by one-page preview".into(),
+            ));
+        }
+        if self
+            .vm
+            .pdf_meta
+            .catalog_toks
+            .as_ref()
+            .is_some_and(|toks| !toks.is_empty())
+        {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "non-empty \\pdfcatalog tokens may affect page drawing semantics".into(),
+            ));
+        }
+        if self
+            .vm
+            .pdf_meta
+            .names_toks
+            .as_ref()
+            .is_some_and(|toks| !toks.is_empty())
+        {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "non-empty \\pdfnames tokens are unsupported by one-page preview".into(),
+            ));
+        }
+        if self
+            .vm
+            .pdf_meta
+            .trailer_toks
+            .as_ref()
+            .is_some_and(|toks| !toks.is_empty())
+        {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "non-empty \\pdftrailer tokens are unsupported by one-page preview".into(),
+            ));
+        }
+
+        let selection = doc
+            .last_committed_page()
+            .ok_or(PreviewExportError::NoCommittedPage)?;
+        if !doc.has_pages_object(selection.parent_object) {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page parent Pages object {} is not registered",
+                selection.parent_object.0
+            )));
+        }
+
+        let live_objects = &self.vm.state.pdf_objects;
+        if !live_objects.object_used(selection.page_object) {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page object {} is not marked used",
+                selection.page_object.0
+            )));
+        }
+        let page_body = live_objects
+            .object_body(selection.page_object)
+            .ok_or_else(|| {
+                PreviewExportError::NonFrozenPage(format!(
+                    "selected page object {} body is missing",
+                    selection.page_object.0
+                ))
+            })?;
+        if live_objects.object_used(selection.parent_object)
+            || live_objects.object_body(selection.parent_object).is_some()
+        {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page parent Pages object {} is already finalized",
+                selection.parent_object.0
+            )));
+        }
+
+        let content_id = page_indirect_ref(page_body, b"/Contents").ok_or_else(|| {
+            PreviewExportError::NonFrozenPage(
+                "selected page /Contents indirect reference is missing".into(),
+            )
+        })?;
+        if !live_objects.object_used(content_id) || live_objects.object_body(content_id).is_none() {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page /Contents object {} is not committed",
+                content_id.0
+            )));
+        }
+        let resources_id = page_indirect_ref(page_body, b"/Resources").ok_or_else(|| {
+            PreviewExportError::NonFrozenPage(
+                "selected page /Resources indirect reference is missing".into(),
+            )
+        })?;
+        if !live_objects.object_used(resources_id)
+            || live_objects.object_body(resources_id).is_none()
+        {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page /Resources object {} is not committed",
+                resources_id.0
+            )));
+        }
+        let parent_refs = all_page_indirect_refs(page_body, b"/Parent");
+        if parent_refs.as_slice() != [selection.parent_object] {
+            return Err(PreviewExportError::NonFrozenPage(format!(
+                "selected page /Parent references {:?} do not match expected {}",
+                parent_refs, selection.parent_object.0
+            )));
+        }
+        if !body_has_key(page_body, b"/MediaBox") {
+            return Err(PreviewExportError::UnsupportedSemantics(
+                "selected page dictionary has no explicit /MediaBox (inherited page box unsupported)".into(),
+            ));
+        }
+
+        let merged_font_attrs = self
+            .vm
+            .merged_pdf_font_attrs_for_preview()
+            .map_err(PreviewExportError::UnsupportedSemantics)?;
+        let font_attrs = merged_font_attrs
+            .as_ref()
+            .unwrap_or(&self.vm.pdf_font_attrs);
+
+        let mut preview_objects = live_objects.clone_for_preview_finalization();
+        preview_objects.set_stream_compress_level(live_compress);
+        let mut preview_font_cache = self.vm.pdf_font_cache.clone_for_finalization();
+        let gentounicode = self.vm.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
+        let omit_charset = self.vm.eqtb.int_par(PDF_OMIT_CHARSET_CODE) != 0;
+
+        let bytes = doc
+            .finish_one_page_preview(
+                selection,
+                &mut preview_objects,
+                gentounicode,
+                &self.vm.pdf.glyph_to_unicode,
+                &mut preview_font_cache,
+                font_attrs,
+                omit_charset,
+            )
+            .map_err(PreviewExportError::Finalization)?;
+
+        Ok(PausedPagePreview {
+            bytes,
+            page_number: selection.page_number,
+            page_object: selection.page_object,
+            parent_object: selection.parent_object,
+            continuity_request_epoch,
+            continuity_head,
+            continuity_generation,
+        })
+    }
+}
+
+fn is_pdf_ws(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\n' | b'\r' | b'\t' | 0x00 | 0x0c)
+}
+
+fn is_pdf_delim(byte: u8) -> bool {
+    matches!(
+        byte,
+        b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%'
+    )
+}
+
+fn is_key_boundary(body: &[u8], start: usize, len: usize) -> bool {
+    let before_ok = start == 0 || is_pdf_ws(body[start - 1]) || is_pdf_delim(body[start - 1]);
+    let after = start + len;
+    let after_ok = after == body.len() || is_pdf_ws(body[after]) || is_pdf_delim(body[after]);
+    before_ok && after_ok
+}
+
+fn body_has_key(body: &[u8], key: &[u8]) -> bool {
+    if key.is_empty() || body.len() < key.len() {
+        return false;
+    }
+    for start in 0..=(body.len() - key.len()) {
+        if &body[start..start + key.len()] == key && is_key_boundary(body, start, key.len()) {
+            return true;
+        }
+    }
+    false
+}
+
+fn parse_indirect_ref_after(rest: &[u8]) -> Option<PdfObjId> {
+    let mut i = 0;
+    while i < rest.len() && is_pdf_ws(rest[i]) {
+        i += 1;
+    }
+    let mut number = 0u32;
+    let mut digits = 0usize;
+    while i < rest.len() && rest[i].is_ascii_digit() {
+        number = number
+            .checked_mul(10)?
+            .checked_add((rest[i] - b'0') as u32)?;
+        digits += 1;
+        i += 1;
+    }
+    if digits == 0 || number == 0 {
+        return None;
+    }
+    let ws1_start = i;
+    while i < rest.len() && is_pdf_ws(rest[i]) {
+        i += 1;
+    }
+    if i == ws1_start || rest.get(i) != Some(&b'0') {
+        return None;
+    }
+    i += 1;
+    let ws2_start = i;
+    while i < rest.len() && is_pdf_ws(rest[i]) {
+        i += 1;
+    }
+    if i == ws2_start || rest.get(i) != Some(&b'R') {
+        return None;
+    }
+    i += 1;
+    if i < rest.len() && !is_pdf_ws(rest[i]) && !is_pdf_delim(rest[i]) {
+        return None;
+    }
+    Some(PdfObjId(number))
+}
+
+fn page_indirect_ref(body: &[u8], key: &[u8]) -> Option<PdfObjId> {
+    if key.is_empty() || body.len() < key.len() {
+        return None;
+    }
+    for start in 0..=(body.len() - key.len()) {
+        if &body[start..start + key.len()] == key && is_key_boundary(body, start, key.len()) {
+            if let Some(id) = parse_indirect_ref_after(&body[start + key.len()..]) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn all_page_indirect_refs(body: &[u8], key: &[u8]) -> Vec<PdfObjId> {
+    let mut out = Vec::new();
+    if key.is_empty() || body.len() < key.len() {
+        return out;
+    }
+    for start in 0..=(body.len() - key.len()) {
+        if &body[start..start + key.len()] == key && is_key_boundary(body, start, key.len()) {
+            if let Some(id) = parse_indirect_ref_after(&body[start + key.len()..]) {
+                out.push(id);
+            }
+        }
+    }
+    out
+}
