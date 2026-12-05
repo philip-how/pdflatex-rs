@@ -3100,6 +3100,295 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn retained_preview_refresh_multi_shipout_overshoot_skips_and_preserves_pool() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let overshoot_source = "\\documentclass{article}\n\
+\\pdfcompresslevel=0\n\
+\\pdfobjcompresslevel=0\n\
+\\begin{document}\n\
+Page one intro.\n\
+Page one text.\n\
+\\newpage\n\
+\\begingroup\n\
+\\output={}\n\
+\\setbox0=\\vbox{\\hbox{Page two line.}\\penalty-10000\\hbox{Page three line.}\\penalty-10000\\hbox{Page four line.}}\n\
+\\unvbox0\n\
+\\par\n\
+\\endgroup\n\
+TAIL-ONE\n\
+\\newpage\n\
+Page five text.\n\
+TAIL-TWO\n\
+\\end{document}\n";
+
+    let root = scratch("retained-preview-refresh-overshoot");
+    let template = root.join("warm-template");
+    std::fs::create_dir_all(&template).expect("template dir");
+    std::fs::write(template.join("main.tex"), overshoot_source).expect("write overshoot tex");
+
+    // Two warm passes so main.aux stabilizes and EndPreamble is reachable.
+    let warm_profile = SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        ..SessionProfile::default()
+    };
+    let warm_session = Session::new(&format, &template, warm_profile).expect("warm session");
+    let mut prev_aux: Option<Vec<u8>> = None;
+    let mut total_pages = 0i32;
+    for pass in 1..=2 {
+        let mut attempt = warm_session.start(disk_request()).expect("warm attempt");
+        let st = attempt.try_run().expect("warm run");
+        assert!(!st.exit_failure, "warm pass {pass} failed");
+        total_pages = st.pages;
+        attempt.commit().expect("warm commit");
+        let aux = std::fs::read(template.join("main.aux")).expect("warm aux");
+        if let Some(prev) = &prev_aux {
+            assert_eq!(prev, &aux, "warm aux did not stabilize");
+        }
+        prev_aux = Some(aux);
+    }
+    let _ = std::fs::remove_file(template.join("main.pdf"));
+    let _ = std::fs::remove_file(template.join("main.log"));
+
+    let run_dir = root.join("live");
+    copy_tree_preserving(&template, &run_dir);
+    let session = Session::new(&format, &run_dir, continuity_profile()).expect("continuity session");
+    let mut p0 = session.start(disk_request()).expect("p0 start");
+    let run_token = p0.run_token().expect("run token").clone();
+    let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
+
+    match p0
+        .try_run_until(SnapshotBoundary::EndPreamble)
+        .expect("p0 EndPreamble")
+    {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+        RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+    }
+    let id_p0 = retain_paused(&mut pool, &session, &p0);
+
+    let target_1 = ShippedPageTarget::new(1).unwrap();
+    let target_2 = ShippedPageTarget::new(2).unwrap();
+    match p0.try_continue_until(target_1).expect("p0 page 1") {
+        RunUntil::Paused(st) => assert_eq!(st.pages, 1),
+        RunUntil::Finished(st) => panic!("finished before page 1: {st:?}"),
+    }
+    let _id_p1 = retain_paused(&mut pool, &session, &p0);
+
+    // Probe the actual multi-page shipout overshoot count (>= 3) on target 2 without retaining it.
+    let actual_overshoot_pages = match p0.try_continue_until(target_2).expect("p0 probe target 2") {
+        RunUntil::Paused(st) => {
+            assert!(
+                st.pages >= 3,
+                "expected multi-page default_output overshoot (>= 3), got {}",
+                st.pages
+            );
+            st.pages
+        }
+        RunUntil::Finished(st) => panic!("overshoot fixture finished early: {st:?}"),
+    };
+    let later_clean_page = actual_overshoot_pages + 1;
+    let final_page = later_clean_page + 1;
+    assert_eq!(total_pages, final_page);
+
+    let p0_done = p0.try_continue().expect("p0 finish");
+    assert!(!p0_done.exit_failure && p0_done.pages == total_pages);
+    let p0_commit = p0.commit().expect("p0 commit");
+    assert_eq!(p0_commit.continuity_head, Some(1));
+    assert_eq!(pool.len(), 2);
+    assert_eq!(pool.generation(), 0);
+
+    let target_overshot = ShippedPageTarget::new(actual_overshoot_pages).unwrap();
+    let target_later = ShippedPageTarget::new(later_clean_page).unwrap();
+    let target_final = ShippedPageTarget::new(final_page).unwrap();
+    let req = PreviewRasterRequest::viewport(
+        150,
+        PixelViewport {
+            x: 180,
+            y: 180,
+            width: 900,
+            height: 600,
+        },
+    );
+    let mut backend = PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new());
+
+    // 1. Plan requests [2, actual_overshoot_pages] with preserve_preamble=false:
+    //    - target 2 overshoots to actual_overshoot_pages -> skipped, never staged;
+    //    - target actual_overshoot_pages matches current_pages but paused_at is stale
+    //      AfterShippedPages(2) -> conservatively skipped, never boundary-mislabeled;
+    //    - same edited owner commits cleanly (head -> 2, matches oracle), promote refuses
+    //      with PromoteError::Empty, staged set is cancelled, and old pool stays untouched at g0.
+    let edit1 = overshoot_source.replace("Page one text.", "Page one ED01.");
+    std::fs::write(run_dir.join("main.tex"), &edit1).expect("write edit1");
+    let oracle1 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit1");
+    let oracle1_p1 = rasterize_oracle_page(
+        &oracle1.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-overshoot-edit1-p1.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit1");
+    let preview1 = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(false, vec![target_2, target_overshot]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview edit1 page 1");
+    assert_eq!(preview1.selected_id, id_p0);
+    assert!(!preview1.preamble_captured);
+    assert_eq!(preview1.raster.rgba, oracle1_p1.rgba);
+    match preview1.finish_and_promote(&session) {
+        RetainedRefreshDisposition::CommittedNotPromoted {
+            committed,
+            terminal_bytes,
+            promote_error: PromoteError::Empty,
+            staged_cancelled: true,
+            preamble_captured: false,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert!(
+                captured_pages.is_empty(),
+                "overshot and stale-boundary pages must not be staged: {captured_pages:?}"
+            );
+            assert_eq!(skipped_capture_pages, vec![2, actual_overshoot_pages]);
+            assert_eq!(committed.continuity_head, Some(2));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("edit1 terminal"),
+                &oracle1,
+                "overshoot empty promote commit",
+            );
+        }
+        other => panic!("expected CommittedNotPromoted(Empty), got {other:?}"),
+    }
+    assert!(!pool.has_staged());
+    assert_eq!(pool.generation(), 0);
+    assert_eq!(pool.len(), 2);
+    assert_eq!(session.continuity_head(), Some(2));
+    assert_eq!(session.continuity_generation(), Some(0));
+
+    // 2. Plan requests [2, actual_overshoot_pages, later_clean_page] with preserve_preamble=true:
+    //    - 2 and actual_overshoot_pages are skipped;
+    //    - later_clean_page pauses cleanly with exact AfterShippedPages(later_clean_page) and is
+    //      staged alongside derived preamble;
+    //    - pool promotes cleanly to g1 with ONLY [preamble(0), later_clean_page], and a follow-up
+    //      late edit selects later_clean_page with exact boundary metadata and oracle parity.
+    let edit2 = overshoot_source.replace("Page one text.", "Page one ED02.");
+    std::fs::write(run_dir.join("main.tex"), &edit2).expect("write edit2");
+    let oracle2 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit2");
+    let oracle2_p1 = rasterize_oracle_page(
+        &oracle2.pdf_bytes,
+        1,
+        req,
+        &root.join("oracle-overshoot-edit2-p1.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit2");
+    let preview2 = preview_page_from_retention_with_refresh(
+        &mut pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_1,
+        RetainedRefreshPlan::new(true, vec![target_2, target_overshot, target_later]).unwrap(),
+        &mut backend,
+        req,
+    )
+    .expect("preview edit2 page 1");
+    assert_eq!(preview2.selected_id, id_p0);
+    assert!(preview2.preamble_captured);
+    assert_eq!(preview2.raster.rgba, oracle2_p1.rgba);
+    match preview2.finish_and_promote(&session) {
+        RetainedRefreshDisposition::Promoted {
+            committed,
+            terminal_bytes,
+            promoted_generation: 1,
+            preamble_captured: true,
+            captured_pages,
+            skipped_capture_pages,
+            ..
+        } => {
+            assert_eq!(captured_pages, vec![later_clean_page]);
+            assert_eq!(skipped_capture_pages, vec![2, actual_overshoot_pages]);
+            assert_eq!(committed.continuity_head, Some(3));
+            assert_committed_matches_oracle(
+                &committed,
+                terminal_bytes.as_deref().expect("edit2 terminal"),
+                &oracle2,
+                "overshoot promoted commit",
+            );
+        }
+        other => panic!("expected Promoted with [later_clean_page], got {other:?}"),
+    }
+    assert!(!pool.has_staged());
+    assert_eq!(pool.generation(), 1);
+    assert_eq!(pool.len(), 2);
+
+    // Verify follow-up late edit selects the promoted later_clean_page with exact boundary metadata.
+    let edit3 = edit2.replace("TAIL-TWO", "TAIL-ED2");
+    std::fs::write(run_dir.join("main.tex"), &edit3).expect("write edit3");
+    let oracle3 = run_clean_oracle(&format, &run_dir, &root, "overshoot-edit3");
+    let oracle3_final = rasterize_oracle_page(
+        &oracle3.pdf_bytes,
+        final_page as usize,
+        req,
+        &root.join("oracle-overshoot-edit3-final.pdf"),
+    );
+    session
+        .request_source_revision(&disk_request())
+        .expect("req edit3");
+    match pool.select_before_page(&session, &run_token, EditedInput::Disk, target_final) {
+        SelectionOutcome::Selected(sel) => {
+            assert_eq!(sel.snapshot.shipped_pages(), later_clean_page);
+            assert_eq!(
+                sel.snapshot.boundary(),
+                SnapshotBoundary::AfterShippedPages(target_later)
+            );
+        }
+        SelectionOutcome::NotSelected(failure) => {
+            panic!("expected promoted later_clean_page selection, got {failure:?}");
+        }
+    }
+    let mut late_preview = preview_page_from_retention(
+        &pool,
+        &session,
+        &run_token,
+        EditedInput::Disk,
+        target_final,
+        &mut backend,
+        req,
+    )
+    .expect("preview final page from promoted later_clean_page");
+    assert_eq!(late_preview.selected_captured_pages, later_clean_page);
+    assert_eq!(late_preview.preview.page_number, final_page as usize);
+    assert_eq!(late_preview.raster.rgba, oracle3_final.rgba);
+    let late_st = late_preview.owner.try_continue().expect("finish edit3");
+    assert!(!late_st.exit_failure && late_st.pages == total_pages);
+    let late_term = terminal(&late_preview.owner);
+    let late_commit = late_preview.owner.commit().expect("commit edit3");
+    assert_eq!(late_commit.continuity_head, Some(4));
+    assert_committed_matches_oracle(&late_commit, &late_term, &oracle3, "overshoot edit3 commit");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 #[ignore]
 fn paired_release_retained_preview_refresh_perf() {
     let Some(format) = require_format() else {

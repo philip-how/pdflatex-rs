@@ -829,6 +829,10 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                 continue;
             }
             if requested_target.get() == current_pages {
+                if owner.paused_at != Some(SnapshotBoundary::AfterShippedPages(requested_target)) {
+                    skipped_capture_pages.push(requested_target.get());
+                    continue;
+                }
                 if captured_pages.last() == Some(&current_pages) {
                     continue;
                 }
@@ -860,6 +864,13 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             timings.continue_tail += t_cont.elapsed();
             match run_until {
                 Ok(RunUntil::Paused(status)) => {
+                    if status.pages != requested_target.get()
+                        || owner.paused_at
+                            != Some(SnapshotBoundary::AfterShippedPages(requested_target))
+                    {
+                        skipped_capture_pages.push(requested_target.get());
+                        continue;
+                    }
                     let t_cap = Instant::now();
                     if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
                         let staged_cancelled = stage_guard.cancel();
