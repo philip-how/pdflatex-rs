@@ -206,13 +206,19 @@ and no renderer dispatch on seven hits. No measurable miss penalty on
 viewport pans or displayed-page edits in the short comparison.
 Frozen measured helper `/var/tmp/lrs-cached-exact-preview-release`.
 
-Active Neon High implementation from `ef9258ed` targets actual visible-page
+Completed Neon High implementation from `ef9258ed` targets actual visible-page
 edits on the 27-page paper, where frame reuse does not help. One performance
 change, one focused check and one bounded paired release measurement.
 `node:delegated-task:command%3Amcp%3A89c6a719-c314-455a-91db-5d7abdd3baef%3Adelegate-task%3Ac438bf47-8105-463a-8620-894ddf10ab4f`.
 90-minute cap. Root reclaimed 311,199,957 B of inactive compiler libraries
 with no writers and 2,780 pins unchanged. Free before launch 5,227,606,016 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-visible-edit.json`.
+Candidate `7a12d00f` in `t3-a652e7fe-3bbc03f6a87941a9`. Same uncached
+page-27 visible edit: median viewport wall 49.846 to 45.650 ms, 4.142 ms
+paired saving. Preview plus commit saved 8.474 ms paired. Frozen helper
+`/var/tmp/lrs-readset-cache-v2-release`; 51 focused tests reported passed.
+Active focused Grok High gate on filesystem freshness and lookup semantics:
+`node:delegated-task:command%3Amcp%3Ab9474362-dbb1-41b5-bde5-19a8b4e4b900%3Adelegate-task%3A8564d830-3b36-4468-8f00-d7c5f8a2c642`.
 
 ## Provider switch and resume
 
