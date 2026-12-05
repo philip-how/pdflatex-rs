@@ -1,0 +1,50 @@
+=== Source, format, executable, and artifact pins ===
+base_head=ea42b346eb93b8891ae681496e879fcd03c9993b
+accepted_source=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+expected_crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+protected_diff_41cc_to_base_bytes=0
+branch=t3/paired-pdftex-benchmark
+worktree=/home/philip/.t3/worktrees/latex-rs/t3-c39b0843-2f2f49b9496c1678
+
+=== Pinned formats (read-only, never rebuilt) ===
+lrs_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+lrs_format_bytes=11326570
+lrs_format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+pdftex_format=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+pdftex_format_bytes=2314253
+pdftex_format_sha256=4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946
+
+=== Pinned executables ===
+pdftex_bin=/home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+pdftex_bin_bytes=2405736
+pdftex_bin_sha256=1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b
+pdftex_version=pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026) / kpathsea 6.4.2
+pdftoppm_bin=/usr/bin/pdftoppm
+pdftoppm_sha256=6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3
+pdftoppm_version=25.03.0
+pdftotext_bin=/usr/bin/pdftotext
+pdftotext_sha256=451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c
+pdftotext_version=25.03.0
+pdfinfo_bin=/usr/bin/pdfinfo
+pdfinfo_sha256=5ca99a665d4655d10ba414bb48c76cf7a23335e5a8e2421104cd07069494580b
+pdfinfo_version=25.03.0
+
+=== Temporary cfg(test) patch & frozen release helper ===
+canonical_target=/var/tmp/hyperref-canonical-role-2026-11-15/target
+patch_bytes=174092
+patch_sha256=10754855809df1e76a57a014437a89c3b2f3f39e69b321582f98cd5892e99c76
+frozen_helper=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/commands/frozen/lrs_vm-paired-pdftex-release
+frozen_helper_bytes=11000368
+frozen_helper_sha256=42c71825cbe780378a822b6ea561ceac48bb64ecf508e7e628995903adc325ae
+frozen_helper_test_list_total=542 (540 base + 2 temporary paired-pdftex tests)
+failed_dev_runs=0
+
+=== Fixture template & settled aux pins ===
+article_source_sha256=59292b0e83c57494e17b696e82be8d7f1750030c6a42a488977ea4500caa3d9f
+loom_png_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+embedded_pdf_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+lrs_warm_aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
+pdftex_warm_aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
+chain_a_capture_fingerprint=fe3d1df92895c54f
+raw_run_dir=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z
+raw_manifest_files=289

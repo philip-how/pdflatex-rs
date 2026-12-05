@@ -1,0 +1,75 @@
+=== Independent packet and fresh Git archive verification ===
+
+Two verification modes are provided by verify-packet.py (zero writes to the
+worktree, repository, or raw evidence directory; never executes the Rust test
+helper, pdftex, or pdftoppm):
+
+1. Self-contained packet archive mode (--packet-only)
+   External dependencies:
+     - git (only to export a fresh archive of the packet directory)
+     - Python 3.10+ standard library ONLY (no Pillow, no PyMuPDF, no Poppler,
+       no access to host-local /var/tmp raw directory required)
+
+   Command:
+     TMP_ARC=$(mktemp -d /var/tmp/lrs-pdftex-pkt-verify.XXXXXX)
+     git archive HEAD -- docs/trial/live-paired-pdftex-2026-12-05 | tar -x -C "$TMP_ARC"
+     python3 "$TMP_ARC/docs/trial/live-paired-pdftex-2026-12-05/verify-packet.py" --packet-only
+
+   Checks performed in --packet-only mode:
+     - Self-excluded MANIFEST.sha256 exact file set and SHA-256 verification
+     - All 7 storage stage gates vs exact floors (5,368,709,120 / 3,745,513,472 / 1,610,612,736 B)
+     - Clean pre-mutation check and hardened restore-trap log (armed AFTER clean precheck,
+       RESTORE_VERIFICATION=CLEAN_EXACT, 0-byte protected diff vs 41cc4554)
+     - Frozen helper SHA-256 receipt, 542-name --list, both exit-0 test runs
+     - Both formats and all 4 executables pin records in commands/renderer-and-engine-pins.txt
+     - Exact nanosecond timing arithmetic, phase sums, wall residuals (18-35 ns),
+       per-pair B-A and B/A, order subsets, subphase medians, and summary.txt reconciliation
+     - All 20 CPU3 affinity / load / zero-competing-process checkpoints
+     - All 22 P6 negative controls, binary-as-whitespace controls, checked failure-retention
+       receipts (COMPLETE + TRUNCATED_PREFIX_AT_BOUND), concurrent stderr-flood control, and
+       150 ms deadline control
+     - All 20 prepass inventories (equal common inputs, distinct inodes between run-a and run-b)
+     - All 10 Arm A candidate/oracle terminal & status byte-equality checks
+     - Semantic status checks for all 9 edited pdfTeX passes. The manifest
+       also checks retained warm-pass and P0 receipts. An independent review
+       checked all 12 pass statuses: two warm passes, P0, and nine edits.
+       Warm pass 1 had three expected warnings. All other passes had none.
+     - Untimed strict-gate receipt (10/10 rc=0 for P0 + pairs 1-9)
+
+2. Full host + raw evidence + pixel + strict-gate mode (default)
+   External dependencies (all explicitly checked and reported at startup):
+     - Python 3.13+ standard library
+     - Pillow (verified with 12.0.0) for independent PNG decoding
+     - PyMuPDF / fitz (verified with 1.26.7) for independent strict PDF/144-DPI verification
+     - /usr/bin/pdfinfo and /usr/bin/pdftotext (Poppler 25.03.0) for read-only PDF checks
+     - git (read-only) in repository checkout at/descended from base ea42b346
+     - Host-local preserved raw run directory:
+       /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z
+       For a relocated raw tree, pass --raw-dir with its new location.
+       The verifier validates each original CAS reference and reads it under
+       the selected raw tree. The format and executable pins stay host-local.
+     - Host-local pinned read-only formats & executables:
+       /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+       /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+       /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+       /usr/bin/pdftoppm, /usr/bin/pdftotext, /usr/bin/pdfinfo
+
+   Command:
+     python3 docs/trial/live-paired-pdftex-2026-12-05/verify-packet.py
+
+   Additional checks performed in full mode:
+     - Committed crates tree 475c6a7c and 0-byte protected diff vs 41cc4554
+     - In-memory 4-file unified patch reconstruction against base ea42b346 (zero disk writes),
+       verifying exact postimage SHA-256s and #[cfg(test)] gating on modified existing files
+     - Complete RAW-MANIFEST.sha256 verification across all 289 raw files and
+       agreement of all three actual fixture digests with both recorded pins
+     - Live re-hashing of both pinned formats, all 4 executables, and frozen release helper
+     - Independent pure-Python P6 parser + Pillow PNG decoder verifying exact 1241x1754
+       (8,706,856 B RGBA, alpha=255) pixel equality across Arm A CAS P6, Arm B CAS P6,
+       CAS RGBA, and Arm A clean page-2 PNG on ALL 9 pairs
+     - Independent pdfinfo + pdftotext page count and complete edited-marker verification
+       across all 9 Arm A preview PDFs (1 page, no page 1/3 leak), 9 Arm A oracle PDFs
+       (3 pages), and 9 Arm B pdfTeX PDFs (3 pages)
+     - Independent PyMuPDF strict gate (matching scripts/pdf-verify.py: page count,
+       MediaBox, whitespace-normalized decompressed content streams, and 144-DPI RGB
+       rasters across all 3 pages) on P0 and ALL 9 complete PDF pairs (10/10)

@@ -1,0 +1,10 @@
+=== restore trap armed 2026-12-05T08:18:30Z AFTER verified CLEAN_EXACT HEAD=ea42b346eb93b8891ae681496e879fcd03c9993b and BEFORE git apply ===
+=== restore trap fired 2026-12-05T08:21:03Z driver_exit=0 ===
+head_after=ea42b346eb93b8891ae681496e879fcd03c9993b
+crates_after=475c6a7c95fa465717e14f961f71ddf933defe3e
+--- status after restore (must be empty) ---
+--- diff stat after restore (must be empty) ---
+--- cached diff stat after restore (must be empty) ---
+protected_diff_41cc_to_HEAD_bytes=0
+free_after_restore=5871337472
+RESTORE_VERIFICATION=CLEAN_EXACT

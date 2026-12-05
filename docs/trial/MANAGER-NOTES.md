@@ -178,9 +178,11 @@ Local docs-only candidate `e11becab`, worktree `t3-c39b0843-2f2f49b9496c1678`,
 packet `docs/trial/live-paired-pdftex-2026-12-05`. Root ran full verifier:
 nine exact decoded raster matches, ten strict full-PDF gate checks, 49.042 ms
 latex-rs vs 86.441 ms pdfTeX, median paired saving 37.399 ms, ratio 1.763x.
-Independent Codex 6.2 Sol High review active:
+Independent Codex 6.2 Sol High review completed:
 `node:delegated-task:command%3Amcp%3A973abe3d-81a5-4f4b-9d6e-ed90c0cbb33e%3Adelegate-task%3A3074b399-e598-4385-8f85-bff37e77d427`.
-Completion wakes root. No polling. First build floor 4 GiB + at least 1 GiB. Root prelaunch reclaimed 869,937,405 B
+Root accepted the corrected docs-only packet as a bounded workflow benchmark.
+It records the fixture-pin and failure-retention corrections and the independent
+review. No active benchmark or review. First build floor 4 GiB + at least 1 GiB. Root prelaunch reclaimed 869,937,405 B
 from 308 inactive compiler libraries in old isolated targets, with no writers
 and 1,924 retained executable/format pins verified. Free 6,289,453,056 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-pdftex-launch.json`.

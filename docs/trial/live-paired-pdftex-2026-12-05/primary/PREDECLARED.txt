@@ -1,0 +1,46 @@
+diagnostic=temporary-cfgtest-paired-live-edit-to-bitmap-lrs-vs-pdftex
+fixture=accepted-three-page-article
+second_corpus_case=NONE
+lrs_format=/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+lrs_format_bytes=11326570
+lrs_format_sha256=a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea
+pdftex_bin=/home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+pdftex_bin_bytes=2405736
+pdftex_bin_sha256=1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b
+pdftex_fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+pdftex_fmt_bytes=2314253
+pdftex_fmt_sha256=4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946
+pdftoppm_bin=/usr/bin/pdftoppm
+pdftoppm_bytes=39592
+pdftoppm_sha256=6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3
+source_sha256=59292b0e83c57494e17b696e82be8d7f1750030c6a42a488977ea4500caa3d9f
+embedded_sha256=806c35bed75029314f75d842f64aee9db1f81dd710aff2f6c8ee28bbf732b98e
+image_sha256=c0e573b822bbeb232abe60ecbc4b871a12fe4dc1a43bf65d9d76d67a9cdc2bed
+original_marker=Selected page two text A B a.
+edited_marker_1=Selected page two EDITED1 text A B a.
+edited_marker_2=Selected page two EDITED2 text A B a.
+edited_marker_3=Selected page two EDITED3 text A B a.
+edited_marker_4=Selected page two EDITED4 text A B a.
+edited_marker_5=Selected page two EDITED5 text A B a.
+edited_marker_6=Selected page two EDITED6 text A B a.
+edited_marker_7=Selected page two EDITED7 text A B a.
+edited_marker_8=Selected page two EDITED8 text A B a.
+edited_marker_9=Selected page two EDITED9 text A B a.
+edited_markers_total=9
+warmup_passes_per_engine=2
+artificial_startup_sleep=NONE
+arm_a_workflow=accepted latex-rs continuity checkpoint C (FieldSensitive+ContinuityEnabled+FixedClock946684800) -> write main.tex -> request -> admit -> instantiate -> continue to shipped page 2 -> staged capture -> exhaustive export clone -> unchanged one-page preview export (create_new+sync_all) -> pdftoppm -r 150 -f 1 -l 1 -singlefile (P6 stdout) -> strict bounded P6 parser + 8-bit RGBA
+arm_a_post_preview_separate=same-owner tail continuation + commit timed separately outside bitmap wall; checked against independent prepass clean oracle (assert_same_pass, durable PDF bytes, published name union, aux stability, seal binding, immutability, clean page-2 PNG/RGBA equality)
+arm_b_workflow=normal fresh pinned pdfTeX process per edit in independent warmed run-b dir -> write main.tex -> pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex (env SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C LANG=C TMPDIR=/var/tmp) -> pdftoppm -r 150 -f 2 -l 2 -singlefile (P6 stdout) -> exact same strict bounded P6 parser + 8-bit RGBA
+pairs_total=9
+warmup_pairs=1-2 (retained)
+measured_pairs=3-9 (n=7, all retained, zero discards/retries)
+pairing=identical_edit_id_per_pair
+counterbalance=odd pairs A_then_B, even pairs B_then_A
+subprocess_limits=pdftoppm(stdout<=6530206B stop_on_limit, stderr<=65536B drain_after_cap, deadline=30000ms); pdftex(stdout<=65536B, stderr<=65536B, deadline=60000ms); both renderer arms call identical poll(2) runner
+p6_bounds=width<=1241, height<=1754, rgb<=6530142, rgba<=8706856
+invalidity_criteria=any pin mismatch; CPU affinity drift from CPU3; competing compiler/engine process or host load1>2; any pdftex nonzero exit/timeout/bang-error/wrong-pages/unstable-aux; any lrs admission/continue/export/commit/oracle/clean-pixel failure; any pdftoppm nonzero exit/timeout/over-limit/P6-parse failure; any missing page-2 marker or leaked page-3 text in preview
+comparability_criteria=do not require raw cross-engine PDF byte equality; require exact 150-DPI dimensions (1241x1754) and alpha=255 and report exact pixel equality or explicit diff metrics; if 150-DPI pixels differ, preserve mismatch artifacts verified on disk, run repository strict gate (scripts/pdf-verify.py) + untimed characterization, and withhold equivalent-output speedup unless comparability is established
+failure_retention_policy=preserve bounded raw P6 bytes (tagged COMPLETE or TRUNCATED_PREFIX_AT_BOUND), bounded stderr, PDF, and receipt verified by readback BEFORE refusal
+scope_limit=measures interactive edit-to-RGBA bitmap latency on the accepted three-page article fixture only; no UI/display, full compile parity, or other-fixture claim; no splicing of historical medians as paired values
+verified_runtime_cpu_pin=expected=3, affinity=[3], running_cpu=3, cpus_allowed_list=3, loadavg=0.92 0.43 0.19 1/979 80262
