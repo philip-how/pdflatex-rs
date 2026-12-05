@@ -112,9 +112,9 @@ inactive compiler libraries; preserved 2,344 pins. Receipt:
 
 Readset candidate `3d76432c`: 27-page late-preview median 69.211 to
 67.792 ms, paired saving 1.459 ms. Tail and commit saved 1.243 ms paired.
-Sixteen focused passes. Grok High gate active (Fast off, 256k):
+Sixteen focused passes. Grok High scoped GO (Fast off, 256k):
 `node:delegated-task:command%3Amcp%3Af199ae34-5c15-4b23-8cc1-8d33967e4cc7%3Adelegate-task%3A189dfcea-04ac-46ad-8c05-a5c5f5b2cd54`.
-Ten-minute cap, no polling.
+Integrated locally. Both digest comparisons and error order retained.
 
 ## Provider switch and resume
 

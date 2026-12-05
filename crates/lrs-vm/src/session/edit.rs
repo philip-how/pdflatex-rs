@@ -1305,13 +1305,14 @@ pub(crate) fn validate_readset(
                         format!("{}: {error}", target.id.display()),
                     )
                 })?;
-                if crate::checkpoint::sha256(&data) != *whole_sha256 {
+                let actual_whole_sha256 = crate::checkpoint::sha256(&data);
+                if actual_whole_sha256 != *whole_sha256 {
                     return Err(EditMismatch::new(
                         "ExternalInputChanged",
                         target.id.display().to_string(),
                     ));
                 }
-                let result = match mode {
+                let actual_result_sha256 = match mode {
                     ReadMode::Range {
                         offset,
                         requested,
@@ -1325,11 +1326,15 @@ pub(crate) fn validate_readset(
                                 target.id.display().to_string(),
                             ));
                         }
-                        &data[start..end]
+                        if start == 0 && end == data.len() {
+                            actual_whole_sha256
+                        } else {
+                            crate::checkpoint::sha256(&data[start..end])
+                        }
                     }
-                    _ => &data[..],
+                    _ => actual_whole_sha256,
                 };
-                if crate::checkpoint::sha256(result) != *result_sha256 {
+                if actual_result_sha256 != *result_sha256 {
                     return Err(EditMismatch::new(
                         "ExternalReadResultChanged",
                         target.id.display().to_string(),
@@ -2293,10 +2298,11 @@ pub(crate) fn capture_derived_edit_baseline_with_parent(
     }
     guard_late_observation_closure(guard, ledger)?;
 
+    let admitted_lines = translated_lines_sha256(&lines);
     let source = MainSourceBaseline {
         raw_len: actual_bytes.len() as u64,
         raw_sha256: guard.admitted_raw_sha256,
-        translated_lines_sha256: translated_lines_sha256(&lines),
+        translated_lines_sha256: admitted_lines,
         line_count: lines.len(),
         ..parent.clone()
     };
@@ -2306,7 +2312,6 @@ pub(crate) fn capture_derived_edit_baseline_with_parent(
     // actual full translated line bank proven above.
     let (original_open_seq, original_raw_len, original_raw_sha256, original_lines, original_count, original_xord) =
         parent_revision.anchor();
-    let admitted_lines = translated_lines_sha256(&lines);
     let provenance = SourceRevisionProvenance::DerivedFromEdit {
         original_open_seq,
         original_raw_len,
@@ -2866,13 +2871,21 @@ pub(crate) fn admit(
     if lines[..prefix.next_line] != snapshot.vm.files[0].lines[..prefix.next_line] {
         return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
     }
-    if translated_lines_sha256(&lines) == source.translated_lines_sha256
-        || crate::checkpoint::sha256(&edited_raw) == source.raw_sha256
-    {
+    if translated_lines_sha256(&lines) == source.translated_lines_sha256 {
+        return Err(EditAdmissionError::NoUnreadSuffix);
+    }
+    let edited_raw_sha256 = crate::checkpoint::sha256(&edited_raw);
+    if edited_raw_sha256 == source.raw_sha256 {
         return Err(EditAdmissionError::NoUnreadSuffix);
     }
     let mut readset = build_readset(snapshot, session)?;
-    let continuity = build_continuity_admission(snapshot, session, &source, &edited_raw)?;
+    let continuity = build_continuity_admission(
+        snapshot,
+        session,
+        &source,
+        edited_raw.len() as u64,
+        edited_raw_sha256,
+    )?;
     if let Some(admission) = &continuity {
         readset.expected_world = Some(admission.expected_world.clone());
     }
@@ -2892,7 +2905,7 @@ pub(crate) fn admit(
         source,
         prefix,
         replacement_lines: lines[next_line..].to_vec(),
-        edited_raw_sha256: crate::checkpoint::sha256(&edited_raw),
+        edited_raw_sha256,
         edited_raw,
         readset,
         continuity,
@@ -2904,7 +2917,8 @@ fn build_continuity_admission(
     snapshot: &super::snapshot::SessionSnapshot,
     session: &Session,
     source: &MainSourceBaseline,
-    edited_raw: &[u8],
+    edited_raw_len: u64,
+    edited_sha: [u8; 32],
 ) -> Result<Option<ContinuityAdmission>, EditAdmissionError> {
     let Some(handle) = session.continuity_owner() else {
         return Ok(None);
@@ -2916,7 +2930,6 @@ fn build_continuity_admission(
             .ok_or(EditAdmissionError::Unavailable(
                 EditUnavailableReason::ContinuityUnavailable,
             ))?;
-    let edited_sha = crate::checkpoint::sha256(edited_raw);
     let (key, latest_source, world) = {
         let owner = handle.borrow();
         let key = owner.key().cloned().ok_or_else(|| {
@@ -2972,7 +2985,7 @@ fn build_continuity_admission(
     };
     let main = MainSourceIdentity::from_admitted(
         source,
-        edited_raw.len() as u64,
+        edited_raw_len,
         edited_sha,
         current_inode,
         &key.job,
@@ -3262,6 +3275,367 @@ mod refresh_closure_tests {
                 late_receipts_match(&[], std::slice::from_ref(&lookup), &[], &ledger).is_ok(),
                 variant == 0
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod validate_readset_read_tests {
+    use std::os::unix::fs::MetadataExt;
+
+    use super::super::observation::LocalBaselineCaps;
+    use super::*;
+
+    struct ReadFixture {
+        root: PathBuf,
+        main: MainSourceBaseline,
+        base_readset: EditReadset,
+    }
+
+    impl Drop for ReadFixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    impl ReadFixture {
+        fn new(label: &str) -> ReadFixture {
+            let root = std::env::temp_dir().join(format!(
+                "lrs-validate-readset-read-{label}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            let cnf_dir = root.join("cnf");
+            std::fs::create_dir_all(&cnf_dir).unwrap();
+            std::fs::write(cnf_dir.join("texmf.cnf"), b"TEXINPUTS = .\n").unwrap();
+            let main_path = root.join("main.tex");
+            std::fs::write(&main_path, b"main\n").unwrap();
+            let canonical_root = std::fs::canonicalize(&root).unwrap();
+            let canonical_main = std::fs::canonicalize(&main_path).unwrap();
+
+            let env_pairs = vec![
+                ("TEXMFCNF".to_string(), cnf_dir.display().to_string()),
+                ("TEXINPUTS".to_string(), canonical_root.display().to_string()),
+            ];
+            let resolver = Arc::new(
+                Kpse::with_env_at_tracked(
+                    "pdflatex",
+                    canonical_root.join("bin"),
+                    env_pairs.clone(),
+                    &canonical_root,
+                )
+                .unwrap(),
+            );
+            let env_map: std::collections::HashMap<String, String> =
+                env_pairs.into_iter().collect();
+            let resolver_baseline = ResolverBaselineIdentity::capture(
+                &resolver.source_provenance(),
+                &env_map,
+            )
+            .expect("resolver baseline");
+            let local_baseline = LocalBaselineFingerprint::capture(
+                std::slice::from_ref(&canonical_root),
+                LocalBaselineCaps::default(),
+            );
+            assert!(local_baseline.edit_available());
+
+            let main = MainSourceBaseline {
+                file_index: 0,
+                canonical: canonical_main.clone(),
+                entry_path: canonical_main,
+                symlink: None,
+                inode_at_open: None,
+                nlink_at_open: Some(1),
+                open_seq: 0,
+                origin: MainSourceOrigin::Disk,
+                raw_len: 5,
+                raw_sha256: crate::checkpoint::sha256(b"main\n"),
+                translated_lines_sha256: [0; 32],
+                line_count: 1,
+                xord_sha256: [0; 32],
+            };
+            let base_readset = EditReadset {
+                observations: Vec::new(),
+                inherited_late_lookups: Vec::new(),
+                policy: ObservationPolicy::Enabled,
+                local_baseline,
+                expected_world: None,
+                resolver_baseline,
+                env_sha256: env_sha256(&env_map),
+                cwd: canonical_root,
+                resolver,
+            };
+            ReadFixture {
+                root,
+                main,
+                base_readset,
+            }
+        }
+
+        fn write_external_file(&self, name: &str, bytes: &[u8]) -> TargetIdentity {
+            let ext_dir = self.root.join("ext");
+            std::fs::create_dir_all(&ext_dir).unwrap();
+            let path = ext_dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            let canonical = std::fs::canonicalize(&path).unwrap();
+            let meta = std::fs::metadata(&canonical).unwrap();
+            TargetIdentity {
+                id: canonical.clone(),
+                entry_path: canonical,
+                symlink: None,
+                inode: Some((meta.dev(), meta.ino())),
+                nlink: Some(meta.nlink()),
+            }
+        }
+
+        fn readset_with_read(
+            &self,
+            target: TargetIdentity,
+            mode: ReadMode,
+            result_sha256: [u8; 32],
+            whole_sha256: [u8; 32],
+        ) -> EditReadset {
+            let mut readset = self.base_readset.clone();
+            readset.local_baseline = LocalBaselineFingerprint::capture(
+                std::slice::from_ref(&self.base_readset.cwd),
+                LocalBaselineCaps::default(),
+            );
+            readset.observations.push(Observation::Read {
+                seq: 1,
+                target,
+                mode,
+                result_sha256,
+                whole_sha256,
+                phase: ReadPhase::ExternalInputBaseline,
+            });
+            readset
+        }
+    }
+
+    #[test]
+    fn validate_readset_full_slice_reads_still_check_distinct_result_hash_and_order() {
+        let fixture = ReadFixture::new("full-slice");
+        let data = b"0123456789abcdef";
+        let target = fixture.write_external_file("data.bin", data);
+        let whole_sha = crate::checkpoint::sha256(data);
+        let mut wrong_result_sha = whole_sha;
+        wrong_result_sha[0] ^= 1;
+        let mut wrong_whole_sha = whole_sha;
+        wrong_whole_sha[1] ^= 1;
+
+        let full_modes = [
+            ReadMode::Whole,
+            ReadMode::Digest,
+            ReadMode::Source { lines: 1 },
+            ReadMode::Range {
+                offset: 0,
+                requested: data.len(),
+                returned: data.len(),
+            },
+            ReadMode::Range {
+                offset: 0,
+                requested: data.len() + 32,
+                returned: data.len(),
+            },
+        ];
+
+        for mode in full_modes {
+            let valid = fixture.readset_with_read(target.clone(), mode, whole_sha, whole_sha);
+            validate_readset(&valid, &fixture.main)
+                .unwrap_or_else(|err| panic!("expected Ok for {mode:?}, got {err:?}"));
+
+            // Matching whole_sha256 with distinct wrong stored result_sha256 must still fail.
+            let forged_result =
+                fixture.readset_with_read(target.clone(), mode, wrong_result_sha, whole_sha);
+            let err = validate_readset(&forged_result, &fixture.main)
+                .expect_err("wrong stored result_sha256 must be rejected");
+            assert_eq!(err.category, "ExternalReadResultChanged", "mode={mode:?}");
+
+            // Wrong whole_sha256 + wrong result_sha256 must report ExternalInputChanged first.
+            let forged_both = fixture.readset_with_read(
+                target.clone(),
+                mode,
+                wrong_result_sha,
+                wrong_whole_sha,
+            );
+            let err = validate_readset(&forged_both, &fixture.main)
+                .expect_err("wrong whole_sha256 must be rejected");
+            assert_eq!(err.category, "ExternalInputChanged", "mode={mode:?}");
+        }
+    }
+
+    #[test]
+    fn validate_readset_partial_range_hashes_slice_and_preserves_error_order() {
+        let fixture = ReadFixture::new("partial-range");
+        let data = b"0123456789abcdef";
+        let target = fixture.write_external_file("slice.bin", data);
+        let whole_sha = crate::checkpoint::sha256(data);
+        let slice_sha = crate::checkpoint::sha256(&data[2..7]);
+        let empty_sha = crate::checkpoint::sha256(b"");
+        let mut wrong_whole_sha = whole_sha;
+        wrong_whole_sha[0] ^= 1;
+        let mut wrong_slice_sha = slice_sha;
+        wrong_slice_sha[0] ^= 1;
+
+        let partial = ReadMode::Range {
+            offset: 2,
+            requested: 5,
+            returned: 5,
+        };
+        let valid = fixture.readset_with_read(target.clone(), partial, slice_sha, whole_sha);
+        validate_readset(&valid, &fixture.main).expect("matching partial range must pass");
+
+        // Storing whole_sha as result_sha256 on a partial range must fail (never reuse whole hash).
+        let whole_as_result =
+            fixture.readset_with_read(target.clone(), partial, whole_sha, whole_sha);
+        let err = validate_readset(&whole_as_result, &fixture.main)
+            .expect_err("partial range with whole digest as result must fail");
+        assert_eq!(err.category, "ExternalReadResultChanged");
+
+        let wrong_slice =
+            fixture.readset_with_read(target.clone(), partial, wrong_slice_sha, whole_sha);
+        let err = validate_readset(&wrong_slice, &fixture.main)
+            .expect_err("partial range with corrupted slice digest must fail");
+        assert_eq!(err.category, "ExternalReadResultChanged");
+
+        // Shape mismatch takes precedence over result digest mismatch.
+        let bad_shape = ReadMode::Range {
+            offset: 2,
+            requested: 5,
+            returned: 4,
+        };
+        let shape_err = validate_readset(
+            &fixture.readset_with_read(target.clone(), bad_shape, wrong_slice_sha, whole_sha),
+            &fixture.main,
+        )
+        .expect_err("range shape mismatch must fail");
+        assert_eq!(shape_err.category, "ExternalRangeShapeChanged");
+
+        // Whole mismatch takes precedence over both range shape and result digest mismatch.
+        let whole_err = validate_readset(
+            &fixture.readset_with_read(target.clone(), bad_shape, wrong_slice_sha, wrong_whole_sha),
+            &fixture.main,
+        )
+        .expect_err("whole mismatch must precede shape mismatch");
+        assert_eq!(whole_err.category, "ExternalInputChanged");
+
+        // Empty slice of a non-empty file is still a partial range, not the full slice.
+        for empty_partial in [
+            ReadMode::Range {
+                offset: 4,
+                requested: 0,
+                returned: 0,
+            },
+            ReadMode::Range {
+                offset: data.len(),
+                requested: 4,
+                returned: 0,
+            },
+        ] {
+            let ok =
+                fixture.readset_with_read(target.clone(), empty_partial, empty_sha, whole_sha);
+            validate_readset(&ok, &fixture.main)
+                .unwrap_or_else(|err| panic!("expected Ok for {empty_partial:?}, got {err:?}"));
+
+            let bad =
+                fixture.readset_with_read(target.clone(), empty_partial, whole_sha, whole_sha);
+            let err = validate_readset(&bad, &fixture.main)
+                .expect_err("empty partial range with whole digest must fail");
+            assert_eq!(
+                err.category, "ExternalReadResultChanged",
+                "mode={empty_partial:?}"
+            );
+        }
+
+        // Empty file: clamped range [0..0] is the identical full slice; still checks result hash.
+        let empty_target = fixture.write_external_file("empty.bin", b"");
+        let mut wrong_empty_sha = empty_sha;
+        wrong_empty_sha[0] ^= 1;
+        for empty_full in [
+            ReadMode::Range {
+                offset: 0,
+                requested: 0,
+                returned: 0,
+            },
+            ReadMode::Range {
+                offset: 5,
+                requested: 10,
+                returned: 0,
+            },
+        ] {
+            let ok = fixture.readset_with_read(
+                empty_target.clone(),
+                empty_full,
+                empty_sha,
+                empty_sha,
+            );
+            validate_readset(&ok, &fixture.main)
+                .unwrap_or_else(|err| panic!("expected Ok for {empty_full:?}, got {err:?}"));
+
+            let bad = fixture.readset_with_read(
+                empty_target.clone(),
+                empty_full,
+                wrong_empty_sha,
+                empty_sha,
+            );
+            let err = validate_readset(&bad, &fixture.main)
+                .expect_err("empty file with wrong result hash must fail");
+            assert_eq!(
+                err.category, "ExternalReadResultChanged",
+                "mode={empty_full:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn validate_readset_interacts_cleanly_with_observe_read_records() {
+        let fixture = ReadFixture::new("observe-read");
+        let data = b"abcdef0123456789";
+        let target = fixture.write_external_file("observed.bin", data);
+
+        let mut layer = FileLayer::with_policy(
+            fixture.base_readset.cwd.clone(),
+            fixture.base_readset.cwd.clone(),
+            Arc::clone(&fixture.base_readset.resolver),
+            946_684_800,
+            ObservationPolicy::Enabled,
+        );
+        assert_eq!(layer.read_file(&target.id, ReadMode::Whole).as_deref(), Some(data.as_slice()));
+        assert_eq!(layer.read_file(&target.id, ReadMode::Digest).as_deref(), Some(data.as_slice()));
+        assert_eq!(layer.read_range(&target.id, 0, data.len()).as_deref(), Some(data.as_slice()));
+        assert_eq!(layer.read_range(&target.id, 3, 4).as_deref(), Some(&data[3..7]));
+
+        let reads: Vec<Observation> = layer
+            .ledger()
+            .entries()
+            .iter()
+            .filter(|event| matches!(event, Observation::Read { .. }))
+            .cloned()
+            .collect();
+        assert_eq!(reads.len(), 4);
+
+        let mut readset = fixture.base_readset.clone();
+        readset.local_baseline = LocalBaselineFingerprint::capture(
+            std::slice::from_ref(&fixture.base_readset.cwd),
+            LocalBaselineCaps::default(),
+        );
+        readset.observations = reads;
+        validate_readset(&readset, &fixture.main)
+            .expect("all observe_read records must validate cleanly");
+
+        // Flip result_sha256 on each recorded Observation::Read independently.
+        for idx in 0..readset.observations.len() {
+            let mut forged = readset.clone();
+            match &mut forged.observations[idx] {
+                Observation::Read { result_sha256, .. } => result_sha256[0] ^= 0xff,
+                _ => unreachable!(),
+            }
+            let err = validate_readset(&forged, &fixture.main)
+                .expect_err("forged result_sha256 on observe_read record must fail");
+            assert_eq!(err.category, "ExternalReadResultChanged", "index={idx}");
         }
     }
 }
