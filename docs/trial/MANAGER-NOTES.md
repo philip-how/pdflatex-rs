@@ -159,9 +159,15 @@ Untested WIP `0103762e` stopped below the build floor. Root reclaimed
 348,479,610 B in inactive compiler libraries, verified 2,554 retained pins,
 and resumed the same Neon thread at 5,136,646,144 B free. Receipt:
 `/var/tmp/latex-rs-cache-maintenance-2026-12-06-preview-refresh.json`.
-Active focused build/test continuation:
+Completed focused build/test continuation:
 `node:delegated-task:command%3Amcp%3A72298e30-21cb-43eb-853e-ee2ee1c29dbf%3Athread-send%3A0007ecff-265a-46e8-bcd3-66e1492884cf`.
 55-minute cap, no polling.
+
+Refresh candidate `3efacbc8`: two focused passes, real 02010 early/late
+oracle parity. Early preview 62.086 to 68.496 ms with refresh; later preview
+233.853 to 50.999 ms, paired saving 182.854 ms. Capture/promotion overhead
+after early preview about 25.7 ms. Grok focused source gate active:
+`node:delegated-task:command%3Amcp%3Acc1aae65-53a6-4a66-9742-2096c14ab3a4%3Adelegate-task%3A3dbf5a91-ff14-412a-b84f-6e917d382d93`.
 
 ## Provider switch and resume
 
