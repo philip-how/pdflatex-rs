@@ -10,6 +10,7 @@
 //! table (`etex.ch` §19.277-19.284).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
 
 use crate::cmd;
 use crate::ids::*;
@@ -1078,10 +1079,35 @@ impl SaveEntry {
     }
 }
 
+/// Immutable frozen prefix of a [`CsTable`] shared across snapshots and
+/// derived branches via `Arc`.
+struct CsBase {
+    names: Vec<Option<Vec<u8>>>,
+    hash: HashMap<Vec<u8>, CsId>,
+}
+
+/// Local entry count above which [`CsTable::freeze_shared`] flattens into a
+/// fresh shared base so multi-generation snapshots stay O(1) to clone.
+const FREEZE_FLATTEN_THRESHOLD: usize = 512;
+
 /// Interned control-sequence names, separate from their meanings.
+///
+/// Ordinary runs keep `base: None` and mutate `names`/`hash` directly with no
+/// extra indirection.  When a session snapshot freezes its captured table via
+/// [`CsTable::freeze_shared`], the snapshot and every branch cloned from it
+/// share the immutable [`CsBase`] via `Arc` while isolating branch-local
+/// internings, frozen font-slot allocations, and `set_name` overrides in
+/// private fields.
 #[derive(Clone)]
 pub struct CsTable {
+    base: Option<Arc<CsBase>>,
+    /// Names appended after `base_len` (or all names when `base` is `None`).
     names: Vec<Option<Vec<u8>>>,
+    /// Branch-local overrides for slots `< base_len` written by `set_name`
+    /// (for example, low font identifiers `FONT_ID_BASE + f`).
+    overrides: Vec<(usize, Vec<u8>)>,
+    /// Multiletter names interned after `base` was frozen (disjoint from
+    /// `base.hash`), or all interned names when `base` is `None`.
     hash: HashMap<Vec<u8>, CsId>,
 }
 
@@ -1096,16 +1122,133 @@ pub(crate) struct FormatCsTable {
 }
 
 impl CsTable {
+    #[inline]
+    fn base_len(&self) -> usize {
+        self.base.as_ref().map_or(0, |base| base.names.len())
+    }
+
+    #[inline]
+    fn len(&self) -> usize {
+        self.base_len() + self.names.len()
+    }
+
+    #[inline]
+    fn hash_get(&self, name: &[u8]) -> Option<CsId> {
+        if let Some(base) = &self.base {
+            if let Some(&cs) = base.hash.get(name) {
+                return Some(cs);
+            }
+            if self.hash.is_empty() {
+                return None;
+            }
+        }
+        self.hash.get(name).copied()
+    }
+
+    /// Freeze this table's owned prefix into a shared immutable [`CsBase`] so
+    /// subsequent clones share all existing control-sequence names and hash
+    /// buckets in O(1) while keeping branch mutations private.
+    pub(crate) fn freeze_shared(&mut self) {
+        match &self.base {
+            None => {
+                let names = std::mem::take(&mut self.names);
+                let hash = std::mem::take(&mut self.hash);
+                self.overrides.clear();
+                self.base = Some(Arc::new(CsBase { names, hash }));
+            }
+            Some(base) => {
+                if self.names.len() + self.hash.len() + self.overrides.len()
+                    <= FREEZE_FLATTEN_THRESHOLD
+                {
+                    return;
+                }
+                let mut flat_names = base.names.clone();
+                for (index, name) in self.overrides.drain(..) {
+                    if index >= flat_names.len() {
+                        flat_names.resize(index + 1, None);
+                    }
+                    flat_names[index] = Some(name);
+                }
+                flat_names.extend(self.names.drain(..));
+                let mut flat_hash = base.hash.clone();
+                flat_hash.extend(self.hash.drain());
+                self.base = Some(Arc::new(CsBase {
+                    names: flat_names,
+                    hash: flat_hash,
+                }));
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shared_base_ptr(&self) -> Option<*const ()> {
+        self.base.as_ref().map(|base| Arc::as_ptr(base) as *const ())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn local_entry_counts(&self) -> (usize, usize, usize) {
+        (self.names.len(), self.hash.len(), self.overrides.len())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unshare_for_test(&mut self) {
+        let Some(base) = self.base.take() else {
+            return;
+        };
+        let (mut flat_names, mut flat_hash) = match Arc::try_unwrap(base) {
+            Ok(owned) => (owned.names, owned.hash),
+            Err(shared) => (shared.names.clone(), shared.hash.clone()),
+        };
+        for (index, name) in self.overrides.drain(..) {
+            if index >= flat_names.len() {
+                flat_names.resize(index + 1, None);
+            }
+            flat_names[index] = Some(name);
+        }
+        flat_names.extend(self.names.drain(..));
+        flat_hash.extend(self.hash.drain());
+        self.names = flat_names;
+        self.hash = flat_hash;
+    }
+
     fn capture_format(self) -> FormatCsTable {
-        let CsTable { names, hash } = self;
-        let mut hash: Vec<_> = hash.into_iter().collect();
-        hash.sort_by(|a, b| a.0.cmp(&b.0));
-        FormatCsTable { names, hash }
+        let CsTable {
+            base,
+            names,
+            overrides,
+            hash,
+        } = self;
+        let (flat_names, flat_hash) = match base {
+            None => (names, hash),
+            Some(base) => {
+                let (mut base_names, mut base_hash) = match Arc::try_unwrap(base) {
+                    Ok(owned) => (owned.names, owned.hash),
+                    Err(shared) => (shared.names.clone(), shared.hash.clone()),
+                };
+                for (index, name) in overrides {
+                    if index >= base_names.len() {
+                        base_names.resize(index + 1, None);
+                    }
+                    base_names[index] = Some(name);
+                }
+                base_names.extend(names);
+                base_hash.extend(hash);
+                (base_names, base_hash)
+            }
+        };
+        let mut sorted_hash: Vec<_> = flat_hash.into_iter().collect();
+        sorted_hash.sort_by(|a, b| a.0.cmp(&b.0));
+        FormatCsTable {
+            names: flat_names,
+            hash: sorted_hash,
+        }
     }
 
     fn restore_format(value: FormatCsTable) -> CsTable {
         CsTable {
+            base: None,
             names: value.names,
+            overrides: Vec::new(),
             hash: value.hash.into_iter().collect(),
         }
     }
@@ -1128,22 +1271,59 @@ impl CsTable {
             names[i] = Some(name.as_bytes().to_vec());
         }
         CsTable {
+            base: None,
             names,
+            overrides: Vec::new(),
             hash: HashMap::new(),
         }
     }
 
     pub fn name(&self, cs: CsId) -> Option<&[u8]> {
-        self.names.get(cs.0 as usize).and_then(|n| n.as_deref())
+        let index = cs.0 as usize;
+        match &self.base {
+            None => self.names.get(index).and_then(|n| n.as_deref()),
+            Some(base) => {
+                let base_len = base.names.len();
+                if index < base_len {
+                    if !self.overrides.is_empty() {
+                        if let Some((_, name)) =
+                            self.overrides.iter().find(|(slot, _)| *slot == index)
+                        {
+                            return Some(name.as_slice());
+                        }
+                    }
+                    base.names[index].as_deref()
+                } else {
+                    self.names
+                        .get(index - base_len)
+                        .and_then(|n| n.as_deref())
+                }
+            }
+        }
     }
 
     /// Set the text of a frozen control sequence (a font identifier).  It is
     /// deliberately not entered in the hash: font ids are not user names.
     fn set_name(&mut self, index: usize, name: &[u8]) {
-        if index >= self.names.len() {
-            self.names.resize(index + 1, None);
+        let base_len = self.base_len();
+        if index < base_len {
+            if let Some((_, existing)) = self
+                .overrides
+                .iter_mut()
+                .find(|(slot, _)| *slot == index)
+            {
+                existing.clear();
+                existing.extend_from_slice(name);
+            } else {
+                self.overrides.push((index, name.to_vec()));
+            }
+            return;
         }
-        self.names[index] = Some(name.to_vec());
+        let local = index - base_len;
+        if local >= self.names.len() {
+            self.names.resize(local + 1, None);
+        }
+        self.names[local] = Some(name.to_vec());
     }
 
     /// Append a frozen slot outside the hash table.  Used for font ids
@@ -1151,7 +1331,7 @@ impl CsTable {
     /// slot is stable for the life of the state and later interned names
     /// are allocated after it.
     fn alloc_slot(&mut self, name: &[u8]) -> CsId {
-        let cs = CsId(self.names.len() as u32);
+        let cs = CsId(self.len() as u32);
         self.names.push(Some(name.to_vec()));
         cs
     }
@@ -1159,7 +1339,7 @@ impl CsTable {
     /// True when `cs` was interned as a user-visible name in `\hash`.
     fn is_interned(&self, cs: CsId) -> bool {
         match self.name(cs) {
-            Some(name) => self.hash.get(name) == Some(&cs),
+            Some(name) => self.hash_get(name) == Some(cs),
             None => false,
         }
     }
@@ -1172,7 +1352,7 @@ impl CsTable {
         if name.is_empty() {
             return Some(CsId(NULL_CS as u32));
         }
-        self.hash.get(name).copied()
+        self.hash_get(name)
     }
 
     /// Intern a name, growing the table without a fixed ceiling.
@@ -1183,10 +1363,15 @@ impl CsTable {
         if name.is_empty() {
             return CsId(NULL_CS as u32);
         }
+        if let Some(base) = &self.base {
+            if let Some(&cs) = base.hash.get(name) {
+                return cs;
+            }
+        }
         if let Some(&cs) = self.hash.get(name) {
             return cs;
         }
-        let cs = CsId(self.names.len() as u32);
+        let cs = CsId(self.len() as u32);
         self.names.push(Some(name.to_vec()));
         self.hash.insert(name.to_vec(), cs);
         cs
@@ -1755,7 +1940,7 @@ impl Eqtb {
     /// always interned there (§220 keeps the two regions disjoint).
     fn rebuild_font_id_cs(&mut self) {
         self.font_id_cs.clear();
-        for index in HASH_BASE..self.cs.names.len() {
+        for index in HASH_BASE..self.cs.len() {
             let cs = CsId(index as u32);
             if self.cs.is_interned(cs) {
                 continue;
@@ -2333,5 +2518,145 @@ mod tests {
         for (f, cs) in high_slots {
             assert_eq!(eqtb.font_identifier_cs(FontId(f)), cs);
         }
+    }
+
+    #[test]
+    fn cs_table_structural_sharing_isolates_branch_mutations_and_preserves_format_bytes() {
+        let mut eqtb = Eqtb::new();
+        // Ordinary path stays unshared.
+        assert!(eqtb.cs.shared_base_ptr().is_none());
+
+        let base_alpha = eqtb.id_lookup(b"baseAlpha");
+        let base_beta = eqtb.id_lookup(b"baseBeta");
+        eqtb.define_font_identifier(FontId(3), "cmr10");
+        let base_high_font_cs = eqtb.font_identifier_cs(FontId(260));
+        eqtb.define_font_identifier(FontId(260), "highBase");
+
+        // Unshared reference clone to verify exact format-byte equivalence.
+        let mut unshared_ref = eqtb.clone();
+        assert!(unshared_ref.cs.shared_base_ptr().is_none());
+
+        // Freeze snapshot table into a shared immutable base.
+        eqtb.cs.freeze_shared();
+        let base_ptr = eqtb.cs.shared_base_ptr().expect("frozen shared base");
+        assert_eq!(eqtb.cs.local_entry_counts(), (0, 0, 0));
+
+        // Two sibling branches share the exact Arc base pointer.
+        let mut branch_a = eqtb.clone();
+        let mut branch_b = eqtb.clone();
+        assert_eq!(branch_a.cs.shared_base_ptr(), Some(base_ptr));
+        assert_eq!(branch_b.cs.shared_base_ptr(), Some(base_ptr));
+        assert_eq!(branch_a.cs.local_entry_counts(), (0, 0, 0));
+
+        // Looking up existing base names must not allocate local entries.
+        assert_eq!(branch_a.id_lookup(b"baseAlpha"), base_alpha);
+        assert_eq!(branch_a.lookup(b"baseBeta"), Some(base_beta));
+        assert_eq!(branch_a.cs.local_entry_counts(), (0, 0, 0));
+
+        // Mutate branch A: new csnames, low-font override, new low-font,
+        // existing high-font override, and new high-font allocation.
+        let a_only = branch_a.id_lookup(b"branchAOnly");
+        let a_second = branch_a.id_lookup(b"branchASecond");
+        branch_a.define_font_identifier(FontId(3), "cmbx10A");
+        branch_a.define_font_identifier(FontId(42), "cmti10A");
+        branch_a.define_font_identifier(FontId(260), "highBaseA");
+        let a_new_high = branch_a.font_identifier_cs(FontId(300));
+        branch_a.define_font_identifier(FontId(300), "highNewA");
+
+        // Mutate branch B independently at overlapping slot indices.
+        let b_only = branch_b.id_lookup(b"branchBOnly");
+        assert_eq!(b_only, a_only, "each branch allocates independently from base_len");
+        branch_b.define_font_identifier(FontId(3), "cmsl10B");
+        branch_b.define_font_identifier(FontId(42), "cmtt10B");
+        branch_b.define_font_identifier(FontId(260), "highBaseB");
+        let b_new_high = branch_b.font_identifier_cs(FontId(305));
+        branch_b.define_font_identifier(FontId(305), "highNewB");
+
+        // Frozen snapshot remains completely untouched.
+        assert_eq!(eqtb.cs.shared_base_ptr(), Some(base_ptr));
+        assert_eq!(eqtb.cs.local_entry_counts(), (0, 0, 0));
+        assert_eq!(eqtb.lookup(b"branchAOnly"), None);
+        assert_eq!(eqtb.lookup(b"branchBOnly"), None);
+        assert_eq!(eqtb.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmr10"[..]));
+        assert_eq!(eqtb.name(CsId((FONT_ID_BASE + 42) as u32)), None);
+        assert_eq!(eqtb.name(base_high_font_cs), Some(&b"highBase"[..]));
+        assert_eq!(eqtb.name(a_only), None);
+
+        // Branch A and Branch B are strictly isolated from one another.
+        assert_eq!(branch_a.lookup(b"branchAOnly"), Some(a_only));
+        assert_eq!(branch_a.lookup(b"branchBOnly"), None);
+        assert_eq!(branch_a.name(a_only), Some(&b"branchAOnly"[..]));
+        assert_eq!(branch_a.name(a_second), Some(&b"branchASecond"[..]));
+        assert_eq!(branch_a.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmbx10A"[..]));
+        assert_eq!(branch_a.name(CsId((FONT_ID_BASE + 42) as u32)), Some(&b"cmti10A"[..]));
+        assert_eq!(branch_a.name(base_high_font_cs), Some(&b"highBaseA"[..]));
+        assert_eq!(branch_a.name(a_new_high), Some(&b"highNewA"[..]));
+        assert!(!branch_a.cs.is_interned(a_new_high));
+        assert!(branch_a.cs.is_interned(base_alpha));
+        assert!(branch_a.cs.is_interned(a_only));
+
+        assert_eq!(branch_b.lookup(b"branchBOnly"), Some(b_only));
+        assert_eq!(branch_b.lookup(b"branchAOnly"), None);
+        assert_eq!(branch_b.name(b_only), Some(&b"branchBOnly"[..]));
+        assert_eq!(branch_b.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmsl10B"[..]));
+        assert_eq!(branch_b.name(CsId((FONT_ID_BASE + 42) as u32)), Some(&b"cmtt10B"[..]));
+        assert_eq!(branch_b.name(base_high_font_cs), Some(&b"highBaseB"[..]));
+        assert_eq!(branch_b.name(b_new_high), Some(&b"highNewB"[..]));
+
+        // `rebuild_font_id_cs` recovers both base and branch-local high fonts.
+        branch_a.rebuild_font_id_cs();
+        assert_eq!(branch_a.font_identifier_cs(FontId(260)), base_high_font_cs);
+        assert_eq!(branch_a.font_identifier_cs(FontId(300)), a_new_high);
+
+        // Apply the exact same mutations to `unshared_ref` and verify
+        // byte-for-byte identical serialized `FormatEqtb`.
+        assert_eq!(unshared_ref.id_lookup(b"branchAOnly"), a_only);
+        assert_eq!(unshared_ref.id_lookup(b"branchASecond"), a_second);
+        unshared_ref.define_font_identifier(FontId(3), "cmbx10A");
+        unshared_ref.define_font_identifier(FontId(42), "cmti10A");
+        unshared_ref.define_font_identifier(FontId(260), "highBaseA");
+        assert_eq!(unshared_ref.font_identifier_cs(FontId(300)), a_new_high);
+        unshared_ref.define_font_identifier(FontId(300), "highNewA");
+
+        let mut cap_shared = TokenCapture::new();
+        let fmt_shared = branch_a.clone().capture_format(&mut cap_shared);
+        let bytes_shared = bincode::serialize(&fmt_shared).expect("serialize shared");
+
+        let mut cap_ref = TokenCapture::new();
+        let fmt_ref = unshared_ref.clone().capture_format(&mut cap_ref);
+        let bytes_ref = bincode::serialize(&fmt_ref).expect("serialize ref");
+        assert_eq!(
+            bytes_shared, bytes_ref,
+            "shared CsTable must serialize byte-identically to unshared CsTable"
+        );
+
+        // Multi-generation freeze: small delta keeps existing Arc base;
+        // large delta (> FREEZE_FLATTEN_THRESHOLD) flattens into a fresh Arc base
+        // while still producing byte-identical format output.
+        let mut small_gen = branch_a.clone();
+        small_gen.cs.freeze_shared();
+        assert_eq!(small_gen.cs.shared_base_ptr(), Some(base_ptr));
+
+        let mut big_gen = branch_a.clone();
+        let mut big_ref = unshared_ref.clone();
+        for i in 0..=FREEZE_FLATTEN_THRESHOLD {
+            let name = format!("genCs{i}");
+            let cs_s = big_gen.id_lookup(name.as_bytes());
+            let cs_r = big_ref.id_lookup(name.as_bytes());
+            assert_eq!(cs_s, cs_r);
+        }
+        big_gen.cs.freeze_shared();
+        let flattened_ptr = big_gen.cs.shared_base_ptr().expect("flattened base");
+        assert_ne!(flattened_ptr, base_ptr, "large delta must flatten into fresh base");
+        assert_eq!(big_gen.cs.local_entry_counts(), (0, 0, 0));
+        assert_eq!(big_gen.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmbx10A"[..]));
+
+        let mut cap_flat = TokenCapture::new();
+        let bytes_flat =
+            bincode::serialize(&big_gen.capture_format(&mut cap_flat)).expect("serialize flat");
+        let mut cap_big_ref = TokenCapture::new();
+        let bytes_big_ref =
+            bincode::serialize(&big_ref.capture_format(&mut cap_big_ref)).expect("serialize big_ref");
+        assert_eq!(bytes_flat, bytes_big_ref);
     }
 }
