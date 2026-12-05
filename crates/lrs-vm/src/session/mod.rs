@@ -38,6 +38,9 @@ mod observation_tests;
 #[cfg(test)]
 mod page_threshold_tests;
 mod preview;
+mod preview_raster;
+#[cfg(test)]
+mod preview_raster_tests;
 #[cfg(test)]
 mod preview_tests;
 #[cfg(test)]
@@ -80,6 +83,11 @@ pub(crate) use observation::{
 };
 #[allow(unused_imports)]
 pub(crate) use preview::{PausedPagePreview, PreviewExportError};
+#[allow(unused_imports)]
+pub(crate) use preview_raster::{
+    DEFAULT_PDFTOPPM_PATH, PixelViewport, PopplerPreviewRasterizer, PreviewRasterError,
+    PreviewRasterLimits, PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult,
+};
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
