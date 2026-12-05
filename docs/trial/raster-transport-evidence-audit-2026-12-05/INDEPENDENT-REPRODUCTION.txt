@@ -1,0 +1,80 @@
+Both specified checkouts clean and protected content matches accepted engine.
+Candidate audit archive 5 manifest entries verified.
+Packet-only archive lacks blocked inputs and old accepted preview packet expected by the verifier.
+Manifests 18/18 blocked and 67/67 raw with exact file sets. Preservation bundle matches.
+Patch reconstructed in memory. Both stored SHA256 match. Four copied helpers exact.
+Helper match 10736768 2e07e229a32af4c89661a562dceca6a0dfdc277fba8c41c15a7d1db90424f20c 543 names, 540 in common, 20 build products
+2026-11-18T12:05:21.242309645Z temporary-cfgtest.patch
+2026-11-18T12:13:05.426405773Z lrs_vm-2e9ad020dd81c7a8
+2026-11-18T12:13:20.545475750Z lrs_vm-raster-transport-release
+2026-11-18T12:13:20.582475921Z test-list.txt
+2026-11-18T12:13:49.760610968Z driver-transcript.log
+
+primary_edit9
+PDF 57374 7eeee7d5fd631601019aabe708948d3a9880692ddb6ae9bf533583450b528ff3 1 page, marker matches exactly once
+P6 b'P6\n1241 1754\n255\n' 6530159 RGBA 8706856 03c57b1e27255f606912cf13b02bdae430eff7c558a6f7f4004b5d59ca5b26bc alpha all 255 dev PPM artifacts exact
+a_wall min/median/mean/max 102.974 105.980 105.560 107.804
+b_wall min/median/mean/max 26.270 27.905 28.455 31.060
+a_render min/median/mean/max 86.335 86.482 86.546 87.003
+a_decode min/median/mean/max 16.626 19.205 19.014 21.404
+b_render_capture min/median/mean/max 19.009 21.117 21.137 23.274
+b_parse_convert min/median/mean/max 6.615 7.749 7.318 7.838
+b_minus_a min/median/mean/max -79.222 -76.744 -77.104 -75.414
+paired phase median b_render_capture-a_render = -65.376435 ms
+paired phase median b_parse_convert-a_decode = -11.455846 ms
+A_then_B medians: a_wall=103.387705 b_wall=27.245074 a_render=86.634295 a_decode=16.646183 b_render_capture=20.356780 b_parse_convert=6.723204 B-A=-76.214277
+B_then_A medians: a_wall=107.755399 b_wall=30.593236 a_render=86.380270 a_decode=21.321286 b_render_capture=22.803045 b_parse_convert=7.790155 B-A=-77.035123
+a_wall_minus_phases_ns 19 48
+b_wall_minus_phases_ns 19 36
+ratio 3.470860 3.719381 3.960689
+reduction pct 71.188695 73.113805 74.751868
+warmups (A/B/B-A ms) [(109.752463, 29.182852, -80.569611), (110.377252, 27.958102, -82.41915)]
+raw retained A/B RGBA + PPM payload bytes: 215494839
+predeclared mtime 2026-11-18T12:13:44.173585109Z
+mtime gaps, ms: observed, timed work predicted from alternating order, residual excluding write-boundary uncertainty
+1->2 185.000856 168.060039 16.940817
+2->3 126.000583 107.974061 18.026522
+3->4 181.000838 163.504786 17.496052
+4->5 125.000578 107.656024 17.344554
+5->6 176.000815 158.129241 17.871574
+6->7 124.000574 107.897289 16.103285
+7->8 180.000833 161.358785 18.642048
+8->9 126.000583 108.250726 17.749857
+
+probe_page27
+PDF 389401 a45155b8afe79c6d1d041b5a05705fe2c59bce5f119bea5486a4f132410c657f 1 page, marker matches exactly once
+P6 b'P6\n1275 1650\n255\n' 6311267 RGBA 8415000 2313d4d57d68e9e789742460fc66d04896de17c53aa8de939371866da88332d1 alpha all 255 dev PPM artifacts exact
+a_wall min/median/mean/max 388.466 390.650 391.028 393.477
+b_wall min/median/mean/max 42.385 44.554 44.723 46.370
+a_render min/median/mean/max 368.753 369.131 369.148 369.659
+a_decode min/median/mean/max 19.203 21.897 21.880 24.459
+b_render_capture min/median/mean/max 35.902 37.837 37.636 38.897
+b_parse_convert min/median/mean/max 6.459 7.473 7.087 7.551
+b_minus_a min/median/mean/max -348.405 -346.781 -346.305 -344.019
+paired phase median b_render_capture-a_render = -331.420823 ms
+paired phase median b_parse_convert-a_decode = -14.395086 ms
+A_then_B medians: a_wall=388.869366 b_wall=44.194442 a_render=369.069387 a_decode=19.602089 b_render_capture=37.213944 b_parse_convert=6.543481 B-A=-345.363422
+B_then_A medians: a_wall=393.433050 b_wall=46.336236 a_render=369.131049 a_decode=24.301983 b_render_capture=38.797826 b_parse_convert=7.538390 B-A=-347.107006
+a_wall_minus_phases_ns 18 51
+b_wall_minus_phases_ns 18 26
+ratio 8.485665 8.737449 9.181677
+reduction pct 88.215419 88.555011 89.108744
+warmups (A/B/B-A ms) [(393.470602, 46.450553, -347.020049), (394.095894, 44.64988, -349.446014)]
+raw retained A/B RGBA + PPM payload bytes: 208271403
+predeclared mtime 2026-11-18T12:13:45.607591746Z
+mtime gaps, ms: observed, timed work predicted from alternating order, residual excluding write-boundary uncertainty
+1->2 502.002324 485.141818 16.860506
+2->3 410.001897 393.576422 16.425475
+3->4 499.002310 481.742701 17.259609
+4->5 410.001898 393.462882 16.539016
+5->6 495.002291 477.915713 17.086578
+6->7 411.001902 393.960540 17.041362
+7->8 494.002286 477.202075 16.800211
+8->9 411.001903 393.227339 17.774564
+
+First-build free bytes 4610686976 shortfalls 184280320 208568320
+Driver sha commands: 1
+primary test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 542 filtered out; finished in 1.44s
+probe test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 542 filtered out; finished in 4.14s
+controls test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 542 filtered out; finished in 0.02s
+Controls record: 14 accepted rejections, 2 tiny positives, primary representative parse

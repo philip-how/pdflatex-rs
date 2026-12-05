@@ -1,0 +1,75 @@
+# Provenance and SHA256 hashes of referenced evidence
+recorded_utc=2026-12-05T04:00:09Z
+audit_base_commit=ba38abebe3ef4003ed335dcc8fec455e8ecfa14e
+audit_branch=t3/audit-raster-transport-evidence
+accepted_engine_commit=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+accepted_crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+original_experiment_worktree=/home/philip/.t3/worktrees/latex-rs/t3-2087aee5-06d43f0cefd0133e
+original_experiment_branch=t3/research-pdf-raster-transport-cost
+original_experiment_head=6b50acedc40c1da2b2bc39d9c284043d64d54da2
+protected_diff_41cc_bytes=0
+raw_root=/var/tmp/lrs-raster-transport-2026-11-18 (67/67 verified via RAW-MANIFEST.sha256)
+preservation_bundle=/var/tmp/lrs-raster-transport-root-preservation-2026-11-18T1214Z
+blocked_docs_dir=docs/trial/raster-transport-blocked-2026-11-18 (18/18 verified via MANIFEST.sha256)
+host_poppler_utils_dpkg=poppler-utils 25.03.0-10ubuntu0.2
+
+# sha256                                                          bytes       path
+7eeee7d5fd631601019aabe708948d3a9880692ddb6ae9bf533583450b528ff3       57374  /var/tmp/lrs-preview-latency-2026-11-18-1056/primary/preview/preview-9.pdf
+a45155b8afe79c6d1d041b5a05705fe2c59bce5f119bea5486a4f132410c657f      389401  /var/tmp/lrs-preview-latency-2026-11-18-1056/probe/probe-preview.pdf
+7eeee7d5fd631601019aabe708948d3a9880692ddb6ae9bf533583450b528ff3       57374  docs/trial/edited-page-preview-latency-2026-11-18/primary/preview/preview-9.pdf
+a45155b8afe79c6d1d041b5a05705fe2c59bce5f119bea5486a4f132410c657f      389401  docs/trial/edited-page-preview-latency-2026-11-18/probe/probe-preview.pdf
+b17c84723e01dd993ca3f1823abade00efd8b6edb932b8ea8d58a4f70e34672a       28776  docs/trial/edited-page-preview-latency-2026-11-18/primary/render/preview-9.png
+0509e169b32d4bd4a88f0c839071237d847b87c52406e6f2aa48641fdb9ef28d      403953  docs/trial/edited-page-preview-latency-2026-11-18/probe/probe-preview.png
+c6538f8a41466cc368b50e3ac019112a987eb00a742f9aed70837896f3ec963a        1625  docs/trial/raster-transport-blocked-2026-11-18/MANIFEST.sha256
+a69c37c13779277eda382a93a840905aec71a2636e893769fcdd137426a1d8fc        6467  docs/trial/raster-transport-blocked-2026-11-18/RAW-MANIFEST.sha256
+1c5c4acea87bff8cf39d6c8174e87ab57aac6e1383d7255eefa5c0caa0146160         836  docs/trial/raster-transport-blocked-2026-11-18/STATE.json
+d6e927945f30501b8f9bf1876d8cd929f4c3de329ed614105415a5cd26ce4e89        1565  docs/trial/raster-transport-blocked-2026-11-18/README.md
+a69c37c13779277eda382a93a840905aec71a2636e893769fcdd137426a1d8fc        6467  /var/tmp/lrs-raster-transport-root-preservation-2026-11-18T1214Z/RAW-MANIFEST.sha256
+1c5c4acea87bff8cf39d6c8174e87ab57aac6e1383d7255eefa5c0caa0146160         836  /var/tmp/lrs-raster-transport-root-preservation-2026-11-18T1214Z/STATE.json
+2e07e229a32af4c89661a562dceca6a0dfdc277fba8c41c15a7d1db90424f20c    10736768  /var/tmp/lrs-raster-transport-2026-11-18/commands/frozen/lrs_vm-raster-transport-release
+2e07e229a32af4c89661a562dceca6a0dfdc277fba8c41c15a7d1db90424f20c    10736768  /var/tmp/hyperref-canonical-role-2026-11-15/target/release/deps/lrs_vm-2e9ad020dd81c7a8
+81e1752d175c41a006576ebba7dd90d7760e9b63af136b2fbaee671ac4900913         155  /var/tmp/lrs-raster-transport-2026-11-18/commands/frozen/helper-sha256.txt
+8fe914758d238a07e08c56d7add88b1aa57813295eef7837b6592a2ed54bc58c       43954  /var/tmp/lrs-raster-transport-2026-11-18/commands/frozen/test-list.txt
+1a129dff5bec2cded2e694a86d52d51147ea68bce9f406f9d2a55ad45853908e       43287  /var/tmp/lrs-raster-transport-2026-11-18/commands/temporary-cfgtest.patch
+5a4417d0cc20e20215be240d1a9f1ad2c923ef0c3e7a3d2a9837910d233d3b86         217  /var/tmp/lrs-raster-transport-2026-11-18/commands/worktree-patched-file-sha256.txt
+84cc7c93d28c6030588e969ccc9c1e42f537882f666688da8bbca5318c2c5664          41  /var/tmp/lrs-raster-transport-2026-11-18/commands/built-tree-base.txt
+c45d99de955fb4a5a040b1b6f09374958240c766c377506f7ed24955f872d1ae        6135  /var/tmp/lrs-raster-transport-2026-11-18/commands/cargo-release-build.log
+d22ecef9dbd9251ab5eb6c497de655b5553e210640349eb42cd50ffde8985af2         907  /var/tmp/lrs-raster-transport-2026-11-18/commands/failed-dev-commands.txt
+13fc6c073f8766d60e0ee0de5c9659f6e7a975eeaf92854bb4c335f5e93c829b         190  /var/tmp/lrs-raster-transport-2026-11-18/commands/test-primary.log
+0d4604c1326fa0d4ad3fdeb29787f24a3615f3497d533636cf7057800bc1b770         189  /var/tmp/lrs-raster-transport-2026-11-18/commands/test-probe.log
+f847fed928dddc220e9f1cabff921c14cd64964a869a29e073dee68ceaf0e330         201  /var/tmp/lrs-raster-transport-2026-11-18/commands/test-controls.log
+e8c43a46f6623f99e396fb09062586558fc2f59d74c0e5b7d6496955514b3dce        2303  /var/tmp/lrs-raster-transport-2026-11-18/driver.sh
+d2c119854e6f2b8bf3e2acec3951de676200acb40102567f5fbc1f59730df975         536  /var/tmp/lrs-raster-transport-2026-11-18/driver-transcript.log
+6b05460822f7b661052ed0bd6bd8e107a4490e98445cbe5581412bbe64b994d1         185  /var/tmp/lrs-raster-transport-2026-11-18/restore-trap.log
+f4a5634a81f1499c1688ec311ad7fa04b7114030271b8343dab90f4e6c82c755         147  /var/tmp/lrs-raster-transport-2026-11-18/storage-stage-gates.tsv
+fbd1a7853c8bb10348f1c324a3504821b62b9211f48aa1235a81fa506422a344        4380  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/DEV-ARGCHECK-FACTS.txt
+ab17ca89c1435fc30e0d1648ed34dba064a5c3e2cde713f692e0420362b9d865     6311267  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/-.ppm
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855           0  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/dev-stdout.ppm
+c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526     6530159  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/dev-stdout2.ppm
+c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526     6530159  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/dev-stdout3.ppm
+ab17ca89c1435fc30e0d1648ed34dba064a5c3e2cde713f692e0420362b9d865     6311267  /var/tmp/lrs-raster-transport-2026-11-18/dev-argcheck/dev-stdout-probe.ppm
+78ede0f9032c621d3942428025f8fa8e100f591f778f4d09b1e74af086c260a3        1747  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/PREDECLARED.txt
+973add7ab0a87c5c6ff65d3b998a040f8c64478dee800c58f7c9939ce42faa26          95  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/input-text.txt
+181395e4f2ec982eb2e10f9863a68cb8040c47f10d8505edda34a660b79b5f71        4367  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/rows.tsv
+ddb0d7dca545fc3013eca431b0d7bd24179a806c75258601c0cd5d3c76b0fe29        4088  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/rows-raw-append.log
+a8990837a63f8a9e80e66cb8926a346b81a8a6ec4e4cb216fadd7c9fe5f62de6        5088  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/facts.txt
+f3c4a0d874669ef9ba066a08f7f8290ea92e2eeecf646d73bc352c12df56227a        1425  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/summary.txt
+31618baca507434625e2584d8fdd25732e1cca58ff49c9289014576e0ddc35dd        4197  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/content-address.tsv
+dd518b428c34f145c1cd4b8eecaa09c77d3591dc3685c0726f119aa304876564        1321  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/png-inventory.tsv
+b17c84723e01dd993ca3f1823abade00efd8b6edb932b8ea8d58a4f70e34672a       28776  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/render/pair-09-a.png
+c6cc15a0677c8e89c31da86064e021dd4cb7e95be2acb9aebcb2ee0e45f11526     6530159  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/ppm-representative-pair-09.ppm
+03c57b1e27255f606912cf13b02bdae430eff7c558a6f7f4004b5d59ca5b26bc     8706856  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/rgba-representative-a-pair-09.bin
+03c57b1e27255f606912cf13b02bdae430eff7c558a6f7f4004b5d59ca5b26bc     8706856  /var/tmp/lrs-raster-transport-2026-11-18/primary-out/rgba-representative-b-pair-09.bin
+2674a0ac7a841ed77921106e42d5586409b7b21a7e39202a73031cf67e5a9714        1756  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/PREDECLARED.txt
+04e33c2e07aab865628eb7f8acbcd54874f7af43ddee9830924da73351fb323d        3030  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/input-text.txt
+1f044947a48bf9c8c4f73e1516b112d612412442299afe30fc4a9134ecd53179        4358  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/rows.tsv
+0f119293fb56a81a81aa5f4c9aaa2d018655775dcd9b884c9b77395fc6b82df9        4079  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/rows-raw-append.log
+fe79321edee7a43e4eff901f8a913447ef71911b63ce9f47e433f11f0cf0c006        5023  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/facts.txt
+481e1b1860a5ae9b40e95d1db3bd87904c4b84fff78a80ff3b78c21dd0619729        1439  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/summary.txt
+f9f5cf712fa8d2d51b1b5da5b0ac5b43c36000b41f5bdf27b40658914e0ac63c        4143  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/content-address.tsv
+98c68002e6b3cf0617f5b9aace6afe5b74226e735de1fdbaf66d748fda15ef50        1312  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/png-inventory.tsv
+0509e169b32d4bd4a88f0c839071237d847b87c52406e6f2aa48641fdb9ef28d      403953  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/render/pair-09-a.png
+ab17ca89c1435fc30e0d1648ed34dba064a5c3e2cde713f692e0420362b9d865     6311267  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/ppm-representative-pair-09.ppm
+2313d4d57d68e9e789742460fc66d04896de17c53aa8de939371866da88332d1     8415000  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/rgba-representative-a-pair-09.bin
+2313d4d57d68e9e789742460fc66d04896de17c53aa8de939371866da88332d1     8415000  /var/tmp/lrs-raster-transport-2026-11-18/probe-out/rgba-representative-b-pair-09.bin
+418de0336356d00496019c2cca371fbc7a6ac3c86b61722c0991bfaab0003f18        2609  /var/tmp/lrs-raster-transport-2026-11-18/controls-out/CONTROLS-RESULT.txt

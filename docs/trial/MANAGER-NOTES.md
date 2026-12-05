@@ -30,13 +30,13 @@ Local candidate `7173c54f` in `t3-dd4f10ac-535f4369a4150f15`, packet
 and verifier successfully. The run is a fixed-PDF signal with a confirmed
 first-build storage floor violation and incomplete logs. Disposition pending review.
 
-Active independent Codex 6.2 Sol High review, task
-`node:delegated-task:command%3Amcp%3Ad958b18e-9a51-45b8-8f75-c85b4fa6ebe3%3Adelegate-task%3Aaad9ef89-89ec-4756-b58d-4f749b85be05`.
+Independent Codex 6.2 Sol High review completed and reproduced the fixed-PDF
+result. Root accepted it as exploratory evidence and repaired reproduction and
+provenance wording. See the audit packet's `ROOT-ASSESSMENT.md`. The historical
+campaign failed its mandatory build gate. It is ineligible as a clean benchmark.
 Two Cursor Grok 4.7 High attempts, `25949a03` and `ca0e95fa`, used
 `contextWindow=256k`, `fastMode=false`, and failed at SDK worker registration.
 Both are terminal. No further retry or alternate provider used for Grok.
-Completion wakes the manager. No polling. Root will assess the final review
-before accepting the report or authorizing another run.
 
 ## Preserved raster transport run
 
@@ -149,15 +149,11 @@ No latency/visibility/cancellation/API/source gate claimed. All guards unchanged
 
 ## Next research authority
 
-Read the full `ROOT-RASTER-TRANSPORT-PLAN.md` under the publication continuity
-contract for the experiment design. Its provider references are historical.
-Use a new isolated Neon audit from the latest local trial. Check the preserved
-helper, patch, raw rows, pairing, pixels, markers, and timing boundaries before
-deciding whether the data are reportable. Keep the storage floor violation and
-lost first cargo failure log explicit. No new timing, helper execution, build,
-or cleanup is authorized for this audit. Publish a docs-only evidence packet on
-the feature branch if evidence supports it, or state the gaps. Root owns
-acceptance and the next measurement decision.
+The next authorized research is one clean paired live edit-to-RGBA experiment
+on the accepted three-page fixture. Follow `ROOT-ASSESSMENT.md` in the raster
+transport evidence audit packet for endpoints, acceptance checks, and limits.
+The November `ROOT-RASTER-TRANSPORT-PLAN.md` is historical fixed-PDF scope.
+Root owns review and any subsequent production decision.
 
 ## Storage and preserved pins
 
