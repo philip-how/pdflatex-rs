@@ -17,6 +17,8 @@
 //! - preserves pause, liveness, continuity ticket/request currency, output
 //!   mode, frozen-page, and fail-closed semantic checks.
 
+use std::time::{Duration, Instant};
+
 use crate::eqtb::{
     PDF_COMPRESS_LEVEL_CODE, PDF_DRAFTMODE_CODE, PDF_GEN_TOUNICODE_CODE, PDF_MAJOR_VERSION_CODE,
     PDF_MINOR_VERSION_CODE, PDF_OMIT_CHARSET_CODE, PDF_OUTPUT_CODE, PDF_PAGES_ATTR_LOC,
@@ -24,7 +26,14 @@ use crate::eqtb::{
 use crate::pdf::PdfObjId;
 
 use super::continuity::ContinuityError;
-use super::{AttemptPhase, CompileAttempt};
+use super::edit::EditedInput;
+use super::preview_raster::{PreviewRasterError, PreviewRasterRequest, PreviewRasterResult};
+use super::preview_raster_worker::PreviewRasterBackend;
+use super::retention::{RetentionId, SelectionFailure, SelectionOutcome, SnapshotRetention};
+use super::snapshot::{
+    RunToken, RunUntil, ShippedPageTarget, SnapshotContinueError, SnapshotError,
+};
+use super::{AttemptPhase, CompileAttempt, Session};
 
 /// In-memory one-page PDF preview returned by
 /// [`CompileAttempt::export_last_shipped_page_preview`].
@@ -109,6 +118,200 @@ impl std::fmt::Display for PreviewExportError {
 }
 
 impl std::error::Error for PreviewExportError {}
+
+/// Per-phase wall timings recorded by [`preview_page_from_retention`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct RetainedPreviewTimings {
+    /// Read-only pool page filter, candidate ranking, and full edit admission.
+    pub(crate) select: Duration,
+    /// Snapshot instantiation (`deep_clone_vm` + suffix derivation).
+    pub(crate) instantiate: Duration,
+    /// Paused-owner continuation to the requested shipped page.
+    pub(crate) continue_to_page: Duration,
+    /// Paused-owner standalone one-page PDF-only export.
+    pub(crate) export: Duration,
+    /// Caller-chosen raster backend execution.
+    pub(crate) raster: Duration,
+}
+
+/// Result of previewing one requested shipped page from a bounded
+/// [`SnapshotRetention`] pool. The live paused `owner` is returned for
+/// caller-controlled tail continuation, staging, commit, or discard.
+pub(crate) struct RetainedPagePreview {
+    /// Pool retention id of the selected checkpoint strictly before the target page.
+    pub(crate) selected_id: RetentionId,
+    /// Actual shipped physical page count captured in the selected checkpoint.
+    pub(crate) selected_captured_pages: i32,
+    /// Standalone one-page PDF preview exported from the paused owner at the target page.
+    pub(crate) preview: PausedPagePreview,
+    /// Rasterized RGBA8888 frame produced by the caller-chosen raster backend.
+    pub(crate) raster: PreviewRasterResult,
+    /// Live paused attempt stopped at the requested shipped page.
+    pub(crate) owner: CompileAttempt,
+    /// Per-phase wall timings for this preview call.
+    pub(crate) timings: RetainedPreviewTimings,
+}
+
+/// Typed fail-closed refusal for [`preview_page_from_retention`].
+#[derive(Debug)]
+pub(crate) enum RetainedPreviewError {
+    /// No admissible retained checkpoint strictly before the requested page was selected.
+    Selection(SelectionFailure),
+    /// Instantiating the selected checkpoint failed.
+    Instantiate(SnapshotError),
+    /// Continuing the instantiated paused owner toward the requested page failed.
+    Continue(SnapshotContinueError),
+    /// The document finished before pausing at the requested page; no page was exported or rasterized.
+    DocumentEndedBeforeTarget {
+        requested_page: i32,
+        actual_pages: i32,
+        exit_failure: bool,
+    },
+    /// Continuation shipped past the requested page; exporting the last shipped page
+    /// would render the wrong physical page.
+    TargetPageOvershot {
+        requested_page: i32,
+        actual_pages: i32,
+    },
+    /// Paused-owner one-page PDF export failed closed.
+    Export(PreviewExportError),
+    /// Caller-chosen raster backend failed closed.
+    Raster(PreviewRasterError),
+}
+
+impl std::fmt::Display for RetainedPreviewError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RetainedPreviewError::Selection(failure) => {
+                write!(f, "retained preview checkpoint selection failed: {:?}", failure.kind)
+            }
+            RetainedPreviewError::Instantiate(error) => {
+                write!(f, "retained preview instantiation failed: {error}")
+            }
+            RetainedPreviewError::Continue(error) => {
+                write!(f, "retained preview continuation failed: {error}")
+            }
+            RetainedPreviewError::DocumentEndedBeforeTarget {
+                requested_page,
+                actual_pages,
+                exit_failure,
+            } => write!(
+                f,
+                "document ended before pausing at target page {requested_page} \
+                 (actual pages {actual_pages}, exit_failure={exit_failure})"
+            ),
+            RetainedPreviewError::TargetPageOvershot {
+                requested_page,
+                actual_pages,
+            } => write!(
+                f,
+                "continuation overshot requested page {requested_page} to actual page {actual_pages}"
+            ),
+            RetainedPreviewError::Export(error) => {
+                write!(f, "retained preview PDF export failed: {error}")
+            }
+            RetainedPreviewError::Raster(error) => {
+                write!(f, "retained preview rasterization failed: {error}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RetainedPreviewError {}
+
+/// Choose the latest admissible checkpoint strictly before `target_page` from
+/// an existing read-only [`SnapshotRetention`] pool, instantiate it, continue
+/// to that exact physical page, export a standalone one-page PDF preview, and
+/// rasterize it through the caller-chosen [`PreviewRasterBackend`].
+///
+/// Reuses the full retention selector, edit admission, continuity/world/head/
+/// generation checks, and paused-owner preview export without modifying the
+/// pool, falling back to a clean compile, or committing. Returns the paused
+/// owner at `target_page` so the caller controls any subsequent tail
+/// continuation, staging, commit, or discard.
+pub(crate) fn preview_page_from_retention(
+    pool: &SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    raster_backend: &mut PreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<RetainedPagePreview, RetainedPreviewError> {
+    let t_select = Instant::now();
+    let selected = match pool.select_before_page(session, expected_run, edited, target_page) {
+        SelectionOutcome::Selected(selected) => selected,
+        SelectionOutcome::NotSelected(failure) => {
+            return Err(RetainedPreviewError::Selection(failure));
+        }
+    };
+    let select = t_select.elapsed();
+    let selected_id = selected.id.clone();
+    let selected_captured_pages = selected.snapshot.shipped_pages();
+
+    let t_instantiate = Instant::now();
+    let mut owner = selected
+        .instantiate()
+        .map_err(RetainedPreviewError::Instantiate)?;
+    let instantiate = t_instantiate.elapsed();
+
+    let t_continue = Instant::now();
+    let status = match owner
+        .try_continue_until(target_page)
+        .map_err(RetainedPreviewError::Continue)?
+    {
+        RunUntil::Paused(status) => status,
+        RunUntil::Finished(status) => {
+            return Err(RetainedPreviewError::DocumentEndedBeforeTarget {
+                requested_page: target_page.get(),
+                actual_pages: status.pages,
+                exit_failure: status.exit_failure,
+            });
+        }
+    };
+    let continue_to_page = t_continue.elapsed();
+
+    if status.pages != target_page.get() {
+        return Err(RetainedPreviewError::TargetPageOvershot {
+            requested_page: target_page.get(),
+            actual_pages: status.pages,
+        });
+    }
+
+    let t_export = Instant::now();
+    let preview = owner
+        .export_last_shipped_page_preview()
+        .map_err(RetainedPreviewError::Export)?;
+    let export = t_export.elapsed();
+
+    if preview.page_number != target_page.get() as usize {
+        return Err(RetainedPreviewError::TargetPageOvershot {
+            requested_page: target_page.get(),
+            actual_pages: preview.page_number as i32,
+        });
+    }
+
+    let t_raster = Instant::now();
+    let raster = raster_backend
+        .rasterize_preview(&preview, raster_request)
+        .map_err(RetainedPreviewError::Raster)?;
+    let raster_elapsed = t_raster.elapsed();
+
+    Ok(RetainedPagePreview {
+        selected_id,
+        selected_captured_pages,
+        preview,
+        raster,
+        owner,
+        timings: RetainedPreviewTimings {
+            select,
+            instantiate,
+            continue_to_page,
+            export,
+            raster: raster_elapsed,
+        },
+    })
+}
 
 impl CompileAttempt {
     /// Export standalone one-page PDF bytes for the last actually shipped page
