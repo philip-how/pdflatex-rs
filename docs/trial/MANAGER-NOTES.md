@@ -170,9 +170,14 @@ after early preview about 25.7 ms. Grok found a post-preview overshoot defect:
 `node:delegated-task:command%3Amcp%3Acc1aae65-53a6-4a66-9742-2096c14ab3a4%3Adelegate-task%3A3dbf5a91-ff14-412a-b84f-6e917d382d93`.
 
 Hold refresh integration until overshot targets are explicitly skipped without
-staging an unrequested or mislabeled page. Active same-Neon repair:
+staging an unrequested or mislabeled page. Completed same-Neon repair:
 `node:delegated-task:command%3Amcp%3Aeef320b5-237e-4527-9fe3-2b50f3b32eea%3Athread-send%3A5ab7517f-c3cc-4c75-8c85-426e174241ac`.
 50-minute cap. Focused real multi-shipout regression only, no timing rerun.
+
+Repair `45e718aa` covers real multi-shipout skips, old-pool preservation
+when no exact capture exists, and later exact promotion. Three focused
+passes. Diff-only Grok recheck active:
+`node:delegated-task:command%3Amcp%3A9205ae2b-f2f7-4b11-a512-d90f970a8e69%3Adelegate-task%3A7dfaa530-a328-43df-9422-95a8269508ca`.
 
 ## Provider switch and resume
 
