@@ -236,20 +236,33 @@ impl PdfDocument {
 
 /// One committed page.  The parent is the source-created Pages object
 /// (`pdftex.web:19408-19422`).
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct CommittedPage {
     object: PdfObjId,
     parent: PdfObjId,
+    stream: PdfObjId,
+    resources: PdfObjId,
     has_custom_attrs: bool,
+    /// True only when this page's emitted `/Page` and `/Resources` dictionaries
+    /// carry no raw user tokens (`\pdfpageattr`, `\pdfpageresources`), no
+    /// `/Group`, no `/Annots`, and no `/XObject` (forms or images).
+    reachable_fonts_only: bool,
+    /// Typed `(canonical, font_object)` pairs written into this page's
+    /// `/Resources /Font` dictionary when `reachable_fonts_only` holds.
+    fonts: Box<[(u32, PdfObjId)]>,
 }
 
 /// Selected committed page identity for crate-private one-page preview export.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PreviewPageSelection {
     pub(crate) page_number: usize,
     pub(crate) page_object: PdfObjId,
     pub(crate) parent_object: PdfObjId,
+    pub(crate) stream_object: PdfObjId,
+    pub(crate) resources_object: PdfObjId,
     pub(crate) has_custom_attrs: bool,
+    pub(crate) reachable_fonts_only: bool,
+    pub(crate) page_fonts: Vec<(u32, PdfObjId)>,
 }
 
 /// The object numbers reserved at the start of one accepted page
@@ -407,7 +420,11 @@ impl PdfDocument {
             page_number: self.pages.len(),
             page_object: page.object,
             parent_object: page.parent,
+            stream_object: page.stream,
+            resources_object: page.resources,
             has_custom_attrs: page.has_custom_attrs,
+            reachable_fonts_only: page.reachable_fonts_only,
+            page_fonts: page.fonts.to_vec(),
         })
     }
 
@@ -607,10 +624,27 @@ impl PdfDocument {
         }
         resources.extend_from_slice(b" ]\n>>");
         objects.put_level(build.resources, resources, 1);
+        let has_custom_attrs = page_attr.is_some_and(|attrs| !attrs.is_empty());
+        let has_custom_resources = page_resources.is_some_and(|res| !res.is_empty());
+        let reachable_fonts_only = !has_custom_attrs
+            && !has_custom_resources
+            && xforms.is_empty()
+            && images.is_empty()
+            && annots.is_empty()
+            && page_group.is_none();
+        let page_fonts = if reachable_fonts_only {
+            fonts.to_vec().into_boxed_slice()
+        } else {
+            Box::new([])
+        };
         self.pages.push(CommittedPage {
             object: build.page,
             parent,
-            has_custom_attrs: page_attr.is_some_and(|attrs| !attrs.is_empty()),
+            stream: build.stream,
+            resources: build.resources,
+            has_custom_attrs,
+            reachable_fonts_only,
+            fonts: page_fonts,
         });
         Ok(build.page)
     }
@@ -624,7 +658,31 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<(), String> {
-        let compress = self.config.compress_level;
+        let all_indices: Vec<usize> = (0..self.fonts.len()).collect();
+        self.write_font_objects_for(
+            &all_indices,
+            objects,
+            self.config.compress_level,
+            gentounicode,
+            map,
+            font_cache,
+            font_attrs,
+            omit_charset,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_font_objects_for(
+        &self,
+        font_indices: &[usize],
+        objects: &mut ObjectStore,
+        compress: i32,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+        font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
+        omit_charset: bool,
+    ) -> Result<(), String> {
         // `create_fontdictionary`/`write_charwidth_array` run in the source
         // `head_tab[obj_type_font]` loop: newest font first.  The optional
         // Encoding object number is allocated before the Widths array, whose
@@ -632,7 +690,8 @@ impl PdfDocument {
         // afterwards by `writefontstuff`.  Keeping this order is required for
         // source object numbers and object-stream membership.
         let mut enc_used: HashMap<&[u8], BTreeSet<u8>> = HashMap::new();
-        for font in &self.fonts {
+        for &index in font_indices {
+            let font = &self.fonts[index];
             if let Some(enc_file) = font.face.enc_file.as_deref() {
                 enc_used
                     .entry(enc_file)
@@ -644,7 +703,7 @@ impl PdfDocument {
         let mut enc_order: Vec<&[u8]> = Vec::new();
         let mut widths: Vec<Option<PdfObjId>> = vec![None; self.fonts.len()];
 
-        for index in (0..self.fonts.len()).rev() {
+        for &index in font_indices.iter().rev() {
             let font = &self.fonts[index];
             if let Some(enc_file) = font.face.enc_file.as_deref() {
                 if !enc_objects.contains_key(enc_file) {
@@ -662,7 +721,7 @@ impl PdfDocument {
         // import time.  The shared descriptors/programs are written only
         // after every native and imported reference has contributed, so a
         // subset is the union over all users of one source program.
-        let mut descriptor_order: Vec<usize> = (0..self.fonts.len()).collect();
+        let mut descriptor_order: Vec<usize> = font_indices.to_vec();
         descriptor_order.sort_by(|a, b| {
             let ka = &self.fonts[*a].face.descriptor_key;
             let kb = &self.fonts[*b].face.descriptor_key;
@@ -689,9 +748,9 @@ impl PdfDocument {
         enc_order.sort();
         for &enc_file in &enc_order {
             let object = enc_objects[enc_file];
-            let face_encoding = self
-                .fonts
+            let face_encoding = font_indices
                 .iter()
+                .map(|&index| &self.fonts[index])
                 .find(|font| font.face.enc_file.as_deref() == Some(enc_file))
                 .map(|font| &font.face.encoding)
                 .expect("encoding came from a font");
@@ -702,7 +761,7 @@ impl PdfDocument {
         }
 
         // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
-        let mut font_order: Vec<usize> = (0..self.fonts.len()).collect();
+        let mut font_order: Vec<usize> = font_indices.to_vec();
         font_order.sort_by(|a, b| {
             self.fonts[*a]
                 .face
@@ -737,8 +796,12 @@ impl PdfDocument {
                 && !font_attrs.nobuiltin(crate::ids::FontId(font.canonical))
             {
                 let cmap = font::write_tounicode(face_encoding, tfm_name, enc_file, map);
-                let (payload, filter) = compress_bytes(&cmap, compress);
-                Some(Self::add_stream_body(objects, &payload, filter, ""))
+                if compress > 0 {
+                    let (payload, filter) = compress_bytes(&cmap, compress);
+                    Some(Self::add_stream_body(objects, &payload, filter, ""))
+                } else {
+                    Some(Self::add_stream_body(objects, &cmap, "", ""))
+                }
             } else {
                 None
             };
@@ -862,6 +925,106 @@ impl PdfDocument {
         })
     }
 
+    /// Crate-private reachable-only one-page preview fast path.
+    ///
+    /// Returns `Ok(Some(bytes))` only when `selection` has provably closed
+    /// typed dependencies (`reachable_fonts_only`: no custom page attributes,
+    /// no custom page resources, no XObjects, no annotations, no page group),
+    /// no custom `\pdffontattr` on any page font, and no pre-existing font
+    /// descriptor state in the caller. Emits only the selected page's objects
+    /// and fonts with conventional xref and uncompressed preview-only font
+    /// streams. Unsupported shapes return `Ok(None)` so the caller uses the
+    /// exact full-store preview path.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn finish_one_page_preview_reachable(
+        &self,
+        selection: &PreviewPageSelection,
+        live_objects: &ObjectStore,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+        font_attrs: &font_attr::FontAttrStore,
+        omit_charset: bool,
+    ) -> Result<Option<Vec<u8>>, String> {
+        if !selection.reachable_fonts_only
+            || selection.page_number == 0
+            || !self.has_pages_object(selection.parent_object)
+        {
+            return Ok(None);
+        }
+
+        let mut font_indices = Vec::with_capacity(selection.page_fonts.len());
+        let mut keep_reserved = Vec::with_capacity(1 + selection.page_fonts.len());
+        keep_reserved.push(selection.parent_object);
+
+        for &(canonical, font_obj) in &selection.page_fonts {
+            let Some(&index) = self.font_index.get(&canonical) else {
+                return Ok(None);
+            };
+            let font = &self.fonts[index];
+            if font.object != font_obj {
+                return Ok(None);
+            }
+            if font_attrs.attr(crate::ids::FontId(canonical)).is_some() {
+                return Ok(None);
+            }
+            if live_objects.object_used(font_obj) || live_objects.object_body(font_obj).is_some() {
+                return Ok(None);
+            }
+            font_indices.push(index);
+        }
+        font_indices.sort_unstable();
+        font_indices.dedup();
+        for &index in &font_indices {
+            keep_reserved.push(self.fonts[index].object);
+        }
+
+        let keep_bodies = [
+            selection.page_object,
+            selection.stream_object,
+            selection.resources_object,
+        ];
+        let Ok(mut objects) = live_objects.clone_sparse_for_preview(&keep_bodies, &keep_reserved)
+        else {
+            return Ok(None);
+        };
+
+        let mut font_cache = font::FontCache::default();
+        self.write_font_objects_for(
+            &font_indices,
+            &mut objects,
+            0,
+            gentounicode,
+            map,
+            &mut font_cache,
+            font_attrs,
+            omit_charset,
+        )?;
+
+        let pages_body = format!(
+            "<< /Type /Pages\n/Count 1\n/Kids [{} 0 R]\n>>",
+            selection.page_object.0
+        )
+        .into_bytes();
+        objects.put_level(selection.parent_object, pages_body, 1);
+
+        let catalog_body = format!(
+            "<< /Type /Catalog\n/Pages {} 0 R\n>>",
+            selection.parent_object.0
+        )
+        .into_bytes();
+        let catalog = objects.add_level(PdfObjectKind::Other, catalog_body, 1);
+
+        let bytes = objects.finish(
+            catalog,
+            None,
+            None,
+            None,
+            self.config.major_version,
+            self.config.minor_version,
+        )?;
+        Ok(Some(bytes))
+    }
+
     /// Finalize one already-committed page into standalone one-page PDF bytes
     /// without mutating `self`.  `objects` and `font_cache` must be preview-
     /// local copies; `map` and `font_attrs` are borrowed immutably.  Outlines,
@@ -870,7 +1033,7 @@ impl PdfDocument {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish_one_page_preview(
         &self,
-        selection: PreviewPageSelection,
+        selection: &PreviewPageSelection,
         objects: &mut ObjectStore,
         gentounicode: bool,
         map: &crate::tounicode::GlyphToUnicode,
@@ -884,7 +1047,11 @@ impl PdfDocument {
         let selected = [CommittedPage {
             object: selection.page_object,
             parent: selection.parent_object,
+            stream: selection.stream_object,
+            resources: selection.resources_object,
             has_custom_attrs: selection.has_custom_attrs,
+            reachable_fonts_only: selection.reachable_fonts_only,
+            fonts: Box::new([]),
         }];
         let parents = [selection.parent_object];
         let metadata = meta::PdfMetaRender {
@@ -1289,7 +1456,7 @@ pub(crate) fn baseline_export_one_page_preview_bytes(vm: &mut crate::Vm) -> Resu
     let selected = doc
         .pages
         .last()
-        .copied()
+        .cloned()
         .ok_or_else(|| "baseline preview export: no committed page".to_string())?;
     doc.pages = vec![selected];
     vm.state.pdf_objects.clear_dest_names_for_preview();

@@ -670,6 +670,12 @@ impl FontCache {
             && self.map_events.is_empty()
     }
 
+    /// True when no shared font descriptors or subset tags have been
+    /// registered yet (e.g. no imported PDF font replacement occurred).
+    pub(crate) fn has_no_finalization_state(&self) -> bool {
+        self.descriptors.is_empty() && self.used_tags.is_empty()
+    }
+
     /// Clone only the descriptor and subset-tag tables mutated during PDF
     /// document finalization, skipping the parsed font map (`pdftex.map`),
     /// face lookup caches, warnings and map events that finalization never
@@ -976,9 +982,7 @@ impl FontCache {
             };
             let mut tag = None;
             let mut charset = None;
-            let mut program = face.program.clone();
-            let (mut len1, mut len2, mut len3) = (face.len1, face.len2, face.len3);
-            if face.subsetted {
+            let (program, len1, len2, len3) = if face.subsetted {
                 let subset_tag =
                     make_subset_tag(&glyphs, face.ps_name.as_bytes(), &mut self.used_tags);
                 let output = super::type1subset::subset_program(
@@ -997,21 +1001,29 @@ impl FontCache {
                         message,
                     }));
                 tag = Some(subset_tag);
-                charset = Some(output.charset.clone());
-                program = output.program;
-                len1 = output.len1;
-                len2 = output.len2;
-                len3 = output.len3;
-            }
-            let (payload, filter) = crate::pdf::compress_bytes(&program, compress_level);
-            objects.put(
-                shared.font_file,
-                crate::pdf::stream_body_with_header(
-                    &payload,
-                    filter,
-                    format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n").as_bytes(),
-                ),
-            );
+                charset = Some(output.charset);
+                (
+                    std::borrow::Cow::Owned(output.program),
+                    output.len1,
+                    output.len2,
+                    output.len3,
+                )
+            } else {
+                (
+                    std::borrow::Cow::Borrowed(face.program.as_slice()),
+                    face.len1,
+                    face.len2,
+                    face.len3,
+                )
+            };
+            let header = format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n");
+            let font_stream = if compress_level > 0 {
+                let (payload, filter) = crate::pdf::compress_bytes(&program, compress_level);
+                crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes())
+            } else {
+                crate::pdf::stream_body_with_header(&program, "", header.as_bytes())
+            };
+            objects.put(shared.font_file, font_stream);
             let state = self.descriptors.get_mut(&key).expect("collected above");
             state.tag = tag.clone();
             state.charset = charset.clone().unwrap_or_default();

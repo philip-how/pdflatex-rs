@@ -596,11 +596,27 @@ fn paused_owner_preview_supports_ordinary_session_object_streams_and_multi_pages
     assert_eq!(preview.continuity_generation, None);
     assert!(preview.bytes.starts_with(b"%PDF-1.5\n"));
 
+    let exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("exact preview page 7 with objstm");
     let baseline =
         baseline_ordinary_snapshot_preview(&attempt).expect("baseline preview page 7");
     assert_eq!(
-        preview.bytes, baseline,
-        "objstm page-7 preview bytes must match baseline bit-for-bit"
+        exact.bytes, baseline,
+        "exact objstm page-7 preview bytes must match baseline bit-for-bit"
+    );
+    assert!(
+        Path::new(PDFTOPPM).is_file(),
+        "pdftoppm missing at {PDFTOPPM}"
+    );
+    let preview_pdf = root.join("objstm-page7-preview.pdf");
+    let baseline_pdf = root.join("objstm-page7-baseline.pdf");
+    std::fs::write(&preview_pdf, &preview.bytes).expect("write page 7 preview pdf");
+    std::fs::write(&baseline_pdf, &baseline).expect("write page 7 baseline pdf");
+    assert_eq!(
+        render_preview_pdf_p6_rgba(&preview_pdf),
+        render_preview_pdf_p6_rgba(&baseline_pdf),
+        "objstm page-7 reachable preview must render pixel-exact to baseline"
     );
 
     let status = attempt.try_continue().expect("continue to page 8");
@@ -608,6 +624,164 @@ fn paused_owner_preview_supports_ordinary_session_object_streams_and_multi_pages
     let cand_terminal = terminal(&attempt);
     let committed = attempt.commit().expect("commit 8-page doc");
     assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "objstm 8-page");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn paused_owner_preview_skips_unreachable_prefix_fonts_and_falls_back_on_unsupported_shapes() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+    let root = scratch("preview-reachable-fast-path");
+    let run_dir = root.join("run");
+    std::fs::create_dir_all(&run_dir).expect("run dir");
+    let source = "\\documentclass{article}\n\
+\\pdfminorversion=5\n\
+\\pdfobjcompresslevel=2\n\
+\\pdfcompresslevel=9\n\
+\\pdfgentounicode=1\n\
+\\pdfglyphtounicode{A}{0041}\n\
+\\font\\pbf=cmbx12 at 12pt\n\
+\\font\\pit=cmti10 at 10pt\n\
+\\font\\psy=cmsy10 at 10pt\n\
+\\begin{document}\n\
+\\immediate\\pdfobj{(UNREACHABLE_PREFIX_OBJ_SENTINEL)}\n\
+{\\pbf Prefix Bold Title} {\\pit Prefix Italic Text} {\\psy \\char0\\char1\\char2}\n\
+\\newpage\n\
+Page two plain Roman text A 12345.\n\
+\\newpage\n\
+\\pdfpageresources{/LrsCustomPreviewRes 1}\n\
+Page three with custom page resources.\n\
+\\newpage\n\
+\\pdfpageresources{}\n\
+\\setbox0=\\hbox{Form XObject box}\\pdfxform0\n\
+Page four with form: \\pdfrefxform\\pdflastxform.\n\
+\\end{document}\n";
+    std::fs::write(run_dir.join("main.tex"), source).expect("write multi-page source");
+    let oracle = run_clean_oracle(&format, &run_dir, &root, "reachable-clean");
+
+    let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+    let mut attempt = session.start(disk_request()).expect("attempt");
+
+    // Page 2: closed native-font-only page -> reachable fast path skips page-1
+    // prefix objects, prefix-only fonts, and object streams while rendering pixel-exact.
+    match attempt
+        .try_run_until(SnapshotBoundary::after_shipped_pages(2).expect("target 2"))
+        .expect("pause page 2")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 2),
+        RunUntil::Finished(status) => panic!("finished early at page 2: {status:?}"),
+    }
+    let pre_snap = attempt.snapshot().expect("pre page-2 snap");
+    let pre_fp = pre_snap.fingerprint();
+    let p2_fast = attempt
+        .export_last_shipped_page_preview()
+        .expect("page 2 fast preview");
+    let p2_fast_repeat = attempt
+        .export_last_shipped_page_preview()
+        .expect("page 2 fast preview repeat");
+    assert_eq!(p2_fast, p2_fast_repeat, "reachable preview must be deterministic");
+    assert!(p2_fast.bytes.starts_with(b"%PDF-1.5\n"));
+
+    let p2_exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("page 2 exact preview");
+    assert!(
+        p2_fast.bytes.len() < p2_exact.bytes.len(),
+        "reachable preview ({} B) must be smaller than exact full-store preview ({} B)",
+        p2_fast.bytes.len(),
+        p2_exact.bytes.len()
+    );
+    let contains = |haystack: &[u8], needle: &[u8]| {
+        haystack.windows(needle.len()).any(|w| w == needle)
+    };
+    assert!(
+        !contains(&p2_fast.bytes, b"/Type /ObjStm"),
+        "reachable fast path should emit conventional xref without /ObjStm"
+    );
+    assert!(
+        contains(&p2_exact.bytes, b"/Type /ObjStm"),
+        "exact path should retain /ObjStm for PDF 1.5 with objcompresslevel=2"
+    );
+    for forbidden in [
+        b"CMBX12".as_slice(),
+        b"CMTI10".as_slice(),
+        b"CMSY10".as_slice(),
+        b"UNREACHABLE_PREFIX_OBJ_SENTINEL".as_slice(),
+    ] {
+        assert!(
+            !contains(&p2_fast.bytes, forbidden),
+            "reachable fast path must not serialize unreachable prefix data {:?}",
+            String::from_utf8_lossy(forbidden)
+        );
+    }
+    assert!(
+        contains(&p2_fast.bytes, b"CMR10"),
+        "reachable fast path must keep page-2 font CMR10"
+    );
+
+    let p2_fast_pdf = root.join("p2-fast.pdf");
+    let p2_exact_pdf = root.join("p2-exact.pdf");
+    std::fs::write(&p2_fast_pdf, &p2_fast.bytes).expect("write p2 fast pdf");
+    std::fs::write(&p2_exact_pdf, &p2_exact.bytes).expect("write p2 exact pdf");
+    assert_eq!(
+        render_preview_pdf_p6_rgba(&p2_fast_pdf),
+        render_preview_pdf_p6_rgba(&p2_exact_pdf),
+        "page 2 reachable preview must render pixel-exact to exact preview"
+    );
+    let post_snap = attempt.snapshot().expect("post page-2 snap");
+    assert_eq!(
+        post_snap.fingerprint(),
+        pre_fp,
+        "reachable preview must not mutate live owner"
+    );
+
+    // Page 3: custom \pdfpageresources -> falls back cleanly to exact preview path.
+    match attempt
+        .try_continue_until(ShippedPageTarget::new(3).unwrap())
+        .expect("pause page 3")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 3),
+        RunUntil::Finished(status) => panic!("finished early at page 3: {status:?}"),
+    }
+    let p3_preview = attempt
+        .export_last_shipped_page_preview()
+        .expect("page 3 preview");
+    let p3_exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("page 3 exact preview");
+    assert_eq!(
+        p3_preview.bytes, p3_exact.bytes,
+        "page 3 with custom \\pdfpageresources must use exact fallback path"
+    );
+
+    // Page 4: Form XObject -> falls back cleanly to exact preview path.
+    match attempt
+        .try_continue_until(ShippedPageTarget::new(4).unwrap())
+        .expect("pause page 4")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 4),
+        RunUntil::Finished(status) => panic!("finished early at page 4: {status:?}"),
+    }
+    let p4_preview = attempt
+        .export_last_shipped_page_preview()
+        .expect("page 4 preview");
+    let p4_exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("page 4 exact preview");
+    assert_eq!(
+        p4_preview.bytes, p4_exact.bytes,
+        "page 4 with Form XObject must use exact fallback path"
+    );
+
+    // Same owner continues and commits bit-for-bit identical to clean oracle.
+    let final_status = attempt.try_continue().expect("continue after previews");
+    assert!(!final_status.exit_failure && final_status.pages == 4);
+    let cand_terminal = terminal(&attempt);
+    let committed = attempt.commit().expect("commit 4-page doc");
+    assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "reachable 4-page");
 
     let _ = std::fs::remove_dir_all(&root);
 }

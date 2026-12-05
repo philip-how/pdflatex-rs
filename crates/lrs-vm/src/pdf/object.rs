@@ -439,6 +439,29 @@ impl ObjectStore {
             .is_some_and(|slot| slot.used)
     }
 
+    /// Fail closed if any slot marked `used` has no filled body (excluding
+    /// completed `/ObjStm` containers whose bodies are synthesized at finish).
+    pub(crate) fn check_no_unfilled_used_objects(&self) -> Result<(), String> {
+        for (index, slot) in self.slots.iter().enumerate() {
+            if !slot.used || slot.body.is_some() {
+                continue;
+            }
+            let is_completed_container = self.object_streams_enabled
+                && slot.os.is_none()
+                && self
+                    .completed_streams
+                    .iter()
+                    .any(|(container, _, _)| container.0 as usize == index + 1);
+            if !is_completed_container {
+                return Err(format!(
+                    "PDF object {} was marked used but never filled",
+                    index + 1
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Clone only the serialization-relevant state needed to finalize a
     /// standalone one-page preview without mutating the live owner.
     ///
@@ -479,6 +502,98 @@ impl ObjectStore {
             completed_streams: self.completed_streams.clone(),
             write_log: self.write_log.clone(),
         }
+    }
+
+    /// Build a sparse, conventional-xref `ObjectStore` for crate-private
+    /// one-page preview export, retaining only the provably reachable
+    /// committed bodies (`keep_bodies`) and preserving slot numbering up to
+    /// `self.slots.len()` so existing indirect object numbers remain intact.
+    ///
+    /// Every other slot remains unused (`used = false`, `body = None`).
+    /// Object streams and stream compression are disabled for the ephemeral
+    /// in-memory preview.
+    pub(crate) fn clone_sparse_for_preview(
+        &self,
+        keep_bodies: &[PdfObjId],
+        keep_reserved: &[PdfObjId],
+    ) -> Result<ObjectStore, String> {
+        let empty = ObjectEntry {
+            kind: PdfObjectKind::Other,
+            raw: None,
+            form: None,
+            ximage: None,
+            rejected: false,
+            ident: None,
+            defined: false,
+            annot: false,
+            scheduled: false,
+            body: None,
+            used: false,
+            os: None,
+        };
+        let mut slots = vec![empty; self.slots.len()];
+        let mut kept_reserved = vec![false; self.slots.len()];
+
+        for &id in keep_bodies {
+            let index = id
+                .0
+                .checked_sub(1)
+                .map(|v| v as usize)
+                .filter(|&v| v < self.slots.len())
+                .ok_or_else(|| format!("sparse preview object {} is out of range", id.0))?;
+            if slots[index].used {
+                return Err(format!("duplicate sparse preview body object {}", id.0));
+            }
+            let orig = &self.slots[index];
+            let Some(body) = orig.body.as_ref() else {
+                return Err(format!("sparse preview object {} has no body", id.0));
+            };
+            if !orig.used {
+                return Err(format!("sparse preview object {} is not marked used", id.0));
+            }
+            slots[index].kind = orig.kind;
+            slots[index].body = Some(body.clone());
+            slots[index].used = true;
+        }
+
+        for &id in keep_reserved {
+            let index = id
+                .0
+                .checked_sub(1)
+                .map(|v| v as usize)
+                .filter(|&v| v < self.slots.len())
+                .ok_or_else(|| format!("sparse preview reserved object {} is out of range", id.0))?;
+            if slots[index].used || kept_reserved[index] {
+                return Err(format!(
+                    "duplicate or conflicting sparse preview reserved object {}",
+                    id.0
+                ));
+            }
+            let orig = &self.slots[index];
+            if orig.used || orig.body.is_some() {
+                return Err(format!(
+                    "sparse preview reserved object {} is already written",
+                    id.0
+                ));
+            }
+            slots[index].kind = orig.kind;
+            kept_reserved[index] = true;
+        }
+
+        Ok(ObjectStore {
+            slots,
+            user_count: 0,
+            last_obj: 0,
+            xform_count: 0,
+            last_xform: 0,
+            dest_names: Vec::new(),
+            object_stream_level: 0,
+            object_streams_enabled: false,
+            stream_compress_level: 0,
+            active_stream: None,
+            completed_streams: Vec::new(),
+            write_log: Vec::new(),
+        })
     }
 
     /// Validate a runtime table against this persistent object table without
