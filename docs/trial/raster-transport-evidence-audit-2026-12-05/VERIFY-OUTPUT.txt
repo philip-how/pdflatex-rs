@@ -1,0 +1,13 @@
+audit_verify_utc=2026-12-05T04:00:09Z
+repo_root=/home/philip/.t3/worktrees/latex-rs/t3-dd4f10ac-535f4369a4150f15
+[OK] worktrees: audit_head=ba38abebe3ef4003ed335dcc8fec455e8ecfa14e orig_head=6b50acedc40c1da2b2bc39d9c284043d64d54da2 orig_branch=t3/research-pdf-raster-transport-cost orig_clean=True orig_crates=475c6a7c95fa465717e14f961f71ddf933defe3e protected_diff_vs_41cc=0B
+[OK] manifests: blocked=18/18 raw=67/67 raw_total_files=67 preservation_match=True
+[OK] patch_reconstruction: patch_bytes=43287 patch_sha=1a129dff5bec2cded2e694a86d52d51147ea68bce9f406f9d2a55ad45853908e reconstructed_files=2/2 exact
+[OK] copied_helpers: render_page, decode_png_rgba, assert_bitmaps_equal, pdf_text byte-identical to accepted preview-latency
+[OK] helper_pin: bytes=10736768 sha=2e07e229a32af4c89661a562dceca6a0dfdc277fba8c41c15a7d1db90424f20c matches_canonical_target=True test_list=543 (540 base + 3 new) freeze_before_run=True
+[VIOLATION-CONFIRMED] first_build_storage_floor: free=4610686976B shortfall_vs_4GiB+500MB=184280320B shortfall_vs_4GiB+500MiB=208568320B improperly_used_later_floor=3745513472B
+[OK] dev_argcheck: literal_dash_ppm_matches_probe=True (overwritten by check 5, not check 3) five_empty_stderr_logs=True pdftoppm_help_missing=True dpkg=poppler-utils 25.03.0-10ubuntu0.2
+[OK] primary_edit9: 9/9 pairs (2 warmup + 7 measured), 5-way RGBA exact (sha=03c57b1e27255f60.., alpha255=True), marker_count=1, A_med=105.980103ms B_med=27.904921ms B-A_med=-76.744030ms (range -79.222107..-75.414283ms, ratio_med=3.72x, A_then_B_med=-76.214ms, B_then_A_med=-77.035ms), mtime_order_corroborated=True
+[OK] probe_page27: 9/9 pairs (2 warmup + 7 measured), 5-way RGBA exact (sha=2313d4d57d68e9e7.., alpha255=True), marker_count=1, A_med=390.650147ms B_med=44.553589ms B-A_med=-346.780926ms (range -348.404682..-344.019151ms, ratio_med=8.74x, A_then_B_med=-345.363ms, B_then_A_med=-347.107ms), mtime_order_corroborated=True
+[OK] executed_tests: 3 exact runs (1 passed / 542 filtered each; 540 base tests not executed); controls=14 rejected + 2 tiny positive + 1 primary representative PPM
+AUDIT_VERIFIER_COMPLETE=PASS

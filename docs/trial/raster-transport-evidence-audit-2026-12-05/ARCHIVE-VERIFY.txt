@@ -1,0 +1,19 @@
+Self-excluded manifest and fresh git-archive verification
+=========================================================
+
+manifest=MANIFEST.sha256
+manifest_rule=all committed files in this packet except MANIFEST.sha256 itself
+manifest_command=(cd <archive>/docs/trial/raster-transport-evidence-audit-2026-12-05 && sha256sum -c MANIFEST.sha256)
+archive_command=git archive --format=tar HEAD -- docs/trial/raster-transport-evidence-audit-2026-12-05 | tar -xf - -C <fresh-empty-dir>
+verifier_command=python3 <archive>/docs/trial/raster-transport-evidence-audit-2026-12-05/verify-audit.py
+protected_diff_command=git diff 41cc4554d22dbd793dc1fecab4f939ceb37da9df -- crates legacy src | wc -c
+crates_tree_command=git rev-parse HEAD:crates
+
+Notes:
+- This packet is docs-only; no protected engine, crates, legacy, src, Cargo,
+  manager-notes, root-plan, blocked-packet, or raw-evidence files were modified.
+- The staged-tree hash, post-commit HEAD, and fresh-archive manifest result
+  are recorded in the commit message and audit handback summary.
+- MANIFEST.sha256 covers all 5 committed packet files other than itself:
+  ARCHIVE-VERIFY.txt, PROVENANCE-AND-HASHES.txt, REPORT.md, VERIFY-OUTPUT.txt,
+  and verify-audit.py.
