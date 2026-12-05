@@ -23,6 +23,12 @@ The original GLM task failed at the provider limit. It is terminal, as are the
 earlier delegates. At preflight the trial tree was clean, no cargo/rustc process
 was found, and /var/tmp had 5,513,019,392 bytes free. The audit needs no build.
 
+Active 2026-12-05 UTC: Antigravity Gemini 4 Neon High, isolated audit, base
+`ba38abeb`, 60-minute cap. Completion wakes the manager. No polling.
+Task `node:delegated-task:command%3Amcp%3A6b513606-e615-4ae2-84ae-63ef823c9fd2%3Adelegate-task%3A6cf613bf-4380-49f2-bfa2-3b8b6f11bded`.
+Next decision after completion: read the packet and compare independent Grok
+and Sol review findings on the same evidence if a timing result is supportable.
+
 ## Preserved raster transport run
 
 Failed taskId node:delegated-task:command%3Amcp%3A0aa9c564-fe76-400f-9df0-dfb7a08f9ab9%3Adelegate-task%3Af391549a-2a26-48b3-b3af-5a7f3128f960
