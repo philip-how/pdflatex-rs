@@ -60,12 +60,21 @@ Matched viewport raster transport: 16.035 ms fresh Poppler vs 7.216 ms warm
 worker, paired saving 8.652 ms, nine exact frames, separate 5.439 ms startup.
 This measures PDF bytes to RGBA only. See the scratch receipt.
 
-Active Neon High opt-in integration on base `eee4ac64`, isolated checkout:
+Completed Neon High opt-in integration on base `eee4ac64`, isolated checkout:
 `node:delegated-task:command%3Amcp%3Ad3fccd19-9551-447b-82ff-f520b247a532%3Adelegate-task%3A4919a438-1bc2-4315-bf86-261225e5f5e3`.
 100-minute cap, completion wakes root. No default native dependency or public API.
 Root removed 938,056,645 B of inactive compiler libraries and checked 2,201
 pins with no writers. Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-05-warm-integration.json`.
 Free before launch 5,128,982,528 B; first-build floor 4 GiB plus at least 500 MiB.
+
+Worker integration candidate `254c1d69` in `t3-d638cce2-987c8f28ff2b2c78`.
+Five focused passes. Same-fixture paired edit-to-viewport medians
+28.855 to 20.451 ms, 8.242 ms paired saving, nine exact viewport frames.
+Warm full-page mode can lose one edge pixel because Poppler C++ rounds
+fractional page sizes differently. Candidate awaits focused Cursor Grok High
+review, Fast off, 256k:
+`node:delegated-task:command%3Amcp%3A76d966dc-d3c6-43d8-8043-7d55510759d5%3Adelegate-task%3A73df4ccd-45b8-43f5-890f-47a496bd1b60`.
+15-minute cap. Codex coordinates only; source fixes go to Neon.
 
 ## Provider switch and resume
 
