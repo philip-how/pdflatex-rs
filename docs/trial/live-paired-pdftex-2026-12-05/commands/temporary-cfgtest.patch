@@ -1,0 +1,4418 @@
+diff --git a/crates/lrs-vm/src/pdf/mod.rs b/crates/lrs-vm/src/pdf/mod.rs
+index 1c8b9fc3..ecb4e066 100644
+--- a/crates/lrs-vm/src/pdf/mod.rs
++++ b/crates/lrs-vm/src/pdf/mod.rs
+@@ -1169,6 +1169,220 @@ impl PdfDocument {
+     }
+ }
+ 
++/// Test-only value facts for the temporary edit-to-bitmap latency research.
++/// These are not a public API, a serialization format or an object-closure
++/// proof; identity-bearing owners are deliberately excluded because a deep
++/// clone recreates fresh owners by design.
++#[cfg(test)]
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct PreviewFacts {
++    pub(crate) selected_page: PdfObjId,
++    pub(crate) selected_parent: PdfObjId,
++    pub(crate) selected_content: PdfObjId,
++    pub(crate) selected_resources: PdfObjId,
++    pub(crate) page_body_sha256: [u8; 32],
++    pub(crate) content_body_sha256: [u8; 32],
++    pub(crate) resources_body_sha256: [u8; 32],
++    pub(crate) page_count: usize,
++    pub(crate) font_count: usize,
++    pub(crate) slot_count: usize,
++    pub(crate) dest_names: usize,
++    pub(crate) image_data_entries: usize,
++    pub(crate) pending_objects: Vec<i32>,
++    pub(crate) form_active: usize,
++    pub(crate) total_pages: i32,
++    /// Cursor/token digest of the paused interpreter position.
++    pub(crate) token_signature: String,
++    pub(crate) done: bool,
++    pub(crate) fatal: bool,
++    pub(crate) pdf_aborted: bool,
++}
++
++#[cfg(test)]
++fn page_ref(body: &[u8], key: &[u8]) -> Option<PdfObjId> {
++    let start = body.windows(key.len()).position(|window| window == key)? + key.len();
++    let mut number = 0u32;
++    let mut digits = 0usize;
++    for &byte in &body[start..] {
++        if byte.is_ascii_digit() {
++            number = number.checked_mul(10)?.checked_add((byte - b'0') as u32)?;
++            digits += 1;
++        } else if digits > 0 {
++            break;
++        } else if byte == b' ' || byte == b'\n' || byte == b'\r' || byte == b'\t' {
++            continue;
++        } else {
++            return None;
++        }
++    }
++    (digits > 0).then_some(PdfObjId(number))
++}
++
++/// Test-only read of the actual last committed page and the paused cursor.
++#[cfg(test)]
++pub(crate) fn preview_facts(vm: &crate::Vm) -> Result<PreviewFacts, String> {
++    use std::hash::{Hash, Hasher};
++    let doc = vm.pdf_doc.as_ref().ok_or("preview facts: no PDF document")?;
++    let selected = doc
++        .pages
++        .last()
++        .ok_or("preview facts: no committed page")?;
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(selected.object)
++        .ok_or("preview facts: selected page body missing")?;
++    let content = page_ref(page_body, b"/Contents")
++        .ok_or("preview facts: selected page /Contents reference missing")?;
++    let resources = page_ref(page_body, b"/Resources")
++        .ok_or("preview facts: selected page /Resources reference missing")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(content)
++        .ok_or("preview facts: selected content body missing")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(resources)
++        .ok_or("preview facts: selected resources body missing")?;
++    let mut hasher = std::collections::hash_map::DefaultHasher::new();
++    vm.cur_tok.hash(&mut hasher);
++    vm.cur_cmd.hash(&mut hasher);
++    vm.cur_chr.hash(&mut hasher);
++    vm.after_token.hash(&mut hasher);
++    vm.cur_input().loc.hash(&mut hasher);
++    vm.input_stack.len().hash(&mut hasher);
++    Ok(PreviewFacts {
++        selected_page: selected.object,
++        selected_parent: selected.parent,
++        selected_content: content,
++        selected_resources: resources,
++        page_body_sha256: crate::checkpoint::sha256(page_body),
++        content_body_sha256: crate::checkpoint::sha256(content_body),
++        resources_body_sha256: crate::checkpoint::sha256(resources_body),
++        page_count: doc.page_count(),
++        font_count: doc.fonts.len(),
++        slot_count: vm.state.pdf_objects.slot_count(),
++        dest_names: vm.state.pdf_objects.dest_names().len(),
++        image_data_entries: vm.pdf_image_data.len(),
++        pending_objects: vm.pdf_pending_objects.clone(),
++        form_active: vm.pdf_form_active.len(),
++        total_pages: vm.total_pages,
++        token_signature: format!("{:016x}", hasher.finish()),
++        done: vm.done,
++        fatal: vm.fatal,
++        pdf_aborted: vm.pdf_aborted,
++    })
++}
++
++/// Test-only one-page view over a fresh exhaustive VM clone.  It consumes
++/// only clone-local owners, keeps every prefix font/object, retains the last
++/// actual committed page, clears the clone's named destinations, and calls
++/// the existing finalizer unchanged.  It writes only to an explicit external
++/// diagnostic path with create-new semantics; it never touches a Host
++/// publisher, session FileLayer, overlay entry or commit set.
++#[cfg(test)]
++pub(crate) fn export_one_page_preview(
++    vm: &mut crate::Vm,
++    path: &std::path::Path,
++) -> Result<PreviewFacts, String> {
++    use std::io::Write;
++    let before = preview_facts(vm)?;
++    let mut doc = vm
++        .pdf_doc
++        .take()
++        .ok_or("preview export: no PDF document")?;
++    if doc.pages.len() != before.page_count || before.page_count == 0 {
++        return Err("preview export: committed page count changed before selection".into());
++    }
++    let selected = doc.pages.last().cloned().expect("checked non-empty");
++    doc.pages = vec![selected];
++    vm.state.pdf_objects.clear_dest_names_for_preview();
++
++    let gentounicode = vm.eqtb.int_par(crate::eqtb::PDF_GEN_TOUNICODE_CODE) > 0;
++    let omit_charset = vm.eqtb.int_par(crate::eqtb::PDF_OMIT_CHARSET_CODE) != 0;
++    let map = vm.pdf.glyph_to_unicode.clone();
++    let metadata = meta::PdfMetaRender {
++        info_custom: None,
++        omit_info: true,
++        omit_date: true,
++        suppress_ptex: 0,
++        ptex_underscore: false,
++        creation_date: String::new(),
++        catalog_toks: None,
++        names_toks: None,
++        openaction: None,
++        outline: None,
++        trailer_toks: None,
++        trailer_id: None,
++    };
++    let finished = doc.finish(
++        &mut vm.state.pdf_objects,
++        gentounicode,
++        &map,
++        None,
++        metadata,
++        &mut vm.pdf_font_cache,
++        &vm.pdf_font_attrs,
++        omit_charset,
++    )?;
++    if finished.pages != 1 {
++        return Err(format!(
++            "preview export: expected one page, finalizer reported {}",
++            finished.pages
++        ));
++    }
++    let page_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_page)
++        .ok_or("preview export: selected page body disappeared")?;
++    let content_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_content)
++        .ok_or("preview export: selected content body disappeared")?;
++    let resources_body = vm
++        .state
++        .pdf_objects
++        .object_body(before.selected_resources)
++        .ok_or("preview export: selected resources body disappeared")?;
++    for (label, actual, expected) in [
++        (
++            "page",
++            crate::checkpoint::sha256(page_body),
++            before.page_body_sha256,
++        ),
++        (
++            "content",
++            crate::checkpoint::sha256(content_body),
++            before.content_body_sha256,
++        ),
++        (
++            "resources",
++            crate::checkpoint::sha256(resources_body),
++            before.resources_body_sha256,
++        ),
++    ] {
++        if actual != expected {
++            return Err(format!(
++                "preview export: selected {label} body changed during finalization"
++            ));
++        }
++    }
++    let mut file = std::fs::OpenOptions::new()
++        .write(true)
++        .create_new(true)
++        .open(path)
++        .map_err(|error| format!("preview export: create {}: {error}", path.display()))?;
++    file.write_all(&finished.bytes)
++        .map_err(|error| format!("preview export: write {}: {error}", path.display()))?;
++    file.sync_all()
++        .map_err(|error| format!("preview export: sync {}: {error}", path.display()))?;
++    Ok(before)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/lrs-vm/src/pdf/object.rs b/crates/lrs-vm/src/pdf/object.rs
+index 1a7f4c91..43b5a0b3 100644
+--- a/crates/lrs-vm/src/pdf/object.rs
++++ b/crates/lrs-vm/src/pdf/object.rs
+@@ -416,6 +416,15 @@ impl ObjectStore {
+         }
+     }
+ 
++    /// Test-only preview view operation: clear only the clone's named
++    /// destination table so the existing finalizer does not emit a name tree
++    /// whose targets are outside the one-page preview tree.  The diagnostic
++    /// fixtures declare no cross-page navigation, so this is normally empty.
++    #[cfg(test)]
++    pub(crate) fn clear_dest_names_for_preview(&mut self) {
++        self.dest_names.clear();
++    }
++
+     pub(crate) fn raw_object_counters(&self) -> (i32, i32, i32, i32) {
+         (self.user_count, self.last_obj, self.xform_count, self.last_xform)
+     }
+diff --git a/crates/lrs-vm/src/session/live_paired_pdftex_tests.rs b/crates/lrs-vm/src/session/live_paired_pdftex_tests.rs
+new file mode 100644
+index 00000000..ade315d5
+--- /dev/null
++++ b/crates/lrs-vm/src/session/live_paired_pdftex_tests.rs
+@@ -0,0 +1,4154 @@
++//! One bounded temporary `cfg(test)` research benchmark: matched interactive
++//! edit-to-bitmap comparison between accepted `latex-rs` continuity checkpoint
++//! + one-page preview export + P6 stdout route (Arm A) and ordinary fresh
++//! pinned `pdfTeX` process per edit + physical page 2 P6 stdout render (Arm B),
++//! on the accepted three-page `article` fixture and the same nine live source
++//! edits (`EDITED1`..`EDITED9`).
++//!
++//! Design invariants (no relaxed guards, no shared exports, no median
++//! subtraction, no silent discard/retry):
++//! - Two independent, equivalently warmed input directories (`run-a` for
++//!   `latex-rs`, `run-b` for `pdfTeX`), copied from identical source/asset
++//!   template bytes, each warmed 2 passes with its own engine until aux is
++//!   byte-stable plus an untimed P0 pass (warm caches, no artificial sleep).
++//! - Arm A (`latex-rs`): one immutable `EndPreamble` checkpoint `C`, ordinary
++//!   P0 checked against prepass clean oracle (`assert_same_pass`), then per
++//!   edit: live disk `main.tex` write -> explicit revision request -> admission
++//!   -> instantiate -> continue to shipped page 2 -> staged snapshot capture ->
++//!   exhaustive export clone -> unchanged finalizer one-page preview PDF
++//!   (`create_new` + `sync_all`) -> bounded/deadline `/usr/bin/pdftoppm -r 150
++//!   -f 1 -l 1 -singlefile` binary P6 stdout -> strict bounded 8-bit RGB P6
++//!   parser + RGBA conversion. Same-owner tail continuation + commit are timed
++//!   separately outside the bitmap wall and checked against an independent
++//!   prepass clean oracle (`assert_same_pass`, durable PDF bytes, published
++//!   name union, aux stability, seal binding, checkpoint/staged immutability,
++//!   and exact clean page-2 pixel equality).
++//! - Arm B (`pdfTeX`): normal fresh pinned `pdfTeX` process per edit in `run-b`
++//!   (`-progname=pdflatex -interaction=batchmode -halt-on-error
++//!   -no-shell-escape -fmt=<pinned> -jobname=main main.tex`, reproducible env),
++//!   then the exact same bounded/deadline P6 renderer helper differing only in
++//!   page selection (`-f 2 -l 2`) and the exact same strict bounded P6 parser
++//!   + RGBA conversion. Preserves full `pdftex` stdout/stderr/log/aux/PDF and
++//!   warning/error/exit receipts outside timers.
++//! - Alternating order (odd pairs `A_then_B`, even pairs `B_then_A`), serial
++//!   execution pinned to CPU3 (verified via `sched_getaffinity`,
++//!   `sched_getcpu`, `/proc/self/status` `Cpus_allowed_list`), 2 warmups
++//!   (pairs 1–2) + 7 measured pairs (pairs 3–9), all 9 retained.
++//! - Unified non-blocking `poll(2)` subprocess runner with concurrent bounded
++//!   stdout/stderr capture and explicit deadlines used identically by both
++//!   renderer arms (no deadlock, no arm skew).
++//! - On any capture overrun, timeout, nonzero exit, P6 parse error, or pixel
++//!   mismatch, bounded raw P6 bytes (explicitly tagged `COMPLETE` vs
++//!   `TRUNCATED_PREFIX_AT_BOUND`) and diagnostics are saved and verified by
++//!   readback BEFORE refusal.
++//! - Cross-engine comparability: verifies complete markers on actual page 2,
++//!   page counts, dimensions (`1241x1754`), alpha=255, and exact 150-DPI pixel
++//!   equality or explicit diff metrics (`diff_pixels`, `max_channel_diff`,
++//!   `mean_abs_channel_diff`); never requires raw cross-engine PDF byte
++//!   equality.
++//!
++//! Temporary research code removed by the hardened restore trap before the
++//! docs-only commit.
++
++use std::fmt::Write as _;
++use std::io::{ErrorKind, Read as _};
++use std::os::unix::io::AsRawFd;
++use std::path::{Path, PathBuf};
++use std::process::{Command, ExitStatus, Stdio};
++use std::sync::Arc;
++use std::time::{Duration, Instant};
++
++use super::snapshot::{
++    deep_clone_vm, RunUntil, SessionSnapshot, ShippedPageTarget, SnapshotBoundary,
++};
++use super::snapshot_tests::{
++    artifacts, assert_same_artifacts, copy_tree_preserving, format_path, mtime_ns, terminal,
++};
++use super::*;
++use crate::pdf::{export_one_page_preview, preview_facts, PreviewFacts};
++
++const PROOF_ENV: &str = "LRS_PAIRED_PDFTEX_PROOF";
++const PRIMARY_OUT_ENV: &str = "LRS_PAIRED_PDFTEX_PRIMARY_OUT";
++const CONTROLS_OUT_ENV: &str = "LRS_PAIRED_PDFTEX_CONTROLS_OUT";
++const REP_A_PPM_ENV: &str = "LRS_PAIRED_PDFTEX_REP_A_PPM";
++const REP_B_PPM_ENV: &str = "LRS_PAIRED_PDFTEX_REP_B_PPM";
++const EXPECTED_CPU_ENV: &str = "LRS_PAIRED_PDFTEX_EXPECTED_CPU";
++
++const LRS_FORMAT_EXPECTED_SHA256: &str =
++    "a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea";
++const PDFTEX_BIN: &str = "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex";
++const PDFTEX_BIN_EXPECTED_SHA256: &str =
++    "1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b";
++const PDFTEX_FMT: &str = "/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt";
++const PDFTEX_FMT_EXPECTED_SHA256: &str =
++    "4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946";
++const PDFTOPPM: &str = "/usr/bin/pdftoppm";
++const PDFTOPPM_EXPECTED_SHA256: &str =
++    "6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3";
++const PDFTOTEXT: &str = "/usr/bin/pdftotext";
++const PDFINFO: &str = "/usr/bin/pdfinfo";
++
++const RENDER_DPI: &str = "150";
++const PAGE_TARGET: i32 = 2;
++const DECLARED_WARM_PASSES: usize = 2;
++const WARMUP_PAIRS: usize = 2;
++const TOTAL_PAIRS: usize = 9;
++const FIRST_MEASURED_PAIR: usize = WARMUP_PAIRS + 1;
++const MEASURED_PAIRS: usize = TOTAL_PAIRS - WARMUP_PAIRS;
++
++const EXPECTED_WIDTH: u32 = 1241;
++const EXPECTED_HEIGHT: u32 = 1754;
++const EXPECTED_PIXELS: usize = (EXPECTED_WIDTH as usize) * (EXPECTED_HEIGHT as usize);
++const EXPECTED_RGB_BYTES: usize = EXPECTED_PIXELS * 3;
++const EXPECTED_RGBA_BYTES: usize = EXPECTED_PIXELS * 4;
++const FIXTURE_MAX_PPM_HEADER_BYTES: usize = 64;
++const FIXTURE_MAX_PPM_CAPTURE_BYTES: usize = EXPECTED_RGB_BYTES + FIXTURE_MAX_PPM_HEADER_BYTES;
++
++const RENDER_MAX_STDERR_BYTES: usize = 65_536;
++const RENDER_DEADLINE_MS: u64 = 30_000;
++const PDFTEX_MAX_STDOUT_BYTES: usize = 65_536;
++const PDFTEX_MAX_STDERR_BYTES: usize = 65_536;
++const PDFTEX_DEADLINE_MS: u64 = 60_000;
++const TOOL_MAX_STDOUT_BYTES: usize = 262_144;
++const TOOL_MAX_STDERR_BYTES: usize = 65_536;
++const TOOL_DEADLINE_MS: u64 = 30_000;
++const MAX_ALLOWED_LOAD1: f64 = 2.0;
++
++const EMBEDDED_SOURCE: &str = "\\documentclass{article}\n\\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\\font\\ec=ecrm1000 at 10pt\n\\begin{document}\n\\ec Embedded page two.\n\\end{document}\n";
++
++const ARTICLE_SOURCE: &str = "\\documentclass{article}\n\
++\\pdfcompresslevel=0\n\
++\\pdfobjcompresslevel=0\n\
++\\pdfgentounicode=1\n\
++\\pdfglyphtounicode{A}{0041}\n\
++\\pdfglyphtounicode{B}{0042}\n\
++\\pdfglyphtounicode{a}{0061}\n\
++\\font\\ec=ecrm1000 at 10pt\n\
++\\begin{document}\n\
++\\section{Page one}\\label{sec:one}\n\
++\\ec Page one text A B a.\n\
++\\newpage\n\
++\\section{Selected page two}\n\
++\\ec Selected page two text A B a. Ref \\ref{sec:one}.\n\
++\\par\\medskip\n\
++\\pdfximage width 3cm height 2cm {loom.png}\\pdfrefximage\\pdflastximage\n\
++\\par\n\
++\\pdfximage width 4cm height 2cm {embedded.pdf}\\pdfrefximage\\pdflastximage\n\
++\\newpage\n\
++\\section{Page three}\n\
++\\ec Page three text. No preview.\n\
++\\end{document}\n";
++
++const ORIGINAL_MARKER: &str = "Selected page two text A B a.";
++const EDITED_MARKERS: [&str; TOTAL_PAIRS] = [
++    "Selected page two EDITED1 text A B a.",
++    "Selected page two EDITED2 text A B a.",
++    "Selected page two EDITED3 text A B a.",
++    "Selected page two EDITED4 text A B a.",
++    "Selected page two EDITED5 text A B a.",
++    "Selected page two EDITED6 text A B a.",
++    "Selected page two EDITED7 text A B a.",
++    "Selected page two EDITED8 text A B a.",
++    "Selected page two EDITED9 text A B a.",
++];
++
++const COMPETING_COMMS: [&str; 9] = [
++    "cargo", "rustc", "cc1", "cc1plus", "ld", "lrs-vm", "pdftex", "perf", "lrsprof",
++];
++
++#[derive(Clone, Copy, Debug)]
++struct P6Bounds {
++    max_width: u32,
++    max_height: u32,
++    max_rgb_bytes: usize,
++    max_rgba_bytes: usize,
++}
++
++const FIXTURE_P6_BOUNDS: P6Bounds = P6Bounds {
++    max_width: EXPECTED_WIDTH,
++    max_height: EXPECTED_HEIGHT,
++    max_rgb_bytes: EXPECTED_RGB_BYTES,
++    max_rgba_bytes: EXPECTED_RGBA_BYTES,
++};
++
++fn edited_source(edit: usize) -> String {
++    assert!((1..=TOTAL_PAIRS).contains(&edit), "edit index {edit}");
++    let marker = EDITED_MARKERS[edit - 1];
++    assert_eq!(ARTICLE_SOURCE.matches(ORIGINAL_MARKER).count(), 1);
++    let edited = ARTICLE_SOURCE.replacen(ORIGINAL_MARKER, marker, 1);
++    assert_ne!(edited, ARTICLE_SOURCE, "edit {edit} marker must apply");
++    assert_eq!(edited.matches(marker).count(), 1);
++    edited
++}
++
++fn hex(bytes: &[u8]) -> String {
++    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
++}
++
++fn sha(bytes: &[u8]) -> String {
++    hex(&crate::checkpoint::sha256(bytes))
++}
++
++fn sha_file(path: &Path) -> Result<(usize, String), String> {
++    let bytes = std::fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
++    Ok((bytes.len(), sha(&bytes)))
++}
++
++fn write_and_verify(path: &Path, bytes: &[u8]) -> Result<(usize, String), String> {
++    if let Some(parent) = path.parent() {
++        std::fs::create_dir_all(parent)
++            .map_err(|e| format!("create_dir_all {}: {e}", parent.display()))?;
++    }
++    std::fs::write(path, bytes).map_err(|e| format!("write {}: {e}", path.display()))?;
++    let readback = std::fs::read(path).map_err(|e| format!("readback {}: {e}", path.display()))?;
++    if readback.len() != bytes.len() || readback != bytes {
++        return Err(format!(
++            "readback verification failed for {}: wrote {} B, read {} B",
++            path.display(),
++            bytes.len(),
++            readback.len()
++        ));
++    }
++    Ok((readback.len(), sha(&readback)))
++}
++
++fn copy_and_verify(src: &Path, dst: &Path) -> Result<(usize, String), String> {
++    let bytes = std::fs::read(src).map_err(|e| format!("read source {}: {e}", src.display()))?;
++    write_and_verify(dst, &bytes)
++}
++
++fn repo_root() -> PathBuf {
++    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
++        .parent()
++        .and_then(Path::parent)
++        .expect("workspace root")
++        .to_path_buf()
++}
++
++fn expected_cpu() -> usize {
++    match std::env::var(EXPECTED_CPU_ENV) {
++        Ok(val) => val
++            .parse::<usize>()
++            .unwrap_or_else(|e| panic!("invalid {EXPECTED_CPU_ENV}={val:?}: {e}")),
++        Err(_) => 3,
++    }
++}
++
++fn gated_format() -> Option<PathBuf> {
++    let format = format_path();
++    if format.is_none() {
++        assert!(
++            std::env::var_os(PROOF_ENV).is_none(),
++            "paired pdfTeX benchmark requires the genuine lrs-vm format"
++        );
++    }
++    format
++}
++
++fn require_proof() {
++    assert!(
++        std::env::var_os(PROOF_ENV).is_some(),
++        "set {PROOF_ENV}=1 for the paired pdfTeX research benchmark"
++    );
++}
++
++fn require_out(env: &str) -> PathBuf {
++    let out = PathBuf::from(std::env::var_os(env).expect("set the OUT environment variable"));
++    assert!(
++        !out.exists(),
++        "refusing to reuse an existing OUT root: {}",
++        out.display()
++    );
++    out
++}
++
++fn plain_profile() -> SessionProfile {
++    SessionProfile {
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn field_sensitive_continuity_profile() -> SessionProfile {
++    SessionProfile {
++        continuity: ContinuityPolicy::Enabled,
++        observation: ObservationPolicy::FieldSensitive,
++        clock: ClockProfile::Fixed {
++            secs: 946_684_800,
++            micros: 0,
++        },
++        ..SessionProfile::default()
++    }
++}
++
++fn disk_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "main.tex".into(),
++        },
++        job_name: Some("main".into()),
++    }
++}
++
++fn embedded_request() -> CompileRequest {
++    CompileRequest {
++        source: SourceInput::Disk {
++            path: "embedded.tex".into(),
++        },
++        job_name: Some("embedded".into()),
++    }
++}
++
++fn median_u128(sorted: &[u128]) -> u128 {
++    assert!(!sorted.is_empty());
++    let n = sorted.len();
++    if n % 2 == 1 {
++        sorted[n / 2]
++    } else {
++        (sorted[n / 2 - 1] + sorted[n / 2]) / 2
++    }
++}
++
++fn median_i128(sorted: &[i128]) -> i128 {
++    assert!(!sorted.is_empty());
++    let n = sorted.len();
++    if n % 2 == 1 {
++        sorted[n / 2]
++    } else {
++        (sorted[n / 2 - 1] + sorted[n / 2]) / 2
++    }
++}
++
++fn median_f64(sorted: &[f64]) -> f64 {
++    assert!(!sorted.is_empty());
++    let n = sorted.len();
++    if n % 2 == 1 {
++        sorted[n / 2]
++    } else {
++        0.5 * (sorted[n / 2 - 1] + sorted[n / 2])
++    }
++}
++
++fn ms(ns: u128) -> String {
++    format!("{:.3}", ns as f64 / 1_000_000.0)
++}
++
++fn signed_ms(ns: i128) -> String {
++    if ns < 0 {
++        format!("-{:.3}", (-ns) as f64 / 1_000_000.0)
++    } else {
++        format!("{:.3}", ns as f64 / 1_000_000.0)
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Runtime CPU affinity, memory RSS/HWM, interference, and load telemetry
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Debug)]
++struct RuntimeTelemetry {
++    affinity_cpus: Vec<usize>,
++    running_cpu: i32,
++    cpus_allowed_list: String,
++    vm_rss_kb: String,
++    vm_hwm_kb: String,
++    loadavg: String,
++    load1: f64,
++    competing_procs: Vec<String>,
++}
++
++fn current_affinity_cpus() -> Result<Vec<usize>, String> {
++    let mut set: libc::cpu_set_t = unsafe { std::mem::zeroed() };
++    let rc = unsafe {
++        libc::sched_getaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &mut set)
++    };
++    if rc != 0 {
++        return Err(format!(
++            "sched_getaffinity failed: {}",
++            std::io::Error::last_os_error()
++        ));
++    }
++    let mut cpus = Vec::new();
++    for cpu in 0..(libc::CPU_SETSIZE as usize) {
++        if unsafe { libc::CPU_ISSET(cpu, &set) } {
++            cpus.push(cpu);
++        }
++    }
++    Ok(cpus)
++}
++
++fn parse_proc_status_field(status: &str, key: &str) -> String {
++    for line in status.lines() {
++        if let Some(rest) = line.strip_prefix(key) {
++            return rest.trim().to_string();
++        }
++    }
++    String::from("UNKNOWN")
++}
++
++fn scan_competing_processes() -> Vec<String> {
++    let my_pid = std::process::id();
++    let mut found = Vec::new();
++    if let Ok(entries) = std::fs::read_dir("/proc") {
++        for entry in entries.flatten() {
++            let name = entry.file_name();
++            let name_str = name.to_string_lossy();
++            let Ok(pid) = name_str.parse::<u32>() else {
++                continue;
++            };
++            if pid == my_pid {
++                continue;
++            }
++            if let Ok(comm) = std::fs::read_to_string(entry.path().join("comm")) {
++                let comm = comm.trim();
++                if COMPETING_COMMS.contains(&comm) {
++                    found.push(format!("{comm}({pid})"));
++                }
++            }
++        }
++    }
++    found.sort();
++    found
++}
++
++fn verify_runtime_affinity_and_interference(expected: usize, stage: &str) -> RuntimeTelemetry {
++    let cpus = current_affinity_cpus()
++        .unwrap_or_else(|e| panic!("{stage}: runtime affinity query failed: {e}"));
++    let running_cpu = unsafe { libc::sched_getcpu() };
++    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
++    let cpus_allowed_list = parse_proc_status_field(&status, "Cpus_allowed_list:");
++    let vm_rss_kb = parse_proc_status_field(&status, "VmRSS:");
++    let vm_hwm_kb = parse_proc_status_field(&status, "VmHWM:");
++    let loadavg = std::fs::read_to_string("/proc/loadavg")
++        .unwrap_or_else(|_| String::from("UNKNOWN"))
++        .trim()
++        .to_string();
++    let load1 = loadavg
++        .split_whitespace()
++        .next()
++        .and_then(|s| s.parse::<f64>().ok())
++        .unwrap_or(f64::NAN);
++    let competing_procs = scan_competing_processes();
++
++    assert_eq!(
++        cpus,
++        vec![expected],
++        "{stage}: process affinity mask must be strictly CPU {expected}, found {cpus:?}"
++    );
++    assert_eq!(
++        running_cpu, expected as i32,
++        "{stage}: sched_getcpu must be CPU {expected}, found {running_cpu}"
++    );
++    assert_eq!(
++        cpus_allowed_list,
++        expected.to_string(),
++        "{stage}: /proc/self/status Cpus_allowed_list must be {expected}, found {cpus_allowed_list:?}"
++    );
++    assert!(
++        competing_procs.is_empty(),
++        "{stage}: INVALIDITY_INTERFERENCE competing compiler/engine processes detected: {competing_procs:?}"
++    );
++    assert!(
++        load1.is_finite() && load1 <= MAX_ALLOWED_LOAD1,
++        "{stage}: INVALIDITY_LOAD host load1={load1} exceeds predeclared limit {MAX_ALLOWED_LOAD1} (loadavg={loadavg:?})"
++    );
++    RuntimeTelemetry {
++        affinity_cpus: cpus,
++        running_cpu,
++        cpus_allowed_list,
++        vm_rss_kb,
++        vm_hwm_kb,
++        loadavg,
++        load1,
++        competing_procs,
++    }
++}
++
++fn append_telemetry_row(log: &mut String, stage: &str, t: &RuntimeTelemetry) {
++    let procs = if t.competing_procs.is_empty() {
++        String::from("NONE")
++    } else {
++        t.competing_procs.join(",")
++    };
++    writeln!(
++        log,
++        "{}\t{:?}\t{}\t{}\t{}\t{}\t{}\t{:.2}\t{}",
++        stage,
++        t.affinity_cpus,
++        t.running_cpu,
++        t.cpus_allowed_list,
++        t.vm_rss_kb,
++        t.vm_hwm_kb,
++        t.loadavg,
++        t.load1,
++        procs
++    )
++    .unwrap();
++}
++
++// ---------------------------------------------------------------------------
++// Unified non-blocking poll(2) bounded subprocess runner with deadline
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Debug)]
++struct BoundedCapture {
++    bytes: Vec<u8>,
++    truncated: bool,
++    limit: usize,
++}
++
++impl BoundedCapture {
++    fn completeness_tag(&self) -> &'static str {
++        if self.truncated {
++            "TRUNCATED_PREFIX_AT_BOUND"
++        } else {
++            "COMPLETE"
++        }
++    }
++}
++
++#[derive(Clone, Debug)]
++struct SubprocessResult {
++    status: ExitStatus,
++    stdout: BoundedCapture,
++    stderr: BoundedCapture,
++}
++
++#[derive(Clone, Debug)]
++enum SubprocessError {
++    Spawn(String),
++    StdoutOverLimit {
++        stdout: BoundedCapture,
++        stderr: BoundedCapture,
++        message: String,
++    },
++    TimedOut {
++        stdout: BoundedCapture,
++        stderr: BoundedCapture,
++        message: String,
++    },
++    IoError {
++        stdout: BoundedCapture,
++        stderr: BoundedCapture,
++        message: String,
++    },
++}
++
++impl SubprocessError {
++    fn summary(&self) -> &str {
++        match self {
++            Self::Spawn(m)
++            | Self::StdoutOverLimit { message: m, .. }
++            | Self::TimedOut { message: m, .. }
++            | Self::IoError { message: m, .. } => m,
++        }
++    }
++}
++
++fn set_nonblocking(fd: libc::c_int) -> Result<(), String> {
++    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
++    if flags < 0 {
++        return Err(format!(
++            "fcntl(F_GETFL) failed: {}",
++            std::io::Error::last_os_error()
++        ));
++    }
++    let rc = unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) };
++    if rc < 0 {
++        return Err(format!(
++            "fcntl(F_SETFL, O_NONBLOCK) failed: {}",
++            std::io::Error::last_os_error()
++        ));
++    }
++    Ok(())
++}
++
++fn drain_nonblocking_capped<R: std::io::Read>(
++    reader: &mut R,
++    buf: &mut Vec<u8>,
++    max_bytes: usize,
++    truncated: &mut bool,
++    tmp: &mut [u8],
++) {
++    loop {
++        match reader.read(tmp) {
++            Ok(0) => break,
++            Ok(n) => {
++                let avail = max_bytes.saturating_sub(buf.len());
++                if n <= avail {
++                    buf.extend_from_slice(&tmp[..n]);
++                } else {
++                    if avail > 0 {
++                        buf.extend_from_slice(&tmp[..avail]);
++                    }
++                    *truncated = true;
++                }
++            }
++            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
++            Err(_) => break,
++        }
++    }
++}
++
++/// Run a subprocess with closed stdin, concurrent non-blocking `poll(2)` draining
++/// of bounded stdout and stderr, and an explicit monotonic wall deadline.
++///
++/// - `stop_on_stdout_limit = true` (used for binary P6 capture): if stdout emits
++///   more than `max_stdout_bytes`, immediately stops, kills and reaps the child,
++///   and returns `SubprocessError::StdoutOverLimit` carrying the exact
++///   `max_stdout_bytes` prefix (`truncated = true`).
++/// - `stop_on_stdout_limit = false` (used for text logs like `pdftex`): retains
++///   the first `max_stdout_bytes`, sets `truncated = true`, and continues
++///   draining stdout so the child never blocks on a full pipe.
++/// - `stderr` is ALWAYS capped at `max_stderr_bytes` and drained to EOF (never
++///   deadlocking if a child writes large stderr while stdout is open).
++fn run_command_bounded_deadline(
++    cmd: &mut Command,
++    max_stdout_bytes: usize,
++    stop_on_stdout_limit: bool,
++    max_stderr_bytes: usize,
++    deadline: Duration,
++    label: &str,
++) -> Result<SubprocessResult, SubprocessError> {
++    let deadline_at = Instant::now() + deadline;
++    let mut child = cmd
++        .stdin(Stdio::null())
++        .stdout(Stdio::piped())
++        .stderr(Stdio::piped())
++        .spawn()
++        .map_err(|e| SubprocessError::Spawn(format!("{label}: spawn failed: {e}")))?;
++
++    let mut stdout_pipe = child.stdout.take();
++    let mut stderr_pipe = child.stderr.take();
++    if let Some(ref p) = stdout_pipe {
++        if let Err(e) = set_nonblocking(p.as_raw_fd()) {
++            let _ = child.kill();
++            let _ = child.wait();
++            return Err(SubprocessError::Spawn(format!("{label}: stdout nonblock: {e}")));
++        }
++    }
++    if let Some(ref p) = stderr_pipe {
++        if let Err(e) = set_nonblocking(p.as_raw_fd()) {
++            let _ = child.kill();
++            let _ = child.wait();
++            return Err(SubprocessError::Spawn(format!("{label}: stderr nonblock: {e}")));
++        }
++    }
++
++    let mut stdout_buf = Vec::new();
++    let mut stdout_truncated = false;
++    let mut stderr_buf = Vec::new();
++    let mut stderr_truncated = false;
++    let mut chunk = vec![0u8; 65_536];
++
++    while stdout_pipe.is_some() || stderr_pipe.is_some() {
++        let now = Instant::now();
++        if now >= deadline_at {
++            let _ = child.kill();
++            let _ = child.wait();
++            if let Some(ref mut p) = stdout_pipe {
++                drain_nonblocking_capped(
++                    p,
++                    &mut stdout_buf,
++                    max_stdout_bytes,
++                    &mut stdout_truncated,
++                    &mut chunk,
++                );
++            }
++            if let Some(ref mut p) = stderr_pipe {
++                drain_nonblocking_capped(
++                    p,
++                    &mut stderr_buf,
++                    max_stderr_bytes,
++                    &mut stderr_truncated,
++                    &mut chunk,
++                );
++            }
++            return Err(SubprocessError::TimedOut {
++                stdout: BoundedCapture {
++                    bytes: stdout_buf,
++                    truncated: stdout_truncated,
++                    limit: max_stdout_bytes,
++                },
++                stderr: BoundedCapture {
++                    bytes: stderr_buf,
++                    truncated: stderr_truncated,
++                    limit: max_stderr_bytes,
++                },
++                message: format!(
++                    "{label}: exceeded explicit deadline of {} ms",
++                    deadline.as_millis()
++                ),
++            });
++        }
++        let rem_ms = deadline_at
++            .saturating_duration_since(now)
++            .as_millis()
++            .clamp(1, i32::MAX as u128) as libc::c_int;
++
++        let mut pfds = [
++            libc::pollfd {
++                fd: -1,
++                events: 0,
++                revents: 0,
++            },
++            libc::pollfd {
++                fd: -1,
++                events: 0,
++                revents: 0,
++            },
++        ];
++        let mut nfds: usize = 0;
++        let mut out_idx: Option<usize> = None;
++        let mut err_idx: Option<usize> = None;
++        if let Some(ref p) = stdout_pipe {
++            out_idx = Some(nfds);
++            pfds[nfds] = libc::pollfd {
++                fd: p.as_raw_fd(),
++                events: libc::POLLIN,
++                revents: 0,
++            };
++            nfds += 1;
++        }
++        if let Some(ref p) = stderr_pipe {
++            err_idx = Some(nfds);
++            pfds[nfds] = libc::pollfd {
++                fd: p.as_raw_fd(),
++                events: libc::POLLIN,
++                revents: 0,
++            };
++            nfds += 1;
++        }
++
++        let rc = unsafe { libc::poll(pfds.as_mut_ptr(), nfds as libc::nfds_t, rem_ms) };
++        if rc < 0 {
++            let err = std::io::Error::last_os_error();
++            if err.kind() == ErrorKind::Interrupted {
++                continue;
++            }
++            let _ = child.kill();
++            let _ = child.wait();
++            return Err(SubprocessError::IoError {
++                stdout: BoundedCapture {
++                    bytes: stdout_buf,
++                    truncated: stdout_truncated,
++                    limit: max_stdout_bytes,
++                },
++                stderr: BoundedCapture {
++                    bytes: stderr_buf,
++                    truncated: stderr_truncated,
++                    limit: max_stderr_bytes,
++                },
++                message: format!("{label}: poll error: {err}"),
++            });
++        }
++
++        if let Some(idx) = out_idx {
++            if pfds[idx].revents != 0 {
++                let mut eof = false;
++                let mut over_limit = false;
++                let mut io_err: Option<String> = None;
++                if let Some(ref mut pipe) = stdout_pipe {
++                    loop {
++                        match pipe.read(&mut chunk) {
++                            Ok(0) => {
++                                eof = true;
++                                break;
++                            }
++                            Ok(n) => {
++                                let avail = max_stdout_bytes.saturating_sub(stdout_buf.len());
++                                if n <= avail {
++                                    stdout_buf.extend_from_slice(&chunk[..n]);
++                                } else {
++                                    if avail > 0 {
++                                        stdout_buf.extend_from_slice(&chunk[..avail]);
++                                    }
++                                    stdout_truncated = true;
++                                    if stop_on_stdout_limit {
++                                        over_limit = true;
++                                        break;
++                                    }
++                                }
++                            }
++                            Err(e) if e.kind() == ErrorKind::WouldBlock => break,
++                            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
++                            Err(e) => {
++                                io_err = Some(format!("{label}: stdout read error: {e}"));
++                                break;
++                            }
++                        }
++                    }
++                }
++                if over_limit {
++                    let _ = child.kill();
++                    let _ = child.wait();
++                    if let Some(ref mut p) = stderr_pipe {
++                        drain_nonblocking_capped(
++                            p,
++                            &mut stderr_buf,
++                            max_stderr_bytes,
++                            &mut stderr_truncated,
++                            &mut chunk,
++                        );
++                    }
++                    return Err(SubprocessError::StdoutOverLimit {
++                        stdout: BoundedCapture {
++                            bytes: stdout_buf,
++                            truncated: true,
++                            limit: max_stdout_bytes,
++                        },
++                        stderr: BoundedCapture {
++                            bytes: stderr_buf,
++                            truncated: stderr_truncated,
++                            limit: max_stderr_bytes,
++                        },
++                        message: format!(
++                            "{label}: stdout exceeded explicit capture bound ({max_stdout_bytes} bytes)"
++                        ),
++                    });
++                }
++                if let Some(message) = io_err {
++                    let _ = child.kill();
++                    let _ = child.wait();
++                    return Err(SubprocessError::IoError {
++                        stdout: BoundedCapture {
++                            bytes: stdout_buf,
++                            truncated: stdout_truncated,
++                            limit: max_stdout_bytes,
++                        },
++                        stderr: BoundedCapture {
++                            bytes: stderr_buf,
++                            truncated: stderr_truncated,
++                            limit: max_stderr_bytes,
++                        },
++                        message,
++                    });
++                }
++                if eof {
++                    stdout_pipe = None;
++                }
++            }
++        }
++
++        if let Some(idx) = err_idx {
++            if pfds[idx].revents != 0 {
++                let mut eof = false;
++                let mut io_err: Option<String> = None;
++                if let Some(ref mut pipe) = stderr_pipe {
++                    loop {
++                        match pipe.read(&mut chunk) {
++                            Ok(0) => {
++                                eof = true;
++                                break;
++                            }
++                            Ok(n) => {
++                                let avail = max_stderr_bytes.saturating_sub(stderr_buf.len());
++                                if n <= avail {
++                                    stderr_buf.extend_from_slice(&chunk[..n]);
++                                } else {
++                                    if avail > 0 {
++                                        stderr_buf.extend_from_slice(&chunk[..avail]);
++                                    }
++                                    stderr_truncated = true;
++                                }
++                            }
++                            Err(e) if e.kind() == ErrorKind::WouldBlock => break,
++                            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
++                            Err(e) => {
++                                io_err = Some(format!("{label}: stderr read error: {e}"));
++                                break;
++                            }
++                        }
++                    }
++                }
++                if let Some(message) = io_err {
++                    let _ = child.kill();
++                    let _ = child.wait();
++                    return Err(SubprocessError::IoError {
++                        stdout: BoundedCapture {
++                            bytes: stdout_buf,
++                            truncated: stdout_truncated,
++                            limit: max_stdout_bytes,
++                        },
++                        stderr: BoundedCapture {
++                            bytes: stderr_buf,
++                            truncated: stderr_truncated,
++                            limit: max_stderr_bytes,
++                        },
++                        message,
++                    });
++                }
++                if eof {
++                    stderr_pipe = None;
++                }
++            }
++        }
++    }
++
++    // Both stdout and stderr pipes reached EOF; wait for process exit within deadline.
++    let status = loop {
++        match child.try_wait() {
++            Ok(Some(status)) => break status,
++            Ok(None) => {
++                if Instant::now() >= deadline_at {
++                    let _ = child.kill();
++                    let _ = child.wait();
++                    return Err(SubprocessError::TimedOut {
++                        stdout: BoundedCapture {
++                            bytes: stdout_buf,
++                            truncated: stdout_truncated,
++                            limit: max_stdout_bytes,
++                        },
++                        stderr: BoundedCapture {
++                            bytes: stderr_buf,
++                            truncated: stderr_truncated,
++                            limit: max_stderr_bytes,
++                        },
++                        message: format!(
++                            "{label}: child did not exit before explicit deadline of {} ms",
++                            deadline.as_millis()
++                        ),
++                    });
++                }
++                std::thread::sleep(Duration::from_micros(200));
++            }
++            Err(e) => {
++                let _ = child.kill();
++                let _ = child.wait();
++                return Err(SubprocessError::IoError {
++                    stdout: BoundedCapture {
++                        bytes: stdout_buf,
++                        truncated: stdout_truncated,
++                        limit: max_stdout_bytes,
++                    },
++                    stderr: BoundedCapture {
++                        bytes: stderr_buf,
++                        truncated: stderr_truncated,
++                        limit: max_stderr_bytes,
++                    },
++                    message: format!("{label}: wait error: {e}"),
++                });
++            }
++        }
++    };
++
++    Ok(SubprocessResult {
++        status,
++        stdout: BoundedCapture {
++            bytes: stdout_buf,
++            truncated: stdout_truncated,
++            limit: max_stdout_bytes,
++        },
++        stderr: BoundedCapture {
++            bytes: stderr_buf,
++            truncated: stderr_truncated,
++            limit: max_stderr_bytes,
++        },
++    })
++}
++
++/// Bounded in-memory stream reader used by parser/stream controls.
++/// Always preserves the exact bounded prefix (`<= max_bytes`) and explicitly
++/// tags whether the stream exceeded `max_bytes`.
++fn read_bounded_stream_preserving<R: std::io::Read>(
++    reader: R,
++    max_bytes: usize,
++) -> Result<BoundedCapture, (BoundedCapture, String)> {
++    let mut buf = Vec::new();
++    let limit = (max_bytes as u64).saturating_add(1);
++    if let Err(error) = reader.take(limit).read_to_end(&mut buf) {
++        return Err((
++            BoundedCapture {
++                bytes: buf,
++                truncated: false,
++                limit: max_bytes,
++            },
++            format!("ppm capture: read error: {error}"),
++        ));
++    }
++    if buf.len() > max_bytes {
++        buf.truncate(max_bytes);
++        return Err((
++            BoundedCapture {
++                bytes: buf,
++                truncated: true,
++                limit: max_bytes,
++            },
++            format!("ppm capture: output exceeded explicit capture bound ({max_bytes} bytes)"),
++        ));
++    }
++    Ok(BoundedCapture {
++        bytes: buf,
++        truncated: false,
++        limit: max_bytes,
++    })
++}
++
++// ---------------------------------------------------------------------------
++// Directory inventory and clean oracle helpers
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Debug, PartialEq, Eq)]
++struct InventoryEntry {
++    rel: String,
++    len: u64,
++    mtime_ns: i128,
++    ino: u64,
++    nlink: u64,
++    sha256: String,
++}
++
++fn inventory(root: &Path) -> Vec<InventoryEntry> {
++    use std::os::unix::fs::MetadataExt;
++    fn walk(root: &Path, dir: &Path, out: &mut Vec<InventoryEntry>) {
++        let mut entries: Vec<_> = std::fs::read_dir(dir)
++            .expect("read dir")
++            .map(|entry| entry.expect("entry"))
++            .collect();
++        entries.sort_by_key(|entry| entry.file_name());
++        for entry in entries {
++            let path = entry.path();
++            let ty = entry.file_type().expect("type");
++            if ty.is_dir() {
++                walk(root, &path, out);
++            } else if ty.is_file() {
++                let bytes = std::fs::read(&path).expect("read inventory file");
++                let meta = std::fs::metadata(&path).expect("inventory metadata");
++                out.push(InventoryEntry {
++                    rel: path
++                        .strip_prefix(root)
++                        .expect("under root")
++                        .to_string_lossy()
++                        .into_owned(),
++                    len: bytes.len() as u64,
++                    mtime_ns: mtime_ns(&path),
++                    ino: meta.ino(),
++                    nlink: meta.nlink(),
++                    sha256: sha(&bytes),
++                });
++            }
++        }
++    }
++    let mut out = Vec::new();
++    walk(root, root, &mut out);
++    out.sort_by(|a, b| a.rel.cmp(&b.rel));
++    out
++}
++
++fn inventory_tsv(entries: &[InventoryEntry]) -> String {
++    let mut out = String::new();
++    writeln!(out, "rel\tlen\tmtime_ns\tino\tnlink\tsha256").unwrap();
++    for entry in entries {
++        writeln!(
++            out,
++            "{}\t{}\t{}\t{}\t{}\t{}",
++            entry.rel, entry.len, entry.mtime_ns, entry.ino, entry.nlink, entry.sha256
++        )
++        .unwrap();
++    }
++    out
++}
++
++fn assert_common_inputs_equal_and_independent(
++    a: &[InventoryEntry],
++    b: &[InventoryEntry],
++    label: &str,
++) {
++    for name in ["main.tex", "loom.png", "embedded.pdf"] {
++        let ea = a
++            .iter()
++            .find(|e| e.rel == name)
++            .unwrap_or_else(|| panic!("{label}: run-a missing {name}"));
++        let eb = b
++            .iter()
++            .find(|e| e.rel == name)
++            .unwrap_or_else(|| panic!("{label}: run-b missing {name}"));
++        assert_eq!(
++            (ea.len, ea.sha256.as_str()),
++            (eb.len, eb.sha256.as_str()),
++            "{label}: input {name} differs between run-a and run-b"
++        );
++        assert_ne!(
++            ea.ino, eb.ino,
++            "{label}: input {name} shares inode between run-a and run-b (must be independent)"
++        );
++    }
++}
++
++#[derive(Clone, Debug)]
++struct PassEvidence {
++    artifacts: Vec<(String, Vec<u8>)>,
++    terminal: Vec<u8>,
++    status: AttemptStatus,
++    durable: Vec<(String, Vec<u8>)>,
++}
++
++fn durable_from_commit(root: &Path, committed: &Committed) -> Vec<(String, Vec<u8>)> {
++    let mut out = Vec::new();
++    for file in committed.published() {
++        let rel = file
++            .path
++            .strip_prefix(root)
++            .unwrap_or(&file.path)
++            .to_string_lossy()
++            .into_owned();
++        let bytes = std::fs::read(&file.path).expect("published bytes");
++        out.push((rel, bytes));
++    }
++    out.sort_by(|a, b| a.0.cmp(&b.0));
++    out
++}
++
++fn run_clean_oracle(format: &Path, dir: &Path) -> PassEvidence {
++    let session = Session::new(format, dir, plain_profile()).expect("oracle session");
++    let mut attempt = session.start(disk_request()).expect("oracle attempt");
++    let status = attempt.try_run().expect("oracle run");
++    assert!(!status.exit_failure, "oracle run failed");
++    let files = artifacts(&mut attempt);
++    let term = terminal(&attempt);
++    let committed = attempt.commit().expect("oracle commit");
++    let durable = durable_from_commit(dir, &committed.files);
++    PassEvidence {
++        artifacts: files,
++        terminal: term,
++        status,
++        durable,
++    }
++}
++
++fn assert_same_pass(candidate: &PassEvidence, oracle: &PassEvidence, label: &str) {
++    assert_eq!(
++        candidate.status.exit_failure, oracle.status.exit_failure,
++        "{label}: exit status"
++    );
++    assert_eq!(
++        candidate.status.pages, oracle.status.pages,
++        "{label}: pages"
++    );
++    assert_eq!(candidate.terminal, oracle.terminal, "{label}: terminal bytes");
++    assert_same_artifacts(&oracle.artifacts, &candidate.artifacts, label);
++    let map = |pass: &PassEvidence| {
++        pass.durable
++            .iter()
++            .cloned()
++            .collect::<std::collections::BTreeMap<String, Vec<u8>>>()
++    };
++    assert_eq!(map(candidate), map(oracle), "{label}: durable bytes");
++}
++
++fn status_tsv(status: &AttemptStatus) -> String {
++    format!(
++        "exit_failure={}\npages={}\n",
++        status.exit_failure, status.pages
++    )
++}
++
++fn run_embedded(format: &Path, out: &Path) -> PathBuf {
++    let dir = out.join("embedded-run");
++    std::fs::create_dir_all(&dir).expect("embedded dir");
++    std::fs::write(dir.join("embedded.tex"), EMBEDDED_SOURCE).expect("embedded source");
++    let session = Session::new(format, &dir, plain_profile()).expect("embedded session");
++    let mut attempt = session.start(embedded_request()).expect("embedded attempt");
++    let status = attempt.try_run().expect("embedded ordinary run");
++    assert!(!status.exit_failure, "embedded run failed");
++    assert_eq!(status.pages, 1, "embedded fixture must be one page");
++    let committed = attempt.commit().expect("embedded commit");
++    committed
++        .files
++        .pdf
++        .as_ref()
++        .expect("embedded published PDF")
++        .path
++        .clone()
++}
++
++// ---------------------------------------------------------------------------
++// Pinned pdfTeX runner & warm-aux setup
++// ---------------------------------------------------------------------------
++
++fn pdftex_argv() -> Vec<String> {
++    vec![
++        String::from(PDFTEX_BIN),
++        String::from("-progname=pdflatex"),
++        String::from("-interaction=batchmode"),
++        String::from("-halt-on-error"),
++        String::from("-no-shell-escape"),
++        format!("-fmt={PDFTEX_FMT}"),
++        String::from("-jobname=main"),
++        String::from("main.tex"),
++    ]
++}
++
++fn build_pdftex_command(run_dir: &Path) -> (Command, Vec<String>) {
++    let argv = pdftex_argv();
++    let mut cmd = Command::new(&argv[0]);
++    cmd.args(&argv[1..])
++        .current_dir(run_dir)
++        .env("SOURCE_DATE_EPOCH", "946684800")
++        .env("FORCE_SOURCE_DATE", "1")
++        .env("TZ", "UTC")
++        .env("LC_ALL", "C")
++        .env("LANG", "C")
++        .env("TMPDIR", "/var/tmp");
++    (cmd, argv)
++}
++
++struct PdftexRun {
++    argv: Vec<String>,
++    result: SubprocessResult,
++}
++
++fn run_pdftex_once(run_dir: &Path, label: &str) -> Result<PdftexRun, SubprocessError> {
++    let (mut cmd, argv) = build_pdftex_command(run_dir);
++    let result = run_command_bounded_deadline(
++        &mut cmd,
++        PDFTEX_MAX_STDOUT_BYTES,
++        false,
++        PDFTEX_MAX_STDERR_BYTES,
++        Duration::from_millis(PDFTEX_DEADLINE_MS),
++        label,
++    )?;
++    Ok(PdftexRun { argv, result })
++}
++
++struct PdftexLogSummary {
++    bang_lines: usize,
++    warning_lines: usize,
++    warnings: Vec<String>,
++    bangs: Vec<String>,
++}
++
++fn inspect_pdftex_log(log_bytes: &[u8]) -> PdftexLogSummary {
++    let text = String::from_utf8_lossy(log_bytes);
++    let mut bangs = Vec::new();
++    let mut warnings = Vec::new();
++    for line in text.lines() {
++        if line.starts_with('!') {
++            bangs.push(line.to_string());
++        }
++        if line.contains("Warning") {
++            warnings.push(line.to_string());
++        }
++    }
++    PdftexLogSummary {
++        bang_lines: bangs.len(),
++        warning_lines: warnings.len(),
++        warnings,
++        bangs,
++    }
++}
++
++fn warm_real_aux_lrs(format: &Path, out: &Path, template: &Path) -> (PathBuf, Vec<u8>) {
++    let baseline = out.join("baseline-lrs");
++    std::fs::create_dir_all(&baseline).expect("baseline-lrs dir");
++    std::fs::write(baseline.join("main.tex"), ARTICLE_SOURCE).expect("baseline-lrs source");
++    std::fs::copy(template.join("loom.png"), baseline.join("loom.png"))
++        .expect("baseline-lrs image");
++    std::fs::copy(template.join("embedded.pdf"), baseline.join("embedded.pdf"))
++        .expect("baseline-lrs embedded");
++    let mut aux_bytes: Option<Vec<u8>> = None;
++    for pass in 1..=DECLARED_WARM_PASSES {
++        let session =
++            Session::new(format, &baseline, plain_profile()).expect("warm lrs session");
++        let mut attempt = session.start(disk_request()).expect("warm lrs attempt");
++        let status = attempt.try_run().expect("warm lrs run");
++        assert!(!status.exit_failure, "warm lrs pass {pass} failed");
++        assert_eq!(status.pages, 3, "warm lrs pass {pass} page count");
++        attempt.commit().expect("warm lrs commit");
++        let aux = std::fs::read(baseline.join("main.aux")).expect("warm lrs aux");
++        if let Some(previous) = &aux_bytes {
++            if previous != &aux {
++                let mut refusal = String::new();
++                writeln!(refusal, "category=LrsAuxNotStableUnderDeclaredWarmPasses").unwrap();
++                writeln!(refusal, "declared_passes={DECLARED_WARM_PASSES}").unwrap();
++                writeln!(refusal, "pass1_aux_sha256={}", sha(previous)).unwrap();
++                writeln!(refusal, "pass{pass}_aux_sha256={}", sha(&aux)).unwrap();
++                let _ = write_and_verify(&out.join("REFUSAL-lrs-aux-unstable.txt"), refusal.as_bytes());
++                panic!("REFUSAL: lrs aux not stable under {DECLARED_WARM_PASSES} warm passes");
++            }
++        }
++        aux_bytes = Some(aux);
++    }
++    (baseline, aux_bytes.expect("warm lrs passes ran"))
++}
++
++fn warm_real_aux_pdftex(out: &Path, template: &Path) -> (PathBuf, Vec<u8>) {
++    let baseline = out.join("baseline-pdftex");
++    let receipt_dir = out.join("pdftex-warm");
++    std::fs::create_dir_all(&baseline).expect("baseline-pdftex dir");
++    std::fs::create_dir_all(&receipt_dir).expect("pdftex-warm dir");
++    std::fs::write(baseline.join("main.tex"), ARTICLE_SOURCE).expect("baseline-pdftex source");
++    std::fs::copy(template.join("loom.png"), baseline.join("loom.png"))
++        .expect("baseline-pdftex image");
++    std::fs::copy(template.join("embedded.pdf"), baseline.join("embedded.pdf"))
++        .expect("baseline-pdftex embedded");
++
++    let mut aux_bytes: Option<Vec<u8>> = None;
++    for pass in 1..=DECLARED_WARM_PASSES {
++        let run = run_pdftex_once(&baseline, &format!("pdftex_warm_pass_{pass}"))
++            .unwrap_or_else(|e| panic!("warm pdftex pass {pass} failed: {}", e.summary()));
++        let code = run.result.status.code().unwrap_or(-1);
++        write_and_verify(
++            &receipt_dir.join(format!("pass{pass}-terminal.bin")),
++            &run.result.stdout.bytes,
++        )
++        .expect("warm pdftex terminal write");
++        write_and_verify(
++            &receipt_dir.join(format!("pass{pass}-stderr.bin")),
++            &run.result.stderr.bytes,
++        )
++        .expect("warm pdftex stderr write");
++        let log_bytes = std::fs::read(baseline.join("main.log")).expect("warm pdftex log");
++        write_and_verify(
++            &receipt_dir.join(format!("pass{pass}-main.log")),
++            &log_bytes,
++        )
++        .expect("warm pdftex log write");
++        let log_summary = inspect_pdftex_log(&log_bytes);
++        let pdf_path = baseline.join("main.pdf");
++        assert!(
++            run.result.status.success(),
++            "warm pdftex pass {pass} exited {code}"
++        );
++        assert_eq!(
++            log_summary.bang_lines, 0,
++            "warm pdftex pass {pass} had TeX error lines: {:?}",
++            log_summary.bangs
++        );
++        if pass == DECLARED_WARM_PASSES {
++            assert_eq!(
++                log_summary.warning_lines, 0,
++                "warm pdftex pass {pass} still had warnings: {:?}",
++                log_summary.warnings
++            );
++        }
++        assert!(pdf_path.is_file(), "warm pdftex pass {pass} produced no main.pdf");
++        let pages = pdf_page_count(&pdf_path).expect("warm pdftex page count");
++        assert_eq!(pages, 3, "warm pdftex pass {pass} page count");
++
++        let aux = std::fs::read(baseline.join("main.aux")).expect("warm pdftex aux");
++        write_and_verify(&receipt_dir.join(format!("pass{pass}-main.aux")), &aux)
++            .expect("warm pdftex aux copy");
++        let mut status_txt = String::new();
++        writeln!(status_txt, "pass={pass}").unwrap();
++        writeln!(status_txt, "exit_code={code}").unwrap();
++        writeln!(status_txt, "pages={pages}").unwrap();
++        writeln!(status_txt, "bang_lines={}", log_summary.bang_lines).unwrap();
++        writeln!(status_txt, "warning_lines={}", log_summary.warning_lines).unwrap();
++        writeln!(
++            status_txt,
++            "stdout_completeness={}",
++            run.result.stdout.completeness_tag()
++        )
++        .unwrap();
++        writeln!(
++            status_txt,
++            "stderr_completeness={}",
++            run.result.stderr.completeness_tag()
++        )
++        .unwrap();
++        writeln!(status_txt, "aux_bytes={}", aux.len()).unwrap();
++        writeln!(status_txt, "aux_sha256={}", sha(&aux)).unwrap();
++        for (i, w) in log_summary.warnings.iter().enumerate() {
++            writeln!(status_txt, "warning_{}={w}", i + 1).unwrap();
++        }
++        write_and_verify(
++            &receipt_dir.join(format!("pass{pass}-status.txt")),
++            status_txt.as_bytes(),
++        )
++        .expect("warm pdftex status write");
++
++        if let Some(previous) = &aux_bytes {
++            if previous != &aux {
++                let mut refusal = String::new();
++                writeln!(refusal, "category=PdftexAuxNotStableUnderDeclaredWarmPasses").unwrap();
++                writeln!(refusal, "declared_passes={DECLARED_WARM_PASSES}").unwrap();
++                writeln!(refusal, "pass1_aux_sha256={}", sha(previous)).unwrap();
++                writeln!(refusal, "pass{pass}_aux_sha256={}", sha(&aux)).unwrap();
++                let _ = write_and_verify(
++                    &out.join("REFUSAL-pdftex-aux-unstable.txt"),
++                    refusal.as_bytes(),
++                );
++                panic!("REFUSAL: pdftex aux not stable under {DECLARED_WARM_PASSES} warm passes");
++            }
++        }
++        aux_bytes = Some(aux);
++    }
++    (baseline, aux_bytes.expect("warm pdftex passes ran"))
++}
++
++// ---------------------------------------------------------------------------
++// Unified P6 stdout renderer + strict bounded P6 parser + checked refusal
++// ---------------------------------------------------------------------------
++
++struct DecodedBitmap {
++    width: u32,
++    height: u32,
++    rgba: Vec<u8>,
++}
++
++struct RenderedP6 {
++    ppm: BoundedCapture,
++    stderr: BoundedCapture,
++    argv: Vec<String>,
++}
++
++#[derive(Debug)]
++struct RenderFailure {
++    argv: Vec<String>,
++    stdout: BoundedCapture,
++    stderr: BoundedCapture,
++    reason: String,
++}
++
++/// Identical P6 stdout renderer for BOTH arms (differs only in `-f page -l page`).
++fn render_ppm_stdout_bounded_deadline(
++    pdf: &Path,
++    page: i32,
++    max_capture_bytes: usize,
++    max_stderr_bytes: usize,
++    deadline: Duration,
++) -> Result<RenderedP6, RenderFailure> {
++    let page_str = page.to_string();
++    let argv = vec![
++        String::from(PDFTOPPM),
++        String::from("-r"),
++        String::from(RENDER_DPI),
++        String::from("-f"),
++        page_str.clone(),
++        String::from("-l"),
++        page_str,
++        String::from("-singlefile"),
++        pdf.to_string_lossy().into_owned(),
++    ];
++    let mut cmd = Command::new(&argv[0]);
++    cmd.args(&argv[1..]);
++    let res = match run_command_bounded_deadline(
++        &mut cmd,
++        max_capture_bytes,
++        true,
++        max_stderr_bytes,
++        deadline,
++        &format!("pdftoppm({})", pdf.display()),
++    ) {
++        Ok(r) => r,
++        Err(SubprocessError::StdoutOverLimit {
++            stdout,
++            stderr,
++            message,
++        }) => {
++            return Err(RenderFailure {
++                argv,
++                stdout,
++                stderr,
++                reason: message,
++            });
++        }
++        Err(SubprocessError::TimedOut {
++            stdout,
++            stderr,
++            message,
++            ..
++        }) => {
++            return Err(RenderFailure {
++                argv,
++                stdout,
++                stderr,
++                reason: message,
++            });
++        }
++        Err(SubprocessError::IoError {
++            stdout,
++            stderr,
++            message,
++        }) => {
++            return Err(RenderFailure {
++                argv,
++                stdout,
++                stderr,
++                reason: message,
++            });
++        }
++        Err(SubprocessError::Spawn(message)) => {
++            return Err(RenderFailure {
++                argv,
++                stdout: BoundedCapture {
++                    bytes: Vec::new(),
++                    truncated: false,
++                    limit: max_capture_bytes,
++                },
++                stderr: BoundedCapture {
++                    bytes: Vec::new(),
++                    truncated: false,
++                    limit: max_stderr_bytes,
++                },
++                reason: message,
++            });
++        }
++    };
++    if !res.status.success() {
++        return Err(RenderFailure {
++            argv,
++            stdout: res.stdout,
++            stderr: res.stderr,
++            reason: format!(
++                "pdftoppm {} exited {:?}",
++                pdf.display(),
++                res.status.code()
++            ),
++        });
++    }
++    if res.stdout.bytes.is_empty() {
++        return Err(RenderFailure {
++            argv,
++            stdout: res.stdout,
++            stderr: res.stderr,
++            reason: format!("pdftoppm {} produced empty P6 stdout", pdf.display()),
++        });
++    }
++    Ok(RenderedP6 {
++        ppm: res.stdout,
++        stderr: res.stderr,
++        argv,
++    })
++}
++
++/// Preserves bounded raw P6 bytes (or clearly tagged truncated prefix), bounded
++/// stderr, source PDF (if present), and checked receipt BEFORE refusal.
++/// Checks every single write via readback verification!
++fn preserve_capture_or_parse_failure(
++    dir: &Path,
++    stage_label: &str,
++    reason: &str,
++    stdout: &BoundedCapture,
++    stderr: &BoundedCapture,
++    pdf_path: Option<&Path>,
++    argv: Option<&[String]>,
++) -> Result<PathBuf, String> {
++    std::fs::create_dir_all(dir)
++        .map_err(|e| format!("create failure dir {}: {e}", dir.display()))?;
++    let ppm_filename = if stdout.truncated {
++        "raw-truncated-prefix.ppm"
++    } else {
++        "raw-complete.ppm"
++    };
++    let (ppm_len, ppm_sha) = write_and_verify(&dir.join(ppm_filename), &stdout.bytes)?;
++    let (err_len, err_sha) = write_and_verify(&dir.join("stderr.bin"), &stderr.bytes)?;
++    let pdf_saved = if let Some(p) = pdf_path {
++        if p.is_file() {
++            Some(copy_and_verify(p, &dir.join("input.pdf"))?)
++        } else {
++            None
++        }
++    } else {
++        None
++    };
++
++    let mut receipt = String::new();
++    writeln!(receipt, "category=CaptureOrParseFailure").unwrap();
++    writeln!(receipt, "stage={stage_label}").unwrap();
++    writeln!(receipt, "reason={reason}").unwrap();
++    if let Some(a) = argv {
++        writeln!(receipt, "argv={}", a.join(" ")).unwrap();
++    }
++    writeln!(receipt, "raw_ppm_file={ppm_filename}").unwrap();
++    writeln!(receipt, "capture_completeness={}", stdout.completeness_tag()).unwrap();
++    writeln!(receipt, "capture_limit_bytes={}", stdout.limit).unwrap();
++    writeln!(receipt, "raw_ppm_verified_bytes={ppm_len}").unwrap();
++    writeln!(receipt, "raw_ppm_verified_sha256={ppm_sha}").unwrap();
++    writeln!(receipt, "stderr_file=stderr.bin").unwrap();
++    writeln!(receipt, "stderr_completeness={}", stderr.completeness_tag()).unwrap();
++    writeln!(receipt, "stderr_limit_bytes={}", stderr.limit).unwrap();
++    writeln!(receipt, "stderr_verified_bytes={err_len}").unwrap();
++    writeln!(receipt, "stderr_verified_sha256={err_sha}").unwrap();
++    if let Some((plen, psha)) = pdf_saved {
++        writeln!(receipt, "pdf_file=input.pdf").unwrap();
++        writeln!(receipt, "pdf_verified_bytes={plen}").unwrap();
++        writeln!(receipt, "pdf_verified_sha256={psha}").unwrap();
++    }
++    writeln!(receipt, "saved_bytes_readback_verified=true").unwrap();
++
++    let receipt_path = dir.join("REFUSAL-capture-or-parse.txt");
++    write_and_verify(&receipt_path, receipt.as_bytes())?;
++    Ok(receipt_path)
++}
++
++/// Strict bounded P6 (binary PPM) 8-bit RGB parser + full RGBA conversion.
++fn parse_p6_rgba_bounded(bytes: &[u8], bounds: P6Bounds) -> Result<DecodedBitmap, String> {
++    fn separator(bytes: &[u8], pos: &mut usize) -> Result<(), String> {
++        let byte = bytes
++            .get(*pos)
++            .copied()
++            .ok_or("ppm parse: truncated before the next header token")?;
++        if matches!(byte, 0x20 | 0x09 | 0x0A | 0x0D | 0x0C) {
++            *pos += 1;
++            Ok(())
++        } else {
++            Err(format!(
++                "ppm parse: expected one header whitespace byte at offset {pos}, found {byte:#04x}"
++            ))
++        }
++    }
++    fn token(bytes: &[u8], pos: &mut usize) -> Result<u32, String> {
++        let start = *pos;
++        let mut value = 0u32;
++        while let Some(&byte) = bytes.get(*pos) {
++            if byte.is_ascii_digit() {
++                value = value
++                    .checked_mul(10)
++                    .ok_or("ppm parse: header token overflows u32")?
++                    .checked_add((byte - b'0') as u32)
++                    .ok_or("ppm parse: header token overflows u32")?;
++                *pos += 1;
++            } else {
++                break;
++            }
++        }
++        if *pos == start {
++            return Err(format!(
++                "ppm parse: expected decimal digits at offset {start}, found {:?}",
++                bytes.get(start).copied()
++            ));
++        }
++        Ok(value)
++    }
++
++    if bytes.len() < 2 || &bytes[..2] != b"P6" {
++        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(16)]).into_owned();
++        return Err(format!(
++            "ppm parse: wrong magic (expected P6), head {head:?}"
++        ));
++    }
++    let mut pos = 2usize;
++    separator(bytes, &mut pos)?;
++    let width = token(bytes, &mut pos)?;
++    separator(bytes, &mut pos)?;
++    let height = token(bytes, &mut pos)?;
++    separator(bytes, &mut pos)?;
++    let maxval = token(bytes, &mut pos)?;
++    if width == 0 || height == 0 {
++        return Err("ppm parse: zero dimension rejected (width/height must be >= 1)".to_string());
++    }
++    if maxval != 255 {
++        return Err(format!(
++            "ppm parse: unsupported maxval {maxval} (require 8-bit 255)"
++        ));
++    }
++    separator(bytes, &mut pos)?;
++
++    let pixels_u64 = (width as u64)
++        .checked_mul(height as u64)
++        .ok_or("ppm parse: pixel count overflows u64")?;
++    let expected_rgb_u64 = pixels_u64
++        .checked_mul(3)
++        .ok_or("ppm parse: pixel byte count overflows u64")?;
++    let expected_rgba_u64 = pixels_u64
++        .checked_mul(4)
++        .ok_or("ppm parse: RGBA expansion count overflows u64")?;
++
++    let _pixels =
++        usize::try_from(pixels_u64).map_err(|_| "ppm parse: pixel count overflows usize")?;
++    let expected_rgb =
++        usize::try_from(expected_rgb_u64).map_err(|_| "ppm parse: RGB byte count overflows usize")?;
++    let expected_rgba = usize::try_from(expected_rgba_u64)
++        .map_err(|_| "ppm parse: RGBA expansion count overflows usize")?;
++
++    if width > bounds.max_width || height > bounds.max_height {
++        return Err(format!(
++            "ppm parse: dimensions {width}x{height} exceed explicit bound {}x{}",
++            bounds.max_width, bounds.max_height
++        ));
++    }
++    if expected_rgb > bounds.max_rgb_bytes {
++        return Err(format!(
++            "ppm parse: RGB payload {expected_rgb} bytes exceeds explicit bound {} bytes",
++            bounds.max_rgb_bytes
++        ));
++    }
++    if expected_rgba > bounds.max_rgba_bytes {
++        return Err(format!(
++            "ppm parse: RGBA expansion {expected_rgba} bytes exceeds explicit bound {} bytes",
++            bounds.max_rgba_bytes
++        ));
++    }
++
++    let binary = &bytes[pos..];
++    if binary.len() < expected_rgb {
++        return Err(format!(
++            "ppm parse: truncated binary raster: expected {expected_rgb} bytes, found {}",
++            binary.len()
++        ));
++    }
++    if binary.len() > expected_rgb {
++        return Err(format!(
++            "ppm parse: trailing extra data after the raster: expected {expected_rgb} bytes, found {}",
++            binary.len()
++        ));
++    }
++    let mut rgba = Vec::new();
++    rgba.try_reserve_exact(expected_rgba).map_err(|error| {
++        format!("ppm parse: RGBA allocation failed for {expected_rgba} bytes: {error}")
++    })?;
++    for pixel in binary.chunks_exact(3) {
++        rgba.push(pixel[0]);
++        rgba.push(pixel[1]);
++        rgba.push(pixel[2]);
++        rgba.push(255);
++    }
++    assert_eq!(rgba.len(), expected_rgba, "ppm parse: RGBA length invariant");
++    Ok(DecodedBitmap {
++        width,
++        height,
++        rgba,
++    })
++}
++
++/// Untimed PNG render + exact accepted engine decoder for Arm A clean oracle
++/// cross-check (independently cross-checking P6 against engine PNG decode).
++fn render_png_file_untimed(pdf: &Path, page: i32, png: &Path) -> Result<(), String> {
++    assert!(!png.exists(), "render output already exists: {}", png.display());
++    let stem = png.with_extension("");
++    let page_str = page.to_string();
++    let mut cmd = Command::new(PDFTOPPM);
++    cmd.args([
++        "-png",
++        "-r",
++        RENDER_DPI,
++        "-f",
++        &page_str,
++        "-l",
++        &page_str,
++        "-singlefile",
++        &pdf.to_string_lossy(),
++        &stem.to_string_lossy(),
++    ]);
++    let res = run_command_bounded_deadline(
++        &mut cmd,
++        TOOL_MAX_STDOUT_BYTES,
++        false,
++        RENDER_MAX_STDERR_BYTES,
++        Duration::from_millis(RENDER_DEADLINE_MS),
++        &format!("pdftoppm-png({})", pdf.display()),
++    )
++    .map_err(|e| e.summary().to_string())?;
++    if !res.status.success() {
++        return Err(format!(
++            "pdftoppm -png {} exit {:?}: {}",
++            pdf.display(),
++            res.status.code(),
++            String::from_utf8_lossy(&res.stderr.bytes)
++        ));
++    }
++    if !png.is_file() {
++        return Err(format!(
++            "pdftoppm -png {} produced no PNG at {}",
++            pdf.display(),
++            png.display()
++        ));
++    }
++    Ok(())
++}
++
++fn decode_png_rgba(path: &Path) -> Result<DecodedBitmap, String> {
++    let bytes = std::fs::read(path).map_err(|error| format!("png load: {error}"))?;
++    let parsed = crate::pdf::image::parse_image(&bytes, None)
++        .map_err(|error| format!("png parse {}: {error:?}", path.display()))?;
++    let info = parsed
++        .png
++        .ok_or_else(|| format!("png decode: {} is not a PNG", path.display()))?;
++    let samples =
++        crate::pdf::image::decode_png(&info).map_err(|error| format!("png decode: {error:?}"))?;
++    let pixels = (info.width as usize)
++        .checked_mul(info.height as usize)
++        .ok_or("png decode: pixel count overflows usize")?;
++    let rgba_len = pixels
++        .checked_mul(4)
++        .ok_or("png decode: RGBA length overflows usize")?;
++    let mut rgba = Vec::new();
++    rgba.try_reserve_exact(rgba_len)
++        .map_err(|error| format!("png decode: RGBA allocation failed: {error}"))?;
++    match (info.color_type, info.bit_depth) {
++        (2, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 3, "RGB sample count");
++            for pixel in samples.samples.chunks_exact(3) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(255);
++            }
++        }
++        (6, 8) => {
++            assert_eq!(samples.samples.len(), pixels * 4, "RGBA sample count");
++            for pixel in samples.samples.chunks_exact(4) {
++                rgba.push(pixel[0] as u8);
++                rgba.push(pixel[1] as u8);
++                rgba.push(pixel[2] as u8);
++                rgba.push(pixel[3] as u8);
++            }
++        }
++        other => {
++            return Err(format!(
++                "png decode: unexpected pdftoppm output color_type/bit_depth {other:?}"
++            ));
++        }
++    }
++    Ok(DecodedBitmap {
++        width: info.width,
++        height: info.height,
++        rgba,
++    })
++}
++
++fn pdf_text_page(pdf: &Path, page: Option<i32>) -> Result<String, String> {
++    let mut cmd = Command::new(PDFTOTEXT);
++    if let Some(p) = page {
++        let ps = p.to_string();
++        cmd.args(["-f", &ps, "-l", &ps]);
++    }
++    cmd.arg(pdf).arg("-");
++    let res = run_command_bounded_deadline(
++        &mut cmd,
++        TOOL_MAX_STDOUT_BYTES,
++        false,
++        TOOL_MAX_STDERR_BYTES,
++        Duration::from_millis(TOOL_DEADLINE_MS),
++        &format!("pdftotext({})", pdf.display()),
++    )
++    .map_err(|e| e.summary().to_string())?;
++    if !res.status.success() {
++        return Err(format!(
++            "pdftotext {} exit {:?}",
++            pdf.display(),
++            res.status.code()
++        ));
++    }
++    Ok(String::from_utf8_lossy(&res.stdout.bytes).into_owned())
++}
++
++fn pdf_page_count(pdf: &Path) -> Result<i32, String> {
++    let mut cmd = Command::new(PDFINFO);
++    cmd.arg(pdf);
++    let res = run_command_bounded_deadline(
++        &mut cmd,
++        TOOL_MAX_STDOUT_BYTES,
++        false,
++        TOOL_MAX_STDERR_BYTES,
++        Duration::from_millis(TOOL_DEADLINE_MS),
++        &format!("pdfinfo({})", pdf.display()),
++    )
++    .map_err(|e| e.summary().to_string())?;
++    if !res.status.success() {
++        return Err(format!(
++            "pdfinfo {} exit {:?}",
++            pdf.display(),
++            res.status.code()
++        ));
++    }
++    let text = String::from_utf8_lossy(&res.stdout.bytes);
++    for line in text.lines() {
++        if let Some(rest) = line.strip_prefix("Pages:") {
++            return rest
++                .trim()
++                .parse::<i32>()
++                .map_err(|e| format!("pdfinfo {} bad Pages line {line:?}: {e}", pdf.display()));
++        }
++    }
++    Err(format!("pdfinfo {} missing Pages line", pdf.display()))
++}
++
++// ---------------------------------------------------------------------------
++// Independent warmed chains: Arm A (latex-rs continuity) & Arm B (pdfTeX)
++// ---------------------------------------------------------------------------
++
++struct LrsContinuityChain {
++    run_dir: PathBuf,
++    session: Session,
++    capture: SessionSnapshot,
++    capture_fingerprint: String,
++    capture_id: Arc<()>,
++}
++
++fn prepare_lrs_chain(
++    format: &Path,
++    baseline: &Path,
++    out: &Path,
++    warm_aux: &[u8],
++) -> (LrsContinuityChain, Vec<u8>, Vec<InventoryEntry>) {
++    let run_dir = out.join("run-a");
++    copy_tree_preserving(baseline, &run_dir);
++
++    let session = Session::new(format, &run_dir, field_sensitive_continuity_profile())
++        .unwrap_or_else(|e| panic!("arm A session: {e:?}"));
++    let mut owner = session
++        .start(disk_request())
++        .unwrap_or_else(|e| panic!("arm A start: {e:?}"));
++    match owner
++        .try_run_until(SnapshotBoundary::EndPreamble)
++        .unwrap_or_else(|e| panic!("arm A EndPreamble: {e:?}"))
++    {
++        RunUntil::Paused(status) => assert_eq!(status.pages, 0),
++        RunUntil::Finished(status) => {
++            panic!("arm A finished before EndPreamble: {status:?}")
++        }
++    }
++    assert_eq!(owner.phase(), AttemptPhase::Paused);
++    let capture = owner
++        .snapshot()
++        .unwrap_or_else(|e| panic!("arm A EndPreamble snapshot C: {e:?}"));
++    assert_eq!(capture.boundary(), SnapshotBoundary::EndPreamble);
++    let capture_fingerprint = capture.fingerprint();
++    let capture_id = Arc::clone(&capture.capture_id);
++    let capture_continuity = capture.continuity.as_ref().expect("capture continuity binding");
++    assert_eq!(capture_continuity.capture_request_epoch, 1);
++    assert_eq!(capture_continuity.capture_head, 0);
++    assert_eq!(capture_continuity.capture_generation, 0);
++    assert_eq!(session.continuity_request_epoch(), Some(1));
++    assert_eq!(session.continuity_head(), Some(0));
++    assert_eq!(session.continuity_generation(), Some(0));
++    assert!(
++        capture
++            .observation_ledger()
++            .expect("FieldSensitive observation ledger")
++            .entries()
++            .iter()
++            .any(|event| matches!(event, Observation::MetaProbe { .. })),
++        "arm A: FieldSensitive observation must stay enabled"
++    );
++
++    let prepass0 = inventory(&run_dir);
++    write_and_verify(
++        &out.join("prepass-a-p0-inventory.tsv"),
++        inventory_tsv(&prepass0).as_bytes(),
++    )
++    .expect("prepass0 A inventory");
++
++    let oracle0_dir = out.join("oracle0-a");
++    copy_tree_preserving(&run_dir, &oracle0_dir);
++    let oracle0 = run_clean_oracle(format, &oracle0_dir);
++    write_and_verify(&out.join("oracle0-a-terminal.bin"), &oracle0.terminal)
++        .expect("oracle0 terminal");
++    write_and_verify(
++        &out.join("oracle0-a-status.txt"),
++        status_tsv(&oracle0.status).as_bytes(),
++    )
++    .expect("oracle0 status");
++
++    owner
++        .try_continue()
++        .unwrap_or_else(|e| panic!("arm A continue P0: {e:?}"));
++    let artifacts0 = artifacts(&mut owner);
++    let terminal0 = terminal(&owner);
++    let p0 = owner
++        .commit()
++        .unwrap_or_else(|e| panic!("arm A commit P0: {e:?}"));
++    assert_eq!(p0.continuity_head, Some(1));
++    assert_eq!(session.continuity_head(), Some(1));
++    assert_eq!(session.continuity_generation(), Some(0));
++    write_and_verify(&out.join("p0-a-terminal.bin"), &terminal0).expect("P0 A terminal");
++    write_and_verify(
++        &out.join("p0-a-status.txt"),
++        status_tsv(&p0.status).as_bytes(),
++    )
++    .expect("P0 A status");
++    let candidate0 = PassEvidence {
++        artifacts: artifacts0,
++        terminal: terminal0,
++        status: p0.status,
++        durable: durable_from_commit(&run_dir, &p0.files),
++    };
++    assert_same_pass(&candidate0, &oracle0, "arm A P0");
++    let aux_after_p0 = std::fs::read(run_dir.join("main.aux")).expect("aux after P0 A");
++    assert_eq!(
++        aux_after_p0, warm_aux,
++        "arm A: aux not byte-stable through P0"
++    );
++    let p0_pdf =
++        std::fs::read(&p0.files.pdf.as_ref().expect("P0 A PDF").path).expect("P0 A PDF bytes");
++    (
++        LrsContinuityChain {
++            run_dir,
++            session,
++            capture,
++            capture_fingerprint,
++            capture_id,
++        },
++        p0_pdf,
++        prepass0,
++    )
++}
++
++fn prepare_pdftex_chain(
++    baseline: &Path,
++    out: &Path,
++    warm_aux: &[u8],
++) -> (PathBuf, Vec<u8>, Vec<InventoryEntry>) {
++    let run_dir = out.join("run-b");
++    copy_tree_preserving(baseline, &run_dir);
++    let prepass0 = inventory(&run_dir);
++    write_and_verify(
++        &out.join("prepass-b-p0-inventory.tsv"),
++        inventory_tsv(&prepass0).as_bytes(),
++    )
++    .expect("prepass0 B inventory");
++
++    // Run one untimed P0 pass mirroring Arm A's ordinary P0 pass (warms cache
++    // identically, no artificial startup sleep).
++    let run = run_pdftex_once(&run_dir, "pdftex_p0")
++        .unwrap_or_else(|e| panic!("arm B P0 pdftex failed: {}", e.summary()));
++    let code = run.result.status.code().unwrap_or(-1);
++    write_and_verify(&out.join("p0-b-terminal.bin"), &run.result.stdout.bytes)
++        .expect("P0 B terminal");
++    write_and_verify(&out.join("p0-b-stderr.bin"), &run.result.stderr.bytes)
++        .expect("P0 B stderr");
++    let log_bytes = std::fs::read(run_dir.join("main.log")).expect("P0 B log");
++    write_and_verify(&out.join("p0-b-main.log"), &log_bytes).expect("P0 B log write");
++    let log_summary = inspect_pdftex_log(&log_bytes);
++    assert!(run.result.status.success(), "arm B P0 pdftex exited {code}");
++    assert_eq!(
++        log_summary.bang_lines, 0,
++        "arm B P0 pdftex had TeX error lines: {:?}",
++        log_summary.bangs
++    );
++    assert_eq!(
++        log_summary.warning_lines, 0,
++        "arm B P0 pdftex had warnings: {:?}",
++        log_summary.warnings
++    );
++    let pdf_path = run_dir.join("main.pdf");
++    let pages = pdf_page_count(&pdf_path).expect("P0 B pages");
++    assert_eq!(pages, 3, "arm B P0 page count");
++    let aux_after_p0 = std::fs::read(run_dir.join("main.aux")).expect("P0 B aux");
++    assert_eq!(
++        aux_after_p0, warm_aux,
++        "arm B: aux not byte-stable through P0"
++    );
++    let p0_pdf = std::fs::read(&pdf_path).expect("P0 B PDF bytes");
++    write_and_verify(&out.join("p0-b-main.pdf"), &p0_pdf).expect("P0 B PDF write");
++    let mut st = String::new();
++    writeln!(st, "exit_code={code}").unwrap();
++    writeln!(st, "pages={pages}").unwrap();
++    writeln!(st, "bang_lines={}", log_summary.bang_lines).unwrap();
++    writeln!(st, "warning_lines={}", log_summary.warning_lines).unwrap();
++    writeln!(st, "aux_sha256={}", sha(&aux_after_p0)).unwrap();
++    writeln!(st, "pdf_sha256={}", sha(&p0_pdf)).unwrap();
++    write_and_verify(&out.join("p0-b-status.txt"), st.as_bytes()).expect("P0 B status");
++
++    (run_dir, p0_pdf, prepass0)
++}
++
++// ---------------------------------------------------------------------------
++// Timed per-arm execution structs and runners
++// ---------------------------------------------------------------------------
++
++#[derive(Clone, Debug)]
++struct ArmATimings {
++    wall_ns: u128,
++    write_ns: u128,
++    request_ns: u128,
++    admission_ns: u128,
++    instantiate_ns: u128,
++    continue_ns: u128,
++    staged_capture_ns: u128,
++    extra_clone_ns: u128,
++    export_pdf_ns: u128,
++    render_capture_ns: u128,
++    parse_convert_ns: u128,
++    phase_sum_ns: u128,
++    wall_minus_phase_sum_ns: i128,
++}
++
++impl ArmATimings {
++    fn prerender_ns(&self) -> u128 {
++        self.write_ns
++            + self.request_ns
++            + self.admission_ns
++            + self.instantiate_ns
++            + self.continue_ns
++            + self.staged_capture_ns
++            + self.extra_clone_ns
++            + self.export_pdf_ns
++    }
++
++    fn raster_decode_ns(&self) -> u128 {
++        self.render_capture_ns + self.parse_convert_ns
++    }
++}
++
++#[derive(Clone, Debug)]
++struct ArmBTimings {
++    wall_ns: u128,
++    write_ns: u128,
++    pdftex_compile_ns: u128,
++    render_capture_ns: u128,
++    parse_convert_ns: u128,
++    phase_sum_ns: u128,
++    wall_minus_phase_sum_ns: i128,
++}
++
++impl ArmBTimings {
++    fn raster_decode_ns(&self) -> u128 {
++        self.render_capture_ns + self.parse_convert_ns
++    }
++}
++
++struct LiveArmA {
++    timings: ArmATimings,
++    edited_owner: CompileAttempt,
++    staged: SessionSnapshot,
++    bitmap: DecodedBitmap,
++    ppm: BoundedCapture,
++    render_stderr: BoundedCapture,
++    preview_pdf: PathBuf,
++    render_argv: Vec<String>,
++}
++
++struct LiveArmB {
++    timings: ArmBTimings,
++    bitmap: DecodedBitmap,
++    ppm: BoundedCapture,
++    render_stderr: BoundedCapture,
++    pdftex_argv: Vec<String>,
++    pdftex_res: SubprocessResult,
++    render_argv: Vec<String>,
++}
++
++fn run_live_arm_a(
++    chain: &LrsContinuityChain,
++    edit: usize,
++    edited_source: &str,
++    preview_pdf: PathBuf,
++    out: &Path,
++) -> LiveArmA {
++    assert!(
++        !preview_pdf.exists(),
++        "arm A pair {edit}: preview PDF already exists: {}",
++        preview_pdf.display()
++    );
++    assert_eq!(
++        (
++            chain.session.continuity_head(),
++            chain.session.continuity_request_epoch(),
++            chain.session.continuity_generation()
++        ),
++        (Some(edit as u64), Some(edit as u64), Some(0)),
++        "arm A pair {edit}: unexpected live counters before wall"
++    );
++
++    let wall = Instant::now();
++    let t0 = Instant::now();
++    std::fs::write(chain.run_dir.join("main.tex"), edited_source)
++        .expect("arm A: write live disk main inside wall");
++    let t1 = Instant::now();
++    chain
++        .session
++        .request_source_revision(&disk_request())
++        .expect("arm A: explicit source request inside wall");
++    let t2 = Instant::now();
++    let admission = chain
++        .capture
++        .admit_main_suffix_edit(&chain.session, EditedInput::Disk)
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: admission refused: {e:?}"));
++    let t3 = Instant::now();
++    assert!(Arc::ptr_eq(&admission.snapshot_id, &chain.capture_id));
++    let mut edited_owner = chain
++        .capture
++        .instantiate_edited(admission)
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: instantiate refused: {e:?}"));
++    let t4 = Instant::now();
++    let page_target = ShippedPageTarget::new(PAGE_TARGET).expect("positive page target");
++    match edited_owner
++        .try_continue_until(page_target)
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: continuation error: {e:?}"))
++    {
++        RunUntil::Paused(status) => assert_eq!(
++            status.pages, PAGE_TARGET,
++            "arm A pair {edit}: actual shipped pages at pause"
++        ),
++        RunUntil::Finished(status) => {
++            panic!("arm A pair {edit}: finished before page target: {status:?}")
++        }
++    }
++    let t5 = Instant::now();
++    let staged = edited_owner
++        .snapshot_staged_replacement()
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: staged capture refused: {e:?}"));
++    let t6 = Instant::now();
++    let mut export_clone = deep_clone_vm(staged.captured_vm())
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: exhaustive clone failed: {e:?}"));
++    let t7 = Instant::now();
++    export_one_page_preview(&mut export_clone, &preview_pdf)
++        .unwrap_or_else(|e| panic!("arm A pair {edit}: preview export failed: {e:?}"));
++    drop(export_clone);
++    let t8 = Instant::now();
++    let rendered = match render_ppm_stdout_bounded_deadline(
++        &preview_pdf,
++        1,
++        FIXTURE_MAX_PPM_CAPTURE_BYTES,
++        RENDER_MAX_STDERR_BYTES,
++        Duration::from_millis(RENDER_DEADLINE_MS),
++    ) {
++        Ok(r) => r,
++        Err(fail) => {
++            let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-a-render"));
++            let receipt = preserve_capture_or_parse_failure(
++                &fdir,
++                &format!("arm_a_pair_{edit:02}_render"),
++                &fail.reason,
++                &fail.stdout,
++                &fail.stderr,
++                Some(&preview_pdf),
++                Some(&fail.argv),
++            )
++            .expect("preserve arm A render failure bytes");
++            panic!(
++                "arm A pair {edit}: render/capture failed (preserved & verified at {}): {}",
++                receipt.display(),
++                fail.reason
++            );
++        }
++    };
++    let t9 = Instant::now();
++    let bitmap = match parse_p6_rgba_bounded(&rendered.ppm.bytes, FIXTURE_P6_BOUNDS) {
++        Ok(b) => b,
++        Err(err) => {
++            let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-a-parse"));
++            let receipt = preserve_capture_or_parse_failure(
++                &fdir,
++                &format!("arm_a_pair_{edit:02}_parse"),
++                &err,
++                &rendered.ppm,
++                &rendered.stderr,
++                Some(&preview_pdf),
++                Some(&rendered.argv),
++            )
++            .expect("preserve arm A parse failure bytes");
++            panic!(
++                "arm A pair {edit}: P6 parse/convert failed (preserved & verified at {}): {err}",
++                receipt.display()
++            );
++        }
++    };
++    let t10 = Instant::now();
++    let wall_ns = t10.saturating_duration_since(wall).as_nanos();
++
++    let write_ns = t1.saturating_duration_since(t0).as_nanos();
++    let request_ns = t2.saturating_duration_since(t1).as_nanos();
++    let admission_ns = t3.saturating_duration_since(t2).as_nanos();
++    let instantiate_ns = t4.saturating_duration_since(t3).as_nanos();
++    let continue_ns = t5.saturating_duration_since(t4).as_nanos();
++    let staged_capture_ns = t6.saturating_duration_since(t5).as_nanos();
++    let extra_clone_ns = t7.saturating_duration_since(t6).as_nanos();
++    let export_pdf_ns = t8.saturating_duration_since(t7).as_nanos();
++    let render_capture_ns = t9.saturating_duration_since(t8).as_nanos();
++    let parse_convert_ns = t10.saturating_duration_since(t9).as_nanos();
++    let phase_sum_ns = write_ns
++        + request_ns
++        + admission_ns
++        + instantiate_ns
++        + continue_ns
++        + staged_capture_ns
++        + extra_clone_ns
++        + export_pdf_ns
++        + render_capture_ns
++        + parse_convert_ns;
++    let wall_minus_phase_sum_ns = wall_ns as i128 - phase_sum_ns as i128;
++
++    LiveArmA {
++        timings: ArmATimings {
++            wall_ns,
++            write_ns,
++            request_ns,
++            admission_ns,
++            instantiate_ns,
++            continue_ns,
++            staged_capture_ns,
++            extra_clone_ns,
++            export_pdf_ns,
++            render_capture_ns,
++            parse_convert_ns,
++            phase_sum_ns,
++            wall_minus_phase_sum_ns,
++        },
++        edited_owner,
++        staged,
++        bitmap,
++        ppm: rendered.ppm,
++        render_stderr: rendered.stderr,
++        preview_pdf,
++        render_argv: rendered.argv,
++    }
++}
++
++fn run_live_arm_b_pdftex(
++    run_b_dir: &Path,
++    edit: usize,
++    edited_source: &str,
++    out: &Path,
++) -> LiveArmB {
++    let pdf_path = run_b_dir.join("main.pdf");
++    let wall = Instant::now();
++    let t0 = Instant::now();
++    std::fs::write(run_b_dir.join("main.tex"), edited_source)
++        .expect("arm B: write live disk main inside wall");
++    let t1 = Instant::now();
++    let pdftex_run = match run_pdftex_once(run_b_dir, &format!("arm_b_pair_{edit:02}_pdftex")) {
++        Ok(r) => r,
++        Err(err) => {
++            let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-b-pdftex"));
++            let (so, se) = match &err {
++                SubprocessError::TimedOut { stdout, stderr, .. }
++                | SubprocessError::StdoutOverLimit { stdout, stderr, .. }
++                | SubprocessError::IoError { stdout, stderr, .. } => (stdout.clone(), stderr.clone()),
++                SubprocessError::Spawn(_) => (
++                    BoundedCapture {
++                        bytes: Vec::new(),
++                        truncated: false,
++                        limit: PDFTEX_MAX_STDOUT_BYTES,
++                    },
++                    BoundedCapture {
++                        bytes: Vec::new(),
++                        truncated: false,
++                        limit: PDFTEX_MAX_STDERR_BYTES,
++                    },
++                ),
++            };
++            let _ = preserve_capture_or_parse_failure(
++                &fdir,
++                &format!("arm_b_pair_{edit:02}_pdftex"),
++                err.summary(),
++                &so,
++                &se,
++                None,
++                Some(&pdftex_argv()),
++            );
++            panic!("arm B pair {edit}: pdftex subprocess failed: {}", err.summary());
++        }
++    };
++    if !pdftex_run.result.status.success() || !pdf_path.is_file() {
++        let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-b-pdftex-exit"));
++        let _ = preserve_capture_or_parse_failure(
++            &fdir,
++            &format!("arm_b_pair_{edit:02}_pdftex_exit"),
++            &format!(
++                "pdftex exit {:?}, pdf_exists={}",
++                pdftex_run.result.status.code(),
++                pdf_path.is_file()
++            ),
++            &pdftex_run.result.stdout,
++            &pdftex_run.result.stderr,
++            pdf_path.is_file().then_some(pdf_path.as_path()),
++            Some(&pdftex_run.argv),
++        );
++        if run_b_dir.join("main.log").is_file() {
++            let _ = copy_and_verify(&run_b_dir.join("main.log"), &fdir.join("main.log"));
++        }
++        panic!(
++            "arm B pair {edit}: pdftex exited {:?}, pdf_exists={} (preserved under {})",
++            pdftex_run.result.status.code(),
++            pdf_path.is_file(),
++            fdir.display()
++        );
++    }
++    let t2 = Instant::now();
++    let rendered = match render_ppm_stdout_bounded_deadline(
++        &pdf_path,
++        PAGE_TARGET,
++        FIXTURE_MAX_PPM_CAPTURE_BYTES,
++        RENDER_MAX_STDERR_BYTES,
++        Duration::from_millis(RENDER_DEADLINE_MS),
++    ) {
++        Ok(r) => r,
++        Err(fail) => {
++            let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-b-render"));
++            let receipt = preserve_capture_or_parse_failure(
++                &fdir,
++                &format!("arm_b_pair_{edit:02}_render"),
++                &fail.reason,
++                &fail.stdout,
++                &fail.stderr,
++                Some(&pdf_path),
++                Some(&fail.argv),
++            )
++            .expect("preserve arm B render failure bytes");
++            panic!(
++                "arm B pair {edit}: render/capture failed (preserved & verified at {}): {}",
++                receipt.display(),
++                fail.reason
++            );
++        }
++    };
++    let t3 = Instant::now();
++    let bitmap = match parse_p6_rgba_bounded(&rendered.ppm.bytes, FIXTURE_P6_BOUNDS) {
++        Ok(b) => b,
++        Err(err) => {
++            let fdir = out.join("failures").join(format!("pair-{edit:02}-arm-b-parse"));
++            let receipt = preserve_capture_or_parse_failure(
++                &fdir,
++                &format!("arm_b_pair_{edit:02}_parse"),
++                &err,
++                &rendered.ppm,
++                &rendered.stderr,
++                Some(&pdf_path),
++                Some(&rendered.argv),
++            )
++            .expect("preserve arm B parse failure bytes");
++            panic!(
++                "arm B pair {edit}: P6 parse/convert failed (preserved & verified at {}): {err}",
++                receipt.display()
++            );
++        }
++    };
++    let t4 = Instant::now();
++    let wall_ns = t4.saturating_duration_since(wall).as_nanos();
++
++    let write_ns = t1.saturating_duration_since(t0).as_nanos();
++    let pdftex_compile_ns = t2.saturating_duration_since(t1).as_nanos();
++    let render_capture_ns = t3.saturating_duration_since(t2).as_nanos();
++    let parse_convert_ns = t4.saturating_duration_since(t3).as_nanos();
++    let phase_sum_ns = write_ns + pdftex_compile_ns + render_capture_ns + parse_convert_ns;
++    let wall_minus_phase_sum_ns = wall_ns as i128 - phase_sum_ns as i128;
++
++    LiveArmB {
++        timings: ArmBTimings {
++            wall_ns,
++            write_ns,
++            pdftex_compile_ns,
++            render_capture_ns,
++            parse_convert_ns,
++            phase_sum_ns,
++            wall_minus_phase_sum_ns,
++        },
++        bitmap,
++        ppm: rendered.ppm,
++        render_stderr: rendered.stderr,
++        pdftex_argv: pdftex_run.argv,
++        pdftex_res: pdftex_run.result,
++        render_argv: rendered.argv,
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Arm A post-timer validation, tail continuation/commit, and clean oracle
++// ---------------------------------------------------------------------------
++
++struct StagedChecks {
++    staged_fingerprint: String,
++    staged_facts: PreviewFacts,
++}
++
++fn validate_pause_and_staged(
++    chain: &LrsContinuityChain,
++    edit: usize,
++    edited_owner: &CompileAttempt,
++    staged: &SessionSnapshot,
++) -> StagedChecks {
++    let label = format!("arm A pair {edit}");
++    let page_target = ShippedPageTarget::new(PAGE_TARGET).expect("positive page target");
++    let pause_facts =
++        preview_facts(edited_owner.vm()).unwrap_or_else(|e| panic!("{label}: facts: {e}"));
++    assert_eq!(pause_facts.page_count as i32, PAGE_TARGET);
++    assert!(pause_facts.pending_objects.is_empty());
++    assert_eq!(pause_facts.form_active, 0);
++    assert!(pause_facts.font_count > 0);
++    assert!(pause_facts.image_data_entries > 0);
++    assert!(
++        edited_owner.vm().state.pdf_imports.open_count() > 0,
++        "{label}: embedded import must be open at pause"
++    );
++    let staged_binding = staged.staged.as_ref().expect("staged binding");
++    assert_eq!(
++        staged.boundary(),
++        SnapshotBoundary::AfterShippedPages(page_target),
++        "{label}: staged capture boundary"
++    );
++    assert_eq!(staged_binding.from_generation, 0);
++    assert_eq!(staged_binding.to_generation, 1);
++    assert_eq!(staged_binding.request_epoch, edit as u64 + 1);
++    assert_eq!(staged_binding.head_before, edit as u64);
++    assert_eq!(staged_binding.head_after, edit as u64 + 1);
++    let staged_continuity = staged.continuity.as_ref().expect("staged continuity record");
++    assert_eq!(staged_continuity.capture_request_epoch, edit as u64 + 1);
++    assert_eq!(staged_continuity.capture_head, edit as u64);
++    assert_eq!(staged_continuity.capture_generation, 1);
++    let staged_fingerprint = staged.fingerprint();
++    let staged_facts = preview_facts(staged.captured_vm()).expect("staged captured facts");
++    assert_eq!(
++        staged_facts, pause_facts,
++        "{label}: staged captured VM differs from paused edited owner"
++    );
++    assert_eq!(
++        (
++            chain.session.continuity_head(),
++            chain.session.continuity_request_epoch(),
++            chain.session.continuity_generation()
++        ),
++        (Some(edit as u64), Some(edit as u64 + 1), Some(0)),
++        "{label}: live counters changed during capture/export"
++    );
++    StagedChecks {
++        staged_fingerprint,
++        staged_facts,
++    }
++}
++
++struct TailOutcome {
++    tail_continue_ns: u128,
++    tail_commit_ns: u128,
++    candidate_pdf_bytes: Vec<u8>,
++    aux_sha256: String,
++}
++
++#[allow(clippy::too_many_arguments)]
++fn finish_tail_and_oracle(
++    chain: &LrsContinuityChain,
++    edit: usize,
++    edited_source: &str,
++    mut edited_owner: CompileAttempt,
++    oracle_dir: &Path,
++    format: &Path,
++    warm_aux: &[u8],
++    out: &Path,
++) -> TailOutcome {
++    let label = format!("arm A pair {edit}");
++    let owner_branch_token = edited_owner
++        .branch_token()
++        .expect("edited branch token")
++        .clone();
++
++    let tail0 = Instant::now();
++    let final_status = edited_owner
++        .try_continue()
++        .unwrap_or_else(|e| panic!("{label}: tail continuation: {e:?}"));
++    let tail_continue_ns = tail0.elapsed().as_nanos();
++    assert_eq!(final_status.pages, 3, "{label}: tail must reach 3 pages");
++    let candidate_artifacts = artifacts(&mut edited_owner);
++    let candidate_terminal = terminal(&edited_owner);
++
++    let commit0 = Instant::now();
++    let committed = edited_owner
++        .commit()
++        .unwrap_or_else(|e| panic!("{label}: commit refused: {e:?}"));
++    let tail_commit_ns = commit0.elapsed().as_nanos();
++
++    assert_eq!(committed.status, final_status);
++    assert_eq!(committed.continuity_head, Some(edit as u64 + 1));
++    assert_eq!(chain.session.continuity_head(), Some(edit as u64 + 1));
++    assert_eq!(
++        chain.session.continuity_request_epoch(),
++        Some(edit as u64 + 1)
++    );
++    assert_eq!(
++        chain.session.continuity_generation(),
++        Some(0),
++        "{label}: generation advanced for a preview"
++    );
++    let seal = committed
++        .files
++        .continuity_seal
++        .as_ref()
++        .unwrap_or_else(|| panic!("{label}: normal seal missing"));
++    assert!(
++        seal.binds_branch(&owner_branch_token),
++        "{label}: seal must bind same edited owner's branch token"
++    );
++    assert_eq!(seal.head_before(), edit as u64);
++    assert_eq!(seal.head_after(), edit as u64 + 1);
++    assert_eq!(seal.request_epoch(), edit as u64 + 1);
++    assert_eq!(seal.generation(), 0);
++
++    let aux_after = std::fs::read(chain.run_dir.join("main.aux")).expect("aux after commit");
++    if aux_after != warm_aux {
++        let mut refusal = String::new();
++        writeln!(refusal, "category=LrsAuxNotStableAcrossEditedPublications").unwrap();
++        writeln!(refusal, "edit={edit}").unwrap();
++        writeln!(refusal, "warm_aux_sha256={}", sha(warm_aux)).unwrap();
++        writeln!(refusal, "actual_aux_sha256={}", sha(&aux_after)).unwrap();
++        let _ = write_and_verify(
++            &out.join(format!("REFUSAL-lrs-aux-unstable-edit{edit}.txt")),
++            refusal.as_bytes(),
++        );
++        panic!("REFUSAL: {label}: aux not byte-stable");
++    }
++
++    let admitted_main = std::fs::read(chain.run_dir.join("main.tex"))
++        .expect("actual admitted main bytes still on disk");
++    assert_eq!(
++        admitted_main,
++        edited_source.as_bytes(),
++        "{label}: admitted main differs from declared marker source"
++    );
++    std::fs::write(oracle_dir.join("main.tex"), &admitted_main)
++        .expect("copy actual admitted main into prepass oracle");
++    let oracle = run_clean_oracle(format, oracle_dir);
++
++    write_and_verify(
++        &out.join(format!("oracle{edit}-a-terminal.bin")),
++        &oracle.terminal,
++    )
++    .expect("oracle terminal");
++    write_and_verify(
++        &out.join(format!("oracle{edit}-a-status.txt")),
++        status_tsv(&oracle.status).as_bytes(),
++    )
++    .expect("oracle status");
++
++    let candidate = PassEvidence {
++        artifacts: candidate_artifacts,
++        terminal: candidate_terminal,
++        status: committed.status,
++        durable: durable_from_commit(&chain.run_dir, &committed.files),
++    };
++    write_and_verify(
++        &out.join(format!("edit{edit}-a-terminal.bin")),
++        &candidate.terminal,
++    )
++    .expect("candidate terminal");
++    write_and_verify(
++        &out.join(format!("edit{edit}-a-status.txt")),
++        status_tsv(&committed.status).as_bytes(),
++    )
++    .expect("candidate status");
++
++    assert_same_pass(&candidate, &oracle, &format!("{label} same-owner commit"));
++
++    let candidate_pdf_bytes =
++        std::fs::read(&committed.files.pdf.as_ref().expect("published PDF").path)
++            .expect("candidate PDF bytes");
++    let oracle_pdf_bytes = std::fs::read(oracle_dir.join("main.pdf")).expect("oracle PDF bytes");
++    assert_eq!(
++        candidate_pdf_bytes, oracle_pdf_bytes,
++        "{label}: durable PDF bytes differ from clean oracle"
++    );
++
++    // Published name union: no preview filename or path escape may enter publication.
++    let root = chain.run_dir.canonicalize().expect("canonical run root");
++    let mut names: Vec<String> = committed
++        .files
++        .published()
++        .iter()
++        .map(|file| {
++            let canonical = file.path.canonicalize().expect("canonical published path");
++            assert!(
++                canonical.starts_with(&root),
++                "{label}: published path escaped run root: {}",
++                file.path.display()
++            );
++            let name = file
++                .path
++                .file_name()
++                .expect("published file name")
++                .to_string_lossy();
++            assert!(
++                !name.to_ascii_lowercase().contains("preview"),
++                "{label}: preview filename entered publication: {name}"
++            );
++            name.into_owned()
++        })
++        .collect();
++    names.sort();
++    let mut oracle_names: Vec<String> =
++        oracle.durable.iter().map(|(name, _)| name.clone()).collect();
++    oracle_names.sort();
++    assert_eq!(
++        names, oracle_names,
++        "{label}: published name union differs from clean oracle"
++    );
++
++    TailOutcome {
++        tail_continue_ns,
++        tail_commit_ns,
++        candidate_pdf_bytes,
++        aux_sha256: sha(&aux_after),
++    }
++}
++
++// ---------------------------------------------------------------------------
++// Pixel metrics & checked mismatch preservation
++// ---------------------------------------------------------------------------
++
++struct PixelDiffMetrics {
++    equal: bool,
++    diff_pixels: usize,
++    max_channel_diff: u8,
++    mean_abs_channel_diff: f64,
++    first_diff_byte: Option<usize>,
++}
++
++fn compare_rgba(a: &[u8], b: &[u8]) -> PixelDiffMetrics {
++    if a == b {
++        return PixelDiffMetrics {
++            equal: true,
++            diff_pixels: 0,
++            max_channel_diff: 0,
++            mean_abs_channel_diff: 0.0,
++            first_diff_byte: None,
++        };
++    }
++    let min_len = a.len().min(b.len());
++    let mut first_diff_byte = None;
++    for i in 0..min_len {
++        if a[i] != b[i] {
++            first_diff_byte = Some(i);
++            break;
++        }
++    }
++    if first_diff_byte.is_none() && a.len() != b.len() {
++        first_diff_byte = Some(min_len);
++    }
++    let px_count = (min_len / 4).max(1);
++    let mut diff_pixels = 0usize;
++    let mut max_ch = 0u8;
++    let mut sum_abs: u64 = 0;
++    for (pa, pb) in a.chunks_exact(4).zip(b.chunks_exact(4)) {
++        let mut changed = false;
++        for c in 0..4 {
++            let d = pa[c].abs_diff(pb[c]);
++            if d > 0 {
++                changed = true;
++                if d > max_ch {
++                    max_ch = d;
++                }
++                sum_abs += d as u64;
++            }
++        }
++        if changed {
++            diff_pixels += 1;
++        }
++    }
++    let mean_abs = sum_abs as f64 / (px_count as f64 * 4.0);
++    PixelDiffMetrics {
++        equal: false,
++        diff_pixels,
++        max_channel_diff: max_ch,
++        mean_abs_channel_diff: mean_abs,
++        first_diff_byte,
++    }
++}
++
++#[allow(clippy::too_many_arguments)]
++fn preserve_pixel_mismatch_checked(
++    dir: &Path,
++    pair: usize,
++    category: &str,
++    reason: &str,
++    a_ppm: &BoundedCapture,
++    b_ppm: &BoundedCapture,
++    a_bitmap: &DecodedBitmap,
++    b_bitmap: &DecodedBitmap,
++    clean_png: &Path,
++    clean_bitmap: &DecodedBitmap,
++    a_preview_pdf: &Path,
++    a_oracle_pdf: &Path,
++    b_pdf: &Path,
++) -> PathBuf {
++    std::fs::create_dir_all(dir).expect("create mismatch dir");
++    let (a_ppm_len, a_ppm_sha) =
++        write_and_verify(&dir.join("arm-a.ppm"), &a_ppm.bytes).expect("save arm-a.ppm");
++    let (b_ppm_len, b_ppm_sha) =
++        write_and_verify(&dir.join("arm-b.ppm"), &b_ppm.bytes).expect("save arm-b.ppm");
++    let (a_rgba_len, a_rgba_sha) =
++        write_and_verify(&dir.join("arm-a-rgba.bin"), &a_bitmap.rgba).expect("save arm-a-rgba.bin");
++    let (b_rgba_len, b_rgba_sha) =
++        write_and_verify(&dir.join("arm-b-rgba.bin"), &b_bitmap.rgba).expect("save arm-b-rgba.bin");
++    let (c_png_len, c_png_sha) =
++        copy_and_verify(clean_png, &dir.join("clean-page2.png")).expect("save clean-page2.png");
++    let (c_rgba_len, c_rgba_sha) =
++        write_and_verify(&dir.join("clean-page2-rgba.bin"), &clean_bitmap.rgba)
++            .expect("save clean-page2-rgba.bin");
++    let (ap_len, ap_sha) =
++        copy_and_verify(a_preview_pdf, &dir.join("arm-a-preview.pdf")).expect("save a preview pdf");
++    let (ao_len, ao_sha) =
++        copy_and_verify(a_oracle_pdf, &dir.join("arm-a-oracle.pdf")).expect("save a oracle pdf");
++    let (bp_len, bp_sha) =
++        copy_and_verify(b_pdf, &dir.join("arm-b-complete.pdf")).expect("save b pdf");
++
++    let ab = compare_rgba(&a_bitmap.rgba, &b_bitmap.rgba);
++    let ac = compare_rgba(&a_bitmap.rgba, &clean_bitmap.rgba);
++    let mut report = String::new();
++    writeln!(report, "category={category}").unwrap();
++    writeln!(report, "pair={pair}").unwrap();
++    writeln!(report, "reason={reason}").unwrap();
++    writeln!(
++        report,
++        "arm_a={}x{} ppm_len={a_ppm_len} ppm_sha256={a_ppm_sha} completeness={} rgba_len={a_rgba_len} rgba_sha256={a_rgba_sha}",
++        a_bitmap.width,
++        a_bitmap.height,
++        a_ppm.completeness_tag()
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "arm_b={}x{} ppm_len={b_ppm_len} ppm_sha256={b_ppm_sha} completeness={} rgba_len={b_rgba_len} rgba_sha256={b_rgba_sha}",
++        b_bitmap.width,
++        b_bitmap.height,
++        b_ppm.completeness_tag()
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "clean_a={}x{} png_len={c_png_len} png_sha256={c_png_sha} rgba_len={c_rgba_len} rgba_sha256={c_rgba_sha}",
++        clean_bitmap.width, clean_bitmap.height
++    )
++    .unwrap();
++    writeln!(report, "arm_a_preview_pdf={ap_len} {ap_sha}").unwrap();
++    writeln!(report, "arm_a_oracle_pdf={ao_len} {ao_sha}").unwrap();
++    writeln!(report, "arm_b_complete_pdf={bp_len} {bp_sha}").unwrap();
++    writeln!(
++        report,
++        "a_vs_b equal={} diff_pixels={} max_channel_diff={} mean_abs_channel_diff={:.6} first_diff_byte={:?}",
++        ab.equal, ab.diff_pixels, ab.max_channel_diff, ab.mean_abs_channel_diff, ab.first_diff_byte
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "a_vs_clean equal={} diff_pixels={} max_channel_diff={} mean_abs_channel_diff={:.6} first_diff_byte={:?}",
++        ac.equal, ac.diff_pixels, ac.max_channel_diff, ac.mean_abs_channel_diff, ac.first_diff_byte
++    )
++    .unwrap();
++    writeln!(report, "saved_bytes_readback_verified=true").unwrap();
++
++    let receipt = dir.join("MISMATCH-RECEIPT.txt");
++    write_and_verify(&receipt, report.as_bytes()).expect("write mismatch receipt");
++    receipt
++}
++
++fn store_cas_verified(dir: &Path, sha256: &str, ext: &str, bytes: &[u8]) -> PathBuf {
++    std::fs::create_dir_all(dir).expect("cas dir");
++    let path = dir.join(format!("{sha256}.{ext}"));
++    if !path.exists() {
++        let (_, written_sha) = write_and_verify(&path, bytes).expect("write+verify cas file");
++        assert_eq!(written_sha, sha256, "cas write sha mismatch");
++    } else {
++        let (existing_len, existing_sha) = sha_file(&path).expect("verify existing cas file");
++        assert_eq!(existing_len, bytes.len(), "existing cas len mismatch");
++        assert_eq!(existing_sha, sha256, "existing cas sha mismatch");
++    }
++    path
++}
++
++// ---------------------------------------------------------------------------
++// Pair row serialization & predeclaration
++// ---------------------------------------------------------------------------
++
++struct PairRow {
++    pair: usize,
++    edit_id: &'static str,
++    measured: bool,
++    order: &'static str,
++    a: ArmATimings,
++    b: ArmBTimings,
++    b_minus_a_wall_ns: i128,
++    a_tail_continue_ns: u128,
++    a_tail_commit_ns: u128,
++    width: u32,
++    height: u32,
++    a_rgba_len: usize,
++    b_rgba_len: usize,
++    a_ppm_len: usize,
++    b_ppm_len: usize,
++    equal_a_clean_rgba: bool,
++    equal_a_b_rgba: bool,
++    equal_a_b_ppm: bool,
++    diff_pixels_a_b: usize,
++    max_channel_diff_a_b: u8,
++    mean_abs_channel_diff_a_b: f64,
++    alpha255: bool,
++    pdftex_exit_code: i32,
++    pdftex_bang_lines: usize,
++    pdftex_warning_lines: usize,
++    pdftex_pages: i32,
++    a_preview_pdf_sha256: String,
++    a_published_pdf_sha256: String,
++    b_complete_pdf_sha256: String,
++    a_ppm_sha256: String,
++    b_ppm_sha256: String,
++    a_rgba_sha256: String,
++    b_rgba_sha256: String,
++    clean_png_sha256: String,
++    a_aux_sha256: String,
++    b_aux_sha256: String,
++}
++
++const ROWS_HEADER: &str = concat!(
++    "pair\tedit_id\tmeasured\torder\t",
++    "a_wall_ns\ta_write_ns\ta_request_ns\ta_admission_ns\ta_instantiate_ns\t",
++    "a_continue_ns\ta_staged_capture_ns\ta_extra_clone_ns\ta_export_pdf_ns\t",
++    "a_render_capture_ns\ta_parse_convert_ns\ta_phase_sum_ns\ta_wall_minus_phase_sum_ns\t",
++    "b_wall_ns\tb_write_ns\tb_pdftex_compile_ns\tb_render_capture_ns\tb_parse_convert_ns\t",
++    "b_phase_sum_ns\tb_wall_minus_phase_sum_ns\t",
++    "b_minus_a_wall_ns\t",
++    "a_tail_continue_ns\ta_tail_commit_ns\t",
++    "width\theight\ta_rgba_len\tb_rgba_len\ta_ppm_len\tb_ppm_len\t",
++    "equal_a_clean_rgba\tequal_a_b_rgba\tequal_a_b_ppm\t",
++    "diff_pixels_a_b\tmax_channel_diff_a_b\tmean_abs_channel_diff_a_b\talpha255\t",
++    "pdftex_exit_code\tpdftex_bang_lines\tpdftex_warning_lines\tpdftex_pages\t",
++    "a_preview_pdf_sha256\ta_published_pdf_sha256\tb_complete_pdf_sha256\t",
++    "a_ppm_sha256\tb_ppm_sha256\ta_rgba_sha256\tb_rgba_sha256\tclean_png_sha256\t",
++    "a_aux_sha256\tb_aux_sha256"
++);
++
++fn format_pair_row(row: &PairRow) -> String {
++    let cols = [
++        row.pair.to_string(),
++        row.edit_id.to_string(),
++        row.measured.to_string(),
++        row.order.to_string(),
++        row.a.wall_ns.to_string(),
++        row.a.write_ns.to_string(),
++        row.a.request_ns.to_string(),
++        row.a.admission_ns.to_string(),
++        row.a.instantiate_ns.to_string(),
++        row.a.continue_ns.to_string(),
++        row.a.staged_capture_ns.to_string(),
++        row.a.extra_clone_ns.to_string(),
++        row.a.export_pdf_ns.to_string(),
++        row.a.render_capture_ns.to_string(),
++        row.a.parse_convert_ns.to_string(),
++        row.a.phase_sum_ns.to_string(),
++        row.a.wall_minus_phase_sum_ns.to_string(),
++        row.b.wall_ns.to_string(),
++        row.b.write_ns.to_string(),
++        row.b.pdftex_compile_ns.to_string(),
++        row.b.render_capture_ns.to_string(),
++        row.b.parse_convert_ns.to_string(),
++        row.b.phase_sum_ns.to_string(),
++        row.b.wall_minus_phase_sum_ns.to_string(),
++        row.b_minus_a_wall_ns.to_string(),
++        row.a_tail_continue_ns.to_string(),
++        row.a_tail_commit_ns.to_string(),
++        row.width.to_string(),
++        row.height.to_string(),
++        row.a_rgba_len.to_string(),
++        row.b_rgba_len.to_string(),
++        row.a_ppm_len.to_string(),
++        row.b_ppm_len.to_string(),
++        row.equal_a_clean_rgba.to_string(),
++        row.equal_a_b_rgba.to_string(),
++        row.equal_a_b_ppm.to_string(),
++        row.diff_pixels_a_b.to_string(),
++        row.max_channel_diff_a_b.to_string(),
++        format!("{:.6}", row.mean_abs_channel_diff_a_b),
++        row.alpha255.to_string(),
++        row.pdftex_exit_code.to_string(),
++        row.pdftex_bang_lines.to_string(),
++        row.pdftex_warning_lines.to_string(),
++        row.pdftex_pages.to_string(),
++        row.a_preview_pdf_sha256.clone(),
++        row.a_published_pdf_sha256.clone(),
++        row.b_complete_pdf_sha256.clone(),
++        row.a_ppm_sha256.clone(),
++        row.b_ppm_sha256.clone(),
++        row.a_rgba_sha256.clone(),
++        row.b_rgba_sha256.clone(),
++        row.clean_png_sha256.clone(),
++        row.a_aux_sha256.clone(),
++        row.b_aux_sha256.clone(),
++    ];
++    cols.join("\t")
++}
++
++fn write_predeclared(
++    out: &Path,
++    lrs_format: &Path,
++    template: &Path,
++    expected_cpu: usize,
++    start_telemetry: &RuntimeTelemetry,
++) {
++    let source = std::fs::read(template.join("article.tex")).expect("article bytes");
++    let embedded = std::fs::read(template.join("embedded.pdf")).expect("embedded bytes");
++    let image = std::fs::read(template.join("loom.png")).expect("image bytes");
++    let (lrs_fmt_len, lrs_fmt_sha) = sha_file(lrs_format).expect("lrs format hash");
++    let (pdftex_bin_len, pdftex_bin_sha) = sha_file(Path::new(PDFTEX_BIN)).expect("pdftex bin hash");
++    let (pdftex_fmt_len, pdftex_fmt_sha) = sha_file(Path::new(PDFTEX_FMT)).expect("pdftex fmt hash");
++    let (pdftoppm_len, pdftoppm_sha) = sha_file(Path::new(PDFTOPPM)).expect("pdftoppm hash");
++
++    assert_eq!(
++        lrs_fmt_sha, LRS_FORMAT_EXPECTED_SHA256,
++        "lrs-vm format pin mismatch"
++    );
++    assert_eq!(
++        pdftex_bin_sha, PDFTEX_BIN_EXPECTED_SHA256,
++        "pdftex executable pin mismatch"
++    );
++    assert_eq!(
++        pdftex_fmt_sha, PDFTEX_FMT_EXPECTED_SHA256,
++        "pdflatex.fmt pin mismatch"
++    );
++    assert_eq!(
++        pdftoppm_sha, PDFTOPPM_EXPECTED_SHA256,
++        "pdftoppm executable pin mismatch"
++    );
++
++    let mut text = String::new();
++    writeln!(
++        text,
++        "diagnostic=temporary-cfgtest-paired-live-edit-to-bitmap-lrs-vs-pdftex"
++    )
++    .unwrap();
++    writeln!(text, "fixture=accepted-three-page-article").unwrap();
++    writeln!(text, "second_corpus_case=NONE").unwrap();
++    writeln!(text, "lrs_format={}", lrs_format.display()).unwrap();
++    writeln!(text, "lrs_format_bytes={lrs_fmt_len}").unwrap();
++    writeln!(text, "lrs_format_sha256={lrs_fmt_sha}").unwrap();
++    writeln!(text, "pdftex_bin={PDFTEX_BIN}").unwrap();
++    writeln!(text, "pdftex_bin_bytes={pdftex_bin_len}").unwrap();
++    writeln!(text, "pdftex_bin_sha256={pdftex_bin_sha}").unwrap();
++    writeln!(text, "pdftex_fmt={PDFTEX_FMT}").unwrap();
++    writeln!(text, "pdftex_fmt_bytes={pdftex_fmt_len}").unwrap();
++    writeln!(text, "pdftex_fmt_sha256={pdftex_fmt_sha}").unwrap();
++    writeln!(text, "pdftoppm_bin={PDFTOPPM}").unwrap();
++    writeln!(text, "pdftoppm_bytes={pdftoppm_len}").unwrap();
++    writeln!(text, "pdftoppm_sha256={pdftoppm_sha}").unwrap();
++    writeln!(text, "source_sha256={}", sha(&source)).unwrap();
++    writeln!(text, "embedded_sha256={}", sha(&embedded)).unwrap();
++    writeln!(text, "image_sha256={}", sha(&image)).unwrap();
++    writeln!(text, "original_marker={ORIGINAL_MARKER}").unwrap();
++    for (idx, marker) in EDITED_MARKERS.iter().enumerate() {
++        writeln!(text, "edited_marker_{}={marker}", idx + 1).unwrap();
++    }
++    writeln!(text, "edited_markers_total={TOTAL_PAIRS}").unwrap();
++    writeln!(text, "warmup_passes_per_engine={DECLARED_WARM_PASSES}").unwrap();
++    writeln!(text, "artificial_startup_sleep=NONE").unwrap();
++    writeln!(
++        text,
++        "arm_a_workflow=accepted latex-rs continuity checkpoint C (FieldSensitive+ContinuityEnabled+FixedClock946684800) -> write main.tex -> request -> admit -> instantiate -> continue to shipped page 2 -> staged capture -> exhaustive export clone -> unchanged one-page preview export (create_new+sync_all) -> pdftoppm -r 150 -f 1 -l 1 -singlefile (P6 stdout) -> strict bounded P6 parser + 8-bit RGBA"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "arm_a_post_preview_separate=same-owner tail continuation + commit timed separately outside bitmap wall; checked against independent prepass clean oracle (assert_same_pass, durable PDF bytes, published name union, aux stability, seal binding, immutability, clean page-2 PNG/RGBA equality)"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "arm_b_workflow=normal fresh pinned pdfTeX process per edit in independent warmed run-b dir -> write main.tex -> pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt={PDFTEX_FMT} -jobname=main main.tex (env SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C LANG=C TMPDIR=/var/tmp) -> pdftoppm -r 150 -f 2 -l 2 -singlefile (P6 stdout) -> exact same strict bounded P6 parser + 8-bit RGBA"
++    )
++    .unwrap();
++    writeln!(text, "pairs_total={TOTAL_PAIRS}").unwrap();
++    writeln!(text, "warmup_pairs=1-{WARMUP_PAIRS} (retained)").unwrap();
++    writeln!(
++        text,
++        "measured_pairs={FIRST_MEASURED_PAIR}-{TOTAL_PAIRS} (n={MEASURED_PAIRS}, all retained, zero discards/retries)"
++    )
++    .unwrap();
++    writeln!(text, "pairing=identical_edit_id_per_pair").unwrap();
++    writeln!(text, "counterbalance=odd pairs A_then_B, even pairs B_then_A").unwrap();
++    writeln!(
++        text,
++        "subprocess_limits=pdftoppm(stdout<={FIXTURE_MAX_PPM_CAPTURE_BYTES}B stop_on_limit, stderr<={RENDER_MAX_STDERR_BYTES}B drain_after_cap, deadline={RENDER_DEADLINE_MS}ms); pdftex(stdout<={PDFTEX_MAX_STDOUT_BYTES}B, stderr<={PDFTEX_MAX_STDERR_BYTES}B, deadline={PDFTEX_DEADLINE_MS}ms); both renderer arms call identical poll(2) runner"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "p6_bounds=width<={EXPECTED_WIDTH}, height<={EXPECTED_HEIGHT}, rgb<={EXPECTED_RGB_BYTES}, rgba<={EXPECTED_RGBA_BYTES}"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "invalidity_criteria=any pin mismatch; CPU affinity drift from CPU{expected_cpu}; competing compiler/engine process or host load1>{MAX_ALLOWED_LOAD1}; any pdftex nonzero exit/timeout/bang-error/wrong-pages/unstable-aux; any lrs admission/continue/export/commit/oracle/clean-pixel failure; any pdftoppm nonzero exit/timeout/over-limit/P6-parse failure; any missing page-2 marker or leaked page-3 text in preview"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "comparability_criteria=do not require raw cross-engine PDF byte equality; require exact 150-DPI dimensions (1241x1754) and alpha=255 and report exact pixel equality or explicit diff metrics; if 150-DPI pixels differ, preserve mismatch artifacts verified on disk, run repository strict gate (scripts/pdf-verify.py) + untimed characterization, and withhold equivalent-output speedup unless comparability is established"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "failure_retention_policy=preserve bounded raw P6 bytes (tagged COMPLETE or TRUNCATED_PREFIX_AT_BOUND), bounded stderr, PDF, and receipt verified by readback BEFORE refusal"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "scope_limit=measures interactive edit-to-RGBA bitmap latency on the accepted three-page article fixture only; no UI/display, full compile parity, or other-fixture claim; no splicing of historical medians as paired values"
++    )
++    .unwrap();
++    writeln!(
++        text,
++        "verified_runtime_cpu_pin=expected={expected_cpu}, affinity={:?}, running_cpu={}, cpus_allowed_list={}, loadavg={}",
++        start_telemetry.affinity_cpus,
++        start_telemetry.running_cpu,
++        start_telemetry.cpus_allowed_list,
++        start_telemetry.loadavg
++    )
++    .unwrap();
++    write_and_verify(&out.join("PREDECLARED.txt"), text.as_bytes()).expect("PREDECLARED.txt");
++}
++
++fn stats_block(label: &str, values: &[u128]) -> String {
++    let mut sorted = values.to_vec();
++    sorted.sort_unstable();
++    let sum: u128 = sorted.iter().sum();
++    format!(
++        "{label}_ms_min={}\n{label}_ms_median={}\n{label}_ms_mean={}\n{label}_ms_max={}",
++        ms(sorted[0]),
++        ms(median_u128(&sorted)),
++        ms(sum / sorted.len() as u128),
++        ms(sorted[sorted.len() - 1])
++    )
++}
++
++fn signed_stats_block(label: &str, values: &[i128]) -> String {
++    let mut sorted = values.to_vec();
++    sorted.sort_unstable();
++    let sum: i128 = sorted.iter().sum();
++    format!(
++        "{label}_ms_min={}\n{label}_ms_median={}\n{label}_ms_mean={:.3}\n{label}_ms_max={}",
++        signed_ms(sorted[0]),
++        signed_ms(median_i128(&sorted)),
++        sum as f64 / sorted.len() as f64 / 1_000_000.0,
++        signed_ms(sorted[sorted.len() - 1])
++    )
++}
++
++// ---------------------------------------------------------------------------
++// Test 1: Matched interactive edit-to-bitmap benchmark (latex-rs vs pdfTeX)
++// ---------------------------------------------------------------------------
++
++#[test]
++fn live_paired_pdftex_primary_campaign() {
++    let Some(format) = gated_format() else {
++        return;
++    };
++    require_proof();
++    let out = require_out(PRIMARY_OUT_ENV);
++    std::fs::create_dir_all(&out).expect("campaign out root");
++
++    let cpu = expected_cpu();
++    let mut telemetry_log = String::from(
++        "stage\taffinity_cpus\trunning_cpu\tcpus_allowed_list\tvm_rss_kb\tvm_hwm_kb\tloadavg\tload1\tcompeting_procs\n",
++    );
++    let start_tel = verify_runtime_affinity_and_interference(cpu, "campaign_start");
++    append_telemetry_row(&mut telemetry_log, "campaign_start", &start_tel);
++    write_and_verify(&out.join("affinity-load.tsv"), telemetry_log.as_bytes())
++        .expect("affinity log");
++
++    // Prepare identical template assets (same accepted three-page article, loom.png, embedded.pdf).
++    let template = out.join("template");
++    std::fs::create_dir_all(&template).expect("template dir");
++    write_and_verify(&template.join("article.tex"), ARTICLE_SOURCE.as_bytes())
++        .expect("article source");
++    let loom = repo_root().join("legacy/examples/assets/loom.png");
++    assert!(loom.is_file(), "existing local PNG missing");
++    copy_and_verify(&loom, &template.join("loom.png")).expect("copy loom fixture");
++    let embedded_pdf = run_embedded(&format, &out);
++    copy_and_verify(&embedded_pdf, &template.join("embedded.pdf")).expect("copy embedded fixture");
++
++    // Predeclare protocol, pins, limits, and validity/comparability criteria BEFORE warmups/timing.
++    write_predeclared(&out, &format, &template, cpu, &start_tel);
++
++    // Independent 2-pass warm baselines for each engine.
++    let (baseline_lrs, lrs_warm_aux) = warm_real_aux_lrs(&format, &out, &template);
++    let (baseline_pdftex, pdftex_warm_aux) = warm_real_aux_pdftex(&out, &template);
++
++    let mut warm_summary = String::new();
++    writeln!(warm_summary, "declared_warm_passes={DECLARED_WARM_PASSES}").unwrap();
++    writeln!(warm_summary, "lrs_warm_aux_bytes={}", lrs_warm_aux.len()).unwrap();
++    writeln!(warm_summary, "lrs_warm_aux_sha256={}", sha(&lrs_warm_aux)).unwrap();
++    writeln!(warm_summary, "pdftex_warm_aux_bytes={}", pdftex_warm_aux.len()).unwrap();
++    writeln!(warm_summary, "pdftex_warm_aux_sha256={}", sha(&pdftex_warm_aux)).unwrap();
++    writeln!(
++        warm_summary,
++        "warm_aux_cross_engine_equal={}",
++        lrs_warm_aux == pdftex_warm_aux
++    )
++    .unwrap();
++    write_and_verify(&out.join("warm-aux.txt"), warm_summary.as_bytes()).expect("warm aux facts");
++
++    // Independent chains + untimed P0 pass on each engine (no artificial sleep).
++    let (chain_a, p0_pdf_a, prepass0_a) =
++        prepare_lrs_chain(&format, &baseline_lrs, &out, &lrs_warm_aux);
++    let (run_b_dir, p0_pdf_b, prepass0_b) =
++        prepare_pdftex_chain(&baseline_pdftex, &out, &pdftex_warm_aux);
++    assert_common_inputs_equal_and_independent(&prepass0_a, &prepass0_b, "prepass P0");
++
++    let preview_a_dir = out.join("preview-a");
++    let clean_dir = out.join("clean");
++    let pdftex_out_dir = out.join("pdftex-outputs");
++    let cas_ppm_dir = out.join("cas").join("ppm");
++    let cas_rgba_dir = out.join("cas").join("rgba");
++    for d in [
++        &preview_a_dir,
++        &clean_dir,
++        &pdftex_out_dir,
++        &cas_ppm_dir,
++        &cas_rgba_dir,
++    ] {
++        std::fs::create_dir_all(d).expect("campaign subdir");
++    }
++
++    let mut rows: Vec<PairRow> = Vec::with_capacity(TOTAL_PAIRS);
++    let mut raw_append = String::new();
++    let mut cas_manifest = String::from(
++        "pair\tedit_id\ta_ppm_sha256\ta_ppm_cas_path\tb_ppm_sha256\tb_ppm_cas_path\ta_rgba_sha256\ta_rgba_cas_path\tb_rgba_sha256\tb_rgba_cas_path\tclean_a_rgba_sha256\n",
++    );
++    let mut png_inventory = String::from("pair\trole\tpath\tlen\tsha256\n");
++    let mut argv_log = String::from("pair\tarm\tstep\torder\targv_joined\n");
++
++    write_and_verify(&out.join("rows.tsv"), format!("{ROWS_HEADER}\n").as_bytes())
++        .expect("rows header");
++    write_and_verify(&out.join("rows-raw-append.log"), b"").expect("raw append init");
++    write_and_verify(&out.join("content-address.tsv"), cas_manifest.as_bytes()).expect("cas init");
++    write_and_verify(&out.join("png-inventory.tsv"), png_inventory.as_bytes())
++        .expect("png inv init");
++    write_and_verify(&out.join("argv.tsv"), argv_log.as_bytes()).expect("argv init");
++
++    let mut facts = String::new();
++    writeln!(facts, "paired_pdftex_campaign=status=RUNNING").unwrap();
++    writeln!(facts, "chain_a_capture_fingerprint={}", chain_a.capture_fingerprint).unwrap();
++    writeln!(facts, "lrs_warm_aux_sha256={}", sha(&lrs_warm_aux)).unwrap();
++    writeln!(facts, "pdftex_warm_aux_sha256={}", sha(&pdftex_warm_aux)).unwrap();
++    writeln!(facts, "p0_pdf_a_sha256={}", sha(&p0_pdf_a)).unwrap();
++    writeln!(facts, "p0_pdf_b_sha256={}", sha(&p0_pdf_b)).unwrap();
++    write_and_verify(&out.join("facts.txt"), facts.as_bytes()).expect("facts init");
++
++    for pair in 1..=TOTAL_PAIRS {
++        let edit_id = match pair {
++            1 => "EDITED1",
++            2 => "EDITED2",
++            3 => "EDITED3",
++            4 => "EDITED4",
++            5 => "EDITED5",
++            6 => "EDITED6",
++            7 => "EDITED7",
++            8 => "EDITED8",
++            9 => "EDITED9",
++            _ => unreachable!(),
++        };
++        let a_first = pair % 2 == 1;
++        let order: &'static str = if a_first { "A_then_B" } else { "B_then_A" };
++
++        let pre_tel = verify_runtime_affinity_and_interference(cpu, &format!("pair_{pair:02}_pre"));
++        append_telemetry_row(&mut telemetry_log, &format!("pair_{pair:02}_pre"), &pre_tel);
++
++        // ---- Untimed pre-wall stage: inventories and Arm A prepass oracle copy ----
++        let prepass_a = inventory(&chain_a.run_dir);
++        let prepass_b = inventory(&run_b_dir);
++        assert_common_inputs_equal_and_independent(
++            &prepass_a,
++            &prepass_b,
++            &format!("pair {pair} prepass"),
++        );
++        write_and_verify(
++            &out.join(format!("prepass-a-edit{pair}-inventory.tsv")),
++            inventory_tsv(&prepass_a).as_bytes(),
++        )
++        .expect("prepass A inventory");
++        write_and_verify(
++            &out.join(format!("prepass-b-edit{pair}-inventory.tsv")),
++            inventory_tsv(&prepass_b).as_bytes(),
++        )
++        .expect("prepass B inventory");
++
++        let oracle_a_dir = out.join(format!("oracle-a-edit{pair}"));
++        copy_tree_preserving(&chain_a.run_dir, &oracle_a_dir);
++
++        let edited_text = edited_source(pair);
++        let preview_pdf_a = preview_a_dir.join(format!("pair-{pair:02}-a.pdf"));
++
++        // ---- Counterbalanced timed walls (one timed render per arm) ----
++        let (arm_a, arm_b) = if a_first {
++            let a = run_live_arm_a(&chain_a, pair, &edited_text, preview_pdf_a, &out);
++            let b = run_live_arm_b_pdftex(&run_b_dir, pair, &edited_text, &out);
++            (a, b)
++        } else {
++            let b = run_live_arm_b_pdftex(&run_b_dir, pair, &edited_text, &out);
++            let a = run_live_arm_a(&chain_a, pair, &edited_text, preview_pdf_a, &out);
++            (a, b)
++        };
++
++        // Record actual argv immediately outside timers.
++        writeln!(argv_log, "{pair}\tA\trender\t{order}\t{}", arm_a.render_argv.join(" ")).unwrap();
++        writeln!(argv_log, "{pair}\tB\tcompile\t{order}\t{}", arm_b.pdftex_argv.join(" ")).unwrap();
++        writeln!(argv_log, "{pair}\tB\trender\t{order}\t{}", arm_b.render_argv.join(" ")).unwrap();
++        write_and_verify(&out.join("argv.tsv"), argv_log.as_bytes()).expect("argv write");
++
++        let b_minus_a_wall_ns = arm_b.timings.wall_ns as i128 - arm_a.timings.wall_ns as i128;
++        writeln!(
++            raw_append,
++            "{pair}\t{edit_id}\t{}\t{order}\ta_wall_ns={}\ta_phase_sum_ns={}\ta_wall_minus_phase_sum_ns={}\tb_wall_ns={}\tb_pdftex_compile_ns={}\tb_phase_sum_ns={}\tb_wall_minus_phase_sum_ns={}\tb_minus_a_wall_ns={}",
++            pair >= FIRST_MEASURED_PAIR,
++            arm_a.timings.wall_ns,
++            arm_a.timings.phase_sum_ns,
++            arm_a.timings.wall_minus_phase_sum_ns,
++            arm_b.timings.wall_ns,
++            arm_b.timings.pdftex_compile_ns,
++            arm_b.timings.phase_sum_ns,
++            arm_b.timings.wall_minus_phase_sum_ns,
++            b_minus_a_wall_ns,
++        )
++        .unwrap();
++        write_and_verify(&out.join("rows-raw-append.log"), raw_append.as_bytes())
++            .expect("raw append");
++
++        let LiveArmA {
++            timings: a_timings,
++            edited_owner: a_owner,
++            staged: a_staged,
++            bitmap: a_bitmap,
++            ppm: a_ppm,
++            render_stderr: a_render_stderr,
++            preview_pdf: a_pdf_path,
++            render_argv: _,
++        } = arm_a;
++        let LiveArmB {
++            timings: b_timings,
++            bitmap: b_bitmap,
++            ppm: b_ppm,
++            render_stderr: b_render_stderr,
++            pdftex_argv: _,
++            pdftex_res,
++            render_argv: _,
++        } = arm_b;
++
++        // ---- Preserve Arm B pdfTeX receipts (outside timers) ----
++        let b_pdf_saved = pdftex_out_dir.join(format!("pair-{pair:02}-main.pdf"));
++        let b_log_saved = pdftex_out_dir.join(format!("pair-{pair:02}-main.log"));
++        let b_aux_saved = pdftex_out_dir.join(format!("pair-{pair:02}-main.aux"));
++        let (_, b_pdf_sha) = copy_and_verify(&run_b_dir.join("main.pdf"), &b_pdf_saved)
++            .expect("copy pdftex PDF");
++        let b_log_bytes = std::fs::read(run_b_dir.join("main.log")).expect("read pdftex log");
++        write_and_verify(&b_log_saved, &b_log_bytes).expect("save pdftex log");
++        let b_aux_bytes = std::fs::read(run_b_dir.join("main.aux")).expect("read pdftex aux");
++        let (_, b_aux_sha) = write_and_verify(&b_aux_saved, &b_aux_bytes).expect("save pdftex aux");
++        write_and_verify(
++            &pdftex_out_dir.join(format!("pair-{pair:02}-terminal.bin")),
++            &pdftex_res.stdout.bytes,
++        )
++        .expect("save pdftex terminal");
++        write_and_verify(
++            &pdftex_out_dir.join(format!("pair-{pair:02}-stderr.bin")),
++            &pdftex_res.stderr.bytes,
++        )
++        .expect("save pdftex stderr");
++        if !a_render_stderr.bytes.is_empty() {
++            write_and_verify(
++                &pdftex_out_dir.join(format!("pair-{pair:02}-arm-a-pdftoppm-stderr.bin")),
++                &a_render_stderr.bytes,
++            )
++            .expect("save arm A pdftoppm stderr");
++        }
++        if !b_render_stderr.bytes.is_empty() {
++            write_and_verify(
++                &pdftex_out_dir.join(format!("pair-{pair:02}-arm-b-pdftoppm-stderr.bin")),
++                &b_render_stderr.bytes,
++            )
++            .expect("save arm B pdftoppm stderr");
++        }
++
++        let b_log_summary = inspect_pdftex_log(&b_log_bytes);
++        let pdftex_exit_code = pdftex_res.status.code().unwrap_or(-1);
++        let pdftex_pages = pdf_page_count(&b_pdf_saved).expect("pdftex page count");
++        assert_eq!(pdftex_exit_code, 0, "pair {pair} arm B pdftex exit");
++        assert_eq!(
++            b_log_summary.bang_lines, 0,
++            "pair {pair} arm B pdftex error lines: {:?}",
++            b_log_summary.bangs
++        );
++        assert_eq!(
++            b_log_summary.warning_lines, 0,
++            "pair {pair} arm B pdftex warnings: {:?}",
++            b_log_summary.warnings
++        );
++        assert_eq!(pdftex_pages, 3, "pair {pair} arm B pdftex page count");
++        assert_eq!(
++            b_aux_bytes, pdftex_warm_aux,
++            "pair {pair} arm B pdftex aux drifted from settled warm aux"
++        );
++        let mut b_status_txt = String::new();
++        writeln!(b_status_txt, "pair={pair}").unwrap();
++        writeln!(b_status_txt, "edit_id={edit_id}").unwrap();
++        writeln!(b_status_txt, "exit_code={pdftex_exit_code}").unwrap();
++        writeln!(b_status_txt, "pages={pdftex_pages}").unwrap();
++        writeln!(b_status_txt, "bang_lines={}", b_log_summary.bang_lines).unwrap();
++        writeln!(b_status_txt, "warning_lines={}", b_log_summary.warning_lines).unwrap();
++        writeln!(
++            b_status_txt,
++            "stdout_completeness={}",
++            pdftex_res.stdout.completeness_tag()
++        )
++        .unwrap();
++        writeln!(
++            b_status_txt,
++            "stderr_completeness={}",
++            pdftex_res.stderr.completeness_tag()
++        )
++        .unwrap();
++        writeln!(
++            b_status_txt,
++            "pdftoppm_a_stderr_bytes={}",
++            a_render_stderr.bytes.len()
++        )
++        .unwrap();
++        writeln!(
++            b_status_txt,
++            "pdftoppm_b_stderr_bytes={}",
++            b_render_stderr.bytes.len()
++        )
++        .unwrap();
++        writeln!(b_status_txt, "aux_sha256={b_aux_sha}").unwrap();
++        writeln!(b_status_txt, "pdf_sha256={b_pdf_sha}").unwrap();
++        write_and_verify(
++            &pdftex_out_dir.join(format!("pair-{pair:02}-status.txt")),
++            b_status_txt.as_bytes(),
++        )
++        .expect("save pdftex status");
++
++        // ---- Arm A pause/staged validation + tail continuation/commit + clean oracle ----
++        let a_staged_checks = validate_pause_and_staged(&chain_a, pair, &a_owner, &a_staged);
++        let tail_a = finish_tail_and_oracle(
++            &chain_a,
++            pair,
++            &edited_text,
++            a_owner,
++            &oracle_a_dir,
++            &format,
++            &lrs_warm_aux,
++            &out,
++        );
++
++        // ---- Untimed clean oracle page-2 PNG cross-check for Arm A ----
++        let oracle_a_pdf_path = oracle_a_dir.join("main.pdf");
++        let clean_png = clean_dir.join(format!("pair-{pair:02}-clean-page2.png"));
++        render_png_file_untimed(&oracle_a_pdf_path, PAGE_TARGET, &clean_png)
++            .unwrap_or_else(|e| panic!("pair {pair}: clean page-2 PNG render failed: {e}"));
++        let clean_bitmap = decode_png_rgba(&clean_png)
++            .unwrap_or_else(|e| panic!("pair {pair}: clean page-2 PNG decode failed: {e}"));
++
++        // ---- Dimensions, alpha, Arm A internal clean parity, and cross-engine pixel metrics ----
++        let dims_ok = a_bitmap.width == EXPECTED_WIDTH
++            && a_bitmap.height == EXPECTED_HEIGHT
++            && b_bitmap.width == EXPECTED_WIDTH
++            && b_bitmap.height == EXPECTED_HEIGHT
++            && clean_bitmap.width == EXPECTED_WIDTH
++            && clean_bitmap.height == EXPECTED_HEIGHT
++            && a_bitmap.rgba.len() == EXPECTED_RGBA_BYTES
++            && b_bitmap.rgba.len() == EXPECTED_RGBA_BYTES
++            && clean_bitmap.rgba.len() == EXPECTED_RGBA_BYTES;
++        if !dims_ok {
++            let receipt = preserve_pixel_mismatch_checked(
++                &out.join("mismatch").join(format!("pair-{pair:02}-dims")),
++                pair,
++                "DimensionOrLengthMismatch",
++                "decoded bitmap dimensions or RGBA byte length mismatch against 1241x1754",
++                &a_ppm,
++                &b_ppm,
++                &a_bitmap,
++                &b_bitmap,
++                &clean_png,
++                &clean_bitmap,
++                &a_pdf_path,
++                &oracle_a_pdf_path,
++                &b_pdf_saved,
++            );
++            panic!(
++                "REFUSAL pair {pair}: dimension/length mismatch (preserved & verified at {})",
++                receipt.display()
++            );
++        }
++        let alpha255 = a_bitmap.rgba.chunks_exact(4).all(|p| p[3] == 255)
++            && b_bitmap.rgba.chunks_exact(4).all(|p| p[3] == 255)
++            && clean_bitmap.rgba.chunks_exact(4).all(|p| p[3] == 255);
++        if !alpha255 {
++            let receipt = preserve_pixel_mismatch_checked(
++                &out.join("mismatch").join(format!("pair-{pair:02}-alpha")),
++                pair,
++                "AlphaMismatch",
++                "non-255 alpha byte observed",
++                &a_ppm,
++                &b_ppm,
++                &a_bitmap,
++                &b_bitmap,
++                &clean_png,
++                &clean_bitmap,
++                &a_pdf_path,
++                &oracle_a_pdf_path,
++                &b_pdf_saved,
++            );
++            panic!(
++                "REFUSAL pair {pair}: non-255 alpha byte (preserved & verified at {})",
++                receipt.display()
++            );
++        }
++        let equal_a_clean_rgba = a_bitmap.rgba == clean_bitmap.rgba;
++        if !equal_a_clean_rgba {
++            let receipt = preserve_pixel_mismatch_checked(
++                &out.join("mismatch").join(format!("pair-{pair:02}-arm-a-vs-clean")),
++                pair,
++                "LrsPreviewVsCleanOracleMismatch",
++                "Arm A one-page preview RGBA differs from Arm A clean oracle page-2 PNG RGBA",
++                &a_ppm,
++                &b_ppm,
++                &a_bitmap,
++                &b_bitmap,
++                &clean_png,
++                &clean_bitmap,
++                &a_pdf_path,
++                &oracle_a_pdf_path,
++                &b_pdf_saved,
++            );
++            panic!(
++                "REFUSAL pair {pair}: Arm A preview vs clean oracle pixel mismatch (preserved at {})",
++                receipt.display()
++            );
++        }
++
++        // Cross-engine 150-DPI comparison: record exact diff metrics; if different,
++        // preserve full verified mismatch artifacts and continue retaining all 9 pairs
++        // so strict-gate + untimed characterization can run honestly.
++        let ab_diff = compare_rgba(&a_bitmap.rgba, &b_bitmap.rgba);
++        let equal_a_b_ppm = a_ppm.bytes == b_ppm.bytes;
++        if !ab_diff.equal {
++            let _ = preserve_pixel_mismatch_checked(
++                &out.join("mismatch").join(format!("pair-{pair:02}-cross-engine")),
++                pair,
++                "CrossEngine150DpiPixelDifference",
++                "Arm A (latex-rs preview) vs Arm B (pdfTeX page 2) 150-DPI RGBA differed",
++                &a_ppm,
++                &b_ppm,
++                &a_bitmap,
++                &b_bitmap,
++                &clean_png,
++                &clean_bitmap,
++                &a_pdf_path,
++                &oracle_a_pdf_path,
++                &b_pdf_saved,
++            );
++        }
++
++        // ---- Page count & text marker gates (outside timers) ----
++        assert_eq!(
++            pdf_page_count(&a_pdf_path).expect("preview A pages"),
++            1,
++            "pair {pair}: preview A must be 1 page"
++        );
++        assert_eq!(
++            pdf_page_count(&oracle_a_pdf_path).expect("oracle A pages"),
++            3,
++            "pair {pair}: oracle A must be 3 pages"
++        );
++        let marker = EDITED_MARKERS[pair - 1];
++        let txt_preview_a = pdf_text_page(&a_pdf_path, None).expect("pdftotext preview A");
++        assert!(
++            txt_preview_a.contains(marker),
++            "pair {pair} preview_a lacks complete marker {marker:?}"
++        );
++        assert!(
++            txt_preview_a.contains("Ref 1"),
++            "pair {pair} preview_a lacks resolved cross-ref 'Ref 1'"
++        );
++        assert!(
++            !txt_preview_a.contains("Page three text"),
++            "pair {pair} preview_a leaked page three text"
++        );
++        assert!(
++            !txt_preview_a.contains("Page one text"),
++            "pair {pair} preview_a leaked page one text"
++        );
++
++        let txt_oracle_a_p2 =
++            pdf_text_page(&oracle_a_pdf_path, Some(PAGE_TARGET)).expect("pdftotext oracle A p2");
++        assert!(
++            txt_oracle_a_p2.contains(marker) && txt_oracle_a_p2.contains("Ref 1"),
++            "pair {pair} oracle_a page 2 lacks complete marker/ref"
++        );
++        let txt_pdftex_b_p2 =
++            pdf_text_page(&b_pdf_saved, Some(PAGE_TARGET)).expect("pdftotext pdftex B p2");
++        assert!(
++            txt_pdftex_b_p2.contains(marker) && txt_pdftex_b_p2.contains("Ref 1"),
++            "pair {pair} pdftex_b page 2 lacks complete marker/ref"
++        );
++
++        // ---- Immutable checkpoint and staged snapshot checks ----
++        assert_eq!(
++            chain_a.capture.fingerprint(),
++            chain_a.capture_fingerprint,
++            "pair {pair}: Arm A EndPreamble checkpoint C mutated"
++        );
++        assert_eq!(
++            preview_facts(a_staged.captured_vm()).expect("arm A staged facts after commit"),
++            a_staged_checks.staged_facts,
++            "pair {pair}: Arm A staged snapshot mutated"
++        );
++        assert_eq!(a_staged.fingerprint(), a_staged_checks.staged_fingerprint);
++
++        // ---- Content-address successful rasters (verified on disk) & drop buffers ----
++        let (clean_png_len, clean_png_sha256) = sha_file(&clean_png).expect("clean PNG hash");
++        let a_ppm_sha256 = sha(&a_ppm.bytes);
++        let b_ppm_sha256 = sha(&b_ppm.bytes);
++        let a_rgba_sha256 = sha(&a_bitmap.rgba);
++        let b_rgba_sha256 = sha(&b_bitmap.rgba);
++        let clean_rgba_sha256 = sha(&clean_bitmap.rgba);
++        assert_eq!(a_rgba_sha256, clean_rgba_sha256);
++
++        let a_ppm_cas = store_cas_verified(&cas_ppm_dir, &a_ppm_sha256, "ppm", &a_ppm.bytes);
++        let b_ppm_cas = store_cas_verified(&cas_ppm_dir, &b_ppm_sha256, "ppm", &b_ppm.bytes);
++        let a_rgba_cas = store_cas_verified(&cas_rgba_dir, &a_rgba_sha256, "bin", &a_bitmap.rgba);
++        let b_rgba_cas = store_cas_verified(&cas_rgba_dir, &b_rgba_sha256, "bin", &b_bitmap.rgba);
++
++        writeln!(
++            cas_manifest,
++            "{pair}\t{edit_id}\t{a_ppm_sha256}\t{}\t{b_ppm_sha256}\t{}\t{a_rgba_sha256}\t{}\t{b_rgba_sha256}\t{}\t{clean_rgba_sha256}",
++            a_ppm_cas.display(),
++            b_ppm_cas.display(),
++            a_rgba_cas.display(),
++            b_rgba_cas.display()
++        )
++        .unwrap();
++        write_and_verify(&out.join("content-address.tsv"), cas_manifest.as_bytes())
++            .expect("cas manifest");
++
++        writeln!(
++            png_inventory,
++            "{pair}\tclean_a_page2\t{}\t{clean_png_len}\t{clean_png_sha256}",
++            clean_png.display()
++        )
++        .unwrap();
++        write_and_verify(&out.join("png-inventory.tsv"), png_inventory.as_bytes())
++            .expect("png inventory");
++
++        let (_, a_preview_pdf_sha256) = sha_file(&a_pdf_path).expect("preview A PDF hash");
++        let a_published_pdf_sha256 = sha(&tail_a.candidate_pdf_bytes);
++
++        let row = PairRow {
++            pair,
++            edit_id,
++            measured: pair >= FIRST_MEASURED_PAIR,
++            order,
++            a: a_timings,
++            b: b_timings,
++            b_minus_a_wall_ns,
++            a_tail_continue_ns: tail_a.tail_continue_ns,
++            a_tail_commit_ns: tail_a.tail_commit_ns,
++            width: a_bitmap.width,
++            height: a_bitmap.height,
++            a_rgba_len: a_bitmap.rgba.len(),
++            b_rgba_len: b_bitmap.rgba.len(),
++            a_ppm_len: a_ppm.bytes.len(),
++            b_ppm_len: b_ppm.bytes.len(),
++            equal_a_clean_rgba,
++            equal_a_b_rgba: ab_diff.equal,
++            equal_a_b_ppm,
++            diff_pixels_a_b: ab_diff.diff_pixels,
++            max_channel_diff_a_b: ab_diff.max_channel_diff,
++            mean_abs_channel_diff_a_b: ab_diff.mean_abs_channel_diff,
++            alpha255,
++            pdftex_exit_code,
++            pdftex_bang_lines: b_log_summary.bang_lines,
++            pdftex_warning_lines: b_log_summary.warning_lines,
++            pdftex_pages,
++            a_preview_pdf_sha256: a_preview_pdf_sha256.clone(),
++            a_published_pdf_sha256: a_published_pdf_sha256.clone(),
++            b_complete_pdf_sha256: b_pdf_sha.clone(),
++            a_ppm_sha256: a_ppm_sha256.clone(),
++            b_ppm_sha256: b_ppm_sha256.clone(),
++            a_rgba_sha256: a_rgba_sha256.clone(),
++            b_rgba_sha256: b_rgba_sha256.clone(),
++            clean_png_sha256: clean_png_sha256.clone(),
++            a_aux_sha256: tail_a.aux_sha256.clone(),
++            b_aux_sha256: b_aux_sha.clone(),
++        };
++
++        writeln!(facts, "pair{pair:02}.edit_id={edit_id}").unwrap();
++        writeln!(facts, "pair{pair:02}.measured={}", row.measured).unwrap();
++        writeln!(facts, "pair{pair:02}.order={order}").unwrap();
++        writeln!(facts, "pair{pair:02}.a_wall_ms={}", ms(row.a.wall_ns)).unwrap();
++        writeln!(facts, "pair{pair:02}.b_wall_ms={}", ms(row.b.wall_ns)).unwrap();
++        writeln!(
++            facts,
++            "pair{pair:02}.b_pdftex_compile_ms={}",
++            ms(row.b.pdftex_compile_ns)
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "pair{pair:02}.b_minus_a_ms={}",
++            signed_ms(row.b_minus_a_wall_ns)
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "pair{pair:02}.a_tail_continue_ms={}",
++            ms(row.a_tail_continue_ns)
++        )
++        .unwrap();
++        writeln!(
++            facts,
++            "pair{pair:02}.a_tail_commit_ms={}",
++            ms(row.a_tail_commit_ns)
++        )
++        .unwrap();
++        writeln!(facts, "pair{pair:02}.equal_a_b_rgba={}", row.equal_a_b_rgba).unwrap();
++        writeln!(facts, "pair{pair:02}.equal_a_b_ppm={}", row.equal_a_b_ppm).unwrap();
++        writeln!(facts, "pair{pair:02}.diff_pixels_a_b={}", row.diff_pixels_a_b).unwrap();
++        writeln!(facts, "pair{pair:02}.a_preview_pdf_sha256={a_preview_pdf_sha256}").unwrap();
++        writeln!(facts, "pair{pair:02}.a_published_pdf_sha256={a_published_pdf_sha256}").unwrap();
++        writeln!(facts, "pair{pair:02}.b_complete_pdf_sha256={b_pdf_sha}").unwrap();
++        writeln!(facts, "pair{pair:02}.a_rgba_sha256={a_rgba_sha256}").unwrap();
++        writeln!(facts, "pair{pair:02}.b_rgba_sha256={b_rgba_sha256}").unwrap();
++        write_and_verify(&out.join("facts.txt"), facts.as_bytes()).expect("facts write");
++
++        rows.push(row);
++        let mut rows_text = format!("{ROWS_HEADER}\n");
++        for existing in &rows {
++            rows_text.push_str(&format_pair_row(existing));
++            rows_text.push('\n');
++        }
++        write_and_verify(&out.join("rows.tsv"), rows_text.as_bytes()).expect("rows write");
++
++        // Explicitly drop ALL per-pair raster and snapshot buffers before next pair.
++        drop(a_bitmap);
++        drop(b_bitmap);
++        drop(a_ppm);
++        drop(b_ppm);
++        drop(clean_bitmap);
++        drop(a_staged);
++        drop(tail_a);
++
++        let post_tel =
++            verify_runtime_affinity_and_interference(cpu, &format!("pair_{pair:02}_post"));
++        append_telemetry_row(&mut telemetry_log, &format!("pair_{pair:02}_post"), &post_tel);
++        write_and_verify(&out.join("affinity-load.tsv"), telemetry_log.as_bytes())
++            .expect("affinity update");
++    }
++
++    assert_eq!(rows.len(), TOTAL_PAIRS, "all 9 pairs must be retained");
++    let measured: Vec<&PairRow> = rows.iter().filter(|r| r.measured).collect();
++    assert_eq!(measured.len(), MEASURED_PAIRS);
++
++    // ---- Summary statistics over measured pairs 3–9 (all retained) ----
++    let a_walls: Vec<u128> = measured.iter().map(|r| r.a.wall_ns).collect();
++    let b_walls: Vec<u128> = measured.iter().map(|r| r.b.wall_ns).collect();
++    let b_minus_a: Vec<i128> = measured.iter().map(|r| r.b_minus_a_wall_ns).collect();
++    let a_minus_b: Vec<i128> = measured.iter().map(|r| -r.b_minus_a_wall_ns).collect();
++    let mut b_over_a_ratios: Vec<f64> = measured
++        .iter()
++        .map(|r| r.b.wall_ns as f64 / r.a.wall_ns as f64)
++        .collect();
++    b_over_a_ratios.sort_by(|x, y| x.total_cmp(y));
++
++    let all_cross_engine_equal = rows.iter().all(|r| r.equal_a_b_rgba);
++    let all_a_clean_equal = rows.iter().all(|r| r.equal_a_clean_rgba);
++
++    let mut summary = String::new();
++    writeln!(summary, "paired_pdftex_campaign=status=COMPLETE").unwrap();
++    writeln!(summary, "pairs_total={TOTAL_PAIRS} (all retained)").unwrap();
++    writeln!(summary, "warmup_pairs=1-{WARMUP_PAIRS}").unwrap();
++    writeln!(
++        summary,
++        "measured_pairs={FIRST_MEASURED_PAIR}-{TOTAL_PAIRS} (n={MEASURED_PAIRS})"
++    )
++    .unwrap();
++    writeln!(summary, "{}", stats_block("a_lrs_wall", &a_walls)).unwrap();
++    writeln!(summary, "{}", stats_block("b_pdftex_wall", &b_walls)).unwrap();
++    writeln!(summary, "{}", signed_stats_block("b_minus_a_wall", &b_minus_a)).unwrap();
++    writeln!(summary, "{}", signed_stats_block("a_minus_b_wall", &a_minus_b)).unwrap();
++    writeln!(summary, "b_over_a_ratio_min={:.3}", b_over_a_ratios[0]).unwrap();
++    writeln!(
++        summary,
++        "b_over_a_ratio_median={:.3}",
++        median_f64(&b_over_a_ratios)
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "b_over_a_ratio_mean={:.3}",
++        b_over_a_ratios.iter().sum::<f64>() / b_over_a_ratios.len() as f64
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "b_over_a_ratio_max={:.3}",
++        b_over_a_ratios[b_over_a_ratios.len() - 1]
++    )
++    .unwrap();
++
++    // Subphase groups (partition each wall; medians NOT summed to claim a wall).
++    let a_pre: Vec<u128> = measured.iter().map(|r| r.a.prerender_ns()).collect();
++    let a_rast: Vec<u128> = measured.iter().map(|r| r.a.raster_decode_ns()).collect();
++    let b_compile: Vec<u128> = measured.iter().map(|r| r.b.pdftex_compile_ns).collect();
++    let b_rast: Vec<u128> = measured.iter().map(|r| r.b.raster_decode_ns()).collect();
++    let a_tail_cont: Vec<u128> = measured.iter().map(|r| r.a_tail_continue_ns).collect();
++    let a_tail_comm: Vec<u128> = measured.iter().map(|r| r.a_tail_commit_ns).collect();
++    let a_tail_total: Vec<u128> = measured
++        .iter()
++        .map(|r| r.a_tail_continue_ns + r.a_tail_commit_ns)
++        .collect();
++    writeln!(summary, "{}", stats_block("a_prerender_group", &a_pre)).unwrap();
++    writeln!(summary, "{}", stats_block("a_raster_decode_group", &a_rast)).unwrap();
++    writeln!(summary, "{}", stats_block("b_pdftex_compile_only", &b_compile)).unwrap();
++    writeln!(summary, "{}", stats_block("b_raster_decode_group", &b_rast)).unwrap();
++    writeln!(summary, "{}", stats_block("a_tail_continue", &a_tail_cont)).unwrap();
++    writeln!(summary, "{}", stats_block("a_tail_commit", &a_tail_comm)).unwrap();
++    writeln!(summary, "{}", stats_block("a_tail_finish_total", &a_tail_total)).unwrap();
++
++    // Order-subset breakdown over measured pairs.
++    for order_label in ["A_then_B", "B_then_A"] {
++        let sub: Vec<&&PairRow> = measured.iter().filter(|r| r.order == order_label).collect();
++        let mut sa: Vec<u128> = sub.iter().map(|r| r.a.wall_ns).collect();
++        let mut sb: Vec<u128> = sub.iter().map(|r| r.b.wall_ns).collect();
++        let mut sd: Vec<i128> = sub.iter().map(|r| r.b_minus_a_wall_ns).collect();
++        sa.sort_unstable();
++        sb.sort_unstable();
++        sd.sort_unstable();
++        writeln!(summary, "order_{order_label}_count={}", sub.len()).unwrap();
++        writeln!(
++            summary,
++            "order_{order_label}_a_wall_ms_median={}",
++            ms(median_u128(&sa))
++        )
++        .unwrap();
++        writeln!(
++            summary,
++            "order_{order_label}_b_wall_ms_median={}",
++            ms(median_u128(&sb))
++        )
++        .unwrap();
++        writeln!(
++            summary,
++            "order_{order_label}_b_minus_a_ms_median={}",
++            signed_ms(median_i128(&sd))
++        )
++        .unwrap();
++    }
++
++    // Individual phase medians.
++    for (label, pick) in [
++        ("a_write", (|r: &PairRow| r.a.write_ns) as fn(&PairRow) -> u128),
++        ("a_request", |r: &PairRow| r.a.request_ns),
++        ("a_admission", |r: &PairRow| r.a.admission_ns),
++        ("a_instantiate", |r: &PairRow| r.a.instantiate_ns),
++        ("a_continue", |r: &PairRow| r.a.continue_ns),
++        ("a_staged_capture", |r: &PairRow| r.a.staged_capture_ns),
++        ("a_extra_clone", |r: &PairRow| r.a.extra_clone_ns),
++        ("a_export_pdf", |r: &PairRow| r.a.export_pdf_ns),
++        ("a_render_capture", |r: &PairRow| r.a.render_capture_ns),
++        ("a_parse_convert", |r: &PairRow| r.a.parse_convert_ns),
++        ("b_write", |r: &PairRow| r.b.write_ns),
++        ("b_pdftex_compile", |r: &PairRow| r.b.pdftex_compile_ns),
++        ("b_render_capture", |r: &PairRow| r.b.render_capture_ns),
++        ("b_parse_convert", |r: &PairRow| r.b.parse_convert_ns),
++    ] {
++        let mut vals: Vec<u128> = measured.iter().map(|r| pick(r)).collect();
++        vals.sort_unstable();
++        writeln!(summary, "{label}_ms_median={}", ms(median_u128(&vals))).unwrap();
++    }
++
++    // Final immutability & counter verification.
++    assert_eq!(chain_a.capture.fingerprint(), chain_a.capture_fingerprint);
++    assert_eq!(chain_a.session.continuity_head(), Some(TOTAL_PAIRS as u64 + 1));
++    assert_eq!(
++        chain_a.session.continuity_request_epoch(),
++        Some(TOTAL_PAIRS as u64 + 1)
++    );
++    assert_eq!(chain_a.session.continuity_generation(), Some(0));
++
++    let end_tel = verify_runtime_affinity_and_interference(cpu, "campaign_end");
++    append_telemetry_row(&mut telemetry_log, "campaign_end", &end_tel);
++    write_and_verify(&out.join("affinity-load.tsv"), telemetry_log.as_bytes())
++        .expect("affinity final");
++
++    writeln!(summary, "chain_a_final_head={}", TOTAL_PAIRS + 1).unwrap();
++    writeln!(summary, "chain_a_final_request_epoch={}", TOTAL_PAIRS + 1).unwrap();
++    writeln!(summary, "chain_a_generation=0_throughout").unwrap();
++    writeln!(
++        summary,
++        "checkpoint_a_immutable=true (fingerprint={})",
++        chain_a.capture_fingerprint
++    )
++    .unwrap();
++    writeln!(summary, "lrs_aux_byte_stable=true (sha256={})", sha(&lrs_warm_aux)).unwrap();
++    writeln!(
++        summary,
++        "pdftex_aux_byte_stable=true (sha256={})",
++        sha(&pdftex_warm_aux)
++    )
++    .unwrap();
++    writeln!(summary, "all_a_vs_clean_equal={all_a_clean_equal}").unwrap();
++    writeln!(summary, "all_cross_engine_150dpi_rgba_equal={all_cross_engine_equal}").unwrap();
++    writeln!(summary, "final_vm_rss={}", end_tel.vm_rss_kb).unwrap();
++    writeln!(summary, "final_vm_hwm={}", end_tel.vm_hwm_kb).unwrap();
++    writeln!(
++        summary,
++        "tail_note=Arm A tail continue and same-owner commit recorded separately; NOT summed with bitmap wall"
++    )
++    .unwrap();
++    writeln!(
++        summary,
++        "scope=matched interactive edit-to-bitmap benchmark on accepted three-page article only; no UI, full-compile parity, or other-fixture claim"
++    )
++    .unwrap();
++    write_and_verify(&out.join("summary.txt"), summary.as_bytes()).expect("summary write");
++
++    writeln!(facts, "checkpoint_a_immutable_final=true").unwrap();
++    writeln!(facts, "all_cross_engine_150dpi_rgba_equal={all_cross_engine_equal}").unwrap();
++    writeln!(facts, "paired_pdftex_campaign=status=PASS").unwrap();
++    writeln!(facts, "summary=summary.txt").unwrap();
++    write_and_verify(&out.join("facts.txt"), facts.as_bytes()).expect("facts final");
++}
++
++// ---------------------------------------------------------------------------
++// Test 2: Guarded P6 parser, bounded/deadline subprocess, and failure-retention controls
++// ---------------------------------------------------------------------------
++
++#[test]
++fn live_paired_pdftex_controls() {
++    require_proof();
++    let out = require_out(CONTROLS_OUT_ENV);
++    std::fs::create_dir_all(&out).expect("controls root");
++
++    let cpu = expected_cpu();
++    let tel = verify_runtime_affinity_and_interference(cpu, "controls_start");
++
++    let mut report = String::new();
++    writeln!(
++        report,
++        "scope=focused P6 parser, bounded/deadline subprocess, failure-retention readback, and representative live CAS PPM controls"
++    )
++    .unwrap();
++    writeln!(
++        report,
++        "verified_runtime_cpu_pin=expected={cpu}, affinity={:?}, running_cpu={}, cpus_allowed_list={}",
++        tel.affinity_cpus, tel.running_cpu, tel.cpus_allowed_list
++    )
++    .unwrap();
++
++    let expect_reject = |bytes: &[u8], bounds: P6Bounds, needle: &str, label: &str, report: &mut String| {
++        match parse_p6_rgba_bounded(bytes, bounds) {
++            Ok(bitmap) => {
++                panic!("negative control {label} unexpectedly parsed {}x{}", bitmap.width, bitmap.height);
++            }
++            Err(error) => {
++                let accepted = error.contains(needle);
++                writeln!(
++                    report,
++                    "{label}=REJECTED expected_needle={needle} accepted={accepted}"
++                )
++                .unwrap();
++                writeln!(report, "{label}.error={error}").unwrap();
++                assert!(
++                    accepted,
++                    "negative control {label} rejected without expected reason {needle:?}: {error}"
++                );
++            }
++        }
++    };
++
++    // 22 P6 parser negative controls (14 original + 8 strict header/dimension/bounds).
++    expect_reject(b"P5\n1 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "magic", "wrong_magic_p5", &mut report);
++    expect_reject(b"p6\n1 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "magic", "wrong_magic_lowercase", &mut report);
++    expect_reject(b"P6x 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "whitespace", "magic_not_followed_by_whitespace", &mut report);
++    expect_reject(b"P6\nx 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "digits", "bad_width_nonnumeric", &mut report);
++    expect_reject(b"P6\n1 y\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "digits", "bad_height_nonnumeric", &mut report);
++    expect_reject(b"P6\n\n1 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "digits", "empty_width_token", &mut report);
++    expect_reject(b"P6\n1 1\n65535\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "maxval", "unsupported_maxval_16bit", &mut report);
++    expect_reject(b"P6\n1 1\n0\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "maxval", "unsupported_maxval_zero", &mut report);
++    expect_reject(b"P6\n2 2\n255\n\x00\x00\x00\x00\x00", FIXTURE_P6_BOUNDS, "truncated", "truncated_raster", &mut report);
++    expect_reject(b"P6\n1 1\n255\n\x00\x00\x00\x00", FIXTURE_P6_BOUNDS, "extra", "trailing_extra_data", &mut report);
++    expect_reject(b"P6\n4294967296 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "overflows", "width_token_overflow", &mut report);
++    expect_reject(b"P6\n4294967295 4294967295\n255\n\x00\x00\x00\x00\x00\x00\x00\x00\x00", FIXTURE_P6_BOUNDS, "overflows", "pixel_count_overflow", &mut report);
++    expect_reject(b"P6\n1 1\n255\n\x00\x00", FIXTURE_P6_BOUNDS, "truncated", "raster_two_bytes_short", &mut report);
++    expect_reject(b"P6\n0 1\n255\n", FIXTURE_P6_BOUNDS, "zero", "zero_width", &mut report);
++    expect_reject(b"P6\n1 0\n255\n", FIXTURE_P6_BOUNDS, "zero", "zero_height", &mut report);
++    expect_reject(b"P6\n#comment\n1 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "digits", "comment_byte_rejected", &mut report);
++    expect_reject(b"P6\n1  1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "digits", "double_separator_rejected", &mut report);
++    expect_reject(b"P6\n1 1\n255", FIXTURE_P6_BOUNDS, "truncated", "missing_final_separator", &mut report);
++    expect_reject(b"P6\n1242 1\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "exceed explicit bound", "width_exceeds_fixture_bound", &mut report);
++    expect_reject(b"P6\n1 1755\n255\n\x00\x00\x00", FIXTURE_P6_BOUNDS, "exceed explicit bound", "height_exceeds_fixture_bound", &mut report);
++    expect_reject(
++        b"P6\n3 2\n255\n\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
++        P6Bounds {
++            max_width: 10,
++            max_height: 10,
++            max_rgb_bytes: 12,
++            max_rgba_bytes: 64,
++        },
++        "RGB payload",
++        "rgb_payload_exceeds_explicit_bound",
++        &mut report,
++    );
++    expect_reject(
++        b"P6\n3 3\n255\n\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
++        P6Bounds {
++            max_width: 10,
++            max_height: 10,
++            max_rgb_bytes: 30,
++            max_rgba_bytes: 32,
++        },
++        "RGBA expansion",
++        "rgba_expansion_exceeds_explicit_bound",
++        &mut report,
++    );
++
++    // Binary-as-whitespace hazard & positive controls.
++    let hazard = parse_p6_rgba_bounded(b"P6\n2 1\n255\n\x0A\x20\x0D\xFF\x00\x7F", FIXTURE_P6_BOUNDS)
++        .expect("binary-as-whitespace hazard");
++    assert_eq!(hazard.rgba, vec![0x0A, 0x20, 0x0D, 255, 0xFF, 0x00, 0x7F, 255]);
++    writeln!(report, "binary_as_whitespace_preserved=PASS").unwrap();
++
++    let hazard_all = parse_p6_rgba_bounded(
++        b"P6\n2 1\n255\n\x09\x0C\x0A\x0D\x20\x00",
++        FIXTURE_P6_BOUNDS,
++    )
++    .expect("all whitespace-like binary pixels");
++    assert_eq!(
++        hazard_all.rgba,
++        vec![0x09, 0x0C, 0x0A, 255, 0x0D, 0x20, 0x00, 255]
++    );
++    writeln!(report, "binary_all_whitespace_variants_preserved=PASS").unwrap();
++
++    let positive = parse_p6_rgba_bounded(b"P6\n1 1\n255\n\x01\x02\x03", FIXTURE_P6_BOUNDS)
++        .expect("positive tiny");
++    assert_eq!(positive.rgba, vec![0x01, 0x02, 0x03, 255]);
++    writeln!(report, "positive_tiny=PASS").unwrap();
++
++    // Bounded stream + prefix preservation controls.
++    let exact_ok = read_bounded_stream_preserving(std::io::Cursor::new(vec![0xABu8; 16]), 16)
++        .expect("exact limit pass");
++    assert_eq!(exact_ok.bytes.len(), 16);
++    assert!(!exact_ok.truncated);
++    writeln!(report, "bounded_capture_exact_limit=PASS").unwrap();
++
++    let (over_cap, over_err) =
++        read_bounded_stream_preserving(std::io::Cursor::new(vec![0xCDu8; 25]), 16)
++            .expect_err("limit+1 reject");
++    assert!(over_cap.truncated);
++    assert_eq!(over_cap.bytes, vec![0xCDu8; 16]);
++    assert!(over_err.contains("exceeded explicit capture bound"));
++    let over_dir = out.join("control-overlimit-retention");
++    let over_receipt = preserve_capture_or_parse_failure(
++        &over_dir,
++        "control_overlimit",
++        &over_err,
++        &over_cap,
++        &BoundedCapture {
++            bytes: b"synthetic stderr".to_vec(),
++            truncated: false,
++            limit: RENDER_MAX_STDERR_BYTES,
++        },
++        None,
++        None,
++    )
++    .expect("preserve overlimit control");
++    let saved_trunc = std::fs::read(over_dir.join("raw-truncated-prefix.ppm")).expect("read saved trunc");
++    assert_eq!(saved_trunc, vec![0xCDu8; 16]);
++    let over_receipt_txt = std::fs::read_to_string(&over_receipt).expect("read overlimit receipt");
++    assert!(over_receipt_txt.contains("capture_completeness=TRUNCATED_PREFIX_AT_BOUND"));
++    assert!(over_receipt_txt.contains("saved_bytes_readback_verified=true"));
++    writeln!(report, "failure_retention_overlimit_truncated_prefix_verified=PASS").unwrap();
++
++    // Malformed/oversized-dimension complete capture retention control.
++    let malformed = b"P6\n1242 1\n255\n\x01\x02\x03".to_vec();
++    let parse_err = parse_p6_rgba_bounded(&malformed, FIXTURE_P6_BOUNDS)
++        .err()
++        .expect("must reject oversized width");
++    let mal_dir = out.join("control-malformed-retention");
++    let mal_receipt = preserve_capture_or_parse_failure(
++        &mal_dir,
++        "control_malformed",
++        &parse_err,
++        &BoundedCapture {
++            bytes: malformed.clone(),
++            truncated: false,
++            limit: FIXTURE_MAX_PPM_CAPTURE_BYTES,
++        },
++        &BoundedCapture {
++            bytes: Vec::new(),
++            truncated: false,
++            limit: RENDER_MAX_STDERR_BYTES,
++        },
++        None,
++        None,
++    )
++    .expect("preserve malformed control");
++    let saved_complete = std::fs::read(mal_dir.join("raw-complete.ppm")).expect("read saved complete");
++    assert_eq!(saved_complete, malformed);
++    let mal_receipt_txt = std::fs::read_to_string(&mal_receipt).expect("read malformed receipt");
++    assert!(mal_receipt_txt.contains("capture_completeness=COMPLETE"));
++    assert!(mal_receipt_txt.contains("saved_bytes_readback_verified=true"));
++    writeln!(report, "failure_retention_malformed_complete_verified=PASS").unwrap();
++
++    // Subprocess runner controls: concurrent >64 KiB stderr flood (no deadlock) + deadline kill.
++    let mut flood_cmd = Command::new("/bin/sh");
++    flood_cmd.args([
++        "-c",
++        "head -c 98304 /dev/zero | tr '\\0' 'E' >&2; printf 'STDOUT_OK'",
++    ]);
++    let flood_res = run_command_bounded_deadline(
++        &mut flood_cmd,
++        1024,
++        true,
++        RENDER_MAX_STDERR_BYTES,
++        Duration::from_secs(10),
++        "control_stderr_flood",
++    )
++    .expect("stderr flood must not deadlock");
++    assert!(flood_res.status.success());
++    assert_eq!(flood_res.stdout.bytes, b"STDOUT_OK");
++    assert!(!flood_res.stdout.truncated);
++    assert_eq!(flood_res.stderr.bytes.len(), RENDER_MAX_STDERR_BYTES);
++    assert!(flood_res.stderr.truncated);
++    writeln!(
++        report,
++        "subprocess_concurrent_stderr_flood_bounded_no_deadlock=PASS stderr_len={} truncated=true",
++        flood_res.stderr.bytes.len()
++    )
++    .unwrap();
++
++    let mut slow_cmd = Command::new("/bin/sleep");
++    slow_cmd.arg("5");
++    let t_dead = Instant::now();
++    let slow_err = run_command_bounded_deadline(
++        &mut slow_cmd,
++        1024,
++        true,
++        1024,
++        Duration::from_millis(150),
++        "control_deadline",
++    )
++    .expect_err("sleep 5 must hit 150ms deadline");
++    let elapsed_ms = t_dead.elapsed().as_millis();
++    assert!(
++        matches!(slow_err, SubprocessError::TimedOut { .. }),
++        "expected TimedOut, got {slow_err:?}"
++    );
++    assert!(
++        elapsed_ms < 2000,
++        "deadline kill took too long: {elapsed_ms} ms"
++    );
++    writeln!(
++        report,
++        "subprocess_deadline_enforced=PASS deadline_ms=150 actual_elapsed_ms={elapsed_ms}"
++    )
++    .unwrap();
++
++    // Representative live-campaign pair-9 CAS PPM checks for BOTH Arm A and Arm B.
++    let rep_a_path = PathBuf::from(
++        std::env::var_os(REP_A_PPM_ENV).expect("set LRS_PAIRED_PDFTEX_REP_A_PPM"),
++    );
++    let rep_b_path = PathBuf::from(
++        std::env::var_os(REP_B_PPM_ENV).expect("set LRS_PAIRED_PDFTEX_REP_B_PPM"),
++    );
++    let rep_a_bytes = std::fs::read(&rep_a_path).expect("read rep A PPM");
++    let rep_b_bytes = std::fs::read(&rep_b_path).expect("read rep B PPM");
++    let rep_a_bmp = parse_p6_rgba_bounded(&rep_a_bytes, FIXTURE_P6_BOUNDS)
++        .expect("parse rep A PPM");
++    let rep_b_bmp = parse_p6_rgba_bounded(&rep_b_bytes, FIXTURE_P6_BOUNDS)
++        .expect("parse rep B PPM");
++    assert_eq!((rep_a_bmp.width, rep_a_bmp.height), (EXPECTED_WIDTH, EXPECTED_HEIGHT));
++    assert_eq!((rep_b_bmp.width, rep_b_bmp.height), (EXPECTED_WIDTH, EXPECTED_HEIGHT));
++    assert_eq!(rep_a_bmp.rgba.len(), EXPECTED_RGBA_BYTES);
++    assert_eq!(rep_b_bmp.rgba.len(), EXPECTED_RGBA_BYTES);
++    writeln!(report, "rep_a_ppm={}", rep_a_path.display()).unwrap();
++    writeln!(report, "rep_a_ppm_sha256={}", sha(&rep_a_bytes)).unwrap();
++    writeln!(report, "rep_a_rgba_sha256={}", sha(&rep_a_bmp.rgba)).unwrap();
++    writeln!(report, "rep_b_ppm={}", rep_b_path.display()).unwrap();
++    writeln!(report, "rep_b_ppm_sha256={}", sha(&rep_b_bytes)).unwrap();
++    writeln!(report, "rep_b_rgba_sha256={}", sha(&rep_b_bmp.rgba)).unwrap();
++    writeln!(report, "rep_a_b_rgba_equal={}", rep_a_bmp.rgba == rep_b_bmp.rgba).unwrap();
++
++    write_and_verify(&out.join("CONTROLS-RESULT.txt"), report.as_bytes()).expect("controls result");
++}
+diff --git a/crates/lrs-vm/src/session/mod.rs b/crates/lrs-vm/src/session/mod.rs
+index 6153da58..aca46ec1 100644
+--- a/crates/lrs-vm/src/session/mod.rs
++++ b/crates/lrs-vm/src/session/mod.rs
+@@ -36,6 +36,8 @@ mod observation;
+ #[cfg(test)]
+ mod observation_tests;
+ #[cfg(test)]
++mod live_paired_pdftex_tests;
++#[cfg(test)]
+ mod page_threshold_tests;
+ #[cfg(test)]
+ mod progressive_pause_tests;

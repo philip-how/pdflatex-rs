@@ -1,0 +1,6 @@
+exit_code=0
+pages=3
+bang_lines=0
+warning_lines=0
+aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
+pdf_sha256=67ef471a3085e3084f0451b5bae4c7626a1fe437e2abc100d760e295a9f07ed4

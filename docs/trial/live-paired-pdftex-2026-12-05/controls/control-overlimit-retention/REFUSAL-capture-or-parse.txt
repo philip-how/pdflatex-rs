@@ -1,0 +1,14 @@
+category=CaptureOrParseFailure
+stage=control_overlimit
+reason=ppm capture: output exceeded explicit capture bound (16 bytes)
+raw_ppm_file=raw-truncated-prefix.ppm
+capture_completeness=TRUNCATED_PREFIX_AT_BOUND
+capture_limit_bytes=16
+raw_ppm_verified_bytes=16
+raw_ppm_verified_sha256=c0a265d5eaedd3be7ff118927bfcc5d53723bca9443650383a2a47223843ed87
+stderr_file=stderr.bin
+stderr_completeness=COMPLETE
+stderr_limit_bytes=65536
+stderr_verified_bytes=16
+stderr_verified_sha256=4e49bcbae575c562aa975b9fce1e17bd5eda7f0b642c7c52edf374596f8d0421
+saved_bytes_readback_verified=true

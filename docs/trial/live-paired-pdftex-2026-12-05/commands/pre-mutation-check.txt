@@ -1,0 +1,14 @@
+=== clean pre-mutation precheck 2026-12-05T08:18:29Z ===
+pwd=/home/philip/.t3/worktrees/latex-rs/t3-c39b0843-2f2f49b9496c1678
+branch=t3/paired-pdftex-benchmark
+head=ea42b346eb93b8891ae681496e879fcd03c9993b
+crates_tree=475c6a7c95fa465717e14f961f71ddf933defe3e
+accepted=41cc4554d22dbd793dc1fecab4f939ceb37da9df
+protected_diff_41cc_to_HEAD_bytes=0
+--- git status --porcelain (must be empty) ---
+--- git diff --stat (must be empty) ---
+--- git diff --cached --stat (must be empty) ---
+--- active compiler/engine processes (pgrep -xa exact comm) ---
+NONE
+loadavg=0.03 0.05 0.04 3/977 78103
+free_before_mutation=6015594496

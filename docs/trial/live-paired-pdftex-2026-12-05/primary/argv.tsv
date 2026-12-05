@@ -1,0 +1,28 @@
+pair	arm	step	order	argv_joined
+1	A	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-01-a.pdf
+1	B	compile	A_then_B	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+1	B	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+2	A	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-02-a.pdf
+2	B	compile	B_then_A	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+2	B	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+3	A	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-03-a.pdf
+3	B	compile	A_then_B	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+3	B	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+4	A	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-04-a.pdf
+4	B	compile	B_then_A	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+4	B	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+5	A	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-05-a.pdf
+5	B	compile	A_then_B	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+5	B	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+6	A	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-06-a.pdf
+6	B	compile	B_then_A	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+6	B	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+7	A	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-07-a.pdf
+7	B	compile	A_then_B	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+7	B	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+8	A	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-08-a.pdf
+8	B	compile	B_then_A	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+8	B	render	B_then_A	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf
+9	A	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 1 -l 1 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/preview-a/pair-09-a.pdf
+9	B	compile	A_then_B	/home/philip/.TinyTeX/bin/x86_64-linux/pdftex -progname=pdflatex -interaction=batchmode -halt-on-error -no-shell-escape -fmt=/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt -jobname=main main.tex
+9	B	render	A_then_B	/usr/bin/pdftoppm -r 150 -f 2 -l 2 -singlefile /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/run-b/main.pdf

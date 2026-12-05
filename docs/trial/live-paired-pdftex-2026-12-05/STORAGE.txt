@@ -1,0 +1,27 @@
+=== Storage discipline and stage-gate record (2026-12-05) ===
+filesystem=/dev/nvme0n1p3 (mounted on / and /var/tmp)
+sole_canonical_target=/var/tmp/hyperref-canonical-role-2026-11-15/target
+build_flags=CARGO_INCREMENTAL=0 TMPDIR=/var/tmp cargo test -p lrs-vm --lib --release --no-run -j1
+cleanup_or_cache_eviction_performed=NONE
+floor_reinterpretation=NONE
+
+=== Mandatory floors (bytes) ===
+first_build_floor=5368709120 (4 GiB + 1 GiB realistic build/experiment allowance)
+later_stage_floor=3745513472 (3 GiB + 500 MiB allowance)
+hard_stop_floor=1610612736 (1.5 GiB hard stop)
+
+=== Observed stage gates (commands/storage-stage-gates.tsv) ===
+pre_mutation_free_bytes=6015340544 (margin +646,631,424 B vs first-build floor) -> PASS
+release_build_free_bytes=6014980096 (margin +646,270,976 B vs first-build floor) -> PASS
+build_1hz_min_free_bytes=5991284736 (observed peak drop 23,695,360 B = 22.6 MiB)
+pre_freeze_free_bytes=6023655424 (margin +2,278,141,952 B vs later-stage floor) -> PASS
+pre_run_primary_free_bytes=6012604416 (margin +2,267,090,944 B vs later-stage floor) -> PASS
+post_run_primary_free_bytes=5871398912 (margin +2,125,885,440 B vs later-stage floor) -> PASS
+pre_run_controls_free_bytes=5871398912 (margin +2,125,885,440 B vs later-stage floor) -> PASS
+post_run_controls_free_bytes=5871259648 (margin +2,125,746,176 B vs later-stage floor) -> PASS
+post_restore_free_bytes=5871337472 (5.47 GiB free; 4.26 GiB above hard stop)
+
+=== Raw evidence footprint ===
+raw_run_dir=/var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z
+raw_files=289
+raw_allocated_size=146 MiB (within 500 MiB allowance)

@@ -1,0 +1,8 @@
+utc	stage	free_bytes	floor_bytes	hard_stop_bytes	margin_bytes	allowance	result
+2026-12-05T08:18:30Z	pre_mutation	6015340544	5368709120	1610612736	646631424	4GiB+1GiB_first_build	PASS
+2026-12-05T08:18:30Z	release_build	6014980096	5368709120	1610612736	646270976	4GiB+1GiB_first_build	PASS
+2026-12-05T08:20:57Z	pre_freeze	6023655424	3745513472	1610612736	2278141952	3GiB+500MiB_later_stage	PASS
+2026-12-05T08:20:58Z	pre_run_live_paired_pdftex_primary_campaign	6012604416	3745513472	1610612736	2267090944	3GiB+500MiB_later_stage	PASS
+2026-12-05T08:21:02Z	post_run_live_paired_pdftex_primary_campaign	5871398912	3745513472	1610612736	2125885440	3GiB+500MiB_later_stage	PASS
+2026-12-05T08:21:02Z	pre_run_live_paired_pdftex_controls	5871398912	3745513472	1610612736	2125885440	3GiB+500MiB_later_stage	PASS
+2026-12-05T08:21:03Z	post_run_live_paired_pdftex_controls	5871259648	3745513472	1610612736	2125746176	3GiB+500MiB_later_stage	PASS

@@ -1,0 +1,32 @@
+=== Full verification (verify-packet.py) ===
+Verifying packet: /home/philip/.t3/worktrees/latex-rs/t3-c39b0843-2f2f49b9496c1678/docs/trial/live-paired-pdftex-2026-12-05 (mode=full)
+[PASS] MANIFEST.sha256 verified (155 files, exact set)
+[PASS] storage-stage-gates.tsv verified (all 7 gates PASS, exact floors)
+[PASS] pre-mutation check and hardened restore-trap log verified
+[PASS] frozen helper (42c71825cbe7..., 542 tests) and both exit-0 runs verified
+[PASS] renderer-and-engine-pins.txt verified (both formats + all 4 executables)
+[PASS] timing math & summary verified: A median=49.042 ms, B median=86.441 ms (compile=61.684 ms), B-A median=+37.399 ms, B/A median=1.763x
+[PASS] affinity-load.tsv verified (20/20 checkpoints CPU3, load1<=2.0, 0 competing procs)
+[PASS] controls & failure-retention receipts verified (22 negative + 9 runtime controls)
+[PASS] 10 Arm A oracle pairs, 20 prepass inventories, 9 Arm B pdftex & 10 strict-gate receipts verified
+[DEPS] Python=3.13.7, Pillow=12.0.0, PyMuPDF=PyMuPDF 1.26.7: Python bindings for the MuPDF 1.26.12 library (rebased implementation).
+[PASS] git HEAD=ea42b346eb93 crates=475c6a7c95fa protected_diff_vs_41cc=0B
+[PASS] in-memory unified patch reconstruction verified (4 files, exact postimage SHA-256)
+[PASS] live host pins verified (both formats, 4 executables, frozen release helper)
+[PASS] RAW-MANIFEST.sha256 verified (289 raw files in /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z)
+[PASS] independent P6 + Pillow PNG pixel verification passed (9/9 pairs exact, 9 distinct bitmaps)
+[PASS] independent pdfinfo/pdftotext (27 PDFs) + PyMuPDF strict gate (10/10 pairs) verified
+ALL VERIFICATION CHECKS PASSED.
+
+=== Self-contained packet-only verification (verify-packet.py --packet-only) ===
+Verifying packet: /home/philip/.t3/worktrees/latex-rs/t3-c39b0843-2f2f49b9496c1678/docs/trial/live-paired-pdftex-2026-12-05 (mode=packet-only)
+[PASS] MANIFEST.sha256 verified (155 files, exact set)
+[PASS] storage-stage-gates.tsv verified (all 7 gates PASS, exact floors)
+[PASS] pre-mutation check and hardened restore-trap log verified
+[PASS] frozen helper (42c71825cbe7..., 542 tests) and both exit-0 runs verified
+[PASS] renderer-and-engine-pins.txt verified (both formats + all 4 executables)
+[PASS] timing math & summary verified: A median=49.042 ms, B median=86.441 ms (compile=61.684 ms), B-A median=+37.399 ms, B/A median=1.763x
+[PASS] affinity-load.tsv verified (20/20 checkpoints CPU3, load1<=2.0, 0 competing procs)
+[PASS] controls & failure-retention receipts verified (22 negative + 9 runtime controls)
+[PASS] 10 Arm A oracle pairs, 20 prepass inventories, 9 Arm B pdftex & 10 strict-gate receipts verified
+ALL VERIFICATION CHECKS PASSED.

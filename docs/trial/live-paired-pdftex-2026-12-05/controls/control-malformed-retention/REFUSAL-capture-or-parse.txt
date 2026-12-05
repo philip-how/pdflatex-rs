@@ -1,0 +1,14 @@
+category=CaptureOrParseFailure
+stage=control_malformed
+reason=ppm parse: dimensions 1242x1 exceed explicit bound 1241x1754
+raw_ppm_file=raw-complete.ppm
+capture_completeness=COMPLETE
+capture_limit_bytes=6530206
+raw_ppm_verified_bytes=17
+raw_ppm_verified_sha256=0303ed1c53f0d758a111b84bc9a8351527d952736559c73801f9ceb4fe3e47e0
+stderr_file=stderr.bin
+stderr_completeness=COMPLETE
+stderr_limit_bytes=65536
+stderr_verified_bytes=0
+stderr_verified_sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+saved_bytes_readback_verified=true

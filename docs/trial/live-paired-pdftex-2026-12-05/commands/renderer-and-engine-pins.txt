@@ -1,0 +1,101 @@
+=== engine, format, renderer, and toolchain pins 2026-12-05T08:18:29Z ===
+--- sizes and sha256 ---
+11326570 /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+2405736 /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+2314253 /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+39592 /usr/bin/pdftoppm
+64104 /usr/bin/pdftotext
+76368 /usr/bin/pdfinfo
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3  /usr/bin/pdftoppm
+451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c  /usr/bin/pdftotext
+5ca99a665d4655d10ba414bb48c76cf7a23335e5a8e2421104cd07069494580b  /usr/bin/pdfinfo
+--- pdftex --version ---
+pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)
+kpathsea version 6.4.2
+Copyright 2026 Han The Thanh (pdfTeX) et al.
+There is NO warranty.  Redistribution of this software is
+covered by the terms of both the pdfTeX copyright and
+the Lesser GNU General Public License.
+For more information about these matters, see the file
+named COPYING and the pdfTeX source.
+Primary author of pdfTeX: Han The Thanh (pdfTeX) et al.
+Compiled with libpng 1.6.55; using libpng 1.6.55
+Compiled with zlib 1.3.2; using zlib 1.3.2
+Compiled with xpdf version 4.06
+--- pdftoppm -v ---
+pdftoppm version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+--- pdftoppm -h ---
+pdftoppm version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+Usage: pdftoppm [options] [PDF-file [PPM-file-prefix]]
+  -f <int>                                 : first page to print
+  -l <int>                                 : last page to print
+  -o                                       : print only odd pages
+  -e                                       : print only even pages
+  -singlefile                              : write only the first page and do not add digits
+  -scale-dimension-before-rotation         : for rotated pdf, resize dimensions before the rotation
+  -r <fp>                                  : resolution, in DPI (default is 150)
+  -rx <fp>                                 : X resolution, in DPI (default is 150)
+  -ry <fp>                                 : Y resolution, in DPI (default is 150)
+  -scale-to <int>                          : scales each page to fit within scale-to*scale-to pixel box
+  -scale-to-x <int>                        : scales each page horizontally to fit in scale-to-x pixels
+  -scale-to-y <int>                        : scales each page vertically to fit in scale-to-y pixels
+  -x <int>                                 : x-coordinate of the crop area top left corner
+  -y <int>                                 : y-coordinate of the crop area top left corner
+  -W <int>                                 : width of crop area in pixels (default is 0)
+  -H <int>                                 : height of crop area in pixels (default is 0)
+  -sz <int>                                : size of crop square in pixels (sets W and H)
+  -cropbox                                 : use the crop box rather than media box
+  -hide-annotations                        : do not show annotations
+  -mono                                    : generate a monochrome PBM file
+  -gray                                    : generate a grayscale PGM file
+  -displayprofile <string>                 : ICC color profile to use as the display profile
+  -defaultgrayprofile <string>             : ICC color profile to use as the DefaultGray color space
+  -defaultrgbprofile <string>              : ICC color profile to use as the DefaultRGB color space
+  -defaultcmykprofile <string>             : ICC color profile to use as the DefaultCMYK color space
+  -sep <string>                            : single character separator between name and page number, default - 
+  -forcenum                                : force page number even if there is only one page 
+  -png                                     : generate a PNG file
+  -jpeg                                    : generate a JPEG file
+  -jpegcmyk                                : generate a CMYK JPEG file
+  -jpegopt <string>                        : jpeg options, with format <opt1>=<val1>[,<optN>=<valN>]*
+  -overprint                               : enable overprint
+  -tiff                                    : generate a TIFF file
+  -tiffcompression <string>                : set TIFF compression: none, packbits, jpeg, lzw, deflate
+  -freetype <string>                       : enable FreeType font rasterizer: yes, no
+  -thinlinemode <string>                   : set thin line mode: none, solid, shape. Default: none
+  -aa <string>                             : enable font anti-aliasing: yes, no
+  -aaVector <string>                       : enable vector anti-aliasing: yes, no
+  -opw <string>                            : owner password (for encrypted files)
+  -upw <string>                            : user password (for encrypted files)
+  -q                                       : don't print any messages or errors
+  -progress                                : print progress info
+  -v                                       : print copyright and version info
+  -h                                       : print usage information
+  -help                                    : print usage information
+  --help                                   : print usage information
+  -?                                       : print usage information
+--- pdftotext -v ---
+pdftotext version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+--- pdfinfo -v ---
+pdfinfo version 25.03.0
+Copyright 2005-2025 The Poppler Developers - http://poppler.freedesktop.org
+Copyright 1996-2011, 2022 Glyph & Cog, LLC
+--- toolchain ---
+cargo 1.99.1 (5f94df478 2026-08-27)
+rustc 1.99.1 (58cf8f9c3 2026-10-13)
+Python 3.13.7
+Pillow 12.0.0 PyMuPDF PyMuPDF 1.26.7: Python bindings for the MuPDF 1.26.12 library (rebased implementation).
+Linux philip-lenovo 6.17.0-41-generic #41-Ubuntu SMP PREEMPT_DYNAMIC Sat Jun 20 18:01:40 UTC 2026 x86_64 GNU/Linux
+nproc=8
+driver_affinity=pid 78052's current affinity list: 0-7
+--- reproducible pdftex env ---
+SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C LANG=C TMPDIR=/var/tmp

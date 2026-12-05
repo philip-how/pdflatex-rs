@@ -1,0 +1,12 @@
+pair=3
+edit_id=EDITED3
+exit_code=0
+pages=3
+bang_lines=0
+warning_lines=0
+stdout_completeness=COMPLETE
+stderr_completeness=COMPLETE
+pdftoppm_a_stderr_bytes=0
+pdftoppm_b_stderr_bytes=0
+aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
+pdf_sha256=b132d2087c8ad1e601728a662fd29ff695f87c0679c4c68699d8e40166e60102

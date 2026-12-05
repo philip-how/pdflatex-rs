@@ -1,0 +1,32 @@
+=== Untimed cross-engine strict gate (scripts/pdf-verify.py) 2026-12-05T08:21:40Z ===
+Comparing Arm A complete 3-page PDF (oracle-a / same-owner commit) vs Arm B complete 3-page pdfTeX PDF
+--- P0 ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/p0-b-main.pdf
+P0_rc=0
+--- Pair 01 (EDITED1) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-01-main.pdf
+pair_01_rc=0
+--- Pair 02 (EDITED2) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-02-main.pdf
+pair_02_rc=0
+--- Pair 03 (EDITED3) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-03-main.pdf
+pair_03_rc=0
+--- Pair 04 (EDITED4) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-04-main.pdf
+pair_04_rc=0
+--- Pair 05 (EDITED5) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-05-main.pdf
+pair_05_rc=0
+--- Pair 06 (EDITED6) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-06-main.pdf
+pair_06_rc=0
+--- Pair 07 (EDITED7) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-07-main.pdf
+pair_07_rc=0
+--- Pair 08 (EDITED8) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-08-main.pdf
+pair_08_rc=0
+--- Pair 09 (EDITED9) ---
+pdf-verify: 3 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-paired-pdftex-benchmark-2026-12-05/run-20261205T081829Z/primary/pdftex-outputs/pair-09-main.pdf
+pair_09_rc=0

@@ -1,0 +1,9 @@
+pass=2
+exit_code=0
+pages=3
+bang_lines=0
+warning_lines=0
+stdout_completeness=COMPLETE
+stderr_completeness=COMPLETE
+aux_bytes=373
+aux_sha256=a01076693f4c1baade7bca37f872169f7d94d0d156e5ef118ce4eeb4655fff0a
