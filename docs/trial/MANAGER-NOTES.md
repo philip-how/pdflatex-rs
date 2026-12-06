@@ -275,7 +275,7 @@ Integrated locally. No timing rerun. Session caps are 8 maps, 256 faces,
 and 256 subsets. The ordinary batch host does not use the cache.
 `node:delegated-task:command%3Amcp%3A539296f4-6d62-4094-b3e6-44e37d48132a%3Adelegate-task%3A6a89613e-569c-48e2-843e-c1e86e8f9517`.
 
-Active Neon High renderer optimization from `9661a0e4` targets the 18–19 ms
+Completed Neon High renderer optimization from `9661a0e4` targets the 18–19 ms
 warm raster phase on changed visible pages of the real paper. Preserve exact
 pixels and quality, worker isolation and limits. One focused check and one
 bounded paired run, 90-minute cap.
@@ -283,6 +283,13 @@ bounded paired run, 90-minute cap.
 Root reclaimed 286,638,184 B of inactive compiler libraries with no writers
 and 3,366 pins unchanged. Free before launch 5,190,766,592 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-raster-phase.json`.
+Candidate `76b9eabb` in `t3-c0688ec6-a075d3213bcdcfbe`. Warm-worker FreeType
+glyph cache cut real visible edit-to-viewport from 45.195 to 33.994 ms at
+page 2 and 39.357 to 28.214 ms at page 27. Exact pixels and publication
+oracles. Native regression and seven frozen Rust checks passed. No Rust
+source/build changes. Candidate `/var/tmp/lrs-poppler-worker-ft-cache-candidate`.
+Active Grok High gate on glyph state, ABI, and borrowed bitmap lifetime:
+`node:delegated-task:command%3Amcp%3A452ced56-e853-40bf-9f85-ac72450e9ae4%3Adelegate-task%3A0c65a6a9-629b-4e41-85f9-3f16ee21fbad`.
 
 ## Provider switch and resume
 
