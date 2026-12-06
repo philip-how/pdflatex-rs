@@ -27,7 +27,7 @@ use crate::pdf::vf::VfKind;
 /// One font's runtime expansion parameters.  The source stores these in
 /// `pdf_font_blink`/`elink`/`stretch`/`shrink`/`step`/`expand_ratio`/
 /// `auto_expand`; none of them is written by `store_fmt_file`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct FontExpandInfo {
     /// `pdf_font_blink`: base font of an expanded font.
     pub blink: Option<FontId>,
@@ -46,16 +46,98 @@ pub struct FontExpandInfo {
     /// `pdf_font_type <> new_font_type` for the source's "first use"
     /// warning.  A font becomes non-new when a character is written out.
     pub used: bool,
+    /// True once this font has been linked onto any base font's `elink` chain.
+    /// Used only to invalidate derivable chain caches if the font is later
+    /// relinked or has its `expand_ratio` mutated.
+    in_elink_chain: bool,
+}
+
+/// Maximum ratio span backed by a direct-indexed `Vec<FontId>` table per base
+/// font.  Covers every valid `\pdffontexpand` range (`-500..=1000` => 1501);
+/// typical microtype (`-20..=20`) allocates only 41 slots (164 bytes).
+const MAX_DENSE_EXPAND_SPAN: usize = 1501;
+
+/// Purely derivable O(1) lookup mirror of one base font's `elink` chain.
+///
+/// Always derived from [`FontExpandStore::entries`]; never serialized and
+/// invalidated immediately whenever any linked node's `elink` or
+/// `expand_ratio` changes.
+#[derive(Clone, Debug, Default)]
+struct ExpandChainCache {
+    generation: u64,
+    head: Option<FontId>,
+    min_ratio: i32,
+    /// Direct-indexed ratio map (`dense[(e - min_ratio) as usize]`), with
+    /// [`FontId::NULL`] as the absent sentinel (nullfont is never linked into
+    /// `elink`).
+    dense: Vec<FontId>,
+    /// Fallback for any ratio outside `min_ratio..min_ratio + dense.len()`.
+    extra: Vec<(i32, FontId)>,
+}
+
+impl ExpandChainCache {
+    #[inline]
+    fn get(&self, e: i32) -> Option<FontId> {
+        let off = (e as i64).wrapping_sub(self.min_ratio as i64);
+        if off >= 0 && (off as usize) < self.dense.len() {
+            let id = self.dense[off as usize];
+            return (id != FontId::NULL).then_some(id);
+        }
+        if !self.extra.is_empty() {
+            for &(ratio, id) in &self.extra {
+                if ratio == e {
+                    return Some(id);
+                }
+            }
+        }
+        None
+    }
+
+    /// Record `(e -> id)` during a head-to-tail rebuild only if `e` is not
+    /// yet present, so the first node on `elink` wins.
+    fn insert_if_absent(&mut self, e: i32, id: FontId) {
+        let off = (e as i64).wrapping_sub(self.min_ratio as i64);
+        if off >= 0 && (off as usize) < self.dense.len() {
+            let slot = &mut self.dense[off as usize];
+            if *slot == FontId::NULL {
+                *slot = id;
+            }
+            return;
+        }
+        if !self.extra.iter().any(|&(ratio, _)| ratio == e) {
+            self.extra.push((e, id));
+        }
+    }
+
+    /// Update the cache in place after prepending a fresh node at the head of
+    /// `elink`.  Returns `false` if `e` lies outside the dense window so the
+    /// caller can lazily rebuild a widened window on the next lookup.
+    #[inline]
+    fn record_head(&mut self, new_head: FontId, e: i32) -> bool {
+        let off = (e as i64).wrapping_sub(self.min_ratio as i64);
+        if off >= 0 && (off as usize) < self.dense.len() {
+            self.dense[off as usize] = new_head;
+            self.head = Some(new_head);
+            return true;
+        }
+        false
+    }
 }
 
 /// Runtime-only per-font expansion state, keyed by [`FontId`].
-#[derive(Default)]
-#[derive(Clone)]
+#[derive(Default, Clone)]
 pub struct FontExpandStore {
     entries: Vec<Option<FontExpandInfo>>,
+    /// Derivable per-base-font mirrors of `elink` chains, kept parallel to
+    /// `entries` so [`FontExpandInfo`] stays `Copy` with zero heap overhead.
+    chain_cache: Vec<Option<ExpandChainCache>>,
+    /// Monotonic epoch bumped whenever an already-linked node's `elink` or
+    /// `expand_ratio` is mutated, invalidating all cached chains in O(1).
+    chain_generation: u64,
 }
 
 impl FontExpandStore {
+    #[inline]
     pub fn get(&self, font: FontId) -> Option<&FontExpandInfo> {
         self.entries.get(font.0 as usize).and_then(Option::as_ref)
     }
@@ -72,6 +154,149 @@ impl FontExpandStore {
     /// state (`pdftex.web:33088-33108` dumps font_info only).
     pub fn reset(&mut self) {
         self.entries.clear();
+        self.chain_cache.clear();
+        self.chain_generation = 0;
+    }
+
+    #[inline]
+    fn invalidate_chain_caches(&mut self) {
+        self.chain_generation = self.chain_generation.wrapping_add(1);
+    }
+
+    /// Look up the first font with `expand_ratio == e` on `font`'s `elink`
+    /// chain using the derivable O(1) cache, rebuilding from authoritative
+    /// `elink` links whenever stale or absent.
+    #[inline]
+    pub(crate) fn lookup_expanded(&mut self, font: FontId, e: i32) -> Option<FontId> {
+        let index = font.0 as usize;
+        let head = self
+            .entries
+            .get(index)
+            .and_then(Option::as_ref)
+            .and_then(|info| info.elink)?;
+        if let Some(Some(cache)) = self.chain_cache.get(index) {
+            if cache.generation == self.chain_generation && cache.head == Some(head) {
+                return cache.get(e);
+            }
+        }
+        self.rebuild_chain_cache(font, head).get(e)
+    }
+
+    #[inline(never)]
+    fn rebuild_chain_cache(&mut self, font: FontId, head: FontId) -> &ExpandChainCache {
+        let index = font.0 as usize;
+        let info = self.entries[index].as_ref().expect("base font entry exists");
+        let mut min_r: Option<i32> = None;
+        let mut max_r: Option<i32> = None;
+        let mut note_ratio = |r: i32| {
+            min_r = Some(min_r.map_or(r, |m| m.min(r)));
+            max_r = Some(max_r.map_or(r, |m| m.max(r)));
+        };
+        if let Some(stretch) = info.stretch {
+            if let Some(si) = self.get(stretch) {
+                note_ratio(si.expand_ratio);
+            }
+        }
+        if let Some(shrink) = info.shrink {
+            if let Some(si) = self.get(shrink) {
+                note_ratio(si.expand_ratio);
+            }
+        }
+        let limit = self.entries.len();
+        let mut k = Some(head);
+        let mut steps = 0usize;
+        while let Some(id) = k {
+            let node = self.get(id);
+            let ratio = node.map_or(0, |n| n.expand_ratio);
+            note_ratio(ratio);
+            k = node.and_then(|n| n.elink);
+            steps += 1;
+            if steps > limit {
+                break;
+            }
+        }
+        let (min_ratio, dense_len) = match (min_r, max_r) {
+            (Some(lo), Some(hi)) => {
+                let span = (hi as i64 - lo as i64) + 1;
+                if span > 0 && (span as usize) <= MAX_DENSE_EXPAND_SPAN {
+                    (lo, span as usize)
+                } else {
+                    (0, 0)
+                }
+            }
+            _ => (0, 0),
+        };
+        let mut cache = ExpandChainCache {
+            generation: self.chain_generation,
+            head: Some(head),
+            min_ratio,
+            dense: vec![FontId::NULL; dense_len],
+            extra: Vec::new(),
+        };
+        let mut k = Some(head);
+        let mut steps = 0usize;
+        while let Some(id) = k {
+            let node = self.get(id);
+            let ratio = node.map_or(0, |n| n.expand_ratio);
+            cache.insert_if_absent(ratio, id);
+            k = node.and_then(|n| n.elink);
+            steps += 1;
+            if steps > limit {
+                break;
+            }
+        }
+        if self.chain_cache.len() <= index {
+            self.chain_cache.resize_with(index + 1, || None);
+        }
+        self.chain_cache[index] = Some(cache);
+        self.chain_cache[index].as_ref().expect("just populated")
+    }
+
+    /// Prepend `new` onto `font`'s `elink` chain and maintain or invalidate
+    /// the derivable lookup cache.
+    fn link_expanded(&mut self, font: FontId, new: FontId, e: i32) {
+        let old_head = self.get(font).and_then(|info| info.elink);
+        let new_had_links = self
+            .get(new)
+            .is_some_and(|info| info.in_elink_chain || info.elink.is_some());
+        {
+            let new_entry = self.entry(new);
+            new_entry.elink = old_head;
+            new_entry.in_elink_chain = true;
+        }
+        self.entry(font).elink = Some(new);
+        if new_had_links {
+            self.invalidate_chain_caches();
+            return;
+        }
+        let index = font.0 as usize;
+        if let Some(Some(cache)) = self.chain_cache.get_mut(index) {
+            if cache.generation == self.chain_generation && cache.head == old_head {
+                if !cache.record_head(new, e) {
+                    self.chain_cache[index] = None;
+                }
+            }
+        }
+    }
+
+    /// Reference linked-list traversal for tests verifying cache equivalence.
+    #[cfg(test)]
+    fn walk_elink(&self, font: FontId, e: i32) -> Option<FontId> {
+        let limit = self.entries.len();
+        let mut k = self.get(font).and_then(|info| info.elink);
+        let mut steps = 0usize;
+        while let Some(id) = k {
+            let node = self.get(id);
+            if node.map_or(0, |info| info.expand_ratio) == e {
+                return Some(id);
+            }
+            k = node.and_then(|info| info.elink);
+            steps += 1;
+            if steps > limit {
+                break;
+            }
+        }
+        None
     }
 
     /// True only before any `\pdffontexpand`/auto-expansion entry exists.
@@ -189,6 +414,10 @@ impl Vm {
             Some(info) => (info.step, info.auto_expand),
             None => (0, false),
         };
+        let mutates_linked = self
+            .font_expand
+            .get(k)
+            .is_some_and(|info| info.in_elink_chain || info.elink.is_some());
         let info = self.font_expand.entry(k);
         info.expand_ratio = e;
         info.step = step;
@@ -198,6 +427,9 @@ impl Vm {
         info.stretch = None;
         info.shrink = None;
         info.used = false;
+        if mutates_linked {
+            self.font_expand.invalidate_chain_caches();
+        }
     }
 
     /// `load_expand_font` (`pdftex.web:17522`).  A real TFM named
@@ -255,24 +487,12 @@ impl Vm {
     /// `get_expand_font` (`pdftex.web:17585`): search the base font's
     /// expanded-font list, creating and linking a new font when absent.
     pub(crate) fn get_expand_font(&mut self, font: FontId, e: i32) -> FontId {
-        let mut k = self.font_expand.get(font).and_then(|info| info.elink);
-        while let Some(id) = k {
-            if self
-                .font_expand
-                .get(id)
-                .map(|info| info.expand_ratio)
-                .unwrap_or(0)
-                == e
-            {
-                return id;
-            }
-            k = self.font_expand.get(id).and_then(|info| info.elink);
+        if let Some(id) = self.font_expand.lookup_expanded(font, e) {
+            return id;
         }
         let new = self.load_expand_font(font, e);
         if new != FontId::NULL {
-            let head = self.font_expand.get(font).and_then(|info| info.elink);
-            self.font_expand.entry(new).elink = head;
-            self.font_expand.entry(font).elink = Some(new);
+            self.font_expand.link_expanded(font, new, e);
         }
         new
     }
@@ -363,7 +583,14 @@ impl Vm {
             }
         }
         if expand_ratio != 0 {
+            let mutates_linked = self
+                .font_expand
+                .get(font)
+                .is_some_and(|info| info.in_elink_chain && info.expand_ratio != expand_ratio);
             self.font_expand.entry(font).expand_ratio = expand_ratio;
+            if mutates_linked {
+                self.font_expand.invalidate_chain_caches();
+            }
         }
     }
 
@@ -1105,5 +1332,83 @@ mod tests {
         vm.font_codes.reset();
         assert_eq!(vm.font_codes.ef(base, b'a'), 1000);
         assert_eq!(vm.font_codes.lp(base, b'a'), 0);
+    }
+
+    #[test]
+    fn derivable_expand_chain_cache_matches_elink_across_population_reuse_mutation_and_clone() {
+        let (mut vm, base) = vm_with_font();
+        vm.set_expand_params(base, true, 20, 20, 1, 0);
+
+        // Populate every step in -20..=20 in mixed order, verifying exact
+        // agreement with the authoritative elink walk and stable FontId order.
+        let mut created = Vec::new();
+        for e in [-20, 20, 10, -10, 1, -1, 15, -15, 7, -7, 20, -20] {
+            let expected_before = vm.font_expand.walk_elink(base, e);
+            let id = vm.get_expand_font(base, e);
+            assert_ne!(id, FontId::NULL);
+            if let Some(prev) = expected_before {
+                assert_eq!(id, prev, "existing ratio {e} must return identical FontId");
+            } else {
+                created.push((e, id));
+            }
+            assert_eq!(vm.font_expand.walk_elink(base, e), Some(id));
+            assert_eq!(vm.font_expand.lookup_expanded(base, e), Some(id));
+        }
+
+        // Absent ratios must stay absent without creating fonts prematurely.
+        let fonts_before = vm.fonts.len();
+        for absent in [-19, 0, 2, 19, 25, -500, 2500] {
+            assert_eq!(vm.font_expand.walk_elink(base, absent), None);
+            assert_eq!(vm.font_expand.lookup_expanded(base, absent), None);
+        }
+        assert_eq!(vm.fonts.len(), fonts_before);
+
+        // Out-of-window ratio (> MAX_DENSE_EXPAND_SPAN from -20..=20) still
+        // works via the fallback list and matches elink.
+        let extreme = vm.get_expand_font(base, 2500);
+        assert_ne!(extreme, FontId::NULL);
+        assert_eq!(vm.font_expand.walk_elink(base, 2500), Some(extreme));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 2500), Some(extreme));
+
+        // Clone isolation: mutating a cloned FontExpandStore must not corrupt
+        // the original store's cache or elink chain.
+        let mut cloned_store = vm.font_expand.clone();
+        assert_eq!(cloned_store.lookup_expanded(base, 10), vm.font_expand.walk_elink(base, 10));
+        cloned_store.reset();
+        assert!(cloned_store.is_empty());
+        assert_eq!(cloned_store.lookup_expanded(base, 10), None);
+        assert_eq!(vm.font_expand.lookup_expanded(base, 10), vm.font_expand.walk_elink(base, 10));
+
+        // Multi-base reuse via `load_expand_font` (same TFM name & size):
+        // reusing a linked variant from `base`'s chain mutates its `elink`
+        // and must invalidate stale caches so both bases match `walk_elink`.
+        let mut twin_info = vm.font(base).clone();
+        twin_info.id_text = "probe_twin".to_string();
+        let twin = vm.install_parsed_font(ParsedFont {
+            info: twin_info,
+            params: vec![0; 7],
+        });
+        vm.set_expand_params(twin, true, 20, 20, 1, 0);
+        // `twin` reused `probe+20` and `probe-20` which were at the tail of `base`.
+        for e in [-20, -15, -10, -7, -1, 1, 7, 10, 15, 20, 2500] {
+            assert_eq!(
+                vm.font_expand.lookup_expanded(base, e),
+                vm.font_expand.walk_elink(base, e),
+                "base cache diverged from elink at ratio {e} after twin reuse"
+            );
+            assert_eq!(
+                vm.font_expand.lookup_expanded(twin, e),
+                vm.font_expand.walk_elink(twin, e),
+                "twin cache diverged from elink at ratio {e} after twin reuse"
+            );
+        }
+
+        // Mutating an already-linked variant's `expand_ratio` via
+        // `set_expand_params` must also invalidate stale caches.
+        let plus10 = vm.font_expand.walk_elink(base, 10).expect("plus10 on base");
+        vm.set_expand_params(plus10, true, 0, 0, 1, 12);
+        assert_eq!(vm.font_expand.lookup_expanded(base, 10), vm.font_expand.walk_elink(base, 10));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 12), vm.font_expand.walk_elink(base, 12));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 12), Some(plus10));
     }
 }
