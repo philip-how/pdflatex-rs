@@ -293,7 +293,7 @@ Grok High scoped GO on the exercised Linux x86_64 Poppler 25.03 / FreeType
 locally from the reviewed source. No timing rerun or wider ABI claim.
 `node:delegated-task:command%3Amcp%3A452ced56-e853-40bf-9f85-ac72450e9ae4%3Adelegate-task%3A0c65a6a9-629b-4e41-85f9-3f16ee21fbad`.
 
-Active Neon High paired interactive comparison from `51547e6a`: same warm
+Completed Neon High paired interactive comparison from `51547e6a`: same warm
 paper, early page 2 and retained late page 27, real source writes through
 identical warm Poppler viewport raster against fresh pdfTeX. No production
 changes. 75-minute cap.
@@ -301,6 +301,12 @@ changes. 75-minute cap.
 Root reclaimed 367,162,752 B of inactive compiler libraries with no writers
 and 3,580 pins unchanged. Free before launch 5,177,438,208 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-compare-pdftex.json`.
+Docs-only results in `interactive-pdftex-02010-2026-12-06/REPORT.md`.
+Paired source-write-to-decoded-viewport medians with the same warm renderer:
+page 2 was 34.344 vs 284.627 ms (8.348x per-pair median speedup), page 27
+was 27.652 vs 279.013 ms (10.090x). Exact pixels across all edited pairs.
+Prepared checkpoints and worker startup are measured separately. Completing
+and saving the latex-rs document took 207.544 / 45.788 ms including preview.
 
 ## Provider switch and resume
 

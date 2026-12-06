@@ -1,0 +1,28 @@
+=== Full-PDF cross-engine verification (scripts/pdf-verify.py) ===
+--- p2_early_endpreamble-p0 ---
+pdf-verify: 27 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-pdftex-02010-bench-2026-12-06/outputs/p2_early_endpreamble-p0-arm-b.pdf
+RESULT: PASS (rc=0)
+--- p2_early_endpreamble-pair7 ---
+pdf-verify: 27 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-pdftex-02010-bench-2026-12-06/outputs/p2_early_endpreamble-pair7-arm-b.pdf
+RESULT: PASS (rc=0)
+--- p27_late_page25_checkpoint-p0 ---
+pdf-verify: 27 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-pdftex-02010-bench-2026-12-06/outputs/p27_late_page25_checkpoint-p0-arm-b.pdf
+RESULT: PASS (rc=0)
+--- p27_late_page25_checkpoint-pair7 ---
+pdf-verify: 27 page(s), media, normalized streams and 144 dpi rasters match /var/tmp/lrs-pdftex-02010-bench-2026-12-06/outputs/p27_late_page25_checkpoint-pair7-arm-b.pdf
+RESULT: PASS (rc=0)
+=== Text verification of edited markers in preview & full PDFs ===
+[p2 preview pages]
+Pages:           1
+Page size:       612 x 792 pts (letter)
+[p2 preview Bergm07]
+37:that the K-energy restricted to the Bergm07 metrics is given as follows:
+[p2 arm-b page 2 Bergm07]
+37:that the K-energy restricted to the Bergm07 metrics is given as follows:
+[p27 preview pages]
+Pages:           1
+Page size:       612 x 792 pts (letter)
+[p27 preview Edited]
+40:Edited page-27 suffix revision 7 after retained checkpoint.
+[p27 arm-b page 27 Edited]
+40:Edited page-27 suffix revision 7 after retained checkpoint.

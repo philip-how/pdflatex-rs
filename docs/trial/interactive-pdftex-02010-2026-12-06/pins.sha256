@@ -1,0 +1,13 @@
+d9a78a808addf734021e7ff4e985a176dbca8cde1c75580e80e5ed3227e0ce2c  /var/tmp/lrs-pdftex-02010-bench-2026-12-06/lrs_vm-51547e6a-bench-release
+d5d4f5d283c0b3def269d88a1e8c5d36e6962e1cb89292eefbe4aa36b6d50098  /var/tmp/lrs-pdftex-02010-bench-2026-12-06/workers/lrs-poppler-worker-51547e6a
+6e7ac9066f4656ab70db5f665868bc48545064bea074b6d7ef9bea8cd3fbfa33  /var/tmp/lrs-pdftex-02010-bench-2026-12-06/workers/lrs-poppler-worker-51547e6a-pidx1
+0ca1ff64a2f26e3e742eb4aa40c73f4ae5f337bc1be8a739333384be3dd8a8bd  /var/tmp/lrs-pdftex-02010-bench-2026-12-06/workers/lrs-poppler-worker-51547e6a-pidx26
+1c5ff71156ee990c3a18402cf06d3671ecf748bd84fb3983dbd5d62b600bc40b  /home/philip/.TinyTeX/bin/x86_64-linux/pdftex
+4fb197f633d4b0924776913d11f87e29db1713d37e97b28e764d1e7c01260946  /home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt
+a527f09a4bfdee2c0bcd1457912932d1ccbda9d9ec64d3481dd37c91fa78eaea  /home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt
+8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375  /home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate/main.tex
+d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca  /home/philip/.cache/latex-rs-perf-fontfor-2026-11-14/verification/runs/arxiv-2401.02010/candidate/main.aux
+8245af491b9992db1e160d4ed16b97b3e60e4de1a40b6a942b9d8d1e19cb6dda  /usr/lib/x86_64-linux-gnu/libpoppler-cpp.so.2.0.0
+6c315e59db2a0829ecdfb6c791ad3f56bc9bd508266d20adc22238df447a74a3  /usr/bin/pdftoppm
+451784e28a4593637573e534d9be4c4487a3cccffae22a71e93162faa84de23c  /usr/bin/pdftotext
+5ca99a665d4655d10ba414bb48c76cf7a23335e5a8e2421104cd07069494580b  /usr/bin/pdfinfo
