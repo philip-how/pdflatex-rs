@@ -214,7 +214,7 @@ impl Vm {
             _ => return false,
         };
         let mut idx = base + lvl.loc;
-        let cmds = &state.eqtb.cmds;
+        let fast = &state.eqtb.fast;
         let mut align_state = state.align_state;
         while idx < end {
             let t = slice[idx];
@@ -237,7 +237,7 @@ impl Vm {
                     }
                 }
                 TokenKind::Cs(cs) => {
-                    let cmd = cmds[cs.0 as usize];
+                    let cmd = fast[cs.0 as usize].cmd;
                     if cmd != IF_TEST
                         && cmd != FI_OR_ELSE
                         && cmd < OUTER_CALL

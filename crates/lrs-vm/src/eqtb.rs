@@ -1087,11 +1087,101 @@ impl SaveEntry {
     }
 }
 
+/// Fast deterministic multiply-xor-rotate hasher (FxHash) for internal
+/// control-sequence and primitive name tables.  Avoids SipHash overhead on
+/// every `\csname` and file-level control-sequence scan without adding crate
+/// dependencies.
+const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
+
+#[derive(Default)]
+pub struct CsHasher(u64);
+
+impl CsHasher {
+    #[inline(always)]
+    fn mix(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(FX_SEED);
+    }
+}
+
+impl std::hash::Hasher for CsHasher {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, mut bytes: &[u8]) {
+        while bytes.len() >= 8 {
+            let word = u64::from_ne_bytes(bytes[..8].try_into().unwrap());
+            self.mix(word);
+            bytes = &bytes[8..];
+        }
+        if bytes.len() >= 4 {
+            let word = u32::from_ne_bytes(bytes[..4].try_into().unwrap()) as u64;
+            self.mix(word);
+            bytes = &bytes[4..];
+        }
+        if bytes.len() >= 2 {
+            let word = u16::from_ne_bytes(bytes[..2].try_into().unwrap()) as u64;
+            self.mix(word);
+            bytes = &bytes[2..];
+        }
+        if let Some(&b) = bytes.first() {
+            self.mix(b as u64);
+        }
+    }
+
+    #[inline(always)]
+    fn write_usize(&mut self, i: usize) {
+        self.mix(i as u64);
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct CsBuildHasher;
+
+impl std::hash::BuildHasher for CsBuildHasher {
+    type Hasher = CsHasher;
+
+    #[inline(always)]
+    fn build_hasher(&self) -> Self::Hasher {
+        CsHasher(0)
+    }
+}
+
+pub type CsHashMap<K, V> = HashMap<K, V, CsBuildHasher>;
+
+/// Compact parallel command/value entry mirroring `meanings[i]` (8 bytes per
+/// CS instead of 32 bytes) so token-stream reads fetch `(cmd, chr)` in one
+/// cache line without touching `meanings` or dispatching `Payload::as_value`.
+/// Derived on format load; not serialized in `.lfmt`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(C)]
+pub(crate) struct FastMeaning {
+    pub cmd: u16,
+    pub chr: i32,
+}
+
+impl FastMeaning {
+    pub const UNDEFINED: FastMeaning = FastMeaning {
+        cmd: cmd::UNDEFINED_CS,
+        chr: 0,
+    };
+
+    #[inline]
+    pub fn from_meaning(meaning: &Meaning) -> FastMeaning {
+        FastMeaning {
+            cmd: meaning.cmd,
+            chr: meaning.payload.as_value(),
+        }
+    }
+}
+
 /// Immutable frozen prefix of a [`CsTable`] shared across snapshots and
 /// derived branches via `Arc`.
 struct CsBase {
     names: Vec<Option<Vec<u8>>>,
-    hash: HashMap<Vec<u8>, CsId>,
+    hash: CsHashMap<Vec<u8>, CsId>,
 }
 
 /// Local entry count above which [`CsTable::freeze_shared`] flattens into a
@@ -1116,15 +1206,15 @@ pub struct CsTable {
     overrides: Vec<(usize, Vec<u8>)>,
     /// Multiletter names interned after `base` was frozen (disjoint from
     /// `base.hash`), or all interned names when `base` is `None`.
-    hash: HashMap<Vec<u8>, CsId>,
+    hash: CsHashMap<Vec<u8>, CsId>,
 }
 
 /// Format representation of [`CsTable::hash`]: serializes as a deterministic
 /// sorted sequence of `(Vec<u8>, CsId)` entries, and deserializes directly into
-/// the runtime `HashMap` via bulk byte-slice reads without an intermediate `Vec`.
+/// the runtime `CsHashMap` via bulk byte-slice reads without an intermediate `Vec`.
 enum FormatCsHash {
     Sorted(Vec<(Vec<u8>, CsId)>),
-    Map(HashMap<Vec<u8>, CsId>),
+    Map(CsHashMap<Vec<u8>, CsId>),
 }
 
 impl serde::Serialize for FormatCsHash {
@@ -1162,7 +1252,7 @@ impl<'de> serde::Deserialize<'de> for FormatCsHash {
                 mut seq: A,
             ) -> Result<Self::Value, A::Error> {
                 let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
-                let mut map = HashMap::with_capacity(cap);
+                let mut map = CsHashMap::with_capacity_and_hasher(cap, CsBuildHasher);
                 while let Some((crate::snapshot::BulkByteVec(name), cs)) = seq.next_element()? {
                     map.insert(name, cs);
                 }
@@ -1421,7 +1511,7 @@ impl CsTable {
             base: None,
             names,
             overrides: Vec::new(),
-            hash: HashMap::new(),
+            hash: CsHashMap::with_hasher(CsBuildHasher),
         }
     }
 
@@ -1637,11 +1727,11 @@ impl<T: Clone> RegFile<T> {
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
-    /// Compact parallel command-code table mirroring `meanings[i].cmd`
-    /// (2 bytes per CS instead of 32 bytes) so token-list scanning and
-    /// conditional skipping stay cache-hot.  Derived on format load; not
-    /// serialized in `.lfmt`.
-    pub(crate) cmds: Vec<u16>,
+    /// Compact parallel `(cmd, chr)` table mirroring `meanings[i]` (8 bytes per
+    /// CS instead of 32 bytes) so token-stream scanning, conditional skipping,
+    /// and `get_next` stay cache-hot without dispatching `Payload::as_value`.
+    /// Derived on format load; not serialized in `.lfmt`.
+    pub(crate) fast: Vec<FastMeaning>,
     /// Frozen identifiers for font ids at or above [`FONT_ID_SLOTS`].
     ///
     /// The low ids have permanent eqtb addresses (`font_id_base + f`), as
@@ -1658,7 +1748,7 @@ pub struct Eqtb {
     pub primitive_names: BTreeSet<Vec<u8>>,
     /// pdfTeX's `prim_lookup` table: primitive names and their permanent
     /// meaning, unaffected by later `\def`/`\let`.
-    pub primitives: HashMap<Vec<u8>, (u16, i32)>,
+    pub primitives: CsHashMap<Vec<u8>, (u16, i32)>,
     pub save_stack: Vec<SaveEntry>,
     pub cur_level: Level,
     pub cur_group: u8,
@@ -1751,7 +1841,7 @@ impl Eqtb {
         let Eqtb {
             cs,
             meanings,
-            cmds: _,
+            fast: _,
             font_id_cs: _,
             primitive_names,
             primitives,
@@ -1866,7 +1956,7 @@ impl Eqtb {
             par_shape_level,
         } = value;
         let cs = CsTable::restore_format(cs);
-        let primitives: HashMap<Vec<u8>, (u16, i32)> = primitives.into_iter().collect();
+        let primitives: CsHashMap<Vec<u8>, (u16, i32)> = primitives.into_iter().collect();
         let meanings = meanings
             .into_iter()
             .map(|m| Meaning::restore_format(m, resolver))
@@ -1880,11 +1970,11 @@ impl Eqtb {
             .map(|r| resolver.resolve(r))
             .collect::<Result<Vec<_>, _>>()?;
         let toks_regs = toks_regs.restore_format(resolver)?;
-        let cmds = meanings.iter().map(|m| m.cmd).collect();
+        let fast = meanings.iter().map(FastMeaning::from_meaning).collect();
         let mut eqtb = Eqtb {
             cs,
             meanings,
-            cmds,
+            fast,
             font_id_cs: BTreeMap::new(),
             primitive_names,
             primitives,
@@ -1925,10 +2015,10 @@ impl Eqtb {
         let mut eqtb = Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
-            cmds: vec![cmd::UNDEFINED_CS; HASH_BASE],
+            fast: vec![FastMeaning::UNDEFINED; HASH_BASE],
             font_id_cs: BTreeMap::new(),
             primitive_names: BTreeSet::new(),
-            primitives: HashMap::new(),
+            primitives: CsHashMap::with_hasher(CsBuildHasher),
             save_stack: Vec::new(),
             cur_level: Level::ONE,
             cur_group: cmd::BOTTOM_LEVEL,
@@ -2035,7 +2125,7 @@ impl Eqtb {
         let cs = self.cs.lookup_or_insert(name);
         if cs.0 as usize >= self.meanings.len() {
             self.meanings.push(Meaning::undefined());
-            self.cmds.push(cmd::UNDEFINED_CS);
+            self.fast.push(FastMeaning::UNDEFINED);
         }
         cs
     }
@@ -2125,11 +2215,11 @@ impl Eqtb {
     /// Compatibility accessors used by the scanner; indices are CsIds.
     #[inline]
     pub fn eq_type(&self, p: usize) -> u16 {
-        self.cmds[p]
+        self.fast[p].cmd
     }
     #[inline]
     pub fn equiv(&self, p: usize) -> i32 {
-        self.meanings[p].payload.as_value()
+        self.fast[p].chr
     }
 
     pub fn meaning(&self, cs: CsId) -> &Meaning {
@@ -2138,7 +2228,7 @@ impl Eqtb {
 
     #[inline]
     pub fn cmd(&self, cs: CsId) -> u16 {
-        self.cmds[cs.0 as usize]
+        self.fast[cs.0 as usize].cmd
     }
 
     #[inline]
@@ -2154,16 +2244,16 @@ impl Eqtb {
 
     #[inline]
     pub fn value(&self, cs: CsId) -> i32 {
-        self.meanings[cs.0 as usize].payload.as_value()
+        self.fast[cs.0 as usize].chr
     }
 
     #[inline]
     pub(crate) fn set_meaning_direct(&mut self, index: usize, meaning: Meaning) {
         if index >= self.meanings.len() {
             self.meanings.resize(index + 1, Meaning::undefined());
-            self.cmds.resize(index + 1, cmd::UNDEFINED_CS);
+            self.fast.resize(index + 1, FastMeaning::UNDEFINED);
         }
-        self.cmds[index] = meaning.cmd;
+        self.fast[index] = FastMeaning::from_meaning(&meaning);
         self.meanings[index] = meaning;
     }
 
@@ -2254,9 +2344,9 @@ impl Eqtb {
 
     pub fn assign_meaning(&mut self, cs: CsId, meaning: Meaning, global: bool) {
         let p = cs.0 as usize;
-        let cmd = meaning.cmd;
+        let fast = FastMeaning::from_meaning(&meaning);
         if global {
-            self.cmds[p] = cmd;
+            self.fast[p] = fast;
             self.meanings[p] = Meaning {
                 level: Level::ONE,
                 ..meaning
@@ -2272,7 +2362,7 @@ impl Eqtb {
                 level,
             });
         }
-        self.cmds[p] = cmd;
+        self.fast[p] = fast;
         self.meanings[p] = Meaning {
             level: self.cur_level,
             ..meaning
@@ -2576,7 +2666,7 @@ impl Eqtb {
         match (loc, old) {
             (Location::Meaning(cs), OldValue::Meaning(m)) => {
                 let p = cs.0 as usize;
-                self.cmds[p] = m.cmd;
+                self.fast[p] = FastMeaning::from_meaning(&m);
                 self.meanings[p] = m;
             }
             (Location::IntParam(c), OldValue::Int(v)) => {
@@ -2835,5 +2925,83 @@ mod tests {
         let bytes_big_ref =
             bincode::serialize(&big_ref.capture_format(&mut cap_big_ref)).expect("serialize big_ref");
         assert_eq!(bytes_flat, bytes_big_ref);
+    }
+
+    #[test]
+    fn fast_meaning_table_and_cs_hasher_stay_synced_across_mutations_and_format_roundtrip() {
+        let mut eqtb = Eqtb::new();
+        let assert_synced = |eqtb: &Eqtb| {
+            assert_eq!(eqtb.fast.len(), eqtb.meanings.len());
+            for (i, m) in eqtb.meanings.iter().enumerate() {
+                assert_eq!(
+                    eqtb.fast[i],
+                    FastMeaning::from_meaning(m),
+                    "fast[{i}] diverged from meanings[{i}]"
+                );
+                assert_eq!(eqtb.eq_type(i), m.cmd);
+                assert_eq!(eqtb.equiv(i), m.payload.as_value());
+            }
+        };
+
+        // Exercise every byte-length tail path in CsHasher (0, 1, 2..19, 32).
+        let mut ids = Vec::new();
+        for len in 0..=20usize {
+            let name: Vec<u8> = (0..len).map(|i| b'a' + (i % 26) as u8).collect();
+            let cs = eqtb.id_lookup(&name);
+            assert_eq!(eqtb.lookup(&name), Some(cs));
+            ids.push((name, cs));
+        }
+        let long_name = b"abcdefghijklmnopqrstuvwxyz012345";
+        let long_cs = eqtb.id_lookup(long_name);
+        assert_eq!(eqtb.lookup(long_name), Some(long_cs));
+        assert_synced(&eqtb);
+
+        // Diverse payloads through local assign, global assign, and group restore.
+        let payloads = [
+            (cmd::CHAR_GIVEN, Payload::Char(0x41)),
+            (cmd::ASSIGN_INT, Payload::IntParam(12)),
+            (cmd::ASSIGN_DIMEN, Payload::DimenReg(7)),
+            (cmd::CALL, Payload::Macro(TokenList::default())),
+            (cmd::LONG_CALL, Payload::ProtectedMacro(TokenList::default())),
+            (cmd::DEF_CODE, Payload::Code(CodeKind::Math)),
+            (cmd::DEF_FAMILY, Payload::MathFont(FontSub::Script)),
+            (cmd::REGISTER, Payload::Register(RegKind::Glue)),
+            (cmd::SET_FONT, Payload::Font(FontId(42))),
+            (cmd::RELAX, Payload::Int(256)),
+        ];
+
+        eqtb.cur_level = Level(2);
+        for (idx, (c, p)) in payloads.iter().enumerate() {
+            let cs = ids[idx + 2].1;
+            eqtb.assign_meaning(cs, Meaning::new(*c, p.clone()), false);
+        }
+        assert_synced(&eqtb);
+
+        // Format capture + restore rebuilds `fast` identically and preserves all lookups.
+        let mut capture = TokenCapture::new();
+        let captured = eqtb.clone().capture_format(&mut capture);
+        let bytes = bincode::serialize(&captured).expect("serialize FormatEqtb");
+        let decoded: FormatEqtb = bincode::deserialize(&bytes).expect("deserialize FormatEqtb");
+        let resolver = TokenResolver::new(capture.into_table());
+        let restored = Eqtb::restore_format(decoded, &resolver).expect("restore FormatEqtb");
+        assert_synced(&restored);
+        for (name, cs) in &ids {
+            assert_eq!(restored.lookup(name), Some(*cs));
+        }
+        assert_eq!(restored.lookup(long_name), Some(long_cs));
+
+        // Restore all saved local meanings and verify `fast` reverts too.
+        while let Some(entry) = eqtb.save_stack.pop() {
+            if let SaveEntry::Restore { loc, old, level } = entry {
+                eqtb.restore_location(loc, old, level);
+            }
+        }
+        eqtb.cur_level = Level::ONE;
+        assert_synced(&eqtb);
+        for idx in 0..payloads.len() {
+            let cs = ids[idx + 2].1;
+            assert_eq!(eqtb.cmd(cs), cmd::UNDEFINED_CS);
+            assert_eq!(eqtb.value(cs), 0);
+        }
     }
 }

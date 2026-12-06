@@ -110,6 +110,12 @@ impl Token {
 
     // ----- inspection ---------------------------------------------------
 
+    /// Raw packed word for tight scanner fast paths within `lrs-vm`.
+    #[inline(always)]
+    pub(crate) const fn raw(self) -> u32 {
+        self.0
+    }
+
     #[inline]
     pub fn kind(self) -> TokenKind {
         if self.0 >= CS_TOKEN_FLAG {

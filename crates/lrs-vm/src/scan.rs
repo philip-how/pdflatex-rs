@@ -255,8 +255,63 @@ impl Vm {
     }
 
     pub fn back_list(&mut self, tokens: Vec<Token>) {
-        let list = TokenList::new(tokens);
-        self.begin_token_list(list, BACKED_UP);
+        match tokens.len() {
+            0 => {}
+            1 => self.push_backed_up_token(tokens[0]),
+            _ => {
+                let list = TokenList::new(tokens);
+                self.begin_token_list(list, BACKED_UP);
+            }
+        }
+    }
+
+    #[inline]
+    pub(crate) fn back_token_list(&mut self, list: TokenList) {
+        match list.len() {
+            0 => {}
+            1 => self.push_backed_up_token(list.as_slice()[0]),
+            _ => self.begin_token_list(list, BACKED_UP),
+        }
+    }
+
+    #[inline]
+    fn byte_to_str_tok(b: u8) -> Token {
+        if b == b' ' {
+            Token::space()
+        } else {
+            Token::other(b)
+        }
+    }
+
+    fn back_bytes_as_tokens(&mut self, bytes: &[u8]) {
+        match bytes.len() {
+            0 => {}
+            1 => self.push_backed_up_token(Self::byte_to_str_tok(bytes[0])),
+            _ => self.begin_token_list(TokenList::from_bytes(bytes), BACKED_UP),
+        }
+    }
+
+    fn clear_string_buf_reusing(&mut self) {
+        self.string_buf.clear();
+        if self.string_buf.capacity() > 4096 {
+            self.string_buf = Vec::new();
+        }
+    }
+
+    fn back_string_buf_as_tokens(&mut self) {
+        match self.string_buf.len() {
+            0 => {}
+            1 => {
+                let tok = Self::byte_to_str_tok(self.string_buf[0]);
+                self.clear_string_buf_reusing();
+                self.push_backed_up_token(tok);
+            }
+            _ => {
+                let list = TokenList::from_bytes(&self.string_buf);
+                self.clear_string_buf_reusing();
+                self.begin_token_list(list, BACKED_UP);
+            }
+        }
     }
 
     // §403: scan_int.
@@ -976,7 +1031,7 @@ impl Vm {
             self.string_buf.clear();
             self.show_token_list(list.as_slice(), 0, None, 10_000_000);
             self.selector = old;
-            return TokenList::new(self.str_toks());
+            return self.str_toks_list();
         }
         self.get_x_token();
         self.scan_something_internal(ValueLevel::Toks, false);
@@ -1005,26 +1060,60 @@ impl Vm {
             ScannedValue::Font(_) | ScannedValue::Toks(_) => {}
         }
         self.selector = old;
-        TokenList::new(self.str_toks())
+        self.str_toks_list()
     }
 
-    pub(crate) fn str_toks(&mut self) -> Vec<Token> {
-        let bytes = std::mem::take(&mut self.string_buf);
-        bytes
-            .into_iter()
-            .map(|b| {
-                if b == b' ' {
-                    Token::space()
-                } else {
-                    Token::other(b)
-                }
-            })
-            .collect()
+    pub(crate) fn str_toks_list(&mut self) -> TokenList {
+        let list = TokenList::from_bytes(&self.string_buf);
+        self.clear_string_buf_reusing();
+        list
     }
 
     pub fn ins_the_toks(&mut self) {
-        let toks = self.the_toks();
-        self.back_list(toks.as_slice().to_vec());
+        if self.cur_chr % 2 == 1 {
+            let c = self.cur_chr;
+            let list = self.scan_general_text();
+            if c == 1 {
+                self.back_token_list(list);
+                return;
+            }
+            let old = self.selector;
+            self.selector = crate::NEW_STRING;
+            self.string_buf.clear();
+            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+            self.selector = old;
+            self.back_string_buf_as_tokens();
+            return;
+        }
+        self.get_x_token();
+        self.scan_something_internal(ValueLevel::Toks, false);
+        match self.cur_val.clone() {
+            ScannedValue::Toks(list) => {
+                self.back_token_list(list);
+                return;
+            }
+            ScannedValue::Font(f) => {
+                let cs = self.eqtb.font_identifier_cs(f);
+                self.push_backed_up_token(Token::cs(cs));
+                return;
+            }
+            _ => {}
+        }
+        let old = self.selector;
+        self.selector = crate::NEW_STRING;
+        self.string_buf.clear();
+        match self.cur_val.clone() {
+            ScannedValue::Int(v) => self.print_int(v),
+            ScannedValue::Dimen(v) => {
+                self.print_scaled(v);
+                self.print_str("pt");
+            }
+            ScannedValue::Glue(spec) => self.print_spec(&spec, "pt"),
+            ScannedValue::MuGlue(spec) => self.print_spec(&spec, "mu"),
+            ScannedValue::Font(_) | ScannedValue::Toks(_) => {}
+        }
+        self.selector = old;
+        self.back_string_buf_as_tokens();
     }
 
     // §466: conv_toks.  etex.ch §27.468 and pdftex.web §50 extend the
@@ -1033,14 +1122,13 @@ impl Vm {
         let c = self.cur_chr;
         // `\expanded` inserts a fully expanded token list (`pdftex.web` §50).
         if c == crate::expand::EXPANDED_CODE {
-            let list = self.scan_toks(false, true);
-            self.back_list(list);
+            let list = self.scan_toks_owned(false, true);
+            self.back_token_list(list);
             return;
         }
         if (7..=32).contains(&c) {
             let bytes = self.pdf_convert_bytes(c);
-            let toks = Self::string_tokens(&bytes);
-            self.back_list(toks.as_slice().to_vec());
+            self.back_bytes_as_tokens(&bytes);
             return;
         }
         // Scan the argument before switching the selector, like the WEB code.
@@ -1084,8 +1172,7 @@ impl Vm {
             _ => {}
         }
         self.selector = old;
-        let toks = self.str_toks();
-        self.back_list(toks);
+        self.back_string_buf_as_tokens();
     }
 
     // §473: scan_toks.  The working list is `scan_toks_head` itself: that
@@ -1311,7 +1398,7 @@ impl Vm {
                 _ => return false,
             };
             let mut idx = base + lvl.loc;
-            let cmds = &state.eqtb.cmds;
+            let fast = &state.eqtb.fast;
             let mut align_state = state.align_state;
             let mut unbal = *unbalance;
             while idx < end {
@@ -1361,7 +1448,7 @@ impl Vm {
                         }
                     }
                     TokenKind::Cs(cs) => {
-                        let cmd = cmds[cs.0 as usize];
+                        let cmd = fast[cs.0 as usize].cmd;
                         if cmd < OUTER_CALL
                             && !(macro_def && cmd == MAC_PARAM)
                             && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)

@@ -229,16 +229,6 @@ impl Vm {
         std::mem::take(&mut self.string_buf)
     }
 
-    /// Convert a string to character tokens, as `str_toks` does.
-    pub(crate) fn string_tokens(bytes: &[u8]) -> TokenList {
-        TokenList::new(
-            bytes
-                .iter()
-                .map(|&b| if b == b' ' { Token::space() } else { Token::other(b) })
-                .collect(),
-        )
-    }
-
     // §390-399: macro_call.
     pub fn macro_call(&mut self) {
         // Fast path for zero-parameter macros without tracing: no argument
@@ -592,7 +582,7 @@ impl Vm {
                 _ => return false,
             };
             let mut idx = base + lvl.loc;
-            let cmds = &state.eqtb.cmds;
+            let fast = &state.eqtb.fast;
             let mut align_state = state.align_state;
             let par_loc = state.par_loc;
             let allow_par = state.long_state == LONG_CALL;
@@ -635,7 +625,7 @@ impl Vm {
                         }
                     }
                     TokenKind::Cs(cs) => {
-                        let cmd = cmds[cs.0 as usize];
+                        let cmd = fast[cs.0 as usize].cmd;
                         if (allow_par || cs != par_loc)
                             && cmd < OUTER_CALL
                             && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
@@ -705,11 +695,9 @@ fn expand_no_expand(vm: &mut Vm) {
     let t = vm.cur_tok;
     vm.back_input();
     if t.is_cs() {
-        let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
-        let list = TokenList::new(vec![marker, t]);
         let idx = vm.input_stack.len() - 1;
         let level = &mut vm.input_stack[idx];
-        level.source = TokenSource::List(list);
+        level.source = TokenSource::DontExpand(t);
         level.start = 0;
         level.loc = 0;
     }
@@ -847,9 +835,15 @@ mod tests {
         assert_eq!(macro_body_string(&mut vm, b"resAlign"), "B");
         assert!(vm.param_stack.is_empty(), "param_stack leaked");
         assert!(vm.param_tokens.is_empty(), "param_tokens leaked");
-        assert_eq!(vm.eqtb.cmds.len(), vm.eqtb.meanings.len());
+        // Verify eqtb.fast stays synchronized with eqtb.meanings across
+        // local/global definitions and group restores.
+        assert_eq!(vm.eqtb.fast.len(), vm.eqtb.meanings.len());
         for (i, m) in vm.eqtb.meanings.iter().enumerate() {
-            assert_eq!(vm.eqtb.cmds[i], m.cmd, "cmds[{i}] drifted from meanings[{i}]");
+            assert_eq!(
+                vm.eqtb.fast[i],
+                crate::eqtb::FastMeaning::from_meaning(m),
+                "fast[{i}] drifted from meanings[{i}]"
+            );
         }
 
         // 2. Non-\long macro rejects \par inside braced argument while \long accepts it,
@@ -929,5 +923,65 @@ mod tests {
         assert_eq!(top.token_list_len(), 2);
         assert_eq!(top.token_at(0, &restored.param_tokens), Some(arg_toks[0]));
         assert_eq!(top.token_at(1, &restored.param_tokens), Some(arg_toks[1]));
+    }
+
+    #[test]
+    fn get_next_fast_path_handles_backed_up_noexpand_params_braces_and_align_tab() {
+        // Exercises try_get_next_fast + get_next_slow + end_token_list across:
+        // - List, Param, and BackedUp sources (\expandafter, \noexpand)
+        // - Character tokens (LETTER, OTHER_CHAR, SPACER, LEFT_BRACE, RIGHT_BRACE, MATH_SHIFT)
+        // - Non-macro CS payloads (\chardef, \countdef, \let to &)
+        // - Alignment tab via macro expansion (`\let\tab=&`) at align_state == 0
+        let mut vm = run_tex(
+            "\\chardef\\cA=65 \\countdef\\cnt=0 \\cnt=7 \\count1=123 \\def\\foo{x}\
+             \\def\\wrap#1#2{\\expandafter\\ifx#1#2T\\else F\\fi}\
+             \\edef\\res{\\wrap\\foo x|\\wrap\\foo y|\\number\\cA|\\the\\cnt|\\the\\count1|\\string a|\\detokenize{ab}}\
+             \\edef\\kept{\\noexpand\\foo}\
+             \\let\\tab=&\
+             \\setbox0=\\vbox{\\halign{#\\hfil\\tab#\\hfil\\cr a\\tab b\\cr}}\
+             \\setbox1=\\hbox{$x+y$}",
+        );
+        assert!(
+            !vm.exit_failure(),
+            "unexpected error: {:?} {:?}",
+            vm.help_line,
+            vm.history
+        );
+        let res_cs = vm.eqtb.lookup(b"res").expect("res defined");
+        let res_str = match vm.eqtb.payload(res_cs).macro_slice() {
+            Some(s) => s
+                .iter()
+                .skip(1)
+                .filter_map(|t| t.byte())
+                .collect::<Vec<u8>>(),
+            None => panic!("expected macro for \\res"),
+        };
+        assert_eq!(res_str, b"T|F|65|7|123|a|ab");
+        let foo_cs = vm.eqtb.lookup(b"foo").expect("foo defined");
+        let kept_cs = vm.eqtb.lookup(b"kept").expect("kept defined");
+        assert_eq!(
+            vm.eqtb.payload(kept_cs).macro_slice(),
+            Some(&[Token::end_match(), Token::cs(foo_cs)][..])
+        );
+        assert!(vm.eqtb.void_box_reg(0).is_some(), "alignment box produced");
+        assert!(vm.eqtb.void_box_reg(1).is_some(), "math box produced");
+        assert_eq!(vm.eqtb.fast.len(), vm.eqtb.meanings.len());
+
+        // Structural snapshot round-trip of inline `TokenSource::DontExpand`.
+        let mut snap_vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
+        let target = Token::cs(CsId(crate::eqtb::FROZEN_RELAX as u32));
+        snap_vm.push_backed_up_token(target);
+        snap_vm.cur_input_mut().source = TokenSource::DontExpand(target);
+        assert_eq!(snap_vm.cur_input().token_list_len(), 2);
+        assert_eq!(snap_vm.cur_input().token_list_get(0), Some(marker));
+        assert_eq!(snap_vm.cur_input().token_list_get(1), Some(target));
+        let restored = FormatState::capture(snap_vm.state)
+            .restore()
+            .expect("restore DontExpand snapshot");
+        let top = restored.input_stack.last().expect("restored top");
+        assert_eq!(top.token_list_len(), 2);
+        assert_eq!(top.token_list_get(0), Some(marker));
+        assert_eq!(top.token_list_get(1), Some(target));
     }
 }

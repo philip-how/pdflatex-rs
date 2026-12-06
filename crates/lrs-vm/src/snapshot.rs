@@ -209,6 +209,10 @@ impl FormatInputState {
             TokenSource::None => capture.intern(&TokenList::default()),
             TokenSource::List(list) => capture.intern(&list),
             TokenSource::BackedUp(token) => capture.intern(&TokenList::new(vec![token])),
+            TokenSource::DontExpand(token) => capture.intern(&TokenList::new(vec![
+                Token::cs(crate::ids::CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32)),
+                token,
+            ])),
             TokenSource::Param { start, end } => param_refs
                 .iter()
                 .rev()

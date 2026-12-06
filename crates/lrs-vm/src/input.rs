@@ -99,29 +99,50 @@ impl Vm {
         }
     }
 
-    /// Read the next line of the current file into the buffer.
-    /// Returns false at end of file.
+    /// Read the next line of the current file directly into the buffer
+    /// without cloning the source line vector.  Returns false at end of file.
     fn read_next_line(&mut self) -> bool {
         let idx = self.input_stack.len() - 1;
         let fid = match self.input_stack[idx].name {
             InputName::File(f) => f,
             _ => return false,
         };
-        let (bytes, available) = {
-            let f = &mut self.files[fid];
+        let line_idx = {
+            let f = &mut self.state.files[fid];
             if f.next < f.lines.len() {
-                let b = f.lines[f.next].clone();
+                let i = f.next;
                 f.next += 1;
-                (b, true)
+                i
             } else {
-                (Vec::new(), false)
+                return false;
             }
         };
-        if !available {
-            return false;
+        let end_line_active = self.end_line_char_active();
+        let elc = if end_line_active {
+            self.end_line_char()
+        } else {
+            0
+        };
+        let state = &mut self.state;
+        let bytes = state.files[fid].lines[line_idx].as_slice();
+        let start = state.input_stack[idx].start;
+        let need = start + bytes.len() + 3;
+        if state.buffer.len() < need {
+            state.buffer.resize(need, 0);
         }
-        self.input_stack[idx].line += 1;
-        self.store_line(&bytes);
+        state.buffer[start..start + bytes.len()].copy_from_slice(bytes);
+        let last = start + bytes.len();
+        let limit = if end_line_active {
+            state.buffer[last] = elc;
+            last
+        } else {
+            last.saturating_sub(1)
+        };
+        state.first = limit + 1;
+        let level = &mut state.input_stack[idx];
+        level.line += 1;
+        level.limit = limit;
+        level.loc = start;
         true
     }
 
@@ -276,103 +297,233 @@ impl Vm {
     }
 
     // §332-365: get_next.
-    pub fn get_next(&mut self) {
+    #[cold]
+    #[inline(never)]
+    fn clear_primitive_payload(&mut self) {
+        self.primitive_payload = None;
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn finish_cs_token_slow(&mut self) -> bool {
+        let cmd = self.state.cur_cmd;
+        if cmd >= OUTER_CALL {
+            if cmd == DONT_EXPAND {
+                self.handle_dont_expand();
+            } else {
+                self.check_outer_validity();
+            }
+        }
+        if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
+            self.insert_v_template();
+            return self.done;
+        }
+        true
+    }
+
+    #[inline(never)]
+    fn finish_non_cs_token_slow(&mut self, t: Token) -> bool {
+        self.cur_cs = CsId::NONE;
+        match t.kind() {
+            TokenKind::Char(cat, byte) => {
+                self.cur_cmd = cat;
+                self.cur_chr = byte as i32;
+                match cat {
+                    LEFT_BRACE => {
+                        self.align_state += 1;
+                        true
+                    }
+                    RIGHT_BRACE => {
+                        self.align_state -= 1;
+                        true
+                    }
+                    TAB_MARK | CAR_RET if self.align_state == 0 => {
+                        self.insert_v_template();
+                        self.done
+                    }
+                    _ => true,
+                }
+            }
+            TokenKind::Param(n) => {
+                let start = self.cur_input().limit;
+                if let Some(&span) = self.param_stack.get(start + n as usize - 1) {
+                    if !span.is_empty() {
+                        self.begin_param_token_list(span);
+                    }
+                }
+                false
+            }
+            _ => {
+                if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
+                    self.insert_v_template();
+                    return self.done;
+                }
+                true
+            }
+        }
+    }
+
+    /// Inline fast path for reading the next token from an active token list
+    /// without indirect jump tables or 32-byte `eqtb.meanings` lookups.
+    /// Returns `true` when `cur_cs`/`cur_cmd`/`cur_chr` are ready to return.
+    #[inline(always)]
+    fn try_get_next_fast(&mut self) -> bool {
         // A substituted primitive meaning only describes the token that was
         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
         if self.primitive_payload.is_some() {
-            self.primitive_payload = None;
+            self.clear_primitive_payload();
         }
+        let state = &mut self.state;
+        let Some(lvl) = state.input_stack.last_mut() else {
+            return false;
+        };
+        if lvl.state != LexState::TokenList {
+            return false;
+        }
+        let t = if let TokenSource::List(list) = &lvl.source {
+            let slice = list.as_slice();
+            let loc = lvl.loc;
+            if loc < slice.len() {
+                lvl.loc = loc + 1;
+                slice[loc]
+            } else {
+                return false;
+            }
+        } else if let TokenSource::Param { start, end } = lvl.source {
+            let idx = start + lvl.loc;
+            if idx < end {
+                lvl.loc += 1;
+                state.param_tokens[idx]
+            } else {
+                return false;
+            }
+        } else if let TokenSource::BackedUp(tok) = lvl.source {
+            if lvl.loc == 0 {
+                lvl.loc = 1;
+                tok
+            } else {
+                return false;
+            }
+        } else if let TokenSource::DontExpand(tok) = lvl.source {
+            if lvl.loc == 0 {
+                lvl.loc = 2;
+                let p = (tok.raw() - CS_TOKEN_FLAG) as usize;
+                let fm = state.eqtb.fast[p];
+                state.cur_cs = CsId(p as u32);
+                if fm.cmd > MAX_COMMAND {
+                    state.cur_cmd = RELAX;
+                    state.cur_chr = NO_EXPAND_FLAG;
+                    return true;
+                }
+                state.cur_cmd = fm.cmd;
+                state.cur_chr = fm.chr;
+                if fm.cmd <= CAR_RET && fm.cmd >= TAB_MARK && state.align_state == 0 {
+                    return self.finish_cs_token_slow();
+                }
+                return true;
+            }
+            return false;
+        } else {
+            return false;
+        };
+        let raw = t.raw();
+        if raw >= CS_TOKEN_FLAG {
+            let p = (raw - CS_TOKEN_FLAG) as usize;
+            let fm = state.eqtb.fast[p];
+            let cmd = fm.cmd;
+            state.cur_cs = CsId(p as u32);
+            state.cur_cmd = cmd;
+            state.cur_chr = fm.chr;
+            if cmd < OUTER_CALL && !(cmd <= CAR_RET && cmd >= TAB_MARK && state.align_state == 0) {
+                return true;
+            }
+            return self.finish_cs_token_slow();
+        }
+        let cat = (raw >> 8) as u16;
+        let byte = (raw & 0xFF) as u8;
+        if cat > CAR_RET && cat < 13 {
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = cat;
+            state.cur_chr = byte as i32;
+            return true;
+        }
+        if cat == LEFT_BRACE {
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = cat;
+            state.cur_chr = byte as i32;
+            state.align_state += 1;
+            return true;
+        }
+        if cat == RIGHT_BRACE {
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = cat;
+            state.cur_chr = byte as i32;
+            state.align_state -= 1;
+            return true;
+        }
+        if cat == MATH_SHIFT {
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = cat;
+            state.cur_chr = byte as i32;
+            return true;
+        }
+        self.finish_non_cs_token_slow(t)
+    }
+
+    pub fn get_next(&mut self) {
+        if !self.try_get_next_fast() {
+            self.get_next_slow();
+        }
+    }
+
+    #[inline(never)]
+    fn get_next_slow(&mut self) {
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = &mut self.state;
             let lvl = state.input_stack.last_mut().expect("input stack never empty");
             if lvl.state == LexState::TokenList {
-                // §340: input from a token list (the dominant hot path).
-                let t = match &lvl.source {
-                    TokenSource::List(list) => {
-                        let slice = list.as_slice();
-                        let loc = lvl.loc;
-                        if loc < slice.len() {
-                            lvl.loc = loc + 1;
-                            slice[loc]
-                        } else {
-                            self.end_token_list();
-                            continue 'restart;
-                        }
-                    }
-                    TokenSource::Param { start, end } => {
-                        let idx = *start + lvl.loc;
-                        if idx < *end {
-                            lvl.loc += 1;
-                            state.param_tokens[idx]
-                        } else {
-                            self.end_token_list();
-                            continue 'restart;
-                        }
-                    }
-                    TokenSource::BackedUp(tok) => {
-                        if lvl.loc == 0 {
-                            lvl.loc = 1;
-                            *tok
-                        } else {
-                            self.end_token_list();
-                            continue 'restart;
-                        }
-                    }
-                    TokenSource::None => {
+                // §340: input from a token list.
+                let t = if let TokenSource::List(list) = &lvl.source {
+                    let slice = list.as_slice();
+                    let loc = lvl.loc;
+                    if loc < slice.len() {
+                        lvl.loc = loc + 1;
+                        slice[loc]
+                    } else {
                         self.end_token_list();
                         continue 'restart;
                     }
-                };
-                match t.kind() {
-                    TokenKind::Char(cat, byte) => {
-                        self.cur_cmd = cat;
-                        self.cur_chr = byte as i32;
-                        if cat > CAR_RET {
-                            return;
-                        }
-                        match cat {
-                            LEFT_BRACE => {
-                                self.align_state += 1;
-                                return;
-                            }
-                            RIGHT_BRACE => {
-                                self.align_state -= 1;
-                                return;
-                            }
-                            TAB_MARK | CAR_RET if self.align_state == 0 => {
-                                self.insert_v_template();
-                                if self.done {
-                                    return;
-                                }
-                                continue 'restart;
-                            }
-                            _ => return,
-                        }
+                } else if let TokenSource::Param { start, end } = lvl.source {
+                    let idx = start + lvl.loc;
+                    if idx < end {
+                        lvl.loc += 1;
+                        state.param_tokens[idx]
+                    } else {
+                        self.end_token_list();
+                        continue 'restart;
                     }
-                    TokenKind::Cs(cs) => {
-                        let p = cs.0 as usize;
-                        let cmd = self.state.eqtb.cmds[p];
-                        if cmd >= CALL && cmd < END_TEMPLATE {
-                            self.state.cur_cs = cs;
-                            self.state.cur_cmd = cmd;
-                            self.state.cur_chr = 0;
-                            if cmd >= OUTER_CALL {
-                                self.check_outer_validity();
-                            }
+                } else if let TokenSource::BackedUp(tok) = lvl.source {
+                    if lvl.loc == 0 {
+                        lvl.loc = 1;
+                        tok
+                    } else {
+                        self.end_token_list();
+                        continue 'restart;
+                    }
+                } else if let TokenSource::DontExpand(tok) = lvl.source {
+                    if lvl.loc == 0 {
+                        lvl.loc = 2;
+                        let p = (tok.raw() - CS_TOKEN_FLAG) as usize;
+                        let fm = state.eqtb.fast[p];
+                        state.cur_cs = CsId(p as u32);
+                        if fm.cmd > MAX_COMMAND {
+                            state.cur_cmd = RELAX;
+                            state.cur_chr = NO_EXPAND_FLAG;
                             return;
                         }
-                        let chr = self.state.eqtb.meanings[p].payload.as_value();
-                        self.state.cur_cs = cs;
-                        self.state.cur_cmd = cmd;
-                        self.state.cur_chr = chr;
-                        if cmd >= OUTER_CALL {
-                            if cmd == DONT_EXPAND {
-                                self.handle_dont_expand();
-                            } else {
-                                self.check_outer_validity();
-                            }
-                        }
+                        state.cur_cmd = fm.cmd;
+                        state.cur_chr = fm.chr;
                         if self.cur_cmd <= CAR_RET
                             && self.cur_cmd >= TAB_MARK
                             && self.align_state == 0
@@ -384,18 +535,48 @@ impl Vm {
                             continue 'restart;
                         }
                         return;
+                    } else if lvl.loc == 1 {
+                        lvl.loc = 2;
+                        tok
+                    } else {
+                        self.end_token_list();
+                        continue 'restart;
                     }
-                    TokenKind::Param(n) => {
-                        let start = self.cur_input().limit;
-                        if let Some(&span) = self.param_stack.get(start + n as usize - 1) {
-                            if !span.is_empty() {
-                                self.begin_param_token_list(span);
-                            }
+                } else {
+                    self.end_token_list();
+                    continue 'restart;
+                };
+                let raw = t.raw();
+                if raw >= CS_TOKEN_FLAG {
+                    let p = (raw - CS_TOKEN_FLAG) as usize;
+                    let fm = state.eqtb.fast[p];
+                    let cmd = fm.cmd;
+                    state.cur_cs = CsId(p as u32);
+                    state.cur_cmd = cmd;
+                    state.cur_chr = fm.chr;
+                    if cmd >= OUTER_CALL {
+                        if cmd == DONT_EXPAND {
+                            self.handle_dont_expand();
+                        } else {
+                            self.check_outer_validity();
+                        }
+                    }
+                    if self.cur_cmd <= CAR_RET
+                        && self.cur_cmd >= TAB_MARK
+                        && self.align_state == 0
+                    {
+                        self.insert_v_template();
+                        if self.done {
+                            return;
                         }
                         continue 'restart;
                     }
-                    _ => {}
+                    return;
                 }
+                if self.finish_non_cs_token_slow(t) {
+                    return;
+                }
+                continue 'restart;
             } else {
                 match self.get_next_from_file() {
                     FileNext::Token => {}
@@ -475,11 +656,9 @@ impl Vm {
                     if cat == ACTIVE_CHAR {
                         let cs = CsId((ACTIVE_BASE + chr as usize) as u32);
                         self.cur_cs = cs;
-                        let m = &self.state.eqtb.meanings[cs.0 as usize];
-                        let cmd = m.cmd;
-                        let chr = m.payload.as_value();
-                        self.state.cur_cmd = cmd;
-                        self.state.cur_chr = chr;
+                        let fm = self.state.eqtb.fast[cs.0 as usize];
+                        self.state.cur_cmd = fm.cmd;
+                        self.state.cur_chr = fm.chr;
                         self.cur_input_mut().state = LexState::MidLine;
                         if self.cur_cmd >= OUTER_CALL {
                             self.check_outer_validity();
@@ -549,11 +728,9 @@ impl Vm {
                         self.cur_input_mut().loc = limit + 1;
                         let par = self.par_loc.0 as usize;
                         self.cur_cs = self.par_loc;
-                        let m = &self.state.eqtb.meanings[par];
-                        let cmd = m.cmd;
-                        let chr = m.payload.as_value();
-                        self.state.cur_cmd = cmd;
-                        self.state.cur_chr = chr;
+                        let fm = self.state.eqtb.fast[par];
+                        self.state.cur_cmd = fm.cmd;
+                        self.state.cur_chr = fm.chr;
                         if self.cur_cmd >= OUTER_CALL {
                             self.check_outer_validity();
                         }
@@ -708,8 +885,9 @@ impl Vm {
             }
         }
         let p = self.cur_cs.0 as usize;
-        self.cur_cmd = self.eqtb.eq_type(p);
-        self.cur_chr = self.eqtb.equiv(p);
+        let fm = self.state.eqtb.fast[p];
+        self.state.cur_cmd = fm.cmd;
+        self.state.cur_chr = fm.chr;
         if self.cur_cmd >= OUTER_CALL {
             self.check_outer_validity();
         }
@@ -785,6 +963,28 @@ impl Vm {
         TokenList::new(tokens)
     }
 
+    /// Push a single backed-up token without touching `align_state` or
+    /// allocating a `TokenList` (used by `back_list`, `\the`, and `conv_toks`).
+    #[inline]
+    pub(crate) fn push_backed_up_token(&mut self, tok: Token) {
+        let param_ptr = self.param_stack.len();
+        let (name, line, eof_seen) = {
+            let parent = self.cur_input();
+            (parent.name, parent.line, parent.eof_seen)
+        };
+        self.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: BACKED_UP,
+            start: 0,
+            loc: 0,
+            limit: param_ptr,
+            source: TokenSource::BackedUp(tok),
+            name,
+            line,
+            eof_seen,
+        });
+    }
+
     // §323: begin_token_list.
     pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
         let param_ptr = self.param_stack.len();
@@ -850,27 +1050,32 @@ impl Vm {
         });
     }
 
+    #[cold]
+    #[inline(never)]
+    fn end_u_template(&mut self) {
+        // §768: the scanner sets align_state to zero when the \<u_j>
+        // template ends; an unbalanced template is an interwoven
+        // preamble.
+        if self.align_state > 500_000 {
+            self.align_state = 0;
+        } else {
+            self.fatal_error("(interwoven alignment preambles are not allowed)");
+        }
+    }
+
     // §324: end_token_list.
     pub fn end_token_list(&mut self) {
-        let token_type = self.cur_input().index;
-        if token_type >= BACKED_UP {
-            if token_type == MACRO {
-                let param_start = self.cur_input().limit;
-                if self.param_stack.len() > param_start {
-                    let tok_start = self.param_stack[param_start].start;
-                    self.param_stack.truncate(param_start);
-                    self.param_tokens.truncate(tok_start);
-                }
+        let top = self.cur_input();
+        let token_type = top.index;
+        if token_type == MACRO {
+            let param_start = top.limit;
+            if self.param_stack.len() > param_start {
+                let tok_start = self.param_stack[param_start].start;
+                self.param_stack.truncate(param_start);
+                self.param_tokens.truncate(tok_start);
             }
         } else if token_type == U_TEMPLATE {
-            // §768: the scanner sets align_state to zero when the \<u_j>
-            // template ends; an unbalanced template is an interwoven
-            // preamble.
-            if self.align_state > 500_000 {
-                self.align_state = 0;
-            } else {
-                self.fatal_error("(interwoven alignment preambles are not allowed)");
-            }
+            self.end_u_template();
         }
         self.pop_input();
     }
@@ -963,7 +1168,9 @@ impl Vm {
 
     // §342: get_token.
     pub fn get_token(&mut self) {
-        self.get_next();
+        if !self.try_get_next_fast() {
+            self.get_next_slow();
+        }
         self.cur_tok = if self.cur_cs != CsId::NONE {
             Token::cs(self.cur_cs)
         } else {
@@ -992,7 +1199,9 @@ impl Vm {
 
     pub fn get_x_token(&mut self) {
         loop {
-            self.get_next();
+            if !self.try_get_next_fast() {
+                self.get_next_slow();
+            }
             if self.cur_cmd <= MAX_COMMAND {
                 break;
             }

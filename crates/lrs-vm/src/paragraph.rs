@@ -16,7 +16,7 @@ use crate::Vm;
 use crate::arith;
 use crate::cmd::*;
 use crate::eqtb::*;
-use crate::fonts::{FontInfo, LigKern, NON_CHAR};
+use crate::fonts::{LigKern, NON_CHAR};
 use crate::ids::*;
 use crate::nodes::{BoxNode, Node, PackMode};
 use crate::registry::Registry;
@@ -264,8 +264,7 @@ impl Vm {
         if chars.is_empty() {
             return;
         }
-        let font = self.font(main_f).clone();
-        let false_bchar = font.false_bchar;
+        let false_bchar = self.font(main_f).false_bchar;
         let mut right_bchar = right_bchar;
         let mut stack: Vec<LigItem> = Vec::new();
         let mut cur_l: u16 = NON_CHAR;
@@ -306,7 +305,7 @@ impl Vm {
         loop {
             // §1044: find the ligature/kern instruction at the cursor.
             let action = if cur_r != NON_CHAR {
-                self.lookup_lig_kern(&font, main_f, cur_l, cur_r)
+                self.lookup_lig_kern(main_f, cur_l, cur_r)
             } else {
                 None
             };
@@ -326,7 +325,7 @@ impl Vm {
                     );
                     let kern_index = 256 * (inst.op_byte as usize - KERN_FLAG as usize)
                         + inst.remainder as usize;
-                    let width = font.kern.get(kern_index).copied().unwrap_or(0);
+                    let width = self.font(main_f).kern.get(kern_index).copied().unwrap_or(0);
                     let k = self.nodes.alloc(Node::Kern {
                         width,
                         subtype: crate::nodes::NORMAL,
@@ -574,13 +573,8 @@ impl Vm {
     }
 
     /// §1044: `lig_kern_start`/`lig_kern_restart` scan for `cur_r`.
-    fn lookup_lig_kern(
-        &self,
-        font: &FontInfo,
-        _main_f: FontId,
-        cur_l: u16,
-        cur_r: u16,
-    ) -> Option<LigKern> {
+    fn lookup_lig_kern(&self, main_f: FontId, cur_l: u16, cur_r: u16) -> Option<LigKern> {
+        let font = self.font(main_f);
         let mut k = if cur_l == NON_CHAR {
             font.bchar_label?
         } else {
