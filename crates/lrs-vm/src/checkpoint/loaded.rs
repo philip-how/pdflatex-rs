@@ -408,7 +408,7 @@ pub(super) fn check_loaded_state(
                     "top input holds a live token list".to_string(),
                 ));
             }
-            if top.backed_up_token.is_some() {
+            if top.is_backed_up_token() {
                 failures.push(BoundaryViolation::Input(
                     "top input has a backed-up token".to_string(),
                 ));
@@ -1146,7 +1146,7 @@ pub(super) fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
             top.loc,
             top.limit,
             top.token_list_len(),
-            top.backed_up_token.is_some(),
+            top.is_backed_up_token(),
             top.line,
         ),
         None => (usize::MAX, 0, 0, 0, 0, 0, false, 0),

@@ -66,14 +66,14 @@ impl<'a> Registry<'a> {
         self.eqtb.primitive_names.insert(name.as_bytes().to_vec());
         let cs = self.eqtb.id_lookup(name.as_bytes());
         let p = cs.0 as usize;
-        if p >= self.eqtb.meanings.len() {
-            self.eqtb.meanings.resize(p + 1, Meaning::undefined());
-        }
-        self.eqtb.meanings[p] = Meaning {
-            cmd,
-            payload: Payload::for_command(cmd, value),
-            level: Level::ONE,
-        };
+        self.eqtb.set_meaning_direct(
+            p,
+            Meaning {
+                cmd,
+                payload: Payload::for_command(cmd, value),
+                level: Level::ONE,
+            },
+        );
         // pdfTeX `prim_lookup`: the permanent primitive meaning.
         self.eqtb
             .primitives

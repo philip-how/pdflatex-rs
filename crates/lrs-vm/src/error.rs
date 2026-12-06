@@ -379,10 +379,20 @@ impl Vm {
 
     fn pseudoprint_token_list(&mut self, level: &InputState) {
         let _l = self.begin_pseudoprint();
-        if let Some(token) = level.backed_up_token {
-            self.show_token_list(std::slice::from_ref(&token), 0, Some(level.loc), 100_000);
-        } else {
-            self.show_token_list(level.list.as_slice(), 0, Some(level.loc), 100_000);
+        match &level.source {
+            crate::TokenSource::BackedUp(token) => {
+                self.show_token_list(std::slice::from_ref(token), 0, Some(level.loc), 100_000);
+            }
+            crate::TokenSource::List(list) => {
+                self.show_token_list(list.as_slice(), 0, Some(level.loc), 100_000);
+            }
+            crate::TokenSource::Param { start, end } => {
+                let tokens = self.state.param_tokens[*start..*end].to_vec();
+                self.show_token_list(&tokens, 0, Some(level.loc), 100_000);
+            }
+            crate::TokenSource::None => {
+                self.show_token_list(&[], 0, Some(level.loc), 100_000);
+            }
         }
     }
 

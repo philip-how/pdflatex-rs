@@ -165,8 +165,17 @@ impl Vm {
         let save_status = self.scanner_status;
         self.scanner_status = SKIPPING;
         self.cond.skip_line = self.current_line();
+        if self.primitive_payload.is_some() {
+            self.primitive_payload = None;
+        }
         let mut l = 0i32;
         loop {
+            if self.pass_text_fast_skip() {
+                if self.done {
+                    break;
+                }
+                continue;
+            }
             self.get_next();
             if self.done {
                 break;
@@ -186,6 +195,72 @@ impl Vm {
         if self.tracing_ifs_on() {
             self.show_cur_cmd_chr();
         }
+    }
+
+    /// Fast token-list skip for `pass_text`: advances directly through the
+    /// current `List`/`Param` slice until a token that can affect conditional
+    /// nesting, outer-macro checks, parameter expansion, or alignment state is
+    /// reached (leaving that token for `get_next`).  Returns `true` when the
+    /// current token list ran to completion and was popped.
+    fn pass_text_fast_skip(&mut self) -> bool {
+        let state = &mut self.state;
+        let lvl = state.input_stack.last_mut().expect("input stack never empty");
+        if lvl.state != crate::LexState::TokenList {
+            return false;
+        }
+        let (slice, base, end) = match &lvl.source {
+            crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
+            crate::TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
+            _ => return false,
+        };
+        let mut idx = base + lvl.loc;
+        let cmds = &state.eqtb.cmds;
+        let mut align_state = state.align_state;
+        while idx < end {
+            let t = slice[idx];
+            match t.kind() {
+                TokenKind::Char(cat, _) => {
+                    if cat > CAR_RET {
+                        idx += 1;
+                    } else if cat == LEFT_BRACE {
+                        align_state += 1;
+                        idx += 1;
+                    } else if cat == RIGHT_BRACE {
+                        align_state -= 1;
+                        idx += 1;
+                    } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
+                        lvl.loc = idx - base;
+                        state.align_state = align_state;
+                        return false;
+                    } else {
+                        idx += 1;
+                    }
+                }
+                TokenKind::Cs(cs) => {
+                    let cmd = cmds[cs.0 as usize];
+                    if cmd != IF_TEST
+                        && cmd != FI_OR_ELSE
+                        && cmd < OUTER_CALL
+                        && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
+                    {
+                        idx += 1;
+                    } else {
+                        lvl.loc = idx - base;
+                        state.align_state = align_state;
+                        return false;
+                    }
+                }
+                _ => {
+                    lvl.loc = idx - base;
+                    state.align_state = align_state;
+                    return false;
+                }
+            }
+        }
+        lvl.loc = end - base;
+        state.align_state = align_state;
+        self.end_token_list();
+        true
     }
 
     // §510: change_if_limit.
@@ -487,43 +562,36 @@ impl Vm {
         let n = self.cur_cs;
         let p = self.cur_cmd;
         let q = self.cur_chr;
-        let first_macro = if p >= CALL {
-            self.eqtb.meaning(n).payload.macro_list()
-        } else {
-            None
-        };
         self.get_next();
         self.scanner_status = save;
         if self.cur_cmd != p {
             return false;
         }
         if self.cur_cmd < CALL {
-            let first = if n != CsId::NONE {
-                self.eqtb.meaning(n).payload.clone()
-            } else {
-                Payload::for_command(p, q)
+            return match (n != CsId::NONE, self.cur_cs != CsId::NONE) {
+                (true, true) => self
+                    .eqtb
+                    .meaning(n)
+                    .payload
+                    .equiv(&self.eqtb.meaning(self.cur_cs).payload),
+                (false, false) => Payload::for_command(p, q)
+                    .equiv(&Payload::for_command(self.cur_cmd, self.cur_chr)),
+                (true, false) => self
+                    .eqtb
+                    .meaning(n)
+                    .payload
+                    .equiv(&Payload::for_command(self.cur_cmd, self.cur_chr)),
+                (false, true) => Payload::for_command(p, q)
+                    .equiv(&self.eqtb.meaning(self.cur_cs).payload),
             };
-            return first.equiv(&self.ifx_payload());
         }
-        let second_macro = self.eqtb.meaning(self.cur_cs).payload.macro_list();
-        match (first_macro, second_macro) {
-            (Some(_), Some(_)) => {
-                // Protected macros carry a different payload variant, so an
-                // unprotected and a protected macro never compare equal.
-                let same_kind = matches!(
-                    (
-                        &self.eqtb.meaning(n).payload,
-                        &self.eqtb.meaning(self.cur_cs).payload
-                    ),
-                    (Payload::Macro(_), Payload::Macro(_))
-                        | (Payload::ProtectedMacro(_), Payload::ProtectedMacro(_))
-                );
-                same_kind
-                    && self
-                        .eqtb
-                        .meaning(n)
-                        .payload
-                        .ifx_equiv(&self.eqtb.meaning(self.cur_cs).payload)
+        match (
+            &self.eqtb.meaning(n).payload,
+            &self.eqtb.meaning(self.cur_cs).payload,
+        ) {
+            (Payload::Macro(a), Payload::Macro(b))
+            | (Payload::ProtectedMacro(a), Payload::ProtectedMacro(b)) => {
+                a.ptr_eq(b) || a.as_slice() == b.as_slice()
             }
             _ => false,
         }
@@ -531,7 +599,7 @@ impl Vm {
 
     /// `\ifcsname` (`etex.ch` §28).  No new control sequence is interned.
     fn test_ifcsname(&mut self) -> bool {
-        let mut chars: Vec<u8> = Vec::new();
+        let mut chars = crate::expand::SmallCsName::new();
         let saved = self.is_in_csname;
         self.is_in_csname = true;
         loop {
@@ -554,10 +622,11 @@ impl Vm {
             ]);
             self.back_error();
         }
-        let cs = match chars.len() {
+        let bytes = chars.as_slice();
+        let cs = match bytes.len() {
             0 => Some(CsId(NULL_CS as u32)),
-            1 => Some(CsId((SINGLE_BASE + chars[0] as usize) as u32)),
-            _ => self.eqtb.lookup(&chars),
+            1 => Some(CsId((SINGLE_BASE + bytes[0] as usize) as u32)),
+            _ => self.eqtb.lookup(bytes),
         };
         match cs {
             Some(cs) => {

@@ -823,6 +823,14 @@ impl Payload {
         }
     }
 
+    #[inline]
+    pub fn macro_slice(&self) -> Option<&[Token]> {
+        match self {
+            Payload::Macro(list) | Payload::ProtectedMacro(list) => Some(list.as_slice()),
+            _ => None,
+        }
+    }
+
     /// True for `\protected` macro bodies.
     pub fn is_protected(&self) -> bool {
         matches!(self, Payload::ProtectedMacro(_))
@@ -1490,6 +1498,11 @@ impl<T: Clone> RegFile<T> {
 pub struct Eqtb {
     pub cs: CsTable,
     pub meanings: Vec<Meaning>,
+    /// Compact parallel command-code table mirroring `meanings[i].cmd`
+    /// (2 bytes per CS instead of 32 bytes) so token-list scanning and
+    /// conditional skipping stay cache-hot.  Derived on format load; not
+    /// serialized in `.lfmt`.
+    pub(crate) cmds: Vec<u16>,
     /// Frozen identifiers for font ids at or above [`FONT_ID_SLOTS`].
     ///
     /// The low ids have permanent eqtb addresses (`font_id_base + f`), as
@@ -1597,6 +1610,7 @@ impl Eqtb {
         let Eqtb {
             cs,
             meanings,
+            cmds: _,
             font_id_cs: _,
             primitive_names,
             primitives,
@@ -1725,9 +1739,11 @@ impl Eqtb {
             .map(|r| resolver.resolve(r))
             .collect::<Result<Vec<_>, _>>()?;
         let toks_regs = toks_regs.restore_format(resolver)?;
+        let cmds = meanings.iter().map(|m| m.cmd).collect();
         let mut eqtb = Eqtb {
             cs,
             meanings,
+            cmds,
             font_id_cs: BTreeMap::new(),
             primitive_names,
             primitives,
@@ -1768,6 +1784,7 @@ impl Eqtb {
         let mut eqtb = Eqtb {
             cs: CsTable::new(),
             meanings: vec![Meaning::undefined(); HASH_BASE],
+            cmds: vec![cmd::UNDEFINED_CS; HASH_BASE],
             font_id_cs: BTreeMap::new(),
             primitive_names: BTreeSet::new(),
             primitives: HashMap::new(),
@@ -1877,6 +1894,7 @@ impl Eqtb {
         let cs = self.cs.lookup_or_insert(name);
         if cs.0 as usize >= self.meanings.len() {
             self.meanings.push(Meaning::undefined());
+            self.cmds.push(cmd::UNDEFINED_CS);
         }
         cs
     }
@@ -1911,14 +1929,14 @@ impl Eqtb {
             return cs;
         }
         let cs = self.cs.alloc_slot(format!("FONT{f}").as_bytes());
-        if cs.0 as usize >= self.meanings.len() {
-            self.meanings.resize(cs.0 as usize + 1, Meaning::undefined());
-        }
-        self.meanings[cs.0 as usize] = Meaning {
-            cmd: cmd::SET_FONT,
-            payload: Payload::Font(font),
-            level: Level::ONE,
-        };
+        self.set_meaning_direct(
+            cs.0 as usize,
+            Meaning {
+                cmd: cmd::SET_FONT,
+                payload: Payload::Font(font),
+                level: Level::ONE,
+            },
+        );
         self.font_id_cs.insert(f, cs);
         cs
     }
@@ -1927,11 +1945,14 @@ impl Eqtb {
     /// `\the<font>` yields this frozen identifier, not the user's name.
     pub fn define_font_identifier(&mut self, font: FontId, id_text: &str) {
         let index = self.font_identifier_cs(font).0 as usize;
-        self.meanings[index] = Meaning {
-            cmd: cmd::SET_FONT,
-            payload: Payload::Font(font),
-            level: Level::ONE,
-        };
+        self.set_meaning_direct(
+            index,
+            Meaning {
+                cmd: cmd::SET_FONT,
+                payload: Payload::Font(font),
+                level: Level::ONE,
+            },
+        );
         self.cs.set_name(index, id_text.as_bytes());
     }
 
@@ -1963,7 +1984,7 @@ impl Eqtb {
     /// Compatibility accessors used by the scanner; indices are CsIds.
     #[inline]
     pub fn eq_type(&self, p: usize) -> u16 {
-        self.meanings[p].cmd
+        self.cmds[p]
     }
     #[inline]
     pub fn equiv(&self, p: usize) -> i32 {
@@ -1976,7 +1997,7 @@ impl Eqtb {
 
     #[inline]
     pub fn cmd(&self, cs: CsId) -> u16 {
-        self.meanings[cs.0 as usize].cmd
+        self.cmds[cs.0 as usize]
     }
 
     #[inline]
@@ -1995,15 +2016,25 @@ impl Eqtb {
         self.meanings[cs.0 as usize].payload.as_value()
     }
 
-    pub fn set_frozen(&mut self, index: usize, cmd: u16, payload: Payload) {
+    #[inline]
+    pub(crate) fn set_meaning_direct(&mut self, index: usize, meaning: Meaning) {
         if index >= self.meanings.len() {
             self.meanings.resize(index + 1, Meaning::undefined());
+            self.cmds.resize(index + 1, cmd::UNDEFINED_CS);
         }
-        self.meanings[index] = Meaning {
-            cmd,
-            payload,
-            level: Level::ONE,
-        };
+        self.cmds[index] = meaning.cmd;
+        self.meanings[index] = meaning;
+    }
+
+    pub fn set_frozen(&mut self, index: usize, cmd: u16, payload: Payload) {
+        self.set_meaning_direct(
+            index,
+            Meaning {
+                cmd,
+                payload,
+                level: Level::ONE,
+            },
+        );
     }
 
     // ----- code tables --------------------------------------------------
@@ -2082,7 +2113,9 @@ impl Eqtb {
 
     pub fn assign_meaning(&mut self, cs: CsId, meaning: Meaning, global: bool) {
         let p = cs.0 as usize;
+        let cmd = meaning.cmd;
         if global {
+            self.cmds[p] = cmd;
             self.meanings[p] = Meaning {
                 level: Level::ONE,
                 ..meaning
@@ -2098,6 +2131,7 @@ impl Eqtb {
                 level,
             });
         }
+        self.cmds[p] = cmd;
         self.meanings[p] = Meaning {
             level: self.cur_level,
             ..meaning
@@ -2400,7 +2434,9 @@ impl Eqtb {
         }
         match (loc, old) {
             (Location::Meaning(cs), OldValue::Meaning(m)) => {
-                self.meanings[cs.0 as usize] = m;
+                let p = cs.0 as usize;
+                self.cmds[p] = m.cmd;
+                self.meanings[p] = m;
             }
             (Location::IntParam(c), OldValue::Int(v)) => {
                 self.int_pars[c as usize] = v;

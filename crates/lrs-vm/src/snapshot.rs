@@ -13,7 +13,7 @@
 
 use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver, TokenTable};
 use crate::token::Token;
-use crate::{FileData, InputName, InputState, LexState, State};
+use crate::{FileData, InputName, InputState, LexState, ParamSpan, State, TokenSource};
 
 /// Format representation of [`InputState`].
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -30,25 +30,36 @@ pub(crate) struct FormatInputState {
 }
 
 impl FormatInputState {
-    fn capture(value: InputState, capture: &mut TokenCapture) -> Self {
+    fn capture(
+        value: InputState,
+        param_tokens: &[Token],
+        param_refs: &[(ParamSpan, TokenRef)],
+        capture: &mut TokenCapture,
+    ) -> Self {
         let InputState {
             state,
             index,
             start,
             loc,
             limit,
-            list,
-            backed_up_token,
+            source,
             name,
             line,
             eof_seen,
         } = value;
-        // §325 backed-up tokens are runtime-only.  Materialise the equivalent
-        // one-token list so the format representation and schema are
-        // unchanged; format load scrubs the input stack to a fresh document.
-        let list = match backed_up_token {
-            Some(token) => TokenList::new(vec![token]),
-            None => list,
+        // Runtime-only `BackedUp` and `Param` sources materialise to their
+        // equivalent `TokenList`/`TokenRef` so the format representation and
+        // schema are unchanged.
+        let list = match source {
+            TokenSource::None => capture.intern(&TokenList::default()),
+            TokenSource::List(list) => capture.intern(&list),
+            TokenSource::BackedUp(token) => capture.intern(&TokenList::new(vec![token])),
+            TokenSource::Param { start, end } => param_refs
+                .iter()
+                .rev()
+                .find(|(span, _)| span.start == start && span.end == end)
+                .map(|(_, id)| *id)
+                .unwrap_or_else(|| capture.intern(&TokenList::from_slice(&param_tokens[start..end]))),
         };
         FormatInputState {
             state,
@@ -56,7 +67,7 @@ impl FormatInputState {
             start,
             loc,
             limit,
-            list: capture.intern(&list),
+            list,
             name,
             line,
             eof_seen,
@@ -64,14 +75,19 @@ impl FormatInputState {
     }
 
     fn restore(self, resolver: &TokenResolver) -> Result<InputState, String> {
+        let list = resolver.resolve(self.list)?;
+        let source = if self.state == LexState::TokenList {
+            TokenSource::List(list)
+        } else {
+            TokenSource::None
+        };
         Ok(InputState {
             state: self.state,
             index: self.index,
             start: self.start,
             loc: self.loc,
             limit: self.limit,
-            list: resolver.resolve(self.list)?,
-            backed_up_token: None,
+            source,
             name: self.name,
             line: self.line,
             eof_seen: self.eof_seen,
@@ -257,6 +273,7 @@ impl FormatState {
             font_param_tables,
             hyph,
             param_stack,
+            param_tokens,
             cond,
             shown_mode,
             is_in_csname,
@@ -375,13 +392,18 @@ impl FormatState {
         let pdf_images = pdf_images.capture_table();
         let eqtb = eqtb.capture_format(&mut capture);
         let nodes = nodes.capture_format(&mut capture);
+        let mut param_refs = Vec::with_capacity(param_stack.len());
         let param_stack = param_stack
             .iter()
-            .map(|list| capture.intern(list))
+            .map(|&span| {
+                let id = capture.intern(&TokenList::from_slice(&param_tokens[span.start..span.end]));
+                param_refs.push((span, id));
+                id
+            })
             .collect();
         let input_stack = input_stack
             .into_iter()
-            .map(|state| FormatInputState::capture(state, &mut capture))
+            .map(|state| FormatInputState::capture(state, &param_tokens, &param_refs, &mut capture))
             .collect();
         let cur_val = cur_val.capture_format(&mut capture);
         let split_first_mark = split_first_mark.as_ref().map(|list| capture.intern(list));
@@ -578,11 +600,15 @@ impl FormatState {
             .enumerate()
             .map(|(index, bytes)| (index, bytes))
             .collect();
-        let param_stack = self
-            .param_stack
-            .into_iter()
-            .map(|list| resolver.resolve(list))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut param_tokens = Vec::new();
+        let mut param_stack = Vec::with_capacity(self.param_stack.len());
+        for list_ref in self.param_stack {
+            let list = resolver.resolve(list_ref)?;
+            let start = param_tokens.len();
+            param_tokens.extend_from_slice(list.as_slice());
+            let end = param_tokens.len();
+            param_stack.push(ParamSpan { start, end });
+        }
         let input_stack = self
             .input_stack
             .into_iter()
@@ -667,6 +693,7 @@ impl FormatState {
             font_param_tables: self.font_param_tables,
             hyph: self.hyph,
             param_stack,
+            param_tokens,
             cond: self.cond,
             shown_mode: self.shown_mode,
             is_in_csname: self.is_in_csname,
@@ -790,13 +817,13 @@ mod tests {
         let token = crate::token::Token::other(b'x');
         vm.cur_tok = token;
         vm.back_input();
-        assert_eq!(vm.cur_input().backed_up_token, Some(token));
+        assert_eq!(vm.cur_input().backed_up_token(), Some(token));
 
         let format = FormatState::capture(vm.state);
         let state = format.restore().unwrap();
         let level = state.input_stack.last().expect("backed-up level");
         assert_eq!(level.index, crate::token::BACKED_UP);
-        assert_eq!(level.backed_up_token, None);
+        assert_eq!(level.backed_up_token(), None);
         assert_eq!(level.token_list_len(), 1);
         assert_eq!(level.token_list_get(0), Some(token));
         assert_eq!(level.loc, 0);

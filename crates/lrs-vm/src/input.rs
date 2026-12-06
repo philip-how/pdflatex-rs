@@ -6,9 +6,16 @@ use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{
-    ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, LexState,
-    MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, V_TEMPLATE, Vm,
+    ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, InputState,
+    LexState, MACRO, MATCHING, NORMAL, PARAMETER, ParamSpan, READ_CLOSED, READ_NORMAL, TokenSource,
+    V_TEMPLATE, Vm,
 };
+
+enum FileNext {
+    Token,
+    Restart,
+    Return,
+}
 
 impl Vm {
     pub fn end_line_char(&self) -> u8 {
@@ -43,16 +50,22 @@ impl Vm {
         self.cond.grp_stack[file_index] = boundary;
         self.cond.if_stack[file_index] = depth;
         let start = self.first;
-        let mut lvl = self.cur_input().clone();
-        lvl.state = LexState::MidLine;
-        lvl.index = self.in_open as u32;
-        lvl.start = start;
-        lvl.list = TokenList::default();
-        lvl.backed_up_token = None;
-        lvl.name = name;
-        lvl.line = 0;
-        lvl.eof_seen = false;
-        self.input_stack.push(lvl);
+        let (loc, limit) = {
+            let cur = self.cur_input();
+            (cur.loc, cur.limit)
+        };
+        let in_open = self.in_open as u32;
+        self.input_stack.push(InputState {
+            state: LexState::MidLine,
+            index: in_open,
+            start,
+            loc,
+            limit,
+            source: TokenSource::None,
+            name,
+            line: 0,
+            eof_seen: false,
+        });
         self.input_stack.len() - 1
     }
 
@@ -266,272 +279,128 @@ impl Vm {
     pub fn get_next(&mut self) {
         // A substituted primitive meaning only describes the token that was
         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
-        self.primitive_payload = None;
+        if self.primitive_payload.is_some() {
+            self.primitive_payload = None;
+        }
         'restart: loop {
             self.cur_cs = CsId::NONE;
-            let state = self.cur_input().state;
-            if state != LexState::TokenList {
-                'switch: loop {
-                    let loc = self.cur_input().loc;
-                    let limit = self.cur_input().limit;
-                    if loc <= limit {
-                        let mut chr = self.buffer.get(loc).copied().unwrap_or(0);
-                        self.cur_input_mut().loc += 1;
-                        'reswitch: loop {
-                            self.cur_chr = chr as i32;
-                            let cat = self.eqtb.cat_code(chr);
-                            self.cur_cmd = cat;
-                            let state = self.cur_input().state;
-                            // §333: the 48-way switch.
-                            if cat == IGNORE {
-                                continue 'switch;
-                            }
-                            if (state == LexState::SkipBlanks || state == LexState::NewLine)
-                                && cat == SPACER
-                            {
-                                continue 'switch;
-                            }
-                            if cat == ESCAPE {
-                                self.scan_cs();
-                                break 'switch;
-                            }
-                            if cat == ACTIVE_CHAR {
-                                let cs = CsId((ACTIVE_BASE + chr as usize) as u32);
-                                self.cur_cs = cs;
-                                self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
-                                self.cur_chr = self.eqtb.equiv(cs.0 as usize);
-                                self.cur_input_mut().state = LexState::MidLine;
-                                if self.cur_cmd >= OUTER_CALL {
-                                    self.check_outer_validity();
-                                }
-                                break 'switch;
-                            }
-                            if cat == SUP_MARK {
-                                // §334: expanded character codes.
-                                let loc2 = self.cur_input().loc;
-                                let limit2 = self.cur_input().limit;
-                                if chr == self.buffer.get(loc2).copied().unwrap_or(0)
-                                    && loc2 < limit2
-                                {
-                                    let c = self.buffer.get(loc2 + 1).copied().unwrap_or(0);
-                                    let newloc = loc2 + 2;
-                                    let mut expanded = None;
-                                    if c < 128 {
-                                        if is_hex(c) && newloc <= limit2 {
-                                            let cc = self.buffer.get(newloc).copied().unwrap_or(0);
-                                            if is_hex(cc) {
-                                                self.cur_input_mut().loc = newloc + 1;
-                                                expanded = Some(hex_value(c, cc));
-                                            }
-                                        }
-                                        if expanded.is_none() {
-                                            self.cur_input_mut().loc = newloc;
-                                            expanded = Some(if c < 64 { c + 64 } else { c - 64 });
-                                        }
-                                    }
-                                    if let Some(v) = expanded {
-                                        chr = v;
-                                        continue 'reswitch;
-                                    }
-                                }
-                                self.cur_input_mut().state = LexState::MidLine;
-                                break 'switch;
-                            }
-                            if cat == INVALID_CHAR {
-                                self.print_err("Text line contains an invalid character");
-                                self.help(&[
-                                    "A funny symbol that I can't read has just been input.",
-                                    "Continue, and I'll forget that it ever happened.",
-                                ]);
-                                self.deletions_allowed = false;
-                                self.error();
-                                self.deletions_allowed = true;
-                                continue 'restart;
-                            }
-                            // §335: spaces, braces and changes of state.
-                            if state == LexState::MidLine && cat == SPACER {
-                                self.cur_input_mut().state = LexState::SkipBlanks;
-                                self.cur_chr = b' ' as i32;
-                                break 'switch;
-                            }
-                            if state == LexState::MidLine && cat == CAR_RET {
-                                let limit = self.cur_input().limit;
-                                self.cur_input_mut().loc = limit + 1;
-                                self.cur_cmd = SPACER;
-                                self.cur_chr = b' ' as i32;
-                                break 'switch;
-                            }
-                            if (state == LexState::SkipBlanks && cat == CAR_RET) || cat == COMMENT {
-                                let limit = self.cur_input().limit;
-                                self.cur_input_mut().loc = limit + 1;
-                                continue 'switch;
-                            }
-                            if state == LexState::NewLine && cat == CAR_RET {
-                                let limit = self.cur_input().limit;
-                                self.cur_input_mut().loc = limit + 1;
-                                let par = self.par_loc.0 as usize;
-                                self.cur_cs = self.par_loc;
-                                self.cur_cmd = self.eqtb.eq_type(par);
-                                self.cur_chr = self.eqtb.equiv(par);
-                                if self.cur_cmd >= OUTER_CALL {
-                                    self.check_outer_validity();
-                                }
-                                break 'switch;
-                            }
-                            if cat == LEFT_BRACE {
-                                if state != LexState::MidLine {
-                                    self.cur_input_mut().state = LexState::MidLine;
-                                }
-                                self.align_state += 1;
-                                break 'switch;
-                            }
-                            if cat == RIGHT_BRACE {
-                                if state != LexState::MidLine {
-                                    self.cur_input_mut().state = LexState::MidLine;
-                                }
-                                self.align_state -= 1;
-                                break 'switch;
-                            }
-                            if (state == LexState::SkipBlanks || state == LexState::NewLine)
-                                && matches!(
-                                    cat,
-                                    MATH_SHIFT
-                                        | TAB_MARK
-                                        | MAC_PARAM
-                                        | SUB_MARK
-                                        | LETTER
-                                        | OTHER_CHAR
-                                )
-                            {
-                                self.cur_input_mut().state = LexState::MidLine;
-                                break 'switch;
-                            }
-                            break 'switch;
-                        }
-                    } else {
-                        // §336: move to the next line of the file.
-                        self.cur_input_mut().state = LexState::NewLine;
-                        match self.cur_input().name {
-                            InputName::File(_) => {
-                                if !self.force_eof && self.read_next_line() {
-                                    continue 'switch;
-                                }
-                                if !self.force_eof && self.maybe_every_eof() {
-                                    continue 'restart;
-                                }
-                                self.force_eof = false;
-                                // etex.ch §24.362: give the nesting warning
-                                // before the closing parenthesis.
-                                self.maybe_file_warning();
-                                // File ended: `goto restart` after cleanup.
-                                self.print_char(b')' as i32);
-                                self.open_parens = self.open_parens.saturating_sub(1);
-                                self.end_file_reading();
-                                self.cur_cs = CsId::NONE;
-                                self.check_outer_validity();
-                                if self.done {
-                                    return;
-                                }
-                                continue 'restart;
-                            }
-                            InputName::Pseudo(traced) => {
-                                if !self.force_eof && self.pseudo_read_line() {
-                                    continue 'switch;
-                                }
-                                if !self.force_eof && self.maybe_every_eof() {
-                                    continue 'restart;
-                                }
-                                self.force_eof = false;
-                                self.pseudo_files.pop();
-                                if traced {
-                                    self.print_char(b')' as i32);
-                                    self.open_parens = self.open_parens.saturating_sub(1);
-                                }
-                                self.end_file_reading();
-                                self.check_outer_validity();
-                                if self.done {
-                                    return;
-                                }
-                                continue 'restart;
-                            }
-                            InputName::Read(_) => {
-                                // §336: a `\read` line has ended; `get_token`
-                                // returns the zero token, and `read_toks`
-                                // closes the level.
-                                self.cur_cmd = 0;
-                                self.cur_chr = 0;
-                                return;
-                            }
-                            _ => {
-                                self.fatal_error("*** (job aborted, no legal \\end found)");
-                                return;
-                            }
-                        }
-                    }
-                }
-            } else {
-                // §340: input from a token list.
-                let (loc, len, token) = {
-                    let lvl = self.cur_input();
-                    (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
-                };
-                if loc < len {
-                    let t = token.expect("token-list position in range");
-                    self.cur_input_mut().loc += 1;
-                    match t.kind() {
-                        TokenKind::Cs(cs) => {
-                            self.cur_cs = cs;
-                            self.cur_cmd = self.eqtb.eq_type(cs.0 as usize);
-                            self.cur_chr = self.eqtb.equiv(cs.0 as usize);
-                            if self.cur_cmd >= OUTER_CALL {
-                                if self.cur_cmd == DONT_EXPAND {
-                                    // §341: get next token suppressing expansion.
-                                    let (l, len, next) = {
-                                        let lvl = self.cur_input();
-                                        (lvl.loc, lvl.token_list_len(), lvl.token_list_get(lvl.loc))
-                                    };
-                                    if l < len {
-                                        let nt = next.expect("token-list position in range");
-                                        if let Some(cs2) = nt.cs_id() {
-                                            self.cur_cs = cs2;
-                                            self.cur_input_mut().loc = len;
-                                            self.cur_cmd = self.eqtb.eq_type(cs2.0 as usize);
-                                            self.cur_chr = self.eqtb.equiv(cs2.0 as usize);
-                                            if self.cur_cmd > MAX_COMMAND {
-                                                self.cur_cmd = RELAX;
-                                                self.cur_chr = NO_EXPAND_FLAG;
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    self.check_outer_validity();
-                                }
-                            }
-                        }
-                        TokenKind::Char(cat, byte) => {
-                            self.cur_cmd = cat;
-                            self.cur_chr = byte as i32;
-                            match cat {
-                                LEFT_BRACE => self.align_state += 1,
-                                RIGHT_BRACE => self.align_state -= 1,
-                                _ => {}
-                            }
-                        }
-                        TokenKind::Param(n) => {
-                            let start = self.cur_input().limit;
-                            let list = self
-                                .param_stack
-                                .get(start + n as usize - 1)
-                                .cloned()
-                                .unwrap_or_default();
-                            self.begin_token_list(list, PARAMETER);
+            let state = &mut self.state;
+            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            if lvl.state == LexState::TokenList {
+                // §340: input from a token list (the dominant hot path).
+                let t = match &lvl.source {
+                    TokenSource::List(list) => {
+                        let slice = list.as_slice();
+                        let loc = lvl.loc;
+                        if loc < slice.len() {
+                            lvl.loc = loc + 1;
+                            slice[loc]
+                        } else {
+                            self.end_token_list();
                             continue 'restart;
                         }
-                        _ => {}
                     }
-                } else {
-                    self.end_token_list();
-                    continue 'restart;
+                    TokenSource::Param { start, end } => {
+                        let idx = *start + lvl.loc;
+                        if idx < *end {
+                            lvl.loc += 1;
+                            state.param_tokens[idx]
+                        } else {
+                            self.end_token_list();
+                            continue 'restart;
+                        }
+                    }
+                    TokenSource::BackedUp(tok) => {
+                        if lvl.loc == 0 {
+                            lvl.loc = 1;
+                            *tok
+                        } else {
+                            self.end_token_list();
+                            continue 'restart;
+                        }
+                    }
+                    TokenSource::None => {
+                        self.end_token_list();
+                        continue 'restart;
+                    }
+                };
+                match t.kind() {
+                    TokenKind::Char(cat, byte) => {
+                        self.cur_cmd = cat;
+                        self.cur_chr = byte as i32;
+                        if cat > CAR_RET {
+                            return;
+                        }
+                        match cat {
+                            LEFT_BRACE => {
+                                self.align_state += 1;
+                                return;
+                            }
+                            RIGHT_BRACE => {
+                                self.align_state -= 1;
+                                return;
+                            }
+                            TAB_MARK | CAR_RET if self.align_state == 0 => {
+                                self.insert_v_template();
+                                if self.done {
+                                    return;
+                                }
+                                continue 'restart;
+                            }
+                            _ => return,
+                        }
+                    }
+                    TokenKind::Cs(cs) => {
+                        let p = cs.0 as usize;
+                        let cmd = self.state.eqtb.cmds[p];
+                        if cmd >= CALL && cmd < END_TEMPLATE {
+                            self.state.cur_cs = cs;
+                            self.state.cur_cmd = cmd;
+                            self.state.cur_chr = 0;
+                            if cmd >= OUTER_CALL {
+                                self.check_outer_validity();
+                            }
+                            return;
+                        }
+                        let chr = self.state.eqtb.meanings[p].payload.as_value();
+                        self.state.cur_cs = cs;
+                        self.state.cur_cmd = cmd;
+                        self.state.cur_chr = chr;
+                        if cmd >= OUTER_CALL {
+                            if cmd == DONT_EXPAND {
+                                self.handle_dont_expand();
+                            } else {
+                                self.check_outer_validity();
+                            }
+                        }
+                        if self.cur_cmd <= CAR_RET
+                            && self.cur_cmd >= TAB_MARK
+                            && self.align_state == 0
+                        {
+                            self.insert_v_template();
+                            if self.done {
+                                return;
+                            }
+                            continue 'restart;
+                        }
+                        return;
+                    }
+                    TokenKind::Param(n) => {
+                        let start = self.cur_input().limit;
+                        if let Some(&span) = self.param_stack.get(start + n as usize - 1) {
+                            if !span.is_empty() {
+                                self.begin_param_token_list(span);
+                            }
+                        }
+                        continue 'restart;
+                    }
+                    _ => {}
+                }
+            } else {
+                match self.get_next_from_file() {
+                    FileNext::Token => {}
+                    FileNext::Restart => continue 'restart,
+                    FileNext::Return => return,
                 }
             }
             // §340: if an alignment entry has just ended, insert the
@@ -544,6 +413,242 @@ impl Vm {
                 continue 'restart;
             }
             return;
+        }
+    }
+
+    #[cold]
+    fn handle_dont_expand(&mut self) {
+        // §341: get next token suppressing expansion.
+        let (l, len, next) = {
+            let state = &self.state;
+            let lvl = state.input_stack.last().expect("input stack never empty");
+            (
+                lvl.loc,
+                lvl.token_list_len(),
+                lvl.token_at(lvl.loc, &state.param_tokens),
+            )
+        };
+        if l < len {
+            let nt = next.expect("token-list position in range");
+            if let Some(cs2) = nt.cs_id() {
+                self.cur_cs = cs2;
+                self.cur_input_mut().loc = len;
+                let m = &self.state.eqtb.meanings[cs2.0 as usize];
+                let cmd = m.cmd;
+                let chr = m.payload.as_value();
+                self.state.cur_cmd = cmd;
+                self.state.cur_chr = chr;
+                if self.cur_cmd > MAX_COMMAND {
+                    self.cur_cmd = RELAX;
+                    self.cur_chr = NO_EXPAND_FLAG;
+                }
+            }
+        }
+    }
+
+    #[inline(never)]
+    fn get_next_from_file(&mut self) -> FileNext {
+        'switch: loop {
+            let loc = self.cur_input().loc;
+            let limit = self.cur_input().limit;
+            if loc <= limit {
+                let mut chr = self.buffer.get(loc).copied().unwrap_or(0);
+                self.cur_input_mut().loc += 1;
+                'reswitch: loop {
+                    self.cur_chr = chr as i32;
+                    let cat = self.eqtb.cat_code(chr);
+                    self.cur_cmd = cat;
+                    let state = self.cur_input().state;
+                    // §333: the 48-way switch.
+                    if cat == IGNORE {
+                        continue 'switch;
+                    }
+                    if (state == LexState::SkipBlanks || state == LexState::NewLine)
+                        && cat == SPACER
+                    {
+                        continue 'switch;
+                    }
+                    if cat == ESCAPE {
+                        self.scan_cs();
+                        return FileNext::Token;
+                    }
+                    if cat == ACTIVE_CHAR {
+                        let cs = CsId((ACTIVE_BASE + chr as usize) as u32);
+                        self.cur_cs = cs;
+                        let m = &self.state.eqtb.meanings[cs.0 as usize];
+                        let cmd = m.cmd;
+                        let chr = m.payload.as_value();
+                        self.state.cur_cmd = cmd;
+                        self.state.cur_chr = chr;
+                        self.cur_input_mut().state = LexState::MidLine;
+                        if self.cur_cmd >= OUTER_CALL {
+                            self.check_outer_validity();
+                        }
+                        return FileNext::Token;
+                    }
+                    if cat == SUP_MARK {
+                        // §334: expanded character codes.
+                        let loc2 = self.cur_input().loc;
+                        let limit2 = self.cur_input().limit;
+                        if chr == self.buffer.get(loc2).copied().unwrap_or(0) && loc2 < limit2 {
+                            let c = self.buffer.get(loc2 + 1).copied().unwrap_or(0);
+                            let newloc = loc2 + 2;
+                            let mut expanded = None;
+                            if c < 128 {
+                                if is_hex(c) && newloc <= limit2 {
+                                    let cc = self.buffer.get(newloc).copied().unwrap_or(0);
+                                    if is_hex(cc) {
+                                        self.cur_input_mut().loc = newloc + 1;
+                                        expanded = Some(hex_value(c, cc));
+                                    }
+                                }
+                                if expanded.is_none() {
+                                    self.cur_input_mut().loc = newloc;
+                                    expanded = Some(if c < 64 { c + 64 } else { c - 64 });
+                                }
+                            }
+                            if let Some(v) = expanded {
+                                chr = v;
+                                continue 'reswitch;
+                            }
+                        }
+                        self.cur_input_mut().state = LexState::MidLine;
+                        return FileNext::Token;
+                    }
+                    if cat == INVALID_CHAR {
+                        self.print_err("Text line contains an invalid character");
+                        self.help(&[
+                            "A funny symbol that I can't read has just been input.",
+                            "Continue, and I'll forget that it ever happened.",
+                        ]);
+                        self.deletions_allowed = false;
+                        self.error();
+                        self.deletions_allowed = true;
+                        return FileNext::Restart;
+                    }
+                    // §335: spaces, braces and changes of state.
+                    if state == LexState::MidLine && cat == SPACER {
+                        self.cur_input_mut().state = LexState::SkipBlanks;
+                        self.cur_chr = b' ' as i32;
+                        return FileNext::Token;
+                    }
+                    if state == LexState::MidLine && cat == CAR_RET {
+                        let limit = self.cur_input().limit;
+                        self.cur_input_mut().loc = limit + 1;
+                        self.cur_cmd = SPACER;
+                        self.cur_chr = b' ' as i32;
+                        return FileNext::Token;
+                    }
+                    if (state == LexState::SkipBlanks && cat == CAR_RET) || cat == COMMENT {
+                        let limit = self.cur_input().limit;
+                        self.cur_input_mut().loc = limit + 1;
+                        continue 'switch;
+                    }
+                    if state == LexState::NewLine && cat == CAR_RET {
+                        let limit = self.cur_input().limit;
+                        self.cur_input_mut().loc = limit + 1;
+                        let par = self.par_loc.0 as usize;
+                        self.cur_cs = self.par_loc;
+                        let m = &self.state.eqtb.meanings[par];
+                        let cmd = m.cmd;
+                        let chr = m.payload.as_value();
+                        self.state.cur_cmd = cmd;
+                        self.state.cur_chr = chr;
+                        if self.cur_cmd >= OUTER_CALL {
+                            self.check_outer_validity();
+                        }
+                        return FileNext::Token;
+                    }
+                    if cat == LEFT_BRACE {
+                        if state != LexState::MidLine {
+                            self.cur_input_mut().state = LexState::MidLine;
+                        }
+                        self.align_state += 1;
+                        return FileNext::Token;
+                    }
+                    if cat == RIGHT_BRACE {
+                        if state != LexState::MidLine {
+                            self.cur_input_mut().state = LexState::MidLine;
+                        }
+                        self.align_state -= 1;
+                        return FileNext::Token;
+                    }
+                    if (state == LexState::SkipBlanks || state == LexState::NewLine)
+                        && matches!(
+                            cat,
+                            MATH_SHIFT
+                                | TAB_MARK
+                                | MAC_PARAM
+                                | SUB_MARK
+                                | LETTER
+                                | OTHER_CHAR
+                        )
+                    {
+                        self.cur_input_mut().state = LexState::MidLine;
+                        return FileNext::Token;
+                    }
+                    return FileNext::Token;
+                }
+            } else {
+                // §336: move to the next line of the file.
+                self.cur_input_mut().state = LexState::NewLine;
+                match self.cur_input().name {
+                    InputName::File(_) => {
+                        if !self.force_eof && self.read_next_line() {
+                            continue 'switch;
+                        }
+                        if !self.force_eof && self.maybe_every_eof() {
+                            return FileNext::Restart;
+                        }
+                        self.force_eof = false;
+                        // etex.ch §24.362: give the nesting warning
+                        // before the closing parenthesis.
+                        self.maybe_file_warning();
+                        // File ended: `goto restart` after cleanup.
+                        self.print_char(b')' as i32);
+                        self.open_parens = self.open_parens.saturating_sub(1);
+                        self.end_file_reading();
+                        self.cur_cs = CsId::NONE;
+                        self.check_outer_validity();
+                        if self.done {
+                            return FileNext::Return;
+                        }
+                        return FileNext::Restart;
+                    }
+                    InputName::Pseudo(traced) => {
+                        if !self.force_eof && self.pseudo_read_line() {
+                            continue 'switch;
+                        }
+                        if !self.force_eof && self.maybe_every_eof() {
+                            return FileNext::Restart;
+                        }
+                        self.force_eof = false;
+                        self.pseudo_files.pop();
+                        if traced {
+                            self.print_char(b')' as i32);
+                            self.open_parens = self.open_parens.saturating_sub(1);
+                        }
+                        self.end_file_reading();
+                        self.check_outer_validity();
+                        if self.done {
+                            return FileNext::Return;
+                        }
+                        return FileNext::Restart;
+                    }
+                    InputName::Read(_) => {
+                        // §336: a `\read` line has ended; `get_token`
+                        // returns the zero token, and `read_toks`
+                        // closes the level.
+                        self.cur_cmd = 0;
+                        self.cur_chr = 0;
+                        return FileNext::Return;
+                    }
+                    _ => {
+                        self.fatal_error("*** (job aborted, no legal \\end found)");
+                        return FileNext::Return;
+                    }
+                }
+            }
         }
     }
 
@@ -588,8 +693,7 @@ impl Vm {
                         k -= 1;
                     }
                     if k > loc + 1 {
-                        let name = self.buffer[loc..k].to_vec();
-                        let cs = self.id_lookup(&name);
+                        let cs = self.state.eqtb.id_lookup(&self.state.buffer[loc..k]);
                         self.cur_input_mut().loc = k;
                         self.cur_cs = cs;
                         break;
@@ -660,18 +764,21 @@ impl Vm {
                 self.align_state += 1;
             }
         }
-        self.push_input();
-        let idx = self.input_stack.len() - 1;
-        let level = &mut self.input_stack[idx];
-        level.state = LexState::TokenList;
-        level.start = 0;
-        // The token is stored inline; `list` is deliberately left as the
-        // inherited handle and is never consulted while `backed_up_token` is
-        // set.  This replaces TeX's temporary one-token list without changing
-        // the input-level stack, locations or printing.
-        level.backed_up_token = Some(tok);
-        level.index = BACKED_UP;
-        level.loc = 0;
+        let (limit, name, line, eof_seen) = {
+            let parent = self.cur_input();
+            (parent.limit, parent.name, parent.line, parent.eof_seen)
+        };
+        self.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: BACKED_UP,
+            start: 0,
+            loc: 0,
+            limit,
+            source: TokenSource::BackedUp(tok),
+            name,
+            line,
+            eof_seen,
+        });
     }
 
     pub fn new_token_list(&mut self, tokens: Vec<Token>) -> TokenList {
@@ -680,22 +787,67 @@ impl Vm {
 
     // §323: begin_token_list.
     pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
-        self.push_input();
         let param_ptr = self.param_stack.len();
-        let idx = self.input_stack.len() - 1;
-        let level = &mut self.input_stack[idx];
-        level.state = LexState::TokenList;
-        level.start = 0;
-        level.list = p;
-        level.backed_up_token = None;
-        level.index = t;
-        level.loc = 0;
-        level.limit = param_ptr;
-        if t >= MACRO {
-            if t == MACRO {
-                // the caller sets `loc` to the macro body and `name`
-            }
-        }
+        let (name, line, eof_seen) = {
+            let parent = self.cur_input();
+            (parent.name, parent.line, parent.eof_seen)
+        };
+        self.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: t,
+            start: 0,
+            loc: 0,
+            limit: param_ptr,
+            source: TokenSource::List(p),
+            name,
+            line,
+            eof_seen,
+        });
+    }
+
+    /// Push a macro body onto the input stack without cloning the parent level's token list.
+    #[inline]
+    pub(crate) fn begin_macro_token_list(&mut self, body: TokenList, cs: CsId, body_pos: usize) {
+        let param_ptr = self.param_stack.len();
+        let (line, eof_seen) = {
+            let parent = self.cur_input();
+            (parent.line, parent.eof_seen)
+        };
+        self.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: MACRO,
+            start: 0,
+            loc: body_pos,
+            limit: param_ptr,
+            source: TokenSource::List(body),
+            name: InputName::Macro(cs),
+            line,
+            eof_seen,
+        });
+    }
+
+    /// Push a `PARAMETER` level referencing a span inside `param_tokens` (no `Rc` clone).
+    #[inline]
+    pub(crate) fn begin_param_token_list(&mut self, span: ParamSpan) {
+        let param_ptr = self.param_stack.len();
+        let (name, line, eof_seen) = {
+            let parent = self.cur_input();
+            (parent.name, parent.line, parent.eof_seen)
+        };
+        self.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: PARAMETER,
+            start: 0,
+            loc: 0,
+            limit: param_ptr,
+            source: TokenSource::Param {
+                start: span.start,
+                end: span.end,
+            },
+            name,
+            line,
+            eof_seen,
+        });
     }
 
     // §324: end_token_list.
@@ -704,8 +856,10 @@ impl Vm {
         if token_type >= BACKED_UP {
             if token_type == MACRO {
                 let param_start = self.cur_input().limit;
-                while self.param_stack.len() > param_start {
-                    self.param_stack.pop();
+                if self.param_stack.len() > param_start {
+                    let tok_start = self.param_stack[param_start].start;
+                    self.param_stack.truncate(param_start);
+                    self.param_tokens.truncate(tok_start);
                 }
             }
         } else if token_type == U_TEMPLATE {
@@ -1183,13 +1337,13 @@ mod tests {
         vm.cur_tok = second;
         vm.back_input();
         let top = vm.input_stack.len() - 1;
-        assert_eq!(vm.input_stack[top].backed_up_token, Some(second));
+        assert_eq!(vm.input_stack[top].backed_up_token(), Some(second));
         assert_eq!(vm.input_stack[top].token_list_get(0), Some(second));
         assert_eq!(vm.input_stack[top].token_list_len(), 1);
-        assert_eq!(vm.input_stack[top - 1].backed_up_token, Some(first));
+        assert_eq!(vm.input_stack[top - 1].backed_up_token(), Some(first));
         assert_eq!(vm.input_stack[top - 1].token_list_get(0), Some(first));
         vm.end_token_list();
-        assert_eq!(vm.cur_input().backed_up_token, Some(first));
+        assert_eq!(vm.cur_input().backed_up_token(), Some(first));
     }
 
     #[test]

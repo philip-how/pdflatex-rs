@@ -197,7 +197,7 @@ fn check_cursor(
         ));
     }
     if top.state == LexState::TokenList
-        || top.backed_up_token.is_some()
+        || top.is_backed_up_token()
         || top.token_list_len() != 0
     {
         return Err("top input holds a token list or backed-up token".to_string());
