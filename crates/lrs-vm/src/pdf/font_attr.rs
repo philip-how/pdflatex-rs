@@ -113,8 +113,11 @@ impl Vm {
             while let Some(outer) = self.font_expand.auto_expand_base(base) {
                 base = outer;
             }
-            let name = self.font(base).name.clone();
-            let target = doc.canonical_font(&name).unwrap_or(base.0);
+            let info = self.font(base);
+            let is_pk = self.pdf_font_cache.is_pk_font(base);
+            let target = doc
+                .canonical_font_for(&info.name, info.size, is_pk)
+                .unwrap_or(base.0);
             if target != font.0 && canonicals.contains(&target) {
                 aliases.push((FontId(target), font));
             }
@@ -179,8 +182,10 @@ impl Vm {
             while let Some(outer) = self.font_expand.auto_expand_base(base) {
                 base = outer;
             }
+            let info = self.font(base);
+            let is_pk = self.pdf_font_cache.is_pk_font(base);
             let target = doc
-                .canonical_font(&self.font(base).name)
+                .canonical_font_for(&info.name, info.size, is_pk)
                 .unwrap_or(base.0);
             if target != font.0 && canonicals.contains(&target) {
                 let representative = FontId(target);

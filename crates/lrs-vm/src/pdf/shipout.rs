@@ -731,23 +731,31 @@ impl Vm {
         // in source order, so a sharing size performs its own `fmlookup` and
         // any warning/failure appears at the same glyph.  The owned `FontInfo`
         // snapshot is only needed when this call creates the resource.
-        let existing = {
-            let info = &self.state.fonts[resource_font.0 as usize];
-            self.pdf_doc
-                .as_ref()
-                .expect("initialized")
-                .font_resource_entry(&info.name)
+        let pk_res = {
+            let doc = self.pdf_doc.as_ref().expect("initialized");
+            let fallback = crate::pdf::pk::effective_pk_resolution(
+                self.state.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
+            );
+            doc.pk_resolution_or(fallback)
         };
         let face_result = {
             let info = &self.state.fonts[resource_font.0 as usize];
             self.pdf_font_cache
-                .face_io(&mut self.host, resource_font, info)
+                .face_io_with_pk(&mut self.host, resource_font, info, pk_res)
         };
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
             font: resource_font,
             name: e.0.clone(),
         })?;
+        let is_pk = face.is_pk();
+        let existing = {
+            let info = &self.state.fonts[resource_font.0 as usize];
+            self.pdf_doc
+                .as_ref()
+                .expect("initialized")
+                .font_resource_entry_for(&info.name, info.size, is_pk)
+        };
         let (canonical, object, doc_font_index) = match existing {
             Some(resource) => resource,
             None => {
@@ -757,7 +765,7 @@ impl Vm {
                     .pdf_doc
                     .as_ref()
                     .expect("initialized")
-                    .canonical_font(&info.name)
+                    .canonical_font_for(&info.name, info.size, is_pk)
                     .unwrap_or(resource_font.0);
                 let (object, doc_font_index) =
                     self.pdf_doc.as_mut().expect("initialized").use_font_entry(
@@ -1418,23 +1426,22 @@ impl Vm {
 
     fn init_pdf_document(&mut self) -> Result<(), ShipoutError> {
         self.start_pdf_output()?;
-        let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
-        self.pdf_doc
-            .as_mut()
-            .expect("started above")
-            .freeze_output_digits(digits);
         if !self
             .pdf_doc
             .as_ref()
             .expect("started above")
             .page_settings_frozen()
         {
+            let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
             let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
             let mag = self.prepare_shipout_mag();
+            let pk_res = crate::pdf::pk::effective_pk_resolution(
+                self.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
+            );
             self.pdf_doc
                 .as_mut()
                 .expect("started above")
-                .freeze_page_settings(digits, compress_level, mag);
+                .freeze_page_settings(digits, compress_level, mag, pk_res);
         }
         Ok(())
     }
@@ -2097,23 +2104,21 @@ impl Vm {
     }
 
     /// `\immediate\pdfxform ...` (`pdftex.web:36222-36226`): start the PDF
-    /// output if necessary, then run the form shipout immediately.  Form
-    /// output does not increment `total_pages` and prints no page label.
+    /// output if necessary, freeze first-shipout output settings (`digits`,
+    /// `\mag`, `\pdfpkresolution`) without freezing page compression, then run
+    /// the form shipout immediately.  Form output does not increment
+    /// `total_pages` and prints no page label.
     pub(crate) fn write_form_object_immediate(&mut self, id: i32) -> Result<(), ShipoutError> {
         self.start_pdf_output()?;
         let digits = self.eqtb.int_par(PDF_DECIMAL_DIGITS_CODE).clamp(0, 4) as u32;
-        if !self
-            .pdf_doc
-            .as_ref()
+        let mag = self.prepare_shipout_mag();
+        let pk_res = crate::pdf::pk::effective_pk_resolution(
+            self.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
+        );
+        self.pdf_doc
+            .as_mut()
             .expect("started above")
-            .digits_frozen()
-        {
-            self.pdf_doc
-                .as_mut()
-                .expect("started above")
-                .freeze_output_digits(digits);
-            self.prepare_shipout_mag();
-        }
+            .freeze_output_settings(digits, mag, pk_res);
         // A huge form has already printed its recoverable source diagnostic;
         // `\immediate` continues with the rest of the input.
         self.write_form_object(PdfObjId(id as u32)).map(|_| ())
@@ -4990,5 +4995,109 @@ mod tests {
             pdf_text.contains("/LastChar 126\n"),
             "LastChar must reflect page 2 `~`"
         );
+    }
+
+    #[test]
+    fn huge_font_free_rejected_shipout_freezes_pk_resolution_and_refuses_shell_snapshot() {
+        let mut vm = crate::Vm::new(crate::cmd::BATCH_MODE, true).unwrap();
+        vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+        vm.assign_int_par(PDF_PK_RESOLUTION_CODE, 600, true);
+        vm.assign_dimen_par(H_OFFSET_CODE, 1000 * 65536, true);
+        let child = vm.nodes.alloc(Node::Rule {
+            width: 7 * 65536,
+            height: 8 * 65536,
+            depth: 0,
+        });
+        let mut body = BoxNode::empty(16000 * 65536);
+        body.height = 8 * 65536;
+        body.list = Some(child);
+        let box_node = vm.nodes.alloc(Node::HList(body));
+        let outcome = vm
+            .ship_out_inner(&ShipoutBox::new(box_node), ShipoutSource::Explicit)
+            .expect("huge page is recoverable rejection");
+        assert_eq!(
+            outcome,
+            ShipoutOutcome::Rejected {
+                reason: RejectReason::HugePage
+            }
+        );
+
+        // Mutating \pdfpkresolution afterwards must neither overwrite the
+        // frozen PK resolution nor allow pre-first-shipout shell snapshotting
+        // to silently drop it.
+        vm.assign_int_par(PDF_PK_RESOLUTION_CODE, 300, true);
+        let doc = vm.pdf_doc.as_ref().expect("pdf_doc started");
+        assert_eq!(doc.page_count(), 0);
+        assert!(!doc.has_fonts());
+        assert!(doc.digits_frozen());
+        assert!(doc.page_settings_frozen());
+        assert_eq!(doc.pk_resolution_or(300), 600);
+        let err = doc
+            .capture_shell_snapshot()
+            .expect_err("frozen post-shipout shell must refuse pre-first-shipout capture");
+        assert!(err.contains("page_settings_frozen=true"), "{err}");
+        assert!(err.contains("pk_resolution=600"), "{err}");
+    }
+
+    #[test]
+    fn immediate_form_before_page_freezes_mag_and_pk_resolution_after_prior_pdf_start() {
+        let mut vm = crate::Vm::new(crate::cmd::BATCH_MODE, true).unwrap();
+        vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+        vm.assign_int_par(PDF_DECIMAL_DIGITS_CODE, 3, true);
+        // Simulate an earlier `\immediate\pdfobj` opening the PDF without
+        // freezing shipout settings.
+        vm.start_pdf_output().expect("start PDF output");
+        assert!(!vm.pdf_doc.as_ref().unwrap().digits_frozen());
+        assert!(!vm.pdf_doc.as_ref().unwrap().page_settings_frozen());
+
+        vm.assign_int_par(PDF_DECIMAL_DIGITS_CODE, 2, true);
+        vm.assign_int_par(MAG_CODE, 2000, true);
+        vm.assign_int_par(PDF_PK_RESOLUTION_CODE, 600, true);
+        vm.assign_int_par(PDF_COMPRESS_LEVEL_CODE, 9, true);
+        let child = vm.nodes.alloc(Node::Rule {
+            width: 5 * 65536,
+            height: 5 * 65536,
+            depth: 0,
+        });
+        let mut body = BoxNode::empty(5 * 65536);
+        body.height = 5 * 65536;
+        body.list = Some(child);
+        let box_node = vm.nodes.alloc(Node::HList(body));
+        let form = vm.state.pdf_objects.reserve_form();
+        assert!(vm.state.pdf_objects.set_form_def(
+            form,
+            crate::pdf::object::FormDef {
+                width: 5 * 65536,
+                height: 5 * 65536,
+                depth: 0,
+                box_node,
+                attr: None,
+                resources: None,
+            }
+        ));
+        vm.write_form_object_immediate(form.number() as i32)
+            .expect("immediate form succeeds");
+        {
+            let doc = vm.pdf_doc.as_ref().unwrap();
+            assert!(doc.digits_frozen());
+            assert!(!doc.page_settings_frozen());
+            assert_eq!(doc.config().decimal_digits, 2);
+            assert_eq!(doc.config().mag, 2000);
+            assert_eq!(doc.pk_resolution_or(300), 600);
+            assert!(doc.capture_shell_snapshot().is_err());
+        }
+
+        // First page shipout freezes page compression without altering the
+        // output digits, magnification, or PK resolution frozen by the form.
+        vm.assign_int_par(PDF_DECIMAL_DIGITS_CODE, 4, true);
+        vm.assign_int_par(PDF_PK_RESOLUTION_CODE, 300, true);
+        vm.assign_int_par(PDF_COMPRESS_LEVEL_CODE, 0, true);
+        vm.init_pdf_document().expect("init first page");
+        let doc = vm.pdf_doc.as_ref().unwrap();
+        assert!(doc.page_settings_frozen());
+        assert_eq!(doc.config().compress_level, 0);
+        assert_eq!(doc.config().decimal_digits, 2);
+        assert_eq!(doc.config().mag, 2000);
+        assert_eq!(doc.pk_resolution_or(72), 600);
     }
 }

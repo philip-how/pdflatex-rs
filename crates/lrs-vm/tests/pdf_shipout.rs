@@ -7380,6 +7380,174 @@ fn runtime_map_transform_emits_slanted_and_extended_type1_descriptor_and_matrix(
 }
 
 #[test]
+fn pk_type3_font_embeds_pregenerated_pk_without_map_entry() {
+    let run = run_inline(
+        "m313-pk-type3",
+        concat!(
+            "\\pdfcompresslevel=0\n",
+            "\\pdfdecimaldigits=4\n",
+            "\\pdfpkresolution=600\n",
+            "\\pdfmapline{-cmr10}\n",
+            "\\font\\pkfont=cmr10 at 10pt\n",
+            "\\shipout\\hbox{\\pkfont Agyp.}",
+        ),
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    let pdf = std::fs::read(run.pdf()).expect("pdf bytes");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("/Subtype /Type3\n"), "missing Type3 font");
+    assert!(
+        text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
+        "missing writet3 FontMatrix"
+    );
+    assert!(
+        text.contains("/FontBBox [ 2 -18 59 60 ]\n"),
+        "missing writet3 FontBBox"
+    );
+    assert!(
+        text.contains("/Resources << /ProcSet [ /PDF /ImageB ] >>\n"),
+        "missing Type3 ImageB ProcSet"
+    );
+    assert!(
+        text.contains("/Differences [ 46 /a46 47 /.notdef 65 /a65 66 /.notdef 103 /a103 104 /.notdef 112 /a112 113 /.notdef 121 /a121 ]"),
+        "missing writet3 Encoding Differences"
+    );
+    assert!(
+        text.contains("62.24 0 3 0 59 60 d1\nq\n55 0 0 60 3 0 cm\nBI\n/W 55\n/H 60\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "missing writet3 CharProc for 'A'"
+    );
+    assert!(
+        text.contains("41.49 0 2 -18 41 38 d1\nq\n38 0 0 56 2 -18 cm\nBI\n/W 38\n/H 56\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "missing writet3 CharProc for descender 'g'"
+    );
+}
+
+#[test]
+fn pk_immediate_form_freezes_mag_and_pk_resolution_before_first_page() {
+    fn synth_pk_a(w: u8, h: u8, hoff: i8, voff: i8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![247, 89, 4];
+        out.extend_from_slice(b"test");
+        out.extend_from_slice(&10_485_760u32.to_be_bytes()); // 10pt design size
+        out.extend_from_slice(&0u32.to_be_bytes()); // checksum
+        out.extend_from_slice(&544_093u32.to_be_bytes()); // hppp
+        out.extend_from_slice(&544_093u32.to_be_bytes()); // vppp
+        let pl = 8 + body.len();
+        let flag = (14u8 << 4) | ((pl >> 8) as u8 & 3);
+        out.push(flag);
+        out.push((pl & 0xff) as u8);
+        out.push(b'A');
+        out.extend_from_slice(&[0x08, 0x00, 0x00]); // tfm
+        out.push(w); // dm
+        out.push(w);
+        out.push(h);
+        out.push(hoff as u8);
+        out.push(voff as u8);
+        out.extend_from_slice(body);
+        out.push(245); // PK_POST
+        out
+    }
+
+    let pk_dir = std::env::temp_dir().join(format!("lrs-pdf-pk-immform-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&pk_dir);
+    fs::create_dir_all(&pk_dir).expect("create synthetic PK dir");
+    // Only 600pk (10pt @ 600dpi) and 300pk (5pt @ 600dpi) exist in PKFONTS;
+    // 150pk (5pt @ 300dpi) and 1200pk are deliberately absent, matching pinned
+    // pdfTeX writet3.c (where \mag scales via page CTM, not PK filename DPI).
+    fs::write(
+        pk_dir.join("cmr10.600pk"),
+        synth_pk_a(8, 4, 0, 3, &[0xFF, 0x81, 0x81, 0xFF]),
+    )
+    .expect("write 600pk");
+    fs::write(pk_dir.join("cmr10.300pk"), synth_pk_a(4, 2, 0, 1, &[0xF9])).expect("write 300pk");
+
+    let run = run_inline_env(
+        "m313-pk-immform-mag",
+        concat!(
+            "\\pdfobjcompresslevel=0\n",
+            "\\pdfcompresslevel=9\n",
+            "\\pdfdecimaldigits=3\n",
+            "\\immediate\\pdfobj{<< /Early 1 >>}\n",
+            "\\pdfdecimaldigits=2\n",
+            "\\mag=2000\n",
+            "\\pdfpkresolution=600\n",
+            "\\pdfmapline{-cmr10}\n",
+            "\\font\\pkten=cmr10 at 10pt\n",
+            "\\setbox0=\\hbox{\\pkten A\\vrule width 10pt height 10pt}\n",
+            "\\immediate\\pdfxform0\n",
+            "\\edef\\immform{\\the\\pdflastxform}\n",
+            "\\pdfcompresslevel=0\n",
+            "\\pdfdecimaldigits=4\n",
+            "\\pdfpkresolution=300\n",
+            "\\font\\pkfive=cmr10 at 5pt\n",
+            "\\font\\boldt=cmbx10\n",
+            "\\shipout\\vbox{\\hbox{\\pdfrefxform\\immform\\kern 2pt\\pkten A\\pkfive A\\boldt B}}",
+        ),
+        false,
+        &[("PKFONTS", pk_dir.display().to_string())],
+    );
+    let _ = fs::remove_dir_all(&pk_dir);
+
+    assert!(run.success, "{}", run.log);
+    let pdf = fs::read(run.pdf()).expect("pdf bytes");
+    let text = String::from_utf8_lossy(&pdf);
+
+    // Two distinct Type 3 PK fonts (10pt->600pk, 5pt->300pk) plus ordinary Type 1 cmbx10.
+    assert_eq!(text.matches("/Subtype /Type3\n").count(), 2, "{text}");
+    assert!(text.contains("/Subtype /Type1\n"), "missing ordinary Type1 font");
+    assert!(text.contains("+CMBX10\n"), "missing ordinary Type1 CMBX10");
+
+    // 10pt PK font in immediate form resolves 600pk (8x4) at frozen digits=2.
+    assert!(
+        text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
+        "10pt PK font missing writet3 FontMatrix:\n{text}"
+    );
+    assert!(
+        text.contains("q\n8 0 0 4 0 0 cm\nBI\n/W 8\n/H 4\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "10pt PK font did not load 600pk bitmap:\n{text}"
+    );
+    // 5pt PK font on page 1 must still use frozen pk_resolution=600 (300pk, 4x2),
+    // ignoring the later \\pdfpkresolution=300 change before \\shipout (which would look for 150pk).
+    assert!(
+        text.contains("/FontMatrix [ .0241 0 0 .0241 0 0 ]\n"),
+        "5pt PK font missing writet3 FontMatrix at digits=2:\n{text}"
+    );
+    assert!(
+        text.contains("q\n4 0 0 2 0 0 cm\nBI\n/W 4\n/H 2\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "5pt PK font did not load 300pk bitmap:\n{text}"
+    );
+
+    // Prior \\immediate\\pdfobj must not freeze digits; \\immediate\\pdfxform froze
+    // decimal_digits=2 (not 3 before pdfobj and not 4 before \\shipout), while
+    // page compression still froze at \\pdfcompresslevel=0 on the first page.
+    let forms: Vec<Vec<u8>> = normalized_objects(&pdf)
+        .into_values()
+        .filter(|body| {
+            body.windows(b"/Subtype /Form".len())
+                .any(|w| w == b"/Subtype /Form")
+        })
+        .collect();
+    assert_eq!(forms.len(), 1, "{text}");
+    let form_text = String::from_utf8_lossy(&forms[0]);
+    assert!(
+        form_text.contains("/Filter /FlateDecode"),
+        "immediate form must still use live compress level 9:\n{form_text}"
+    );
+    assert!(
+        form_text.contains("/BBox [ 0 0 17.43 9.96 ]"),
+        "immediate form BBox must reflect digits=2 frozen at first form:\n{form_text}"
+    );
+    assert!(
+        text.contains("2 0 0 2 0 0 cm\n"),
+        "page 1 must be uncompressed (frozen compress=0) with \\mag=2000 CTM:\n{text}"
+    );
+    assert!(
+        text.contains("/MediaBox [0 0 365.57 307.93]"),
+        "page 1 MediaBox must reflect \\mag=2000 frozen at first form and digits=2:\n{text}"
+    );
+}
+
+#[test]
 fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
     // The imported CMR10 replacement uses cmr10.pfb; the native cmbx10 face
     // uses boldalias.pfb, whose Type 1 /FontName was changed to CMR10.  Both

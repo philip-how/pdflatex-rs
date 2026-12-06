@@ -1752,3 +1752,112 @@ Second page \\textsl{Slanted again}.\n\
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn pk_type3_font_matches_across_preview_full_and_observations() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("preview-pk-type3");
+    let source = "\\documentclass{article}\n\
+\\pdfcompresslevel=0\n\
+\\pdfobjcompresslevel=0\n\
+\\pdfdecimaldigits=4\n\
+\\pdfpkresolution=600\n\
+\\pdfmapline{-cmr10}\n\
+\\begin{document}\n\
+Page one PK text Agyp.\n\
+\\newpage\n\
+Page two PK text.\n\
+\\end{document}\n";
+    std::fs::write(root.join("main.tex"), source).expect("main.tex");
+
+    let profile = SessionProfile {
+        observation: ObservationPolicy::FieldSensitive,
+        ..plain_profile()
+    };
+    let session = Session::new(&format, &root, profile).expect("session");
+    let mut attempt = session.start(disk_request()).expect("start attempt");
+    match attempt
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause page 1")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 1),
+        RunUntil::Finished(_) => panic!("expected page 1 pause"),
+    }
+
+    {
+        let entries = attempt
+            .observation_ledger()
+            .expect("ledger")
+            .entries();
+        let pk_target_id = entries
+            .iter()
+            .find_map(|event| match event {
+                super::observation::Observation::Lookup {
+                    request,
+                    format: lrs_kpse::Format::Pk,
+                    absence: false,
+                    target: Some(target),
+                    ..
+                } if request == b"cmr10.600pk" => Some(target.id.clone()),
+                _ => None,
+            })
+            .expect("PK lookup must be recorded in observation ledger");
+        assert!(
+            entries.iter().any(|event| matches!(
+                event,
+                super::observation::Observation::Read {
+                    target,
+                    mode: super::io::ReadMode::Whole,
+                    ..
+                } if target.id == pk_target_id
+            )),
+            "PK whole-file read must be recorded in observation ledger"
+        );
+    }
+
+    let reachable = attempt
+        .export_last_shipped_page_preview()
+        .expect("reachable preview");
+    let exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("exact preview");
+
+    let finish = attempt.try_continue().expect("finish full");
+    assert!(!finish.exit_failure && finish.pages == 2);
+    let committed = attempt.commit().expect("commit full");
+    let full_pdf_path = committed.files.pdf.expect("full pdf").path;
+    let full_pdf = std::fs::read(&full_pdf_path).expect("full pdf");
+
+    for (label, pdf) in [
+        ("reachable preview", reachable.bytes.as_slice()),
+        ("exact preview", exact.bytes.as_slice()),
+        ("full pdf", full_pdf.as_slice()),
+    ] {
+        let text = String::from_utf8_lossy(pdf);
+        assert!(text.contains("/Subtype /Type3\n"), "{label} missing Type3 font");
+        assert!(
+            text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
+            "{label} missing writet3 FontMatrix"
+        );
+        assert!(
+            text.contains("/Resources << /ProcSet [ /PDF /ImageB ] >>\n"),
+            "{label} missing ImageB ProcSet"
+        );
+    }
+
+    if Path::new(PDFTOPPM).is_file() {
+        let reach_path = root.join("preview-pk-reachable.pdf");
+        let exact_path = root.join("preview-pk-exact.pdf");
+        std::fs::write(&reach_path, &reachable.bytes).expect("write reachable");
+        std::fs::write(&exact_path, &exact.bytes).expect("write exact");
+        let r_reach = render_preview_pdf_p6_rgba(&reach_path);
+        let r_exact = render_preview_pdf_p6_rgba(&exact_path);
+        let r_full = render_preview_pdf_p6_rgba(&full_pdf_path);
+        assert_eq!(r_reach, r_exact, "reachable and exact PK preview rasters must match");
+        assert_eq!(r_reach, r_full, "PK preview and full page 1 rasters must match");
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
