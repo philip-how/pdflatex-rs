@@ -236,6 +236,24 @@ impl TokenList {
         TokenList(Rc::from(tokens))
     }
 
+    /// Build a shareable character-token list directly from output bytes
+    /// (`str_toks` §464) in a single `Rc<[Token]>` allocation without an
+    /// intermediate `Vec<Token>`.
+    pub(crate) fn from_bytes(bytes: &[u8]) -> TokenList {
+        TokenList(
+            bytes
+                .iter()
+                .map(|&b| {
+                    if b == b' ' {
+                        Token::space()
+                    } else {
+                        Token::other(b)
+                    }
+                })
+                .collect(),
+        )
+    }
+
     #[inline]
     pub fn as_slice(&self) -> &[Token] {
         &self.0

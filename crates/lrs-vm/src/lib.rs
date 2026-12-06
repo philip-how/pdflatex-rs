@@ -123,6 +123,8 @@ pub enum TokenSource {
     List(TokenList),
     /// §325 single inline backed-up token (no heap allocation).
     BackedUp(Token),
+    /// §369 inline `\noexpand` pair `[FROZEN_DONT_EXPAND, cs]` (no heap allocation).
+    DontExpand(Token),
     /// Runtime slice `start..end` inside [`State::param_tokens`].
     Param { start: usize, end: usize },
 }
@@ -167,6 +169,7 @@ impl InputState {
             TokenSource::None => 0,
             TokenSource::List(list) => list.len(),
             TokenSource::BackedUp(_) => 1,
+            TokenSource::DontExpand(_) => 2,
             TokenSource::Param { start, end } => end - start,
         }
     }
@@ -176,6 +179,11 @@ impl InputState {
     pub fn token_list_get(&self, i: usize) -> Option<Token> {
         match &self.source {
             TokenSource::BackedUp(token) if i == 0 => Some(*token),
+            TokenSource::DontExpand(token) => match i {
+                0 => Some(Token::cs(CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32))),
+                1 => Some(*token),
+                _ => None,
+            },
             TokenSource::List(list) => list.get(i).copied(),
             _ => None,
         }
@@ -186,6 +194,11 @@ impl InputState {
     pub fn token_at(&self, i: usize, param_tokens: &[Token]) -> Option<Token> {
         match &self.source {
             TokenSource::BackedUp(token) if i == 0 => Some(*token),
+            TokenSource::DontExpand(token) => match i {
+                0 => Some(Token::cs(CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32))),
+                1 => Some(*token),
+                _ => None,
+            },
             TokenSource::List(list) => list.get(i).copied(),
             TokenSource::Param { start, end } => {
                 let idx = start + i;
@@ -1769,9 +1782,13 @@ impl Vm {
         self.input_stack.push(copy);
     }
 
+    #[inline]
     pub fn pop_input(&mut self) {
-        if self.input_stack.len() > 1 {
-            self.input_stack.pop();
+        let len = self.input_stack.len();
+        if len > 1 {
+            // Truncate drops the top `InputState` in place instead of moving
+            // the whole struct out onto the stack as `Vec::pop` does.
+            self.input_stack.truncate(len - 1);
         }
     }
 

@@ -383,6 +383,13 @@ impl Vm {
             crate::TokenSource::BackedUp(token) => {
                 self.show_token_list(std::slice::from_ref(token), 0, Some(level.loc), 100_000);
             }
+            crate::TokenSource::DontExpand(token) => {
+                let pair = [
+                    crate::token::Token::cs(crate::ids::CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32)),
+                    *token,
+                ];
+                self.show_token_list(&pair, 0, Some(level.loc), 100_000);
+            }
             crate::TokenSource::List(list) => {
                 self.show_token_list(list.as_slice(), 0, Some(level.loc), 100_000);
             }
