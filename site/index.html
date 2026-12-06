@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>latex-rs — Native TeX82, e-TeX &amp; pdfTeX Engine in Rust</title>
+  <meta name="description" content="latex-rs is a from-scratch native Rust TeX82, e-TeX, and pdfTeX 1.40.29 engine that runs real latex.ltx, packages, and TeX Live fonts in-process to ship PDFs directly.">
+  <meta name="theme-color" content="#f7f2e8">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <a class="brand" href="#top" aria-label="latex-rs home">
+        <span class="brand-mark">latex<span class="brand-rs">-rs</span></span>
+        <span class="brand-tagline">Native TeX82 · e-TeX · pdfTeX 1.40.29 in Rust</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#specimen">Specimen</a>
+        <a href="#warm-preview">Warm Preview</a>
+        <a href="#build">Build &amp; Use</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#status">Scope</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- ================================================================
+         Hero: Lead with the native Rust engine running real LaTeX
+         ================================================================ -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            Native Rust Typesetting Engine · Active Trial
+          </p>
+          <h1 id="hero-heading">Real LaTeX, executed natively in Rust.</h1>
+          <p class="hero-lead">
+            <code>lrs-vm</code> is a from-scratch, source-faithful TeX82, e-TeX,
+            and pdfTeX 1.40.29 interpreter paired with <code>lrs-kpse</code>, a
+            pure-Rust kpathsea-compatible resolver. It executes the real
+            <code>latex.ltx</code> format, classes, packages, and installed
+            TeX Live fonts in-process—producing PDFs directly without invoking
+            <code>pdftex</code> or <code>pdflatex</code>.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#build">Build &amp; run locally</a>
+            <a class="btn btn-secondary" href="#warm-preview">Warm-preview numbers</a>
+          </div>
+          <p class="repo-note">
+            <strong>Source repository:</strong>
+            <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
+            — public landing page may precede public source visibility; no binary
+            releases are published here.
+          </p>
+        </div>
+
+        <aside class="pipeline-plate" aria-label="Native engine execution pipeline">
+          <div class="plate-header">
+            <span class="plate-title">In-Process Execution Path</span>
+            <span class="plate-sub">lrs-kpse &rarr; lrs-vm &rarr; PDF</span>
+          </div>
+
+          <svg class="pipeline-svg" viewBox="0 0 460 228" role="img" aria-labelledby="pipeline-svg-title pipeline-svg-desc">
+            <title id="pipeline-svg-title">latex-rs native compilation pipeline</title>
+            <desc id="pipeline-svg-desc">Installed TeX Live data files flow through lrs-kpse into lrs-vm, which loads a native .lfmt format snapshot and ships PDF output directly without calling external TeX binaries.</desc>
+
+            <!-- Background subtle grid -->
+            <rect x="0.5" y="0.5" width="459" height="227" rx="3" fill="#fbf8f0" stroke="#d5cbb8"/>
+
+            <!-- Step 1: TeX Live Data Tree -->
+            <rect x="18" y="16" width="424" height="44" rx="2" fill="#fffdf7" stroke="#9f9482"/>
+            <text x="30" y="34" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" fill="#5f584d">INSTALLED TEX LIVE / TINYTEX DATA TREE</text>
+            <text x="30" y="50" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="9.8" fill="#191714">pdflatex.ini · latex.ltx · .cls/.sty · .tfm · .vf · Type 1 · .map</text>
+
+            <!-- Arrow 1 -->
+            <line x1="230" y1="60" x2="230" y2="78" stroke="#942525" stroke-width="1.5"/>
+            <polygon points="225,75 235,75 230,82" fill="#942525"/>
+
+            <!-- Step 2: lrs-kpse -->
+            <rect x="18" y="83" width="194" height="58" rx="2" fill="#fffdf7" stroke="#191714" stroke-width="1.2"/>
+            <text x="30" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#942525">crates/lrs-kpse</text>
+            <text x="30" y="119" font-family="Georgia, serif" font-size="11" fill="#191714">Pure-Rust kpathsea resolver</text>
+            <text x="30" y="133" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#5f584d">Reads texmf.cnf &amp; ls-R in-process</text>
+
+            <!-- Horizontal Arrow -->
+            <line x1="212" y1="112" x2="244" y2="112" stroke="#942525" stroke-width="1.5"/>
+            <polygon points="241,107 241,117 248,112" fill="#942525"/>
+
+            <!-- Step 3: lrs-vm -->
+            <rect x="249" y="83" width="193" height="58" rx="2" fill="#1c1916" stroke="#1c1916"/>
+            <text x="261" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#f2a199">crates/lrs-vm</text>
+            <text x="261" y="119" font-family="Georgia, serif" font-size="11" fill="#fffdf7">TeX82 · e-TeX · pdfTeX VM</text>
+            <text x="261" y="133" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#c7beb0">Dumps &amp; loads genuine .lfmt</text>
+
+            <!-- Arrow 3 -->
+            <line x1="345" y1="141" x2="345" y2="160" stroke="#942525" stroke-width="1.5"/>
+            <polygon points="340,157 350,157 345,164" fill="#942525"/>
+
+            <!-- Step 4: Native PDF Shipout -->
+            <rect x="18" y="165" width="424" height="47" rx="2" fill="#f5e6e4" stroke="#942525" stroke-width="1.2"/>
+            <text x="30" y="184" font-family="system-ui, -apple-system, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" fill="#942525">DIRECT NATIVE PDF SHIPOUT (NO EXTERNAL PDFTEX BINARY)</text>
+            <text x="30" y="201" font-family="Georgia, serif" font-size="10.8" fill="#191714">Knuth–Plass breaks · Type 1 subsetting · VFs · protrusion &amp; expansion</text>
+          </svg>
+
+          <div class="plate-facts">
+            <div class="plate-fact">
+              <span class="plate-fact-val">Zero</span>
+              <span class="plate-fact-label">external TeX executables called at runtime</span>
+            </div>
+            <div class="plate-fact">
+              <span class="plate-fact-val accent">8.3&times; / 10.1&times;</span>
+              <span class="plate-fact-label">experimental warm preview paired medians</span>
+            </div>
+            <div class="plate-fact">
+              <span class="plate-fact-val">0 diff px</span>
+              <span class="plate-fact-label">exact viewport match across 540,000 px</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 1 · Typeset Specimen (Original compilable TeX + Folio)
+         ================================================================ -->
+    <section class="section" id="specimen" aria-labelledby="specimen-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            &sect; 1 &middot; Typeset Specimen
+          </p>
+          <h2 id="specimen-heading">A minimal manuscript, source beside folio</h2>
+          <p>
+            A complete, original LaTeX2e document using only standard
+            <code>article</code>—no external packages—recalling the
+            boxes-and-glue line-breaking model at the heart of TeX.
+          </p>
+        </div>
+
+        <div class="specimen-spread">
+          <!-- Left pane: original compilable TeX source -->
+          <div class="pane pane-source">
+            <div class="pane-bar">
+              <span class="pane-bar-title">
+                knuth-plass.tex
+                <span class="pane-tag">LaTeX2e</span>
+              </span>
+              <button
+                type="button"
+                class="btn-micro btn-micro-dark"
+                data-copy-target="tex-sample"
+                aria-label="Copy knuth-plass.tex source">
+                Copy TeX
+              </button>
+            </div>
+            <pre class="source-pre" id="tex-sample" data-copy-text="\documentclass[11pt]{article}
+\begin{document}
+
+\section*{On Optimal Line Breaking}
+
+A paragraph is set not greedily, line by line,
+but as a whole. Given an adjustment ratio $r$ for
+a candidate line, its badness follows the cubic rule
+\[
+  b = \min\!\left(10000,\; \lfloor 100\,|r|^3 + \frac{1}{2} \rfloor\right).
+\]
+The demerits of a break combine line badness $b$,
+penalty $p$, and baseline line penalty $\ell$:
+\[
+  d = (\ell + b)^2 + p^2.
+\]
+By dynamic programming over feasible breakpoints,
+every line shares the burden of interword
+glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
+\emph{Breaking Paragraphs into Lines}, 1981.}
+
+\end{document}"><code><span class="source-line"><span class="ln" aria-hidden="true">1</span><span class="tok-cmd">\documentclass</span><span class="tok-brace">[</span><span class="tok-arg">11pt</span><span class="tok-brace">]{</span><span class="tok-arg">article</span><span class="tok-brace">}</span></span><span class="source-line"><span class="ln" aria-hidden="true">2</span><span class="tok-cmd">\begin</span><span class="tok-brace">{</span><span class="tok-arg">document</span><span class="tok-brace">}</span></span><span class="source-line"><span class="ln" aria-hidden="true">3</span></span><span class="source-line"><span class="ln" aria-hidden="true">4</span><span class="tok-cmd">\section*</span><span class="tok-brace">{</span>On Optimal Line Breaking<span class="tok-brace">}</span></span><span class="source-line"><span class="ln" aria-hidden="true">5</span></span><span class="source-line"><span class="ln" aria-hidden="true">6</span>A paragraph is set not greedily, line by line,</span><span class="source-line"><span class="ln" aria-hidden="true">7</span>but as a whole. Given an adjustment ratio <span class="tok-math">$r$</span> for</span><span class="source-line"><span class="ln" aria-hidden="true">8</span>a candidate line, its badness follows the cubic rule</span><span class="source-line"><span class="ln" aria-hidden="true">9</span><span class="tok-math">\[</span></span><span class="source-line"><span class="ln" aria-hidden="true">10</span><span class="tok-math">  b = \min\!\left(10000,\; \lfloor 100\,|r|^3 + \frac{1}{2} \rfloor\right).</span></span><span class="source-line"><span class="ln" aria-hidden="true">11</span><span class="tok-math">\]</span></span><span class="source-line"><span class="ln" aria-hidden="true">12</span>The demerits of a break combine line badness <span class="tok-math">$b$</span>,</span><span class="source-line"><span class="ln" aria-hidden="true">13</span>penalty <span class="tok-math">$p$</span>, and baseline line penalty <span class="tok-math">$\ell$</span>:</span><span class="source-line"><span class="ln" aria-hidden="true">14</span><span class="tok-math">\[</span></span><span class="source-line"><span class="ln" aria-hidden="true">15</span><span class="tok-math">  d = (\ell + b)^2 + p^2.</span></span><span class="source-line"><span class="ln" aria-hidden="true">16</span><span class="tok-math">\]</span></span><span class="source-line"><span class="ln" aria-hidden="true">17</span>By dynamic programming over feasible breakpoints,</span><span class="source-line"><span class="ln" aria-hidden="true">18</span>every line shares the burden of interword</span><span class="source-line"><span class="ln" aria-hidden="true">19</span>glue.<span class="tok-cmd">\footnote</span><span class="tok-brace">{</span>After D.~E.~Knuth and M.~F.~Plass,</span><span class="source-line"><span class="ln" aria-hidden="true">20</span><span class="tok-cmd">\emph</span><span class="tok-brace">{</span>Breaking Paragraphs into Lines<span class="tok-brace">}</span>, 1981.<span class="tok-brace">}</span></span><span class="source-line"><span class="ln" aria-hidden="true">21</span></span><span class="source-line"><span class="ln" aria-hidden="true">22</span><span class="tok-cmd">\end</span><span class="tok-brace">{</span><span class="tok-arg">document</span><span class="tok-brace">}</span></span></code></pre>
+          </div>
+
+          <!-- Right pane: original editorial typeset folio -->
+          <div class="pane pane-folio">
+            <div class="pane-bar">
+              <span class="pane-bar-title">Typeset folio specimen</span>
+              <button
+                type="button"
+                id="toggle-boxes"
+                class="btn-micro btn-micro-light"
+                aria-pressed="false">
+                Inspect TeX boxes
+              </button>
+            </div>
+            <div class="folio-stage">
+              <article class="folio-page" id="specimen-folio" aria-label="Typeset rendering of knuth-plass.tex">
+                <div class="folio-running-head folio-box" data-box="hbox (header)">
+                  <span>On Optimal Line Breaking</span>
+                  <span>1</span>
+                </div>
+
+                <h3 class="folio-title folio-box" data-box="hbox (section)">On Optimal Line Breaking</h3>
+
+                <p class="folio-para folio-box" data-box="vbox (paragraph)">
+                  A paragraph is set not greedily, line by line, but as a whole.
+                  Given an adjustment ratio <span class="math-inline"><span class="math-var">r</span></span>
+                  for a candidate line, its badness follows the cubic rule
+                </p>
+
+                <div class="folio-math-display folio-box" data-box="display math" role="math" aria-label="b equals min of 10000 and floor of 100 times absolute value of r cubed plus one half">
+                  <span class="math-var">b</span> =
+                  <span class="math-op">min</span><span class="math-delim">(</span>10000,&thinsp;&lfloor;100&thinsp;|<span class="math-var">r</span>|<sup>3</sup> +
+                  <span class="math-frac" aria-hidden="true"><span class="math-frac-num">1</span><span class="math-frac-den">2</span></span>&rfloor;<span class="math-delim">)</span>.
+                </div>
+
+                <p class="folio-para folio-box" data-box="vbox (continuation)">
+                  The demerits of a break combine line badness
+                  <span class="math-inline"><span class="math-var">b</span></span>,
+                  penalty <span class="math-inline"><span class="math-var">p</span></span>,
+                  and baseline line penalty
+                  <span class="math-inline"><span class="math-var">&ell;</span></span>:
+                </p>
+
+                <div class="folio-math-display folio-box" data-box="display math" role="math" aria-label="d equals open parenthesis ell plus b close parenthesis squared plus p squared">
+                  <span class="math-var">d</span> = (<span class="math-var">&ell;</span> + <span class="math-var">b</span>)<sup>2</sup> + <span class="math-var">p</span><sup>2</sup>.
+                </div>
+
+                <p class="folio-para folio-box" data-box="vbox (paragraph)">
+                  By dynamic programming over feasible breakpoints, every line
+                  shares the burden of interword glue.<span class="folio-fn-mark" aria-label="Footnote 1">1</span>
+                </p>
+
+                <footer class="folio-footnote folio-box" data-box="insert (footnote)">
+                  <span class="folio-fn-mark" aria-hidden="true">1</span>
+                  After D.&nbsp;E.&nbsp;Knuth and M.&nbsp;F.&nbsp;Plass,
+                  <em>Breaking Paragraphs into Lines</em>, 1981.
+                </footer>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <p class="specimen-caption">
+          <span>Compilable with <code>lrs-vm</code> using a native <code>pdflatex.lfmt</code> format or any standard LaTeX2e engine.</span>
+          <span>Right pane is an HTML/CSS typographic specimen of the source on the left.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 2 · Experimental Internal Warm Preview Benchmark
+         ================================================================ -->
+    <section class="section section-tinted" id="warm-preview" aria-labelledby="bench-heading">
+      <div class="container">
+        <div class="section-head">
+          <span class="exp-badge">Experimental Internal Warm Preview</span>
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            &sect; 2 &middot; Measured Edit-to-Viewport Latency
+          </p>
+          <h2 id="bench-heading">34.3 ms early edit, 27.7 ms late edit — pixel-identical viewport</h2>
+          <p>
+            Inside the engine, an experimental warm-preview session retains
+            in-memory checkpoints (end-of-preamble and page snapshots) to
+            re-enter mid-document and export a 1-page preview PDF to a warm
+            Poppler worker. Below are paired medians on one 27-page paper
+            against fresh <code>pdfTeX</code> feeding the exact same warm
+            Poppler worker.
+          </p>
+        </div>
+
+        <div class="stats-ribbon">
+          <div class="stat-card highlight">
+            <div class="stat-kicker">Early edit &middot; Page 2</div>
+            <div class="stat-figure"><span class="accent">34.3 ms</span> vs 284.6 ms</div>
+            <div class="stat-detail"><strong>8.3&times;</strong> paired median (end-of-preamble checkpoint)</div>
+          </div>
+          <div class="stat-card highlight">
+            <div class="stat-kicker">Late edit &middot; Page 27</div>
+            <div class="stat-figure"><span class="accent">27.7 ms</span> vs 279.0 ms</div>
+            <div class="stat-detail"><strong>10.1&times;</strong> paired median (page-25 checkpoint)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-kicker">Viewport Pixel Parity</div>
+            <div class="stat-figure">0 / 540,000 px</div>
+            <div class="stat-detail">Exact RGBA match (<code>max &Delta; = 0</code>, 900&times;600 at 150 DPI)</div>
+          </div>
+        </div>
+
+        <div class="bench-card" id="bench-card">
+          <div class="bench-toolbar">
+            <div class="bench-toolbar-meta">
+              <strong>Proportional scale: 0&ndash;300 ms</strong> &middot;
+              paired medians on one 27-page paper &middot; shorter is faster
+            </div>
+            <div class="segmented" role="group" aria-label="Benchmark display mode">
+              <button
+                type="button"
+                class="segmented-btn"
+                data-bench-mode="total"
+                aria-pressed="true">
+                Total wall time
+              </button>
+              <button
+                type="button"
+                class="segmented-btn"
+                data-bench-mode="phases"
+                aria-pressed="false">
+                Compile + warm Poppler
+              </button>
+            </div>
+          </div>
+
+          <!-- Scenario 1: Early edit (page 2) -->
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title">Early visible edit (page 2)</h3>
+                <span class="bench-group-sub">Resumes from end-of-preamble snapshot &rarr; 1-page preview PDF &rarr; warm Poppler 900&times;600 RGBA</span>
+              </div>
+              <span class="speedup-pill">8.3&times; paired median</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>latex-rs warm preview</strong>
+                <span>Experimental internal session</span>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="latex-rs early edit median: 34.3 milliseconds (11.4% of 300 ms scale; 26.7 ms compile/export and 7.7 ms warm Poppler raster)">
+                <div class="bar-total" style="--total-pct: 11.43%;"></div>
+                <div class="bar-phases">
+                  <div class="bar-seg-compile" style="--compile-pct: 8.90%;"></div>
+                  <div class="bar-seg-raster" style="--raster-pct: 2.57%;"></div>
+                </div>
+              </div>
+              <div class="bench-value accent">
+                34.3 ms
+                <span class="bench-value-phases">26.7 + 7.7</span>
+              </div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX + warm Poppler</strong>
+                <span>Fresh compile + same worker</span>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX early edit median: 284.6 milliseconds (94.9% of 300 ms scale; 271.2 ms compile/read and 13.4 ms warm Poppler raster)">
+                <div class="bar-total" style="--total-pct: 94.87%;"></div>
+                <div class="bar-phases">
+                  <div class="bar-seg-compile" style="--compile-pct: 90.40%;"></div>
+                  <div class="bar-seg-raster" style="--raster-pct: 4.47%;"></div>
+                </div>
+              </div>
+              <div class="bench-value">
+                284.6 ms
+                <span class="bench-value-phases">271.2 + 13.4</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scenario 2: Late edit (page 27) -->
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title">Late visible edit (page 27)</h3>
+                <span class="bench-group-sub">Resumes from retained page-25 checkpoint &rarr; 1-page preview PDF &rarr; warm Poppler 900&times;600 RGBA</span>
+              </div>
+              <span class="speedup-pill">10.1&times; paired median</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>latex-rs warm preview</strong>
+                <span>Experimental internal session</span>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="latex-rs late edit median: 27.7 milliseconds (9.2% of 300 ms scale; 21.6 ms compile/export and 6.1 ms warm Poppler raster)">
+                <div class="bar-total" style="--total-pct: 9.23%;"></div>
+                <div class="bar-phases">
+                  <div class="bar-seg-compile" style="--compile-pct: 7.20%;"></div>
+                  <div class="bar-seg-raster" style="--raster-pct: 2.03%;"></div>
+                </div>
+              </div>
+              <div class="bench-value accent">
+                27.7 ms
+                <span class="bench-value-phases">21.6 + 6.1</span>
+              </div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX + warm Poppler</strong>
+                <span>Fresh compile + same worker</span>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX late edit median: 279.0 milliseconds (93.0% of 300 ms scale; 270.7 ms compile/read and 8.5 ms warm Poppler raster)">
+                <div class="bar-total" style="--total-pct: 93.00%;"></div>
+                <div class="bar-phases">
+                  <div class="bar-seg-compile" style="--compile-pct: 90.23%;"></div>
+                  <div class="bar-seg-raster" style="--raster-pct: 2.83%;"></div>
+                </div>
+              </div>
+              <div class="bench-value">
+                279.0 ms
+                <span class="bench-value-phases">270.7 + 8.5</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bench-scale" aria-hidden="true">
+            <span class="scale-spacer"></span>
+            <div class="scale-ticks">
+              <span>0 ms</span>
+              <span>100 ms</span>
+              <span>200 ms</span>
+              <span>300 ms</span>
+            </div>
+            <span class="scale-spacer"></span>
+          </div>
+
+          <div class="bench-legend">
+            <span class="legend-item">
+              <span class="swatch swatch-lrs" aria-hidden="true"></span>
+              latex-rs experimental internal warm preview
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-pdftex" aria-hidden="true"></span>
+              pdfTeX baseline (fresh compile + same warm Poppler worker)
+            </span>
+            <span class="legend-item phase-only-note">
+              <span class="swatch swatch-raster" aria-hidden="true"></span>
+              Hatched tail: warm Poppler raster + handoff (diagnostic phase medians shown separately)
+            </span>
+          </div>
+        </div>
+
+        <div class="method-grid">
+          <div class="callout-box">
+            <h3>What was measured</h3>
+            <p>
+              Alternating paired runs (<code>n = 5</code> measured pairs after
+              2 warmups) on one 27-page paper with stable <code>.aux</code>.
+              Both arms measure live <code>.tex</code> write through decoded
+              <code>900&times;600</code> 8-bit RGBA viewport at 150 DPI using
+              the exact same warm Poppler worker with FreeType glyph caching.
+              Every measured pair matched bit-for-bit across all 540,000
+              viewport pixels (<code>0</code> differing pixels,
+              <code>max channel diff = 0</code>), and the committed 27-page
+              PDF passed full cross-engine verification.
+            </p>
+          </div>
+          <div class="callout-box rubric">
+            <h3>Distinct from the normal CLI &amp; not an editor feature</h3>
+            <p>
+              These numbers apply strictly to the <strong>experimental internal
+              warm preview</strong> session (which also completes remaining
+              pages in a separate post-preview background tail). The normal
+              <code>lrs-vm</code> CLI starts fresh from disk on every run—like
+              <code>pdflatex</code>—and does not run 8&ndash;10&times; faster
+              than cold <code>pdfTeX</code>. This is an internal engine
+              experiment, not a shipped editor integration or a broad
+              multi-document parity claim.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 3 · Build & Use Locally
+         ================================================================ -->
+    <section class="section" id="build" aria-labelledby="build-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            &sect; 3 &middot; Build &amp; Use
+          </p>
+          <h2 id="build-heading">Build the native CLI from source</h2>
+          <p>
+            The default Cargo workspace members are <code>lrs-vm</code> and
+            <code>lrs-kpse</code>. You need Rust 1.85+ (edition 2024) and an
+            installed TeX Live or TinyTeX data tree for <code>latex.ltx</code>,
+            classes, packages, and fonts—<code>pdftex</code> and
+            <code>pdflatex</code> binaries are never invoked.
+          </p>
+        </div>
+
+        <div class="notice-banner" role="note">
+          <strong>Source visibility note:</strong> This public landing page may
+          go live before the repository at
+          <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
+          is opened publicly. Once source is published, the commands below build
+          and run the native engine directly from a local checkout.
+        </div>
+
+        <ol class="steps-list">
+          <li class="step-card">
+            <div class="step-num" aria-hidden="true">1</div>
+            <div class="step-body">
+              <h3>Clone and build the release binary</h3>
+              <p>
+                Compiles the native interpreter (<code>lrs-vm</code>) and file
+                resolver (<code>lrs-kpse</code>). If TinyTeX is installed at
+                <code>~/.TinyTeX</code>, <code>lrs-kpse</code> finds it
+                automatically; otherwise point <code>LRS_TINYTEX_BIN</code> or
+                <code>PATH</code> to your TeX Live binary directory so
+                <code>texmf.cnf</code> is discoverable.
+              </p>
+              <div class="cmd-block">
+                <div class="cmd-bar">
+                  <span>shell &middot; build</span>
+                  <button
+                    type="button"
+                    class="btn-micro btn-micro-dark"
+                    data-copy-target="cmd-build">
+                    Copy
+                  </button>
+                </div>
+                <pre class="cmd-pre" id="cmd-build"><code>git clone https://github.com/philip-how/latex-rs.git
+cd latex-rs
+cargo build --release</code></pre>
+              </div>
+            </div>
+          </li>
+
+          <li class="step-card">
+            <div class="step-num" aria-hidden="true">2</div>
+            <div class="step-body">
+              <h3>Dump a genuine <code>pdflatex.lfmt</code> format snapshot</h3>
+              <p>
+                <code>lrs-vm</code> builds its own format snapshot in-process
+                from your TeX installation&rsquo;s <code>pdflatex.ini</code> and
+                <code>latex.ltx</code>. The leading <code>*</code> enters
+                extended (e-TeX) mode in <code>-ini</code>, matching pdfTeX&rsquo;s
+                first-line convention.
+              </p>
+              <div class="cmd-block">
+                <div class="cmd-bar">
+                  <span>shell &middot; format snapshot</span>
+                  <button
+                    type="button"
+                    class="btn-micro btn-micro-dark"
+                    data-copy-target="cmd-format">
+                    Copy
+                  </button>
+                </div>
+                <pre class="cmd-pre" id="cmd-format"><code>mkdir -p ./lrs-format &amp;&amp; cd ./lrs-format
+printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
+../target/release/lrs-vm -ini -jobname=pdflatex \
+  -progname=pdflatex '*fmtbuild.tex'</code></pre>
+              </div>
+            </div>
+          </li>
+
+          <li class="step-card">
+            <div class="step-num" aria-hidden="true">3</div>
+            <div class="step-body">
+              <h3>Compile a LaTeX manuscript to PDF</h3>
+              <p>
+                Save the <a href="#specimen"><code>knuth-plass.tex</code> specimen</a>
+                above (or your own standard <code>article</code> file) and run
+                <code>lrs-vm</code> with the native format. It writes
+                <code>knuth-plass.pdf</code> and <code>knuth-plass.log</code>.
+              </p>
+              <div class="cmd-block">
+                <div class="cmd-bar">
+                  <span>shell &middot; compile</span>
+                  <button
+                    type="button"
+                    class="btn-micro btn-micro-dark"
+                    data-copy-target="cmd-compile">
+                    Copy
+                  </button>
+                </div>
+                <pre class="cmd-pre" id="cmd-compile"><code>../target/release/lrs-vm -fmt=./pdflatex.lfmt \
+  -progname=pdflatex -interaction=nonstopmode knuth-plass.tex</code></pre>
+              </div>
+            </div>
+          </li>
+        </ol>
+
+        <p class="build-footnote">
+          Inspect the implemented primitive matrix with
+          <code>./target/release/lrs-vm --list-primitives</code>, or run the
+          native test suite with <code>cargo test -p lrs-vm -p lrs-kpse</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 4 · Architecture
+         ================================================================ -->
+    <section class="section section-tinted" id="architecture" aria-labelledby="arch-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            &sect; 4 &middot; Architecture
+          </p>
+          <h2 id="arch-heading">Source-faithful internals, pure Rust crates</h2>
+          <p>
+            Instead of re-inventing a subset markup language, <code>latex-rs</code>
+            ports TeX&rsquo;s real expansion, layout, and shipout semantics so
+            existing LaTeX format and package code can execute directly.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <article class="arch-card">
+            <div class="arch-card-kicker">crates/lrs-vm</div>
+            <h3>TeX82, e-TeX &amp; pdfTeX 1.40.29 Interpreter</h3>
+            <p>
+              Follows <code>tex.web</code>, <code>etex.ch</code>, and pdfTeX&rsquo;s
+              changes across macro expansion, registers, boxes and glue,
+              Knuth–Plass paragraph breaking, math lists, alignments, inserts,
+              and the page builder.
+            </p>
+          </article>
+
+          <article class="arch-card">
+            <div class="arch-card-kicker">crates/lrs-kpse</div>
+            <h3>In-Process kpathsea-Compatible Resolver</h3>
+            <p>
+              Parses <code>texmf.cnf</code> and <code>ls-R</code> trees directly
+              in Rust to locate <code>latex.ltx</code>, classes, packages,
+              <code>.tfm</code> metrics, virtual fonts, encodings, Type 1
+              outlines, and <code>pdftex.map</code> without C FFI.
+            </p>
+          </article>
+
+          <article class="arch-card">
+            <div class="arch-card-kicker">PDF Shipout &amp; Fonts</div>
+            <h3>Subsetting, Virtual Fonts &amp; Microtypography</h3>
+            <p>
+              Native Type 1 subsetting with glyph/subroutine closure,
+              <code>/CharSet</code>, and ToUnicode CMaps; real installed virtual
+              font (<code>VF</code>) packet execution; PDF import, links, color,
+              character protrusion, and automatic Type 1 font expansion.
+            </p>
+          </article>
+
+          <article class="arch-card">
+            <div class="arch-card-kicker">Experimental Session Layer</div>
+            <h3>Retained Checkpoints for Warm Preview</h3>
+            <p>
+              An internal experimental session captures end-of-preamble and
+              page checkpoints to resume mid-document and export a single-page
+              preview PDF, kept strictly separate from the deterministic batch
+              <code>lrs-vm</code> CLI.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 5 · Scope, Honest Limits & Licensing
+         ================================================================ -->
+    <section class="section" id="status" aria-labelledby="status-heading">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow">
+            <span class="eyebrow-rule" aria-hidden="true"></span>
+            &sect; 5 &middot; Status &amp; Boundaries
+          </p>
+          <h2 id="status-heading">Active trial scope and honest limits</h2>
+          <p>
+            <code>latex-rs</code> is an active trial engine tested against
+            pinned pdfTeX logs, normalized PDF content streams, and raster
+            oracles. Both working capabilities and open debts are stated plainly.
+          </p>
+        </div>
+
+        <div class="ledger-grid">
+          <div class="ledger-card">
+            <h3>What works in the current scope</h3>
+            <ul class="ledger-list">
+              <li>Builds and reloads a genuine <code>pdflatex</code> format snapshot (<code>.lfmt</code>) directly from <code>pdflatex.ini</code> / <code>latex.ltx</code>.</li>
+              <li>Executes real LaTeX classes and packages and ships PDFs directly—no external <code>pdftex</code> fallback.</li>
+              <li>Supports character protrusion (<code>\lpcode</code>/<code>\rpcode</code>) and automatic Type 1 font expansion (<code>\pdffontexpand</code>) through the real package path.</li>
+              <li>Parses and executes real installed virtual fonts (<code>VF</code>), Type 1 font subsetting, links, annotations, images, color, and PDF import.</li>
+              <li>Experimental internal warm preview achieves exact <code>0 / 540,000</code> viewport pixel parity on the measured 27-page paper scenarios.</li>
+            </ul>
+          </div>
+
+          <div class="ledger-card limits">
+            <h3>Not claimed &amp; open debts</h3>
+            <ul class="ledger-list">
+              <li>Not a broad-corpus parity claim, TRIP certification, or edge-case-complete drop-in for every LaTeX package.</li>
+              <li>Undefined primitives stay undefined rather than being silently stubbed.</li>
+              <li>PK/TrueType expansion, <code>\pdfcopyfont</code>, and microtype letterspacing remain outside current scope.</li>
+              <li><code>.lfmt</code> snapshots are currently larger than pdfTeX&rsquo;s <code>.fmt</code> (~11.3 MB vs. ~2.3 MB), and cold-start CLI runs are comparable to batch pdfTeX rather than 8&ndash;10&times; faster.</li>
+              <li>Warm preview is an internal engine experiment—not a shipped editor plugin, LSP, or live preview UI.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="license-strip">
+          <div class="license-item">
+            <h4>Engine License</h4>
+            <p>
+              <code>crates/lrs-vm</code> is <strong>GPL-2.0-or-later</strong>,
+              porting routines from <code>tex.web</code>, <code>etex.ch</code>,
+              and pdfTeX&rsquo;s C sources.
+            </p>
+          </div>
+          <div class="license-item">
+            <h4>Resolver License</h4>
+            <p>
+              <code>crates/lrs-kpse</code> is dual-licensed under
+              <strong>MIT OR Apache-2.0</strong>. Fonts are read from your
+              installed TeX Live tree, not vendored.
+            </p>
+          </div>
+          <div class="license-item">
+            <h4>Project Repository</h4>
+            <p>
+              <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
+              (source publication may be pending; build from source once public).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <div class="container colophon-inner">
+      <span class="colophon-ornament">latex-rs &mdash; A native Rust love letter to TeX typesetting.</span>
+      <span>Static HTML &amp; CSS &middot; Zero remote assets &middot; Zero tracking</span>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
