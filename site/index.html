@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>latex-rs — Real LaTeX, 8–10× Faster to Preview</title>
-  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively, with an 8–10× faster warm-preview prototype (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX).">
+  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively—8–10× faster warm-preview engine (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX) and live CLI watch previews via lrs-vm preview --watch.">
   <meta name="theme-color" content="#f7f2e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -41,14 +41,15 @@
           <h1 id="hero-heading">Real LaTeX, 8&ndash;10&times; faster to preview.</h1>
           <p class="hero-lead">
             A from-scratch TeX engine in Rust&mdash;not a wrapper, not a lookalike.
-            Its warm-preview prototype renders edits on a 27-page arXiv paper from a
-            prepared checkpoint in <strong>28&ndash;34&nbsp;ms vs. 279&ndash;285&nbsp;ms</strong>
-            for fresh <code>pdfTeX</code> with zero differing pixels, while the CLI
-            compiles whole documents straight to PDF.
+            Its warm-preview engine renders edits on a 27-page arXiv paper to a
+            cropped viewport in <strong>28&ndash;34&nbsp;ms vs. 279&ndash;285&nbsp;ms</strong>
+            for fresh <code>pdfTeX</code> with zero differing pixels&mdash;and now
+            powers live CLI watch previews via <code>lrs-vm preview --watch</code>
+            alongside full-document PDF compiles.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#warm-preview">See the benchmark</a>
-            <a class="btn btn-secondary" href="#build">Build &amp; run locally</a>
+            <a class="btn btn-secondary" href="#preview-cli">Try preview --watch</a>
           </div>
           <p class="repo-note">
             <a href="https://github.com/philip-how/latex-rs">GitHub repository</a>
@@ -387,7 +388,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         </div>
 
         <p class="specimen-caption">
-          <span>Median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer.</span>
+          <span>Cropped 900&times;600 engine viewport measurement (median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer), distinct from full-page CLI PNG publication below.</span>
           <span><a href="benchmark.html">Benchmark &amp; raw timings</a></span>
         </p>
       </div>
@@ -466,6 +467,28 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
                 </div>
                 <pre class="cmd-pre" id="cmd-compile"><code>../target/release/lrs-vm -fmt=./pdflatex.lfmt \
   -progname=pdflatex -interaction=nonstopmode knuth-plass.tex</code></pre>
+              </div>
+            </div>
+          </li>
+
+          <li class="step-card" id="preview-cli">
+            <div class="step-num" aria-hidden="true">4</div>
+            <div class="step-body">
+              <h3>Watch and preview live (Linux)</h3>
+              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> and publish a full-page PNG outside the document directory on every committed save. Uses <code>pdftoppm</code> by default, or add <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
+              <div class="cmd-block">
+                <div class="cmd-bar">
+                  <span>shell &middot; live watch preview</span>
+                  <button
+                    type="button"
+                    class="btn-micro btn-micro-dark"
+                    data-copy-target="cmd-preview">
+                    Copy
+                  </button>
+                </div>
+                <pre class="cmd-pre" id="cmd-preview"><code>../target/release/lrs-vm preview --watch \
+  --fmt ./pdflatex.lfmt --page 1 \
+  -o /tmp/knuth-plass.png knuth-plass.tex</code></pre>
               </div>
             </div>
           </li>

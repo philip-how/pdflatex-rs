@@ -14,14 +14,14 @@ The rest of this README was written by AI.
 
 A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `lrs-vm` runs **real LaTeX** (`latex.ltx`, real classes, real packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
 
-**8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), our warm-preview prototype resumes from a prepared checkpoint to render edits in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels), while the CLI compiles full documents.
+**8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), the warm-preview engine resumes from a prepared checkpoint to render edits to a cropped 900×600 RGBA viewport (150 DPI) in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels). That checkpointed warm-preview loop is now available in the CLI via `lrs-vm preview --watch`, alongside standard full-document PDF compiles.
 
 | Edit scenario (`arXiv 2401.02010`, 27 pages) | `latex-rs` edit-to-viewport | `pdfTeX` edit-to-viewport | Paired speedup | Pixel diff vs. `pdfTeX` |
 |---|---:|---:|---:|---|
 | **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
 | **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
 
-Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+Both arms drove the same warm Poppler renderer on a cropped 900×600 engine viewport (distinct from full-page CLI PNG publication below). [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
 
 ## LaTeX in the wild
 
@@ -79,6 +79,30 @@ cd /path/to/your-paper
 ```
 
 Run a second pass for cross-references and tables of contents, or pair it with `bibtex`/`biber` the same way you would with `pdflatex`.
+
+---
+
+## Live watch preview (Linux)
+
+`lrs-vm preview --watch` is available now for live edit previews on Linux. It keeps one warm session and checkpoint pool alive across saves and atomically publishes a full-page PNG after each committed edit (keeping the previous image intact on errors).
+
+- **Output path:** pass `-o`/`--output` outside the document directory so PNG writes never disturb watched inputs (if omitted, it writes to your system temp directory).
+- **Rasterizer:** uses `pdftoppm` (`poppler-utils`) by default; pass `--worker <PATH>` to use the optional warm Poppler worker (build guide in [`scripts/preview-worker/README.md`](scripts/preview-worker/README.md)).
+
+```sh
+cd /path/to/your-paper
+
+# Watch and publish page 1 as a 150 DPI full-page PNG (uses pdftoppm by default)
+"$LRS_VM" preview --watch \
+  --fmt /tmp/lrs-demo/pdflatex.lfmt \
+  --page 1 \
+  -o /tmp/preview-p1.png \
+  main.tex
+```
+
+To use the optional warm Poppler worker, add `--worker /var/tmp/lrs-poppler-worker` (see `"$LRS_VM" preview --help` for `--dpi`, `--jobname`, and shell-escape options).
+
+In a bounded Linux CLI smoke on the same 27-page arXiv paper (`n = 6` edits/page, full-page 1275×1650 PNG at 150 DPI, warm worker), `lrs-vm preview --watch` rendered pages in **~37 ms** (page 2) and **~32 ms** (page 27), publishing the committed PNG **~239 ms** and **~89 ms** after save (including watch debounce and full-document commit) — distinct from the 28–34 ms cropped engine viewport benchmark above.
 
 ---
 
