@@ -36,8 +36,8 @@ use super::preview::{
     preview_page_from_retention_cached_with_refresh,
 };
 use super::preview_raster::{
-    PopplerPreviewRasterizer, PreviewRasterError, PreviewRasterLimits, PreviewRasterRequest,
-    PreviewRasterResult,
+    PixelViewport, PopplerPreviewRasterizer, PreviewRasterError, PreviewRasterLimits,
+    PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult, validate_viewport_geometry,
 };
 use super::preview_raster_worker::{
     CachedPreviewRasterBackend, PreviewRasterBackend, WarmPopplerPreviewRasterizer,
@@ -72,6 +72,7 @@ Options:
   --fmt <PATH>            Path to lrs-vm .lfmt format file (required)
   --page <N>              1-based physical page number to preview (default: 1)
   --dpi <N>               Rasterization DPI, 1..=600 (default: 150)
+  --viewport <X,Y,W,H>    Crop rectangle in integer pixels at --dpi (default: full page)
   -o, --output <PATH>     PNG output path outside the document directory
   --worker <PATH>         Optional local lrs-poppler-worker executable
   --jobname <NAME>        Override TeX \\jobname (single ordinary path segment)
@@ -120,6 +121,7 @@ pub(crate) struct PreviewCliOptions {
     pub(crate) format: String,
     pub(crate) page: ShippedPageTarget,
     pub(crate) dpi: u32,
+    pub(crate) viewport: Option<PixelViewport>,
     pub(crate) output: Option<PathBuf>,
     pub(crate) worker: Option<PathBuf>,
     pub(crate) job_name: Option<String>,
@@ -140,6 +142,7 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
     let mut format: Option<String> = None;
     let mut page: i32 = 1;
     let mut dpi: u32 = DEFAULT_PREVIEW_DPI;
+    let mut viewport: Option<PixelViewport> = None;
     let mut output: Option<PathBuf> = None;
     let mut worker: Option<PathBuf> = None;
     let mut job_name: Option<String> = None;
@@ -194,6 +197,10 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
                 .map_err(|_| format!("invalid --dpi value {val:?}: expected positive integer"))?;
             continue;
         }
+        if let Some(val) = take_opt_value(args, &mut i, &["--viewport"])? {
+            viewport = Some(parse_viewport(&val)?);
+            continue;
+        }
         if let Some(val) = take_opt_value(args, &mut i, &["--output", "-o"])? {
             if val.is_empty() {
                 return Err("--output requires a non-empty file path".into());
@@ -243,9 +250,14 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
     let shell_escape = ShellEscapePolicy::new(shell_escape_request).map_err(|e| e.to_string())?;
     let page = ShippedPageTarget::new(page)
         .map_err(|_| format!("--page must be >= 1, got {page}"))?;
-    let max_dpi = PreviewRasterLimits::default().max_dpi;
+    let limits = PreviewRasterLimits::default();
+    let max_dpi = limits.max_dpi;
     if dpi == 0 || dpi > max_dpi {
         return Err(format!("--dpi must be within 1..={max_dpi}, got {dpi}"));
+    }
+    if let Some(vp) = viewport {
+        validate_viewport_geometry(vp, limits.max_width, limits.max_height, limits.max_pixels)
+            .map_err(|err| format!("invalid --viewport: {err}"))?;
     }
     let format = format.ok_or_else(|| {
         "missing required --fmt <FILE.lfmt> (try `lrs-vm preview --help`)".to_string()
@@ -276,6 +288,7 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
         format,
         page,
         dpi,
+        viewport,
         output,
         worker,
         job_name,
@@ -283,6 +296,40 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
         shell_escape,
         source,
     }))
+}
+
+fn parse_viewport(raw: &str) -> Result<PixelViewport, String> {
+    let mut parts = raw.split(',');
+    let parse_part = |part: Option<&str>| -> Result<u32, String> {
+        let Some(s) = part else {
+            return Err(format!(
+                "invalid --viewport {raw:?}: expected X,Y,W,H integer pixels at --dpi"
+            ));
+        };
+        if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(format!(
+                "invalid --viewport {raw:?}: expected non-negative integer pixels X,Y,W,H"
+            ));
+        }
+        s.parse::<u32>().map_err(|_| {
+            format!("invalid --viewport {raw:?}: coordinate {s:?} overflows u32 pixel range")
+        })
+    };
+    let x = parse_part(parts.next())?;
+    let y = parse_part(parts.next())?;
+    let width = parse_part(parts.next())?;
+    let height = parse_part(parts.next())?;
+    if parts.next().is_some() {
+        return Err(format!(
+            "invalid --viewport {raw:?}: expected exactly four comma-separated integers X,Y,W,H"
+        ));
+    }
+    Ok(PixelViewport {
+        x,
+        y,
+        width,
+        height,
+    })
 }
 
 fn take_opt_value(
@@ -319,6 +366,7 @@ pub(crate) struct PreviewConfig {
     pub(crate) shell_escape: ShellEscapePolicy,
     pub(crate) page: ShippedPageTarget,
     pub(crate) dpi: u32,
+    pub(crate) viewport: Option<PixelViewport>,
     pub(crate) output_path: PathBuf,
     pub(crate) worker_path: Option<PathBuf>,
     pub(crate) pdftoppm_path: PathBuf,
@@ -330,6 +378,11 @@ impl PreviewConfig {
     pub(crate) fn resolve(opts: PreviewCliOptions, cwd: &Path) -> Result<Self, String> {
         if opts.page_only && !opts.watch {
             return Err("--page-only requires --watch".into());
+        }
+        if let Some(vp) = opts.viewport {
+            let limits = PreviewRasterLimits::default();
+            validate_viewport_geometry(vp, limits.max_width, limits.max_height, limits.max_pixels)
+                .map_err(|err| format!("invalid --viewport: {err}"))?;
         }
         let cwd_canon = std::fs::canonicalize(cwd)
             .map_err(|e| format!("cannot resolve working directory {}: {e}", cwd.display()))?;
@@ -402,6 +455,7 @@ impl PreviewConfig {
             shell_escape: opts.shell_escape,
             page: opts.page,
             dpi: opts.dpi,
+            viewport: opts.viewport,
             output_path,
             worker_path,
             pdftoppm_path: PathBuf::from(super::preview_raster::DEFAULT_PDFTOPPM_PATH),
@@ -420,7 +474,10 @@ impl PreviewConfig {
     }
 
     pub(crate) fn raster_request(&self) -> PreviewRasterRequest {
-        PreviewRasterRequest::full_page(self.dpi)
+        match self.viewport {
+            Some(vp) => PreviewRasterRequest::viewport(self.dpi, vp),
+            None => PreviewRasterRequest::full_page(self.dpi),
+        }
     }
 
     fn aux_path(&self) -> PathBuf {
@@ -1446,6 +1503,7 @@ pub(crate) struct PreviewReport {
     /// Full edit-to-visible-PNG wall time including verified commit and atomic PNG publish.
     pub(crate) total_elapsed: Duration,
     pub(crate) output_path: PathBuf,
+    pub(crate) viewport: Option<PixelViewport>,
     pub(crate) width: u32,
     pub(crate) height: u32,
 }
@@ -1478,6 +1536,12 @@ impl PreviewReport {
         });
         if self.mode.skips_commit() {
             line.push_str(" commit=skipped");
+        }
+        if let Some(vp) = self.viewport {
+            line.push_str(&format!(
+                " viewport={},{},{},{}",
+                vp.x, vp.y, vp.width, vp.height
+            ));
         }
         line.push_str(&format!(
             " size={}x{} render_ms={:.1} total_ms={:.1} output={}",
@@ -1603,6 +1667,7 @@ struct PublishedPreviewRecord {
     pdf_sha256: [u8; 32],
     page_number: usize,
     dpi: u32,
+    region: PreviewRasterRegion,
     stat: PublishedFileStat,
 }
 
@@ -2285,6 +2350,7 @@ impl PreviewRunner {
                     render_elapsed,
                     total_elapsed: t_total.elapsed(),
                     output_path: self.config.output_path.clone(),
+                    viewport: self.config.viewport,
                     width,
                     height,
                 }))
@@ -2376,6 +2442,7 @@ impl PreviewRunner {
                     render_elapsed,
                     total_elapsed: t_total.elapsed(),
                     output_path: self.config.output_path.clone(),
+                    viewport: self.config.viewport,
                     width,
                     height,
                 }))
@@ -2587,6 +2654,7 @@ impl PreviewRunner {
             render_elapsed,
             total_elapsed: t_total.elapsed(),
             output_path: self.config.output_path.clone(),
+            viewport: self.config.viewport,
             width: raster.width,
             height: raster.height,
         })
@@ -2861,6 +2929,7 @@ where
             if prev.pdf_sha256 == pdf_sha256
                 && prev.page_number == preview.page_number
                 && prev.dpi == dpi
+                && prev.region == raster.region
                 && PublishedFileStat::capture(output_path) == Some(prev.stat)
             {
                 before_rename().map_err(|()| PublishFrameError::CheckRejected)?;
@@ -2875,6 +2944,7 @@ where
         pdf_sha256,
         page_number: preview.page_number,
         dpi,
+        region: raster.region,
         stat,
     });
     Ok(true)
