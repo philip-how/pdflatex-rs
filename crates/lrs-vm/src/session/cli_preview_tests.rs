@@ -1358,3 +1358,280 @@ fn cli_preview_watch_budget_exhaustion_with_real_aux_write_settles_and_reacts() 
     runner.shutdown().expect("shutdown");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn cli_preview_page_only_arg_parsing_and_resolve_guardrail() {
+    let default_opts = match parse_preview_args(&s(&[
+        "--watch",
+        "--fmt",
+        "/tmp/pdflatex.lfmt",
+        "main.tex",
+    ]))
+    .expect("default watch args")
+    {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    assert!(!default_opts.page_only);
+
+    let page_only_opts = match parse_preview_args(&s(&[
+        "--watch",
+        "--page-only",
+        "--fmt",
+        "/tmp/pdflatex.lfmt",
+        "main.tex",
+    ]))
+    .expect("page-only watch args")
+    {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    assert!(page_only_opts.watch);
+    assert!(page_only_opts.page_only);
+
+    let err = parse_preview_args(&s(&[
+        "--page-only",
+        "--fmt",
+        "/tmp/pdflatex.lfmt",
+        "main.tex",
+    ]))
+    .unwrap_err();
+    assert!(
+        err.contains("--watch"),
+        "expected --page-only without --watch rejection, got: {err}"
+    );
+
+    let root = scratch("cli-preview-page-only-resolve");
+    let doc_dir = root.join("doc");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    let mut direct_opts = default_opts;
+    direct_opts.watch = false;
+    direct_opts.page_only = true;
+    let resolve_err = PreviewConfig::resolve(direct_opts, &doc_dir).unwrap_err();
+    assert!(
+        resolve_err.contains("--watch"),
+        "PreviewConfig::resolve must reject page_only without watch, got: {resolve_err}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_page_only_warm_edits_freshness_errors_and_no_persistent_writes() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-page-only");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut raw_args = vec![
+        "--watch".to_string(),
+        "--page-only".to_string(),
+        "--fmt".to_string(),
+        format.display().to_string(),
+        "--page".to_string(),
+        "2".to_string(),
+        "--dpi".to_string(),
+        "120".to_string(),
+        "--output".to_string(),
+        output_png.display().to_string(),
+    ];
+    if let Some(worker) = worker_bin.as_deref() {
+        raw_args.push("--worker".to_string());
+        raw_args.push(worker.display().to_string());
+    }
+    raw_args.push("main.tex".to_string());
+    let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    let config = PreviewConfig::resolve(opts, &doc_dir).expect("resolve config");
+    let mut runner = PreviewRunner::new(config).expect("create page-only runner");
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // Rev 1: initial fresh baseline commits durable files and establishes pool.
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fresh);
+            assert!(!rep.format_status_line().contains("commit=skipped"));
+        }
+        other => panic!("expected Ok fresh initial render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let png_v0 = std::fs::read(&output_png).expect("read png v0");
+    let pdf_path = doc_dir.join("main.pdf");
+    let aux_path = doc_dir.join("main.aux");
+    let log_path = doc_dir.join("main.log");
+    let baseline_pdf = std::fs::read(&pdf_path).expect("baseline pdf");
+    let baseline_aux = std::fs::read(&aux_path).expect("baseline aux");
+    let baseline_log = std::fs::read(&log_path).expect("baseline log");
+    let baseline_pdf_mtime = std::fs::metadata(&pdf_path).unwrap().modified().unwrap();
+    let baseline_aux_mtime = std::fs::metadata(&aux_path).unwrap().modified().unwrap();
+
+    // Rev 2: page-2 body edit publishes via PageOnly without committing/writing durable files.
+    let main_path = doc_dir.join("main.tex");
+    let edit_v1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(&main_path, &edit_v1).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnly);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+            assert!(rep.wrote_output);
+            let line = rep.format_status_line();
+            assert!(line.contains("mode=page-only "), "status: {line}");
+            assert!(line.contains("commit=skipped "), "status: {line}");
+        }
+        other => panic!("expected PageOnly Ok, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let png_v1 = std::fs::read(&output_png).expect("read png v1");
+    assert_ne!(png_v1, png_v0);
+    assert_eq!(std::fs::read(&pdf_path).unwrap(), baseline_pdf);
+    assert_eq!(std::fs::read(&aux_path).unwrap(), baseline_aux);
+    assert_eq!(std::fs::read(&log_path).unwrap(), baseline_log);
+    assert_eq!(
+        std::fs::metadata(&pdf_path).unwrap().modified().unwrap(),
+        baseline_pdf_mtime,
+        "page-only warm edit must not touch main.pdf"
+    );
+    assert_eq!(
+        std::fs::metadata(&aux_path).unwrap().modified().unwrap(),
+        baseline_aux_mtime,
+        "page-only warm edit must not touch main.aux"
+    );
+    let oracle_v1 = run_clean_oracle(&format, &doc_dir, &root, "oracle-po-v1");
+    let oracle_v1_rgb = oracle_full_page_rgb(&oracle_v1.pdf_bytes, 2, 120, &root.join("opo1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v1_rgb, using_warm_worker, "page-only v1");
+
+    // Rev 3: concurrent save mid-rasterization must refuse stale PNG publish and mark superseded.
+    let edit_v2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    let edit_v3 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[2]);
+    std::fs::write(&main_path, &edit_v2).unwrap();
+    let main_for_hook = main_path.clone();
+    let edit_v3_for_hook = edit_v3.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&main_for_hook, &edit_v3_for_hook).expect("concurrent edit v3");
+    })));
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::PageOnlyFreshness(_),
+            superseded_by_concurrent_edit: true,
+            ..
+        } => {}
+        other => panic!("expected superseded PageOnlyFreshness error, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        png_v1,
+        "stale PNG must not overwrite prior published PNG on concurrent save"
+    );
+    assert!(watch.has_pending_change());
+
+    // Rev 4: immediate rerender publishes v3 cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnly);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected PageOnly Ok for concurrent v3, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let png_v3 = std::fs::read(&output_png).expect("read png v3");
+    let oracle_v3 = run_clean_oracle(&format, &doc_dir, &root, "oracle-po-v3");
+    let oracle_v3_rgb = oracle_full_page_rgb(&oracle_v3.pdf_bytes, 2, 120, &root.join("opo3.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v3_rgb, using_warm_worker, "page-only v3");
+
+    // Rev 5 & 6: off-page edits on page 3 hit PageOnlyExact (first updates PNG from v3 -> v0;
+    // second hits last-frame cache and skips redundant disk write).
+    let edit_p3_a = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three OFF-PAGE edit one.",
+    );
+    std::fs::write(&main_path, &edit_p3_a).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnlyExact);
+            assert_eq!(rep.checkpoint_pages, Some(2));
+            assert!(rep.wrote_output, "must not reuse stale v3 pixels when p2 changed back");
+            let line = rep.format_status_line();
+            assert!(line.contains("mode=page-only-exact "), "status: {line}");
+            assert!(line.contains("commit=skipped "), "status: {line}");
+        }
+        other => panic!("expected PageOnlyExact Ok (first), got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&output_png).unwrap(), png_v0);
+
+    let edit_p3_b = ARTICLE_SOURCE.replace(
+        "Page three text. No preview.",
+        "Page three OFF-PAGE edit two.",
+    );
+    std::fs::write(&main_path, &edit_p3_b).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnlyExact);
+            assert_eq!(rep.checkpoint_pages, Some(2));
+            assert!(rep.raster_cache_hit, "identical p2 must hit raster cache");
+            assert!(!rep.wrote_output, "identical cached p2 skips redundant PNG write");
+        }
+        other => panic!("expected PageOnlyExact Ok (cached), got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    assert_eq!(std::fs::read(&pdf_path).unwrap(), baseline_pdf);
+    let png_after_p3 = std::fs::read(&output_png).unwrap();
+
+    // Rev 7: in-scope TeX error on page 2 preserves prior PNG byte-for-byte without spinning.
+    let broken_p2 = edit_v3.replace(EDITED_MARKERS[2], "\\undefinedpageonlycmd{}");
+    std::fs::write(&main_path, &broken_p2).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TexError(_),
+            superseded_by_concurrent_edit: false,
+            ..
+        } => {}
+        other => panic!("expected TexError, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&output_png).unwrap(), png_after_p3);
+    assert!(!watch.has_pending_change(), "stable error must not spin");
+
+    // Rev 8: recovery edit immediately uses PageOnly from p1 checkpoint.
+    std::fs::write(&main_path, &edit_v3).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnly);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected PageOnly recovery Ok, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&output_png).unwrap(), png_v3);
+    assert_eq!(std::fs::read(&pdf_path).unwrap(), baseline_pdf);
+    assert_eq!(std::fs::read(&aux_path).unwrap(), baseline_aux);
+
+    // Rev 9: preamble change triggers full Rebuild and commits updated baseline.
+    let preamble_edit = edit_v3.replace(
+        "\\begin{document}",
+        "\\newcommand{\\pobuildtag}{REBUILT}\n\\begin{document}",
+    );
+    std::fs::write(&main_path, &preamble_edit).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Rebuild);
+            assert_eq!(rep.rebuild_reason, Some("prefix-changed"));
+            assert!(!rep.format_status_line().contains("commit=skipped"));
+        }
+        other => panic!("expected Rebuild on preamble edit, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
