@@ -1665,3 +1665,90 @@ fn paired_release_preview_export_vs_staged_deep_clone_perf() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn slanted_and_extended_type1_fonts_match_across_preview_full_and_resource_cache() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("preview-slant-extend");
+    let source = "\\documentclass{article}\n\
+\\pdfcompresslevel=0\n\
+\\pdfobjcompresslevel=0\n\
+\\usepackage{times}\n\
+\\begin{document}\n\
+Regular Times text and \\textsl{Slanted Times text}.\n\
+\\newpage\n\
+Second page \\textsl{Slanted again}.\n\
+\\end{document}\n";
+    std::fs::write(root.join("main.tex"), source).expect("main.tex");
+
+    let session = Session::new(&format, &root, plain_profile()).expect("session");
+    let mut attempt = session.start(disk_request()).expect("start attempt");
+    match attempt
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause page 1")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 1),
+        RunUntil::Finished(_) => panic!("expected page 1 pause"),
+    }
+
+    let reachable = attempt
+        .export_last_shipped_page_preview()
+        .expect("reachable preview");
+    let exact = attempt
+        .export_last_shipped_page_preview_exact()
+        .expect("exact preview");
+
+    let finish = attempt.try_continue().expect("finish full");
+    assert!(!finish.exit_failure && finish.pages == 2);
+    let committed = attempt.commit().expect("commit full");
+    let full_pdf_path = committed.files.pdf.expect("full pdf").path;
+    let full_pdf = std::fs::read(&full_pdf_path).expect("full pdf");
+
+    for (label, pdf) in [
+        ("reachable preview", reachable.bytes.as_slice()),
+        ("exact preview", exact.bytes.as_slice()),
+        ("full pdf", full_pdf.as_slice()),
+    ] {
+        let text = String::from_utf8_lossy(pdf);
+        assert!(
+            text.contains("NimbusRomNo9L-Regu-Slant_167"),
+            "{label} missing slanted NimbusRomNo9L-Regu-Slant_167"
+        );
+        assert!(
+            text.contains("/FontMatrix [0.001 0 0.000167 0.001 0 0 ]"),
+            "{label} missing slanted FontMatrix"
+        );
+        assert!(
+            text.contains("/ItalicAngle -9.4809 def"),
+            "{label} missing slanted Type 1 ItalicAngle"
+        );
+        assert!(
+            text.contains("/ItalicAngle -9\n"),
+            "{label} missing slanted FontDescriptor ItalicAngle"
+        );
+        assert!(
+            text.contains("NimbusRomNo9L-Regu\n"),
+            "{label} missing untransformed NimbusRomNo9L-Regu"
+        );
+        assert!(
+            text.contains("/FontMatrix [0.001 0.0 0.0 0.001 0.0 0.0]"),
+            "{label} missing untransformed FontMatrix"
+        );
+    }
+
+    if Path::new(PDFTOPPM).is_file() {
+        let reach_path = root.join("preview-reachable.pdf");
+        let exact_path = root.join("preview-exact.pdf");
+        std::fs::write(&reach_path, &reachable.bytes).expect("write reachable");
+        std::fs::write(&exact_path, &exact.bytes).expect("write exact");
+        let r_reach = render_preview_pdf_p6_rgba(&reach_path);
+        let r_exact = render_preview_pdf_p6_rgba(&exact_path);
+        let r_full = render_preview_pdf_p6_rgba(&full_pdf_path);
+        assert_eq!(r_reach, r_exact, "reachable and exact preview rasters must match");
+        assert_eq!(r_reach, r_full, "preview and full page 1 rasters must match");
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}

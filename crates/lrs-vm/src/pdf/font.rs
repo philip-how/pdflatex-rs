@@ -99,6 +99,8 @@ struct SubsetCacheKey {
     all_glyphs: bool,
     tag: String,
     glyphs: Vec<Vec<u8>>,
+    slant: i32,
+    extend: i32,
 }
 
 /// Session-scoped, bounded, content-addressed cache for pure deterministic PDF
@@ -232,10 +234,8 @@ pub struct FontProgramKey {
 }
 
 /// Source `fd_tree` key (`comp_fd_entry`): font file plus slant/extend.
-/// Transformed map entries are rejected before a [`MapEntry`] is built, so
-/// accepted entries always have zero slant/extend; keeping the fields in the
-/// key prevents a future accepted transformation from silently merging with
-/// an untransformed face.
+/// Distinct `SlantFont`/`ExtendFont` transforms of the same `.pfb` therefore
+/// always get separate descriptors, subset tags, and transformed font programs.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FontDescriptorKey {
     pub program: FontProgramKey,
@@ -895,6 +895,10 @@ pub struct DescriptorState {
     pub glyphs: BTreeSet<Vec<u8>>,
     /// Source `fd->all_glyphs`: imported font without a source `/CharSet`.
     pub all_glyphs: bool,
+    /// Merged subsetting flag (`true` only while every user of this descriptor
+    /// is `<` subsetted; any `<<` full user turns off subsetting for the shared
+    /// descriptor, matching pdfTeX `fd_tree`).
+    pub subsetted: bool,
     pub tag: Option<String>,
     pub charset: BTreeSet<Vec<u8>>,
 }
@@ -1183,15 +1187,17 @@ impl FontCache {
                     objects,
                     glyphs: BTreeSet::new(),
                     all_glyphs: false,
+                    subsetted: face.subsetted,
                     tag: None,
                     charset: BTreeSet::new(),
                 },
             );
         }
-        if !face.subsetted {
+        let state = self.descriptors.get_mut(&key).expect("registered above");
+        state.subsetted &= face.subsetted;
+        if !state.subsetted {
             return;
         }
-        let state = self.descriptors.get_mut(&key).expect("registered above");
         for code in used {
             match &face.encoding[*code as usize] {
                 Some(name) => {
@@ -1239,16 +1245,18 @@ impl FontCache {
                     },
                     glyphs: BTreeSet::new(),
                     all_glyphs: false,
+                    subsetted: face.subsetted,
                     tag: None,
                     charset: BTreeSet::new(),
                 },
             );
             self.descriptors.get_mut(&key).expect("just inserted")
         };
+        state.subsetted &= face.subsetted;
         if state.objects.name.is_none() {
             state.objects.name = Some(objects.reserve(PdfObjectKind::Other));
         }
-        if !face.subsetted {
+        if !state.subsetted {
             return;
         }
         match source_charset {
@@ -1286,23 +1294,29 @@ impl FontCache {
             ))
         });
         for key in keys {
-            let (face, glyphs, all_glyphs, style, shared) = {
+            let (face, glyphs, all_glyphs, subsetted, style, shared) = {
                 let state = self.descriptors.get(&key).expect("collected above");
                 (
                     state.face.clone(),
                     state.glyphs.clone(),
                     state.all_glyphs,
+                    state.subsetted,
                     state.style.clone(),
                     state.objects,
                 )
             };
+            let transformed_name = transformed_ps_name(&face.ps_name, key.slant, key.extend);
             let mut tag = None;
             let mut charset = None;
             let mut cached_subset: Option<Arc<SubsetProgram>> = None;
             let mut owned_subset: Option<SubsetProgram> = None;
-            let (len1, len2, len3) = if face.subsetted {
-                let subset_tag =
-                    make_subset_tag(&glyphs, face.ps_name.as_bytes(), &mut self.used_tags);
+            let mut transformed_full: Option<Vec<u8>> = None;
+            let (len1, len2, len3) = if subsetted {
+                let subset_tag = make_subset_tag(
+                    &glyphs,
+                    transformed_name.as_bytes(),
+                    &mut self.used_tags,
+                );
                 let cache_key = match (resource_cache, face.pfb_identity) {
                     (Some(_), Some((pfb_sha256, pfb_len))) => Some(SubsetCacheKey {
                         pfb_sha256,
@@ -1310,6 +1324,8 @@ impl FontCache {
                         all_glyphs,
                         tag: subset_tag.clone(),
                         glyphs: glyphs.iter().cloned().collect(),
+                        slant: key.slant,
+                        extend: key.extend,
                     }),
                     _ => None,
                 };
@@ -1345,6 +1361,8 @@ impl FontCache {
                         &glyphs,
                         all_glyphs,
                         &subset_tag,
+                        key.slant,
+                        key.extend,
                     )?;
                     self.warnings
                         .extend(output.warnings.iter().cloned().map(|message| FontWarning {
@@ -1366,6 +1384,16 @@ impl FontCache {
                     }
                     lens
                 }
+            } else if key.slant != 0 || key.extend != 0 {
+                let (full_bytes, l1, l2, l3) = super::type1subset::transform_full_program(
+                    &face.program,
+                    face.len1,
+                    face.len2,
+                    key.slant,
+                    key.extend,
+                );
+                transformed_full = Some(full_bytes);
+                (l1, l2, l3)
             } else {
                 (face.len1, face.len2, face.len3)
             };
@@ -1373,6 +1401,8 @@ impl FontCache {
                 output.program.as_slice()
             } else if let Some(ref output) = owned_subset {
                 output.program.as_slice()
+            } else if let Some(ref full) = transformed_full {
+                full.as_slice()
             } else {
                 face.program.as_slice()
             };
@@ -1387,11 +1417,11 @@ impl FontCache {
             let state = self.descriptors.get_mut(&key).expect("collected above");
             state.tag = tag.clone();
             state.charset = charset.clone().unwrap_or_default();
-            let name = tagged_name(&face.ps_name, tag.as_deref());
+            let name = tagged_name(&transformed_name, tag.as_deref());
             if let Some(name_object) = shared.name {
                 objects.put_level(name_object, format!("/{name}").into_bytes(), 1);
             }
-            let charset_block = if face.subsetted && !omit_charset {
+            let charset_block = if subsetted && !omit_charset {
                 charset.as_ref().map(|chars| {
                     let mut block = b"/CharSet (".to_vec();
                     for glyph in chars {
@@ -1411,11 +1441,12 @@ impl FontCache {
     }
 
     /// Glyph name used in `/BaseFont`, `/FontName` and the indirect name
-    /// object: `TAG+Name` for a subsetted descriptor.
+    /// object: `[TAG+]Name[-Slant_<slant>][-Extend_<extend>]`.
     pub fn font_name(&self, key: &FontDescriptorKey) -> Option<String> {
-        self.descriptors
-            .get(key)
-            .map(|state| tagged_name(&state.face.ps_name, state.tag.as_deref()))
+        self.descriptors.get(key).map(|state| {
+            let transformed = transformed_ps_name(&state.face.ps_name, key.slant, key.extend);
+            tagged_name(&transformed, state.tag.as_deref())
+        })
     }
 
     pub fn take_warnings(&mut self) -> Vec<FontWarning> {
@@ -1479,6 +1510,17 @@ impl FontCache {
             .insert(name.to_string(), face.clone());
         Ok(face)
     }
+}
+
+pub(crate) fn transformed_ps_name(ps_name: &str, slant: i32, extend: i32) -> String {
+    let mut name = ps_name.to_string();
+    if slant != 0 {
+        name.push_str(&format!("-Slant_{slant}"));
+    }
+    if extend != 0 {
+        name.push_str(&format!("-Extend_{extend}"));
+    }
+    name
 }
 
 fn tagged_name(ps_name: &str, tag: Option<&str>) -> String {
@@ -1722,9 +1764,6 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
         )),
         MapFormat::Type1 if !entry.included => Some(format!(
             "non-embedded Type 1 font is unsupported: {file_display}"
-        )),
-        MapFormat::Type1 if entry.slant != 0 || entry.extend != 0 => Some(format!(
-            "transformed fonts are unsupported (SlantFont/ExtendFont): {file_display}"
         )),
         _ => None,
     };
@@ -1995,12 +2034,6 @@ fn load_face_in(
             entry.font_file_display()
         )));
     }
-    if entry.slant != 0 || entry.extend != 0 {
-        return Err(FontError::new(format!(
-            "transformed fonts are unsupported: {}",
-            entry.font_file_display()
-        )));
-    }
     let found = match host.as_deref_mut() {
         Some(host) => host.find_file_bytes_io(file, lrs_kpse::Format::Type1),
         None => Host::find_file_bytes(file, lrs_kpse::Format::Type1),
@@ -2103,7 +2136,7 @@ fn load_face_in(
         let parts = PfbParts::parse(&bytes)?;
         let clear = &parts.program[..parts.len1 as usize];
         let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
-        let (bbox, italic_angle) = parse_descriptor_keys(clear);
+        let (bbox, italic_angle) = parse_descriptor_keys(clear, entry.slant, entry.extend);
         let private = if parts.len2 > 0 {
             type1_decrypt_private(
                 &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
@@ -2170,7 +2203,7 @@ fn load_face_in(
         }
     }
     let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
-    let (bbox, italic_angle) = parse_descriptor_keys(clear);
+    let (bbox, italic_angle) = parse_descriptor_keys(clear, entry.slant, entry.extend);
     let private = if parts.len2 > 0 {
         type1_decrypt_private(
             &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
@@ -2362,10 +2395,10 @@ fn parse_font_name(clear: &[u8]) -> Option<String> {
 }
 
 /// `/FontBBox` and `/ItalicAngle`; PDF descriptor values are in 1000-unit
-/// font space, exactly as written in the Type 1 cleartext.
-fn parse_descriptor_keys(clear: &[u8]) -> ([i32; 4], i32) {
+/// font space, matching pdfTeX `writet1.c` under `SlantFont`/`ExtendFont`.
+fn parse_descriptor_keys(clear: &[u8], slant: i32, extend: i32) -> ([i32; 4], i32) {
     let mut bbox = [0, 0, 0, 0];
-    let mut italic = 0;
+    let mut raw_italic: Option<f64> = None;
     for line in clear_lines(clear) {
         let line = trim(line);
         if let Some(rest) = line.strip_prefix(b"/FontBBox") {
@@ -2376,12 +2409,25 @@ fn parse_descriptor_keys(clear: &[u8]) -> ([i32; 4], i32) {
                 }
             }
         } else if let Some(rest) = line.strip_prefix(b"/ItalicAngle") {
-            if let Some(v) = numbers(rest).first() {
-                italic = v.round() as i32;
+            if let Some(&v) = numbers(rest).first() {
+                raw_italic = Some(v);
             }
         }
     }
+    let italic = descriptor_italic_angle(raw_italic, slant, extend);
     (bbox, italic)
+}
+
+fn descriptor_italic_angle(raw_italic: Option<f64>, slant: i32, extend: i32) -> i32 {
+    if slant != 0 {
+        raw_italic.map_or(0, |orig| {
+            (orig - (slant as f64 / 1000.0).atan().to_degrees()).round() as i32
+        })
+    } else if extend != 0 {
+        0
+    } else {
+        raw_italic.map_or(0, |orig| orig.trunc() as i32)
+    }
 }
 
 fn parse_metric_int(line: &[u8], key: &[u8]) -> Option<i32> {
@@ -3551,21 +3597,55 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_map_transformations_are_deferred_to_use() {
-        let map = parse_map(b"x X \" 0.167 SlantFont \" <x.pfb\ny Y \" 1.2 ExtendFont \" <y.pfb\n");
-        assert!(map.get("x").is_some());
-        assert!(map.get("x").unwrap().unsupported.is_some());
-        assert!(map.get("y").unwrap().unsupported.is_some());
-        assert!(map.error_for("x").unwrap().contains("transformed"));
+    fn embedded_type1_map_transformations_are_accepted() {
+        let map = parse_map(
+            b"x X \" 0.167 SlantFont \" <x.pfb\n\
+              y Y \" 1.2 ExtendFont \" <y.pfb\n\
+              z Z \" -.25 SlantFont 1.2 ExtendFont \" <<z.pfb\n\
+              u U \" 1.0 ExtendFont \" <u.pfb\n",
+        );
+        let x = map.get("x").expect("x");
+        assert!(x.unsupported.is_none(), "{:?}", x.unsupported);
+        assert_eq!((x.slant, x.extend), (167, 0));
+        let y = map.get("y").expect("y");
+        assert!(y.unsupported.is_none(), "{:?}", y.unsupported);
+        assert_eq!((y.slant, y.extend), (0, 1200));
+        let z = map.get("z").expect("z");
+        assert!(z.unsupported.is_none(), "{:?}", z.unsupported);
+        assert_eq!((z.slant, z.extend), (-250, 1200));
+        assert!(!z.subsetted);
+        let u = map.get("u").expect("u");
+        assert!(u.unsupported.is_none(), "{:?}", u.unsupported);
+        assert_eq!((u.slant, u.extend), (0, 0));
+        assert_eq!(transformed_ps_name("NimbusRomNo9L-Regu", 0, 0), "NimbusRomNo9L-Regu");
+        assert_eq!(
+            transformed_ps_name("NimbusRomNo9L-Regu", 167, 0),
+            "NimbusRomNo9L-Regu-Slant_167"
+        );
+        assert_eq!(
+            transformed_ps_name("NimbusRomNo9L-Regu", 0, 1200),
+            "NimbusRomNo9L-Regu-Extend_1200"
+        );
+        assert_eq!(
+            transformed_ps_name("NimbusRomNo9L-Regu", -250, 1200),
+            "NimbusRomNo9L-Regu-Slant_-250-Extend_1200"
+        );
+        assert_eq!(descriptor_italic_angle(Some(0.0), 167, 0), -9);
+        assert_eq!(descriptor_italic_angle(Some(0.0), 168, 0), -10);
+        assert_eq!(descriptor_italic_angle(Some(0.0), -250, 0), 14);
+        assert_eq!(descriptor_italic_angle(Some(-15.5), 167, 1200), -25);
+        assert_eq!(descriptor_italic_angle(Some(-15.5), 0, 1200), 0);
+        assert_eq!(descriptor_italic_angle(Some(-15.5), 0, 0), -15);
+        assert_eq!(descriptor_italic_angle(None, 167, 0), 0);
     }
 
     #[test]
     fn map_errors_are_deferred_to_the_selected_font() {
         let map = parse_map(
-            b"slanted S \" 0.167 SlantFont T1Encoding ReEncodeFont \" <e.enc <s.pfb\ncmr10 CMR10 <cmr10.pfb\n",
+            b"ttf T \" T1Encoding ReEncodeFont \" <e.enc <s.ttf\ncmr10 CMR10 <cmr10.pfb\n",
         );
         assert!(map.get("cmr10").is_some());
-        assert!(map.error_for("slanted").is_some());
+        assert!(map.error_for("ttf").is_some());
     }
 
     fn tounicode_map() -> crate::tounicode::GlyphToUnicode {
@@ -4073,13 +4153,18 @@ def\n";
                 .as_deref(),
             Some(b"cmr10.pfb".as_slice())
         );
-        // The transformed entry is in ps_tree, but this backend defers its
-        // unsupported embedding until it is actually selected.
         assert!(
             map.replacement_entry("CMR10-Slant_167")
                 .unwrap()
                 .unsupported
-                .is_some()
+                .is_none()
+        );
+        assert_eq!(
+            (
+                map.replacement_entry("CMR10-Slant_167").unwrap().slant,
+                map.replacement_entry("CMR10-Slant_167").unwrap().extend
+            ),
+            (167, 0)
         );
         assert_eq!(
             map.replacement_entry("ABCDEF+CMR10-Slant_167")
@@ -4087,5 +4172,25 @@ def\n";
                 .tfm_name,
             "sl"
         );
+    }
+
+    #[test]
+    fn subset_cache_key_distinguishes_slant_and_extend() {
+        let base = SubsetCacheKey {
+            pfb_sha256: [7; 32],
+            pfb_len: 1024,
+            all_glyphs: false,
+            tag: "ABCDEF".to_string(),
+            glyphs: vec![b"A".to_vec()],
+            slant: 0,
+            extend: 0,
+        };
+        let slanted = SubsetCacheKey { slant: 167, ..base.clone() };
+        let extended = SubsetCacheKey { extend: 1200, ..base.clone() };
+        let both = SubsetCacheKey { slant: 167, extend: 1200, ..base.clone() };
+        assert_ne!(base, slanted);
+        assert_ne!(base, extended);
+        assert_ne!(slanted, extended);
+        assert_ne!(slanted, both);
     }
 }
