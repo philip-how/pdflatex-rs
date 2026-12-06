@@ -12,6 +12,8 @@ use super::cli_preview::{
     WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args, plan_initial_checkpoints,
     summarize_tex_error, validate_job_name, validate_output_path, write_file_atomic,
 };
+#[cfg(target_os = "linux")]
+use super::cli_preview::WatchEventState;
 use super::preview_raster::{PreviewRasterLimits, PreviewRasterRequest, parse_p6_to_rgba};
 use super::preview_tests::{
     ARTICLE_SOURCE, EDITED_MARKERS, ORIGINAL_MARKER, PDFTOPPM, build_article_template,
@@ -1631,6 +1633,157 @@ fn cli_preview_page_only_warm_edits_freshness_errors_and_no_persistent_writes() 
         other => panic!("expected Rebuild on preamble edit, got {other:?}"),
     }
     assert!(!watch.has_pending_change());
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_event_state_classifies_close_rename_partial_and_overflow() {
+    use std::collections::BTreeSet;
+    let main = PathBuf::from("/doc/main.tex");
+    let dep = PathBuf::from("/doc/chap1.tex");
+    let tmp = PathBuf::from("/doc/.main.tex.tmp");
+    let mut watched = BTreeSet::new();
+    watched.insert(main.clone());
+    watched.insert(dep.clone());
+
+    // Unrelated temp-file activity during atomic save does not wake or coalesce.
+    let mut st = WatchEventState::default();
+    st.record_event(Some(tmp.clone()), libc::IN_CREATE, &watched);
+    st.record_event(Some(tmp.clone()), libc::IN_MODIFY, &watched);
+    st.record_event(Some(tmp), libc::IN_CLOSE_WRITE, &watched);
+    assert!(!st.is_ready_immediately());
+    assert!(!st.needs_coalesce());
+
+    // Atomic rename onto watched file is immediately ready.
+    st.record_event(Some(main.clone()), libc::IN_MOVED_TO, &watched);
+    assert!(st.is_ready_immediately());
+    assert!(!st.needs_coalesce());
+
+    // Partial in-place write (IN_MODIFY alone) requires coalescing until IN_CLOSE_WRITE.
+    let mut st2 = WatchEventState::default();
+    st2.record_event(Some(main.clone()), libc::IN_MODIFY, &watched);
+    assert!(!st2.is_ready_immediately());
+    assert!(st2.needs_coalesce());
+    st2.record_event(Some(main.clone()), libc::IN_CLOSE_WRITE, &watched);
+    assert!(st2.is_ready_immediately());
+    assert!(!st2.needs_coalesce());
+
+    // A newer IN_MODIFY after IN_CLOSE_WRITE in the same batch re-enters coalesce.
+    st2.record_event(Some(main.clone()), libc::IN_MODIFY, &watched);
+    assert!(!st2.is_ready_immediately());
+    assert!(st2.needs_coalesce());
+
+    // Queue overflow forces uncertain bounded coalescing even if completed exists.
+    let mut st3 = WatchEventState::default();
+    st3.record_event(Some(dep), libc::IN_CLOSE_WRITE, &watched);
+    assert!(st3.is_ready_immediately());
+    st3.record_event(None, libc::IN_Q_OVERFLOW, &watched);
+    assert!(!st3.is_ready_immediately());
+    assert!(st3.needs_coalesce());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_page_only_save_during_png_preparation_refuses_rename_and_rerenders() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-page-only-before-rename");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut raw_args = vec![
+        "--watch".to_string(),
+        "--page-only".to_string(),
+        "--fmt".to_string(),
+        format.display().to_string(),
+        "--page".to_string(),
+        "2".to_string(),
+        "--dpi".to_string(),
+        "120".to_string(),
+        "--output".to_string(),
+        output_png.display().to_string(),
+    ];
+    if let Some(worker) = worker_bin.as_deref() {
+        raw_args.push("--worker".to_string());
+        raw_args.push(worker.display().to_string());
+    }
+    raw_args.push("main.tex".to_string());
+    let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    let config = PreviewConfig::resolve(opts, &doc_dir).expect("resolve config");
+    let mut runner = PreviewRunner::new(config).expect("create page-only runner");
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(rep) => assert_eq!(rep.mode, PreviewMode::Fresh),
+        other => panic!("expected Ok initial render, got {other:?}"),
+    }
+    let png_v0 = std::fs::read(&output_png).expect("read png v0");
+
+    // Write edit v1, and inject concurrent save v2 AFTER PNG encoding + staging
+    // temp-file write, immediately BEFORE rename(2).
+    let main_path = doc_dir.join("main.tex");
+    let edit_v1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    let edit_v2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    std::fs::write(&main_path, &edit_v1).unwrap();
+
+    let main_for_hook = main_path.clone();
+    let edit_v2_for_hook = edit_v2.clone();
+    runner.set_on_before_page_only_rename(Some(Box::new(move || {
+        std::fs::write(&main_for_hook, &edit_v2_for_hook).expect("concurrent save during PNG prep");
+    })));
+
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::PageOnlyFreshness(_),
+            superseded_by_concurrent_edit: true,
+            ..
+        } => {}
+        other => panic!("expected superseded PageOnlyFreshness before rename, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        png_v0,
+        "stale staged PNG must not overwrite prior published PNG"
+    );
+    let leftover_tmps: Vec<_> = std::fs::read_dir(&out_dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+        .collect();
+    assert!(
+        leftover_tmps.is_empty(),
+        "rejected staging temp file must be cleaned up: {leftover_tmps:?}"
+    );
+    assert!(watch.has_pending_change());
+
+    // Next watch step cleanly renders and publishes v2.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::PageOnly);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected clean PageOnly rerender for v2, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_v2 = run_clean_oracle(&format, &doc_dir, &root, "oracle-po-before-rename-v2");
+    let oracle_v2_rgb = oracle_full_page_rgb(&oracle_v2.pdf_bytes, 2, 120, &root.join("opbr2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v2_rgb, using_warm_worker, "before-rename v2");
 
     runner.shutdown().expect("shutdown");
     let _ = std::fs::remove_dir_all(&root);
