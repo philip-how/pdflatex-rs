@@ -972,6 +972,27 @@ impl FontCache {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn cached_slot_dependencies(
+        &self,
+    ) -> Vec<(String, Option<Vec<u8>>, Option<Vec<u8>>)> {
+        let slots: &[MapSlot] = match &self.map.base {
+            Some(base) => &base.slots,
+            None => &self.map.slots,
+        };
+        self.faces_by_slot
+            .keys()
+            .map(|&slot| {
+                let entry = &slots[slot].entry;
+                (
+                    entry.tfm_name.clone(),
+                    entry.font_file.clone(),
+                    entry.encoding_file.clone(),
+                )
+            })
+            .collect()
+    }
+
     /// Resolve and cache the face for one VM font record.  The map lookup is
     /// pinned to this font id: a later map mutation cannot change a face that
     /// has already been used, but a newly loaded font record performs a fresh
