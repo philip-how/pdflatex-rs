@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>latex-rs — Native TeX82, e-TeX &amp; pdfTeX Engine in Rust</title>
-  <meta name="description" content="latex-rs is a from-scratch native Rust TeX82, e-TeX, and pdfTeX 1.40.29 engine that runs real latex.ltx, packages, and TeX Live fonts in-process to ship PDFs directly.">
+  <title>latex-rs — Real LaTeX, 8–10× Faster to Preview</title>
+  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively, with an 8–10× faster warm-preview prototype (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX).">
   <meta name="theme-color" content="#f7f2e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -17,14 +17,11 @@
     <div class="container masthead-inner">
       <a class="brand" href="#top" aria-label="latex-rs home">
         <span class="brand-mark">latex<span class="brand-rs">-rs</span></span>
-
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a href="#specimen">Specimen</a>
         <a href="#warm-preview">Warm Preview</a>
-        <a href="#build">Build &amp; Use</a>
-
-
+        <a href="#build">Build &amp; Run</a>
       </nav>
     </div>
   </header>
@@ -39,20 +36,23 @@
         <div>
           <p class="eyebrow">
             <span class="eyebrow-rule" aria-hidden="true"></span>
-            Public alpha in preparation
+            TeX82 &middot; e-TeX &middot; pdfTeX in Rust
           </p>
-          <h1 id="hero-heading">Real LaTeX. Written in Rust.</h1>
+          <h1 id="hero-heading">Real LaTeX, 8&ndash;10&times; faster to preview.</h1>
           <p class="hero-lead">
-            A TeX engine built from scratch. It runs real LaTeX packages,
-            uses the fonts you already have, and writes PDFs directly.
+            A from-scratch TeX engine in Rust&mdash;not a wrapper, not a lookalike.
+            Its warm-preview prototype renders edits on a 27-page arXiv paper from a
+            prepared checkpoint in <strong>28&ndash;34&nbsp;ms vs. 279&ndash;285&nbsp;ms</strong>
+            for fresh <code>pdfTeX</code> with zero differing pixels, while the CLI
+            compiles whole documents straight to PDF.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#build">Build &amp; run locally</a>
-            <a class="btn btn-secondary" href="#warm-preview">See the speedup</a>
+            <a class="btn btn-primary" href="#warm-preview">See the benchmark</a>
+            <a class="btn btn-secondary" href="#build">Build &amp; run locally</a>
           </div>
           <p class="repo-note">
-            <a href="https://github.com/philip-how/latex-rs">Project on GitHub</a>
-            &middot; Source release in preparation
+            <a href="https://github.com/philip-how/latex-rs">GitHub repository</a>
+            &middot; private while the public release is prepared
           </p>
         </div>
 
@@ -114,6 +114,7 @@
       <div class="container">
         <div class="section-head">
           <h2 id="specimen-heading">A little TeX about TeX</h2>
+          <p>Standard <code>article</code>, Knuth&ndash;Plass line breaking, display math, and a footnote&mdash;compiled directly to PDF with no <code>pdftex</code> in sight.</p>
         </div>
 
         <div class="specimen-spread">
@@ -217,25 +218,26 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         </div>
 
         <p class="specimen-caption">
-          <a href="knuth-plass.pdf">Open the PDF compiled by latex-rs</a>
+          <span><a href="knuth-plass.pdf">Open the real PDF compiled by latex-rs</a></span>
+          <span>In the wild: 8 of 16 arXiv papers (120 pages) matched pdfTeX exactly &middot; <a href="https://github.com/philip-how/latex-rs/blob/master/docs/ARXIV-COMPATIBILITY.md">16-paper report</a></span>
         </p>
       </div>
     </section>
 
     <!-- ================================================================
-         § 2 · Experimental Internal Warm Preview Benchmark
+         § 2 · Warm Preview Benchmark
          ================================================================ -->
     <section class="section section-tinted" id="warm-preview" aria-labelledby="bench-heading">
       <div class="container">
         <div class="section-head">
-          <h2 id="bench-heading">A preview in 28–34 milliseconds</h2>
-          <p>Our checkpoint prototype and a fresh pdfTeX compile produced identical viewport pixels on the same 27-page paper.</p>
+          <h2 id="bench-heading">28&ndash;34 ms from edit to pixels</h2>
+          <p>Paired medians on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a> (27 pages): 34.3 vs. 284.6 ms on page 2 and 27.7 vs. 279.0 ms on page 27, with 0 of 540,000 differing viewport pixels.</p>
         </div>
 
         <div class="bench-card" id="bench-card">
           <div class="bench-toolbar">
             <div class="bench-toolbar-meta">
-              <strong>Edit to pixels</strong>
+              <strong>Edit to viewport</strong> &middot; 900&times;600 RGBA at 150 DPI
             </div>
             <div class="segmented" role="group" aria-label="Benchmark display mode">
               <button
@@ -385,29 +387,28 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         </div>
 
         <p class="specimen-caption">
-          Median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>.
-          Both used warm Poppler at 150 DPI. latex-rs resumed from a prepared checkpoint.
+          <span>Median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer.</span>
+          <span><a href="https://github.com/philip-how/latex-rs/blob/master/docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md">Benchmark &amp; raw timings</a></span>
         </p>
       </div>
     </section>
 
     <!-- ================================================================
-         § 3 · Build & Use Locally
+         § 3 · Build & Run Locally
          ================================================================ -->
     <section class="section" id="build" aria-labelledby="build-heading">
       <div class="container">
         <div class="section-head">
           <h2 id="build-heading">Build and run</h2>
-          <p>On Linux, start with stable Rust and TeX Live or TinyTeX.</p>
+          <p>Needs stable Rust and TeX Live or TinyTeX (tested on Linux x86-64).</p>
         </div>
-
 
         <ol class="steps-list">
           <li class="step-card">
             <div class="step-num" aria-hidden="true">1</div>
             <div class="step-body">
               <h3>Build the engine</h3>
-              <p>Set <code>LRS_TINYTEX_BIN</code> to your TeX Live binary directory if it&rsquo;s installed outside <code>~/.TinyTeX</code>.</p>
+              <p>TinyTeX under <code>~/.TinyTeX</code> is found automatically; otherwise point <code>LRS_TINYTEX_BIN</code> at your TeX binary directory.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; build</span>
@@ -428,7 +429,8 @@ cargo build --release</code></pre>
           <li class="step-card">
             <div class="step-num" aria-hidden="true">2</div>
             <div class="step-body">
-              <h3>Build the LaTeX format</h3>
+              <h3>Dump a native pdflatex format</h3>
+              <p><code>lrs-vm</code> builds its own <code>.lfmt</code> straight from your installed <code>pdflatex.ini</code> and <code>latex.ltx</code>.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; format snapshot</span>
@@ -451,7 +453,7 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             <div class="step-num" aria-hidden="true">3</div>
             <div class="step-body">
               <h3>Compile a document</h3>
-              <p>Save the <a href="#specimen"><code>knuth-plass.tex</code> example</a> in <code>lrs-format</code>.</p>
+              <p>Drop the <a href="#specimen"><code>knuth-plass.tex</code> specimen</a> into <code>lrs-format</code> and ship a PDF straight from Rust.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; compile</span>

@@ -1,16 +1,27 @@
 # latex-rs
 
-A from-scratch TeX engine in Rust that runs **real LaTeX** — `latex.ltx`, real classes, real packages, and your installed TeX Live fonts — and writes PDFs natively without ever calling `pdftex` or `pdflatex`.
+A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `lrs-vm` runs **real LaTeX** (`latex.ltx`, real classes, real packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
 
-[Project homepage](https://philip-how.github.io/latex-rs/) · [Real-paper test results](docs/ARXIV-COMPATIBILITY.md)
+**8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), our warm-preview prototype resumes from a prepared checkpoint to render edits in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels), while the CLI compiles full documents.
+
+| Edit scenario (`arXiv 2401.02010`, 27 pages) | `latex-rs` edit-to-viewport | `pdfTeX` edit-to-viewport | Paired speedup | Pixel diff vs. `pdfTeX` |
+|---|---:|---:|---:|---|
+| **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
+| **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
+
+Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [16-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+
+## LaTeX in the wild
+
+We drew a blind sample of 16 arXiv papers across mathematics, language processing, particle physics, and statistics before compiling any of them. **8 papers and 120 pages matched pdfTeX exactly** on page boxes, normalized drawing streams, and rendered pixels. [Read all 16 results and source pins](docs/ARXIV-COMPATIBILITY.md).
 
 ---
 
 ## Quick start
 
-Use stable Rust and TeX Live or TinyTeX. The examples were tested on Linux x86-64 with TeX Live 2026.
+You need stable Rust and a TeX Live or TinyTeX installation (tested on Linux x86-64 with TeX Live 2026).
 
-TinyTeX under `~/.TinyTeX` is detected automatically. For another TeX installation, set this to its binary directory.
+TinyTeX at `~/.TinyTeX` is found automatically. If your TeX tree lives elsewhere, point `LRS_TINYTEX_BIN` at its binary directory:
 
 ```sh
 export LRS_TINYTEX_BIN=/path/to/texlive/bin/x86_64-linux   # only needed if not using ~/.TinyTeX
@@ -23,9 +34,9 @@ cargo build --release
 LRS_VM="$PWD/target/release/lrs-vm"
 ```
 
-### 2. Build a `pdflatex` format snapshot
+### 2. Dump a `pdflatex` format
 
-`lrs-vm` builds its own `.lfmt` format straight from `pdflatex.ini` and `latex.ltx` (the leading `*` is pdfTeX's standard e-TeX extended-mode marker):
+`lrs-vm` builds its own `.lfmt` snapshot straight from `pdflatex.ini` and `latex.ltx` (the leading `*` is pdfTeX's e-TeX extended-mode marker):
 
 ```sh
 mkdir -p /tmp/lrs-demo && cd /tmp/lrs-demo
@@ -46,33 +57,18 @@ EOF
 "$LRS_VM" -fmt=./pdflatex.lfmt -progname=pdflatex -interaction=nonstopmode hello.tex
 ```
 
-That writes `hello.pdf` and `hello.log` straight from Rust.
+This ships `hello.pdf` and `hello.log` straight from Rust.
 
-### 4. Try it on a real paper
+### 4. Compile a real paper
 
 ```sh
 cd /path/to/your-paper
 "$LRS_VM" -fmt=/tmp/lrs-demo/pdflatex.lfmt -progname=pdflatex -interaction=nonstopmode main.tex
 ```
 
-Re-run for cross-references and TOCs, or pair it with `bibtex`/`biber` just like `pdflatex`.
+Run a second pass for cross-references and tables of contents, or pair it with `bibtex`/`biber` the same way you would with `pdflatex`.
 
 ---
-
-## A preview in under 35 ms
-
-The warm-preview prototype resumes from a prepared checkpoint while the CLI compiles whole documents. On [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), the prototype and a fresh pdfTeX compile used the same warm Poppler renderer.
-
-| Edit scenario (`arxiv 2401.02010`, 27 pages) | `latex-rs` edit-to-viewport | `pdfTeX` edit-to-viewport | Paired speedup | Pixel diff vs. `pdfTeX` |
-|---|---:|---:|---:|---|
-| **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
-| **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
-
-The pixels matched in every measured edit. [Benchmark and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md)
-
-## LaTeX in the wild
-
-We drew 16 arXiv papers before testing. **Eight papers and 120 pages matched pdfTeX exactly** on page boxes, normalized drawing streams, and rendered pixels. [All 16 results and source links](docs/ARXIV-COMPATIBILITY.md)
 
 ## Testing & CLI tools
 
@@ -82,7 +78,7 @@ The workspace defaults to the native crates (`lrs-vm` and `lrs-kpse`), so runnin
 cargo test
 ```
 
-Useful engine checks:
+Two handy engine checks:
 
 ```sh
 # List every primitive currently implemented by lrs-vm
@@ -92,7 +88,7 @@ Useful engine checks:
 scripts/vm-latex-fmt.sh none
 ```
 
-See [`docs/trial/PRIMITIVES.md`](docs/trial/PRIMITIVES.md) for the checked-in primitive matrix. Scripts like `scripts/pdf-verify.py`, `scripts/vm-oracle.sh`, `scripts/pdf-oracle.sh`, and `bench/texbench` invoke pinned `pdftex`/`pdflatex` purely as differential test oracles — never as a runtime fallback.
+The checked-in primitive matrix lives in [`docs/trial/PRIMITIVES.md`](docs/trial/PRIMITIVES.md). Harnesses like `scripts/pdf-verify.py`, `scripts/vm-oracle.sh`, `scripts/pdf-oracle.sh`, and `bench/texbench` invoke pinned `pdftex`/`pdflatex` strictly as differential test oracles — never as a runtime fallback.
 
 ---
 
@@ -105,7 +101,7 @@ See [`docs/trial/PRIMITIVES.md`](docs/trial/PRIMITIVES.md) for the checked-in pr
 | `bench/texbench` | Shared full-document differential harness ([`README.md`](bench/texbench/README.md)) |
 | `scripts/` | Format comparison, PDF verification, primitive matrix generator, and optional warm preview worker |
 | `docs/` | Engine plan, primitive matrix, and benchmark reports ([`docs/README.md`](docs/README.md)) |
-| `legacy/` | Historical Loom pipeline (`lrs` CLI) — separate from `lrs-vm`, never used as a fallback, and only built with explicit `-p` flags ([`legacy/README.md`](legacy/README.md)) |
+| `legacy/` | Historical Loom pipeline (`lrs` CLI) — separate from `lrs-vm`, never used as a fallback, built only with explicit `-p` flags ([`legacy/README.md`](legacy/README.md)) |
 
 ---
 
