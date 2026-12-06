@@ -1,5 +1,17 @@
 # latex-rs
 
+A TeX engine fully rewritten in Rust with pdfTeX compatibility, and **10x faster interactive editing performance**. This project was primarily an experiment to see the capabilities of Large Language Models on these kind of long mega-projects, with very little human intervention and no human-written code. 
+
+The workflow for this project was initially Deepseek V4.1 1017 in a loop alone, however eventually this hit a wall performance wise, so the project was restarted from scratch with an alternative approach.
+
+The current engine itself used Claude Opus 5.5 and GPT 6.1 Sol managers (switching due to usage limits), Deepseek V4.1 Flash 1017 implementation agents and GPT 6.1 Sol/Grok 4.7 reviewer agents. The interactive preview progress was primarily done by a GPT 6.2 Sol manager and Gemini 4 Neon, which was much more capable of finding significantly more ways to increase performance compared to DeepSeek.
+
+Cold compile performance is roughly on par with base pdfTeX and is probably the main area for future progress, which may still have knock on benefits for the interactive preview performance too. Performance is sufficient for near-real time editing at the moment but there is still some progress needed to reach true real time editing, particularly with the WASM performance penalty.
+
+The rest of this README was written by AI.
+
+---
+
 A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `lrs-vm` runs **real LaTeX** (`latex.ltx`, real classes, real packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
 
 **8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), our warm-preview prototype resumes from a prepared checkpoint to render edits in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels), while the CLI compiles full documents.
