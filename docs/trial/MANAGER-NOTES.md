@@ -242,13 +242,19 @@ Grok High scoped GO on ordinary shipout, font and VF cache behavior.
 Integrated locally using the reviewed source. No benchmark rerun.
 `node:delegated-task:command%3Amcp%3A03efb309-0649-463a-bf59-fb414c1027ea%3Adelegate-task%3A99fd6717-1a1d-47e6-8409-2d40f858a0d2`.
 
-Active Neon High token expansion optimization from `4996077b` targets
+Completed Neon High token expansion optimization from `4996077b` targets
 actual TeX work on interactive replay. One focused regression and one
 bounded paired release check on real late visible edits. 90-minute cap.
 `node:delegated-task:command%3Amcp%3Acc504e13-74f7-4f49-b882-3f8d555f81b0%3Adelegate-task%3Aa7eb3b98-91d8-4a7a-b199-fcb70cd74c0d`.
 Root reclaimed 306,361,014 B of inactive compiler libraries with no writers
 and 3,072 pins unchanged. Free before launch 5,217,566,720 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-expansion.json`.
+Candidate `dfb8e686` in `t3-9b0cbe2c-3705bb8754055e4a`. 56 focused passes.
+Same warm 02010: preamble-to-page-27 replay saved 27.488 ms paired; replay
+from page 25 saved 1.573 ms paired. Late viewport medians 44.290 to 42.700 ms.
+Frozen helper `/var/tmp/lrs-token-expansion-fast-release`.
+Active Grok High gate on the parameter arena, scanner and snapshot invariants:
+`node:delegated-task:command%3Amcp%3Aa534528b-da86-41e4-9c09-b1fc3f7d525f%3Adelegate-task%3A699ac467-8f97-4835-904b-eb1078d2f87f`.
 
 ## Provider switch and resume
 
