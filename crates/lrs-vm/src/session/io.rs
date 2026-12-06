@@ -660,6 +660,22 @@ impl FileLayer {
         self.edit_guard.as_ref()
     }
 
+    /// Revalidate the installed `EditGuard` without flushing or publishing any
+    /// attempt-local outputs.
+    pub(crate) fn revalidate_edit_guard(&mut self) -> Result<(), CommitError> {
+        if self.edit_guard.is_some() {
+            let mut guard = self.edit_guard.take().expect("checked");
+            let result = guard.revalidate(self);
+            self.edit_guard = Some(guard);
+            if let Err(mismatch) = result {
+                return Err(CommitError::EditEpochChanged {
+                    first: mismatch.to_string(),
+                });
+            }
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     pub(crate) fn edit_guard_mut(&mut self) -> Option<&mut EditGuard> {
         self.edit_guard.as_mut()

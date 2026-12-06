@@ -240,6 +240,7 @@ fn preview_cli_help_shell_escape_and_output_guardrails() {
     assert!(help.status.success());
     let stdout = String::from_utf8_lossy(&help.stdout);
     assert!(stdout.contains("--watch"));
+    assert!(stdout.contains("--page-only"));
     assert!(stdout.contains("--fmt"));
     assert!(stdout.contains("--page"));
     assert!(stdout.contains("--output"));
@@ -289,6 +290,25 @@ fn preview_cli_help_shell_escape_and_output_guardrails() {
     assert!(
         stderr.contains("outside the document directory"),
         "expected outside-directory refusal, got: {stderr}"
+    );
+
+    // --page-only without --watch must be refused cleanly.
+    let page_only_err = Command::new(lrs_vm_bin())
+        .current_dir(&doc_dir)
+        .args([
+            "preview",
+            "--page-only",
+            "--fmt",
+            &fake_fmt.display().to_string(),
+            "main.tex",
+        ])
+        .output()
+        .expect("run --page-only without --watch check");
+    assert!(!page_only_err.status.success());
+    let stderr = String::from_utf8_lossy(&page_only_err.stderr);
+    assert!(
+        stderr.contains("--watch"),
+        "expected --page-only requires --watch refusal, got: {stderr}"
     );
 
     // Invalid jobnames (traversal, separators, backslash, dot/parent) must be
@@ -511,6 +531,263 @@ Page three tail text.
     let status = guard.wait_timeout(Duration::from_secs(5));
     assert!(status.success(), "expected clean exit on SIGTERM, got: {status:?}");
     let _ = reader_handle.join();
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_watch_page_only_freshness_errors_and_complete_parity() {
+    let Some(format) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        eprintln!("skipping preview_cli page-only test: pdftoppm missing");
+        return;
+    }
+
+    let root = scratch_dir("watch-page-only-e2e");
+    let complete_dir = root.join("complete");
+    let page_only_dir = root.join("page-only");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&complete_dir).unwrap();
+    std::fs::create_dir_all(&page_only_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    let doc_v0 = "\
+\\documentclass{article}
+\\begin{document}
+\\section{First}
+Page one body text.
+\\newpage
+\\section{Second}
+Page two BASELINE marker text.
+\\newpage
+\\section{Third}
+Page three tail text.
+\\end{document}
+";
+    for dir in [&complete_dir, &page_only_dir] {
+        std::fs::write(dir.join("main.tex"), doc_v0).unwrap();
+        for pass in 1..=2 {
+            let oneshot = Command::new(lrs_vm_bin())
+                .current_dir(dir)
+                .args([
+                    &format!("-fmt={}", format.display()),
+                    "-progname=pdflatex",
+                    "-interaction=nonstopmode",
+                    "main.tex",
+                ])
+                .output()
+                .expect("run one-shot baseline");
+            assert!(
+                oneshot.status.success(),
+                "baseline pass {pass} failed: {}",
+                String::from_utf8_lossy(&oneshot.stderr)
+            );
+        }
+    }
+
+    let worker = resolve_worker();
+    let spawn_watch = |doc_dir: &Path, out_png: &Path, page_only: bool| {
+        let mut cmd = Command::new(lrs_vm_bin());
+        cmd.current_dir(doc_dir).args(["preview", "--watch"]);
+        if page_only {
+            cmd.arg("--page-only");
+        }
+        cmd.args([
+            "--fmt",
+            &format.display().to_string(),
+            "--page",
+            "2",
+            "--dpi",
+            "120",
+            "--output",
+            &out_png.display().to_string(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+        if let Some(ref w) = worker {
+            cmd.args(["--worker", &w.display().to_string()]);
+        }
+        cmd.arg("main.tex");
+        let mut child = cmd.spawn().expect("spawn lrs-vm preview --watch");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let guard = ChildGuard::new(child);
+        let (tx, rx) = mpsc::channel::<String>();
+        let handle = std::thread::spawn(move || {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines() {
+                match line {
+                    Ok(line) => {
+                        if tx.send(line).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        (guard, rx, handle)
+    };
+
+    let complete_png = out_dir.join("complete-p2.png");
+    let page_only_png = out_dir.join("page-only-p2.png");
+    let (complete_guard, complete_rx, complete_reader) =
+        spawn_watch(&complete_dir, &complete_png, false);
+    let (po_guard, po_rx, po_reader) = spawn_watch(&page_only_dir, &page_only_png, true);
+
+    let recv = |rx: &mpsc::Receiver<String>, label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for status ({label}): {e}"))
+    };
+
+    // Rev 1: both complete and page-only start with full committed fresh baseline.
+    let c_line1 = recv(&complete_rx, "complete rev 1");
+    let p_line1 = recv(&po_rx, "page-only rev 1");
+    assert!(c_line1.starts_with("ok rev=1 mode=fresh page=2 "), "{c_line1}");
+    assert!(p_line1.starts_with("ok rev=1 mode=fresh page=2 "), "{p_line1}");
+    assert!(!p_line1.contains("commit=skipped"), "{p_line1}");
+    let png_c0 = std::fs::read(&complete_png).unwrap();
+    let png_p0 = std::fs::read(&page_only_png).unwrap();
+    assert_eq!(png_p0, png_c0, "rev 1 PNG must match complete warm run");
+
+    let po_pdf = page_only_dir.join("main.pdf");
+    let po_aux = page_only_dir.join("main.aux");
+    let po_log = page_only_dir.join("main.log");
+    let base_pdf = std::fs::read(&po_pdf).unwrap();
+    let base_aux = std::fs::read(&po_aux).unwrap();
+    let base_log = std::fs::read(&po_log).unwrap();
+    let base_pdf_mtime = std::fs::metadata(&po_pdf).unwrap().modified().unwrap();
+    let base_aux_mtime = std::fs::metadata(&po_aux).unwrap().modified().unwrap();
+
+    // Edit 1: page-2 body edit -> page-only publishes exact same PNG as complete warm run
+    // without touching persistent .pdf/.aux/.log.
+    let doc_v1 = doc_v0.replace("BASELINE", "EDITONE1");
+    std::fs::write(complete_dir.join("main.tex"), &doc_v1).unwrap();
+    std::fs::write(page_only_dir.join("main.tex"), &doc_v1).unwrap();
+    let c_line2 = recv(&complete_rx, "complete edit 1");
+    let p_line2 = recv(&po_rx, "page-only edit 1");
+    assert!(c_line2.starts_with("ok rev=2 mode=fast page=2 checkpoint=p1 "), "{c_line2}");
+    assert!(
+        p_line2.starts_with("ok rev=2 mode=page-only page=2 checkpoint=p1 ")
+            && p_line2.contains(" commit=skipped "),
+        "unexpected page-only status: {p_line2}"
+    );
+    let png_c1 = std::fs::read(&complete_png).unwrap();
+    let png_p1 = std::fs::read(&page_only_png).unwrap();
+    assert_eq!(png_p1, png_c1, "page-only PNG must equal complete warm run PNG");
+    assert_ne!(png_p1, png_p0, "edit 1 must visibly update PNG");
+    assert_eq!(std::fs::read(&po_pdf).unwrap(), base_pdf);
+    assert_eq!(std::fs::read(&po_aux).unwrap(), base_aux);
+    assert_eq!(std::fs::read(&po_log).unwrap(), base_log);
+    assert_eq!(
+        std::fs::metadata(&po_pdf).unwrap().modified().unwrap(),
+        base_pdf_mtime,
+        "page-only warm edit must not rewrite main.pdf"
+    );
+    assert_eq!(
+        std::fs::metadata(&po_aux).unwrap().modified().unwrap(),
+        base_aux_mtime,
+        "page-only warm edit must not rewrite main.aux"
+    );
+
+    // Edit 2: concurrent / rapid back-to-back saves (v2 then v3 after 20ms so v3 overlaps
+    // active compile/raster/settle) -> final settled PNG MUST match complete warm run on v3.
+    let doc_v2 = doc_v0.replace("BASELINE", "RAPIDTWO");
+    let doc_v3 = doc_v0.replace("BASELINE", "FINAL003");
+    std::fs::write(complete_dir.join("main.tex"), &doc_v3).unwrap();
+    let c_line3 = recv(&complete_rx, "complete v3");
+    assert!(c_line3.starts_with("ok rev=3 mode=fast page=2 checkpoint=p1 "), "{c_line3}");
+    let png_c3 = std::fs::read(&complete_png).unwrap();
+
+    std::fs::write(page_only_dir.join("main.tex"), &doc_v2).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    std::fs::write(page_only_dir.join("main.tex"), &doc_v3).unwrap();
+    // Wait for first status line, then drain any second status line until settled.
+    let mut last_po_line = recv(&po_rx, "page-only rapid save 1");
+    while let Ok(next) = po_rx.recv_timeout(Duration::from_millis(400)) {
+        last_po_line = next;
+    }
+    assert!(
+        last_po_line.contains(" mode=page-only page=2 checkpoint=p1 ")
+            && last_po_line.contains(" commit=skipped "),
+        "unexpected final rapid-save status: {last_po_line}"
+    );
+    let png_p3 = std::fs::read(&page_only_png).unwrap();
+    assert_eq!(
+        png_p3, png_c3,
+        "concurrent/rapid save must settle on final v3 PNG matching complete warm run"
+    );
+
+    // Edit 3: in-scope TeX error on page 2 preserves prior PNG byte-for-byte without spinning.
+    let doc_broken = doc_v3.replace("FINAL003", "\\undefinedpoerror{}");
+    std::fs::write(page_only_dir.join("main.tex"), &doc_broken).unwrap();
+    let p_err = recv(&po_rx, "page-only tex error");
+    assert!(
+        p_err.contains(" reason=tex-error preserved=true"),
+        "expected tex-error status line, got: {p_err}"
+    );
+    assert_eq!(
+        std::fs::read(&page_only_png).unwrap(),
+        png_p3,
+        "prior PNG must stay byte-identical on in-scope TeX error"
+    );
+    assert!(
+        po_rx.recv_timeout(Duration::from_millis(300)).is_err(),
+        "stable in-scope error must not spin"
+    );
+
+    // Edit 4: in-scope document shortened before target page 2 preserves prior PNG byte-for-byte.
+    let doc_short = "\
+\\documentclass{article}
+\\begin{document}
+\\section{First}
+Page one body text.
+\\end{document}
+";
+    std::fs::write(page_only_dir.join("main.tex"), doc_short).unwrap();
+    let p_missing = recv(&po_rx, "page-only missing page");
+    assert!(
+        p_missing.contains(" reason=page-missing preserved=true"),
+        "expected page-missing status line, got: {p_missing}"
+    );
+    assert_eq!(
+        std::fs::read(&page_only_png).unwrap(),
+        png_p3,
+        "prior PNG must stay byte-identical when target page disappears"
+    );
+
+    // Edit 5: recovery edit v4 hits fast PageOnly and matches complete warm run PNG,
+    // with persistent files still untouched from rev 1.
+    let doc_v4 = doc_v0.replace("BASELINE", "RECOV004");
+    std::fs::write(complete_dir.join("main.tex"), &doc_v4).unwrap();
+    std::fs::write(page_only_dir.join("main.tex"), &doc_v4).unwrap();
+    let c_line4 = recv(&complete_rx, "complete recovery v4");
+    let p_line4 = recv(&po_rx, "page-only recovery v4");
+    assert!(c_line4.starts_with("ok rev=4 mode=fast page=2 checkpoint=p1 "), "{c_line4}");
+    assert!(
+        p_line4.contains(" mode=page-only page=2 checkpoint=p1 ")
+            && p_line4.contains(" commit=skipped "),
+        "expected fast page-only recovery, got: {p_line4}"
+    );
+    assert_eq!(
+        std::fs::read(&page_only_png).unwrap(),
+        std::fs::read(&complete_png).unwrap(),
+        "recovered page-only PNG must equal complete warm run PNG"
+    );
+    assert_eq!(std::fs::read(&po_pdf).unwrap(), base_pdf);
+    assert_eq!(std::fs::read(&po_aux).unwrap(), base_aux);
+    assert_eq!(std::fs::read(&po_log).unwrap(), base_log);
+
+    for (mut guard, reader) in [(complete_guard, complete_reader), (po_guard, po_reader)] {
+        let pid = guard.id() as libc::pid_t;
+        let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+        assert_eq!(rc, 0, "SIGTERM failed");
+        let status = guard.wait_timeout(Duration::from_secs(5));
+        assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+        let _ = reader.join();
+    }
 
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -67,6 +67,7 @@ Usage: lrs-vm preview [OPTIONS] --fmt <FILE.lfmt> <FILE.tex>
 
 Options:
   --watch                 Keep one warm session/worker and re-render on edits
+  --page-only             With --watch, publish warm edits at --page without running/committing later pages or updating .pdf/.aux
   --fmt <PATH>            Path to lrs-vm .lfmt format file (required)
   --page <N>              1-based physical page number to preview (default: 1)
   --dpi <N>               Rasterization DPI, 1..=600 (default: 150)
@@ -114,6 +115,7 @@ pub(crate) fn validate_job_name(name: &str) -> Result<(), String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PreviewCliOptions {
     pub(crate) watch: bool,
+    pub(crate) page_only: bool,
     pub(crate) format: String,
     pub(crate) page: ShippedPageTarget,
     pub(crate) dpi: u32,
@@ -133,6 +135,7 @@ pub(crate) enum ParsedCliAction {
 
 pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, String> {
     let mut watch = false;
+    let mut page_only = false;
     let mut format: Option<String> = None;
     let mut page: i32 = 1;
     let mut dpi: u32 = DEFAULT_PREVIEW_DPI;
@@ -163,6 +166,11 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
         }
         if arg == "--watch" {
             watch = true;
+            i += 1;
+            continue;
+        }
+        if arg == "--page-only" {
+            page_only = true;
             i += 1;
             continue;
         }
@@ -257,9 +265,13 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
     if source.starts_with('&') {
         return Err("preview input file cannot start with '&'; pass the format via --fmt".into());
     }
+    if page_only && !watch {
+        return Err("--page-only requires --watch (try `lrs-vm preview --help`)".into());
+    }
 
     Ok(ParsedCliAction::Run(PreviewCliOptions {
         watch,
+        page_only,
         format,
         page,
         dpi,
@@ -310,10 +322,14 @@ pub(crate) struct PreviewConfig {
     pub(crate) worker_path: Option<PathBuf>,
     pub(crate) pdftoppm_path: PathBuf,
     pub(crate) watch: bool,
+    pub(crate) page_only: bool,
 }
 
 impl PreviewConfig {
     pub(crate) fn resolve(opts: PreviewCliOptions, cwd: &Path) -> Result<Self, String> {
+        if opts.page_only && !opts.watch {
+            return Err("--page-only requires --watch".into());
+        }
         let cwd_canon = std::fs::canonicalize(cwd)
             .map_err(|e| format!("cannot resolve working directory {}: {e}", cwd.display()))?;
         if !cwd_canon.is_dir() {
@@ -389,6 +405,7 @@ impl PreviewConfig {
             worker_path,
             pdftoppm_path: PathBuf::from(super::preview_raster::DEFAULT_PDFTOPPM_PATH),
             watch: opts.watch,
+            page_only: opts.page_only,
         })
     }
 
@@ -1105,6 +1122,8 @@ pub(crate) enum PreviewMode {
     Fast,
     FastExact,
     FastRefresh,
+    PageOnly,
+    PageOnlyExact,
     Rebuild,
 }
 
@@ -1115,8 +1134,14 @@ impl PreviewMode {
             PreviewMode::Fast => "fast",
             PreviewMode::FastExact => "fast-exact",
             PreviewMode::FastRefresh => "fast-refresh",
+            PreviewMode::PageOnly => "page-only",
+            PreviewMode::PageOnlyExact => "page-only-exact",
             PreviewMode::Rebuild => "rebuild",
         }
+    }
+
+    pub(crate) const fn skips_commit(self) -> bool {
+        matches!(self, PreviewMode::PageOnly | PreviewMode::PageOnlyExact)
     }
 }
 
@@ -1165,6 +1190,9 @@ impl PreviewReport {
         } else {
             " cache=miss"
         });
+        if self.mode.skips_commit() {
+            line.push_str(" commit=skipped");
+        }
         line.push_str(&format!(
             " size={}x{} render_ms={:.1} total_ms={:.1} output={}",
             self.width,
@@ -1195,6 +1223,7 @@ pub(crate) enum PreviewRunError {
     Session(String),
     TailTexError(String),
     TailCommit(String),
+    PageOnlyFreshness(String),
 }
 
 impl PreviewRunError {
@@ -1209,6 +1238,7 @@ impl PreviewRunError {
             PreviewRunError::Session(_) => "session-error",
             PreviewRunError::TailTexError(_) => "tail-tex-error",
             PreviewRunError::TailCommit(_) => "tail-commit",
+            PreviewRunError::PageOnlyFreshness(_) => "stale-preview",
         }
     }
 
@@ -1266,6 +1296,10 @@ impl std::fmt::Display for PreviewRunError {
             PreviewRunError::TailCommit(msg) => write!(
                 f,
                 "durable commit did not finish (prior preview preserved): {msg}"
+            ),
+            PreviewRunError::PageOnlyFreshness(msg) => write!(
+                f,
+                "page-only freshness verification failed (prior preview preserved): {msg}"
             ),
         }
     }
@@ -1504,7 +1538,12 @@ impl PreviewRunner {
         let req = self.config.compile_request();
         let target_page = self.config.page;
         let raster_request = self.config.raster_request();
-        let refresh_plan = RetainedRefreshPlan::new(true, vec![target_page]).ok();
+        let page_only = self.config.page_only;
+        let refresh_plan = if page_only {
+            None
+        } else {
+            RetainedRefreshPlan::new(true, vec![target_page]).ok()
+        };
         let cwd = self.config.cwd.clone();
 
         let phase = {
@@ -1642,73 +1681,117 @@ impl PreviewRunner {
                                     }
                                 }
                                 CachedRetainedPreviewTail::Owner(mut owner) => {
-                                    let mode = if used_exact_target {
-                                        PreviewMode::FastExact
+                                    if page_only {
+                                        let mode = if used_exact_target {
+                                            PreviewMode::PageOnlyExact
+                                        } else {
+                                            PreviewMode::PageOnly
+                                        };
+                                        // Opt-in page-only mode: verify edit-epoch, readset,
+                                        // continuity, and current local world right before
+                                        // discarding without running the unseen suffix or
+                                        // writing persistent outputs (.pdf/.aux/.log).
+                                        let verify_res = owner.verify_paused_preview_current();
+                                        observed_inputs =
+                                            extract_observed_local_inputs(&owner, &cwd);
+                                        owner.discard();
+                                        match verify_res {
+                                            Ok(()) => (mode, Some(pool_gen_before), None),
+                                            Err(error) => {
+                                                if matches!(
+                                                    error,
+                                                    CommitError::Partial { .. }
+                                                        | CommitError::ContinuityUnknown { .. }
+                                                ) {
+                                                    drop_warm = true;
+                                                } else if matches!(
+                                                    &error,
+                                                    CommitError::EditEpochChanged { first }
+                                                        if is_late_unreceipted_edit_poison(first)
+                                                ) {
+                                                    rebuild_non_admissible = true;
+                                                }
+                                                (
+                                                    mode,
+                                                    Some(pool_gen_before),
+                                                    Some(PreviewRunError::PageOnlyFreshness(
+                                                        format!("{error:?}"),
+                                                    )),
+                                                )
+                                            }
+                                        }
                                     } else {
-                                        PreviewMode::Fast
-                                    };
-                                    match owner.try_continue() {
-                                        Ok(final_status) => {
-                                            observed_inputs =
-                                                extract_observed_local_inputs(&owner, &cwd);
-                                            if final_status.exit_failure
-                                                || owner.phase() == AttemptPhase::Fatal
-                                            {
-                                                let summary =
-                                                    summarize_tex_error(owner.terminal_bytes());
+                                        let mode = if used_exact_target {
+                                            PreviewMode::FastExact
+                                        } else {
+                                            PreviewMode::Fast
+                                        };
+                                        match owner.try_continue() {
+                                            Ok(final_status) => {
+                                                observed_inputs =
+                                                    extract_observed_local_inputs(&owner, &cwd);
+                                                if final_status.exit_failure
+                                                    || owner.phase() == AttemptPhase::Fatal
+                                                {
+                                                    let summary =
+                                                        summarize_tex_error(owner.terminal_bytes());
+                                                    owner.discard();
+                                                    (
+                                                        mode,
+                                                        Some(pool_gen_before),
+                                                        Some(PreviewRunError::TailTexError(
+                                                            summary,
+                                                        )),
+                                                    )
+                                                } else {
+                                                    match owner.commit() {
+                                                        Ok(committed) => {
+                                                            written_paths =
+                                                                own_written_paths(&committed);
+                                                            (mode, Some(pool_gen_before), None)
+                                                        }
+                                                        Err(error) => {
+                                                            if matches!(
+                                                                error,
+                                                                CommitError::Partial { .. }
+                                                                    | CommitError::ContinuityUnknown {
+                                                                        ..
+                                                                    }
+                                                            ) {
+                                                                drop_warm = true;
+                                                            } else if matches!(
+                                                                &error,
+                                                                CommitError::EditEpochChanged {
+                                                                    first
+                                                                } if is_late_unreceipted_edit_poison(
+                                                                    first
+                                                                )
+                                                            ) {
+                                                                rebuild_non_admissible = true;
+                                                            }
+                                                            (
+                                                                mode,
+                                                                Some(pool_gen_before),
+                                                                Some(PreviewRunError::TailCommit(
+                                                                    format!("{error:?}"),
+                                                                )),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Err(error) => {
+                                                observed_inputs =
+                                                    extract_observed_local_inputs(&owner, &cwd);
                                                 owner.discard();
                                                 (
                                                     mode,
                                                     Some(pool_gen_before),
-                                                    Some(PreviewRunError::TailTexError(summary)),
+                                                    Some(PreviewRunError::TailCommit(
+                                                        error.to_string(),
+                                                    )),
                                                 )
-                                            } else {
-                                                match owner.commit() {
-                                                    Ok(committed) => {
-                                                        written_paths =
-                                                            own_written_paths(&committed);
-                                                        (mode, Some(pool_gen_before), None)
-                                                    }
-                                                    Err(error) => {
-                                                        if matches!(
-                                                            error,
-                                                            CommitError::Partial { .. }
-                                                                | CommitError::ContinuityUnknown {
-                                                                    ..
-                                                                }
-                                                        ) {
-                                                            drop_warm = true;
-                                                        } else if matches!(
-                                                            &error,
-                                                            CommitError::EditEpochChanged { first }
-                                                                if is_late_unreceipted_edit_poison(
-                                                                    first
-                                                                )
-                                                        ) {
-                                                            rebuild_non_admissible = true;
-                                                        }
-                                                        (
-                                                            mode,
-                                                            Some(pool_gen_before),
-                                                            Some(PreviewRunError::TailCommit(
-                                                                format!("{error:?}"),
-                                                            )),
-                                                        )
-                                                    }
-                                                }
                                             }
-                                        }
-                                        Err(error) => {
-                                            observed_inputs =
-                                                extract_observed_local_inputs(&owner, &cwd);
-                                            owner.discard();
-                                            (
-                                                mode,
-                                                Some(pool_gen_before),
-                                                Some(PreviewRunError::TailCommit(
-                                                    error.to_string(),
-                                                )),
-                                            )
                                         }
                                     }
                                 }
@@ -3136,8 +3219,10 @@ impl WatchLoopState {
                 WatchStepOutcome::Ok(report)
             }
             Err(error) => {
-                let superseded = matches!(error, PreviewRunError::TailCommit(_))
-                    && self.has_pending_change();
+                let superseded = matches!(
+                    error,
+                    PreviewRunError::TailCommit(_) | PreviewRunError::PageOnlyFreshness(_)
+                ) && self.has_pending_change();
                 WatchStepOutcome::Error {
                     revision: runner.revision(),
                     error,
@@ -3172,8 +3257,10 @@ impl WatchLoopState {
         match result {
             Ok(report) => WatchStepOutcome::Ok(report),
             Err(error) => {
-                let superseded = matches!(error, PreviewRunError::TailCommit(_))
-                    && self.has_pending_change();
+                let superseded = matches!(
+                    error,
+                    PreviewRunError::TailCommit(_) | PreviewRunError::PageOnlyFreshness(_)
+                ) && self.has_pending_change();
                 WatchStepOutcome::Error {
                     revision: runner.revision(),
                     error,

@@ -1131,6 +1131,57 @@ impl CompileAttempt {
         self.status
     }
 
+    /// Verify that a paused attempt's admitted edit epoch, readset, late
+    /// observations, continuity ticket, and verified local world are still
+    /// current right now, without finishing the document or writing any durable
+    /// outputs. Used by opt-in `--page-only` warm preview before discarding the
+    /// paused attempt and publishing the target page PNG.
+    pub(crate) fn verify_paused_preview_current(&mut self) -> Result<(), CommitError> {
+        if self.phase != AttemptPhase::Paused || self.paused_at.is_none() {
+            return Err(CommitError::ContinuityNotReady {
+                reason: "page-only preview attempt is not paused at a safe boundary".into(),
+            });
+        }
+        if self.vm.done || self.vm.fatal || self.vm.pdf_aborted || self.status.exit_failure {
+            return Err(CommitError::FatalAttempt);
+        }
+        if let Some(layer) = self.vm.host.attempt_layer_mut() {
+            layer.revalidate_edit_guard()?;
+        }
+        if let Some(ticket) = self.continuity.clone() {
+            let guard = self.continuity_guard_for_commit(&ticket)?;
+            guard
+                .verify_before_write()
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+            guard
+                .world
+                .validate_current(&guard.main.canonical)
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+            let overlay = self
+                .vm
+                .host
+                .attempt_layer()
+                .and_then(|layer| layer.source_overlay_bytes(&guard.main.canonical));
+            guard
+                .main
+                .verify_current(overlay.as_deref())
+                .map_err(|error| CommitError::ContinuityRefused {
+                    role: PublishRole::Output,
+                    path: guard.main.canonical.clone(),
+                    reason: error.to_string(),
+                })?;
+        }
+        Ok(())
+    }
+
     /// Test-only receipt-producer path.  It exercises the exact real commit
     /// write order with the opt-in capture armed, without exposing a
     /// production positive-continuity publication API in P0.
