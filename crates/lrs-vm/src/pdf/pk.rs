@@ -67,18 +67,14 @@ pub fn effective_pk_resolution(raw_pk_resolution: i32) -> u32 {
 }
 
 /// `get_pk_res` (`pdftex.web` / `writet3.c`): target PK filename DPI from
-/// `fixed_pk_resolution`, font scaled/design size, and `\mag`.
-pub fn pk_lookup_dpi(pk_resolution: u32, font_size: i32, font_dsize: i32, mag: i32) -> u32 {
+/// `fixed_pk_resolution` and font scaled/design size.  Unlike `dvips`, pdfTeX
+/// applies `\mag` via the page CTM (`mag/1000 0 0 mag/1000 0 0 cm`) and keeps
+/// both PK filename DPI and Type 3 `/FontMatrix` independent of `\mag`.
+pub fn pk_lookup_dpi(pk_resolution: u32, font_size: i32, font_dsize: i32) -> u32 {
     let base = pk_resolution as i32;
     let dsize = font_dsize.max(1);
     let size = font_size.max(1);
-    let scaled = round_xn_over_d(base, size, dsize);
-    let with_mag = if mag > 0 && mag != 1000 {
-        round_xn_over_d(scaled, mag, 1000)
-    } else {
-        scaled
-    };
-    with_mag.max(1) as u32
+    round_xn_over_d(base, size, dsize).max(1) as u32
 }
 
 impl PkFont {
@@ -447,27 +443,16 @@ fn decode_rle_raster(
 
 /// `writet3.c` Type 3 `/FontMatrix` scale in `10^-5` units (`pk_scale_factor`).
 ///
-/// The content stream paints this font at `sz_bp = pdf_print_bp(font_size)` bp
-/// inside the page's `\mag/1000` magnification CTM, while one PK bitmap pixel
-/// has physical width `72 / pk_resolution` bp (so in unmagnified page space it
-/// spans `72 / (pk_resolution * mag / 1000)` bp).
-pub(crate) fn pk_font_matrix_scale(
-    font_size: i32,
-    pk_resolution: u32,
-    mag: i32,
-    decimal_digits: u32,
-) -> i32 {
+/// The content stream paints this font at `sz_bp = pdf_print_bp(font_size)` bp,
+/// while one PK bitmap pixel has unmagnified width `72 / pk_resolution` bp
+/// (any `\mag` scaling is applied uniformly by the page CTM).
+pub(crate) fn pk_font_matrix_scale(font_size: i32, pk_resolution: u32, decimal_digits: u32) -> i32 {
     let sz_bp_scaled = divide_scaled(font_size.max(1), ONE_HUNDRED_BP, decimal_digits + 2).0;
     if sz_bp_scaled <= 0 {
         return 1;
     }
     let sz_bp = sz_bp_scaled as f64 / 10f64.powi(decimal_digits as i32);
-    let mag_scale = if mag > 0 && mag != 1000 {
-        mag as f64 / 1000.0
-    } else {
-        1.0
-    };
-    let scale = (72.0 / (pk_resolution.max(1) as f64 * mag_scale)) / sz_bp;
+    let scale = (72.0 / pk_resolution.max(1) as f64) / sz_bp;
     (scale * 100_000.0).round().max(1.0) as i32
 }
 
@@ -520,12 +505,11 @@ pub(crate) fn write_type3_font(
     info: &FontInfo,
     pk: &PkFont,
     used: &BTreeSet<u8>,
-    mag: i32,
     decimal_digits: u32,
     compress: i32,
     font_attr: Option<&[u8]>,
 ) -> Result<(), String> {
-    let fm_milli100 = pk_font_matrix_scale(info.size, pk.pk_resolution, mag, decimal_digits);
+    let fm_milli100 = pk_font_matrix_scale(info.size, pk.pk_resolution, decimal_digits);
     let fm_str = format_t3_real(fm_milli100 as i64, 5, true);
 
     let (first, last) = char_range(info.bc, info.ec, used);
@@ -930,13 +914,13 @@ mod tests {
         assert_eq!(effective_pk_resolution(0), 72);
         assert_eq!(effective_pk_resolution(600), 600);
         assert_eq!(effective_pk_resolution(99999), 8000);
-        assert_eq!(pk_lookup_dpi(600, 786_432, 786_432, 1000), 600);
-        assert_eq!(pk_lookup_dpi(600, 786_432, 655_360, 1000), 720);
-        assert_eq!(pk_lookup_dpi(600, 655_360, 655_360, 2000), 1200);
-        assert_eq!(pk_lookup_dpi(600, 327_680, 655_360, 2000), 600);
+        assert_eq!(pk_lookup_dpi(600, 786_432, 786_432), 600);
+        assert_eq!(pk_lookup_dpi(600, 786_432, 655_360), 720);
+        assert_eq!(pk_lookup_dpi(600, 327_680, 655_360), 300);
+        assert_eq!(pk_lookup_dpi(600, 1_310_720, 655_360), 1200);
 
         // Pinned pdfTeX writet3.c vectors:
-        let fm_ds12 = pk_font_matrix_scale(12 * 65_536, 600, 1000, 4);
+        let fm_ds12 = pk_font_matrix_scale(12 * 65_536, 600, 4);
         assert_eq!(format_t3_real(fm_ds12 as i64, 5, true), ".01004");
         // dsrom12 '1': 0.598373 * 12pt = 470580 sp -> 59.6
         assert_eq!(
@@ -944,38 +928,38 @@ mod tests {
             "59.6"
         );
 
-        let fm_10_d3 = pk_font_matrix_scale(10 * 65_536, 600, 1000, 3);
+        let fm_10_d3 = pk_font_matrix_scale(10 * 65_536, 600, 3);
         assert_eq!(format_t3_real(fm_10_d3 as i64, 5, true), ".01204");
         assert_eq!(
             format_t3_real(glyph_t3_width_centi(491_521, 10 * 65_536, fm_10_d3), 2, false),
             "62.29"
         );
 
-        let fm_10_d4 = pk_font_matrix_scale(10 * 65_536, 600, 1000, 4);
+        let fm_10_d4 = pk_font_matrix_scale(10 * 65_536, 600, 4);
         assert_eq!(format_t3_real(fm_10_d4 as i64, 5, true), ".01205");
         assert_eq!(
             format_t3_real(glyph_t3_width_centi(491_521, 10 * 65_536, fm_10_d4), 2, false),
             "62.24"
         );
 
-        let fm_10_mag2000 = pk_font_matrix_scale(10 * 65_536, 600, 2000, 4);
-        assert_eq!(format_t3_real(fm_10_mag2000 as i64, 5, true), ".00602");
+        let fm_5_d2 = pk_font_matrix_scale(5 * 65_536, 600, 2);
+        assert_eq!(format_t3_real(fm_5_d2 as i64, 5, true), ".0241");
 
-        let fm_11 = pk_font_matrix_scale(11 * 65_536, 600, 1000, 4);
+        let fm_11 = pk_font_matrix_scale(11 * 65_536, 600, 4);
         assert_eq!(format_t3_real(fm_11 as i64, 5, true), ".01095");
         assert_eq!(
             format_t3_real(glyph_t3_width_centi(540_673, 11 * 65_536, fm_11), 2, false),
             "68.49"
         );
 
-        let fm_300 = pk_font_matrix_scale(10 * 65_536, 300, 1000, 4);
+        let fm_300 = pk_font_matrix_scale(10 * 65_536, 300, 4);
         assert_eq!(format_t3_real(fm_300 as i64, 5, true), ".02409");
         assert_eq!(
             format_t3_real(glyph_t3_width_centi(491_521, 10 * 65_536, fm_300), 2, false),
             "31.13"
         );
 
-        let fm_72 = pk_font_matrix_scale(10 * 65_536, 72, 1000, 4);
+        let fm_72 = pk_font_matrix_scale(10 * 65_536, 72, 4);
         assert_eq!(format_t3_real(fm_72 as i64, 5, true), ".10038");
         assert_eq!(
             format_t3_real(glyph_t3_width_centi(491_521, 10 * 65_536, fm_72), 2, false),
@@ -1006,7 +990,7 @@ mod tests {
         let mut objects = ObjectStore::new();
         let font_obj = objects.reserve(PdfObjectKind::Font);
         let used: BTreeSet<u8> = [49u8, 65u8].into_iter().collect();
-        write_type3_font(&mut objects, font_obj, 128, &info, &pk, &used, 1000, 4, 0, None).unwrap();
+        write_type3_font(&mut objects, font_obj, 128, &info, &pk, &used, 4, 0, None).unwrap();
 
         let font_dict = String::from_utf8_lossy(objects.object_body(font_obj).unwrap());
         assert!(font_dict.contains("/Subtype /Type3\n"), "{font_dict}");

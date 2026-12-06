@@ -7451,14 +7451,15 @@ fn pk_immediate_form_freezes_mag_and_pk_resolution_before_first_page() {
     let pk_dir = std::env::temp_dir().join(format!("lrs-pdf-pk-immform-{}", std::process::id()));
     let _ = fs::remove_dir_all(&pk_dir);
     fs::create_dir_all(&pk_dir).expect("create synthetic PK dir");
-    // Only 1200pk (10pt @ 600dpi * mag=2000) and 600pk (5pt @ 600dpi * mag=2000)
-    // exist in PKFONTS; 300pk is deliberately absent.
+    // Only 600pk (10pt @ 600dpi) and 300pk (5pt @ 600dpi) exist in PKFONTS;
+    // 150pk (5pt @ 300dpi) and 1200pk are deliberately absent, matching pinned
+    // pdfTeX writet3.c (where \mag scales via page CTM, not PK filename DPI).
     fs::write(
-        pk_dir.join("cmr10.1200pk"),
+        pk_dir.join("cmr10.600pk"),
         synth_pk_a(8, 4, 0, 3, &[0xFF, 0x81, 0x81, 0xFF]),
     )
-    .expect("write 1200pk");
-    fs::write(pk_dir.join("cmr10.600pk"), synth_pk_a(4, 2, 0, 1, &[0xF9])).expect("write 600pk");
+    .expect("write 600pk");
+    fs::write(pk_dir.join("cmr10.300pk"), synth_pk_a(4, 2, 0, 1, &[0xF9])).expect("write 300pk");
 
     let run = run_inline_env(
         "m313-pk-immform-mag",
@@ -7491,30 +7492,29 @@ fn pk_immediate_form_freezes_mag_and_pk_resolution_before_first_page() {
     let pdf = fs::read(run.pdf()).expect("pdf bytes");
     let text = String::from_utf8_lossy(&pdf);
 
-    // Two distinct Type 3 PK fonts (10pt->1200pk, 5pt->600pk) plus ordinary Type 1 cmbx10.
+    // Two distinct Type 3 PK fonts (10pt->600pk, 5pt->300pk) plus ordinary Type 1 cmbx10.
     assert_eq!(text.matches("/Subtype /Type3\n").count(), 2, "{text}");
     assert!(text.contains("/Subtype /Type1\n"), "missing ordinary Type1 font");
     assert!(text.contains("+CMBX10\n"), "missing ordinary Type1 CMBX10");
 
-    // 10pt PK font in immediate form must resolve 600*2000/1000 => 1200pk (8x4),
-    // not 600pk (4x2), and pin that face for the FontId.
+    // 10pt PK font in immediate form resolves 600pk (8x4) at frozen digits=2.
     assert!(
-        text.contains("/FontMatrix [ .00602 0 0 .00602 0 0 ]\n"),
-        "10pt PK font under \\mag=2000 missing scaled FontMatrix:\n{text}"
+        text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
+        "10pt PK font missing writet3 FontMatrix:\n{text}"
     );
     assert!(
         text.contains("q\n8 0 0 4 0 0 cm\nBI\n/W 8\n/H 4\n/IM true\n/BPC 1\n/D [1 0]\nID "),
-        "10pt PK font did not load 1200pk bitmap:\n{text}"
+        "10pt PK font did not load 600pk bitmap:\n{text}"
     );
-    // 5pt PK font on page 1 must still use frozen pk_resolution=600 (600*0.5*2 = 600pk, 4x2),
-    // ignoring the later \\pdfpkresolution=300 change before \\shipout.
+    // 5pt PK font on page 1 must still use frozen pk_resolution=600 (300pk, 4x2),
+    // ignoring the later \\pdfpkresolution=300 change before \\shipout (which would look for 150pk).
     assert!(
-        text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
-        "5pt PK font under \\mag=2000 missing scaled FontMatrix:\n{text}"
+        text.contains("/FontMatrix [ .0241 0 0 .0241 0 0 ]\n"),
+        "5pt PK font missing writet3 FontMatrix at digits=2:\n{text}"
     );
     assert!(
         text.contains("q\n4 0 0 2 0 0 cm\nBI\n/W 4\n/H 2\n/IM true\n/BPC 1\n/D [1 0]\nID "),
-        "5pt PK font did not load 600pk bitmap:\n{text}"
+        "5pt PK font did not load 300pk bitmap:\n{text}"
     );
 
     // Prior \\immediate\\pdfobj must not freeze digits; \\immediate\\pdfxform froze
@@ -7534,7 +7534,7 @@ fn pk_immediate_form_freezes_mag_and_pk_resolution_before_first_page() {
         "immediate form must still use live compress level 9:\n{form_text}"
     );
     assert!(
-        form_text.contains("/BBox [0 0 17.43 9.96]"),
+        form_text.contains("/BBox [ 0 0 17.43 9.96 ]"),
         "immediate form BBox must reflect digits=2 frozen at first form:\n{form_text}"
     );
     assert!(
@@ -7542,8 +7542,8 @@ fn pk_immediate_form_freezes_mag_and_pk_resolution_before_first_page() {
         "page 1 must be uncompressed (frozen compress=0) with \\mag=2000 CTM:\n{text}"
     );
     assert!(
-        !text.contains("9.963") && !text.contains("9.9626"),
-        "decimal digits must stay frozen at 2 across page 1:\n{text}"
+        text.contains("/MediaBox [0 0 365.57 307.93]"),
+        "page 1 MediaBox must reflect \\mag=2000 frozen at first form and digits=2:\n{text}"
     );
 }
 

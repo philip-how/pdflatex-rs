@@ -868,7 +868,6 @@ impl PdfDocument {
                     &font.info,
                     pk,
                     used,
-                    self.config.mag,
                     self.config.decimal_digits,
                     compress,
                     font_attrs.attr(crate::ids::FontId(font.canonical)),
@@ -1925,20 +1924,23 @@ mod tests {
         let mut bad_order = snapshot.clone();
         bad_order.page_settings_frozen = true;
         let order_err = PdfDocument::from_shell_snapshot(bad_order)
-            .expect_err("invalid freeze order must still report ordering error");
+            .err()
+            .expect("invalid freeze order must still report ordering error");
         assert!(order_err.contains("without freezing"), "{order_err}");
 
         let mut frozen_digits = snapshot.clone();
         frozen_digits.digits_frozen = true;
         let digits_err = PdfDocument::from_shell_snapshot(frozen_digits)
-            .expect_err("frozen digits snapshot without PK resolution must be rejected");
+            .err()
+            .expect("frozen digits snapshot without PK resolution must be rejected");
         assert!(digits_err.contains("serialized PK resolution"), "{digits_err}");
 
         let mut frozen_both = snapshot;
         frozen_both.digits_frozen = true;
         frozen_both.page_settings_frozen = true;
         let both_err = PdfDocument::from_shell_snapshot(frozen_both)
-            .expect_err("frozen page settings snapshot without PK resolution must be rejected");
+            .err()
+            .expect("frozen page settings snapshot without PK resolution must be rejected");
         assert!(both_err.contains("serialized PK resolution"), "{both_err}");
     }
 }

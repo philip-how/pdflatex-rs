@@ -731,17 +731,17 @@ impl Vm {
         // in source order, so a sharing size performs its own `fmlookup` and
         // any warning/failure appears at the same glyph.  The owned `FontInfo`
         // snapshot is only needed when this call creates the resource.
-        let (pk_res, mag) = {
+        let pk_res = {
             let doc = self.pdf_doc.as_ref().expect("initialized");
             let fallback = crate::pdf::pk::effective_pk_resolution(
                 self.state.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
             );
-            (doc.pk_resolution_or(fallback), doc.config().mag)
+            doc.pk_resolution_or(fallback)
         };
         let face_result = {
             let info = &self.state.fonts[resource_font.0 as usize];
             self.pdf_font_cache
-                .face_io_with_pk(&mut self.host, resource_font, info, pk_res, mag)
+                .face_io_with_pk(&mut self.host, resource_font, info, pk_res)
         };
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {

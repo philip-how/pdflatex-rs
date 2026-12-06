@@ -1031,7 +1031,7 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
     ) -> Result<Arc<FontFace>, FontError> {
-        self.face_in(None, id, info, 72, 1000)
+        self.face_in(None, id, info, 72)
     }
 
     pub(crate) fn face_io(
@@ -1040,7 +1040,7 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
     ) -> Result<Arc<FontFace>, FontError> {
-        self.face_in(Some(host), id, info, 72, 1000)
+        self.face_in(Some(host), id, info, 72)
     }
 
     pub(crate) fn face_io_with_pk(
@@ -1049,9 +1049,8 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
         pk_resolution: u32,
-        mag: i32,
     ) -> Result<Arc<FontFace>, FontError> {
-        self.face_in(Some(host), id, info, pk_resolution, mag)
+        self.face_in(Some(host), id, info, pk_resolution)
     }
 
     fn face_in(
@@ -1060,7 +1059,6 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
         pk_resolution: u32,
-        mag: i32,
     ) -> Result<Arc<FontFace>, FontError> {
         if let Some(face) = self.faces.get(&id) {
             return Ok(face.clone());
@@ -1070,12 +1068,12 @@ impl FontCache {
             if let Some(error) = self.map.error_for(&info.name) {
                 return Err(FontError::new(error.to_string()));
             }
-            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, mag, true)?;
+            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, true)?;
             self.faces.insert(id, face.clone());
             return Ok(face);
         };
         if entry.format == MapFormat::Pk {
-            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, mag, false)?;
+            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, false)?;
             self.faces.insert(id, face.clone());
             return Ok(face);
         }
@@ -2352,11 +2350,10 @@ fn load_pk_face_in(
     mut host: Option<&mut Host>,
     info: &crate::fonts::FontInfo,
     pk_resolution: u32,
-    mag: i32,
     from_missing_map: bool,
 ) -> Result<Arc<FontFace>, FontError> {
     let pk_res = super::pk::effective_pk_resolution(pk_resolution as i32);
-    let dpi = super::pk::pk_lookup_dpi(pk_res, info.size, info.design_size, mag);
+    let dpi = super::pk::pk_lookup_dpi(pk_res, info.size, info.design_size);
     let pk_name = format!("{}.{dpi}pk", info.name);
     let found = match host.as_deref_mut() {
         Some(host) => host.find_file_bytes_io(pk_name.as_bytes(), lrs_kpse::Format::Pk),
