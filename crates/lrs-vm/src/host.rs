@@ -99,6 +99,10 @@ pub(crate) struct AttemptHost {
     pub(crate) terminal: Vec<u8>,
     pub(crate) terminal_policy: TerminalPolicy,
     pub(crate) stdin: StdinPolicy,
+    /// Session-scoped, content-addressed cache for pure parsed/subsetted PDF
+    /// font resources.  Never bypasses file lookups, fresh reads, or
+    /// observation/admission checks; `None` on the ordinary CLI path.
+    pub(crate) pdf_resources: Option<crate::pdf::font::PdfResourceCacheHandle>,
 }
 
 pub struct Host {
@@ -216,6 +220,7 @@ impl Host {
     /// Build the host for one session attempt from the captured session
     /// environment and attempt clock.  This constructor never reads the live
     /// environment or the process-global resolver.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new_session(
         env: &SessionEnv,
         start_secs: i64,
@@ -224,6 +229,7 @@ impl Host {
         terminal: TerminalPolicy,
         stdin: StdinPolicy,
         fixed_clock: bool,
+        pdf_resources: Option<crate::pdf::font::PdfResourceCacheHandle>,
     ) -> Host {
         let force = env.force_source_date();
         let clock = if force {
@@ -256,6 +262,7 @@ impl Host {
                 terminal: Vec::new(),
                 terminal_policy: terminal,
                 stdin,
+                pdf_resources,
             })),
             force_source_date_raw: env.force_source_date_raw.clone(),
             file_date_utc: env.use_utc_file_dates(),
@@ -743,6 +750,12 @@ impl Host {
         Self::find_file_bytes(name, format)
     }
 
+    pub(crate) fn pdf_resource_cache(&self) -> Option<&crate::pdf::font::PdfResourceCacheHandle> {
+        self.attempt
+            .as_ref()
+            .and_then(|attempt| attempt.pdf_resources.as_ref())
+    }
+
     pub(crate) fn read_file_io(&mut self, path: &Path, mode: ReadMode) -> Option<Vec<u8>> {
         if let Some(attempt) = self.attempt.as_mut() {
             return attempt.layer.read_file(path, mode);
@@ -750,6 +763,18 @@ impl Host {
         let result = Self::read_file(path);
         let _ = mode;
         result
+    }
+
+    pub(crate) fn read_file_io_with_sha256(
+        &mut self,
+        path: &Path,
+        mode: ReadMode,
+    ) -> Option<(Vec<u8>, Option<[u8; 32]>)> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.read_file_with_sha256(path, mode);
+        }
+        let _ = mode;
+        Self::read_file(path).map(|data| (data, None))
     }
 
     pub(crate) fn read_file_range_io(

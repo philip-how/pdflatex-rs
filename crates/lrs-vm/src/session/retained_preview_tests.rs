@@ -5586,3 +5586,526 @@ fn paired_release_retained_preview_cached_exact_target_perf() {
         .expect("shutdown cached warm worker");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn session_pdf_resource_cache_cow_invalidation_and_exact_parity() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("pdf-resource-cache-regression");
+
+    // 1. Copy-on-write isolation and `in_use` refusal on shared default FontMap,
+    //    plus content-addressed invalidation when a local `pdftex.map` changes.
+    {
+        let cow_dir = root.join("cow-isolation");
+        std::fs::create_dir_all(&cow_dir).expect("cow dir");
+        let base_doc = "\\documentclass{article}\n\\begin{document}\nHello cache.\n\\end{document}\n";
+        let mutate_doc = "\\documentclass{article}\n\\begin{document}\nHello cache.\n\
+            \\newpage\n\
+            \\pdfmapline{-cmr10}\n\
+            \\pdfmapline{=cmbx10 CMR10 <cmr10.pfb}\n\
+            {\\bfseries Bold text.}\n\
+            \\end{document}\n";
+
+        let cow_profile = SessionProfile {
+            clock: ClockProfile::Fixed {
+                secs: 946_684_800,
+                micros: 0,
+            },
+            observation: ObservationPolicy::FieldSensitive,
+            continuity: ContinuityPolicy::Disabled,
+            ..SessionProfile::default()
+        };
+        let session_cached = Session::new(&format, &cow_dir, cow_profile.clone()).expect("cached session");
+        let mut session_uncached =
+            Session::new(&format, &cow_dir, cow_profile).expect("uncached session");
+        session_uncached.disable_pdf_resource_cache_for_test();
+
+        let run_mem = |session: &Session, tex: &str| {
+            let req = CompileRequest {
+                source: SourceInput::Memory {
+                    logical_path: "main.tex".into(),
+                    bytes: tex.as_bytes().to_vec(),
+                },
+                job_name: Some("main".into()),
+            };
+            let mut attempt = session.start(req).expect("start");
+            let st = attempt.try_run().expect("run");
+            assert!(!st.exit_failure, "expected clean compile");
+            let artifacts = attempt.vm.host.attempt_layer_mut().expect("layer").artifact_bytes();
+            let term = terminal(&attempt);
+            attempt.discard();
+            (artifacts, term)
+        };
+
+        // Prime session cache with attempt 1.
+        let (u1, tu1) = run_mem(&session_uncached, base_doc);
+        let (c1, tc1) = run_mem(&session_cached, base_doc);
+        assert_eq!(c1, u1, "priming PDF/log/aux mismatch");
+        assert_eq!(tc1, tu1, "priming terminal mismatch");
+
+        // Attempt 2: hits shared default map, then mutates via `\pdfmapline`
+        // (both `-cmr10` which is already `in_use` and `=cmbx10` which is unused).
+        let (u2, tu2) = run_mem(&session_uncached, mutate_doc);
+        let (c2, tc2) = run_mem(&session_cached, mutate_doc);
+        assert_eq!(c2, u2, "CoW map mutation PDF/log/aux mismatch");
+        assert_eq!(tc2, tu2, "CoW map mutation terminal mismatch");
+        let log2 = c2
+            .iter()
+            .find(|(name, _)| name == "main.log")
+            .map(|(_, bytes)| String::from_utf8_lossy(bytes).into_owned())
+            .expect("main.log");
+        assert!(
+            log2.contains("has been used, replace/delete not allowed"),
+            "expected in_use refusal warning after shared map lookup: {log2}"
+        );
+
+        // Attempt 3: clean run with `cmbx10` must NOT see attempt 2's `=cmbx10` mutation.
+        let bold_doc = "\\documentclass{article}\n\\begin{document}\n{\\bfseries Pristine bold.}\n\\end{document}\n";
+        let (u3, tu3) = run_mem(&session_uncached, bold_doc);
+        let (c3, tc3) = run_mem(&session_cached, bold_doc);
+        assert_eq!(c3, u3, "shared default map leaked mutation across attempts");
+        assert_eq!(tc3, tu3, "post-mutation terminal mismatch");
+        let (map_hits, face_hits, _) = session_cached.pdf_resource_cache_hits_for_test();
+        assert!(map_hits >= 2, "expected default map cache hits, got {map_hits}");
+        assert!(face_hits >= 1, "expected font face cache hits, got {face_hits}");
+
+        // Content-addressed invalidation: drop a modified local `pdftex.map` into `cow_dir`
+        // that rebinds `cmr10` to `cmbx10.pfb`. Fresh read + new SHA-256 must miss the
+        // cached map and produce the updated PDF matching the uncached session.
+        std::fs::write(cow_dir.join("pdftex.map"), b"cmr10 CMBX10 <cmbx10.pfb\n")
+            .expect("write local pdftex.map");
+        let (u4, tu4) = run_mem(&session_uncached, base_doc);
+        let (c4, tc4) = run_mem(&session_cached, base_doc);
+        assert_eq!(c4, u4, "modified local pdftex.map must invalidate cached map");
+        assert_eq!(tc4, tu4, "modified local pdftex.map terminal mismatch");
+        assert_ne!(c4, c1, "modified local pdftex.map should visibly change emitted PDF");
+        std::fs::remove_file(cow_dir.join("pdftex.map")).expect("remove local pdftex.map");
+    }
+
+    // 2. Real warm early-body edit on 02010 (or article fallback): verify cache hits,
+    //    exact preview PDF, exact changed RGBA pixels, and exact durable commit vs oracle.
+    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
+    let use_02010 =
+        fixture_02010.join("main.tex").is_file() && fixture_02010.join("main.aux").is_file();
+    let (template_dir, original_source, target_page, expected_pages, vp) = if use_02010 {
+        let tpl = root.join("tpl-02010");
+        std::fs::create_dir_all(&tpl).expect("tpl dir");
+        for name in ["main.tex", "main.aux"] {
+            std::fs::copy(fixture_02010.join(name), tpl.join(name)).expect("copy 02010");
+        }
+        let src = std::fs::read_to_string(tpl.join("main.tex")).expect("read 02010");
+        (
+            tpl,
+            src,
+            ShippedPageTarget::new(2).unwrap(),
+            27i32,
+            PixelViewport {
+                x: 150,
+                y: 700,
+                width: 900,
+                height: 600,
+            },
+        )
+    } else {
+        let tpl = build_article_template(&format, &root);
+        (
+            tpl,
+            ARTICLE_SOURCE.to_string(),
+            ShippedPageTarget::new(2).unwrap(),
+            3i32,
+            PixelViewport {
+                x: 180,
+                y: 260,
+                width: 900,
+                height: 600,
+            },
+        )
+    };
+
+    let build_arm = |name: &str, disable_cache: bool| {
+        let run_dir = root.join(name);
+        copy_tree_preserving(&template_dir, &run_dir);
+        let mut session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
+        if disable_cache {
+            session.disable_pdf_resource_cache_for_test();
+        }
+        let mut p0 = session.start(disk_request()).expect("p0 start");
+        let run_token = p0.run_token().expect("run token").clone();
+        let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
+        match p0
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("EndPreamble")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+            RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+        }
+        let _ = retain_paused(&mut pool, &session, &p0);
+        let st = p0.try_continue().expect("finish p0");
+        assert!(!st.exit_failure && st.pages == expected_pages);
+        assert_eq!(p0.commit().expect("commit p0").continuity_head, Some(1));
+        (run_dir, session, run_token, pool)
+    };
+
+    let (dir_u, sess_u, tok_u, pool_u) = build_arm("arm-uncached", true);
+    let (dir_c, sess_c, tok_c, pool_c) = build_arm("arm-cached", false);
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let mut backend = match resolve_worker_binary() {
+        Some(worker) => PreviewRasterBackend::WarmWorker(
+            WarmPopplerPreviewRasterizer::start(&worker, PreviewRasterLimits::default())
+                .expect("start warm worker"),
+        ),
+        None => PreviewRasterBackend::SingleShot(PopplerPreviewRasterizer::new()),
+    };
+
+    let mut prev_rgba: Option<Vec<u8>> = None;
+    for iter in 1..=2usize {
+        let edited = if use_02010 {
+            edit_source_line(&original_source, 223, "Bergman", &format!("Bergm{iter:02}"))
+        } else {
+            original_source.replace(
+                ORIGINAL_MARKER,
+                EDITED_MARKERS[iter - 1],
+            )
+        };
+        std::fs::write(dir_u.join("main.tex"), &edited).expect("write u");
+        std::fs::write(dir_c.join("main.tex"), &edited).expect("write c");
+        sess_u.request_source_revision(&disk_request()).expect("req u");
+        sess_c.request_source_revision(&disk_request()).expect("req c");
+
+        let mut ru = preview_page_from_retention(
+            &pool_u,
+            &sess_u,
+            &tok_u,
+            EditedInput::Disk,
+            target_page,
+            &mut backend,
+            req,
+        )
+        .expect("u preview");
+        let mut rc = preview_page_from_retention(
+            &pool_c,
+            &sess_c,
+            &tok_c,
+            EditedInput::Disk,
+            target_page,
+            &mut backend,
+            req,
+        )
+        .expect("c preview");
+
+        assert_eq!(ru.selected_captured_pages, 0);
+        assert_eq!(rc.selected_captured_pages, 0);
+        assert_eq!(rc.preview.bytes, ru.preview.bytes, "iter {iter}: preview PDF bytes diverged");
+        assert_eq!(rc.raster.rgba, ru.raster.rgba, "iter {iter}: preview RGBA diverged");
+        if let Some(prev) = &prev_rgba {
+            assert_ne!(&rc.raster.rgba, prev, "iter {iter}: expected actual changed viewport pixels");
+        }
+        prev_rgba = Some(rc.raster.rgba.clone());
+
+        let stu = ru.owner.try_continue().expect("finish u");
+        assert!(!stu.exit_failure && stu.pages == expected_pages);
+        let com_u = ru.owner.commit().expect("commit u");
+        assert_eq!(com_u.continuity_head, Some((iter + 1) as u64));
+
+        let stc = rc.owner.try_continue().expect("finish c");
+        assert!(!stc.exit_failure && stc.pages == expected_pages);
+        let term_c = terminal(&rc.owner);
+        let com_c = rc.owner.commit().expect("commit c");
+        assert_eq!(com_c.continuity_head, Some((iter + 1) as u64));
+
+        if iter == 2 {
+            let oracle = run_clean_oracle(&format, &dir_c, &root, "cached-early-oracle");
+            let oracle_rgba = rasterize_oracle_page(
+                &oracle.pdf_bytes,
+                target_page.get() as usize,
+                req,
+                &root.join("cached-early-oracle.pdf"),
+            );
+            assert_eq!(rc.raster.rgba, oracle_rgba.rgba, "cached preview RGBA vs oracle mismatch");
+            assert_committed_matches_oracle(&com_c, &term_c, &oracle, "cached early commit");
+        }
+    }
+
+    let (map_hits, face_hits, subset_hits) = sess_c.pdf_resource_cache_hits_for_test();
+    assert!(map_hits >= 2, "expected map hits on early edits, got {map_hits}");
+    assert!(face_hits >= 2, "expected face hits on early edits, got {face_hits}");
+    assert!(subset_hits >= 1, "expected subset hits on repeated early edits, got {subset_hits}");
+    assert_eq!(sess_u.pdf_resource_cache_hits_for_test(), (0, 0, 0));
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+        warm.shutdown().expect("shutdown warm worker");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore]
+fn paired_release_early_edit_pdf_resource_cache_perf() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
+    assert!(
+        fixture_02010.join("main.tex").is_file() && fixture_02010.join("main.aux").is_file(),
+        "02010 fixture required at {FIXTURE_02010_DIR}"
+    );
+
+    let root = scratch("paired-early-edit-pdf-cache-perf");
+    let tpl = root.join("template-02010");
+    std::fs::create_dir_all(&tpl).expect("tpl dir");
+    for name in ["main.tex", "main.aux"] {
+        std::fs::copy(fixture_02010.join(name), tpl.join(name)).expect("copy 02010");
+    }
+    let original_source = std::fs::read_to_string(tpl.join("main.tex")).expect("read 02010");
+
+    struct Arm {
+        run_dir: PathBuf,
+        session: Session,
+        run_token: RunToken,
+        pool: SnapshotRetention,
+    }
+
+    let build_arm = |name: &str, disable_cache: bool| -> Arm {
+        let run_dir = root.join(name);
+        copy_tree_preserving(&tpl, &run_dir);
+        let mut session = Session::new(&format, &run_dir, continuity_profile()).expect("session");
+        if disable_cache {
+            session.disable_pdf_resource_cache_for_test();
+        }
+        let mut p0 = session.start(disk_request()).expect("p0 start");
+        let run_token = p0.run_token().expect("run token").clone();
+        let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
+        match p0
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("EndPreamble")
+        {
+            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
+            RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
+        }
+        let _ = retain_paused(&mut pool, &session, &p0);
+        for &page in &[10i32, 20, 25] {
+            match p0
+                .try_continue_until(ShippedPageTarget::new(page).unwrap())
+                .expect("capture page")
+            {
+                RunUntil::Paused(st) => assert_eq!(st.pages, page),
+                RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
+            }
+            let _ = retain_paused(&mut pool, &session, &p0);
+        }
+        let st = p0.try_continue().expect("finish p0");
+        assert!(!st.exit_failure && st.pages == 27);
+        assert_eq!(p0.commit().expect("commit p0").continuity_head, Some(1));
+        Arm {
+            run_dir,
+            session,
+            run_token,
+            pool,
+        }
+    };
+
+    let arm_a = build_arm("arm-a-uncached", true);
+    let arm_b = build_arm("arm-b-cached", false);
+
+    let target = ShippedPageTarget::new(2).unwrap();
+    let vp = PixelViewport {
+        x: 150,
+        y: 700,
+        width: 900,
+        height: 600,
+    };
+    let req = PreviewRasterRequest::viewport(150, vp);
+    let worker = resolve_worker_binary().expect("warm Poppler worker required");
+    let mut backend = PreviewRasterBackend::WarmWorker(
+        WarmPopplerPreviewRasterizer::start(&worker, PreviewRasterLimits::default())
+            .expect("start warm worker"),
+    );
+
+    let ms = |ns: u128| ns as f64 / 1_000_000.0;
+    let msi = |ns: i128| ns as f64 / 1_000_000.0;
+    let median_i128 = |values: &[i128]| -> i128 {
+        let mut s = values.to_vec();
+        s.sort_unstable();
+        s[s.len() / 2]
+    };
+
+    println!(
+        "SCOPE=PAIRED_EARLY_EDIT_02010_P2_PDF_RESOURCE_CACHE BACKEND=warm_worker TARGET_PAGE=2\n\
+         pair\trole\torder\ta_sel_ms\tb_sel_ms\ta_inst_ms\tb_inst_ms\ta_cont_ms\tb_cont_ms\ta_exp_ms\tb_exp_ms\ta_rast_ms\tb_rast_ms\ta_vp_ms\tb_vp_ms\tvp_save_ms\ta_tail_ms\tb_tail_ms\tpx_diff"
+    );
+
+    let mut a_sel = Vec::new();
+    let mut b_sel = Vec::new();
+    let mut a_inst = Vec::new();
+    let mut b_inst = Vec::new();
+    let mut a_cont = Vec::new();
+    let mut b_cont = Vec::new();
+    let mut a_exp = Vec::new();
+    let mut b_exp = Vec::new();
+    let mut a_rast = Vec::new();
+    let mut b_rast = Vec::new();
+    let mut a_vp = Vec::new();
+    let mut b_vp = Vec::new();
+    let mut s_vp = Vec::new();
+    let mut a_tail = Vec::new();
+    let mut b_tail = Vec::new();
+    let mut prev_rgba: Option<Vec<u8>> = None;
+
+    // 2 warmup + 7 measured pairs; balanced alternating order.
+    for pair in 1..=9usize {
+        let measured = pair >= 3;
+        let role = if measured { "measured" } else { "warmup" };
+        let a_first = pair % 2 == 1;
+        let order = if a_first { "A_then_B" } else { "B_then_A" };
+        let expected_head = (pair + 1) as u64;
+        let edited = edit_source_line(
+            &original_source,
+            223,
+            "Bergman",
+            &format!("Bergm{pair:02}"),
+        );
+
+        let run_one = |arm: &Arm, backend: &mut PreviewRasterBackend| {
+            let t_vp = Instant::now();
+            std::fs::write(arm.run_dir.join("main.tex"), &edited).expect("write edit");
+            arm.session
+                .request_source_revision(&disk_request())
+                .expect("req rev");
+            let mut res = preview_page_from_retention(
+                &arm.pool,
+                &arm.session,
+                &arm.run_token,
+                EditedInput::Disk,
+                target,
+                backend,
+                req,
+            )
+            .expect("early preview");
+            let vp_ns = t_vp.elapsed().as_nanos();
+            assert_eq!(res.selected_captured_pages, 0);
+
+            // Separate tail continuation + durable commit timing.
+            let t_tail = Instant::now();
+            let st = res.owner.try_continue().expect("finish");
+            assert!(!st.exit_failure && st.pages == 27);
+            let term = terminal(&res.owner);
+            let committed = res.owner.commit().expect("commit");
+            let tail_ns = t_tail.elapsed().as_nanos();
+            assert_eq!(committed.continuity_head, Some(expected_head));
+
+            (
+                res.timings.select.as_nanos(),
+                res.timings.instantiate.as_nanos(),
+                res.timings.continue_to_page.as_nanos(),
+                res.timings.export.as_nanos(),
+                res.timings.raster.as_nanos(),
+                vp_ns,
+                tail_ns,
+                res.preview.bytes,
+                res.raster.rgba,
+                committed,
+                term,
+            )
+        };
+
+        let (ra, rb) = if a_first {
+            let ra = run_one(&arm_a, &mut backend);
+            let rb = run_one(&arm_b, &mut backend);
+            (ra, rb)
+        } else {
+            let rb = run_one(&arm_b, &mut backend);
+            let ra = run_one(&arm_a, &mut backend);
+            (ra, rb)
+        };
+
+        assert_eq!(ra.7, rb.7, "pair {pair}: preview PDF bytes diverged");
+        assert_eq!(ra.8, rb.8, "pair {pair}: viewport RGBA diverged");
+        let px_diff = prev_rgba.as_ref().map(|p| p != &rb.8).unwrap_or(true);
+        assert!(px_diff, "pair {pair}: viewport pixels must actually change");
+        prev_rgba = Some(rb.8.clone());
+
+        if pair == 9 {
+            let oracle = run_clean_oracle(&format, &arm_b.run_dir, &root, "final-pair-oracle");
+            let oracle_rgba = rasterize_oracle_page(
+                &oracle.pdf_bytes,
+                target.get() as usize,
+                req,
+                &root.join("final-pair-oracle.pdf"),
+            );
+            assert_eq!(rb.8, oracle_rgba.rgba, "final pair RGBA vs clean oracle mismatch");
+            assert_committed_matches_oracle(&rb.9, &rb.10, &oracle, "final pair B commit");
+        }
+
+        let save_ns = ra.5 as i128 - rb.5 as i128;
+        println!(
+            "{pair}\t{role}\t{order}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:+.3}\t{:.3}\t{:.3}\t{px_diff}",
+            ms(ra.0),
+            ms(rb.0),
+            ms(ra.1),
+            ms(rb.1),
+            ms(ra.2),
+            ms(rb.2),
+            ms(ra.3),
+            ms(rb.3),
+            ms(ra.4),
+            ms(rb.4),
+            ms(ra.5),
+            ms(rb.5),
+            msi(save_ns),
+            ms(ra.6),
+            ms(rb.6),
+        );
+
+        if measured {
+            a_sel.push(ra.0);
+            b_sel.push(rb.0);
+            a_inst.push(ra.1);
+            b_inst.push(rb.1);
+            a_cont.push(ra.2);
+            b_cont.push(rb.2);
+            a_exp.push(ra.3);
+            b_exp.push(rb.3);
+            a_rast.push(ra.4);
+            b_rast.push(rb.4);
+            a_vp.push(ra.5);
+            b_vp.push(rb.5);
+            s_vp.push(save_ns);
+            a_tail.push(ra.6);
+            b_tail.push(rb.6);
+        }
+    }
+
+    let (map_hits, face_hits, subset_hits) = arm_b.session.pdf_resource_cache_hits_for_test();
+    assert_eq!(arm_a.session.pdf_resource_cache_hits_for_test(), (0, 0, 0));
+    println!(
+        "SUMMARY (n=7, 02010 early-body p2 edit from EndPreamble): \
+         select A={:.3}ms B={:.3}ms | instantiate A={:.3}ms B={:.3}ms | \
+         continue A={:.3}ms B={:.3}ms | export A={:.3}ms B={:.3}ms | \
+         raster A={:.3}ms B={:.3}ms | edit_to_viewport A={:.3}ms B={:.3}ms paired_save={:+.3}ms | \
+         tail_commit A={:.3}ms B={:.3}ms | cache_hits(map={map_hits},face={face_hits},subset={subset_hits})",
+        ms(median_u128(&a_sel)),
+        ms(median_u128(&b_sel)),
+        ms(median_u128(&a_inst)),
+        ms(median_u128(&b_inst)),
+        ms(median_u128(&a_cont)),
+        ms(median_u128(&b_cont)),
+        ms(median_u128(&a_exp)),
+        ms(median_u128(&b_exp)),
+        ms(median_u128(&a_rast)),
+        ms(median_u128(&b_rast)),
+        ms(median_u128(&a_vp)),
+        ms(median_u128(&b_vp)),
+        msi(median_i128(&s_vp)),
+        ms(median_u128(&a_tail)),
+        ms(median_u128(&b_tail)),
+    );
+
+    if let PreviewRasterBackend::WarmWorker(mut warm) = backend {
+        warm.shutdown().expect("shutdown warm worker");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -2081,7 +2081,7 @@ impl Vm {
                 if bytes.is_empty() { None } else { Some(bytes) }
             }
         };
-        let result = match doc.finish(
+        let result = match doc.finish_with_cache(
             &mut self.state.pdf_objects,
             emit_cmaps,
             &map,
@@ -2090,6 +2090,7 @@ impl Vm {
             &mut self.pdf_font_cache,
             &self.pdf_font_attrs,
             omit_charset,
+            self.host.pdf_resource_cache(),
         ) {
             Ok(finished) => {
                 if let Err(error) = self

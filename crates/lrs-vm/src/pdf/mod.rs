@@ -21,7 +21,7 @@ pub mod vf;
 
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::fonts::FontInfo;
 pub use image::{ImageStore, PdfImageKind};
@@ -311,7 +311,7 @@ impl CharBitmap {
 pub(crate) struct PdfFont {
     pub canonical: u32,
     pub object: PdfObjId,
-    pub face: Rc<FontFace>,
+    pub face: Arc<FontFace>,
     pub info: FontInfo,
     /// `\fontdimen5` frozen when the resource was first used.  The
     /// descriptor's `/XHeight` fallback uses this metric, which lives in the
@@ -468,7 +468,7 @@ impl PdfDocument {
         &mut self,
         objects: &mut ObjectStore,
         canonical: u32,
-        face: Rc<FontFace>,
+        face: Arc<FontFace>,
         info: FontInfo,
         x_height: i32,
     ) -> PdfObjId {
@@ -480,7 +480,7 @@ impl PdfDocument {
         &mut self,
         objects: &mut ObjectStore,
         canonical: u32,
-        face: Rc<FontFace>,
+        face: Arc<FontFace>,
         info: FontInfo,
         x_height: i32,
     ) -> (PdfObjId, usize) {
@@ -706,6 +706,7 @@ impl PdfDocument {
         Ok(build.page)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn write_font_objects(
         &self,
         objects: &mut ObjectStore,
@@ -714,6 +715,7 @@ impl PdfDocument {
         font_cache: &mut font::FontCache,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<(), String> {
         let all_indices: Vec<usize> = (0..self.fonts.len()).collect();
         self.write_font_objects_for(
@@ -725,6 +727,7 @@ impl PdfDocument {
             font_cache,
             font_attrs,
             omit_charset,
+            resource_cache,
         )
     }
 
@@ -739,6 +742,7 @@ impl PdfDocument {
         font_cache: &mut font::FontCache,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<(), String> {
         // `create_fontdictionary`/`write_charwidth_array` run in the source
         // `head_tab[obj_type_font]` loop: newest font first.  The optional
@@ -803,7 +807,12 @@ impl PdfDocument {
                 used,
             );
         }
-        font_cache.write_shared_font_objects(objects, compress, omit_charset)?;
+        font_cache.write_shared_font_objects_with_cache(
+            objects,
+            compress,
+            omit_charset,
+            resource_cache,
+        )?;
 
         // `write_fontencodings` runs after descriptors and before font
         // dictionaries; the object numbers were reserved above.
@@ -967,6 +976,32 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
     ) -> Result<FinishedPdf, String> {
+        self.finish_with_cache(
+            objects,
+            gentounicode,
+            map,
+            pages_attr,
+            metadata,
+            font_cache,
+            font_attrs,
+            omit_charset,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn finish_with_cache(
+        self,
+        objects: &mut ObjectStore,
+        gentounicode: bool,
+        map: &crate::tounicode::GlyphToUnicode,
+        pages_attr: Option<&[u8]>,
+        metadata: crate::pdf::meta::PdfMetaRender,
+        font_cache: &mut font::FontCache,
+        font_attrs: &font_attr::FontAttrStore,
+        omit_charset: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
+    ) -> Result<FinishedPdf, String> {
         let bytes = self.finish_pages(
             &self.pages,
             &self.pages_objects,
@@ -979,6 +1014,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             true,
+            resource_cache,
         )?;
         Ok(FinishedPdf {
             pages: self.pages.len(),
@@ -1006,6 +1042,7 @@ impl PdfDocument {
         map: &crate::tounicode::GlyphToUnicode,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<Option<Vec<u8>>, String> {
         if !selection.reachable_fonts_only
             || selection.page_number == 0
@@ -1060,6 +1097,7 @@ impl PdfDocument {
             &mut font_cache,
             font_attrs,
             omit_charset,
+            resource_cache,
         )?;
 
         let pages_body = format!(
@@ -1102,6 +1140,7 @@ impl PdfDocument {
         font_cache: &mut font::FontCache,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<Vec<u8>, String> {
         if selection.page_number == 0 || !self.has_pages_object(selection.parent_object) {
             return Err("preview selection parent Pages object is not registered".to_string());
@@ -1142,6 +1181,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             false,
+            resource_cache,
         )
     }
 
@@ -1159,6 +1199,7 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
         include_dest_names: bool,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<Vec<u8>, String> {
         self.write_font_objects(
             objects,
@@ -1167,6 +1208,7 @@ impl PdfDocument {
             font_cache,
             font_attrs,
             omit_charset,
+            resource_cache,
         )?;
         let root = Self::build_pages_tree_for(pages, pages_objects, objects, pages_attr)?;
 

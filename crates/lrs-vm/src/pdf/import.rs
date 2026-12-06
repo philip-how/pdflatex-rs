@@ -1325,7 +1325,7 @@ fn source_type_name(obj: &Object) -> &'static str {
 }
 
 struct ReplacementInfo {
-    face: std::rc::Rc<crate::pdf::font::FontFace>,
+    face: std::sync::Arc<crate::pdf::font::FontFace>,
     encoding: crate::pdf::sourcefont::SourceEncoding,
     source_stem_v: i32,
     /// Source `/CharSet` names (`epdf_mark_glyphs`) when the source font is

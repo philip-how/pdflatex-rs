@@ -270,7 +270,9 @@ resource cache: 54.645 to 45.211 ms medians, 9.775 ms paired saving on an
 early page-2 edit with changed viewport pixels. Exact preview PDF and RGBA
 for all pairs, clean publication oracle on final pair, 25 focused passes.
 Frozen helper `/var/tmp/lrs-pdf-resource-cache-release`.
-Active Grok High gate on fresh file reads, cache keys and font-map isolation:
+Grok High scoped GO on fresh file reads, cache keys and font-map isolation.
+Integrated locally. No timing rerun. Session caps are 8 maps, 256 faces,
+and 256 subsets. The ordinary batch host does not use the cache.
 `node:delegated-task:command%3Amcp%3A539296f4-6d62-4094-b3e6-44e37d48132a%3Adelegate-task%3A6a89613e-569c-48e2-843e-c1e86e8f9517`.
 
 ## Provider switch and resume

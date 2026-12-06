@@ -7,13 +7,148 @@
 //! fallback face, T1/OT1 table or AFM-advance placement.  TFM `FontInfo`
 //! widths remain authoritative.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
-use std::rc::Rc;
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::hash::Hash;
+use std::sync::{Arc, Mutex};
 
 use crate::host::Host;
 use crate::ids::FontId;
 use crate::pdf::object::{ObjectStore, PdfObjectKind};
-use crate::pdf::type1subset::make_subset_tag;
+use crate::pdf::type1subset::{SubsetProgram, make_subset_tag};
+
+const MAX_CACHED_DEFAULT_MAPS: usize = 8;
+const MAX_CACHED_FONT_FACES: usize = 256;
+const MAX_CACHED_SUBSETS: usize = 256;
+
+#[derive(Debug)]
+struct BoundedCache<K, V> {
+    map: HashMap<K, V>,
+    order: VecDeque<K>,
+    cap: usize,
+}
+
+impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
+    fn new(cap: usize) -> Self {
+        BoundedCache {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+            cap,
+        }
+    }
+
+    fn get(&self, key: &K) -> Option<V> {
+        self.map.get(key).cloned()
+    }
+
+    fn insert(&mut self, key: K, value: V) {
+        if self.cap == 0 {
+            return;
+        }
+        if self.map.contains_key(&key) {
+            self.map.insert(key, value);
+            return;
+        }
+        while self.map.len() >= self.cap {
+            if let Some(evicted) = self.order.pop_front() {
+                self.map.remove(&evicted);
+            } else {
+                break;
+            }
+        }
+        self.order.push_back(key.clone());
+        self.map.insert(key, value);
+    }
+}
+
+#[derive(Clone, Debug)]
+struct ParsedDefaultMap {
+    slots: Vec<MapSlot>,
+    tfm_entries: HashMap<String, usize>,
+    ps_entries: HashMap<(String, i32, i32), usize>,
+    events: Vec<MapEvent>,
+    changed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct DefaultMapCacheKey {
+    sha256: [u8; 32],
+    len: usize,
+    display: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct FontFaceCacheKey {
+    pfb_sha256: [u8; 32],
+    pfb_len: usize,
+    enc_identity: Option<([u8; 32], usize)>,
+    policy: FaceLoadPolicy,
+    tfm_name: String,
+    ps_name: Option<String>,
+    font_file: Vec<u8>,
+    encoding_file: Option<Vec<u8>>,
+    included: bool,
+    subsetted: bool,
+    slant: i32,
+    extend: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct SubsetCacheKey {
+    pfb_sha256: [u8; 32],
+    pfb_len: usize,
+    all_glyphs: bool,
+    tag: String,
+    glyphs: Vec<Vec<u8>>,
+}
+
+/// Session-scoped, bounded, content-addressed cache for pure deterministic PDF
+/// font parsing and Type 1 subsetting products.
+///
+/// Every caller still executes fresh kpathsea lookups, file reads, observation
+/// ledger recording, and admission validation before consulting this cache;
+/// entries are keyed strictly by fresh-read SHA-256 + byte length plus all
+/// semantic inputs.
+#[derive(Debug)]
+pub(crate) struct PdfResourceCache {
+    default_maps: BoundedCache<DefaultMapCacheKey, Arc<ParsedDefaultMap>>,
+    faces: BoundedCache<FontFaceCacheKey, Arc<FontFace>>,
+    subsets: BoundedCache<SubsetCacheKey, Arc<SubsetProgram>>,
+    #[cfg(test)]
+    map_hits: usize,
+    #[cfg(test)]
+    face_hits: usize,
+    #[cfg(test)]
+    subset_hits: usize,
+}
+
+impl Default for PdfResourceCache {
+    fn default() -> Self {
+        PdfResourceCache {
+            default_maps: BoundedCache::new(MAX_CACHED_DEFAULT_MAPS),
+            faces: BoundedCache::new(MAX_CACHED_FONT_FACES),
+            subsets: BoundedCache::new(MAX_CACHED_SUBSETS),
+            #[cfg(test)]
+            map_hits: 0,
+            #[cfg(test)]
+            face_hits: 0,
+            #[cfg(test)]
+            subset_hits: 0,
+        }
+    }
+}
+
+impl PdfResourceCache {
+    pub(crate) fn new_handle() -> PdfResourceCacheHandle {
+        Arc::new(Mutex::new(PdfResourceCache::default()))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hit_counts(&self) -> (usize, usize, usize) {
+        (self.map_hits, self.face_hits, self.subset_hits)
+    }
+}
+
+pub(crate) type PdfResourceCacheHandle = Arc<Mutex<PdfResourceCache>>;
 
 /// Source `fm_entry` font format (`mapfile.c:554-569`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +277,12 @@ pub enum MapEvent {
 /// (`mapfile.c:849-866`, manual §pdfmapfile).
 #[derive(Clone, Debug)]
 pub struct FontMap {
+    /// Immutable shared base parsed from the default `pdftex.map`.
+    /// When `Some`, `slots`, `tfm_entries`, and `ps_entries` are empty and
+    /// `base_in_use` tracks per-attempt `in_use` pins until the first
+    /// `\pdfmapfile`/`\pdfmapline` mutation materializes private storage.
+    base: Option<Arc<ParsedDefaultMap>>,
+    base_in_use: HashSet<usize>,
     slots: Vec<MapSlot>,
     tfm_entries: HashMap<String, usize>,
     /// Source `ps_tree`: exact `(ps_name, slant, extend)`.
@@ -152,6 +293,8 @@ pub struct FontMap {
 impl Default for FontMap {
     fn default() -> Self {
         FontMap {
+            base: None,
+            base_in_use: HashSet::new(),
             slots: Vec::new(),
             tfm_entries: HashMap::new(),
             ps_entries: HashMap::new(),
@@ -161,8 +304,33 @@ impl Default for FontMap {
 }
 
 impl FontMap {
+    fn is_empty_tables(&self) -> bool {
+        self.base.is_none()
+            && self.base_in_use.is_empty()
+            && self.slots.is_empty()
+            && self.tfm_entries.is_empty()
+            && self.ps_entries.is_empty()
+    }
+
+    fn materialize_base_mut(&mut self) {
+        if let Some(base) = self.base.take() {
+            self.slots = base.slots.clone();
+            self.tfm_entries = base.tfm_entries.clone();
+            self.ps_entries = base.ps_entries.clone();
+            for slot in self.base_in_use.drain() {
+                self.slots[slot].in_use = true;
+            }
+        }
+    }
+
     /// Read-only lookup used by diagnostics/tests.
     pub fn get(&self, tfm: &str) -> Option<&MapEntry> {
+        if let Some(base) = &self.base {
+            return base
+                .tfm_entries
+                .get(tfm)
+                .map(|&slot| &base.slots[slot].entry);
+        }
         self.tfm_entries
             .get(tfm)
             .map(|&slot| &self.slots[slot].entry)
@@ -171,6 +339,11 @@ impl FontMap {
     /// `fmlookup` (`mapfile.c:641-656`): exact TFM lookup, marking the
     /// entry `in_use`.  A later `=`/`-` operation refuses to touch it.
     fn lookup_tfm_slot(&mut self, tfm: &str) -> Option<(usize, MapEntry)> {
+        if let Some(base) = &self.base {
+            let slot = *base.tfm_entries.get(tfm)?;
+            self.base_in_use.insert(slot);
+            return Some((slot, base.slots[slot].entry.clone()));
+        }
         let slot = *self.tfm_entries.get(tfm)?;
         self.slots[slot].in_use = true;
         Some((slot, self.slots[slot].entry.clone()))
@@ -193,6 +366,12 @@ impl FontMap {
     /// font replacement.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
         let (name, slant, extend) = split_ps_transform(ps_name);
+        if let Some(base) = &self.base {
+            return base
+                .ps_entries
+                .get(&(name.to_string(), slant, extend))
+                .map(|&slot| &base.slots[slot].entry);
+        }
         self.ps_entries
             .get(&(name.to_string(), slant, extend))
             .map(|&slot| &self.slots[slot].entry)
@@ -200,6 +379,11 @@ impl FontMap {
 
     fn lookup_replacement(&mut self, ps_name: &str) -> Option<MapEntry> {
         let (name, slant, extend) = split_ps_transform(ps_name);
+        if let Some(base) = &self.base {
+            let slot = *base.ps_entries.get(&(name.to_string(), slant, extend))?;
+            self.base_in_use.insert(slot);
+            return Some(base.slots[slot].entry.clone());
+        }
         let slot = *self.ps_entries.get(&(name.to_string(), slant, extend))?;
         self.slots[slot].in_use = true;
         Some(self.slots[slot].entry.clone())
@@ -225,6 +409,7 @@ impl FontMap {
         file: Option<&str>,
         events: &mut Vec<MapEvent>,
     ) -> bool {
+        self.materialize_base_mut();
         let mut changed = false;
         let mut drop_entry = false;
         let tfm_name = entry.tfm_name.clone();
@@ -398,6 +583,88 @@ fn ensure_default_map_in(
         return false;
     }
     map.default_pending = false;
+    let resource_cache = host
+        .as_deref()
+        .and_then(|host| host.pdf_resource_cache().cloned());
+    if let (Some(cache_handle), true) = (resource_cache, map.is_empty_tables()) {
+        let found = match host.as_deref_mut() {
+            Some(host) => host.find_file_bytes_io(b"pdftex.map", lrs_kpse::Format::Map),
+            None => Host::find_file_bytes(b"pdftex.map", lrs_kpse::Format::Map),
+        };
+        let Some((path, _display)) = found else {
+            events.push(MapEvent::Warning {
+                file: Some("pdftex.map".to_string()),
+                message: "cannot open font map file".to_string(),
+            });
+            return false;
+        };
+        let read = match host.as_deref_mut() {
+            Some(host) => host.read_file_io_with_sha256(&path, crate::session::ReadMode::Whole),
+            None => Host::read_file(&path).map(|data| (data, None)),
+        };
+        let Some((data, observed_sha256)) = read else {
+            events.push(MapEvent::Warning {
+                file: Some("pdftex.map".to_string()),
+                message: "cannot open font map file".to_string(),
+            });
+            return false;
+        };
+        let path_text = path.to_string_lossy();
+        let display = path_text
+            .strip_prefix("./")
+            .unwrap_or(&path_text)
+            .to_string();
+        let sha256 = observed_sha256.unwrap_or_else(|| crate::checkpoint::sha256(&data));
+        let key = DefaultMapCacheKey {
+            sha256,
+            len: data.len(),
+            display: display.clone(),
+        };
+        let cached = cache_handle.lock().ok().and_then(|mut cache| {
+            let hit = cache.default_maps.get(&key);
+            #[cfg(test)]
+            if hit.is_some() {
+                cache.map_hits += 1;
+            }
+            hit
+        });
+        let parsed = if let Some(parsed) = cached {
+            parsed
+        } else {
+            let mut fresh = FontMap {
+                default_pending: false,
+                ..FontMap::default()
+            };
+            let mut map_events = Vec::new();
+            map_events.push(MapEvent::BeginFile(display.clone()));
+            let mut changed = false;
+            for raw in normalized_map_file_lines(&data) {
+                changed |= fresh.process_line(
+                    &raw,
+                    MapMode::DupIgnore,
+                    false,
+                    Some(&display),
+                    &mut map_events,
+                );
+            }
+            map_events.push(MapEvent::EndFile);
+            let parsed = Arc::new(ParsedDefaultMap {
+                slots: fresh.slots,
+                tfm_entries: fresh.tfm_entries,
+                ps_entries: fresh.ps_entries,
+                events: map_events,
+                changed,
+            });
+            if let Ok(mut cache) = cache_handle.lock() {
+                cache.default_maps.insert(key, Arc::clone(&parsed));
+            }
+            parsed
+        };
+        events.extend(parsed.events.iter().cloned());
+        let changed = parsed.changed;
+        map.base = Some(parsed);
+        return changed;
+    }
     map.process_file_in(
         host.as_deref_mut(),
         b"pdftex.map",
@@ -505,7 +772,7 @@ impl FontError {
 /// `addEncoding(gfont)` takes the encoding from the imported font dictionary.
 /// The replacement loader must therefore not demand the unrelated native
 /// map `.enc`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum FaceLoadPolicy {
     Native,
     EmbeddedReplacement,
@@ -522,6 +789,9 @@ pub struct FontFace {
     pub descriptor_key: FontDescriptorKey,
     /// Clear + encrypted Type 1 program (PFB markers removed).
     pub program: Vec<u8>,
+    /// Fresh-read SHA-256 and raw byte length of the source PFB bytes when
+    /// loaded under a session resource cache, used to key pure subset caching.
+    pub(crate) pfb_identity: Option<([u8; 32], usize)>,
     pub len1: u32,
     pub len2: u32,
     pub len3: u32,
@@ -558,17 +828,17 @@ pub struct FontFace {
 #[derive(Clone)]
 pub struct FontCache {
     map: FontMap,
-    faces: HashMap<FontId, Rc<FontFace>>,
+    faces: HashMap<FontId, Arc<FontFace>>,
     /// Already-loaded native faces keyed by their pinned `FontMap` slot index.
     /// Once `lookup_tfm_slot` marks a slot `in_use`, no later `=`/`-` map
     /// operation may replace or delete it, and the first `FontId` on that slot
     /// already performed the `Host` lookup and read of its `.pfb`/`.enc` files.
-    faces_by_slot: HashMap<usize, Rc<FontFace>>,
+    faces_by_slot: HashMap<usize, Arc<FontFace>>,
     /// Embedded-PDF replacement faces keyed by source BaseFont without a
     /// subset tag.  Shared across every inclusion and page selection.  Any
     /// map database change clears this cache: source `lookup_fontmap` runs
     /// again for each newly included source font.
-    replacement_faces: HashMap<String, Option<Rc<FontFace>>>,
+    replacement_faces: HashMap<String, Option<Arc<FontFace>>>,
     /// Source `fd_tree`: descriptor state keyed by font file plus
     /// slant/extend, shared across embedded-PDF replacement and native Type 1
     /// fonts.  Never keyed by the PostScript name alone: distinct files may
@@ -618,7 +888,7 @@ pub enum DescriptorStyle {
 
 #[derive(Clone)]
 pub struct DescriptorState {
-    pub face: Rc<FontFace>,
+    pub face: Arc<FontFace>,
     pub style: DescriptorStyle,
     pub objects: SharedFontObjects,
     /// Source `gl_tree`: top-level used encoding names (before seac closure).
@@ -669,9 +939,7 @@ impl FontCache {
     /// the default instead of pretending `FormatState` captured it.
     pub(crate) fn is_pristine(&self) -> bool {
         self.map.default_pending
-            && self.map.slots.is_empty()
-            && self.map.tfm_entries.is_empty()
-            && self.map.ps_entries.is_empty()
+            && self.map.is_empty_tables()
             && self.faces.is_empty()
             && self.faces_by_slot.is_empty()
             && self.replacement_faces.is_empty()
@@ -712,7 +980,7 @@ impl FontCache {
         &mut self,
         id: FontId,
         info: &crate::fonts::FontInfo,
-    ) -> Result<Rc<FontFace>, FontError> {
+    ) -> Result<Arc<FontFace>, FontError> {
         self.face_in(None, id, info)
     }
 
@@ -721,7 +989,7 @@ impl FontCache {
         host: &mut Host,
         id: FontId,
         info: &crate::fonts::FontInfo,
-    ) -> Result<Rc<FontFace>, FontError> {
+    ) -> Result<Arc<FontFace>, FontError> {
         self.face_in(Some(host), id, info)
     }
 
@@ -730,7 +998,7 @@ impl FontCache {
         mut host: Option<&mut Host>,
         id: FontId,
         info: &crate::fonts::FontInfo,
-    ) -> Result<Rc<FontFace>, FontError> {
+    ) -> Result<Arc<FontFace>, FontError> {
         if let Some(face) = self.faces.get(&id) {
             return Ok(face.clone());
         }
@@ -745,13 +1013,12 @@ impl FontCache {
         if let Some(reason) = &entry.unsupported {
             return Err(FontError::new(reason.clone()));
         }
-        if let Some(face) = self.faces_by_slot.get(&slot) {
-            let face = face.clone();
+        if let Some(entry) = self.faces_by_slot.get(&slot) {
+            let face = entry.clone();
             self.faces.insert(id, face.clone());
             return Ok(face);
         }
         let face = load_face_in(host.as_deref_mut(), &entry, FaceLoadPolicy::Native)?;
-        let face = Rc::new(face);
         self.faces_by_slot.insert(slot, face.clone());
         self.faces.insert(id, face.clone());
         Ok(face)
@@ -872,7 +1139,7 @@ impl FontCache {
     pub fn mark_native_used(
         &mut self,
         objects: &mut ObjectStore,
-        face: &Rc<FontFace>,
+        face: &Arc<FontFace>,
         info: &crate::fonts::FontInfo,
         x_height: i32,
         used: &BTreeSet<u8>,
@@ -928,7 +1195,7 @@ impl FontCache {
     pub fn register_imported(
         &mut self,
         objects: &mut ObjectStore,
-        face: &Rc<FontFace>,
+        face: &Arc<FontFace>,
         source_stem_v: i32,
         source_charset: Option<Vec<Vec<u8>>>,
     ) {
@@ -979,6 +1246,16 @@ impl FontCache {
         compress_level: i32,
         omit_charset: bool,
     ) -> Result<(), String> {
+        self.write_shared_font_objects_with_cache(objects, compress_level, omit_charset, None)
+    }
+
+    pub(crate) fn write_shared_font_objects_with_cache(
+        &mut self,
+        objects: &mut ObjectStore,
+        compress_level: i32,
+        omit_charset: bool,
+        resource_cache: Option<&PdfResourceCacheHandle>,
+    ) -> Result<(), String> {
         let mut keys: Vec<FontDescriptorKey> = self.descriptors.keys().cloned().collect();
         keys.sort_by(|a, b| {
             (a.program.font_file.as_slice(), a.slant, a.extend).cmp(&(
@@ -1000,46 +1277,90 @@ impl FontCache {
             };
             let mut tag = None;
             let mut charset = None;
-            let (program, len1, len2, len3) = if face.subsetted {
+            let mut cached_subset: Option<Arc<SubsetProgram>> = None;
+            let mut owned_subset: Option<SubsetProgram> = None;
+            let (len1, len2, len3) = if face.subsetted {
                 let subset_tag =
                     make_subset_tag(&glyphs, face.ps_name.as_bytes(), &mut self.used_tags);
-                let output = super::type1subset::subset_program(
-                    &face.program,
-                    face.len1,
-                    face.len2,
-                    &face.builtin_encoding,
-                    face.builtin_is_standard,
-                    &glyphs,
-                    all_glyphs,
-                    &subset_tag,
-                )?;
-                self.warnings
-                    .extend(output.warnings.into_iter().map(|message| FontWarning {
-                        file: None,
-                        message,
-                    }));
-                tag = Some(subset_tag);
-                charset = Some(output.charset);
-                (
-                    std::borrow::Cow::Owned(output.program),
-                    output.len1,
-                    output.len2,
-                    output.len3,
-                )
+                let cache_key = match (resource_cache, face.pfb_identity) {
+                    (Some(_), Some((pfb_sha256, pfb_len))) => Some(SubsetCacheKey {
+                        pfb_sha256,
+                        pfb_len,
+                        all_glyphs,
+                        tag: subset_tag.clone(),
+                        glyphs: glyphs.iter().cloned().collect(),
+                    }),
+                    _ => None,
+                };
+                let hit = match (resource_cache, cache_key.as_ref()) {
+                    (Some(handle), Some(cache_key)) => handle.lock().ok().and_then(|mut cache| {
+                        let found = cache.subsets.get(cache_key);
+                        #[cfg(test)]
+                        if found.is_some() {
+                            cache.subset_hits += 1;
+                        }
+                        found
+                    }),
+                    _ => None,
+                };
+                if let Some(output) = hit {
+                    self.warnings
+                        .extend(output.warnings.iter().cloned().map(|message| FontWarning {
+                            file: None,
+                            message,
+                        }));
+                    tag = Some(subset_tag);
+                    charset = Some(output.charset.clone());
+                    let lens = (output.len1, output.len2, output.len3);
+                    cached_subset = Some(output);
+                    lens
+                } else {
+                    let output = super::type1subset::subset_program(
+                        &face.program,
+                        face.len1,
+                        face.len2,
+                        &face.builtin_encoding,
+                        face.builtin_is_standard,
+                        &glyphs,
+                        all_glyphs,
+                        &subset_tag,
+                    )?;
+                    self.warnings
+                        .extend(output.warnings.iter().cloned().map(|message| FontWarning {
+                            file: None,
+                            message,
+                        }));
+                    tag = Some(subset_tag);
+                    let lens = (output.len1, output.len2, output.len3);
+                    if let (Some(handle), Some(cache_key)) = (resource_cache, cache_key) {
+                        charset = Some(output.charset.clone());
+                        let shared_output = Arc::new(output);
+                        if let Ok(mut cache) = handle.lock() {
+                            cache.subsets.insert(cache_key, Arc::clone(&shared_output));
+                        }
+                        cached_subset = Some(shared_output);
+                    } else {
+                        charset = Some(output.charset.clone());
+                        owned_subset = Some(output);
+                    }
+                    lens
+                }
             } else {
-                (
-                    std::borrow::Cow::Borrowed(face.program.as_slice()),
-                    face.len1,
-                    face.len2,
-                    face.len3,
-                )
+                (face.len1, face.len2, face.len3)
+            };
+            let program: &[u8] = if let Some(ref output) = cached_subset {
+                output.program.as_slice()
+            } else if let Some(ref output) = owned_subset {
+                output.program.as_slice()
+            } else {
+                face.program.as_slice()
             };
             let header = format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n");
             let font_stream = if compress_level > 0 {
-                let (payload, filter) = crate::pdf::compress_bytes(&program, compress_level);
+                let (payload, filter) = crate::pdf::compress_bytes(program, compress_level);
                 crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes())
             } else {
-                crate::pdf::stream_body_with_header(&program, "", header.as_bytes())
+                crate::pdf::stream_body_with_header(program, "", header.as_bytes())
             };
             objects.put(shared.font_file, font_stream);
             let state = self.descriptors.get_mut(&key).expect("collected above");
@@ -1085,7 +1406,7 @@ impl FontCache {
     /// suffix, then select a map entry by its PostScript name.  A map entry
     /// whose program file is unavailable is not eligible and the source font
     /// is copied instead.
-    pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Rc<FontFace>>, FontError> {
+    pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Arc<FontFace>>, FontError> {
         self.replacement_face_in(None, base_font)
     }
 
@@ -1093,7 +1414,7 @@ impl FontCache {
         &mut self,
         host: &mut Host,
         base_font: &str,
-    ) -> Result<Option<Rc<FontFace>>, FontError> {
+    ) -> Result<Option<Arc<FontFace>>, FontError> {
         self.replacement_face_in(Some(host), base_font)
     }
 
@@ -1101,7 +1422,7 @@ impl FontCache {
         &mut self,
         mut host: Option<&mut Host>,
         base_font: &str,
-    ) -> Result<Option<Rc<FontFace>>, FontError> {
+    ) -> Result<Option<Arc<FontFace>>, FontError> {
         let name = strip_subset_tag(base_font);
         if let Some(cached) = self.replacement_faces.get(name) {
             return Ok(cached.clone());
@@ -1121,11 +1442,11 @@ impl FontCache {
                 if let Some(reason) = &entry.unsupported {
                     return Err(FontError::new(reason.clone()));
                 }
-                let face = Rc::new(load_face_in(
+                let face = load_face_in(
                     host.as_deref_mut(),
                     &entry,
                     FaceLoadPolicy::EmbeddedReplacement,
-                )?);
+                )?;
                 // An unavailable replacement copies the source font and must
                 // remain mutable; pin only a successfully selected program.
                 self.map.lookup_replacement(base_font);
@@ -1635,7 +1956,7 @@ fn load_face_in(
     mut host: Option<&mut Host>,
     entry: &MapEntry,
     policy: FaceLoadPolicy,
-) -> Result<FontFace, FontError> {
+) -> Result<Arc<FontFace>, FontError> {
     let Some(file) = entry.font_file.as_deref() else {
         return Err(FontError::new(format!(
             "map entry for {} has no embedded font file",
@@ -1669,11 +1990,152 @@ fn load_face_in(
             entry.font_file_display()
         )));
     };
-    let bytes = match host.as_deref_mut() {
-        Some(host) => host.read_file_io(&path, crate::session::ReadMode::Whole),
-        None => Host::read_file(&path),
+    let (bytes, observed_pfb_sha256) = match host.as_deref_mut() {
+        Some(host) => host.read_file_io_with_sha256(&path, crate::session::ReadMode::Whole),
+        None => Host::read_file(&path).map(|data| (data, None)),
     }
     .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
+
+    let resource_cache = host
+        .as_deref()
+        .and_then(|host| host.pdf_resource_cache().cloned());
+
+    let pfb_identity = resource_cache.as_ref().map(|_| {
+        let pfb_sha = observed_pfb_sha256.unwrap_or_else(|| crate::checkpoint::sha256(&bytes));
+        (pfb_sha, bytes.len())
+    });
+
+    // Only check the session face cache before parsing the PFB when we either
+    // need no `.enc` read or already validated this exact PFB content before.
+    // This preserves exact error and observation order for malformed PFBs.
+    let pfb_already_validated = match (resource_cache.as_ref(), pfb_identity) {
+        (Some(handle), Some((pfb_sha256, pfb_len))) => handle
+            .lock()
+            .ok()
+            .is_some_and(|cache| cache.faces.map.keys().any(|k| k.pfb_sha256 == pfb_sha256 && k.pfb_len == pfb_len)),
+        _ => false,
+    };
+
+    if pfb_already_validated {
+        let (pfb_sha256, pfb_len) = pfb_identity.expect("present when validated");
+        let (enc_data_opt, enc_identity) = match policy {
+            FaceLoadPolicy::Native => {
+                if let Some(enc) = &entry.encoding_file {
+                    let found = match host.as_deref_mut() {
+                        Some(host) => host.find_file_bytes_io(enc, lrs_kpse::Format::Enc),
+                        None => Host::find_file_bytes(enc, lrs_kpse::Format::Enc),
+                    };
+                    let Some((enc_path, _)) = found else {
+                        return Err(FontError::new(format!(
+                            "encoding file not found: {}",
+                            display_bytes(enc)
+                        )));
+                    };
+                    let (enc_data, observed_enc_sha256) = match host.as_deref_mut() {
+                        Some(host) => {
+                            host.read_file_io_with_sha256(&enc_path, crate::session::ReadMode::Whole)
+                        }
+                        None => Host::read_file(&enc_path).map(|data| (data, None)),
+                    }
+                    .ok_or_else(|| {
+                        FontError::new(format!("cannot read {}", enc_path.display()))
+                    })?;
+                    let sha = observed_enc_sha256
+                        .unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
+                    let enc_len = enc_data.len();
+                    (Some(enc_data), Some((sha, enc_len)))
+                } else {
+                    (None, None)
+                }
+            }
+            FaceLoadPolicy::EmbeddedReplacement => (None, None),
+        };
+        let key = FontFaceCacheKey {
+            pfb_sha256,
+            pfb_len,
+            enc_identity,
+            policy,
+            tfm_name: entry.tfm_name.clone(),
+            ps_name: entry.ps_name.clone(),
+            font_file: file.to_vec(),
+            encoding_file: entry.encoding_file.clone(),
+            included: entry.included,
+            subsetted: entry.subsetted,
+            slant: entry.slant,
+            extend: entry.extend,
+        };
+        if let Some(handle) = resource_cache.as_ref() {
+            let hit = handle.lock().ok().and_then(|mut cache| {
+                let found = cache.faces.get(&key);
+                #[cfg(test)]
+                if found.is_some() {
+                    cache.face_hits += 1;
+                }
+                found
+            });
+            if let Some(face) = hit {
+                return Ok(face);
+            }
+        }
+        // Cache miss on a previously validated PFB (e.g., new `.enc` or new TFM):
+        // finish parsing using the already-read `enc_data_opt` without re-reading `.enc`.
+        let parts = PfbParts::parse(&bytes)?;
+        let clear = &parts.program[..parts.len1 as usize];
+        let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
+        let (bbox, italic_angle) = parse_descriptor_keys(clear);
+        let private = if parts.len2 > 0 {
+            type1_decrypt_private(
+                &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
+            )
+        } else {
+            Vec::new()
+        };
+        let (ascent, cap_height, descent, stroke_width, x_height) =
+            parse_metric_keys(clear, &private);
+        let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
+        let (encoding, enc_file) = match policy {
+            FaceLoadPolicy::Native => {
+                let encoding = if let Some(enc_data) = enc_data_opt.as_deref() {
+                    parse_enc_file(enc_data)?
+                } else {
+                    builtin_encoding.clone()
+                };
+                (encoding, entry.encoding_file.clone())
+            }
+            FaceLoadPolicy::EmbeddedReplacement => (builtin_encoding.clone(), None),
+        };
+        let face = Arc::new(FontFace {
+            tfm_name: entry.tfm_name.clone(),
+            ps_name,
+            program_key: entry.program_key(),
+            descriptor_key: entry.descriptor_key(),
+            program: parts.program,
+            pfb_identity,
+            len1: parts.len1,
+            len2: parts.len2,
+            len3: parts.len3,
+            encoding,
+            builtin_encoding,
+            builtin_is_standard,
+            enc_file,
+            included: entry.included,
+            subsetted: entry.subsetted,
+            bbox,
+            italic_angle,
+            ascent,
+            cap_height,
+            descent,
+            stem_v: stroke_width,
+            x_height,
+        });
+        if let Some(handle) = resource_cache.as_ref() {
+            if let Ok(mut cache) = handle.lock() {
+                cache.faces.insert(key, Arc::clone(&face));
+            }
+        }
+        return Ok(face);
+    }
+
     let parts = PfbParts::parse(&bytes)?;
 
     let clear = &parts.program[..parts.len1 as usize];
@@ -1697,9 +2159,9 @@ fn load_face_in(
     };
     let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
     let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
-    let (encoding, enc_file) = match policy {
+    let (encoding, enc_file, enc_identity) = match policy {
         FaceLoadPolicy::Native => {
-            let encoding = if let Some(enc) = &entry.encoding_file {
+            if let Some(enc) = &entry.encoding_file {
                 let found = match host.as_deref_mut() {
                     Some(host) => host.find_file_bytes_io(enc, lrs_kpse::Format::Enc),
                     None => Host::find_file_bytes(enc, lrs_kpse::Format::Enc),
@@ -1710,16 +2172,22 @@ fn load_face_in(
                         display_bytes(enc)
                     )));
                 };
-                let enc_data = match host.as_deref_mut() {
-                    Some(host) => host.read_file_io(&enc_path, crate::session::ReadMode::Whole),
-                    None => Host::read_file(&enc_path),
+                let (enc_data, observed_enc_sha256) = match host.as_deref_mut() {
+                    Some(host) => {
+                        host.read_file_io_with_sha256(&enc_path, crate::session::ReadMode::Whole)
+                    }
+                    None => Host::read_file(&enc_path).map(|data| (data, None)),
                 }
                 .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
-                parse_enc_file(&enc_data)?
+                let enc_id = resource_cache.as_ref().map(|_| {
+                    let sha = observed_enc_sha256
+                        .unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
+                    (sha, enc_data.len())
+                });
+                (parse_enc_file(&enc_data)?, entry.encoding_file.clone(), enc_id)
             } else {
-                builtin_encoding.clone()
-            };
-            (encoding, entry.encoding_file.clone())
+                (builtin_encoding.clone(), entry.encoding_file.clone(), None)
+            }
         }
         // `epdf_create_fontdescriptor` (`epdf.c`) only registers the map
         // program; the source import path never calls `get_fe_entry`
@@ -1729,14 +2197,15 @@ fn load_face_in(
         // part of the replacement contract; leaving `enc_file = None` also
         // keeps the native `fe_tree`/CMap writer from seeing a map
         // re-encoding that the imported dictionary does not use.
-        FaceLoadPolicy::EmbeddedReplacement => (builtin_encoding.clone(), None),
+        FaceLoadPolicy::EmbeddedReplacement => (builtin_encoding.clone(), None, None),
     };
-    Ok(FontFace {
+    let face = Arc::new(FontFace {
         tfm_name: entry.tfm_name.clone(),
         ps_name,
         program_key: entry.program_key(),
         descriptor_key: entry.descriptor_key(),
         program: parts.program,
+        pfb_identity,
         len1: parts.len1,
         len2: parts.len2,
         len3: parts.len3,
@@ -1753,7 +2222,27 @@ fn load_face_in(
         descent,
         stem_v: stroke_width,
         x_height,
-    })
+    });
+    if let (Some(handle), Some((pfb_sha256, pfb_len))) = (resource_cache.as_ref(), pfb_identity) {
+        let key = FontFaceCacheKey {
+            pfb_sha256,
+            pfb_len,
+            enc_identity,
+            policy,
+            tfm_name: entry.tfm_name.clone(),
+            ps_name: entry.ps_name.clone(),
+            font_file: file.to_vec(),
+            encoding_file: entry.encoding_file.clone(),
+            included: entry.included,
+            subsetted: entry.subsetted,
+            slant: entry.slant,
+            extend: entry.extend,
+        };
+        if let Ok(mut cache) = handle.lock() {
+            cache.faces.insert(key, Arc::clone(&face));
+        }
+    }
+    Ok(face)
 }
 
 /// PFB segments: clear text then encrypted binary.  The trailing 512-zero
