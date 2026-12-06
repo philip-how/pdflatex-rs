@@ -51,6 +51,7 @@ fn pattern_memory() -> HyphOverflow {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LinkedTrie {
     /// `trie_c`: characters to match (node 0 is the sentinel).
+    #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
     pub c: Vec<u8>,
     /// `trie_o`: operations to perform (0 = none, TeX's `min_trie_op`).
     pub o: Vec<u16>,
@@ -61,6 +62,7 @@ pub struct LinkedTrie {
 
     /// `trie_op_hash`, indexed -trie_op_size..=trie_op_size via +offset.
     op_hash: Vec<u16>,
+    #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
     op_lang: Vec<u8>,
     op_val: Vec<u16>,
     op_ptr: usize,
@@ -117,6 +119,7 @@ pub struct PackedTrie {
     /// `trie_link`.
     pub link: Vec<u32>,
     /// `trie_char`.
+    #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
     pub ch: Vec<u8>,
     /// `trie_op` (a `trie_opcode` in web2c, so 16 bits).
     pub op: Vec<u16>,
@@ -149,7 +152,9 @@ impl PackedTrie {
 /// `hyf_distance`, `hyf_num`, `hyf_next` and `op_start` (§928).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct OpTables {
+    #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
     pub distance: Vec<u8>,
+    #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
     pub num: Vec<u8>,
     pub next: Vec<u16>,
     pub start: Vec<u16>,

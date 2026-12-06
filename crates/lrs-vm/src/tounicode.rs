@@ -32,7 +32,7 @@ pub enum GlyphUnicodeValue {
     Numeric(u32),
     /// `UNI_STRING`: exact uppercase hexadecimal digits with spaces removed.
     /// The digit count may be odd (`1 2` stores `12`).
-    RawHex(Vec<u8>),
+    RawHex(#[serde(deserialize_with = "crate::snapshot::de_byte_vec")] Vec<u8>),
     /// `UNI_UNDEF`: the numeric value was above `0x10FFFF`.
     Undefined,
 }
@@ -66,9 +66,38 @@ impl GlyphMapWarning {
     }
 }
 
+fn de_glyph_entries<'de, D>(
+    deserializer: D,
+) -> Result<BTreeMap<Vec<u8>, GlyphUnicodeValue>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct EntriesVisitor;
+    impl<'de> serde::de::Visitor<'de> for EntriesVisitor {
+        type Value = BTreeMap<Vec<u8>, GlyphUnicodeValue>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a map of glyph names to unicode values")
+        }
+
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut map: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut out = BTreeMap::new();
+            while let Some((crate::snapshot::BulkByteVec(k), v)) = map.next_entry()? {
+                out.insert(k, v);
+            }
+            Ok(out)
+        }
+    }
+    deserializer.deserialize_map(EntriesVisitor)
+}
+
 /// The global glyph-name to Unicode table (`glyph_unicode_tree`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GlyphToUnicode {
+    #[serde(deserialize_with = "de_glyph_entries")]
     entries: BTreeMap<Vec<u8>, GlyphUnicodeValue>,
 }
 
