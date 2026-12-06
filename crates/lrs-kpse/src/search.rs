@@ -220,24 +220,28 @@ impl Kpse {
         for (variant_index, variant) in variants.iter().enumerate() {
             let base_name = variant.rsplit('/').next().unwrap_or(variant);
             for candidate in db.candidates(base_name) {
-                let Some(search_dir) = search_dir_for(&candidate.full, variant) else {
-                    continue;
-                };
-                if !dir_matches(search_dir, base_rel, tokens) {
-                    continue;
-                }
-                consider(db, search_dir, &candidate.full, variant_index, &mut best);
+                consider_candidate(
+                    db,
+                    candidate,
+                    variant,
+                    base_rel,
+                    tokens,
+                    variant_index,
+                    &mut best,
+                );
             }
             if let Some(real) = db.alias_target(variant) {
                 let real_base = real.rsplit('/').next().unwrap_or(&real);
                 for candidate in db.candidates(real_base) {
-                    let Some(search_dir) = search_dir_for(&candidate.full, &real) else {
-                        continue;
-                    };
-                    if !dir_matches(search_dir, base_rel, tokens) {
-                        continue;
-                    }
-                    consider(db, search_dir, &candidate.full, variant_index, &mut best);
+                    consider_candidate(
+                        db,
+                        candidate,
+                        &real,
+                        base_rel,
+                        tokens,
+                        variant_index,
+                        &mut best,
+                    );
                 }
             }
         }
@@ -487,6 +491,48 @@ fn relative_subdir<'a>(base: &str, dir: &'a str) -> &'a str {
 fn search_dir_for<'a>(full: &'a str, variant: &str) -> Option<&'a str> {
     let prefix = full.strip_suffix(variant)?;
     Some(prefix.strip_suffix('/').unwrap_or(prefix))
+}
+
+fn consider_candidate(
+    db: &crate::db::Db,
+    candidate: crate::db::CandidateRef<'_>,
+    variant: &str,
+    base_rel: &str,
+    tokens: &[Token],
+    variant_index: usize,
+    best: &mut Option<(usize, usize, String)>,
+) {
+    if !variant.contains('/') && !candidate.name.contains('/') {
+        if candidate.name != variant {
+            return;
+        }
+        if !dir_matches(candidate.dir, base_rel, tokens) {
+            return;
+        }
+        let rank = candidate.dir_rank.unwrap_or(usize::MAX);
+        let better = match best {
+            None => true,
+            Some((best_rank, best_variant, _)) => {
+                (rank, variant_index) < (*best_rank, *best_variant)
+            }
+        };
+        if better {
+            *best = Some((
+                rank,
+                variant_index,
+                crate::db::join_rel(candidate.dir, candidate.name),
+            ));
+        }
+    } else {
+        let full = crate::db::join_rel(candidate.dir, candidate.name);
+        let Some(search_dir) = search_dir_for(&full, variant) else {
+            return;
+        };
+        if !dir_matches(search_dir, base_rel, tokens) {
+            return;
+        }
+        consider(db, search_dir, &full, variant_index, best);
+    }
 }
 
 fn consider(
