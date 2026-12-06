@@ -122,7 +122,9 @@ pub(crate) struct PdfDocumentSnapshot {
 }
 
 impl PdfDocument {
-    /// Capture the configured shell, refusing any committed page/font owner.
+    /// Capture the configured pre-first-shipout shell, refusing any committed
+    /// page/font owner or already-frozen shipout settings / PK resolution
+    /// (which cannot be represented without extending the snapshot encoding).
     /// The caller validates the output-name/job binding before publishing.
     pub(crate) fn capture_shell_snapshot(&self) -> Result<PdfDocumentSnapshot, String> {
         if !self.pages.is_empty()
@@ -131,16 +133,23 @@ impl PdfDocument {
             || self.pages_created_for.is_some()
             || !self.fonts.is_empty()
             || !self.font_index.is_empty()
+            || self.digits_frozen
+            || self.page_settings_frozen
+            || self.pk_resolution != 0
         {
             return Err(format!(
                 "PDF document has pages={} pages_objects={} current_pages={:?} \
-                 pages_created_for={:?} fonts={} font_index={}",
+                 pages_created_for={:?} fonts={} font_index={} digits_frozen={} \
+                 page_settings_frozen={} pk_resolution={}",
                 self.pages.len(),
                 self.pages_objects.len(),
                 self.current_pages,
                 self.pages_created_for,
                 self.fonts.len(),
-                self.font_index.len()
+                self.font_index.len(),
+                self.digits_frozen,
+                self.page_settings_frozen,
+                self.pk_resolution,
             ));
         }
         Ok(PdfDocumentSnapshot {
@@ -211,6 +220,12 @@ impl PdfDocument {
         }
         if page_settings_frozen && !digits_frozen {
             return Err("PDF page settings are frozen without freezing decimal digits".to_string());
+        }
+        if digits_frozen || page_settings_frozen {
+            return Err(
+                "PDF document snapshot has frozen shipout settings without a serialized PK resolution"
+                    .to_string(),
+            );
         }
         Ok(PdfDocument {
             output_name,
@@ -385,9 +400,9 @@ impl PdfDocument {
         self.page_settings_frozen
     }
 
-    /// `<Initialize variables for PDF output>` fixes
-    /// `fixed_decimal_digits` at the first output object, which may be an
-    /// immediate form as well as a page (`pdftex.web:19823-19836`).
+    /// `<Initialize variables for PDF output>` fixes `fixed_decimal_digits`,
+    /// `\mag`, and `fixed_pk_resolution` at the first `pdf_ship_out`, which may
+    /// be an immediate form as well as a page (`pdftex.web:19823-19836`).
     pub fn freeze_output_digits(&mut self, decimal_digits: u32) {
         if !self.digits_frozen {
             self.config.decimal_digits = decimal_digits;
@@ -395,23 +410,45 @@ impl PdfDocument {
         }
     }
 
+    pub fn freeze_output_settings(
+        &mut self,
+        decimal_digits: u32,
+        mag: i32,
+        pk_resolution: u32,
+    ) {
+        self.freeze_output_digits(decimal_digits);
+        if self.pk_resolution == 0 {
+            self.config.mag = mag;
+            self.pk_resolution = pk::effective_pk_resolution(pk_resolution as i32);
+        }
+    }
+
     pub fn digits_frozen(&self) -> bool {
         self.digits_frozen
     }
 
-    /// First page shipout fixes the page-level compression/magnification
-    /// settings.  An earlier `\immediate\pdfobj` or `\immediate\pdfxform`
-    /// starts the PDF file and freezes digits but not these page settings.
-    pub fn freeze_page_settings(&mut self, decimal_digits: u32, compress_level: i32, mag: i32) {
-        self.freeze_output_digits(decimal_digits);
-        self.config.compress_level = compress_level;
-        self.config.mag = mag;
-        self.page_settings_frozen = true;
+    /// First page shipout fixes page-level stream compression after ensuring
+    /// first-shipout output settings (`\pdfdecimaldigits`, `\mag`,
+    /// `\pdfpkresolution`) are frozen.  An earlier `\immediate\pdfxform`
+    /// freezes output settings without freezing page compression, whereas an
+    /// earlier `\immediate\pdfobj` starts the PDF without freezing either.
+    pub fn freeze_page_settings(
+        &mut self,
+        decimal_digits: u32,
+        compress_level: i32,
+        mag: i32,
+        pk_resolution: u32,
+    ) {
+        self.freeze_output_settings(decimal_digits, mag, pk_resolution);
+        if !self.page_settings_frozen {
+            self.config.compress_level = compress_level;
+            self.page_settings_frozen = true;
+        }
     }
 
     pub fn freeze_pk_resolution(&mut self, pk_resolution: u32) {
         if self.pk_resolution == 0 {
-            self.pk_resolution = pk_resolution;
+            self.pk_resolution = pk::effective_pk_resolution(pk_resolution as i32);
         }
     }
 
@@ -831,6 +868,7 @@ impl PdfDocument {
                     &font.info,
                     pk,
                     used,
+                    self.config.mag,
                     self.config.decimal_digits,
                     compress,
                     font_attrs.attr(crate::ids::FontId(font.canonical)),
@@ -1821,5 +1859,86 @@ mod tests {
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .unwrap();
         assert!(!stream.contains("/FlateDecode"));
+    }
+
+    #[test]
+    fn first_shipout_output_settings_freeze_mag_and_pk_independently_of_page_settings() {
+        let mut doc = PdfDocument::new("unused.pdf".to_string(), config());
+        doc.freeze_output_settings(2, 2000, 600);
+        assert!(doc.digits_frozen());
+        assert!(!doc.page_settings_frozen());
+        assert_eq!(doc.config().decimal_digits, 2);
+        assert_eq!(doc.config().mag, 2000);
+        assert_eq!(doc.pk_resolution_or(300), 600);
+
+        // First page shipout freezes page compression without clobbering the
+        // already-frozen output digits, magnification, or PK resolution.
+        doc.freeze_page_settings(4, 7, 1000, 300);
+        assert!(doc.page_settings_frozen());
+        assert_eq!(doc.config().decimal_digits, 2);
+        assert_eq!(doc.config().mag, 2000);
+        assert_eq!(doc.config().compress_level, 7);
+        assert_eq!(doc.pk_resolution_or(72), 600);
+
+        // Even if decimal digits were already frozen before first shipout,
+        // `freeze_output_settings` still fixes `\mag` and `\pdfpkresolution`
+        // while keeping the previously frozen digits intact.
+        let mut prior_digits = PdfDocument::new("unused.pdf".to_string(), config());
+        prior_digits.freeze_output_digits(1);
+        prior_digits.freeze_output_settings(4, 2000, 600);
+        assert_eq!(prior_digits.config().decimal_digits, 1);
+        assert_eq!(prior_digits.config().mag, 2000);
+        assert_eq!(prior_digits.pk_resolution_or(300), 600);
+        prior_digits.freeze_output_settings(4, 1500, 300);
+        assert_eq!(prior_digits.config().mag, 2000);
+        assert_eq!(prior_digits.pk_resolution_or(72), 600);
+    }
+
+    #[test]
+    fn shell_snapshot_rejects_frozen_shipout_settings_and_pk_resolution() {
+        let unfrozen = PdfDocument::new("article.pdf".to_string(), config());
+        let snapshot = unfrozen
+            .capture_shell_snapshot()
+            .expect("unfrozen pre-first-shipout shell captures");
+        let restored = PdfDocument::from_shell_snapshot(snapshot.clone())
+            .expect("unfrozen shell snapshot restores");
+        assert!(!restored.digits_frozen());
+        assert!(!restored.page_settings_frozen());
+        assert_eq!(restored.pk_resolution_or(600), 600);
+
+        let mut after_form = PdfDocument::new("article.pdf".to_string(), config());
+        after_form.freeze_output_settings(3, 2000, 600);
+        let form_err = after_form
+            .capture_shell_snapshot()
+            .expect_err("post-immediate-form shell must not capture without PK resolution");
+        assert!(form_err.contains("digits_frozen=true"), "{form_err}");
+        assert!(form_err.contains("pk_resolution=600"), "{form_err}");
+
+        let mut after_rejected_page = PdfDocument::new("article.pdf".to_string(), config());
+        after_rejected_page.freeze_page_settings(3, 9, 1000, 600);
+        let page_err = after_rejected_page
+            .capture_shell_snapshot()
+            .expect_err("post-rejected-shipout shell must not capture without PK resolution");
+        assert!(page_err.contains("page_settings_frozen=true"), "{page_err}");
+        assert!(page_err.contains("pk_resolution=600"), "{page_err}");
+
+        let mut bad_order = snapshot.clone();
+        bad_order.page_settings_frozen = true;
+        let order_err = PdfDocument::from_shell_snapshot(bad_order)
+            .expect_err("invalid freeze order must still report ordering error");
+        assert!(order_err.contains("without freezing"), "{order_err}");
+
+        let mut frozen_digits = snapshot.clone();
+        frozen_digits.digits_frozen = true;
+        let digits_err = PdfDocument::from_shell_snapshot(frozen_digits)
+            .expect_err("frozen digits snapshot without PK resolution must be rejected");
+        assert!(digits_err.contains("serialized PK resolution"), "{digits_err}");
+
+        let mut frozen_both = snapshot;
+        frozen_both.digits_frozen = true;
+        frozen_both.page_settings_frozen = true;
+        let both_err = PdfDocument::from_shell_snapshot(frozen_both)
+            .expect_err("frozen page settings snapshot without PK resolution must be rejected");
+        assert!(both_err.contains("serialized PK resolution"), "{both_err}");
     }
 }
