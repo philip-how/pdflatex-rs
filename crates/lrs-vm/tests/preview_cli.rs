@@ -122,6 +122,7 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
     let mut pos = 8usize;
     let mut width = 0u32;
     let mut height = 0u32;
+    let mut channels = 0usize;
     let mut idat = Vec::new();
     while pos + 12 <= bytes.len() {
         let len = u32::from_be_bytes([
@@ -137,6 +138,12 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
             b"IHDR" => {
                 width = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
                 height = u32::from_be_bytes([body[4], body[5], body[6], body[7]]);
+                assert_eq!(body[8], 8, "expected 8-bit PNG samples");
+                channels = match body[9] {
+                    0 => 1,
+                    2 => 3,
+                    value => panic!("unexpected PNG color type {value}"),
+                };
             }
             b"IDAT" => idat.extend_from_slice(body),
             b"IEND" => break,
@@ -147,12 +154,19 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
     flate2::read::ZlibDecoder::new(idat.as_slice())
         .read_to_end(&mut raw)
         .expect("inflate PNG IDAT");
-    let stride = 1 + (width as usize) * 3;
+    assert_ne!(channels, 0, "missing PNG IHDR");
+    let stride = 1 + (width as usize) * channels;
     assert_eq!(raw.len(), stride * (height as usize));
     let mut rgb = Vec::with_capacity((width as usize) * (height as usize) * 3);
     for row in raw.chunks_exact(stride) {
         assert_eq!(row[0], 0);
-        rgb.extend_from_slice(&row[1..]);
+        if channels == 1 {
+            for &gray in &row[1..] {
+                rgb.extend_from_slice(&[gray; 3]);
+            }
+        } else {
+            rgb.extend_from_slice(&row[1..]);
+        }
     }
     (width, height, rgb)
 }
