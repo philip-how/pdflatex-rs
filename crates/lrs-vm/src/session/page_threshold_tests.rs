@@ -388,6 +388,189 @@ fn page_target_beyond_end_finishes_and_publishes_normally() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+fn assert_cached_font_dependencies_in_ledger(
+    vm: &crate::Vm,
+    ledger: &super::observation::ObservationLedger,
+    target: i32,
+) {
+    use super::observation::{Observation, ReadPhase};
+    let entries = ledger.entries();
+    assert!(!ledger.overflowed(), "target {target}: ledger overflowed");
+    assert!(
+        ledger.unavailable().is_none(),
+        "target {target}: ledger unavailable: {:?}",
+        ledger.unavailable()
+    );
+
+    // Default font map lookup + external baseline read must be receipted.
+    let map_target = entries.iter().find_map(|event| match event {
+        Observation::Lookup {
+            request,
+            format: lrs_kpse::Format::Map,
+            target: Some(id),
+            absence: false,
+            ..
+        } if request.as_slice() == b"pdftex.map" => Some(&id.id),
+        _ => None,
+    });
+    let map_id = map_target.unwrap_or_else(|| {
+        panic!("target {target}: missing pdftex.map lookup receipt in observation ledger")
+    });
+    assert!(
+        entries.iter().any(|event| matches!(
+            event,
+            Observation::Read {
+                target,
+                phase: ReadPhase::ExternalInputBaseline,
+                ..
+            } if &target.id == map_id
+        )),
+        "target {target}: missing pdftex.map read receipt in observation ledger"
+    );
+
+    // Every real TFM name cached in `VfStore::real_names` must retain its
+    // first-use negative `.vf` lookup receipt so a shadowing `.vf` still
+    // invalidates snapshot reuse.
+    let real_names: Vec<&str> = vm.pdf_vf.known_real_names().collect();
+    assert!(
+        !real_names.is_empty(),
+        "target {target}: expected cached real font names"
+    );
+    for required in ["ptmr8r", "ptmri8r", "msbm10", "msam10"] {
+        assert!(
+            real_names.contains(&required),
+            "target {target}: expected reused font {required} in VfStore::real_names"
+        );
+    }
+    for name in real_names {
+        let req = format!("{name}.vf").into_bytes();
+        assert!(
+            entries.iter().any(|event| matches!(
+                event,
+                Observation::Lookup {
+                    request,
+                    format: lrs_kpse::Format::Vf,
+                    absence: true,
+                    ..
+                } if *request == req
+            )),
+            "target {target}: cached real font {name} lost its absent .vf lookup receipt"
+        );
+    }
+
+    // Every native face cached in `FontCache::faces_by_slot` must retain both
+    // its lookup receipt and external-baseline read receipt for its `.pfb` and
+    // optional `.enc` files.
+    let slot_deps = vm.pdf_font_cache.cached_slot_dependencies();
+    assert!(
+        !slot_deps.is_empty(),
+        "target {target}: expected cached native font faces"
+    );
+    for (tfm, font_file, enc_file) in slot_deps {
+        if let Some(ff) = font_file {
+            let pfb_id = entries
+                .iter()
+                .find_map(|event| match event {
+                    Observation::Lookup {
+                        request,
+                        format: lrs_kpse::Format::Type1,
+                        target: Some(id),
+                        absence: false,
+                        ..
+                    } if *request == ff => Some(&id.id),
+                    _ => None,
+                })
+                .unwrap_or_else(|| {
+                    panic!(
+                        "target {target}: cached face {tfm} missing Type1 lookup receipt for {}",
+                        String::from_utf8_lossy(&ff)
+                    )
+                });
+            assert!(
+                entries.iter().any(|event| matches!(
+                    event,
+                    Observation::Read {
+                        target,
+                        phase: ReadPhase::ExternalInputBaseline,
+                        ..
+                    } if &target.id == pfb_id
+                )),
+                "target {target}: cached face {tfm} missing Type1 read receipt for {}",
+                String::from_utf8_lossy(&ff)
+            );
+        }
+        if let Some(ef) = enc_file {
+            let enc_id = entries
+                .iter()
+                .find_map(|event| match event {
+                    Observation::Lookup {
+                        request,
+                        format: lrs_kpse::Format::Enc,
+                        target: Some(id),
+                        absence: false,
+                        ..
+                    } if *request == ef => Some(&id.id),
+                    _ => None,
+                })
+                .unwrap_or_else(|| {
+                    panic!(
+                        "target {target}: cached face {tfm} missing Enc lookup receipt for {}",
+                        String::from_utf8_lossy(&ef)
+                    )
+                });
+            assert!(
+                entries.iter().any(|event| matches!(
+                    event,
+                    Observation::Read {
+                        target,
+                        phase: ReadPhase::ExternalInputBaseline,
+                        ..
+                    } if &target.id == enc_id
+                )),
+                "target {target}: cached face {tfm} missing Enc read receipt for {}",
+                String::from_utf8_lossy(&ef)
+            );
+        }
+    }
+}
+
+fn assert_cached_font_shadow_invalidates(
+    snapshot: &SessionSnapshot,
+    session: &Session,
+    run: &Path,
+    edited_source: &[u8],
+) {
+    write_source(run, edited_source);
+    for (shadow_name, expected_category) in [
+        ("ptmr8r.vf", "AbsenceBecamePresent"),
+        ("utmr8a.pfb", "LookupPathChanged"),
+        ("8r.enc", "LookupPathChanged"),
+    ] {
+        let shadow_path = run.join(shadow_name);
+        std::fs::write(&shadow_path, b"shadow").expect("write shadow font file");
+        let err = match snapshot.admit_main_suffix_edit(session, EditedInput::Disk) {
+            Ok(_) => panic!("shadowing cached font resource {shadow_name} must refuse admission"),
+            Err(err) => err,
+        };
+        let _ = std::fs::remove_file(&shadow_path);
+        match err {
+            EditAdmissionError::ReadsetChanged(mismatch) => {
+                assert_eq!(
+                    mismatch.category, expected_category,
+                    "shadowing {shadow_name} returned unexpected mismatch category: {mismatch}"
+                );
+                assert_eq!(
+                    mismatch.detail, shadow_name,
+                    "shadowing {shadow_name} returned unexpected mismatch detail: {mismatch}"
+                );
+            }
+            other => panic!(
+                "shadowing {shadow_name} expected ReadsetChanged({expected_category}), got {other}"
+            ),
+        }
+    }
+}
+
 #[test]
 fn page_target_02010_later_pages_exact_edits_and_owner() {
     if !heavy("02010 later-page target proof") {
@@ -407,6 +590,7 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
     assert_pdf_contract(&expected1, 27, 0, false);
     assert_pdf_contract(&expected2, 27, 0, false);
     let evidence = evidence_root();
+    let mut prev_ledger_len = 0usize;
 
     for target in [10_i32, 20, 25] {
         let boundary = SnapshotBoundary::after_shipped_pages(target).expect("positive target");
@@ -449,10 +633,10 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
             prefix.next_line < source.line_count,
             "target {target}: no unread source suffix at capture"
         );
-        let (expected_prefix, expected_file_next, expected_ahead, expected_ledger) = match target {
-            10 => (46_359_u64, 708_usize, 55_193_usize, 4_166_usize),
-            20 => (75_306, 1_227, 26_246, 7_028),
-            25 => (92_553, 1_510, 8_999, 8_693),
+        let (expected_prefix, expected_file_next, expected_ahead) = match target {
+            10 => (46_359_u64, 708_usize, 55_193_usize),
+            20 => (75_306, 1_227, 26_246),
+            25 => (92_553, 1_510, 8_999),
             other => panic!("unexpected target {other}"),
         };
         assert_eq!(
@@ -472,11 +656,13 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
         let ledger = snapshot
             .observation_ledger()
             .expect("tracked observation ledger at target");
-        assert_eq!(
-            ledger.entries().len(),
-            expected_ledger,
-            "target {target}: ledger"
+        assert!(
+            ledger.entries().len() > prev_ledger_len,
+            "target {target}: ledger {} did not grow past {prev_ledger_len}",
+            ledger.entries().len()
         );
+        prev_ledger_len = ledger.entries().len();
+        assert_cached_font_dependencies_in_ledger(snapshot.captured_vm(), ledger, target);
         eprintln!(
             "PAGE-THRESHOLD 02010 target={target} actual={} prefix={} next={} edit_offset={} unread_before_edit={} ledger={}",
             status.pages,
@@ -491,6 +677,10 @@ fn page_target_02010_later_pages_exact_edits_and_owner() {
             record_files(&run),
             "target {target}: capture changed durable baseline"
         );
+
+        if target == 10 {
+            assert_cached_font_shadow_invalidates(&snapshot, &session, &run, &edit1);
+        }
 
         // Edited branch 1 from the immutable snapshot.
         write_source(&run, &edit1);

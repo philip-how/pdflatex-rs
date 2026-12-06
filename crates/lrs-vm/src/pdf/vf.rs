@@ -559,6 +559,11 @@ impl VfStore {
         self.real_names.insert(tfm_name.to_string());
     }
 
+    #[cfg(test)]
+    pub(crate) fn known_real_names(&self) -> impl Iterator<Item = &str> {
+        self.real_names.iter().map(String::as_str)
+    }
+
     pub fn font(&self, font: FontId) -> Option<Rc<ParsedVf>> {
         self.fonts
             .get(font.0 as usize)
