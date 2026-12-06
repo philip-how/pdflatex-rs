@@ -363,6 +363,61 @@ pub(super) fn validate_limits(limits: PreviewRasterLimits) -> Result<u64, Previe
     Ok(limits.timeout.as_millis().min(u64::MAX as u128) as u64)
 }
 
+pub(super) fn validate_viewport_geometry(
+    vp: PixelViewport,
+    max_width: u32,
+    max_height: u32,
+    max_pixels: usize,
+) -> Result<usize, PreviewRasterError> {
+    if vp.width == 0 || vp.height == 0 {
+        return Err(PreviewRasterError::InvalidGeometry(format!(
+            "viewport dimensions {}x{} must be non-zero",
+            vp.width, vp.height
+        )));
+    }
+    // Poppler parses crop coordinates as 32-bit signed `int`.
+    if i32::try_from(vp.x).is_err()
+        || i32::try_from(vp.y).is_err()
+        || i32::try_from(vp.width).is_err()
+        || i32::try_from(vp.height).is_err()
+    {
+        return Err(PreviewRasterError::InvalidGeometry(format!(
+            "viewport ({}, {}, {}x{}) exceeds i32 coordinate range",
+            vp.x, vp.y, vp.width, vp.height
+        )));
+    }
+    let x_end = (vp.x as u64).checked_add(vp.width as u64);
+    let y_end = (vp.y as u64).checked_add(vp.height as u64);
+    if x_end.is_none_or(|end| end > i32::MAX as u64)
+        || y_end.is_none_or(|end| end > i32::MAX as u64)
+    {
+        return Err(PreviewRasterError::InvalidGeometry(format!(
+            "viewport extent ({}+{}, {}+{}) overflows i32 coordinate range",
+            vp.x, vp.width, vp.y, vp.height
+        )));
+    }
+    if vp.width > max_width || vp.height > max_height {
+        return Err(PreviewRasterError::InvalidGeometry(format!(
+            "viewport {}x{} exceeds max dimensions {}x{}",
+            vp.width, vp.height, max_width, max_height
+        )));
+    }
+    let pixels = (vp.width as usize)
+        .checked_mul(vp.height as usize)
+        .ok_or_else(|| {
+            PreviewRasterError::InvalidGeometry("viewport pixel count overflow".into())
+        })?;
+    if pixels > max_pixels {
+        return Err(PreviewRasterError::InvalidGeometry(format!(
+            "viewport pixel count {pixels} exceeds max_pixels {max_pixels}",
+        )));
+    }
+    let _rgba_bytes = pixels.checked_mul(4).ok_or_else(|| {
+        PreviewRasterError::InvalidGeometry("viewport RGBA byte count overflow".into())
+    })?;
+    Ok(pixels)
+}
+
 pub(super) fn validate_request_common(
     pdf_bytes: &[u8],
     request: PreviewRasterRequest,
@@ -399,53 +454,7 @@ pub(super) fn validate_request_common(
     match request.region {
         PreviewRasterRegion::FullPage => Ok(None),
         PreviewRasterRegion::Viewport(vp) => {
-            if vp.width == 0 || vp.height == 0 {
-                return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport dimensions {}x{} must be non-zero",
-                    vp.width, vp.height
-                )));
-            }
-            // Poppler parses crop coordinates as 32-bit signed `int`.
-            if i32::try_from(vp.x).is_err()
-                || i32::try_from(vp.y).is_err()
-                || i32::try_from(vp.width).is_err()
-                || i32::try_from(vp.height).is_err()
-            {
-                return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport ({}, {}, {}x{}) exceeds i32 coordinate range",
-                    vp.x, vp.y, vp.width, vp.height
-                )));
-            }
-            let x_end = (vp.x as u64).checked_add(vp.width as u64);
-            let y_end = (vp.y as u64).checked_add(vp.height as u64);
-            if x_end.is_none_or(|end| end > i32::MAX as u64)
-                || y_end.is_none_or(|end| end > i32::MAX as u64)
-            {
-                return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport extent ({}+{}, {}+{}) overflows i32 coordinate range",
-                    vp.x, vp.width, vp.y, vp.height
-                )));
-            }
-            if vp.width > max_width || vp.height > max_height {
-                return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport {}x{} exceeds max dimensions {}x{}",
-                    vp.width, vp.height, max_width, max_height
-                )));
-            }
-            let pixels = (vp.width as usize)
-                .checked_mul(vp.height as usize)
-                .ok_or_else(|| {
-                    PreviewRasterError::InvalidGeometry("viewport pixel count overflow".into())
-                })?;
-            if pixels > max_pixels {
-                return Err(PreviewRasterError::InvalidGeometry(format!(
-                    "viewport pixel count {pixels} exceeds max_pixels {max_pixels}",
-                )));
-            }
-            let _rgba_bytes = pixels.checked_mul(4).ok_or_else(|| {
-                PreviewRasterError::InvalidGeometry("viewport RGBA byte count overflow".into())
-            })?;
-            Ok(Some(pixels))
+            validate_viewport_geometry(vp, max_width, max_height, max_pixels).map(Some)
         }
     }
 }
