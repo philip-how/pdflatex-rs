@@ -791,3 +791,182 @@ Page one body text.
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_watch_close_rename_and_partial_write_coalescing() {
+    use std::io::Write as _;
+
+    let Some(format) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        eprintln!("skipping preview_cli watch event test: pdftoppm missing");
+        return;
+    }
+
+    let root = scratch_dir("watch-events");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    let doc_v0 = "\
+\\documentclass{article}
+\\begin{document}
+\\section{First}
+Page one body text.
+\\newpage
+\\section{Second}
+Page two INITIAL marker text.
+\\newpage
+\\section{Third}
+Page three tail text.
+\\end{document}
+";
+    let main_tex = doc_dir.join("main.tex");
+    std::fs::write(&main_tex, doc_v0).unwrap();
+    for pass in 1..=2 {
+        let oneshot = Command::new(lrs_vm_bin())
+            .current_dir(&doc_dir)
+            .args([
+                &format!("-fmt={}", format.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("baseline oneshot");
+        assert!(
+            oneshot.status.success(),
+            "baseline pass {pass} failed: {}",
+            String::from_utf8_lossy(&oneshot.stderr)
+        );
+    }
+
+    let output_png = out_dir.join("page2.png");
+    let worker = resolve_worker();
+    let mut cmd = Command::new(lrs_vm_bin());
+    cmd.current_dir(&doc_dir)
+        .args([
+            "preview",
+            "--watch",
+            "--page-only",
+            "--fmt",
+            &format.display().to_string(),
+            "--page",
+            "2",
+            "--dpi",
+            "120",
+            "--output",
+            &output_png.display().to_string(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    if let Some(ref w) = worker {
+        cmd.args(["--worker", &w.display().to_string()]);
+    }
+    cmd.arg("main.tex");
+
+    let mut child = cmd.spawn().expect("spawn lrs-vm preview --watch --page-only");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let mut guard = ChildGuard::new(child);
+    let (tx, rx) = mpsc::channel::<String>();
+    let reader = std::thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines() {
+            match line {
+                Ok(line) => {
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let recv = |label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for status ({label}): {e}"))
+    };
+
+    let line1 = recv("initial");
+    assert!(line1.starts_with("ok rev=1 mode=fresh page=2 "), "{line1}");
+    let png_v0 = std::fs::read(&output_png).unwrap();
+
+    // 1. Ordinary in-place write + close (IN_MODIFY + IN_CLOSE_WRITE).
+    let doc_v1 = doc_v0.replace("INITIAL", "INPLACE1");
+    std::fs::write(&main_tex, &doc_v1).unwrap();
+    let line2 = recv("in-place close-write");
+    assert!(
+        line2.starts_with("ok rev=2 mode=page-only page=2 checkpoint=p1 ")
+            && line2.contains(" commit=skipped "),
+        "unexpected in-place status: {line2}"
+    );
+    let png_v1 = std::fs::read(&output_png).unwrap();
+    assert_ne!(png_v1, png_v0);
+
+    // 2. Atomic editor save (write sibling temp file -> close -> rename onto main.tex -> IN_MOVED_TO).
+    let doc_v2 = doc_v0.replace("INITIAL", "ATOMIC02");
+    let tmp_tex = doc_dir.join(".main.tex.editor.tmp");
+    {
+        let mut f = std::fs::File::create(&tmp_tex).unwrap();
+        f.write_all(doc_v2.as_bytes()).unwrap();
+        f.flush().unwrap();
+    }
+    // Writing/closing the unrelated temp file must not trigger a spurious rebuild.
+    assert!(
+        rx.recv_timeout(Duration::from_millis(60)).is_err(),
+        "unrelated temp file close must not wake watch loop"
+    );
+    std::fs::rename(&tmp_tex, &main_tex).unwrap();
+    let line3 = recv("atomic rename");
+    assert!(
+        line3.starts_with("ok rev=3 mode=page-only page=2 checkpoint=p1 ")
+            && line3.contains(" commit=skipped "),
+        "unexpected atomic rename status: {line3}"
+    );
+    let png_v2 = std::fs::read(&output_png).unwrap();
+    assert_ne!(png_v2, png_v1);
+
+    // 3. Chunked partial write: truncate and write first half (missing \end{document}),
+    //    pause 20ms while fd remains open (IN_MODIFY without IN_CLOSE_WRITE), then write
+    //    remainder and close -> watcher must coalesce until close and emit clean ok rev=4
+    //    with no premature TeX error.
+    let doc_v3 = doc_v0.replace("INITIAL", "PARTIAL3");
+    let split = doc_v3.find("PARTIAL3").expect("marker") + 4;
+    let (head, tail) = doc_v3.split_at(split);
+    {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&main_tex)
+            .unwrap();
+        f.write_all(head.as_bytes()).unwrap();
+        f.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        f.write_all(tail.as_bytes()).unwrap();
+        f.flush().unwrap();
+    }
+    let line4 = recv("chunked partial write");
+    assert!(
+        line4.starts_with("ok rev=4 mode=page-only page=2 checkpoint=p1 ")
+            && line4.contains(" commit=skipped "),
+        "partial write must coalesce until close without premature error, got: {line4}"
+    );
+    let png_v3 = std::fs::read(&output_png).unwrap();
+    assert_ne!(png_v3, png_v2);
+    assert!(
+        rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        "no duplicate status line after settled partial write"
+    );
+
+    let pid = guard.id() as libc::pid_t;
+    let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+    assert_eq!(rc, 0, "SIGTERM failed");
+    let status = guard.wait_timeout(Duration::from_secs(5));
+    assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+    let _ = reader.join();
+
+    let _ = std::fs::remove_dir_all(&root);
+}
