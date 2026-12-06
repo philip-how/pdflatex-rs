@@ -25,6 +25,9 @@
 //! - device/FIFO/socket output targets are refused explicitly;
 //! - publication is per-attempt and not crash-atomic across files.
 
+mod cli_preview;
+#[cfg(test)]
+mod cli_preview_tests;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;
@@ -61,6 +64,8 @@ pub(crate) mod snapshot_tests;
 #[cfg(test)]
 mod tests;
 
+#[allow(unused_imports)]
+pub(crate) use cli_preview::run_preview_cli;
 #[allow(unused_imports)]
 pub(crate) use continuity::{
     ContinuityAdmission, ContinuityCommitGuard, ContinuityCommitSeal, ContinuityError,
