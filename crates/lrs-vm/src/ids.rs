@@ -105,10 +105,67 @@ impl serde::Serialize for TokenTable {
 
 impl<'de> serde::Deserialize<'de> for TokenTable {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<TokenTable, D::Error> {
-        let lists: Vec<Vec<Token>> = serde::Deserialize::deserialize(deserializer)?;
-        Ok(TokenTable {
-            lists: lists.into_iter().map(TokenList::new).collect(),
-        })
+        struct ScratchList<'a>(&'a mut Vec<Token>);
+
+        impl<'de> serde::de::DeserializeSeed<'de> for ScratchList<'_> {
+            type Value = TokenList;
+
+            fn deserialize<D: serde::Deserializer<'de>>(
+                self,
+                deserializer: D,
+            ) -> Result<Self::Value, D::Error> {
+                struct ListVisitor<'a>(&'a mut Vec<Token>);
+                impl<'de> serde::de::Visitor<'de> for ListVisitor<'_> {
+                    type Value = TokenList;
+
+                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                        f.write_str("a sequence of tokens")
+                    }
+
+                    fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                        self,
+                        mut seq: A,
+                    ) -> Result<Self::Value, A::Error> {
+                        self.0.clear();
+                        if let Some(hint) = seq.size_hint() {
+                            let reserve = hint.min(1 << 16);
+                            if self.0.capacity() < reserve {
+                                self.0.reserve(reserve - self.0.len());
+                            }
+                        }
+                        while let Some(tok) = seq.next_element()? {
+                            self.0.push(tok);
+                        }
+                        Ok(TokenList::from_slice(self.0))
+                    }
+                }
+                deserializer.deserialize_seq(ListVisitor(self.0))
+            }
+        }
+
+        struct TableVisitor;
+        impl<'de> serde::de::Visitor<'de> for TableVisitor {
+            type Value = TokenTable;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a token-list table")
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
+                let mut lists = Vec::with_capacity(cap);
+                let mut scratch = Vec::with_capacity(64);
+                while let Some(list) = seq.next_element_seed(ScratchList(&mut scratch))? {
+                    lists.push(list);
+                }
+                Ok(TokenTable { lists })
+            }
+        }
+
+        deserializer.deserialize_seq(TableVisitor)
     }
 }
 

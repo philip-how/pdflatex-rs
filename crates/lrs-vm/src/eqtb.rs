@@ -1119,14 +1119,149 @@ pub struct CsTable {
     hash: HashMap<Vec<u8>, CsId>,
 }
 
+/// Format representation of [`CsTable::hash`]: serializes as a deterministic
+/// sorted sequence of `(Vec<u8>, CsId)` entries, and deserializes directly into
+/// the runtime `HashMap` via bulk byte-slice reads without an intermediate `Vec`.
+enum FormatCsHash {
+    Sorted(Vec<(Vec<u8>, CsId)>),
+    Map(HashMap<Vec<u8>, CsId>),
+}
+
+impl serde::Serialize for FormatCsHash {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            FormatCsHash::Sorted(entries) => entries.serialize(serializer),
+            FormatCsHash::Map(map) => {
+                let mut sorted: Vec<(&[u8], CsId)> =
+                    map.iter().map(|(k, &v)| (k.as_slice(), v)).collect();
+                sorted.sort_by(|a, b| a.0.cmp(b.0));
+                use serde::ser::SerializeSeq as _;
+                let mut seq = serializer.serialize_seq(Some(sorted.len()))?;
+                for (k, v) in sorted {
+                    // Serialize as `(Vec<u8>, CsId)` sequence layout (u64 len + bytes + u32).
+                    seq.serialize_element(&(k.to_vec(), v))?;
+                }
+                seq.end()
+            }
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for FormatCsHash {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CsHashVisitor;
+        impl<'de> serde::de::Visitor<'de> for CsHashVisitor {
+            type Value = FormatCsHash;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a sequence of (name, CsId) entries")
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> Result<Self::Value, A::Error> {
+                let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
+                let mut map = HashMap::with_capacity(cap);
+                while let Some((crate::snapshot::BulkByteVec(name), cs)) = seq.next_element()? {
+                    map.insert(name, cs);
+                }
+                Ok(FormatCsHash::Map(map))
+            }
+        }
+        deserializer.deserialize_seq(CsHashVisitor)
+    }
+}
+
+fn de_opt_byte_vec_list<'de, D>(deserializer: D) -> Result<Vec<Option<Vec<u8>>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct NamesVisitor;
+    impl<'de> serde::de::Visitor<'de> for NamesVisitor {
+        type Value = Vec<Option<Vec<u8>>>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a sequence of optional control-sequence names")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
+            let mut out = Vec::with_capacity(cap);
+            while let Some(opt) = seq.next_element::<Option<crate::snapshot::BulkByteVec>>()? {
+                out.push(opt.map(|b| b.0));
+            }
+            Ok(out)
+        }
+    }
+    deserializer.deserialize_seq(NamesVisitor)
+}
+
+fn de_primitive_names<'de, D>(deserializer: D) -> Result<BTreeSet<Vec<u8>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct PrimNamesVisitor;
+    impl<'de> serde::de::Visitor<'de> for PrimNamesVisitor {
+        type Value = BTreeSet<Vec<u8>>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a set of primitive names")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut out = BTreeSet::new();
+            while let Some(crate::snapshot::BulkByteVec(name)) = seq.next_element()? {
+                out.insert(name);
+            }
+            Ok(out)
+        }
+    }
+    deserializer.deserialize_seq(PrimNamesVisitor)
+}
+
+fn de_primitives<'de, D>(deserializer: D) -> Result<Vec<(Vec<u8>, (u16, i32))>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct PrimsVisitor;
+    impl<'de> serde::de::Visitor<'de> for PrimsVisitor {
+        type Value = Vec<(Vec<u8>, (u16, i32))>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a sequence of primitive meanings")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let cap = seq.size_hint().unwrap_or(0).min(1 << 14);
+            let mut out = Vec::with_capacity(cap);
+            while let Some((crate::snapshot::BulkByteVec(name), val)) = seq.next_element()? {
+                out.push((name, val));
+            }
+            Ok(out)
+        }
+    }
+    deserializer.deserialize_seq(PrimsVisitor)
+}
+
 /// Format representation of [`CsTable`]: names in id order plus the lookup
 /// map as sorted entries.  Sorting keeps the snapshot deterministic
 /// (`HashMap` iteration order is not), while preserving which names are
 /// deliberately absent from the map (frozen font identifiers).
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct FormatCsTable {
+    #[serde(deserialize_with = "de_opt_byte_vec_list")]
     names: Vec<Option<Vec<u8>>>,
-    hash: Vec<(Vec<u8>, CsId)>,
+    hash: FormatCsHash,
 }
 
 impl CsTable {
@@ -1248,16 +1383,20 @@ impl CsTable {
         sorted_hash.sort_by(|a, b| a.0.cmp(&b.0));
         FormatCsTable {
             names: flat_names,
-            hash: sorted_hash,
+            hash: FormatCsHash::Sorted(sorted_hash),
         }
     }
 
     fn restore_format(value: FormatCsTable) -> CsTable {
+        let hash = match value.hash {
+            FormatCsHash::Sorted(entries) => entries.into_iter().collect(),
+            FormatCsHash::Map(map) => map,
+        };
         CsTable {
             base: None,
             names: value.names,
             overrides: Vec::new(),
-            hash: value.hash.into_iter().collect(),
+            hash,
         }
     }
     fn new() -> CsTable {
@@ -1556,7 +1695,9 @@ pub struct Eqtb {
 pub(crate) struct FormatEqtb {
     pub cs: FormatCsTable,
     pub meanings: Vec<FormatMeaning>,
+    #[serde(deserialize_with = "de_primitive_names")]
     pub primitive_names: BTreeSet<Vec<u8>>,
+    #[serde(deserialize_with = "de_primitives")]
     pub primitives: Vec<(Vec<u8>, (u16, i32))>,
     pub save_stack: Vec<FormatSaveEntry>,
     pub cur_level: Level,
