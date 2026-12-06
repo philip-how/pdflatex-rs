@@ -24,3 +24,7 @@ lopdf.workspace = true
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 md-5 = "0.10"
 sha2 = "0.10"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Scoped pure-Rust fast deflate for live interactive preview PNG encoding only.
+zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }

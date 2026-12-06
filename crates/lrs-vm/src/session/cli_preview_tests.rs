@@ -48,6 +48,7 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
     let mut pos = 8usize;
     let mut width = 0u32;
     let mut height = 0u32;
+    let mut color_type = 0u8;
     let mut saw_ihdr = false;
     let mut saw_iend = false;
     let mut idat = Vec::new();
@@ -83,7 +84,11 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
                 width = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
                 height = u32::from_be_bytes([body[4], body[5], body[6], body[7]]);
                 assert_eq!(body[8], 8, "expected 8-bit depth");
-                assert_eq!(body[9], 2, "expected RGB color type 2");
+                color_type = body[9];
+                assert!(
+                    color_type == 0 || color_type == 2,
+                    "expected Grayscale (0) or RGB (2) color type, got {color_type}"
+                );
                 assert_eq!(body[10], 0);
                 assert_eq!(body[11], 0);
                 assert_eq!(body[12], 0);
@@ -103,12 +108,19 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
     flate2::read::ZlibDecoder::new(idat.as_slice())
         .read_to_end(&mut raw)
         .expect("inflate IDAT");
-    let stride = 1 + (width as usize) * 3;
+    let channels = if color_type == 0 { 1usize } else { 3usize };
+    let stride = 1 + (width as usize) * channels;
     assert_eq!(raw.len(), stride * (height as usize));
     let mut rgb = Vec::with_capacity((width as usize) * (height as usize) * 3);
     for row in raw.chunks_exact(stride) {
         assert_eq!(row[0], 0, "expected filter type 0");
-        rgb.extend_from_slice(&row[1..]);
+        if color_type == 0 {
+            for &g in &row[1..] {
+                rgb.extend_from_slice(&[g, g, g]);
+            }
+        } else {
+            rgb.extend_from_slice(&row[1..]);
+        }
     }
     (width, height, rgb)
 }
@@ -405,6 +417,86 @@ fn cli_preview_png_encoder_roundtrip_and_helpers() {
     );
     assert!(encode_rgba_as_rgb_png(0, 2, &[]).is_err());
     assert!(encode_rgba_as_rgb_png(2, 2, &[0u8; 8]).is_err());
+
+    // Grayscale preview page encodes losslessly as standard color_type=0 (compact)
+    // and decodes to exact RGB triples; introducing a single non-gray pixel anywhere
+    // (including off the sampled probe rows) switches cleanly to color_type=2 RGB.
+    let (gw, gh) = (65u32, 35u32);
+    let mut gray_rgba = vec![255u8; (gw * gh * 4) as usize];
+    for y in 0..gh {
+        for x in 0..gw {
+            if (x + y * 3) % 11 == 0 {
+                let g = ((x * 7 + y * 13) & 0xFF) as u8;
+                let idx = ((y * gw + x) * 4) as usize;
+                gray_rgba[idx] = g;
+                gray_rgba[idx + 1] = g;
+                gray_rgba[idx + 2] = g;
+                gray_rgba[idx + 3] = 255;
+            }
+        }
+    }
+    let gray_png = encode_rgba_as_rgb_png(gw, gh, &gray_rgba).expect("encode grayscale PNG");
+    let parsed_gray =
+        crate::pdf::image::parse_image(&gray_png, Some(crate::pdf::PdfImageKind::Png))
+            .expect("valid grayscale PNG");
+    assert_eq!(parsed_gray.png.as_ref().unwrap().color_type, 0);
+    let (dw, dh, decoded_gray_rgb) = decode_rgb_png(&gray_png);
+    assert_eq!((dw, dh), (gw, gh));
+    let expected_gray_rgb: Vec<u8> = gray_rgba
+        .chunks_exact(4)
+        .flat_map(|px| [px[0], px[1], px[2]])
+        .collect();
+    assert_eq!(decoded_gray_rgb, expected_gray_rgb);
+
+    // Put a single non-gray pixel on an unprobed row (row 1, last pixel).
+    let mut tinted_rgba = gray_rgba.clone();
+    let tint_idx = ((1 * gw + (gw - 1)) * 4) as usize;
+    tinted_rgba[tint_idx] = 10;
+    tinted_rgba[tint_idx + 1] = 20;
+    tinted_rgba[tint_idx + 2] = 200;
+    let rgb_png = encode_rgba_as_rgb_png(gw, gh, &tinted_rgba).expect("encode tinted RGB PNG");
+    let parsed_rgb =
+        crate::pdf::image::parse_image(&rgb_png, Some(crate::pdf::PdfImageKind::Png))
+            .expect("valid RGB PNG");
+    assert_eq!(parsed_rgb.png.as_ref().unwrap().color_type, 2);
+    assert!(
+        gray_png.len() < rgb_png.len(),
+        "expected grayscale PNG ({}) to be smaller than RGB PNG ({})",
+        gray_png.len(),
+        rgb_png.len()
+    );
+    let (rw, rh, decoded_rgb) = decode_rgb_png(&rgb_png);
+    assert_eq!((rw, rh), (gw, gh));
+    let expected_tinted_rgb: Vec<u8> = tinted_rgba
+        .chunks_exact(4)
+        .flat_map(|px| [px[0], px[1], px[2]])
+        .collect();
+    assert_eq!(decoded_rgb, expected_tinted_rgb);
+
+    // Dense multi-color gradient RGBA stays valid, lossless, and compact.
+    let mut dense_rgba = Vec::with_capacity((gw * gh * 4) as usize);
+    for y in 0..gh {
+        for x in 0..gw {
+            dense_rgba.extend_from_slice(&[
+                (x * 4) as u8,
+                (y * 7) as u8,
+                ((x ^ y) * 3) as u8,
+                255,
+            ]);
+        }
+    }
+    let dense_png = encode_rgba_as_rgb_png(gw, gh, &dense_rgba).expect("encode dense RGB PNG");
+    let parsed_dense =
+        crate::pdf::image::parse_image(&dense_png, Some(crate::pdf::PdfImageKind::Png))
+            .expect("valid dense PNG");
+    assert_eq!(parsed_dense.png.as_ref().unwrap().color_type, 2);
+    assert!(dense_png.len() < dense_rgba.len());
+    let (_, _, decoded_dense) = decode_rgb_png(&dense_png);
+    let expected_dense: Vec<u8> = dense_rgba
+        .chunks_exact(4)
+        .flat_map(|px| [px[0], px[1], px[2]])
+        .collect();
+    assert_eq!(decoded_dense, expected_dense);
 
     // Error summarizer extracts TeX `! ` and `l.<N>` cleanly.
     let term = b"This is pdfTeX\n! Undefined control sequence.\n<recently read> \\bogus\nl.14 \\bogus{} text\n";
