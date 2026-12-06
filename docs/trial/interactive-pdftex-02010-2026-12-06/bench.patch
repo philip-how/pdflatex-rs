@@ -1,0 +1,717 @@
+diff --git a/crates/lrs-vm/src/session/retained_preview_tests.rs b/crates/lrs-vm/src/session/retained_preview_tests.rs
+index 7dbd5302..9766732c 100644
+--- a/crates/lrs-vm/src/session/retained_preview_tests.rs
++++ b/crates/lrs-vm/src/session/retained_preview_tests.rs
+@@ -6109,3 +6109,712 @@ fn paired_release_early_edit_pdf_resource_cache_perf() {
+     }
+     let _ = std::fs::remove_dir_all(&root);
+ }
++
++#[cfg(target_os = "linux")]
++#[ignore]
++#[test]
++fn paired_release_02010_interactive_vs_pdftex_perf() {
++    use std::fmt::Write as _;
++
++    const PDFTEX_BIN: &str = "/home/philip/.TinyTeX/bin/x86_64-linux/pdftex";
++    const PDFTEX_FMT: &str = "/home/philip/.TinyTeX/texmf-var/web2c/pdftex/pdflatex.fmt";
++    const EXPECTED_TEX_SHA: &str =
++        "8ecf590fbc2a202da305f93a9a7ccf9a6157493095ef45a68764929fb46e4375";
++    const EXPECTED_AUX_SHA: &str =
++        "d34aa778f18810919300ab5116623fa07f2dd6d4a297e942b045b99c69cffaca";
++
++    let Some(format) = require_format() else {
++        return;
++    };
++    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
++    assert!(Path::new(PDFTEX_BIN).is_file(), "pdftex missing at {PDFTEX_BIN}");
++    assert!(Path::new(PDFTEX_FMT).is_file(), "pdflatex.fmt missing at {PDFTEX_FMT}");
++
++    let fixture_02010 = Path::new(FIXTURE_02010_DIR);
++    assert!(
++        fixture_02010.join("main.tex").is_file() && fixture_02010.join("main.aux").is_file(),
++        "02010 fixture required at {FIXTURE_02010_DIR}"
++    );
++
++    let out_dir = PathBuf::from(
++        std::env::var("LRS_BENCH_OUT_DIR")
++            .expect("LRS_BENCH_OUT_DIR must be set"),
++    );
++    std::fs::create_dir_all(&out_dir).expect("create out_dir");
++
++    let worker_a_path = PathBuf::from(
++        std::env::var("LRS_BENCH_WORKER_A")
++            .expect("LRS_BENCH_WORKER_A must be set"),
++    );
++    let worker_b_p2_path = PathBuf::from(
++        std::env::var("LRS_BENCH_WORKER_B_P2")
++            .expect("LRS_BENCH_WORKER_B_P2 must be set"),
++    );
++    let worker_b_p27_path = PathBuf::from(
++        std::env::var("LRS_BENCH_WORKER_B_P27")
++            .expect("LRS_BENCH_WORKER_B_P27 must be set"),
++    );
++    assert!(worker_a_path.is_file(), "missing worker_a");
++    assert!(worker_b_p2_path.is_file(), "missing worker_b_p2");
++    assert!(worker_b_p27_path.is_file(), "missing worker_b_p27");
++
++    let fixture_tex_bytes = std::fs::read(fixture_02010.join("main.tex")).expect("read main.tex");
++    let fixture_aux_bytes = std::fs::read(fixture_02010.join("main.aux")).expect("read main.aux");
++    assert_eq!(
++        super::preview_tests::hex_sha256(&fixture_tex_bytes),
++        EXPECTED_TEX_SHA,
++        "02010 main.tex SHA mismatch"
++    );
++    assert_eq!(
++        super::preview_tests::hex_sha256(&fixture_aux_bytes),
++        EXPECTED_AUX_SHA,
++        "02010 main.aux SHA mismatch"
++    );
++    let original_source = String::from_utf8(fixture_tex_bytes).expect("utf8 main.tex");
++
++    let root = scratch("paired-02010-interactive-vs-pdftex");
++    let tpl = root.join("template-02010");
++    std::fs::create_dir_all(&tpl).expect("tpl dir");
++    for name in ["main.tex", "main.aux"] {
++        std::fs::copy(fixture_02010.join(name), tpl.join(name)).expect("copy 02010");
++    }
++
++    let vp = PixelViewport {
++        x: 150,
++        y: 700,
++        width: 900,
++        height: 600,
++    };
++    let req = PreviewRasterRequest::viewport(150, vp);
++
++    let run_pdftex = |dir: &Path| {
++        let output = Command::new(PDFTEX_BIN)
++            .current_dir(dir)
++            .env("SOURCE_DATE_EPOCH", "946684800")
++            .env("FORCE_SOURCE_DATE", "1")
++            .env("TZ", "UTC")
++            .env("LC_ALL", "C")
++            .env("LANG", "C")
++            .env("TMPDIR", "/var/tmp")
++            .args([
++                "-progname=pdflatex",
++                "-interaction=batchmode",
++                "-halt-on-error",
++                "-no-shell-escape",
++                &format!("-fmt={PDFTEX_FMT}"),
++                "-jobname=main",
++                "main.tex",
++            ])
++            .output()
++            .expect("spawn pdftex");
++        assert!(
++            output.status.success(),
++            "pdftex failed in {}: status={:?} stdout={} stderr={}",
++            dir.display(),
++            output.status,
++            String::from_utf8_lossy(&output.stdout),
++            String::from_utf8_lossy(&output.stderr)
++        );
++    };
++
++    let rgba_diff_stats = |a: &[u8], b: &[u8]| -> (usize, u8, f64) {
++        assert_eq!(a.len(), b.len(), "RGBA byte lengths differ");
++        assert_eq!(a.len() % 4, 0, "RGBA length not multiple of 4");
++        let mut diff_px = 0usize;
++        let mut max_ch = 0u8;
++        let mut sum_abs: u64 = 0;
++        for (pa, pb) in a.chunks_exact(4).zip(b.chunks_exact(4)) {
++            let mut px_diff = false;
++            for c in 0..4 {
++                let d = pa[c].abs_diff(pb[c]);
++                if d > 0 {
++                    px_diff = true;
++                    if d > max_ch {
++                        max_ch = d;
++                    }
++                    sum_abs += d as u64;
++                }
++            }
++            if px_diff {
++                diff_px += 1;
++            }
++        }
++        let mean_abs = sum_abs as f64 / a.len() as f64;
++        (diff_px, max_ch, mean_abs)
++    };
++
++    let ms = |ns: u128| ns as f64 / 1_000_000.0;
++    let msi = |ns: i128| ns as f64 / 1_000_000.0;
++    let stats_u128 = |vals: &[u128]| -> (u128, u128, u128, f64) {
++        let mut s = vals.to_vec();
++        s.sort_unstable();
++        let min = s[0];
++        let med = s[s.len() / 2];
++        let max = s[s.len() - 1];
++        let mean = s.iter().copied().sum::<u128>() as f64 / s.len() as f64;
++        (med, min, max, mean)
++    };
++    let stats_i128 = |vals: &[i128]| -> (i128, i128, i128, f64) {
++        let mut s = vals.to_vec();
++        s.sort_unstable();
++        let min = s[0];
++        let med = s[s.len() / 2];
++        let max = s[s.len() - 1];
++        let mean = s.iter().copied().sum::<i128>() as f64 / s.len() as f64;
++        (med, min, max, mean)
++    };
++    let stats_f64 = |vals: &[f64]| -> (f64, f64, f64, f64) {
++        let mut s = vals.to_vec();
++        s.sort_by(|a, b| a.total_cmp(b));
++        let min = s[0];
++        let med = s[s.len() / 2];
++        let max = s[s.len() - 1];
++        let mean = s.iter().sum::<f64>() / s.len() as f64;
++        (med, min, max, mean)
++    };
++
++    #[derive(Clone, Copy)]
++    enum ScenarioKind {
++        EarlyPage2EndPreamble,
++        LatePage27Page25Checkpoint,
++    }
++
++    let run_scenario = |kind: ScenarioKind| {
++        let (label, target_page_num, expected_cap_pages, worker_b_path): (
++            &str,
++            i32,
++            i32,
++            &Path,
++        ) = match kind {
++            ScenarioKind::EarlyPage2EndPreamble => {
++                ("p2_early_endpreamble", 2, 0, &worker_b_p2_path)
++            }
++            ScenarioKind::LatePage27Page25Checkpoint => {
++                ("p27_late_page25_checkpoint", 27, 25, &worker_b_p27_path)
++            }
++        };
++        let target_page = ShippedPageTarget::new(target_page_num).unwrap();
++        let scen_root = root.join(label);
++        let run_a_dir = scen_root.join("run-a-latex-rs");
++        let run_b_dir = scen_root.join("run-b-pdftex");
++        copy_tree_preserving(&tpl, &run_a_dir);
++        copy_tree_preserving(&tpl, &run_b_dir);
++
++        // --- One-time setup: Arm A (latex-rs Session + P0 + 4 retained checkpoints + warm worker A) ---
++        let t_a_sess = Instant::now();
++        let session = Session::new(&format, &run_a_dir, continuity_profile()).expect("session");
++        let a_sess_init_ns = t_a_sess.elapsed().as_nanos();
++
++        let t_a_p0 = Instant::now();
++        let mut p0 = session.start(disk_request()).expect("p0 start");
++        let run_token = p0.run_token().expect("run token").clone();
++        let mut pool = SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
++        let mut a_capture_only_ns = 0u128;
++
++        match p0
++            .try_run_until(SnapshotBoundary::EndPreamble)
++            .expect("EndPreamble")
++        {
++            RunUntil::Paused(st) => assert_eq!(st.pages, 0),
++            RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
++        }
++        let t_cap = Instant::now();
++        let _ = retain_paused(&mut pool, &session, &p0);
++        a_capture_only_ns += t_cap.elapsed().as_nanos();
++
++        for &page in &[10i32, 20, 25] {
++            match p0
++                .try_continue_until(ShippedPageTarget::new(page).unwrap())
++                .expect("capture page")
++            {
++                RunUntil::Paused(st) => assert_eq!(st.pages, page),
++                RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
++            }
++            let t_cap = Instant::now();
++            let _ = retain_paused(&mut pool, &session, &p0);
++            a_capture_only_ns += t_cap.elapsed().as_nanos();
++        }
++        let st_p0 = p0.try_continue().expect("finish p0");
++        assert!(!st_p0.exit_failure && st_p0.pages == 27);
++        let p0_commit = p0.commit().expect("commit p0");
++        assert_eq!(p0_commit.continuity_head, Some(1));
++        let a_p0_total_ns = t_a_p0.elapsed().as_nanos();
++        assert_eq!(
++            std::fs::read(run_a_dir.join("main.aux")).expect("read a p0 aux"),
++            fixture_aux_bytes,
++            "{label}: Arm A P0 aux diverged"
++        );
++
++        let t_wa = Instant::now();
++        let warm_a = WarmPopplerPreviewRasterizer::start(
++            &worker_a_path,
++            PreviewRasterLimits::default(),
++        )
++        .expect("start worker A");
++        let a_worker_start_ns = t_wa.elapsed().as_nanos();
++        assert_eq!(warm_a.poppler_version(), (25, 3, 0));
++        let wa_pid = warm_a.worker_pid().expect("worker A pid");
++        let mut backend_a = PreviewRasterBackend::WarmWorker(warm_a);
++
++        // --- One-time setup: Arm B (warm baseline pdfTeX P0 + separate warm worker B) ---
++        let t_b_p0 = Instant::now();
++        run_pdftex(&run_b_dir);
++        let b_p0_pdftex_ns = t_b_p0.elapsed().as_nanos();
++        assert_eq!(
++            std::fs::read(run_b_dir.join("main.aux")).expect("read b p0 aux"),
++            fixture_aux_bytes,
++            "{label}: Arm B P0 aux diverged"
++        );
++
++        let t_wb = Instant::now();
++        let mut worker_b = WarmPopplerPreviewRasterizer::start(
++            worker_b_path,
++            PreviewRasterLimits::default(),
++        )
++        .expect("start worker B");
++        let b_worker_start_ns = t_wb.elapsed().as_nanos();
++        assert_eq!(worker_b.poppler_version(), (25, 3, 0));
++        let wb_pid = worker_b.worker_pid().expect("worker B pid");
++        assert_ne!(wa_pid, wb_pid, "Arm A and Arm B must use separate worker processes");
++
++        // Save P0 PDFs and verify baseline P0 target-page viewport parity via pdftoppm
++        // (keeping both warm workers symmetrically cold entering warmup pair 1).
++        let p0_a_pdf = std::fs::read(run_a_dir.join("main.pdf")).expect("read a p0 pdf");
++        let p0_b_pdf = std::fs::read(run_b_dir.join("main.pdf")).expect("read b p0 pdf");
++        std::fs::write(out_dir.join(format!("{label}-p0-arm-a.pdf")), &p0_a_pdf)
++            .expect("write p0 a pdf");
++        std::fs::write(out_dir.join(format!("{label}-p0-arm-b.pdf")), &p0_b_pdf)
++            .expect("write p0 b pdf");
++        let p0_a_rgba = rasterize_oracle_page(
++            &p0_a_pdf,
++            target_page_num as usize,
++            req,
++            &scen_root.join("p0-a.pdf"),
++        );
++        let p0_b_rgba = rasterize_oracle_page(
++            &p0_b_pdf,
++            target_page_num as usize,
++            req,
++            &scen_root.join("p0-b.pdf"),
++        );
++        let (p0_diff_px, p0_max_ch, p0_mean_ch) =
++            rgba_diff_stats(&p0_a_rgba.rgba, &p0_b_rgba.rgba);
++
++        println!(
++            "\n=== SCENARIO={label} TARGET_PAGE={target_page_num} EXPECTED_CHECKPOINT={expected_cap_pages} VIEWPORT=150dpi:150,700,900x600 ==="
++        );
++        println!(
++            "SETUP: a_session_init={:.3}ms a_p0_total={:.3}ms a_p0_capture_only={:.3}ms a_worker_start={:.3}ms (pid={wa_pid}) | b_p0_pdftex={:.3}ms b_worker_start={:.3}ms (pid={wb_pid}) | p0_parity diff_px={p0_diff_px} max_ch={p0_max_ch} mean_abs_ch={p0_mean_ch:.6}",
++            ms(a_sess_init_ns),
++            ms(a_p0_total_ns),
++            ms(a_capture_only_ns),
++            ms(a_worker_start_ns),
++            ms(b_p0_pdftex_ns),
++            ms(b_worker_start_ns),
++        );
++
++        let header = "pair\trole\torder\t\
++            a_write_ms\ta_req_ms\ta_sel_ms\ta_inst_ms\ta_cont_ms\ta_exp_ms\ta_pre_rast_ms\ta_rast_ms\ta_vp_ms\t\
++            a_tail_cont_ms\ta_tail_commit_ms\ta_tail_total_ms\t\
++            b_write_ms\tb_compile_ms\tb_pdf_read_ms\tb_pre_rast_ms\tb_rast_ms\tb_vp_ms\t\
++            vp_save_ms\tvp_ratio\trast_diff_ms\t\
++            a_pdf_bytes\tb_pdf_bytes\tdiff_px_ab\tmax_ch_ab\tmean_ch_ab\tdiff_px_vs_p0\tdiff_px_vs_prev\toracle_ok";
++        println!("{header}");
++        let mut tsv = String::new();
++        let _ = writeln!(tsv, "{header}");
++
++        let make_edit = |pair: usize| -> String {
++            match kind {
++                ScenarioKind::EarlyPage2EndPreamble => edit_source_line(
++                    &original_source,
++                    223,
++                    "Bergman",
++                    &format!("Bergm{pair:02}"),
++                ),
++                ScenarioKind::LatePage27Page25Checkpoint => {
++                    let marker = "\\end{document}";
++                    let offset = original_source
++                        .rfind(marker)
++                        .expect("02010 \\end{document}");
++                    let insertion = format!(
++                        "\\par Edited page-27 suffix revision {pair} after retained checkpoint.\\par\n"
++                    );
++                    let mut out = original_source.clone();
++                    out.insert_str(offset, &insertion);
++                    out
++                }
++            }
++        };
++
++        struct ArmARes {
++            write_ns: u128,
++            req_ns: u128,
++            sel_ns: u128,
++            inst_ns: u128,
++            cont_ns: u128,
++            exp_ns: u128,
++            rast_ns: u128,
++            vp_ns: u128,
++            tail_cont_ns: u128,
++            tail_commit_ns: u128,
++            preview_bytes: Vec<u8>,
++            rgba: Vec<u8>,
++            committed: CommittedAttempt,
++            term: Vec<u8>,
++        }
++
++        struct ArmBRes {
++            write_ns: u128,
++            compile_ns: u128,
++            pdf_read_ns: u128,
++            rast_ns: u128,
++            vp_ns: u128,
++            pdf_bytes: Vec<u8>,
++            rgba: Vec<u8>,
++        }
++
++        let mut a_vp_v = Vec::new();
++        let mut a_pre_v = Vec::new();
++        let mut a_sel_v = Vec::new();
++        let mut a_inst_v = Vec::new();
++        let mut a_cont_v = Vec::new();
++        let mut a_exp_v = Vec::new();
++        let mut a_rast_v = Vec::new();
++        let mut a_tail_cont_v = Vec::new();
++        let mut a_tail_commit_v = Vec::new();
++        let mut a_tail_total_v = Vec::new();
++        let mut a_vp_plus_tail_v = Vec::new();
++
++        let mut b_vp_v = Vec::new();
++        let mut b_write_v = Vec::new();
++        let mut b_compile_v = Vec::new();
++        let mut b_read_v = Vec::new();
++        let mut b_pre_v = Vec::new();
++        let mut b_rast_v = Vec::new();
++
++        let mut save_vp_v = Vec::new();
++        let mut ratio_vp_v = Vec::new();
++        let mut diff_rast_v = Vec::new();
++
++        let mut max_diff_px_ab_all = 0usize;
++        let mut min_diff_px_vs_p0_all = usize::MAX;
++        let mut min_diff_px_vs_prev_all = usize::MAX;
++        let mut oracle_checks_passed = 0usize;
++        let mut prev_a_rgba: Option<Vec<u8>> = None;
++
++        // 2 warmup + 5 measured pairs, alternating order.
++        for pair in 1..=7usize {
++            let measured = pair >= 3;
++            let role = if measured { "measured" } else { "warmup" };
++            let a_first = pair % 2 == 1;
++            let order = if a_first { "A_then_B" } else { "B_then_A" };
++            let expected_head = (pair + 1) as u64;
++            let edited = make_edit(pair);
++
++            let run_arm_a = |backend_a: &mut PreviewRasterBackend| -> ArmARes {
++                let t_wall = Instant::now();
++                let t_w = Instant::now();
++                std::fs::write(run_a_dir.join("main.tex"), &edited).expect("write A edit");
++                let write_ns = t_w.elapsed().as_nanos();
++
++                let t_r = Instant::now();
++                session
++                    .request_source_revision(&disk_request())
++                    .expect("request A rev");
++                let req_ns = t_r.elapsed().as_nanos();
++
++                let mut res = preview_page_from_retention(
++                    &pool,
++                    &session,
++                    &run_token,
++                    EditedInput::Disk,
++                    target_page,
++                    backend_a,
++                    req,
++                )
++                .expect("preview from retention");
++                let vp_ns = t_wall.elapsed().as_nanos();
++
++                assert_eq!(res.selected_captured_pages, expected_cap_pages);
++                assert_eq!(res.preview.page_number, target_page_num as usize);
++                assert_eq!(res.raster.width, 900);
++                assert_eq!(res.raster.height, 600);
++                assert_eq!(res.raster.rgba.len(), 900 * 600 * 4);
++
++                // Separate tail continuation + durable commit (outside edit-to-viewport wall).
++                let t_tc = Instant::now();
++                let st = res.owner.try_continue().expect("continue tail");
++                assert!(!st.exit_failure && st.pages == 27);
++                let tail_cont_ns = t_tc.elapsed().as_nanos();
++
++                let term = terminal(&res.owner);
++                let t_cm = Instant::now();
++                let committed = res.owner.commit().expect("commit tail");
++                let tail_commit_ns = t_cm.elapsed().as_nanos();
++                assert_eq!(committed.continuity_head, Some(expected_head));
++
++                assert_eq!(
++                    std::fs::read(run_a_dir.join("main.aux")).expect("read a aux"),
++                    fixture_aux_bytes,
++                    "{label} pair {pair}: Arm A aux diverged"
++                );
++
++                ArmARes {
++                    write_ns,
++                    req_ns,
++                    sel_ns: res.timings.select.as_nanos(),
++                    inst_ns: res.timings.instantiate.as_nanos(),
++                    cont_ns: res.timings.continue_to_page.as_nanos(),
++                    exp_ns: res.timings.export.as_nanos(),
++                    rast_ns: res.timings.raster.as_nanos(),
++                    vp_ns,
++                    tail_cont_ns,
++                    tail_commit_ns,
++                    preview_bytes: res.preview.bytes,
++                    rgba: res.raster.rgba,
++                    committed,
++                    term,
++                }
++            };
++
++            let run_arm_b = |worker_b: &mut WarmPopplerPreviewRasterizer| -> ArmBRes {
++                let t_wall = Instant::now();
++                let t_w = Instant::now();
++                std::fs::write(run_b_dir.join("main.tex"), &edited).expect("write B edit");
++                let write_ns = t_w.elapsed().as_nanos();
++
++                let t_c = Instant::now();
++                run_pdftex(&run_b_dir);
++                let compile_ns = t_c.elapsed().as_nanos();
++
++                let t_rd = Instant::now();
++                let pdf_bytes = std::fs::read(run_b_dir.join("main.pdf")).expect("read B pdf");
++                let pdf_read_ns = t_rd.elapsed().as_nanos();
++
++                let t_rs = Instant::now();
++                let raster = worker_b
++                    .rasterize_pdf_bytes(&pdf_bytes, req)
++                    .expect("worker B rasterize");
++                let rast_ns = t_rs.elapsed().as_nanos();
++                let vp_ns = t_wall.elapsed().as_nanos();
++
++                assert_eq!(raster.width, 900);
++                assert_eq!(raster.height, 600);
++                assert_eq!(raster.rgba.len(), 900 * 600 * 4);
++                assert_eq!(
++                    std::fs::read(run_b_dir.join("main.aux")).expect("read b aux"),
++                    fixture_aux_bytes,
++                    "{label} pair {pair}: Arm B aux diverged"
++                );
++
++                ArmBRes {
++                    write_ns,
++                    compile_ns,
++                    pdf_read_ns,
++                    rast_ns,
++                    vp_ns,
++                    pdf_bytes,
++                    rgba: raster.rgba,
++                }
++            };
++
++            let (ra, rb) = if a_first {
++                let ra = run_arm_a(&mut backend_a);
++                let rb = run_arm_b(&mut worker_b);
++                (ra, rb)
++            } else {
++                let rb = run_arm_b(&mut worker_b);
++                let ra = run_arm_a(&mut backend_a);
++                (ra, rb)
++            };
++
++            let (diff_px_ab, max_ch_ab, mean_ch_ab) = rgba_diff_stats(&ra.rgba, &rb.rgba);
++            let (diff_px_vs_p0, _, _) = rgba_diff_stats(&ra.rgba, &p0_a_rgba.rgba);
++            let diff_px_vs_prev = match &prev_a_rgba {
++                Some(prev) => rgba_diff_stats(&ra.rgba, prev).0,
++                None => diff_px_vs_p0,
++            };
++            assert!(
++                diff_px_vs_p0 > 0,
++                "{label} pair {pair}: viewport pixels did not change vs P0"
++            );
++            assert!(
++                diff_px_vs_prev > 0,
++                "{label} pair {pair}: viewport pixels did not change vs previous pair"
++            );
++            prev_a_rgba = Some(ra.rgba.clone());
++
++            max_diff_px_ab_all = max_diff_px_ab_all.max(diff_px_ab);
++            min_diff_px_vs_p0_all = min_diff_px_vs_p0_all.min(diff_px_vs_p0);
++            min_diff_px_vs_prev_all = min_diff_px_vs_prev_all.min(diff_px_vs_prev);
++
++            let oracle_ok = if pair == 3 || pair == 7 {
++                let oracle = run_clean_oracle(
++                    &format,
++                    &run_a_dir,
++                    &scen_root,
++                    &format!("{label}-oracle-p{pair}"),
++                );
++                let oracle_rgba = rasterize_oracle_page(
++                    &oracle.pdf_bytes,
++                    target_page_num as usize,
++                    req,
++                    &scen_root.join(format!("oracle-p{pair}.pdf")),
++                );
++                assert_eq!(
++                    ra.rgba, oracle_rgba.rgba,
++                    "{label} pair {pair}: Arm A preview RGBA diverged from clean latex-rs oracle"
++                );
++                assert_committed_matches_oracle(
++                    &ra.committed,
++                    &ra.term,
++                    &oracle,
++                    &format!("{label} pair {pair}"),
++                );
++                oracle_checks_passed += 1;
++                "PASS"
++            } else {
++                "-"
++            };
++
++            if pair == 7 {
++                let a_full_pdf =
++                    std::fs::read(run_a_dir.join("main.pdf")).expect("read pair 7 A full pdf");
++                std::fs::write(out_dir.join(format!("{label}-pair7-arm-a.pdf")), &a_full_pdf)
++                    .expect("write pair7 A full pdf");
++                std::fs::write(
++                    out_dir.join(format!("{label}-pair7-arm-a-preview.pdf")),
++                    &ra.preview_bytes,
++                )
++                .expect("write pair7 A preview pdf");
++                std::fs::write(out_dir.join(format!("{label}-pair7-arm-b.pdf")), &rb.pdf_bytes)
++                    .expect("write pair7 B full pdf");
++            }
++
++            let a_pre_rast_ns = ra.vp_ns.saturating_sub(ra.rast_ns);
++            let b_pre_rast_ns = rb.vp_ns.saturating_sub(rb.rast_ns);
++            let a_tail_total_ns = ra.tail_cont_ns + ra.tail_commit_ns;
++            let save_ns = rb.vp_ns as i128 - ra.vp_ns as i128;
++            let ratio = rb.vp_ns as f64 / ra.vp_ns as f64;
++            let rast_diff_ns = rb.rast_ns as i128 - ra.rast_ns as i128;
++
++            let row = format!(
++                "{pair}\t{role}\t{order}\t\
++                 {:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t\
++                 {:.3}\t{:.3}\t{:.3}\t\
++                 {:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t{:.3}\t\
++                 {:+.3}\t{:.3}\t{:+.3}\t\
++                 {}\t{}\t{diff_px_ab}\t{max_ch_ab}\t{mean_ch_ab:.6}\t{diff_px_vs_p0}\t{diff_px_vs_prev}\t{oracle_ok}",
++                ms(ra.write_ns),
++                ms(ra.req_ns),
++                ms(ra.sel_ns),
++                ms(ra.inst_ns),
++                ms(ra.cont_ns),
++                ms(ra.exp_ns),
++                ms(a_pre_rast_ns),
++                ms(ra.rast_ns),
++                ms(ra.vp_ns),
++                ms(ra.tail_cont_ns),
++                ms(ra.tail_commit_ns),
++                ms(a_tail_total_ns),
++                ms(rb.write_ns),
++                ms(rb.compile_ns),
++                ms(rb.pdf_read_ns),
++                ms(b_pre_rast_ns),
++                ms(rb.rast_ns),
++                ms(rb.vp_ns),
++                msi(save_ns),
++                ratio,
++                msi(rast_diff_ns),
++                ra.preview_bytes.len(),
++                rb.pdf_bytes.len(),
++            );
++            println!("{row}");
++            let _ = writeln!(tsv, "{row}");
++
++            if measured {
++                a_vp_v.push(ra.vp_ns);
++                a_pre_v.push(a_pre_rast_ns);
++                a_sel_v.push(ra.sel_ns);
++                a_inst_v.push(ra.inst_ns);
++                a_cont_v.push(ra.cont_ns);
++                a_exp_v.push(ra.exp_ns);
++                a_rast_v.push(ra.rast_ns);
++                a_tail_cont_v.push(ra.tail_cont_ns);
++                a_tail_commit_v.push(ra.tail_commit_ns);
++                a_tail_total_v.push(a_tail_total_ns);
++                a_vp_plus_tail_v.push(ra.vp_ns + a_tail_total_ns);
++
++                b_vp_v.push(rb.vp_ns);
++                b_write_v.push(rb.write_ns);
++                b_compile_v.push(rb.compile_ns);
++                b_read_v.push(rb.pdf_read_ns);
++                b_pre_v.push(b_pre_rast_ns);
++                b_rast_v.push(rb.rast_ns);
++
++                save_vp_v.push(save_ns);
++                ratio_vp_v.push(ratio);
++                diff_rast_v.push(rast_diff_ns);
++            }
++        }
++
++        std::fs::write(out_dir.join(format!("{label}-rows.tsv")), &tsv).expect("write tsv");
++
++        let a_reqs = worker_requests_sent(&backend_a).expect("worker A reqs");
++        let b_reqs = worker_b.requests_sent();
++        assert_eq!(a_reqs, 7, "worker A must serve all 7 requests without restart");
++        assert_eq!(b_reqs, 7, "worker B must serve all 7 requests without restart");
++
++        if let PreviewRasterBackend::WarmWorker(mut warm_a) = backend_a {
++            warm_a.shutdown().expect("shutdown worker A");
++        }
++        worker_b.shutdown().expect("shutdown worker B");
++
++        let (a_vp_med, a_vp_min, a_vp_max, a_vp_mean) = stats_u128(&a_vp_v);
++        let (a_pre_med, a_pre_min, a_pre_max, _) = stats_u128(&a_pre_v);
++        let (a_rast_med, a_rast_min, a_rast_max, _) = stats_u128(&a_rast_v);
++        let (a_tail_med, a_tail_min, a_tail_max, _) = stats_u128(&a_tail_total_v);
++        let (a_vpt_med, a_vpt_min, a_vpt_max, _) = stats_u128(&a_vp_plus_tail_v);
++
++        let (b_vp_med, b_vp_min, b_vp_max, b_vp_mean) = stats_u128(&b_vp_v);
++        let (b_pre_med, b_pre_min, b_pre_max, _) = stats_u128(&b_pre_v);
++        let (b_cmp_med, b_cmp_min, b_cmp_max, _) = stats_u128(&b_compile_v);
++        let (b_rd_med, b_rd_min, b_rd_max, _) = stats_u128(&b_read_v);
++        let (b_rast_med, b_rast_min, b_rast_max, _) = stats_u128(&b_rast_v);
++
++        let (sv_med, sv_min, sv_max, sv_mean) = stats_i128(&save_vp_v);
++        let (rt_med, rt_min, rt_max, rt_mean) = stats_f64(&ratio_vp_v);
++        let (dr_med, dr_min, dr_max, _) = stats_i128(&diff_rast_v);
++        let (map_hits, face_hits, subset_hits) = session.pdf_resource_cache_hits_for_test();
++
++        println!(
++            "SUMMARY({label}, n=5 measured pairs 3..7):\n\
++             \tArm A (latex-rs) edit_to_vp: med={:.3}ms range=[{:.3}, {:.3}]ms mean={:.3}ms | pre_rast med={:.3}ms [{:.3}, {:.3}] (sel={:.3} inst={:.3} cont={:.3} exp={:.3}) | rast med={:.3}ms [{:.3}, {:.3}]\n\
++             \tArm A separate tail: med={:.3}ms [{:.3}, {:.3}] (cont={:.3} commit={:.3}) | vp+tail_info med={:.3}ms [{:.3}, {:.3}] | pdf_res_cache_hits(map={map_hits},face={face_hits},subset={subset_hits})\n\
++             \tArm B (pdfTeX)   edit_to_vp: med={:.3}ms range=[{:.3}, {:.3}]ms mean={:.3}ms | pre_rast med={:.3}ms [{:.3}, {:.3}] (write={:.3} compile med={:.3} [{:.3}, {:.3}] pdf_read med={:.3} [{:.3}, {:.3}]) | rast med={:.3}ms [{:.3}, {:.3}]\n\
++             \tPaired (B - A):  med={:+.3}ms range=[{:+.3}, {:+.3}]ms mean={:+.3}ms | ratio (B / A): med={:.3}x range=[{:.3}x, {:.3}x] mean={:.3}x | rast(B-A) med={:+.3}ms [{:+.3}, {:+.3}]\n\
++             \tParity & oracle: max_diff_px_ab={max_diff_px_ab_all}/540000 min_diff_px_vs_p0={min_diff_px_vs_p0_all} min_diff_px_vs_prev={min_diff_px_vs_prev_all} oracle_checks_passed={oracle_checks_passed}/2 worker_reqs=(A:{a_reqs}, B:{b_reqs})",
++            ms(a_vp_med), ms(a_vp_min), ms(a_vp_max), a_vp_mean / 1_000_000.0,
++            ms(a_pre_med), ms(a_pre_min), ms(a_pre_max),
++            ms(stats_u128(&a_sel_v).0), ms(stats_u128(&a_inst_v).0), ms(stats_u128(&a_cont_v).0), ms(stats_u128(&a_exp_v).0),
++            ms(a_rast_med), ms(a_rast_min), ms(a_rast_max),
++            ms(a_tail_med), ms(a_tail_min), ms(a_tail_max),
++            ms(stats_u128(&a_tail_cont_v).0), ms(stats_u128(&a_tail_commit_v).0),
++            ms(a_vpt_med), ms(a_vpt_min), ms(a_vpt_max),
++            ms(b_vp_med), ms(b_vp_min), ms(b_vp_max), b_vp_mean / 1_000_000.0,
++            ms(b_pre_med), ms(b_pre_min), ms(b_pre_max),
++            ms(stats_u128(&b_write_v).0),
++            ms(b_cmp_med), ms(b_cmp_min), ms(b_cmp_max),
++            ms(b_rd_med), ms(b_rd_min), ms(b_rd_max),
++            ms(b_rast_med), ms(b_rast_min), ms(b_rast_max),
++            msi(sv_med), msi(sv_min), msi(sv_max), sv_mean / 1_000_000.0,
++            rt_med, rt_min, rt_max, rt_mean,
++            msi(dr_med), msi(dr_min), msi(dr_max),
++        );
++    };
++
++    run_scenario(ScenarioKind::EarlyPage2EndPreamble);
++    run_scenario(ScenarioKind::LatePage27Page25Checkpoint);
++
++    let _ = std::fs::remove_dir_all(&root);
++}

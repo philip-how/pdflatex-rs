@@ -1,0 +1,25 @@
+--- scripts/preview-worker/worker.cpp	2026-12-06 17:57:19.715825074 +1100
++++ /var/tmp/lrs-pdftex-02010-bench-2026-12-06/scratch-worker/worker.cpp	2026-12-06 18:03:58.798235358 +1100
+@@ -1228,7 +1228,12 @@
+             poppler::document::load_from_raw_data(
+                 reinterpret_cast<const char *>(pdf_buf.data()),
+                 static_cast<int>(req.pdf_len)));
+-        if (!doc || doc->is_locked() || doc->pages() < 1) {
++        #ifndef LRS_BENCH_PAGE_INDEX
++#define LRS_BENCH_PAGE_INDEX 0
++#endif
++        constexpr int kTargetPageIndex = LRS_BENCH_PAGE_INDEX;
++        static_assert(kTargetPageIndex >= 0, "LRS_BENCH_PAGE_INDEX must be >= 0");
++        if (!doc || doc->is_locked() || doc->pages() <= kTargetPageIndex) {
+             std::string err = "failed to load single-page preview PDF";
+             if (!debug_cap.msg.empty()) err += ": " + debug_cap.msg;
+             if (!send_error(proto_out, req.request_id, Status::InvalidInput, err)) {
+@@ -1238,7 +1243,7 @@
+             continue;
+         }
+ 
+-        std::unique_ptr<poppler::page> page(doc->create_page(0));
++        std::unique_ptr<poppler::page> page(doc->create_page(kTargetPageIndex));
+         if (!page) {
+             page.reset();
+             doc.reset();

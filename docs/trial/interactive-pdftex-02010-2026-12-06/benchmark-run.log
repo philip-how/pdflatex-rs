@@ -1,0 +1,40 @@
+
+running 1 test
+test session::retained_preview_tests::paired_release_02010_interactive_vs_pdftex_perf ... 
+=== SCENARIO=p2_early_endpreamble TARGET_PAGE=2 EXPECTED_CHECKPOINT=0 VIEWPORT=150dpi:150,700,900x600 ===
+SETUP: a_session_init=39.166ms a_p0_total=406.104ms a_p0_capture_only=41.054ms a_worker_start=11.506ms (pid=226624) | b_p0_pdftex=272.672ms b_worker_start=5.141ms (pid=226626) | p0_parity diff_px=0 max_ch=0 mean_abs_ch=0.000000
+pair	role	order	a_write_ms	a_req_ms	a_sel_ms	a_inst_ms	a_cont_ms	a_exp_ms	a_pre_rast_ms	a_rast_ms	a_vp_ms	a_tail_cont_ms	a_tail_commit_ms	a_tail_total_ms	b_write_ms	b_compile_ms	b_pdf_read_ms	b_pre_rast_ms	b_rast_ms	b_vp_ms	vp_save_ms	vp_ratio	rast_diff_ms	a_pdf_bytes	b_pdf_bytes	diff_px_ab	max_ch_ab	mean_ch_ab	diff_px_vs_p0	diff_px_vs_prev	oracle_ok
+1	warmup	A_then_B	0.363	0.005	5.278	2.410	17.368	5.178	30.609	13.484	44.093	165.338	9.599	174.936	0.100	271.950	0.083	272.133	18.889	291.022	+246.929	6.600	+5.405	185086	390195	0	0	0.000000	273	273	-
+2	warmup	B_then_A	0.102	0.004	5.290	2.437	16.775	1.542	26.156	9.158	35.314	162.421	9.235	171.656	0.154	269.530	0.069	269.753	14.223	283.977	+248.663	8.041	+5.066	185084	390193	0	0	0.000000	277	107	-
+3	measured	A_then_B	0.136	0.003	5.271	2.449	16.838	1.532	26.238	7.805	34.043	162.097	19.386	181.482	0.097	270.701	0.079	270.877	13.324	284.201	+250.158	8.348	+5.518	185162	390064	0	0	0.000000	263	116	PASS
+4	measured	B_then_A	0.103	0.004	5.456	2.838	17.254	1.586	27.248	7.691	34.939	164.823	9.347	174.170	0.126	271.786	0.074	271.987	13.351	285.337	+250.398	8.167	+5.660	185041	390151	0	0	0.000000	274	131	-
+5	measured	A_then_B	0.136	0.003	5.252	2.647	16.777	1.591	26.413	7.630	34.043	163.087	9.582	172.668	0.100	270.997	0.083	271.180	13.446	284.627	+250.584	8.361	+5.816	185079	390192	0	0	0.000000	269	141	-
+6	measured	B_then_A	0.361	0.007	5.401	2.951	17.011	1.610	27.349	7.887	35.236	163.019	9.289	172.308	0.151	269.799	0.077	270.028	12.521	282.549	+247.313	8.019	+4.634	185101	390064	0	0	0.000000	275	134	-
+7	measured	A_then_B	0.117	0.003	5.233	2.730	16.965	1.598	26.654	7.691	34.344	163.235	9.087	172.322	7.321	272.590	0.092	280.004	13.477	293.480	+259.136	8.545	+5.786	185027	390142	0	0	0.000000	289	163	PASS
+SUMMARY(p2_early_endpreamble, n=5 measured pairs 3..7):
+	Arm A (latex-rs) edit_to_vp: med=34.344ms range=[34.043, 35.236]ms mean=34.521ms | pre_rast med=26.654ms [26.238, 27.349] (sel=5.271 inst=2.730 cont=16.965 exp=1.591) | rast med=7.691ms [7.630, 7.887]
+	Arm A separate tail: med=172.668ms [172.308, 181.482] (cont=163.087 commit=9.347) | vp+tail_info med=207.544ms [206.666, 215.526] | pdf_res_cache_hits(map=7,face=175,subset=247)
+	Arm B (pdfTeX)   edit_to_vp: med=284.627ms range=[282.549, 293.480]ms mean=286.039ms | pre_rast med=271.180ms [270.028, 280.004] (write=0.126 compile med=270.997 [269.799, 272.590] pdf_read med=0.079 [0.074, 0.092]) | rast med=13.351ms [12.521, 13.477]
+	Paired (B - A):  med=+250.398ms range=[+247.313, +259.136]ms mean=+251.518ms | ratio (B / A): med=8.348x range=[8.019x, 8.545x] mean=8.288x | rast(B-A) med=+5.660ms [+4.634, +5.816]
+	Parity & oracle: max_diff_px_ab=0/540000 min_diff_px_vs_p0=263 min_diff_px_vs_prev=107 oracle_checks_passed=2/2 worker_reqs=(A:7, B:7)
+
+=== SCENARIO=p27_late_page25_checkpoint TARGET_PAGE=27 EXPECTED_CHECKPOINT=25 VIEWPORT=150dpi:150,700,900x600 ===
+SETUP: a_session_init=22.838ms a_p0_total=353.942ms a_p0_capture_only=22.370ms a_worker_start=5.275ms (pid=226638) | b_p0_pdftex=271.864ms b_worker_start=5.197ms (pid=226640) | p0_parity diff_px=0 max_ch=0 mean_abs_ch=0.000000
+pair	role	order	a_write_ms	a_req_ms	a_sel_ms	a_inst_ms	a_cont_ms	a_exp_ms	a_pre_rast_ms	a_rast_ms	a_vp_ms	a_tail_cont_ms	a_tail_commit_ms	a_tail_total_ms	b_write_ms	b_compile_ms	b_pdf_read_ms	b_pre_rast_ms	b_rast_ms	b_vp_ms	vp_save_ms	vp_ratio	rast_diff_ms	a_pdf_bytes	b_pdf_bytes	diff_px_ab	max_ch_ab	mean_ch_ab	diff_px_vs_p0	diff_px_vs_prev	oracle_ok
+1	warmup	A_then_B	0.121	0.007	6.870	2.754	10.655	0.662	21.076	12.097	33.173	9.014	8.523	17.536	0.091	270.960	0.078	271.129	15.174	286.303	+253.130	8.631	+3.076	102436	390016	0	0	0.000000	18993	18993	-
+2	warmup	B_then_A	0.104	0.006	6.683	2.882	10.634	0.661	20.977	6.037	27.013	9.225	8.544	17.770	0.123	273.479	0.074	273.676	9.250	282.926	+255.913	10.474	+3.213	102436	390016	0	0	0.000000	19025	114	-
+3	measured	A_then_B	0.119	0.003	6.538	2.721	10.625	0.650	20.663	6.110	26.773	9.273	8.481	17.754	0.089	270.779	0.083	270.952	8.406	279.358	+252.585	10.434	+2.296	102437	390016	0	0	0.000000	19021	115	PASS
+4	measured	B_then_A	0.105	0.005	6.778	3.234	10.844	0.653	21.626	6.026	27.652	9.321	8.814	18.136	0.128	270.427	0.095	270.650	8.362	279.013	+251.361	10.090	+2.337	102437	390016	0	0	0.000000	19023	133	-
+5	measured	A_then_B	0.128	0.003	6.550	3.633	10.767	0.648	21.735	6.009	27.743	9.361	8.738	18.100	0.092	270.140	0.082	270.314	8.478	278.792	+251.049	10.049	+2.469	102437	390016	0	0	0.000000	19032	139	-
+6	measured	B_then_A	0.101	0.006	6.956	3.401	10.815	0.693	21.981	6.219	28.200	9.645	9.008	18.653	0.152	270.066	0.094	270.313	8.452	278.765	+250.565	9.885	+2.233	102437	390016	0	0	0.000000	19041	134	-
+7	measured	A_then_B	0.132	0.004	6.669	2.959	10.579	0.647	20.998	6.179	27.177	9.341	8.561	17.902	0.088	271.032	0.105	271.225	9.234	280.459	+253.282	10.320	+3.055	102436	390012	0	0	0.000000	19015	159	PASS
+SUMMARY(p27_late_page25_checkpoint, n=5 measured pairs 3..7):
+	Arm A (latex-rs) edit_to_vp: med=27.652ms range=[26.773, 28.200]ms mean=27.509ms | pre_rast med=21.626ms [20.663, 21.981] (sel=6.669 inst=3.234 cont=10.767 exp=0.650) | rast med=6.110ms [6.009, 6.219]
+	Arm A separate tail: med=18.100ms [17.754, 18.653] (cont=9.341 commit=8.738) | vp+tail_info med=45.788ms [44.527, 46.853] | pdf_res_cache_hits(map=0,face=14,subset=217)
+	Arm B (pdfTeX)   edit_to_vp: med=279.013ms range=[278.765, 280.459]ms mean=279.277ms | pre_rast med=270.650ms [270.313, 271.225] (write=0.092 compile med=270.427 [270.066, 271.032] pdf_read med=0.094 [0.082, 0.105]) | rast med=8.452ms [8.362, 9.234]
+	Paired (B - A):  med=+251.361ms range=[+250.565, +253.282]ms mean=+251.768ms | ratio (B / A): med=10.090x range=[9.885x, 10.434x] mean=10.156x | rast(B-A) med=+2.337ms [+2.233, +3.055]
+	Parity & oracle: max_diff_px_ab=0/540000 min_diff_px_vs_p0=18993 min_diff_px_vs_prev=114 oracle_checks_passed=2/2 worker_reqs=(A:7, B:7)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 586 filtered out; finished in 8.82s
+
