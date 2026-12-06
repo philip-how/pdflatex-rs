@@ -35,8 +35,11 @@ use font::FontFace;
 pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str) {
     if level > 0 {
         let level = level.clamp(1, 9) as u32;
-        let mut encoder =
-            flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(level));
+        let cap = (data.len() / 8).clamp(64, 65_536);
+        let mut encoder = flate2::write::ZlibEncoder::new(
+            Vec::with_capacity(cap),
+            flate2::Compression::new(level),
+        );
         encoder.write_all(data).expect("write to memory");
         let compressed = encoder.finish().expect("finish memory compression");
         (compressed, "/Filter /FlateDecode")
@@ -48,7 +51,8 @@ pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str)
 /// Form XObject streams write their dictionary fields (`/Type`, `/Subtype`,
 /// `/BBox`, ...) before `pdf_begin_stream`'s `/Length`/`/Filter`.
 pub(crate) fn stream_body_with_header(payload: &[u8], filter: &str, header: &[u8]) -> Vec<u8> {
-    let mut body = b"<<\n".to_vec();
+    let mut body = Vec::with_capacity(header.len() + filter.len() + payload.len() + 48);
+    body.extend_from_slice(b"<<\n");
     body.extend_from_slice(header);
     body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
     if !filter.is_empty() {
