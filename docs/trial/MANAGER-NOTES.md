@@ -288,7 +288,9 @@ glyph cache cut real visible edit-to-viewport from 45.195 to 33.994 ms at
 page 2 and 39.357 to 28.214 ms at page 27. Exact pixels and publication
 oracles. Native regression and seven frozen Rust checks passed. No Rust
 source/build changes. Candidate `/var/tmp/lrs-poppler-worker-ft-cache-candidate`.
-Active Grok High gate on glyph state, ABI, and borrowed bitmap lifetime:
+Grok High scoped GO on the exercised Linux x86_64 Poppler 25.03 / FreeType
+2.13.3 Splash path, with text antialiasing on and hinting off. Integrated
+locally from the reviewed source. No timing rerun or wider ABI claim.
 `node:delegated-task:command%3Amcp%3A452ced56-e853-40bf-9f85-ac72450e9ae4%3Adelegate-task%3A0c65a6a9-629b-4e41-85f9-3f16ee21fbad`.
 
 ## Provider switch and resume

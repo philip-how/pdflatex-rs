@@ -13,6 +13,11 @@ crate-private `WarmPopplerPreviewRasterizer` backend in `crates/lrs-vm`.
 - **Parity scope**: viewport crops match `pdftoppm` bit-for-bit; full-page
   renders use `poppler-cpp` fractional-pixel rounding (may differ by 1 px on
   fractional page edges vs `pdftoppm`'s `ceil`, with identical overlap pixels).
+- **Warm FreeType glyph cache**: on Linux x86_64 with FreeType 2.x, the worker
+  maintains a bounded, exact-byte content-keyed cache of embedded font glyph
+  CBoxes and rendered bitmaps across Poppler Splash `render_page` calls,
+  avoiding redundant `FT_Load_Glyph` / `FT_Render_Glyph` work while preserving
+  bit-for-bit identical output.
 
 ## Manual build
 

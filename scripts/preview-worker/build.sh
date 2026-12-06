@@ -36,4 +36,17 @@ mkdir -p "$(dirname "$OUT_BIN")"
     -I"$POPPLER_INC" \
     "$SCRIPT_DIR/worker.cpp" \
     "$POPPLER_LIB" \
+    -ldl \
+    -Wl,--export-dynamic-symbol=FT_New_Memory_Face \
+    -Wl,--export-dynamic-symbol=FT_Done_Face \
+    -Wl,--export-dynamic-symbol=FT_Done_FreeType \
+    -Wl,--export-dynamic-symbol=FT_Set_Transform \
+    -Wl,--export-dynamic-symbol=FT_Set_Char_Size \
+    -Wl,--export-dynamic-symbol=FT_Set_Pixel_Sizes \
+    -Wl,--export-dynamic-symbol=FT_Load_Glyph \
+    -Wl,--export-dynamic-symbol=FT_Outline_Get_CBox \
+    -Wl,--export-dynamic-symbol=FT_Render_Glyph \
+    -Wl,--export-dynamic-symbol=FT_Get_Glyph \
+    -Wl,--export-dynamic-symbol=FT_Outline_Decompose \
+    -Wl,--export-dynamic-symbol=FT_Outline_Check \
     -o "$OUT_BIN"
