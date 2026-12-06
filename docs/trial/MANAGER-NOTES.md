@@ -257,7 +257,7 @@ Grok High scoped GO on the parameter arena, scanner and snapshot invariants.
 Integrated the reviewed source locally. No benchmark rerun.
 `node:delegated-task:command%3Amcp%3Aa534528b-da86-41e4-9c09-b1fc3f7d525f%3Adelegate-task%3A699ac467-8f97-4835-904b-eb1078d2f87f`.
 
-Active Neon High first-preview optimization from `70766208` targets early
+Completed Neon High first-preview optimization from `70766208` targets early
 body edits with visible pixel changes on real 02010, uncached warm worker,
 and replay from EndPreamble. One focused regression and one bounded paired
 release check, 90-minute cap.
@@ -265,6 +265,13 @@ release check, 90-minute cap.
 Root reclaimed 292,122,911 B of inactive compiler libraries with no writers
 and 3,213 pins unchanged. Free before launch 5,204,824,064 B.
 Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-early-edit.json`.
+Candidate `00b4ea83` in `t3-d7f84d7e-ea0895f5d024ba14`. Session font
+resource cache: 54.645 to 45.211 ms medians, 9.775 ms paired saving on an
+early page-2 edit with changed viewport pixels. Exact preview PDF and RGBA
+for all pairs, clean publication oracle on final pair, 25 focused passes.
+Frozen helper `/var/tmp/lrs-pdf-resource-cache-release`.
+Active Grok High gate on fresh file reads, cache keys and font-map isolation:
+`node:delegated-task:command%3Amcp%3A539296f4-6d62-4094-b3e6-44e37d48132a%3Adelegate-task%3A6a89613e-569c-48e2-843e-c1e86e8f9517`.
 
 ## Provider switch and resume
 
