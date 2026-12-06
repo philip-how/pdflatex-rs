@@ -1,10 +1,10 @@
 # LaTeX in the wild
 
-**8 of 11 papers matched pdfTeX exactly across 120 pages.** The 11 comparable papers come from a blind sample of arXiv submissions across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under this test setup. All eight papers that latex-rs compiled matched pdfTeX on page boxes, normalized PDF drawing streams, and 144 DPI pixels.
+**10 of 11 papers matched pdfTeX exactly across 163 pages.** The 11 comparable papers come from a blind sample of arXiv submissions across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under this test setup. All ten papers that latex-rs compiled matched pdfTeX on page boxes, normalized PDF drawing streams, and 144 DPI pixels.
 
 | arXiv v1 | Field | Input | latex-rs | pdfTeX | Result |
 | --- | --- | --- | ---: | ---: | --- |
-| [2502.00526v1](https://arxiv.org/abs/2502.00526v1) | math.NT | `main.tex` | Failed | 19 pp. | latex-rs stops before the first page on CR-only line ending input. |
+| [2502.00526v1](https://arxiv.org/abs/2502.00526v1) | math.NT | `main.tex` | 19 pp. | 19 pp. | **Exact** |
 | [2502.00638v1](https://arxiv.org/abs/2502.00638v1) | math.NT | `Lucant_nocomments.tex` | 27 pp. | 27 pp. | **Exact** |
 | [2502.02600v1](https://arxiv.org/abs/2502.02600v1) | math.NT | `main.tex` | 14 pp. | 14 pp. | **Exact** |
 | [2502.01026v1](https://arxiv.org/abs/2502.01026v1) | math.NT | `main.tex` | 7 pp. | 7 pp. | **Exact** |
@@ -13,14 +13,14 @@
 | [2502.00617v1](https://arxiv.org/abs/2502.00617v1) | cs.CL | `hybrid_transformer_paper_lindenmaier.tex` | 12 pp. | 12 pp. | **Exact** |
 | [2502.02811v1](https://arxiv.org/abs/2502.02811v1) | hep-th | `BH-Cherenkov-arxiv.tex` | 22 pp. | 22 pp. | **Exact** |
 | [2502.03521v1](https://arxiv.org/abs/2502.03521v1) | hep-th | `main.tex` | 10 pp. | 10 pp. | **Exact** |
-| [2502.02870v1](https://arxiv.org/abs/2502.02870v1) | stat.ML | `main.tex` | Failed | 24 pp. | latex-rs stops during PDF shipout on unsupported Type 1 `SlantFont`/`ExtendFont`. |
+| [2502.02870v1](https://arxiv.org/abs/2502.02870v1) | stat.ML | `main.tex` | 24 pp. | 24 pp. | **Exact** |
 | [2502.00534v1](https://arxiv.org/abs/2502.00534v1) | stat.ML | `0-main.tex` | Failed | 35 pp. | latex-rs stops during PDF shipout because bitmap/PK font `dsrom12` is absent from `pdftex.map`. |
 
 ## Reproduce the comparison
 
 The sampling frame was the first 50 entries in each February 2025 listing (`math.NT`, `cs.CL`, `hep-th`, and `stat.ML`). We sorted the IDs, drew papers without replacement using Python 3.13 `random.Random("latex-rs-alpha-51391c59:" + category)`, fetched the original v1 submissions, and report the 11 papers pdfTeX compiled under this test setup.
 
-We ran latex-rs from `51391c59` in release mode and pdfTeX 1.40.29 from TeX Live 2026 on Linux x86-64. latex-rs built a fresh format from the installed `pdflatex.ini`. The two engines each ran two passes in separate copies of the submitted tree with shell escape disabled. The run used submitted bibliography files and system TeX packages. It made no source edits. We supplemented TinyTeX with the same seven packages for both engines: `amsrefs`, `bbding`, `bbm`, `bbm-macros`, `revtex4-1`, `revtex`, `doublestroke`.
+We reran all 11 unmodified submissions with the release binary built from `7fbb1b2d` (the same `crates/` tree on `master`), reusing the previously built pinned `pdflatex.lfmt` format from the installed `pdflatex.ini`, and compared the results against the retained pdfTeX 1.40.29 (TeX Live 2026, Linux x86-64) reference PDFs from the `51391c59` run. Each engine ran two passes in a separate copy of the submitted tree with shell escape disabled, using submitted bibliography files, system TeX packages, and no source edits. TinyTeX was supplemented with the same seven packages for both engines: `amsrefs`, `bbding`, `bbm`, `bbm-macros`, `revtex4-1`, `revtex`, `doublestroke`.
 
 Use the input listed above as `DOCUMENT.tex` with the native format generated in the [quick start](../README.md).
 
