@@ -1235,6 +1235,16 @@ impl Vm {
                     }
                 }
             } else {
+                if self.primitive_payload.is_some() {
+                    self.primitive_payload = None;
+                }
+                if self.scan_toks_fast(macro_def, &mut unbalance) {
+                    break;
+                }
+                if self.done {
+                    self.scan_toks_head = saved_scan_toks_head;
+                    return Vec::new();
+                }
                 self.get_token();
                 if self.done {
                     self.scan_toks_head = saved_scan_toks_head;
@@ -1281,6 +1291,106 @@ impl Vm {
             self.scan_toks_head.push(h);
         }
         std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head)
+    }
+
+    /// Fast token-list scanner for unexpanded `scan_toks_with`: copies plain
+    /// tokens straight from the active `List`/`Param` slice into
+    /// `scan_toks_head` until the closing `}` balances (`return true`) or a
+    /// special token (`#` in a macro def, `\outer`, `DONT_EXPAND`, `Param`, or
+    /// alignment boundary) requires `get_token` (`return false`).
+    fn scan_toks_fast(&mut self, macro_def: bool, unbalance: &mut i32) -> bool {
+        loop {
+            let state = &mut self.state;
+            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            if lvl.state != crate::LexState::TokenList {
+                return false;
+            }
+            let (slice, base, end) = match &lvl.source {
+                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
+                crate::TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
+                _ => return false,
+            };
+            let mut idx = base + lvl.loc;
+            let cmds = &state.eqtb.cmds;
+            let mut align_state = state.align_state;
+            let mut unbal = *unbalance;
+            while idx < end {
+                let t = slice[idx];
+                match t.kind() {
+                    TokenKind::Char(cat, byte) => {
+                        if cat > MAC_PARAM {
+                            self.scan_toks_head.push(t);
+                            idx += 1;
+                        } else if cat == MAC_PARAM {
+                            if macro_def {
+                                lvl.loc = idx - base;
+                                state.align_state = align_state;
+                                *unbalance = unbal;
+                                return false;
+                            }
+                            self.scan_toks_head.push(t);
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
+                            self.scan_toks_head.push(t);
+                            idx += 1;
+                        } else if cat == RIGHT_BRACE {
+                            align_state -= 1;
+                            unbal -= 1;
+                            idx += 1;
+                            if unbal == 0 {
+                                lvl.loc = idx - base;
+                                state.align_state = align_state;
+                                state.cur_cs = CsId::NONE;
+                                state.cur_cmd = RIGHT_BRACE;
+                                state.cur_chr = byte as i32;
+                                state.cur_tok = t;
+                                *unbalance = 0;
+                                return true;
+                            }
+                            self.scan_toks_head.push(t);
+                        } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        } else {
+                            self.scan_toks_head.push(t);
+                            idx += 1;
+                        }
+                    }
+                    TokenKind::Cs(cs) => {
+                        let cmd = cmds[cs.0 as usize];
+                        if cmd < OUTER_CALL
+                            && !(macro_def && cmd == MAC_PARAM)
+                            && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
+                        {
+                            self.scan_toks_head.push(t);
+                            idx += 1;
+                        } else {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    }
+                    _ => {
+                        lvl.loc = idx - base;
+                        state.align_state = align_state;
+                        *unbalance = unbal;
+                        return false;
+                    }
+                }
+            }
+            lvl.loc = end - base;
+            state.align_state = align_state;
+            *unbalance = unbal;
+            self.end_token_list();
+            if self.done {
+                return false;
+            }
+        }
     }
 
     // §510: get_r_token.

@@ -625,8 +625,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
         start: 1,
         loc: 1,
         limit: 0,
-        list: TokenList::default(),
-        backed_up_token: None,
+        source: crate::TokenSource::None,
         name: InputName::Terminal,
         line: 0,
         eof_seen: false,
@@ -638,6 +637,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.pseudo_files.clear();
     state.read_open = [READ_CLOSED; 17];
     state.param_stack.clear();
+    state.param_tokens.clear();
     state.pstack.clear();
     state.open_parens = 0;
     state.force_eof = false;

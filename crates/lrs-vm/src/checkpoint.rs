@@ -624,7 +624,7 @@ fn check_state(state: &State) -> Vec<BoundaryViolation> {
                     "top input holds a live token list".to_string(),
                 ));
             }
-            if top.backed_up_token.is_some() {
+            if top.is_backed_up_token() {
                 failures.push(BoundaryViolation::Input(
                     "top input has a backed-up token".to_string(),
                 ));

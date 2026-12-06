@@ -81,7 +81,7 @@ pub enum LexState {
     TokenList,
 }
 
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub enum InputName {
     Terminal,
     Macro(CsId),
@@ -92,6 +92,41 @@ pub enum InputName {
     Pseudo(bool),
 }
 
+/// One macro argument's half-open token span inside [`State::param_tokens`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ParamSpan {
+    pub start: usize,
+    pub end: usize,
+}
+
+impl ParamSpan {
+    #[inline]
+    pub fn len(self) -> usize {
+        self.end - self.start
+    }
+
+    #[inline]
+    pub fn is_empty(self) -> bool {
+        self.start == self.end
+    }
+}
+
+/// Runtime token storage for one [`InputState`] level.
+///
+/// Format capture converts every variant back to a [`TokenList`] so the
+/// persisted format schema is unchanged.
+#[derive(Clone, Debug)]
+pub enum TokenSource {
+    /// Non-token-list input (file, terminal, `\read`, pseudo-file).
+    None,
+    /// Shared immutable token list (macro body, templates, `\the`, etc.).
+    List(TokenList),
+    /// §325 single inline backed-up token (no heap allocation).
+    BackedUp(Token),
+    /// Runtime slice `start..end` inside [`State::param_tokens`].
+    Param { start: usize, end: usize },
+}
+
 #[derive(Clone, Debug)]
 pub struct InputState {
     pub state: LexState,
@@ -100,14 +135,9 @@ pub struct InputState {
     pub start: usize,
     pub loc: usize,
     pub limit: usize,
-    /// Token list id while `state == TokenList`.
-    pub list: TokenList,
-    /// §325: a token pushed back by `back_input`.  TeX stores it as a
-    /// one-token temporary list; here it stays inline and `list` is then
-    /// unused, which avoids two heap allocations per backed-up token.
-    /// Runtime-only: format capture materialises the equivalent one-token
-    /// list, and format load has no backed-up levels.
-    pub backed_up_token: Option<Token>,
+    /// Token source while `state == TokenList` (or `TokenSource::None` for
+    /// file/terminal levels).
+    pub source: TokenSource,
     pub name: InputName,
     pub line: i32,
     /// `etex.ch` §24.362: `\everyeof` has been inserted for this level.
@@ -115,23 +145,53 @@ pub struct InputState {
 }
 
 impl InputState {
-    /// Number of tokens available at this level (`list` or inline token).
+    /// True when this level stores a single inline backed-up token.
     #[inline]
-    pub fn token_list_len(&self) -> usize {
-        if self.backed_up_token.is_some() {
-            1
-        } else {
-            self.list.len()
+    pub fn is_backed_up_token(&self) -> bool {
+        matches!(self.source, TokenSource::BackedUp(_))
+    }
+
+    /// The inline backed-up token, if this level stores one.
+    #[inline]
+    pub fn backed_up_token(&self) -> Option<Token> {
+        match self.source {
+            TokenSource::BackedUp(token) => Some(token),
+            _ => None,
         }
     }
 
-    /// Token `i` of this level, if any.
+    /// Number of tokens available at this level.
+    #[inline]
+    pub fn token_list_len(&self) -> usize {
+        match &self.source {
+            TokenSource::None => 0,
+            TokenSource::List(list) => list.len(),
+            TokenSource::BackedUp(_) => 1,
+            TokenSource::Param { start, end } => end - start,
+        }
+    }
+
+    /// Token `i` of this level when backed by a list or inline token.
     #[inline]
     pub fn token_list_get(&self, i: usize) -> Option<Token> {
-        match self.backed_up_token {
-            Some(token) if i == 0 => Some(token),
-            Some(_) => None,
-            None => self.list.get(i).copied(),
+        match &self.source {
+            TokenSource::BackedUp(token) if i == 0 => Some(*token),
+            TokenSource::List(list) => list.get(i).copied(),
+            _ => None,
+        }
+    }
+
+    /// Token `i` of this level, including runtime parameter spans.
+    #[inline]
+    pub fn token_at(&self, i: usize, param_tokens: &[Token]) -> Option<Token> {
+        match &self.source {
+            TokenSource::BackedUp(token) if i == 0 => Some(*token),
+            TokenSource::List(list) => list.get(i).copied(),
+            TokenSource::Param { start, end } => {
+                let idx = start + i;
+                (idx < *end).then(|| param_tokens[idx])
+            }
+            _ => None,
         }
     }
 }
@@ -184,7 +244,11 @@ pub struct State {
     pub font_param_tables: Vec<crate::fonts::FontParamTable>,
     /// §922-966: patterns, packed trie, exception dictionary and `cur_lang`.
     pub hyph: crate::hyph::HyphState,
-    pub param_stack: Vec<TokenList>,
+    /// Active macro parameter spans into `param_tokens` (strictly LIFO with
+    /// active `MACRO` input levels).
+    pub param_stack: Vec<ParamSpan>,
+    /// Flat runtime token buffer backing `param_stack` and `TokenSource::Param`.
+    pub param_tokens: Vec<Token>,
     /// §510: condition stack and its per-file bookkeeping.
     pub cond: crate::cond::CondStack,
     /// The mode last shown by `show_cur_cmd_chr` (§510).
@@ -693,6 +757,9 @@ pub struct Vm {
     /// only: never captured in `State`/`FormatState`, never read as tokens,
     /// cleared before reuse, and bounded by `SCAN_TOKS_SPARE_MAX_CAPACITY`.
     pub(crate) scan_toks_spare: Vec<Token>,
+    /// Reusable runtime scratch holding scanned arguments for the active
+    /// `macro_call` before tail-call cleanup commits them to `param_tokens`.
+    pub(crate) macro_arg_scratch: Vec<Token>,
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
@@ -852,6 +919,7 @@ impl State {
             font_param_tables: vec![crate::fonts::FontParamTable { values: vec![0; 7] }],
             hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
+            param_tokens: Vec::new(),
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
@@ -862,8 +930,7 @@ impl State {
                 start: 1,
                 loc: 1,
                 limit: 0,
-                list: TokenList::default(),
-                backed_up_token: None,
+                source: TokenSource::None,
                 name: InputName::Terminal,
                 line: 0,
                 eof_seen: false,
@@ -1057,6 +1124,7 @@ impl Vm {
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
             scan_toks_spare: Vec::new(),
+            macro_arg_scratch: Vec::new(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_font_attrs: crate::pdf::font_attr::FontAttrStore::default(),
@@ -1292,14 +1360,14 @@ impl Vm {
         let cs = self.id_lookup(name.as_bytes());
         let payload = Payload::for_command(ty, value);
         let p = cs.0 as usize;
-        if p >= self.eqtb.meanings.len() {
-            self.eqtb.meanings.resize(p + 1, Meaning::undefined());
-        }
-        self.eqtb.meanings[p] = Meaning {
-            cmd: ty,
-            payload,
-            level: Level::ONE,
-        };
+        self.eqtb.set_meaning_direct(
+            p,
+            Meaning {
+                cmd: ty,
+                payload,
+                level: Level::ONE,
+            },
+        );
         self.eqtb
             .primitives
             .insert(name.as_bytes().to_vec(), (ty, value));

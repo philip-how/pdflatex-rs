@@ -253,7 +253,8 @@ Candidate `dfb8e686` in `t3-9b0cbe2c-3705bb8754055e4a`. 56 focused passes.
 Same warm 02010: preamble-to-page-27 replay saved 27.488 ms paired; replay
 from page 25 saved 1.573 ms paired. Late viewport medians 44.290 to 42.700 ms.
 Frozen helper `/var/tmp/lrs-token-expansion-fast-release`.
-Active Grok High gate on the parameter arena, scanner and snapshot invariants:
+Grok High scoped GO on the parameter arena, scanner and snapshot invariants.
+Integrated the reviewed source locally. No benchmark rerun.
 `node:delegated-task:command%3Amcp%3Aa534528b-da86-41e4-9c09-b1fc3f7d525f%3Adelegate-task%3A699ac467-8f97-4835-904b-eb1078d2f87f`.
 
 ## Provider switch and resume

@@ -6,7 +6,7 @@ use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{
-    ABSORBING, INSERTED, InputName, LexState, MACRO, MATCHING, NORMAL, V_TEMPLATE, Vm,
+    ABSORBING, INSERTED, LexState, MATCHING, NORMAL, ParamSpan, TokenSource, V_TEMPLATE, Vm,
 };
 
 // `convert` command codes (`etex.ch` §27.468, `pdftex.web` §50).
@@ -15,19 +15,62 @@ pub const EXPANDED_CODE: i32 = 6;
 pub const JOB_NAME_CODE: i32 = 33;
 pub const ETEX_REVISION: &str = ".6";
 
-/// §398 `found`: one macro parameter's text.  TeX removes the outer braces
-/// when the whole argument was a single brace group (`m == 1`); the scratch
-/// `temp_head` stays reusable and only the final list is copied into a
-/// shareable handle.
-fn macro_argument(tokens: &[Token], m: i32) -> TokenList {
+/// §398 `found`: one macro parameter's text slice inside `temp_head`.  TeX
+/// removes the outer braces when the whole argument was a single brace group
+/// (`m == 1`).
+#[inline]
+fn macro_argument_slice(tokens: &[Token], m: i32) -> &[Token] {
     if m == 1 && tokens.last().map(|t| t.is_brace()).unwrap_or(false) {
         if tokens.len() >= 2 {
-            TokenList::from_slice(&tokens[1..tokens.len() - 1])
+            &tokens[1..tokens.len() - 1]
         } else {
-            TokenList::default()
+            &[]
         }
     } else {
-        TokenList::from_slice(tokens)
+        tokens
+    }
+}
+
+/// Small stack-allocated byte buffer for `\csname` / `\ifcsname` names,
+/// avoiding a heap allocation for ordinary control-sequence names while
+/// falling back to a `Vec` for names longer than 64 bytes.
+pub(crate) struct SmallCsName {
+    inline: [u8; 64],
+    len: usize,
+    heap: Vec<u8>,
+}
+
+impl SmallCsName {
+    #[inline]
+    pub(crate) fn new() -> Self {
+        Self {
+            inline: [0; 64],
+            len: 0,
+            heap: Vec::new(),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn push(&mut self, b: u8) {
+        if !self.heap.is_empty() {
+            self.heap.push(b);
+        } else if self.len < self.inline.len() {
+            self.inline[self.len] = b;
+            self.len += 1;
+        } else {
+            self.heap.reserve(128);
+            self.heap.extend_from_slice(&self.inline);
+            self.heap.push(b);
+        }
+    }
+
+    #[inline]
+    pub(crate) fn as_slice(&self) -> &[u8] {
+        if !self.heap.is_empty() {
+            &self.heap
+        } else {
+            &self.inline[..self.len]
+        }
     }
 }
 
@@ -35,7 +78,7 @@ impl Vm {
     // §366: expand.  Save the quantities the basic scanners communicate
     // through globals, so a nested expansion cannot clobber them.
     pub fn expand(&mut self) {
-        let cv = self.cur_val.clone();
+        let cv = std::mem::replace(&mut self.cur_val, crate::scan::ScannedValue::Int(0));
         let co = self.cur_order;
         let ra = self.radix;
         self.expand_inner();
@@ -109,7 +152,7 @@ impl Vm {
     // second byte copy for multiletter names.  `Token::byte` is pure and
     // `get_x_token` has already fixed `cur_tok` at this point.
     fn do_cs_name(&mut self) {
-        let mut name: Vec<u8> = Vec::new();
+        let mut name = SmallCsName::new();
         let saved_in_csname = self.is_in_csname;
         self.is_in_csname = true;
         loop {
@@ -130,10 +173,11 @@ impl Vm {
             ]);
             self.back_error();
         }
-        let cs = match name.len() {
+        let name_bytes = name.as_slice();
+        let cs = match name_bytes.len() {
             0 => CsId(NULL_CS as u32),
-            1 => CsId((SINGLE_BASE + name[0] as usize) as u32),
-            _ => self.id_lookup(&name),
+            1 => CsId((SINGLE_BASE + name_bytes[0] as usize) as u32),
+            _ => self.id_lookup(name_bytes),
         };
         if self.eqtb.cmd(cs) == UNDEFINED_CS {
             self.eq_define(cs, Meaning::new(RELAX, Payload::Int(256)));
@@ -197,29 +241,53 @@ impl Vm {
 
     // §390-399: macro_call.
     pub fn macro_call(&mut self) {
-        // The reusable `temp_head` scratch buffer holds the current argument.
-        // A single handle is made from the selected slice: no intermediate
-        // `Vec` clone and no second copy for the brace strip.
+        // Fast path for zero-parameter macros without tracing: no argument
+        // scanning, no `param_stack` traffic, and empty bodies skip pushing a
+        // level that the next `get_next`/`back_input` would immediately pop.
+        let cs = self.cur_cs;
+        let tracing_macros = self.eqtb.int_par(TRACING_MACROS_CODE) > 0;
+        if !tracing_macros {
+            if let Some(slice) = self.eqtb.payload(cs).macro_slice() {
+                if slice.first().is_some_and(|t| t.is_end_match()) {
+                    let non_empty = slice.len() > 1;
+                    while self.cur_input().state == LexState::TokenList
+                        && self.cur_input().loc >= self.cur_input().token_list_len()
+                        && self.cur_input().index != V_TEMPLATE
+                    {
+                        self.end_token_list();
+                    }
+                    if non_empty {
+                        let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
+                        self.begin_macro_token_list(body, cs, 1);
+                    }
+                    return;
+                }
+            }
+        }
+
+        // The reusable `temp_head` scratch buffer holds the current argument
+        // (for `runaway()` diagnostics).  Completed arguments accumulate in
+        // `macro_arg_scratch` and are committed into the flat `param_tokens`
+        // buffer after tail-call cleanup: zero per-argument heap allocations.
         let save_status = self.scanner_status;
         let save_warning = self.warning_index;
-        self.warning_index = self.cur_cs;
-        let body = self
-            .eqtb
-            .payload(self.cur_cs)
-            .macro_list()
-            .unwrap_or_default();
+        self.warning_index = cs;
+        let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
         let mut r = 0usize;
-        let mut n = 0usize;
-        let mut pstack: Vec<TokenList> = Vec::new();
-        if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
+        let scratch_base = self.macro_arg_scratch.len();
+        let mut scratch_spans = [ParamSpan { start: 0, end: 0 }; 9];
+        let mut n_scratch = 0usize;
+        let mut last_arg_m: Option<i32> = None;
+        if tracing_macros {
             self.trace_macro_expansion(body.clone());
         }
-        let len = body.len();
-        let at = |i: usize| -> Token { body.get(i).copied().unwrap_or(Token::end_match()) };
+        let body_slice = body.as_slice();
+        let len = body_slice.len();
+        let at = |i: usize| -> Token { body_slice.get(i).copied().unwrap_or(Token::end_match()) };
         if len == 0 || !at(r).is_end_match() {
             self.scanner_status = MATCHING;
             let mut unbalance: i32 = 0;
-            self.long_state = self.eqtb.eq_type(self.cur_cs.0 as usize);
+            self.long_state = self.eqtb.eq_type(cs.0 as usize);
             if self.long_state >= OUTER_CALL {
                 self.long_state -= 2;
             }
@@ -237,6 +305,7 @@ impl Vm {
                 'param: loop {
                     self.get_token();
                     if self.done {
+                        self.macro_arg_scratch.truncate(scratch_base);
                         return;
                     }
                     if self.cur_tok == at(r) {
@@ -246,16 +315,29 @@ impl Vm {
                             if self.cur_tok.is_left_brace() {
                                 self.align_state -= 1;
                             }
+                            let is_end = t.is_end_match();
                             // found
                             if s.is_some() {
-                                let param = macro_argument(&self.temp_head, m);
-                                pstack.push(param);
-                                n += 1;
-                                if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
-                                    self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                                if is_end {
+                                    if tracing_macros {
+                                        let arg = macro_argument_slice(&self.temp_head, m).to_vec();
+                                        self.trace_macro_argument(match_chr, n_scratch + 1, &arg);
+                                    }
+                                    last_arg_m = Some(m);
+                                } else {
+                                    let arg_slice = macro_argument_slice(&self.state.temp_head, m);
+                                    let start = self.macro_arg_scratch.len();
+                                    self.macro_arg_scratch.extend_from_slice(arg_slice);
+                                    let end = self.macro_arg_scratch.len();
+                                    scratch_spans[n_scratch] = ParamSpan { start, end };
+                                    n_scratch += 1;
+                                    if tracing_macros {
+                                        let arg = self.macro_arg_scratch[start..end].to_vec();
+                                        self.trace_macro_argument(match_chr, n_scratch, &arg);
+                                    }
                                 }
                             }
-                            if at(r).is_end_match() {
+                            if is_end {
                                 break 'outer;
                             }
                             continue 'outer;
@@ -312,6 +394,7 @@ impl Vm {
                             "followed by the required stuff, so I'm ignoring it.",
                         ]);
                         self.error();
+                        self.macro_arg_scratch.truncate(scratch_base);
                         self.scanner_status = save_status;
                         self.warning_index = save_warning;
                         return;
@@ -329,6 +412,7 @@ impl Vm {
                             ]);
                             self.back_error();
                         }
+                        self.macro_arg_scratch.truncate(scratch_base);
                         self.align_state -= unbalance;
                         self.scanner_status = save_status;
                         self.warning_index = save_warning;
@@ -338,11 +422,22 @@ impl Vm {
                         if self.cur_tok.is_left_brace() {
                             // §394: contribute an entire group.
                             unbalance = 1;
+                            let open_tok = self.cur_tok;
+                            self.temp_head.push(open_tok);
+                            if self.primitive_payload.is_some() {
+                                self.primitive_payload = None;
+                            }
                             loop {
-                                let tok = self.cur_tok;
-                                self.temp_head.push(tok);
+                                if self.scan_macro_group_fast(&mut unbalance) {
+                                    break;
+                                }
+                                if self.done {
+                                    self.macro_arg_scratch.truncate(scratch_base);
+                                    return;
+                                }
                                 self.get_token();
                                 if self.done {
+                                    self.macro_arg_scratch.truncate(scratch_base);
                                     return;
                                 }
                                 if self.cur_tok == Token::cs(self.par_loc)
@@ -360,6 +455,7 @@ impl Vm {
                                         ]);
                                         self.back_error();
                                     }
+                                    self.macro_arg_scratch.truncate(scratch_base);
                                     self.align_state -= unbalance;
                                     self.scanner_status = save_status;
                                     self.warning_index = save_warning;
@@ -371,13 +467,15 @@ impl Vm {
                                     } else {
                                         unbalance -= 1;
                                         if unbalance == 0 {
+                                            let tok = self.cur_tok;
+                                            self.temp_head.push(tok);
                                             break;
                                         }
                                     }
                                 }
+                                let tok = self.cur_tok;
+                                self.temp_head.push(tok);
                             }
-                            let tok = self.cur_tok;
-                            self.temp_head.push(tok);
                         } else {
                             // §393: report an extra right brace.
                             self.back_input();
@@ -411,16 +509,29 @@ impl Vm {
                     if !matches!(t.kind(), TokenKind::Match(_) | TokenKind::EndMatch) {
                         continue 'param;
                     }
+                    let is_end = t.is_end_match();
                     // `found` reached with a delimiter for a non-empty `s`.
                     if s.is_some() {
-                        let param = macro_argument(&self.temp_head, m);
-                        pstack.push(param);
-                        n += 1;
-                        if self.eqtb.int_par(TRACING_MACROS_CODE) > 0 {
-                            self.trace_macro_argument(match_chr, n, pstack[n - 1].as_slice());
+                        if is_end {
+                            if tracing_macros {
+                                let arg = macro_argument_slice(&self.temp_head, m).to_vec();
+                                self.trace_macro_argument(match_chr, n_scratch + 1, &arg);
+                            }
+                            last_arg_m = Some(m);
+                        } else {
+                            let arg_slice = macro_argument_slice(&self.state.temp_head, m);
+                            let start = self.macro_arg_scratch.len();
+                            self.macro_arg_scratch.extend_from_slice(arg_slice);
+                            let end = self.macro_arg_scratch.len();
+                            scratch_spans[n_scratch] = ParamSpan { start, end };
+                            n_scratch += 1;
+                            if tracing_macros {
+                                let arg = self.macro_arg_scratch[start..end].to_vec();
+                                self.trace_macro_argument(match_chr, n_scratch, &arg);
+                            }
                         }
                     }
-                    if at(r).is_end_match() {
+                    if is_end {
                         break 'outer;
                     }
                     continue 'outer;
@@ -435,17 +546,125 @@ impl Vm {
             self.end_token_list();
         }
         let body_pos = r + 1;
-        self.begin_token_list(body, MACRO);
-        let idx = self.input_stack.len() - 1;
-        self.input_stack[idx].name = InputName::Macro(self.warning_index);
-        self.input_stack[idx].loc = body_pos;
-        if n > 0 {
-            for p in pstack.into_iter().take(n) {
-                self.param_stack.push(p);
+        let warning = self.warning_index;
+        self.begin_macro_token_list(body, warning, body_pos);
+        if n_scratch > 0 {
+            let base = self.state.param_tokens.len();
+            self.state
+                .param_tokens
+                .extend_from_slice(&self.macro_arg_scratch[scratch_base..]);
+            for span in &scratch_spans[..n_scratch] {
+                self.state.param_stack.push(ParamSpan {
+                    start: base + (span.start - scratch_base),
+                    end: base + (span.end - scratch_base),
+                });
             }
+            self.macro_arg_scratch.truncate(scratch_base);
+            if scratch_base == 0 && self.macro_arg_scratch.capacity() > 32 * 1024 {
+                self.macro_arg_scratch = Vec::new();
+            }
+        }
+        if let Some(m) = last_arg_m {
+            let arg_slice = macro_argument_slice(&self.state.temp_head, m);
+            let start = self.state.param_tokens.len();
+            self.state.param_tokens.extend_from_slice(arg_slice);
+            let end = self.state.param_tokens.len();
+            self.state.param_stack.push(ParamSpan { start, end });
         }
         self.scanner_status = save_status;
         self.warning_index = save_warning;
+    }
+
+    /// Fast token-list scanner for a balanced `{...}` group inside
+    /// `macro_call`: copies tokens straight from the active `List`/`Param`
+    /// slice into `temp_head` until the matching `}` closes (`return true`) or
+    /// a special token requires `get_token` (`return false`).
+    fn scan_macro_group_fast(&mut self, unbalance: &mut i32) -> bool {
+        loop {
+            let state = &mut self.state;
+            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            if lvl.state != LexState::TokenList {
+                return false;
+            }
+            let (slice, base, end) = match &lvl.source {
+                TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
+                TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
+                _ => return false,
+            };
+            let mut idx = base + lvl.loc;
+            let cmds = &state.eqtb.cmds;
+            let mut align_state = state.align_state;
+            let par_loc = state.par_loc;
+            let allow_par = state.long_state == LONG_CALL;
+            let mut unbal = *unbalance;
+            while idx < end {
+                let t = slice[idx];
+                match t.kind() {
+                    TokenKind::Char(cat, byte) => {
+                        if cat > CAR_RET {
+                            state.temp_head.push(t);
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
+                            state.temp_head.push(t);
+                            idx += 1;
+                        } else if cat == RIGHT_BRACE {
+                            align_state -= 1;
+                            unbal -= 1;
+                            state.temp_head.push(t);
+                            idx += 1;
+                            if unbal == 0 {
+                                lvl.loc = idx - base;
+                                state.align_state = align_state;
+                                state.cur_cs = CsId::NONE;
+                                state.cur_cmd = RIGHT_BRACE;
+                                state.cur_chr = byte as i32;
+                                state.cur_tok = t;
+                                *unbalance = 0;
+                                return true;
+                            }
+                        } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        } else {
+                            state.temp_head.push(t);
+                            idx += 1;
+                        }
+                    }
+                    TokenKind::Cs(cs) => {
+                        let cmd = cmds[cs.0 as usize];
+                        if (allow_par || cs != par_loc)
+                            && cmd < OUTER_CALL
+                            && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
+                        {
+                            state.temp_head.push(t);
+                            idx += 1;
+                        } else {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    }
+                    _ => {
+                        lvl.loc = idx - base;
+                        state.align_state = align_state;
+                        *unbalance = unbal;
+                        return false;
+                    }
+                }
+            }
+            lvl.loc = end - base;
+            state.align_state = align_state;
+            *unbalance = unbal;
+            self.end_token_list();
+            if self.done {
+                return false;
+            }
+        }
     }
 }
 
@@ -490,8 +709,7 @@ fn expand_no_expand(vm: &mut Vm) {
         let list = TokenList::new(vec![marker, t]);
         let idx = vm.input_stack.len() - 1;
         let level = &mut vm.input_stack[idx];
-        level.list = list;
-        level.backed_up_token = None;
+        level.source = TokenSource::List(list);
         level.start = 0;
         level.loc = 0;
     }
@@ -537,4 +755,179 @@ pub fn register(r: &mut Registry) {
     r.expand_handler(CS_NAME, expand_cs_name);
     r.expand_handler(CONVERT, expand_convert);
     r.expand_handler(THE, expand_the);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cmd::BATCH_MODE;
+    use crate::snapshot::FormatState;
+    use crate::{InputState, TokenSource, Vm};
+
+    fn run_tex(src: &str) -> Vm {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.history = crate::cmd::SPOTLESS;
+        let line = format!(
+            "\\catcode`\\{{=1 \\catcode`\\}}=2 \\catcode`\\#=6 \\catcode`\\&=4 {src}\\end"
+        );
+        vm.store_line(line.as_bytes());
+        vm.cur_input_mut().state = LexState::NewLine;
+        vm.main_control();
+        vm
+    }
+
+    fn macro_body_string(vm: &mut Vm, name: &[u8]) -> String {
+        let cs = vm.eqtb.lookup(name).expect("macro should exist");
+        let list = vm
+            .eqtb
+            .payload(cs)
+            .macro_list()
+            .expect("expected macro payload");
+        let body = TokenList::from_slice(&list.as_slice()[1..]);
+        String::from_utf8_lossy(&vm.tokens_to_string(&body)).into_owned()
+    }
+
+    #[test]
+    fn token_expansion_hot_path_preserves_tex_semantics_and_snapshots() {
+        // 1. Nested non-tail calls, tail recursion, empty/1-tok/multi-tok args,
+        //    zero-arg empty/non-empty macros, braced-group scanning, scan_toks
+        //    with explicit/implicit #, local/global eqtb.cmds sync, pass_text
+        //    with nested conditionals + braces + params, \ifx (ptr_eq, equal
+        //    bodies, protected vs unprotected), short + >64-byte \csname/\ifcsname,
+        //    and alignment & across expansion/conditional skipping.
+        let long_name = "a".repeat(80);
+        let tex = format!(
+            concat!(
+                "\\def\\empty{{}}",
+                "\\def\\zero{{Z}}",
+                "\\def\\inner#1#2{{[#1|#2]}}",
+                "\\def\\outerfn#1#2{{\\inner{{#2}}{{#1}}-#1-#2}}",
+                "\\def\\skipcheck#1{{\\iffalse \\iftrue {{{{#1}}}}\\fi \\else OK(#1)\\fi}}",
+                "\\def\\a{{foo}}\\let\\b=\\a \\def\\c{{foo}}\\protected\\def\\p{{foo}}",
+                "\\let\\hash=# \\def\\withhash#1{{\\def\\mk\\hash\\hash1{{(##1|#1)}}}}",
+                "\\withhash{{Q}}",
+                "\\def\\localfn{{OUTER}}",
+                "{{\\def\\localfn{{INNER}}\\xdef\\resGOne{{\\localfn}}}}",
+                "\\xdef\\resGTwo{{\\localfn}}",
+                "\\edef\\resNest{{\\outerfn{{}}{{ab}}}}",
+                "\\edef\\resZero{{\\empty\\zero}}",
+                "\\edef\\resSkip{{\\skipcheck{{hi}}}}",
+                "\\edef\\resIfx{{\\ifx\\a\\b 1\\else 0\\fi\\ifx\\a\\c 1\\else 0\\fi\\ifx\\a\\p 1\\else 0\\fi}}",
+                "\\edef\\resHash{{\\mk{{R}}}}",
+                "\\def\\tailres#1{{\\xdef\\resTail{{#1}}}}",
+                "\\def\\tailrun#1#2{{\\ifnum#1>0 \\count0=#1 \\advance\\count0 by -1 ",
+                "\\expandafter\\tailrun\\expandafter{{\\the\\count0}}{{#2x}}\\else \\tailres{{#2}}\\fi}}",
+                "\\tailrun{{5}}{{}}",
+                "\\expandafter\\def\\csname {long}\\endcsname{{LONGVAL}}",
+                "\\edef\\resCs{{\\ifcsname {long}\\endcsname Y\\else N\\fi:\\csname {long}\\endcsname}}",
+                "\\def\\row{{x\\iffalse {{a&b}}\\else L\\fi & R\\cr}}",
+                "\\setbox0=\\vbox{{\\halign{{<#>&<#>\\cr \\row}}}}",
+                "\\edef\\resAlign{{\\ifvoid0 V\\else B\\fi}}",
+            ),
+            long = long_name
+        );
+        let mut vm = run_tex(&tex);
+        assert!(
+            !vm.exit_failure(),
+            "unexpected TeX failure: fatal={} history={} errors={} help={:?}",
+            vm.fatal,
+            vm.history,
+            vm.error_count,
+            vm.help_line
+        );
+        assert_eq!(macro_body_string(&mut vm, b"resGOne"), "INNER");
+        assert_eq!(macro_body_string(&mut vm, b"resGTwo"), "OUTER");
+        assert_eq!(macro_body_string(&mut vm, b"resNest"), "[ab|]--ab");
+        assert_eq!(macro_body_string(&mut vm, b"resZero"), "Z");
+        assert_eq!(macro_body_string(&mut vm, b"resTail"), "xxxxx");
+        assert_eq!(macro_body_string(&mut vm, b"resSkip"), "OK(hi)");
+        assert_eq!(macro_body_string(&mut vm, b"resIfx"), "110");
+        assert_eq!(macro_body_string(&mut vm, b"resHash"), "(R|Q)");
+        assert_eq!(macro_body_string(&mut vm, b"resCs"), "Y:LONGVAL");
+        assert_eq!(macro_body_string(&mut vm, b"resAlign"), "B");
+        assert!(vm.param_stack.is_empty(), "param_stack leaked");
+        assert!(vm.param_tokens.is_empty(), "param_tokens leaked");
+        assert_eq!(vm.eqtb.cmds.len(), vm.eqtb.meanings.len());
+        for (i, m) in vm.eqtb.meanings.iter().enumerate() {
+            assert_eq!(vm.eqtb.cmds[i], m.cmd, "cmds[{i}] drifted from meanings[{i}]");
+        }
+
+        // 2. Non-\long macro rejects \par inside braced argument while \long accepts it,
+        //    and \outer is still caught inside braced arguments and pass_text.
+        let vm_par = run_tex("\\def\\nonlong#1{\\def\\tmp{#1}}\\nonlong{a\\par}");
+        assert!(vm_par.exit_failure(), "expected runaway \\par error");
+        assert!(
+            vm_par
+                .help_line
+                .iter()
+                .any(|l| l.contains("causing me to apply this")),
+            "unexpected non-\\long help: {:?}",
+            vm_par.help_line
+        );
+        let mut vm_long = run_tex(
+            "\\long\\def\\yeslong#1{\\def\\tmp{#1}}\\yeslong{a\\par b}\\def\\resLong{OK}",
+        );
+        assert!(!vm_long.exit_failure(), "unexpected \\long failure");
+        assert_eq!(macro_body_string(&mut vm_long, b"resLong"), "OK");
+
+        let vm_outer = run_tex(
+            "\\def\\boom{x}\\def\\wrap#1{\\def\\tmp{#1}}\\def\\go{\\wrap{a\\boom b}}\\outer\\def\\boom{x}\\setbox0=\\vbox{\\go}",
+        );
+        assert!(vm_outer.exit_failure(), "expected \\outer error in braced arg");
+        assert!(
+            vm_outer
+                .help_line
+                .iter()
+                .any(|l| l.contains("forgotten a `}'")),
+            "unexpected \\outer help: {:?}",
+            vm_outer.help_line
+        );
+
+        let vm_skip_outer = run_tex(
+            "\\def\\boom{x}\\def\\go{\\iffalse a\\boom b\\fi}\\outer\\def\\boom{x}\\setbox0=\\vbox{\\go}",
+        );
+        assert!(vm_skip_outer.exit_failure(), "expected \\outer error in pass_text");
+        assert!(
+            vm_skip_outer
+                .help_line
+                .iter()
+                .any(|l| l.contains("forbidden control sequence occurred in skipped text")),
+            "unexpected skipped \\outer help: {:?}",
+            vm_skip_outer.help_line
+        );
+
+        // Bare `&` at align_state == 0 inside a skipped token-list conditional still
+        // triggers `insert_v_template` (TeXbook Ch. 22 alignment boundary).
+        let vm_skip_align = run_tex(
+            "\\def\\badrow{x\\iffalse a&b\\fi\\cr}\\setbox0=\\vbox{\\halign{#&#\\cr\\badrow}}",
+        );
+        assert!(
+            vm_skip_align.exit_failure(),
+            "expected alignment/incomplete-if error for bare & inside skipped branch"
+        );
+
+        // 3. Structural snapshot capture/restore preserves active ParamSpan & TokenSource::Param.
+        let mut snap_vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let arg_toks = [Token::letter(b'x'), Token::letter(b'y')];
+        snap_vm.state.param_tokens.extend_from_slice(&arg_toks);
+        let span = ParamSpan { start: 0, end: 2 };
+        snap_vm.state.param_stack.push(span);
+        snap_vm.begin_param_token_list(span);
+        snap_vm.cur_input_mut().loc = 1;
+        assert!(matches!(
+            snap_vm.cur_input().source,
+            TokenSource::Param { start: 0, end: 2 }
+        ));
+
+        let format = FormatState::capture(snap_vm.state);
+        let restored = format.restore().expect("restore structural snapshot");
+        assert_eq!(restored.param_stack, vec![ParamSpan { start: 0, end: 2 }]);
+        assert_eq!(restored.param_tokens, arg_toks);
+        let top: &InputState = restored.input_stack.last().expect("param level");
+        assert_eq!(top.index, crate::PARAMETER);
+        assert_eq!(top.loc, 1);
+        assert_eq!(top.token_list_len(), 2);
+        assert_eq!(top.token_at(0, &restored.param_tokens), Some(arg_toks[0]));
+        assert_eq!(top.token_at(1, &restored.param_tokens), Some(arg_toks[1]));
+    }
 }

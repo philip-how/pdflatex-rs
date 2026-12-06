@@ -965,6 +965,7 @@ pub(crate) fn deep_clone_vm(vm: &Vm) -> Result<Vm, String> {
         set_box_allowed,
         scan_toks_head,
         scan_toks_spare,
+        macro_arg_scratch,
         pdf_doc,
         pdf_font_cache,
         pdf_font_attrs,
@@ -1020,6 +1021,7 @@ pub(crate) fn deep_clone_vm(vm: &Vm) -> Result<Vm, String> {
         set_box_allowed: *set_box_allowed,
         scan_toks_head: scan_toks_head.clone(),
         scan_toks_spare: scan_toks_spare.clone(),
+        macro_arg_scratch: macro_arg_scratch.clone(),
         pdf_doc: pdf_doc.clone(),
         pdf_font_cache: pdf_font_cache.clone(),
         pdf_font_attrs: pdf_font_attrs.clone(),
@@ -1076,6 +1078,7 @@ fn deep_clone_state(state: &crate::State) -> crate::State {
         font_param_tables,
         hyph,
         param_stack,
+        param_tokens,
         cond,
         shown_mode,
         is_in_csname,
@@ -1199,6 +1202,7 @@ fn deep_clone_state(state: &crate::State) -> crate::State {
         font_param_tables: font_param_tables.clone(),
         hyph: hyph.clone(),
         param_stack: param_stack.clone(),
+        param_tokens: param_tokens.clone(),
         cond: cond.clone(),
         shown_mode: *shown_mode,
         is_in_csname: *is_in_csname,
@@ -1345,7 +1349,7 @@ fn fingerprint(vm: &Vm) -> String {
     let inputs: Vec<(usize, usize, usize, usize)> = vm
         .input_stack
         .iter()
-        .map(|level| (level.start, level.loc, level.limit, level.list.len()))
+        .map(|level| (level.start, level.loc, level.limit, level.token_list_len()))
         .collect();
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     vm.job_name.hash(&mut hasher);
