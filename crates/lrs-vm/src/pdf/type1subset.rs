@@ -50,6 +50,7 @@ const CS_SETCURRENTPOINT: usize = CS_1BYTE_MAX + 33;
 const CS_MAX: usize = CS_SETCURRENTPOINT + 1;
 
 /// Result of rewriting one subsetted Type 1 program.
+#[derive(Clone, Debug)]
 pub struct SubsetProgram {
     pub program: Vec<u8>,
     pub len1: u32,
@@ -154,14 +155,18 @@ pub fn subset_program(
         top_level,
     )?;
 
-    let mut private = decrypt(encrypted, EEXEC_SEED);
+    let private = decrypt(encrypted, EEXEC_SEED);
     if private.len() < 4 {
         return Err("truncated Type 1 eexec data".into());
     }
-    private.drain(..4);
     let mut charset = top_level.clone();
-    let private_out =
-        rewrite_private(&private, top_level, all_glyphs, &mut charset, &mut warnings)?;
+    let private_out = rewrite_private(
+        &private[4..],
+        top_level,
+        all_glyphs,
+        &mut charset,
+        &mut warnings,
+    )?;
 
     let mut plaintext = vec![0u8; 4];
     plaintext.extend_from_slice(&private_out);

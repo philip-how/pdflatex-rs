@@ -345,6 +345,10 @@ pub(crate) struct Session {
     /// Serial publication-continuity coordinator beside the VM.  `None` on
     /// the ordinary/disabled path; never stored inside `Vm` or `FileLayer`.
     continuity: Option<ContinuityHandle>,
+    /// Bounded, content-addressed cache for pure parsed/subsetted PDF font
+    /// resources shared across attempts within this session.  Never bypasses
+    /// kpathsea lookups, fresh file reads, observation recording, or admission.
+    pdf_resources: Option<crate::pdf::font::PdfResourceCacheHandle>,
 }
 
 impl Session {
@@ -509,6 +513,7 @@ impl Session {
             format,
             startup: startup.elapsed(),
             continuity,
+            pdf_resources: Some(crate::pdf::font::PdfResourceCache::new_handle()),
         })
     }
 
@@ -523,6 +528,19 @@ impl Session {
             }
         }
         lrs_kpse::default_selfdir().unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn disable_pdf_resource_cache_for_test(&mut self) {
+        self.pdf_resources = None;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pdf_resource_cache_hits_for_test(&self) -> (usize, usize, usize) {
+        self.pdf_resources
+            .as_ref()
+            .and_then(|h| h.lock().ok().map(|c| c.hit_counts()))
+            .unwrap_or((0, 0, 0))
     }
 
     pub(crate) fn format(&self) -> &FormatBaseline {
@@ -698,6 +716,7 @@ impl Session {
             self.profile.terminal,
             self.profile.stdin,
             matches!(self.profile.clock, ClockProfile::Fixed { .. }),
+            self.pdf_resources.clone(),
         );
         if let Some(tcx) = &self.profile.translate_file {
             host.set_translate_file_io(tcx);

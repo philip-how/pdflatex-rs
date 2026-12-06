@@ -1659,6 +1659,7 @@ impl CompileAttempt {
         let gentounicode = self.vm.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
         let omit_charset = self.vm.eqtb.int_par(PDF_OMIT_CHARSET_CODE) != 0;
 
+        let resource_cache = self.vm.host.pdf_resource_cache();
         let fast_bytes = if allow_reachable_fast_path
             && selection.reachable_fonts_only
             && content_id == selection.stream_object
@@ -1672,6 +1673,7 @@ impl CompileAttempt {
                 &self.vm.pdf.glyph_to_unicode,
                 font_attrs,
                 omit_charset,
+                resource_cache,
             )
             .map_err(PreviewExportError::Finalization)?
         } else {
@@ -1692,6 +1694,7 @@ impl CompileAttempt {
                     &mut preview_font_cache,
                     font_attrs,
                     omit_charset,
+                    resource_cache,
                 )
                 .map_err(PreviewExportError::Finalization)?
             }

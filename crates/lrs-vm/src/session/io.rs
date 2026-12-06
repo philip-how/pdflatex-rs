@@ -1126,6 +1126,14 @@ impl FileLayer {
     }
 
     pub(crate) fn read_file(&mut self, path: &Path, mode: ReadMode) -> Option<Vec<u8>> {
+        self.read_file_with_sha256(path, mode).map(|(data, _)| data)
+    }
+
+    pub(crate) fn read_file_with_sha256(
+        &mut self,
+        path: &Path,
+        mode: ReadMode,
+    ) -> Option<(Vec<u8>, Option<[u8; 32]>)> {
         let target = self.resolve(path);
         let result = match self.entry_for_target(&target) {
             Some(entry) => Some(entry.bytes.clone()),
@@ -1137,12 +1145,13 @@ impl FileLayer {
             mode,
             result_len,
         });
+        let mut whole_sha256 = None;
         if let Some(data) = &result {
             let phase = self.read_phase(&target);
             self.guard_read(&target, data, phase);
-            self.observe_read(&target, mode, data, data);
+            whole_sha256 = self.observe_read(&target, mode, data, data);
         }
-        result
+        result.map(|data| (data, whole_sha256))
     }
 
     pub(crate) fn read_range(
@@ -1183,9 +1192,15 @@ impl FileLayer {
         Some(result)
     }
 
-    fn observe_read(&mut self, target: &Target, mode: ReadMode, result: &[u8], whole: &[u8]) {
+    fn observe_read(
+        &mut self,
+        target: &Target,
+        mode: ReadMode,
+        result: &[u8],
+        whole: &[u8],
+    ) -> Option<[u8; 32]> {
         if !self.ledger.enabled() || !self.ledger.reserve_hash(whole.len()) {
-            return;
+            return None;
         }
         let result_sha256 = crate::checkpoint::sha256(result);
         let whole_sha256 = if result.len() == whole.len() {
@@ -1206,6 +1221,7 @@ impl FileLayer {
             whole_sha256,
             phase,
         });
+        Some(whole_sha256)
     }
 
     pub(crate) fn file_metadata(&mut self, path: &Path) -> Option<(u64, Option<i64>)> {
