@@ -24,7 +24,7 @@
         <a href="#warm-preview">Warm Preview</a>
         <a href="#build">Build &amp; Use</a>
         <a href="#architecture">Architecture</a>
-        <a href="#status">Scope</a>
+        <a href="#status">Licenses</a>
       </nav>
     </div>
   </header>
@@ -55,10 +55,8 @@
             <a class="btn btn-secondary" href="#warm-preview">Warm-preview numbers</a>
           </div>
           <p class="repo-note">
-            <strong>Source repository:</strong>
-            <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
-            — public landing page may precede public source visibility; no binary
-            releases are published here.
+            <a href="https://github.com/philip-how/latex-rs">Project on GitHub</a>
+            &middot; Source release in preparation
           </p>
         </div>
 
@@ -259,7 +257,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
     <section class="section section-tinted" id="warm-preview" aria-labelledby="bench-heading">
       <div class="container">
         <div class="section-head">
-          <span class="exp-badge">Experimental Internal Warm Preview</span>
+          <span class="exp-badge">Warm preview prototype</span>
           <p class="eyebrow">
             <span class="eyebrow-rule" aria-hidden="true"></span>
             &sect; 2 &middot; Measured Edit-to-Viewport Latency
@@ -330,7 +328,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-row bar-lrs">
               <div class="bench-label">
                 <strong>latex-rs warm preview</strong>
-                <span>Experimental internal session</span>
+                <span>Warm checkpoint</span>
               </div>
               <div
                 class="bar-track"
@@ -383,7 +381,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-row bar-lrs">
               <div class="bench-label">
                 <strong>latex-rs warm preview</strong>
-                <span>Experimental internal session</span>
+                <span>Warm checkpoint</span>
               </div>
               <div
                 class="bar-track"
@@ -437,7 +435,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
           <div class="bench-legend">
             <span class="legend-item">
               <span class="swatch swatch-lrs" aria-hidden="true"></span>
-              latex-rs experimental internal warm preview
+              latex-rs warm preview
             </span>
             <span class="legend-item">
               <span class="swatch swatch-pdftex" aria-hidden="true"></span>
@@ -450,34 +448,14 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
           </div>
         </div>
 
-        <div class="method-grid">
-          <div class="callout-box">
-            <h3>What was measured</h3>
-            <p>
-              Alternating paired runs (<code>n = 5</code> measured pairs after
-              2 warmups) on one 27-page paper with stable <code>.aux</code>.
-              Both arms measure live <code>.tex</code> write through decoded
-              <code>900&times;600</code> 8-bit RGBA viewport at 150 DPI using
-              the exact same warm Poppler worker with FreeType glyph caching.
-              Every measured pair matched bit-for-bit across all 540,000
-              viewport pixels (<code>0</code> differing pixels,
-              <code>max channel diff = 0</code>), and the committed 27-page
-              PDF passed full cross-engine verification.
-            </p>
-          </div>
-          <div class="callout-box rubric">
-            <h3>Distinct from the normal CLI &amp; not an editor feature</h3>
-            <p>
-              These numbers apply strictly to the <strong>experimental internal
-              warm preview</strong> session (which also completes remaining
-              pages in a separate post-preview background tail). The normal
-              <code>lrs-vm</code> CLI starts fresh from disk on every run—like
-              <code>pdflatex</code>—and does not run 8&ndash;10&times; faster
-              than cold <code>pdfTeX</code>. This is an internal engine
-              experiment, not a shipped editor integration or a broad
-              multi-document parity claim.
-            </p>
-          </div>
+        <div class="callout-box">
+          <h3>How we measured it</h3>
+          <p>
+            Five paired edits on one 27-page paper, from source write to decoded
+            pixels. Both paths used the same warm Poppler renderer at 150 DPI.
+            The prototype resumed from a saved checkpoint, and every measured
+            pair produced the same pixels.
+          </p>
         </div>
       </div>
     </section>
@@ -502,13 +480,6 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
           </p>
         </div>
 
-        <div class="notice-banner" role="note">
-          <strong>Source visibility note:</strong> This public landing page may
-          go live before the repository at
-          <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
-          is opened publicly. Once source is published, the commands below build
-          and run the native engine directly from a local checkout.
-        </div>
 
         <ol class="steps-list">
           <li class="step-card">
@@ -671,45 +642,16 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
     </section>
 
     <!-- ================================================================
-         § 5 · Scope, Honest Limits & Licensing
+         § 5 · Licenses
          ================================================================ -->
     <section class="section" id="status" aria-labelledby="status-heading">
       <div class="container">
         <div class="section-head">
           <p class="eyebrow">
             <span class="eyebrow-rule" aria-hidden="true"></span>
-            &sect; 5 &middot; Status &amp; Boundaries
+            &sect; 5 &middot; Licenses
           </p>
-          <h2 id="status-heading">Active trial scope and honest limits</h2>
-          <p>
-            <code>latex-rs</code> is an active trial engine tested against
-            pinned pdfTeX logs, normalized PDF content streams, and raster
-            oracles. Both working capabilities and open debts are stated plainly.
-          </p>
-        </div>
-
-        <div class="ledger-grid">
-          <div class="ledger-card">
-            <h3>What works in the current scope</h3>
-            <ul class="ledger-list">
-              <li>Builds and reloads a genuine <code>pdflatex</code> format snapshot (<code>.lfmt</code>) directly from <code>pdflatex.ini</code> / <code>latex.ltx</code>.</li>
-              <li>Executes real LaTeX classes and packages and ships PDFs directly—no external <code>pdftex</code> fallback.</li>
-              <li>Supports character protrusion (<code>\lpcode</code>/<code>\rpcode</code>) and automatic Type 1 font expansion (<code>\pdffontexpand</code>) through the real package path.</li>
-              <li>Parses and executes real installed virtual fonts (<code>VF</code>), Type 1 font subsetting, links, annotations, images, color, and PDF import.</li>
-              <li>Experimental internal warm preview achieves exact <code>0 / 540,000</code> viewport pixel parity on the measured 27-page paper scenarios.</li>
-            </ul>
-          </div>
-
-          <div class="ledger-card limits">
-            <h3>Not claimed &amp; open debts</h3>
-            <ul class="ledger-list">
-              <li>Not a broad-corpus parity claim, TRIP certification, or edge-case-complete drop-in for every LaTeX package.</li>
-              <li>Undefined primitives stay undefined rather than being silently stubbed.</li>
-              <li>PK/TrueType expansion, <code>\pdfcopyfont</code>, and microtype letterspacing remain outside current scope.</li>
-              <li><code>.lfmt</code> snapshots are currently larger than pdfTeX&rsquo;s <code>.fmt</code> (~11.3 MB vs. ~2.3 MB), and cold-start CLI runs are comparable to batch pdfTeX rather than 8&ndash;10&times; faster.</li>
-              <li>Warm preview is an internal engine experiment—not a shipped editor plugin, LSP, or live preview UI.</li>
-            </ul>
-          </div>
+          <h2 id="status-heading">Project licenses</h2>
         </div>
 
         <div class="license-strip">
@@ -730,11 +672,8 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             </p>
           </div>
           <div class="license-item">
-            <h4>Project Repository</h4>
-            <p>
-              <a href="https://github.com/philip-how/latex-rs">github.com/philip-how/latex-rs</a>
-              (source publication may be pending; build from source once public).
-            </p>
+            <h4>Source</h4>
+            <p><a href="https://github.com/philip-how/latex-rs">latex-rs on GitHub</a></p>
           </div>
         </div>
       </div>
