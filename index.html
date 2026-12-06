@@ -388,7 +388,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         </div>
 
         <p class="specimen-caption">
-          <span>Cropped 900&times;600 engine viewport measurement (median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer), distinct from full-page CLI PNG publication below.</span>
+          <span>Historical cropped 900&times;600 engine-to-RGBA benchmark (median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer), separate from CLI save-to-PNG timings below.</span>
           <span><a href="benchmark.html">Benchmark &amp; raw timings</a></span>
         </p>
       </div>
@@ -475,8 +475,8 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             <div class="step-num" aria-hidden="true">4</div>
             <div class="step-body">
               <h3>Watch and preview live (Linux)</h3>
-              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> to publish a full-page PNG outside the document directory on each save. Add <code>--page-only</code> so warm saves update only the selected page PNG (the PDF and cross-references update on a full build). Uses <code>pdftoppm</code> by default, or pass <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
-              <p>On the 27-page arXiv paper (six identical edits per arm/page, full-page 1275&times;1650 PNG at 150&nbsp;DPI, warm worker), save-to-PNG medians are <strong>~209&nbsp;ms</strong> (page&nbsp;2) and <strong>~64&nbsp;ms</strong> (page&nbsp;27) by default, and <strong>~60&nbsp;ms</strong> / <strong>~56&nbsp;ms</strong> with <code>--page-only</code>, producing identical final PNGs.</p>
+              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> to publish a PNG outside the document directory on each save (full page by default). Add <code>--page-only</code> so warm saves update only the selected page PNG (the PDF and cross-references update on a full build), and <code>--viewport X,Y,W,H</code> to crop a fixed top-left rectangle in pixels at <code>--dpi</code>. Uses <code>pdftoppm</code> by default, or pass <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
+              <p>In a paired warm-worker CLI run on <code>arXiv 2401.02010</code> (<code>--watch --page-only</code>, 150&nbsp;DPI, 10 measured edits per arm/page), save-to-PNG medians are <strong>52.0&nbsp;ms</strong> (page&nbsp;2) / <strong>38.4&nbsp;ms</strong> (page&nbsp;27) full-page (1275&times;1650) and <strong>42.4&nbsp;ms</strong> / <strong>29.4&nbsp;ms</strong> cropped (900&times;600 via <code>--viewport 150,700,900,600</code>), with exact decoded region pixels&mdash;end-to-end CLI PNG saves, separate from the historical 28&ndash;34&nbsp;ms (8&ndash;10&times;) engine-to-RGBA benchmark above.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; live watch preview</span>
@@ -490,7 +490,8 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
                 <pre class="cmd-pre" id="cmd-preview"><code>../target/release/lrs-vm preview --watch \
   --fmt ./pdflatex.lfmt --page 1 \
   -o /tmp/knuth-plass.png knuth-plass.tex
-<span class="cmd-comment"># Add --page-only for faster warm page refreshes, and --worker &lt;PATH&gt; for warm Poppler</span></code></pre>
+<span class="cmd-comment"># Faster warm loop: --watch --page-only --viewport 150,700,900,600 (27-page paper</span>
+<span class="cmd-comment"># at 150 DPI; pick X,Y,W,H that fit your page/DPI) plus optional --worker &lt;PATH&gt;</span></code></pre>
               </div>
             </div>
           </li>
