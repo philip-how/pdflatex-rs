@@ -542,8 +542,267 @@ pub(crate) fn validate_output_path(output_path: &Path, cwd_canon: &Path) -> Resu
     Ok(normalized)
 }
 
-/// Encode opaque RGBA8888 pixels as a standard 8-bit RGB PNG using the
-/// crate's existing `flate2` dependency (no extra crates).
+/// Check whether a single RGBA8888 scanline contains only grayscale pixels
+/// (`r == g && g == b`), fast-skipping 4-pixel solid-white runs.
+#[inline]
+fn rgba_row_is_grayscale(row: &[u8]) -> bool {
+    let mut chunks = row.chunks_exact(16);
+    for p in &mut chunks {
+        let w0 = u64::from_ne_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
+        let w1 = u64::from_ne_bytes([p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]]);
+        if (w0 & w1) == u64::MAX {
+            continue;
+        }
+        if p[0] != p[1]
+            || p[1] != p[2]
+            || p[4] != p[5]
+            || p[5] != p[6]
+            || p[8] != p[9]
+            || p[9] != p[10]
+            || p[12] != p[13]
+            || p[13] != p[14]
+        {
+            return false;
+        }
+    }
+    for px in chunks.remainder().chunks_exact(4) {
+        if px[0] != px[1] || px[1] != px[2] {
+            return false;
+        }
+    }
+    true
+}
+
+/// Single-pass lossless extraction of 8-bit Grayscale filter-0 scanlines when
+/// every pixel in `rgba` satisfies `r == g && g == b`. Returns `None` on the
+/// first non-gray pixel so colored pages fall back to 8-bit RGB encoding.
+fn try_build_gray_scanlines(width: usize, height: usize, rgba: &[u8]) -> Option<Vec<u8>> {
+    let row_rgba = width * 4;
+    // Quick sampled probe so obviously colored pages skip allocating the gray buffer.
+    let step = (height / 16).max(1);
+    let mut probe_y = 0usize;
+    while probe_y < height {
+        if !rgba_row_is_grayscale(&rgba[probe_y * row_rgba..(probe_y + 1) * row_rgba]) {
+            return None;
+        }
+        probe_y += step;
+    }
+
+    let stride = 1 + width;
+    let mut out = Vec::with_capacity(stride * height);
+    let n4 = width & !3;
+    for row in rgba.chunks_exact(row_rgba) {
+        out.push(0); // PNG filter type 0 (None)
+        let mut x = 0usize;
+        while x < n4 {
+            let p = &row[x * 4..x * 4 + 16];
+            let w0 = u64::from_ne_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
+            let w1 = u64::from_ne_bytes([p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]]);
+            if (w0 & w1) == u64::MAX {
+                out.extend_from_slice(&[255, 255, 255, 255]);
+            } else {
+                if p[0] != p[1]
+                    || p[1] != p[2]
+                    || p[4] != p[5]
+                    || p[5] != p[6]
+                    || p[8] != p[9]
+                    || p[9] != p[10]
+                    || p[12] != p[13]
+                    || p[13] != p[14]
+                {
+                    return None;
+                }
+                out.extend_from_slice(&[p[0], p[4], p[8], p[12]]);
+            }
+            x += 4;
+        }
+        while x < width {
+            let p = &row[x * 4..x * 4 + 4];
+            if p[0] != p[1] || p[1] != p[2] {
+                return None;
+            }
+            out.push(p[0]);
+            x += 1;
+        }
+    }
+    Some(out)
+}
+
+#[inline]
+fn strip_rgba_row_to_rgb_scanline(row: &[u8], width: usize, dst_scanline: &mut [u8]) {
+    dst_scanline[0] = 0; // PNG filter type 0 (None)
+    let px_dst = &mut dst_scanline[1..];
+    let n4 = width & !3;
+    let mut x = 0usize;
+    let mut o = 0usize;
+    while x < n4 {
+        let p = &row[x * 4..x * 4 + 16];
+        let w0 = u64::from_ne_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
+        let w1 = u64::from_ne_bytes([p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]]);
+        if (w0 & w1) == u64::MAX {
+            px_dst[o..o + 12].fill(255);
+        } else {
+            px_dst[o] = p[0];
+            px_dst[o + 1] = p[1];
+            px_dst[o + 2] = p[2];
+            px_dst[o + 3] = p[4];
+            px_dst[o + 4] = p[5];
+            px_dst[o + 5] = p[6];
+            px_dst[o + 6] = p[8];
+            px_dst[o + 7] = p[9];
+            px_dst[o + 8] = p[10];
+            px_dst[o + 9] = p[12];
+            px_dst[o + 10] = p[13];
+            px_dst[o + 11] = p[14];
+        }
+        x += 4;
+        o += 12;
+    }
+    while x < width {
+        let p = &row[x * 4..x * 4 + 4];
+        px_dst[o] = p[0];
+        px_dst[o + 1] = p[1];
+        px_dst[o + 2] = p[2];
+        x += 1;
+        o += 3;
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_stream_feed(
+    def: &mut zlib_rs::Deflate,
+    input: &[u8],
+    flush: zlib_rs::DeflateFlush,
+    out_buf: &mut [u8],
+    compressed: &mut Vec<u8>,
+) -> Result<(), String> {
+    let mut in_pos = 0usize;
+    loop {
+        let prev_in = def.total_in();
+        let prev_out = def.total_out();
+        let status = def
+            .compress(&input[in_pos..], out_buf, flush)
+            .map_err(|e| format!("PNG zlib compression failed: {e:?}"))?;
+        in_pos += (def.total_in() - prev_in) as usize;
+        let wrote = (def.total_out() - prev_out) as usize;
+        compressed.extend_from_slice(&out_buf[..wrote]);
+        match flush {
+            zlib_rs::DeflateFlush::Finish => {
+                if status == zlib_rs::Status::StreamEnd {
+                    return Ok(());
+                }
+            }
+            _ => {
+                if in_pos == input.len() && wrote < out_buf.len() {
+                    return Ok(());
+                }
+            }
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_gray_bytes(scanlines: &[u8]) -> Result<Vec<u8>, String> {
+    let mut def = zlib_rs::Deflate::new(1, true, 15);
+    let mut compressed = Vec::with_capacity((scanlines.len() / 8).clamp(4096, 512 * 1024));
+    let mut out_buf = [0u8; 65_536];
+    deflate_preview_stream_feed(
+        &mut def,
+        scanlines,
+        zlib_rs::DeflateFlush::Finish,
+        &mut out_buf,
+        &mut compressed,
+    )?;
+    Ok(compressed)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn deflate_preview_gray_bytes(scanlines: &[u8]) -> Result<Vec<u8>, String> {
+    let mut encoder = flate2::write::ZlibEncoder::new(
+        Vec::with_capacity((scanlines.len() / 8).clamp(4096, 512 * 1024)),
+        flate2::Compression::fast(),
+    );
+    encoder
+        .write_all(scanlines)
+        .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+    encoder
+        .finish()
+        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_rgb_rows(
+    width: usize,
+    row_rgba_len: usize,
+    row_rgb_len: usize,
+    rgba: &[u8],
+) -> Result<Vec<u8>, String> {
+    let stride = 1 + row_rgb_len;
+    let batch_rows = 8usize;
+    let mut batch = vec![0u8; stride * batch_rows];
+    let mut def = zlib_rs::Deflate::new(1, true, 15);
+    let mut compressed = Vec::with_capacity((rgba.len() / 16).clamp(4096, 512 * 1024));
+    let mut out_buf = [0u8; 65_536];
+
+    let mut rows_it = rgba.chunks_exact(row_rgba_len);
+    loop {
+        let mut count = 0usize;
+        for _ in 0..batch_rows {
+            let Some(row) = rows_it.next() else {
+                break;
+            };
+            let dst = &mut batch[count * stride..(count + 1) * stride];
+            strip_rgba_row_to_rgb_scanline(row, width, dst);
+            count += 1;
+        }
+        if count == 0 {
+            break;
+        }
+        deflate_preview_stream_feed(
+            &mut def,
+            &batch[..count * stride],
+            zlib_rs::DeflateFlush::NoFlush,
+            &mut out_buf,
+            &mut compressed,
+        )?;
+    }
+    deflate_preview_stream_feed(
+        &mut def,
+        &[],
+        zlib_rs::DeflateFlush::Finish,
+        &mut out_buf,
+        &mut compressed,
+    )?;
+    Ok(compressed)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn deflate_preview_rgb_rows(
+    width: usize,
+    row_rgba_len: usize,
+    row_rgb_len: usize,
+    rgba: &[u8],
+) -> Result<Vec<u8>, String> {
+    let mut encoder = flate2::write::ZlibEncoder::new(
+        Vec::with_capacity((rgba.len() / 16).clamp(4096, 512 * 1024)),
+        flate2::Compression::fast(),
+    );
+    let mut scanline = vec![0u8; 1 + row_rgb_len];
+    for row in rgba.chunks_exact(row_rgba_len) {
+        strip_rgba_row_to_rgb_scanline(row, width, &mut scanline);
+        encoder
+            .write_all(&scanline)
+            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+    }
+    encoder
+        .finish()
+        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+}
+
+/// Encode opaque RGBA8888 pixels as a standard lossless 8-bit PNG (color type
+/// 0 Grayscale when every pixel satisfies `r == g == b`, otherwise color type
+/// 2 Truecolor RGB). Both decode to exact RGB pixels in every standard PNG
+/// decoder.
 pub(crate) fn encode_rgba_as_rgb_png(
     width: u32,
     height: u32,
@@ -567,26 +826,18 @@ pub(crate) fn encode_rgba_as_rgb_png(
     let row_rgb_len = (width as usize)
         .checked_mul(3)
         .ok_or_else(|| "PNG row byte length overflow".to_string())?;
-
-    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
-    let mut scanline = vec![0u8; 1 + row_rgb_len];
     let row_rgba_len = (width as usize) * 4;
-    for row in rgba.chunks_exact(row_rgba_len) {
-        scanline[0] = 0; // PNG filter type 0 (None)
-        let mut dst = 1usize;
-        for px in row.chunks_exact(4) {
-            scanline[dst] = px[0];
-            scanline[dst + 1] = px[1];
-            scanline[dst + 2] = px[2];
-            dst += 3;
-        }
-        encoder
-            .write_all(&scanline)
-            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
-    }
-    let compressed = encoder
-        .finish()
-        .map_err(|e| format!("PNG zlib finalization failed: {e}"))?;
+
+    let (color_type, compressed) =
+        if let Some(gray_scanlines) = try_build_gray_scanlines(width as usize, height as usize, rgba)
+        {
+            (0u8, deflate_preview_gray_bytes(&gray_scanlines)?)
+        } else {
+            (
+                2u8,
+                deflate_preview_rgb_rows(width as usize, row_rgba_len, row_rgb_len, rgba)?,
+            )
+        };
 
     let mut out = Vec::with_capacity(8 + 25 + compressed.len() + 24);
     out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
@@ -595,7 +846,7 @@ pub(crate) fn encode_rgba_as_rgb_png(
     ihdr[0..4].copy_from_slice(&width.to_be_bytes());
     ihdr[4..8].copy_from_slice(&height.to_be_bytes());
     ihdr[8] = 8; // bit depth
-    ihdr[9] = 2; // color type: Truecolor (RGB)
+    ihdr[9] = color_type; // 0 = Grayscale (exact (g,g,g) RGB), 2 = Truecolor RGB
     ihdr[10] = 0; // compression: deflate
     ihdr[11] = 0; // filter: adaptive
     ihdr[12] = 0; // interlace: none
