@@ -21,7 +21,7 @@ A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `l
 | **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
 | **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
 
-Both arms drove the same warm Poppler renderer on a cropped 900×600 engine viewport (distinct from full-page CLI PNG publication below). [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+Both arms drove the same warm Poppler renderer on a cropped 900×600 engine RGBA viewport (historical engine benchmark, separate from CLI save-to-PNG timings below). [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
 
 ## LaTeX in the wild
 
@@ -84,9 +84,10 @@ Run a second pass for cross-references and tables of contents, or pair it with `
 
 ## Live watch preview (Linux)
 
-`lrs-vm preview --watch` keeps one warm session and checkpoint pool alive across saves and atomically publishes a full-page PNG after each save (keeping the previous image intact on errors).
+`lrs-vm preview --watch` keeps one warm session and checkpoint pool alive across saves and atomically publishes a PNG after each save (full page by default, keeping the previous image intact on errors).
 
 - **Page-only mode:** add `--page-only` so warm saves update only the selected page PNG; the PDF and cross-references update on a full build.
+- **Cropped viewport:** add `--viewport X,Y,W,H` to render a fixed top-left rectangle in pixels at `--dpi` instead of the full page (choose coordinates that fit your document's page size and DPI).
 - **Output path:** pass `-o`/`--output` outside the document directory so PNG writes never disturb watched inputs (if omitted, it writes to your system temp directory).
 - **Rasterizer:** uses `pdftoppm` (`poppler-utils`) by default; pass `--worker <PATH>` for the optional warm Poppler worker (build guide in [`scripts/preview-worker/README.md`](scripts/preview-worker/README.md)).
 
@@ -100,8 +101,10 @@ cd /path/to/your-paper
   -o /tmp/preview-p1.png \
   main.tex
 
-# Fastest warm page loop: add --page-only (and optional warm Poppler worker)
+# Fastest warm page loop: add --page-only, optional --worker, and optional --viewport
+# (150,700,900,600 fits the 27-page arXiv paper at 150 DPI; pick bounds for your page/DPI)
 "$LRS_VM" preview --watch --page-only \
+  --viewport 150,700,900,600 \
   --fmt /tmp/lrs-demo/pdflatex.lfmt \
   --page 1 \
   --worker /var/tmp/lrs-poppler-worker \
@@ -109,9 +112,9 @@ cd /path/to/your-paper
   main.tex
 ```
 
-See `"$LRS_VM" preview --help` for `--dpi`, `--jobname`, and shell-escape options.
+See `"$LRS_VM" preview --help` for `--dpi`, `--viewport`, `--jobname`, and shell-escape options.
 
-On the same 27-page arXiv paper (six identical edits per arm/page, full-page 1275×1650 PNG at 150 DPI, warm worker), save-to-PNG medians are **~209 ms** (page 2) and **~64 ms** (page 27) with default `--watch`, and **~60 ms** (page 2) and **~56 ms** (page 27) with `--watch --page-only`, producing identical final PNGs.
+In a paired warm-worker CLI run on `arXiv 2401.02010` (`--watch --page-only`, 150 DPI, 10 measured edits per arm/page), save-to-PNG medians are **52.0 ms** (page 2) / **38.4 ms** (page 27) full-page (`1275×1650`) and **42.4 ms** / **29.4 ms** cropped (`900×600` via `--viewport 150,700,900,600`), with exact decoded region pixels — end-to-end CLI PNG saves, separate from the historical 28–34 ms (8–10×) engine-to-RGBA benchmark above.
 
 ---
 
