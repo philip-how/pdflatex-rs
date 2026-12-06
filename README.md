@@ -25,7 +25,7 @@ Both arms drove the same warm Poppler renderer on a cropped 900×600 engine view
 
 ## LaTeX in the wild
 
-**10 of 11 papers matched pdfTeX exactly across 163 pages** on page boxes, normalized drawing streams, and rendered pixels, from a blind sample of arXiv papers across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under our test setup. [Read all 11 results and source pins](docs/ARXIV-COMPATIBILITY.md).
+**11 of 11 papers matched pdfTeX exactly across 198 pages** on page boxes, normalized drawing streams, and rendered pixels, from a blind sample of arXiv papers across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under our test setup. [Read all 11 results and source pins](docs/ARXIV-COMPATIBILITY.md).
 
 ---
 
