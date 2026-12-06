@@ -859,24 +859,83 @@ fn is_late_unreceipted_edit_poison(first: &str) -> bool {
         || first.starts_with("LateLookupOverflow:")
 }
 
+/// Event-time local stat metadata recorded by an attempt's `ObservationLedger`
+/// (`Observation::Stat`) so oversized newly discovered dependencies can still
+/// be baselined against what TeX saw without unbounded hashing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ObservedStat {
+    pub(crate) len: u64,
+    pub(crate) mtime_sec: Option<i64>,
+    pub(crate) inode: Option<(u64, u64)>,
+}
+
+impl ObservedStat {
+    fn matches(self, actual: DiskStat) -> bool {
+        if actual.len != self.len {
+            return false;
+        }
+        if let Some(mtime) = self.mtime_sec {
+            if actual.mtime_sec != mtime {
+                return false;
+            }
+        }
+        if let Some((dev, ino)) = self.inode {
+            if actual.dev != dev || actual.ino != ino {
+                return false;
+            }
+        }
+        true
+    }
+}
+
 /// Event-time local input fact captured from an attempt's `ObservationLedger`
 /// so newly discovered dependencies can be baselined against what TeX actually
 /// read (never silently adopting a concurrent mid-render save).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ObservedInputFact {
-    Bytes([u8; 32]),
+    Bytes {
+        sha256: [u8; 32],
+        stat: Option<ObservedStat>,
+    },
+    Stat(ObservedStat),
     Absent,
     StatOnly,
 }
 
 impl ObservedInputFact {
     fn merge(&mut self, incoming: ObservedInputFact) {
-        match (&self, incoming) {
-            (ObservedInputFact::Bytes(_), _) => {}
-            (_, ObservedInputFact::Bytes(sha)) => *self = ObservedInputFact::Bytes(sha),
+        match (self, incoming) {
+            (ObservedInputFact::Bytes { stat, .. }, ObservedInputFact::Bytes { stat: inc_stat, .. }) => {
+                if stat.is_none() {
+                    *stat = inc_stat;
+                }
+            }
+            (ObservedInputFact::Bytes { stat, .. }, ObservedInputFact::Stat(inc_stat)) => {
+                if stat.is_none() {
+                    *stat = Some(inc_stat);
+                }
+            }
+            (ObservedInputFact::Bytes { .. }, _) => {}
+            (slot @ ObservedInputFact::Stat(_), ObservedInputFact::Bytes { sha256, stat }) => {
+                let prev = match *slot {
+                    ObservedInputFact::Stat(s) => Some(s),
+                    _ => None,
+                };
+                *slot = ObservedInputFact::Bytes {
+                    sha256,
+                    stat: stat.or(prev),
+                };
+            }
+            (ObservedInputFact::Stat(_), _) => {}
+            (slot, ObservedInputFact::Bytes { sha256, stat }) => {
+                *slot = ObservedInputFact::Bytes { sha256, stat };
+            }
+            (slot, ObservedInputFact::Stat(s)) => {
+                *slot = ObservedInputFact::Stat(s);
+            }
             (ObservedInputFact::StatOnly, _) => {}
-            (ObservedInputFact::Absent, ObservedInputFact::StatOnly) => {
-                *self = ObservedInputFact::StatOnly;
+            (slot @ ObservedInputFact::Absent, ObservedInputFact::StatOnly) => {
+                *slot = ObservedInputFact::StatOnly;
             }
             (ObservedInputFact::Absent, ObservedInputFact::Absent) => {}
         }
@@ -903,7 +962,10 @@ pub(crate) fn extract_observed_local_inputs(
                     &mut map,
                     &target.entry_path,
                     cwd_canon,
-                    ObservedInputFact::Bytes(*raw_sha256),
+                    ObservedInputFact::Bytes {
+                        sha256: *raw_sha256,
+                        stat: None,
+                    },
                 );
             }
             Observation::Read {
@@ -916,7 +978,10 @@ pub(crate) fn extract_observed_local_inputs(
                     &mut map,
                     &target.entry_path,
                     cwd_canon,
-                    ObservedInputFact::Bytes(*whole_sha256),
+                    ObservedInputFact::Bytes {
+                        sha256: *whole_sha256,
+                        stat: None,
+                    },
                 );
             }
             Observation::OpenInput {
@@ -929,11 +994,32 @@ pub(crate) fn extract_observed_local_inputs(
                     &mut map,
                     &target.entry_path,
                     cwd_canon,
-                    ObservedInputFact::Bytes(*bytes_sha256),
+                    ObservedInputFact::Bytes {
+                        sha256: *bytes_sha256,
+                        stat: None,
+                    },
                 );
             }
-            Observation::Stat { target, phase, .. }
-            | Observation::MetaProbe { target, phase, .. }
+            Observation::Stat {
+                target,
+                len,
+                mtime,
+                inode,
+                phase,
+                ..
+            } if *phase == ReadPhase::ExternalInputBaseline => {
+                record_local_input(
+                    &mut map,
+                    &target.entry_path,
+                    cwd_canon,
+                    ObservedInputFact::Stat(ObservedStat {
+                        len: *len,
+                        mtime_sec: *mtime,
+                        inode: *inode,
+                    }),
+                );
+            }
+            Observation::MetaProbe { target, phase, .. }
                 if *phase == ReadPhase::ExternalInputBaseline =>
             {
                 record_local_input(
@@ -2305,89 +2391,104 @@ fn publish_frame(
     Ok(true)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct DiskStat {
+    dev: u64,
+    ino: u64,
+    len: u64,
+    mtime_sec: i64,
+    mtime_nsec: i64,
+    is_file: bool,
+}
+
+impl DiskStat {
+    fn capture(path: &Path) -> Option<Self> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let meta = std::fs::metadata(path).ok()?;
+            Some(Self {
+                dev: meta.dev(),
+                ino: meta.ino(),
+                len: meta.len(),
+                mtime_sec: meta.mtime(),
+                mtime_nsec: meta.mtime_nsec(),
+                is_file: meta.is_file(),
+            })
+        }
+        #[cfg(not(unix))]
+        {
+            let meta = std::fs::metadata(path).ok()?;
+            let (mtime_sec, mtime_nsec) = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or((0, 0), |d| (d.as_secs() as i64, d.subsec_nanos() as i64));
+            Some(Self {
+                dev: 0,
+                ino: 0,
+                len: meta.len(),
+                mtime_sec,
+                mtime_nsec,
+                is_file: meta.is_file(),
+            })
+        }
+    }
+}
+
+fn read_sha256_bounded(path: &Path, max_bytes: Option<u64>) -> Option<([u8; 32], u64)> {
+    use std::io::Read;
+    match max_bytes {
+        None => {
+            let bytes = std::fs::read(path).ok()?;
+            let len = bytes.len() as u64;
+            Some((crate::checkpoint::sha256(&bytes), len))
+        }
+        Some(limit) => {
+            let file = File::open(path).ok()?;
+            let mut buf = Vec::new();
+            file.take(limit.saturating_add(1))
+                .read_to_end(&mut buf)
+                .ok()?;
+            if (buf.len() as u64) > limit {
+                return None;
+            }
+            let len = buf.len() as u64;
+            Some((crate::checkpoint::sha256(&buf), len))
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum DiskFileFingerprint {
     Absent,
     Present {
-        dev: u64,
-        ino: u64,
-        len: u64,
-        mtime_sec: i64,
-        mtime_nsec: i64,
+        stat: DiskStat,
         sha256: Option<[u8; 32]>,
     },
 }
 
 impl DiskFileFingerprint {
-    fn capture(path: &Path, hash_budget: &mut u64, force_hash: bool) -> Self {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            let Ok(meta) = std::fs::metadata(path) else {
-                return Self::Absent;
-            };
-            let is_file = meta.is_file();
-            let len = meta.len();
-            let sha256 = if is_file && (force_hash || *hash_budget >= len) {
-                if let Ok(bytes) = std::fs::read(path) {
-                    if !force_hash {
-                        *hash_budget = hash_budget.saturating_sub(bytes.len() as u64);
-                    }
-                    Some(crate::checkpoint::sha256(&bytes))
-                } else {
-                    None
-                }
-            } else {
-                None
-            };
-            Self::Present {
-                dev: meta.dev(),
-                ino: meta.ino(),
-                len,
-                mtime_sec: meta.mtime(),
-                mtime_nsec: meta.mtime_nsec(),
-                sha256,
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            let Ok(meta) = std::fs::metadata(path) else {
-                return Self::Absent;
-            };
-            let len = meta.len();
-            let sha256 = if meta.is_file() && (force_hash || *hash_budget >= len) {
-                std::fs::read(path).ok().map(|bytes| {
-                    if !force_hash {
-                        *hash_budget = hash_budget.saturating_sub(bytes.len() as u64);
-                    }
-                    crate::checkpoint::sha256(&bytes)
-                })
-            } else {
-                None
-            };
-            Self::Present {
-                dev: 0,
-                ino: 0,
-                len,
-                mtime_sec: 0,
-                mtime_nsec: 0,
-                sha256,
-            }
-        }
-    }
-
     fn exists(&self) -> bool {
         matches!(self, Self::Present { .. })
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct DiskWatchSnapshot {
+pub(crate) struct DiskWatchSnapshot {
     entries: BTreeMap<PathBuf, DiskFileFingerprint>,
 }
 
 impl DiskWatchSnapshot {
-    fn capture(main_entry: &Path, deps: &[PathBuf]) -> Self {
+    pub(crate) fn capture(main_entry: &Path, deps: &[PathBuf]) -> Self {
+        Self::capture_with_budget(main_entry, deps, MAX_WATCH_HASH_BYTES)
+    }
+
+    pub(crate) fn capture_with_budget(
+        main_entry: &Path,
+        deps: &[PathBuf],
+        hash_budget: u64,
+    ) -> Self {
         let mut all = BTreeSet::new();
         all.insert(main_entry.to_path_buf());
         for dep in deps {
@@ -2396,15 +2497,81 @@ impl DiskWatchSnapshot {
             }
             all.insert(dep.clone());
         }
-        let mut budget = MAX_WATCH_HASH_BYTES;
-        let entries = all
-            .into_iter()
-            .map(|path| {
-                let is_main = path == main_entry;
-                let fp = DiskFileFingerprint::capture(&path, &mut budget, is_main);
-                (path, fp)
-            })
-            .collect();
+
+        // Pass 1: cheap stat() for every watched path.
+        let mut entries: BTreeMap<PathBuf, DiskFileFingerprint> = BTreeMap::new();
+        let mut non_main_candidates: Vec<(u64, PathBuf, DiskStat)> = Vec::new();
+        let mut main_stat: Option<DiskStat> = None;
+
+        for path in all {
+            match DiskStat::capture(&path) {
+                None => {
+                    entries.insert(path, DiskFileFingerprint::Absent);
+                }
+                Some(stat) => {
+                    if path == main_entry {
+                        main_stat = Some(stat);
+                    } else if stat.is_file {
+                        non_main_candidates.push((stat.len, path.clone(), stat));
+                    }
+                    entries.insert(path, DiskFileFingerprint::Present { stat, sha256: None });
+                }
+            }
+        }
+
+        // Pass 2: always hash main_entry (single primary source file), then
+        // allocate the shared non-main hash_budget deterministically smallest-
+        // files-first so small source/aux files stay digest-tracked even when
+        // large binary assets exceed the budget.
+        if let Some(stat) = main_stat {
+            if stat.is_file {
+                if let Some((digest, _)) = read_sha256_bounded(main_entry, None) {
+                    entries.insert(
+                        main_entry.to_path_buf(),
+                        DiskFileFingerprint::Present {
+                            stat,
+                            sha256: Some(digest),
+                        },
+                    );
+                }
+            }
+        }
+
+        non_main_candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let mut remaining_budget = hash_budget;
+        for (len, path, stat) in non_main_candidates {
+            if len > remaining_budget {
+                continue;
+            }
+            if let Some((digest, bytes_read)) = read_sha256_bounded(&path, Some(remaining_budget)) {
+                if bytes_read == len {
+                    remaining_budget = remaining_budget.saturating_sub(len);
+                    entries.insert(
+                        path,
+                        DiskFileFingerprint::Present {
+                            stat,
+                            sha256: Some(digest),
+                        },
+                    );
+                }
+            }
+        }
+
+        debug_assert!(
+            entries
+                .iter()
+                .filter(|(p, _)| p.as_path() != main_entry)
+                .filter_map(|(_, fp)| match fp {
+                    DiskFileFingerprint::Present {
+                        stat,
+                        sha256: Some(_),
+                    } => Some(stat.len),
+                    _ => None,
+                })
+                .sum::<u64>()
+                <= hash_budget
+        );
+
         Self { entries }
     }
 
@@ -2418,55 +2585,95 @@ impl DiskWatchSnapshot {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum BaselineEntry {
     Absent,
+    /// Known-dirty entry (e.g. a newly discovered file whose size already
+    /// diverged from its event-time `Observation::Stat` length mid-render).
+    Changed,
+    /// Event-time stat metadata from `Observation::Stat` for a newly discovered
+    /// file that is either stat-only or larger than the hash budget.
+    ObservedStat(ObservedStat),
     /// Exact content digest read by TeX during an attempt for a newly
-    /// discovered dependency that was not yet in `pre_inputs`.
-    ObservedBytes([u8; 32]),
+    /// discovered dependency that was not yet in `pre_inputs`, together with
+    /// the budget reservation accounted for in `WatchBaseline::hash_budget`.
+    ObservedBytes {
+        sha256: [u8; 32],
+        max_budget_len: u64,
+    },
     /// Full pre-attempt (or post-own-commit) disk fingerprint.
     Captured(DiskFileFingerprint),
 }
 
-impl BaselineEntry {
-    fn matches_disk(&self, disk: &DiskFileFingerprint) -> bool {
-        match (self, disk) {
-            (BaselineEntry::Absent, DiskFileFingerprint::Absent) => true,
-            (
-                BaselineEntry::ObservedBytes(expected),
-                DiskFileFingerprint::Present {
-                    sha256: Some(actual),
-                    ..
-                },
-            ) => expected == actual,
-            (BaselineEntry::Captured(expected), actual) => expected == actual,
-            _ => false,
-        }
+fn entry_budget_cost(path: &Path, entry: &BaselineEntry, main_entry: &Path) -> u64 {
+    if path == main_entry {
+        return 0;
+    }
+    match entry {
+        BaselineEntry::Captured(DiskFileFingerprint::Present {
+            stat,
+            sha256: Some(_),
+        }) => stat.len,
+        BaselineEntry::ObservedBytes { max_budget_len, .. } => *max_budget_len,
+        _ => 0,
     }
 }
 
 /// Pre-attempt input baseline maintained across watch iterations.
 ///
 /// Every non-own-written input retains its **pre-attempt** fingerprint (or
-/// event-time observed digest for newly discovered dependencies) so edits that
-/// land during initial build, prime pass, fast render, tail commit, or a failed
-/// attempt are never swallowed, while stable errors settle once without spinning.
-#[derive(Clone, Debug, Default)]
+/// event-time observed digest/stat for newly discovered dependencies) so edits
+/// that land during initial build, prime pass, fast render, tail commit, or a
+/// failed attempt are never swallowed, while stable errors settle once without
+/// spinning.
+///
+/// **Unified Hash Budget Invariant**: across all non-`main_entry` entries in a
+/// `WatchBaseline`, the sum of lengths of digest-tracked entries
+/// (`Captured { sha256: Some(_) }` plus `ObservedBytes`) is always
+/// `<= self.hash_budget`. `after_attempt` uses ONLY the remaining shared budget
+/// (never a fresh private budget), and `matches_current_disk` checks stat-only
+/// entries (`sha256: None`) by stat metadata alone without hashing them — so
+/// digest availability alone never causes a false mismatch or spin, while every
+/// tracked digest is guaranteed to be verified within `self.hash_budget` even
+/// when file metadata is unchanged.
+#[derive(Clone, Debug)]
 pub(crate) struct WatchBaseline {
     entries: BTreeMap<PathBuf, BaselineEntry>,
+    hash_budget: u64,
+}
+
+impl Default for WatchBaseline {
+    fn default() -> Self {
+        Self {
+            entries: BTreeMap::new(),
+            hash_budget: MAX_WATCH_HASH_BYTES,
+        }
+    }
 }
 
 impl WatchBaseline {
-    fn from_snapshot(snap: &DiskWatchSnapshot) -> Self {
+    fn from_snapshot_with_budget(snap: &DiskWatchSnapshot, hash_budget: u64) -> Self {
         let entries = snap
             .entries
             .iter()
             .map(|(p, fp)| (p.clone(), BaselineEntry::Captured(fp.clone())))
             .collect();
-        Self { entries }
+        Self {
+            entries,
+            hash_budget,
+        }
     }
 
-    fn after_attempt(
+    pub(crate) fn after_attempt(
         pre_inputs: &DiskWatchSnapshot,
         facts: &AttemptWatchFacts,
         main_entry: &Path,
+    ) -> Self {
+        Self::after_attempt_with_budget(pre_inputs, facts, main_entry, MAX_WATCH_HASH_BYTES)
+    }
+
+    pub(crate) fn after_attempt_with_budget(
+        pre_inputs: &DiskWatchSnapshot,
+        facts: &AttemptWatchFacts,
+        main_entry: &Path,
+        hash_budget: u64,
     ) -> Self {
         let mut own_written: BTreeSet<PathBuf> = BTreeSet::new();
         for path in &facts.own_written_paths {
@@ -2481,63 +2688,361 @@ impl WatchBaseline {
         }
 
         let mut entries: BTreeMap<PathBuf, BaselineEntry> = BTreeMap::new();
-        let mut budget = MAX_WATCH_HASH_BYTES;
+        let mut used_budget: u64 = 0;
+        let mut deferred_disk_capture: BTreeSet<PathBuf> = BTreeSet::new();
 
-        // 1. Keep pre-attempt fingerprints for every existing watched input
-        //    (updating only files our own successful commit just wrote).
+        // 1. Keep pre-attempt fingerprints verbatim for every existing watched
+        //    input NOT written by our own successful commit, accounting for
+        //    their already-committed hash budget.
         for (path, pre_fp) in &pre_inputs.entries {
-            if entries.len() >= MAX_WATCHED_FILES {
+            if entries.len() + deferred_disk_capture.len() >= MAX_WATCHED_FILES {
                 break;
             }
             if own_written.contains(path) {
-                let post_fp = DiskFileFingerprint::capture(path, &mut budget, false);
-                entries.insert(path.clone(), BaselineEntry::Captured(post_fp));
+                deferred_disk_capture.insert(path.clone());
             } else {
-                entries.insert(path.clone(), BaselineEntry::Captured(pre_fp.clone()));
+                let entry = BaselineEntry::Captured(pre_fp.clone());
+                used_budget =
+                    used_budget.saturating_add(entry_budget_cost(path, &entry, main_entry));
+                entries.insert(path.clone(), entry);
             }
         }
 
-        // 2. Add any newly discovered dependencies using event-time facts from
+        // If pre_inputs ever exceeded hash_budget (defensive), demote largest
+        // non-main Captured digests to stat-only while keeping full stat.
+        if used_budget > hash_budget {
+            let excess = used_budget - hash_budget;
+            let freed = demote_largest_captured_digests(&mut entries, main_entry, 0, excess);
+            used_budget = used_budget.saturating_sub(freed);
+        }
+        let mut remaining_budget = hash_budget.saturating_sub(used_budget);
+
+        // 2. Fold in newly discovered dependencies using event-time facts from
         //    the attempt's ObservationLedger (never blindly adopting a newer
         //    post-render disk save).
+        let mut newly_observed_bytes: Vec<(PathBuf, [u8; 32], Option<ObservedStat>)> = Vec::new();
         for (path, fact) in &facts.observed_inputs {
-            if entries.contains_key(path) {
+            if entries.contains_key(path) || deferred_disk_capture.contains(path) {
                 continue;
             }
-            if entries.len() >= MAX_WATCHED_FILES {
+            if entries.len() + deferred_disk_capture.len() + newly_observed_bytes.len()
+                >= MAX_WATCHED_FILES
+            {
                 break;
             }
             if own_written.contains(path) {
-                let post_fp = DiskFileFingerprint::capture(path, &mut budget, false);
-                entries.insert(path.clone(), BaselineEntry::Captured(post_fp));
+                deferred_disk_capture.insert(path.clone());
                 continue;
             }
-            let entry = match fact {
-                ObservedInputFact::Bytes(sha256) => BaselineEntry::ObservedBytes(*sha256),
-                ObservedInputFact::Absent => BaselineEntry::Absent,
-                ObservedInputFact::StatOnly => {
-                    let fp = DiskFileFingerprint::capture(path, &mut budget, false);
-                    BaselineEntry::Captured(fp)
+            match fact {
+                ObservedInputFact::Bytes { sha256, stat } => {
+                    newly_observed_bytes.push((path.clone(), *sha256, *stat));
                 }
-            };
-            entries.insert(path.clone(), entry);
+                ObservedInputFact::Stat(obs_stat) => {
+                    entries.insert(path.clone(), BaselineEntry::ObservedStat(*obs_stat));
+                }
+                ObservedInputFact::Absent => {
+                    entries.insert(path.clone(), BaselineEntry::Absent);
+                }
+                ObservedInputFact::StatOnly => {
+                    deferred_disk_capture.insert(path.clone());
+                }
+            }
         }
 
-        Self { entries }
+        // Place newly discovered ObservedBytes smallest-first so small newly
+        // included .tex/.sty files always receive digest tracking even when
+        // large assets already filled the pre-attempt budget.
+        let mut staged_obs: Vec<(u64, PathBuf, [u8; 32], Option<ObservedStat>, Option<DiskStat>)> =
+            newly_observed_bytes
+                .into_iter()
+                .map(|(path, sha256, obs_stat)| {
+                    let disk_stat = DiskStat::capture(&path);
+                    let len = disk_stat.map_or(0, |s| s.len);
+                    (len, path, sha256, obs_stat, disk_stat)
+                })
+                .collect();
+        staged_obs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+        for (len, path, sha256, obs_stat, disk_stat) in staged_obs {
+            let Some(stat) = disk_stat else {
+                // Vanished mid-render: keep ObservedBytes with 0 budget so
+                // matches_current_disk immediately flags the missing file.
+                entries.insert(
+                    path,
+                    BaselineEntry::ObservedBytes {
+                        sha256,
+                        max_budget_len: 0,
+                    },
+                );
+                continue;
+            };
+            if let Some(obs) = obs_stat {
+                if !obs.matches(stat) {
+                    entries.insert(path, BaselineEntry::Changed);
+                    continue;
+                }
+            }
+            if path == main_entry {
+                entries.insert(
+                    path,
+                    BaselineEntry::ObservedBytes {
+                        sha256,
+                        max_budget_len: 0,
+                    },
+                );
+                continue;
+            }
+            if !stat.is_file {
+                entries.insert(path, BaselineEntry::Changed);
+                continue;
+            }
+            if len <= hash_budget {
+                if len > remaining_budget {
+                    let needed = len - remaining_budget;
+                    let available_strictly_larger: u64 = entries
+                        .iter()
+                        .filter(|(p, _)| p.as_path() != main_entry)
+                        .filter_map(|(_, e)| match e {
+                            BaselineEntry::Captured(DiskFileFingerprint::Present {
+                                stat,
+                                sha256: Some(_),
+                            }) if stat.len > len => Some(stat.len),
+                            _ => None,
+                        })
+                        .sum();
+                    if available_strictly_larger >= needed {
+                        let freed =
+                            demote_largest_captured_digests(&mut entries, main_entry, len, needed);
+                        remaining_budget = remaining_budget.saturating_add(freed);
+                    }
+                }
+                if len <= remaining_budget {
+                    remaining_budget = remaining_budget.saturating_sub(len);
+                    entries.insert(
+                        path,
+                        BaselineEntry::ObservedBytes {
+                            sha256,
+                            max_budget_len: len,
+                        },
+                    );
+                    continue;
+                }
+            }
+            // Over-budget newly discovered file: keep event-time ObservedStat
+            // when available, else stat-only disk fingerprint (bounded, no spin).
+            let fallback = match obs_stat {
+                Some(obs) => BaselineEntry::ObservedStat(obs),
+                None => BaselineEntry::Captured(DiskFileFingerprint::Present {
+                    stat,
+                    sha256: None,
+                }),
+            };
+            entries.insert(path, fallback);
+        }
+
+        // 3. Capture own-written outputs (e.g. main.aux) and newly discovered
+        //    StatOnly paths using ONLY the remaining shared budget (smallest-
+        //    files-first), NEVER a fresh private budget.
+        let mut deferred_present: Vec<(u64, PathBuf, DiskStat)> = Vec::new();
+        for path in deferred_disk_capture {
+            match DiskStat::capture(&path) {
+                None => {
+                    entries.insert(path, BaselineEntry::Captured(DiskFileFingerprint::Absent));
+                }
+                Some(stat) => {
+                    if stat.is_file {
+                        deferred_present.push((stat.len, path.clone(), stat));
+                    }
+                    entries.insert(
+                        path,
+                        BaselineEntry::Captured(DiskFileFingerprint::Present {
+                            stat,
+                            sha256: None,
+                        }),
+                    );
+                }
+            }
+        }
+        deferred_present.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (len, path, stat) in deferred_present {
+            if len > remaining_budget {
+                continue;
+            }
+            if let Some((digest, bytes_read)) = read_sha256_bounded(&path, Some(remaining_budget)) {
+                if bytes_read == len {
+                    remaining_budget = remaining_budget.saturating_sub(len);
+                    entries.insert(
+                        path,
+                        BaselineEntry::Captured(DiskFileFingerprint::Present {
+                            stat,
+                            sha256: Some(digest),
+                        }),
+                    );
+                }
+            }
+        }
+
+        debug_assert!(
+            entries
+                .iter()
+                .map(|(p, e)| entry_budget_cost(p, e, main_entry))
+                .sum::<u64>()
+                <= hash_budget
+        );
+
+        Self {
+            entries,
+            hash_budget,
+        }
     }
 
     pub(crate) fn matches_current_disk(&self, main_entry: &Path) -> bool {
-        let mut budget = MAX_WATCH_HASH_BYTES;
+        self.matches_current_disk_counting(main_entry).0
+    }
+
+    /// Compare the baseline against current disk state and return
+    /// `(matches, non_main_bytes_hashed)`.
+    pub(crate) fn matches_current_disk_counting(&self, main_entry: &Path) -> (bool, u64) {
+        let mut to_hash: Vec<(&Path, DiskStat, [u8; 32], bool)> = Vec::new();
+
+        // Pass 1: cheap stat() check for every entry. Stat-only entries
+        // (`sha256: None`) are verified here with 0 bytes hashed so digest
+        // availability alone never causes a false mismatch.
         for (path, expected) in &self.entries {
-            let force_hash = path == main_entry
-                || matches!(expected, BaselineEntry::ObservedBytes(_));
-            let actual = DiskFileFingerprint::capture(path, &mut budget, force_hash);
-            if !expected.matches_disk(&actual) {
-                return false;
+            match expected {
+                BaselineEntry::Changed => return (false, 0),
+                BaselineEntry::Absent | BaselineEntry::Captured(DiskFileFingerprint::Absent) => {
+                    if DiskStat::capture(path).is_some() {
+                        return (false, 0);
+                    }
+                }
+                BaselineEntry::ObservedStat(obs_stat) => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        return (false, 0);
+                    };
+                    if !obs_stat.matches(actual) {
+                        return (false, 0);
+                    }
+                }
+                BaselineEntry::Captured(DiskFileFingerprint::Present {
+                    stat: exp_stat,
+                    sha256: exp_sha,
+                }) => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        return (false, 0);
+                    };
+                    if actual != *exp_stat {
+                        return (false, 0);
+                    }
+                    if let Some(expected_sha) = exp_sha {
+                        to_hash.push((path.as_path(), actual, *expected_sha, path == main_entry));
+                    }
+                }
+                BaselineEntry::ObservedBytes { sha256, .. } => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        return (false, 0);
+                    };
+                    if !actual.is_file {
+                        return (false, 0);
+                    }
+                    to_hash.push((path.as_path(), actual, *sha256, path == main_entry));
+                }
             }
         }
-        true
+
+        // Pass 2: verify every tracked digest within self.hash_budget. By the
+        // unified Budget Invariant, all unchanged non-main entries fit inside
+        // self.hash_budget; an entry exceeding remaining_budget can only occur
+        // if an ObservedBytes file grew on disk since after_attempt.
+        let mut remaining_budget = self.hash_budget;
+        let mut non_main_bytes_hashed: u64 = 0;
+        for (path, actual_stat, expected_sha, is_main) in to_hash {
+            if is_main {
+                let Some((actual_sha, _)) = read_sha256_bounded(path, None) else {
+                    return (false, non_main_bytes_hashed);
+                };
+                if actual_sha != expected_sha {
+                    return (false, non_main_bytes_hashed);
+                }
+            } else {
+                if actual_stat.len > remaining_budget {
+                    return (false, non_main_bytes_hashed);
+                }
+                let Some((actual_sha, bytes_read)) =
+                    read_sha256_bounded(path, Some(remaining_budget))
+                else {
+                    return (false, non_main_bytes_hashed);
+                };
+                non_main_bytes_hashed = non_main_bytes_hashed.saturating_add(bytes_read);
+                remaining_budget = remaining_budget.saturating_sub(bytes_read);
+                if actual_sha != expected_sha {
+                    return (false, non_main_bytes_hashed);
+                }
+            }
+        }
+
+        (true, non_main_bytes_hashed)
     }
+
+    #[cfg(test)]
+    pub(crate) fn has_tracked_digest(&self, path: &Path) -> bool {
+        matches!(
+            self.entries.get(path),
+            Some(
+                BaselineEntry::Captured(DiskFileFingerprint::Present {
+                    sha256: Some(_),
+                    ..
+                }) | BaselineEntry::ObservedBytes { .. }
+            )
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn budgeted_hash_bytes(&self, main_entry: &Path) -> u64 {
+        self.entries
+            .iter()
+            .map(|(p, e)| entry_budget_cost(p, e, main_entry))
+            .sum()
+    }
+}
+
+/// Demote the largest non-main `Captured { sha256: Some(_) }` entries strictly
+/// larger than `min_len_exclusive` to `sha256: None` (preserving their full
+/// pre-attempt stat metadata) until at least `target_bytes` of budget are freed.
+fn demote_largest_captured_digests(
+    entries: &mut BTreeMap<PathBuf, BaselineEntry>,
+    main_entry: &Path,
+    min_len_exclusive: u64,
+    target_bytes: u64,
+) -> u64 {
+    let mut victims: Vec<(u64, PathBuf)> = entries
+        .iter()
+        .filter(|(p, _)| p.as_path() != main_entry)
+        .filter_map(|(p, e)| match e {
+            BaselineEntry::Captured(DiskFileFingerprint::Present {
+                stat,
+                sha256: Some(_),
+            }) if stat.len > min_len_exclusive => Some((stat.len, p.clone())),
+            _ => None,
+        })
+        .collect();
+    victims.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+    let mut freed = 0u64;
+    for (len, path) in victims {
+        if freed >= target_bytes {
+            break;
+        }
+        if let Some(BaselineEntry::Captured(DiskFileFingerprint::Present { sha256, .. })) =
+            entries.get_mut(&path)
+        {
+            if sha256.take().is_some() {
+                freed = freed.saturating_add(len);
+            }
+        }
+    }
+    freed
 }
 
 /// Outcome of one watch cycle executed by [`WatchLoopState`].
@@ -2560,13 +3065,22 @@ pub(crate) enum WatchStepOutcome {
 pub(crate) struct WatchLoopState {
     main_entry: PathBuf,
     baseline: WatchBaseline,
+    hash_budget: u64,
 }
 
 impl WatchLoopState {
     pub(crate) fn new(main_entry: PathBuf) -> Self {
+        Self::with_hash_budget(main_entry, MAX_WATCH_HASH_BYTES)
+    }
+
+    pub(crate) fn with_hash_budget(main_entry: PathBuf, hash_budget: u64) -> Self {
         Self {
             main_entry,
-            baseline: WatchBaseline::default(),
+            baseline: WatchBaseline {
+                entries: BTreeMap::new(),
+                hash_budget,
+            },
+            hash_budget,
         }
     }
 
@@ -2584,10 +3098,16 @@ impl WatchLoopState {
     /// re-render.
     pub(crate) fn run_initial(&mut self, runner: &mut PreviewRunner) -> WatchStepOutcome {
         let deps = runner.watched_deps_vec();
-        let pre_inputs = DiskWatchSnapshot::capture(&self.main_entry, &deps);
+        let pre_inputs =
+            DiskWatchSnapshot::capture_with_budget(&self.main_entry, &deps, self.hash_budget);
         let result = runner.render_revision();
         let facts = runner.last_attempt_facts().clone();
-        self.baseline = WatchBaseline::after_attempt(&pre_inputs, &facts, &self.main_entry);
+        self.baseline = WatchBaseline::after_attempt_with_budget(
+            &pre_inputs,
+            &facts,
+            &self.main_entry,
+            self.hash_budget,
+        );
 
         match result {
             Ok(mut report) => {
@@ -2596,11 +3116,19 @@ impl WatchLoopState {
                 // the newer revision directly (which will now see the new .aux).
                 if runner.needs_watch_pool_prime() && !self.has_pending_change() {
                     let prime_deps = runner.watched_deps_vec();
-                    let prime_pre = DiskWatchSnapshot::capture(&self.main_entry, &prime_deps);
+                    let prime_pre = DiskWatchSnapshot::capture_with_budget(
+                        &self.main_entry,
+                        &prime_deps,
+                        self.hash_budget,
+                    );
                     let prime_res = runner.run_watch_pool_prime();
                     let prime_facts = runner.last_attempt_facts().clone();
-                    self.baseline =
-                        WatchBaseline::after_attempt(&prime_pre, &prime_facts, &self.main_entry);
+                    self.baseline = WatchBaseline::after_attempt_with_budget(
+                        &prime_pre,
+                        &prime_facts,
+                        &self.main_entry,
+                        self.hash_budget,
+                    );
                     if let Ok(prime_report) = prime_res {
                         report = prime_report;
                     }
@@ -2622,9 +3150,11 @@ impl WatchLoopState {
     /// Execute one subsequent watch step using pre-attempt input fingerprints.
     pub(crate) fn run_next_step(&mut self, runner: &mut PreviewRunner) -> WatchStepOutcome {
         let deps = runner.watched_deps_vec();
-        let pre_inputs = DiskWatchSnapshot::capture(&self.main_entry, &deps);
+        let pre_inputs =
+            DiskWatchSnapshot::capture_with_budget(&self.main_entry, &deps, self.hash_budget);
         if !pre_inputs.main_exists(&self.main_entry) {
-            self.baseline = WatchBaseline::from_snapshot(&pre_inputs);
+            self.baseline =
+                WatchBaseline::from_snapshot_with_budget(&pre_inputs, self.hash_budget);
             return WatchStepOutcome::SourceMissing {
                 next_revision: runner.revision() + 1,
             };
@@ -2632,7 +3162,12 @@ impl WatchLoopState {
 
         let result = runner.render_revision();
         let facts = runner.last_attempt_facts().clone();
-        self.baseline = WatchBaseline::after_attempt(&pre_inputs, &facts, &self.main_entry);
+        self.baseline = WatchBaseline::after_attempt_with_budget(
+            &pre_inputs,
+            &facts,
+            &self.main_entry,
+            self.hash_budget,
+        );
 
         match result {
             Ok(report) => WatchStepOutcome::Ok(report),

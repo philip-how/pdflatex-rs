@@ -7,10 +7,10 @@ use std::process::Command;
 use crate::shellescape::ShellEscapeMode;
 
 use super::cli_preview::{
-    DEFAULT_PREVIEW_DPI, ParsedCliAction, PreviewConfig, PreviewMode, PreviewRunError,
-    PreviewRunner, WatchLoopState, WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args,
-    plan_initial_checkpoints, summarize_tex_error, validate_job_name, validate_output_path,
-    write_file_atomic,
+    AttemptWatchFacts, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot, ObservedInputFact, ParsedCliAction,
+    PreviewConfig, PreviewMode, PreviewRunError, PreviewRunner, WatchBaseline, WatchLoopState,
+    WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args, plan_initial_checkpoints,
+    summarize_tex_error, validate_job_name, validate_output_path, write_file_atomic,
 };
 use super::preview_raster::{PreviewRasterLimits, PreviewRasterRequest, parse_p6_to_rgba};
 use super::preview_tests::{
@@ -994,6 +994,366 @@ fn cli_preview_stable_error_no_spin_and_mid_failure_fix_rerenders() {
     let oracle_fix_rgb = oracle_full_page_rgb(&oracle_fix.pdf_bytes, 2, 120, &root.join("fix.pdf"));
     assert_png_matches_oracle(&output_png, &oracle_fix_rgb, using_warm_worker, "queued fix");
     assert_ne!(std::fs::read(&output_png).unwrap(), good_png);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+fn overwrite_in_place_preserving_metadata(path: &Path, new_bytes: &[u8]) {
+    use std::ffi::CString;
+    use std::io::Write as _;
+    use std::os::unix::ffi::OsStrExt as _;
+    use std::os::unix::fs::MetadataExt as _;
+
+    let before = std::fs::metadata(path).expect("stat before overwrite");
+    assert_eq!(
+        before.len() as usize,
+        new_bytes.len(),
+        "in-place metadata-preserving overwrite requires equal byte length"
+    );
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .expect("open in-place");
+    file.write_all(new_bytes).expect("write in-place");
+    file.flush().expect("flush in-place");
+    drop(file);
+
+    let c_path = CString::new(path.as_os_str().as_bytes()).expect("cstr path");
+    let times = [
+        libc::timespec {
+            tv_sec: before.atime(),
+            tv_nsec: before.atime_nsec(),
+        },
+        libc::timespec {
+            tv_sec: before.mtime(),
+            tv_nsec: before.mtime_nsec(),
+        },
+    ];
+    let rc = unsafe { libc::utimensat(libc::AT_FDCWD, c_path.as_ptr(), times.as_ptr(), 0) };
+    assert_eq!(rc, 0, "utimensat failed to restore timestamps");
+
+    let after = std::fs::metadata(path).expect("stat after overwrite");
+    assert_eq!(before.dev(), after.dev());
+    assert_eq!(before.ino(), after.ino());
+    assert_eq!(before.len(), after.len());
+    assert_eq!(before.mtime(), after.mtime());
+    assert_eq!(before.mtime_nsec(), after.mtime_nsec());
+}
+
+#[test]
+fn cli_preview_watch_hash_budget_reconciles_own_written_stat_only_and_observed_bytes() {
+    let root = scratch("cli-preview-watch-hash-budget");
+    std::fs::create_dir_all(&root).unwrap();
+
+    let main_tex = root.join("main.tex");
+    let a0 = root.join("a_0.dat");
+    let a1 = root.join("a_1.dat");
+    let main_aux = root.join("main.aux");
+    let z_stat = root.join("z_stat.dat");
+    let snippet = root.join("snippet.tex");
+
+    std::fs::write(&main_tex, b"\\documentclass{article}\n").unwrap();
+    std::fs::write(&a0, vec![b'A'; 512]).unwrap();
+    std::fs::write(&a1, vec![b'B'; 512]).unwrap();
+    std::fs::write(&main_aux, vec![b'X'; 1500]).unwrap();
+    std::fs::write(&z_stat, vec![b'Z'; 1600]).unwrap();
+
+    // Shared budget of 1024 bytes is 100% consumed by a_0.dat (512 B) + a_1.dat (512 B)
+    // ahead of own-written main.aux (1500 B) and newly discovered StatOnly z_stat.dat (1600 B).
+    let budget: u64 = 1024;
+    let deps = vec![a0.clone(), a1.clone(), main_aux.clone()];
+    let pre_inputs = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+
+    // Simulate a commit writing a new main.aux and discovering z_stat.dat via StatOnly.
+    std::fs::write(&main_aux, vec![b'Y'; 1520]).unwrap();
+    let facts = AttemptWatchFacts {
+        observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
+        own_written_paths: vec![main_aux.clone()],
+    };
+    let baseline = WatchBaseline::after_attempt_with_budget(&pre_inputs, &facts, &main_tex, budget);
+
+    assert!(
+        baseline.budgeted_hash_bytes(&main_tex) <= budget,
+        "after_attempt must respect the shared budget"
+    );
+    assert!(baseline.has_tracked_digest(&a0));
+    assert!(baseline.has_tracked_digest(&a1));
+    assert!(
+        !baseline.has_tracked_digest(&main_aux),
+        "over-budget own-written main.aux must not use a private budget"
+    );
+    assert!(
+        !baseline.has_tracked_digest(&z_stat),
+        "over-budget StatOnly path must not use a private budget"
+    );
+
+    let (matched, hashed) = baseline.matches_current_disk_counting(&main_tex);
+    assert!(
+        matched,
+        "over-budget own-written aux and StatOnly must settle without spinning"
+    );
+    assert!(hashed <= budget, "matches_current_disk exceeded hash budget");
+
+    // Real change to over-budget own-written main.aux must be detected.
+    std::fs::write(&main_aux, vec![b'W'; 1525]).unwrap();
+    assert!(
+        !baseline.matches_current_disk(&main_tex),
+        "real edit to over-budget main.aux must trigger change"
+    );
+    // Re-capture clean baseline with new main.aux.
+    let pre_inputs2 = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+    let baseline2 = WatchBaseline::after_attempt_with_budget(
+        &pre_inputs2,
+        &AttemptWatchFacts {
+            observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
+            own_written_paths: vec![main_aux.clone()],
+        },
+        &main_tex,
+        budget,
+    );
+    assert!(baseline2.matches_current_disk(&main_tex));
+
+    // Real change to over-budget StatOnly z_stat.dat must be detected.
+    std::fs::write(&z_stat, vec![b'Q'; 1605]).unwrap();
+    assert!(
+        !baseline2.matches_current_disk(&main_tex),
+        "real edit to over-budget StatOnly file must trigger change"
+    );
+
+    // Known-digest file with UNCHANGED metadata (same dev/ino/len/mtime_sec/mtime_nsec)
+    // must STILL be detected as changed (never discard tracked digest changes).
+    #[cfg(unix)]
+    {
+        let pre_meta = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+        let base_meta = WatchBaseline::after_attempt_with_budget(
+            &pre_meta,
+            &AttemptWatchFacts::default(),
+            &main_tex,
+            budget,
+        );
+        assert!(base_meta.has_tracked_digest(&a0));
+        assert!(base_meta.matches_current_disk(&main_tex));
+
+        overwrite_in_place_preserving_metadata(&a0, &vec![b'C'; 512]);
+        assert!(
+            !base_meta.matches_current_disk(&main_tex),
+            "tracked digest change must be detected even when stat metadata is identical"
+        );
+    }
+
+    // Newly discovered ObservedBytes file (16 B) under an already-exhausted 1024 B budget:
+    // evicts one larger Captured digest (keeping its pre-attempt stat) so in-flight
+    // mid-render edits are NEVER swallowed while total budgeted bytes stay <= 1024 B.
+    let pre_full = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+    let before_bytes = b"DEP-BEFORE-EDIT!";
+    let after_bytes = b"DEP-AFTER-EDIT!!";
+    std::fs::write(&snippet, after_bytes).unwrap(); // mid-render save already landed on disk
+    let obs_facts = AttemptWatchFacts {
+        observed_inputs: vec![(
+            snippet.clone(),
+            ObservedInputFact::Bytes {
+                sha256: crate::checkpoint::sha256(before_bytes),
+                stat: None,
+            },
+        )],
+        own_written_paths: vec![main_aux.clone()],
+    };
+    let obs_base =
+        WatchBaseline::after_attempt_with_budget(&pre_full, &obs_facts, &main_tex, budget);
+    assert!(obs_base.budgeted_hash_bytes(&main_tex) <= budget);
+    assert!(obs_base.has_tracked_digest(&snippet));
+    assert!(
+        !obs_base.matches_current_disk(&main_tex),
+        "mid-render edit to newly discovered ObservedBytes must not be swallowed under full budget"
+    );
+
+    // When disk still matches ObservedBytes, baseline settles cleanly within budget.
+    std::fs::write(&snippet, before_bytes).unwrap();
+    let (obs_matched, obs_hashed) = obs_base.matches_current_disk_counting(&main_tex);
+    assert!(obs_matched, "unchanged ObservedBytes must settle cleanly");
+    assert!(obs_hashed <= budget);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_budget_exhaustion_with_real_aux_write_settles_and_reacts() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-watch-budget-real-aux");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    // Part 1: Real default 16 MiB MAX_WATCH_HASH_BYTES budget with two preceding
+    // watched files totaling 18 MiB (> 16 MiB), alphabetically before main.aux.
+    // Sparse files via set_len(9 MiB) consume 0 disk blocks while reporting 9 MiB.
+    let pad1 = doc_dir.join("a_pad_1.bin");
+    let pad2 = doc_dir.join("a_pad_2.bin");
+    for pad in [&pad1, &pad2] {
+        let f = std::fs::File::create(pad).expect("create sparse pad");
+        f.set_len(9 * 1024 * 1024).expect("set_len 9 MiB");
+    }
+    // Small watched file (64 B) used in Part 2 to exhaust a 64 B budget before main.aux.
+    let small_dep = doc_dir.join("a_small.tex");
+    let small_content = format!("{:<63}\n", "% small watched dep");
+    assert_eq!(small_content.len(), 64);
+    std::fs::write(&small_dep, &small_content).unwrap();
+
+    let base_source = ARTICLE_SOURCE.replace(
+        "\\begin{document}",
+        "\\input{a_small}\n\\edef\\padone{\\pdffilesize{a_pad_1.bin}}\n\\edef\\padtwo{\\pdffilesize{a_pad_2.bin}}\n\\begin{document}",
+    );
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &base_source).unwrap();
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+    let main_canon = runner.main_entry_path().to_path_buf();
+    let aux_canon = main_canon.with_extension("aux");
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected initial Ok under >16 MiB watched set, got {other:?}"),
+    }
+    let (matched0, hashed0) = watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(matched0, "initial run under >16 MiB preceding files must settle");
+    assert!(hashed0 <= 16 * 1024 * 1024);
+    assert!(watch.baseline().budgeted_hash_bytes(&main_canon) <= 16 * 1024 * 1024);
+
+    // Edit main.tex so real lrs-vm commit rewrites main.aux -> must settle cleanly (no spin).
+    let edit1 = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(&main_path, &edit1).unwrap();
+    assert!(watch.has_pending_change());
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected fast Ok after edit1, got {other:?}"),
+    }
+    let (matched1, hashed1) = watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(
+        matched1,
+        "watch loop must settle after real own main.aux write with >16 MiB preceding files"
+    );
+    assert!(hashed1 <= 16 * 1024 * 1024);
+
+    let oracle1 = run_clean_oracle(&format, &doc_dir, &root, "budget-o1");
+    let oracle1_rgb = oracle_full_page_rgb(&oracle1.pdf_bytes, 2, 120, &root.join("bo1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle1_rgb, using_warm_worker, "budget edit1");
+
+    // Known-digest real main.aux mutated in-place with UNCHANGED stat metadata must be caught.
+    assert!(
+        watch.baseline().has_tracked_digest(&aux_canon),
+        "small main.aux should be digest-tracked under smallest-first 16 MiB budget"
+    );
+    let aux_orig = std::fs::read(&aux_canon).expect("read main.aux");
+    let mut aux_mutated = aux_orig.clone();
+    assert!(!aux_mutated.is_empty());
+    aux_mutated[0] = if aux_mutated[0] == b'\\' { b'%' } else { b'\\' };
+    overwrite_in_place_preserving_metadata(&aux_canon, &aux_mutated);
+    assert!(
+        watch.has_pending_change(),
+        "real main.aux mutation with identical stat metadata must be detected"
+    );
+    // Restore main.aux and verify real size change to over-budget a_pad_2.bin is detected.
+    std::fs::write(&aux_canon, &aux_orig).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean rebuild after aux restore, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+
+    let f2 = std::fs::OpenOptions::new().write(true).open(&pad2).unwrap();
+    f2.set_len(9 * 1024 * 1024 + 1).unwrap();
+    drop(f2);
+    assert!(
+        watch.has_pending_change(),
+        "real change to over-budget preceding file must be detected"
+    );
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected rebuild after pad2 change, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+
+    // Part 2: Exhaust the entire shared budget (64 B) with a_small.tex (64 B)
+    // strictly ahead of real own-written main.aux (~150+ B), so main.aux itself
+    // is forced stat-only across pre_inputs, after_attempt, and matches_current_disk.
+    let mut tight_watch = WatchLoopState::with_hash_budget(main_canon.clone(), 64);
+    let edit2 = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    std::fs::write(&main_path, &edit2).unwrap();
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected Ok under tight 64 B budget, got {other:?}"),
+    }
+    assert!(
+        !tight_watch.baseline().has_tracked_digest(&aux_canon),
+        "real main.aux (>64 B) must stay stat-only when 64 B budget is exhausted by a_small.tex"
+    );
+    assert!(tight_watch.baseline().budgeted_hash_bytes(&main_canon) <= 64);
+    let (tight_matched, tight_hashed) =
+        tight_watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(
+        tight_matched,
+        "tight budget with over-budget real own main.aux write must settle without spinning"
+    );
+    assert!(tight_hashed <= 64);
+
+    // Real external edit to over-budget main.aux must trigger a rebuild.
+    let mut aux_edited = std::fs::read(&aux_canon).unwrap();
+    aux_edited.extend_from_slice(b"% external aux edit\n");
+    std::fs::write(&aux_canon, &aux_edited).unwrap();
+    assert!(
+        tight_watch.has_pending_change(),
+        "real edit to over-budget main.aux must be detected"
+    );
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean Ok after external aux edit, got {other:?}"),
+    }
+    assert!(!tight_watch.has_pending_change());
+
+    // Stable TeX error under exhausted budget must also settle once without spinning,
+    // and fixing main.tex must immediately re-render.
+    let broken = edit2.replace(EDITED_MARKERS[1], "\\budgetstableerr{}");
+    std::fs::write(&main_path, &broken).unwrap();
+    assert!(tight_watch.has_pending_change());
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TexError(_),
+            superseded_by_concurrent_edit: false,
+            ..
+        } => {}
+        other => panic!("expected stable TexError under tight budget, got {other:?}"),
+    }
+    assert!(
+        !tight_watch.has_pending_change(),
+        "stable error under exhausted budget must not spin"
+    );
+
+    let recovered = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[2]);
+    std::fs::write(&main_path, &recovered).unwrap();
+    assert!(tight_watch.has_pending_change());
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected recovery Ok under tight budget, got {other:?}"),
+    }
+    assert!(!tight_watch.has_pending_change());
 
     runner.shutdown().expect("shutdown");
     let _ = std::fs::remove_dir_all(&root);
