@@ -256,6 +256,11 @@ impl FontExpandStore {
     /// the derivable lookup cache.
     fn link_expanded(&mut self, font: FontId, new: FontId, e: i32) {
         let old_head = self.get(font).and_then(|info| info.elink);
+        // If `font` itself is already on an ancestor `elink` chain, rewriting
+        // `font.elink` splices `new` into every ancestor chain without
+        // changing the ancestor's head pointer; invalidate all cached chains
+        // in O(1).  Likewise if `new` already had links or aliases `font`.
+        let font_in_chain = self.get(font).is_some_and(|info| info.in_elink_chain);
         let new_had_links = self
             .get(new)
             .is_some_and(|info| info.in_elink_chain || info.elink.is_some());
@@ -265,7 +270,7 @@ impl FontExpandStore {
             new_entry.in_elink_chain = true;
         }
         self.entry(font).elink = Some(new);
-        if new_had_links {
+        if font_in_chain || new_had_links || new == font {
             self.invalidate_chain_caches();
             return;
         }
@@ -1410,5 +1415,72 @@ mod tests {
         assert_eq!(vm.font_expand.lookup_expanded(base, 10), vm.font_expand.walk_elink(base, 10));
         assert_eq!(vm.font_expand.lookup_expanded(base, 12), vm.font_expand.walk_elink(base, 12));
         assert_eq!(vm.font_expand.lookup_expanded(base, 12), Some(plus10));
+    }
+
+    #[test]
+    fn nested_variant_expansion_invalidates_ancestor_cache_without_duplicates_and_keeps_first_match() {
+        let (mut vm, base) = vm_with_font();
+        vm.set_expand_params(base, true, 20, 20, 1, 0);
+
+        // Ordinary base-font prepend stays O(1) without bumping generation.
+        let v = vm.get_expand_font(base, 10);
+        assert_eq!(vm.font_expand.lookup_expanded(base, 10), Some(v)); // warm base cache
+        let gen_after_warm = vm.font_expand.chain_generation;
+        let u = vm.get_expand_font(base, 12);
+        assert_eq!(
+            vm.font_expand.chain_generation, gen_after_warm,
+            "ordinary unlinked base prepend must stay O(1) without invalidating caches"
+        );
+        // Chain is now: base -> u(12) -> v(10) -> k_-20 -> k_+20; warm base cache.
+        assert_eq!(vm.font_expand.lookup_expanded(base, 12), Some(u));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 5), None);
+
+        // 1. Direct `get_expand_font(v, 5)` on linked variant `v` splices `nested5`
+        //    after `v` on `base`'s chain without changing `base.elink`.
+        let nested5 = vm.get_expand_font(v, 5);
+        assert_ne!(nested5, FontId::NULL);
+        assert_eq!(vm.font_expand.walk_elink(base, 5), Some(nested5));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 5), Some(nested5));
+        let fonts_before = vm.fonts.len();
+        assert_eq!(
+            vm.get_expand_font(base, 5),
+            nested5,
+            "base lookup must reuse spliced variant without allocating a duplicate"
+        );
+        assert_eq!(vm.fonts.len(), fonts_before);
+
+        // 2. Zero/unchanged-ratio `set_expand_params(v, true, 7, 0, 1, 0)` (as in
+        //    VF propagation with expand_ratio == 0) must also invalidate `base`.
+        assert_eq!(vm.font_expand.lookup_expanded(base, 7), None); // base cache warm
+        vm.set_expand_params(v, true, 7, 0, 1, 0);
+        let nested7 = vm.font_expand.walk_elink(v, 7).expect("nested7 on v");
+        assert_eq!(vm.font_expand.walk_elink(base, 7), Some(nested7));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 7), Some(nested7));
+        let fonts_before = vm.fonts.len();
+        assert_eq!(vm.get_expand_font(base, 7), nested7);
+        assert_eq!(vm.fonts.len(), fonts_before);
+
+        // 3. First-match precedence when `v` adds ratio 12 (already present ahead
+        //    of `v` as `u` on `base`'s chain): `base` must still match `u` first,
+        //    while `v` matches its own `v12` first.
+        let v12 = vm.get_expand_font(v, 12);
+        assert_ne!(v12, FontId::NULL);
+        assert_ne!(v12, u);
+        assert_eq!(vm.font_expand.walk_elink(base, 12), Some(u));
+        assert_eq!(vm.font_expand.lookup_expanded(base, 12), Some(u));
+        assert_eq!(vm.font_expand.walk_elink(v, 12), Some(v12));
+        assert_eq!(vm.font_expand.lookup_expanded(v, 12), Some(v12));
+        for e in [-20, 5, 7, 10, 12, 20] {
+            assert_eq!(
+                vm.font_expand.lookup_expanded(base, e),
+                vm.font_expand.walk_elink(base, e),
+                "base mismatch at ratio {e}"
+            );
+            assert_eq!(
+                vm.font_expand.lookup_expanded(v, e),
+                vm.font_expand.walk_elink(v, e),
+                "v mismatch at ratio {e}"
+            );
+        }
     }
 }
