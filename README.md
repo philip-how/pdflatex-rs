@@ -1,5 +1,17 @@
 # latex-rs
 
+A TeX engine fully rewritten in Rust with pdfTeX compatibility, and **10x faster interactive editing performance**. This project was primarily an experiment to see the capabilities of Large Language Models on these kind of long mega-projects, with very little human intervention and no human-written code. 
+
+The workflow for this project was initially Deepseek V4.1 1017 in a loop alone, however eventually this hit a wall performance wise, so the project was restarted from scratch with an alternative approach.
+
+The current engine itself used Claude Opus 5.5 and GPT 6.1 Sol managers (switching due to usage limits), Deepseek V4.1 Flash 1017 implementation agents and GPT 6.1 Sol/Grok 4.7 reviewer agents. The interactive preview progress was primarily done by a GPT 6.2 Sol manager and Gemini 4 Neon, which was much more capable of finding significantly more ways to increase performance compared to DeepSeek.
+
+Cold compile performance is roughly on par with base pdfTeX and is probably the main area for future progress, which may still have knock on benefits for the interactive preview performance too. Performance is sufficient for near-real time editing at the moment but there is still some progress needed to reach true real time editing, particularly with the WASM performance penalty.
+
+The rest of this README was written by AI.
+
+---
+
 A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `lrs-vm` runs **real LaTeX** (`latex.ltx`, real classes, real packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
 
 **8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), our warm-preview prototype resumes from a prepared checkpoint to render edits in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels), while the CLI compiles full documents.
@@ -9,11 +21,11 @@ A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `l
 | **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
 | **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
 
-Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [16-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
 
 ## LaTeX in the wild
 
-We drew a blind sample of 16 arXiv papers across mathematics, language processing, particle physics, and statistics before compiling any of them. **8 papers and 120 pages matched pdfTeX exactly** on page boxes, normalized drawing streams, and rendered pixels. [Read all 16 results and source pins](docs/ARXIV-COMPATIBILITY.md).
+**10 of 11 papers matched pdfTeX exactly across 163 pages** on page boxes, normalized drawing streams, and rendered pixels, from a blind sample of arXiv papers across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under our test setup. [Read all 11 results and source pins](docs/ARXIV-COMPATIBILITY.md).
 
 ---
 

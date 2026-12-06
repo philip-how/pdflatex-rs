@@ -2214,3 +2214,8 @@ impl Vm {
         self.host.flush_term();
     }
 }
+
+/// Entry point for the opt-in `lrs-vm preview` CLI subcommand.
+pub fn run_preview_cli(args: &[String]) -> std::process::ExitCode {
+    session::run_preview_cli(args)
+}

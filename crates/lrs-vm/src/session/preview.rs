@@ -954,7 +954,34 @@ impl<'pool> PendingRetainedRefresh<'pool> {
     /// Finish the paused edited owner while collecting caller-requested later
     /// staged captures, commit via the verified continuity commit seal, and
     /// promote the replacement pool only after verified publication.
-    pub(crate) fn finish_and_promote(mut self, session: &Session) -> RetainedRefreshDisposition {
+    pub(crate) fn finish_and_promote(self, session: &Session) -> RetainedRefreshDisposition {
+        match self.finish_and_promote_inner(session, false, None) {
+            CleanTailFinish::Disposition(disposition) => disposition,
+            CleanTailFinish::TexError { .. } => {
+                unreachable!("require_clean_exit=false never returns CleanTailFinish::TexError")
+            }
+        }
+    }
+
+    /// Finish the paused edited owner like [`Self::finish_and_promote`], but
+    /// refuse to commit or promote when tail continuation ends with a TeX error
+    /// (`exit_failure == true`), cancelling the staged set and preserving the
+    /// prior durable outputs and live pool.  An optional read-only observer runs
+    /// on the finished attempt right before `commit()` consumes (or discards) it.
+    pub(crate) fn finish_and_promote_clean(
+        self,
+        session: &Session,
+        before_finalize: Option<&mut dyn FnMut(&CompileAttempt)>,
+    ) -> CleanTailFinish {
+        self.finish_and_promote_inner(session, true, before_finalize)
+    }
+
+    fn finish_and_promote_inner(
+        mut self,
+        session: &Session,
+        require_clean_exit: bool,
+        mut before_commit: Option<&mut dyn FnMut(&CompileAttempt)>,
+    ) -> CleanTailFinish {
         let mut stage_guard = ActiveStageGuard::new(
             self.pool.take().expect("pending refresh active"),
             self.branch_token.clone(),
@@ -988,7 +1015,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                 if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
                     let staged_cancelled = stage_guard.cancel();
                     let status = owner.discard();
-                    return RetainedRefreshDisposition::StageFailed {
+                    return CleanTailFinish::Disposition(RetainedRefreshDisposition::StageFailed {
                         stage: RetainedRefreshStagePoint::LaterCapture {
                             requested_page: requested_target.get(),
                             actual_pages: current_pages,
@@ -1000,7 +1027,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                         captured_pages,
                         skipped_capture_pages,
                         timings,
-                    };
+                    });
                 }
                 timings.later_captures += t_cap.elapsed();
                 captured_pages.push(current_pages);
@@ -1023,19 +1050,21 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
                         let staged_cancelled = stage_guard.cancel();
                         let status = owner.discard();
-                        return RetainedRefreshDisposition::StageFailed {
-                            stage: RetainedRefreshStagePoint::LaterCapture {
-                                requested_page: requested_target.get(),
-                                actual_pages: status.pages,
+                        return CleanTailFinish::Disposition(
+                            RetainedRefreshDisposition::StageFailed {
+                                stage: RetainedRefreshStagePoint::LaterCapture {
+                                    requested_page: requested_target.get(),
+                                    actual_pages: status.pages,
+                                },
+                                error,
+                                status,
+                                staged_cancelled,
+                                preamble_captured,
+                                captured_pages,
+                                skipped_capture_pages,
+                                timings,
                             },
-                            error,
-                            status,
-                            staged_cancelled,
-                            preamble_captured,
-                            captured_pages,
-                            skipped_capture_pages,
-                            timings,
-                        };
+                        );
                     }
                     timings.later_captures += t_cap.elapsed();
                     captured_pages.push(status.pages);
@@ -1046,18 +1075,20 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                 Err(error) => {
                     let staged_cancelled = stage_guard.cancel();
                     let status = owner.discard();
-                    return RetainedRefreshDisposition::ContinueFailed {
-                        error: RetainedRefreshContinueError::UntilPage {
-                            requested_page: requested_target.get(),
-                            error,
+                    return CleanTailFinish::Disposition(
+                        RetainedRefreshDisposition::ContinueFailed {
+                            error: RetainedRefreshContinueError::UntilPage {
+                                requested_page: requested_target.get(),
+                                error,
+                            },
+                            status,
+                            staged_cancelled,
+                            preamble_captured,
+                            captured_pages,
+                            skipped_capture_pages,
+                            timings,
                         },
-                        status,
-                        staged_cancelled,
-                        preamble_captured,
-                        captured_pages,
-                        skipped_capture_pages,
-                        timings,
-                    };
+                    );
                 }
             }
         }
@@ -1069,7 +1100,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             if let Err(error) = finish_res {
                 let staged_cancelled = stage_guard.cancel();
                 let status = owner.discard();
-                return RetainedRefreshDisposition::ContinueFailed {
+                return CleanTailFinish::Disposition(RetainedRefreshDisposition::ContinueFailed {
                     error: RetainedRefreshContinueError::Finish(error),
                     status,
                     staged_cancelled,
@@ -1077,18 +1108,34 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     captured_pages,
                     skipped_capture_pages,
                     timings,
-                };
+                });
             }
         }
 
         let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
         let status_before_commit = owner.status();
+        if let Some(observer) = before_commit.as_mut() {
+            observer(&owner);
+        }
+        if require_clean_exit
+            && (status_before_commit.exit_failure || owner.phase() == AttemptPhase::Fatal)
+        {
+            let staged_cancelled = stage_guard.cancel();
+            let status = owner.discard();
+            return CleanTailFinish::TexError {
+                status,
+                terminal_bytes,
+                staged_cancelled,
+                timings,
+            };
+        }
+
         let t_commit = Instant::now();
         let committed = match owner.commit() {
             Ok(committed) => committed,
             Err(error) => {
                 let staged_cancelled = stage_guard.cancel();
-                return RetainedRefreshDisposition::CommitFailed {
+                return CleanTailFinish::Disposition(RetainedRefreshDisposition::CommitFailed {
                     error,
                     status: status_before_commit,
                     staged_cancelled,
@@ -1096,7 +1143,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     captured_pages,
                     skipped_capture_pages,
                     timings,
-                };
+                });
             }
         };
         timings.commit = t_commit.elapsed();
@@ -1106,22 +1153,24 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             Ok(generation) => generation,
             Err(promote_error) => {
                 let staged_cancelled = stage_guard.cancel();
-                return RetainedRefreshDisposition::CommittedNotPromoted {
-                    committed,
-                    terminal_bytes,
-                    promote_error,
-                    staged_cancelled,
-                    preamble_captured,
-                    captured_pages,
-                    skipped_capture_pages,
-                    timings,
-                };
+                return CleanTailFinish::Disposition(
+                    RetainedRefreshDisposition::CommittedNotPromoted {
+                        committed,
+                        terminal_bytes,
+                        promote_error,
+                        staged_cancelled,
+                        preamble_captured,
+                        captured_pages,
+                        skipped_capture_pages,
+                        timings,
+                    },
+                );
             }
         };
         timings.promote = t_promote.elapsed();
         stage_guard.disarm();
 
-        RetainedRefreshDisposition::Promoted {
+        CleanTailFinish::Disposition(RetainedRefreshDisposition::Promoted {
             committed,
             terminal_bytes,
             promoted_generation,
@@ -1129,7 +1178,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             captured_pages,
             skipped_capture_pages,
             timings,
-        }
+        })
     }
 }
 
@@ -1333,6 +1382,406 @@ pub(crate) fn preview_page_from_retention_with_refresh<'pool>(
             plan,
             preamble_captured,
         },
+    })
+}
+
+/// Outcome of [`PendingRetainedRefresh::finish_and_promote_clean`].
+#[derive(Debug)]
+pub(crate) enum CleanTailFinish {
+    Disposition(RetainedRefreshDisposition),
+    /// Tail continuation finished with a TeX error (`exit_failure == true`);
+    /// commit was skipped, the staged set was cancelled, and durable outputs
+    /// plus the live checkpoint pool were preserved.
+    TexError {
+        status: AttemptStatus,
+        terminal_bytes: Option<Vec<u8>>,
+        staged_cancelled: bool,
+        timings: RetainedRefreshFinishTimings,
+    },
+}
+
+/// Tail continuation handle returned by
+/// [`preview_page_from_retention_cached_with_refresh`].
+pub(crate) enum CachedRetainedPreviewTail<'pool> {
+    /// No refresh staging was started; caller finishes and commits `owner`.
+    Owner(CompileAttempt),
+    /// Derived `EndPreamble` refresh staging is active; caller finishes,
+    /// commits, and promotes via [`PendingRetainedRefresh::finish_and_promote_clean`].
+    PendingRefresh(PendingRetainedRefresh<'pool>),
+}
+
+/// Result of [`preview_page_from_retention_cached_with_refresh`].
+pub(crate) struct CachedRetainedPreviewOutcome<'pool> {
+    pub(crate) selected_id: RetentionId,
+    pub(crate) selected_captured_pages: i32,
+    pub(crate) used_exact_target: bool,
+    pub(crate) preamble_captured: bool,
+    pub(crate) preview: PausedPagePreview,
+    pub(crate) raster: Arc<PreviewRasterResult>,
+    pub(crate) raster_cache_hit: bool,
+    pub(crate) timings: RetainedPreviewTimings,
+    pub(crate) tail: CachedRetainedPreviewTail<'pool>,
+}
+
+/// Typed fail-closed refusal for [`preview_page_from_retention_cached_with_refresh`].
+#[derive(Debug)]
+pub(crate) enum CachedRetainedPreviewError {
+    Retained(RetainedPreviewError),
+    TexError {
+        status: AttemptStatus,
+        terminal_bytes: Option<Vec<u8>>,
+        observed_inputs: Vec<(std::path::PathBuf, super::cli_preview::ObservedInputFact)>,
+    },
+    DocumentEndedBeforeTarget {
+        requested_page: i32,
+        actual_pages: i32,
+        exit_failure: bool,
+        terminal_bytes: Option<Vec<u8>>,
+        observed_inputs: Vec<(std::path::PathBuf, super::cli_preview::ObservedInputFact)>,
+    },
+    Stage {
+        stage: RetainedRefreshStagePoint,
+        error: StageError,
+    },
+}
+
+/// Composable CLI-preview entry point combining exact-target selection,
+/// `CachedPreviewRasterBackend`, pre-raster `exit_failure` checking, and
+/// automatic staged refresh when an edit falls back to `EndPreamble`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
+    pool: &'pool mut SnapshotRetention,
+    session: &Session,
+    expected_run: &RunToken,
+    edited: EditedInput<'_>,
+    target_page: ShippedPageTarget,
+    refresh_plan: Option<RetainedRefreshPlan>,
+    raster_backend: &mut CachedPreviewRasterBackend,
+    raster_request: PreviewRasterRequest,
+) -> Result<CachedRetainedPreviewOutcome<'pool>, CachedRetainedPreviewError> {
+    let t_select = Instant::now();
+    let selected = match pool.select_at_or_before_page(session, expected_run, edited, target_page) {
+        SelectionOutcome::Selected(selected) => selected,
+        SelectionOutcome::NotSelected(failure) => {
+            return Err(CachedRetainedPreviewError::Retained(
+                RetainedPreviewError::Selection(failure),
+            ));
+        }
+    };
+    let select = t_select.elapsed();
+    let selected_id = selected.id.clone();
+    let selected_boundary = selected.snapshot.boundary();
+    let selected_captured_pages = selected.snapshot.shipped_pages();
+    let exact_target_hit = selected.snapshot.is_exact_target_page(target_page);
+
+    if !exact_target_hit && selected_captured_pages >= target_page.get() {
+        return Err(CachedRetainedPreviewError::Retained(
+            RetainedPreviewError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: selected_captured_pages,
+            },
+        ));
+    }
+
+    let t_instantiate = Instant::now();
+    let mut owner = selected.instantiate().map_err(|error| {
+        CachedRetainedPreviewError::Retained(RetainedPreviewError::Instantiate(error))
+    })?;
+    let instantiate = t_instantiate.elapsed();
+
+    let should_stage = !exact_target_hit
+        && selected_boundary == SnapshotBoundary::EndPreamble
+        && selected_captured_pages == 0
+        && refresh_plan.is_some()
+        && !pool.has_staged();
+
+    let mut stage_guard: Option<ActiveStageGuard<'pool>> = None;
+    let mut preamble_captured = false;
+    if should_stage {
+        if let Err(error) = pool.begin_staged(session, &owner) {
+            owner.discard();
+            return Err(CachedRetainedPreviewError::Stage {
+                stage: RetainedRefreshStagePoint::BeginStaged,
+                error,
+            });
+        }
+        let branch_token = owner
+            .branch_token()
+            .expect("begin_staged verified edited branch token")
+            .clone();
+        let mut guard = ActiveStageGuard::new(pool, branch_token);
+        if refresh_plan
+            .as_ref()
+            .is_some_and(RetainedRefreshPlan::preserve_preamble)
+        {
+            if let Err(error) = guard.pool_mut().capture_staged(&owner) {
+                let _ = guard.cancel();
+                owner.discard();
+                return Err(CachedRetainedPreviewError::Stage {
+                    stage: RetainedRefreshStagePoint::PreambleCapture,
+                    error,
+                });
+            }
+            preamble_captured = true;
+        }
+        stage_guard = Some(guard);
+    }
+
+    let continue_to_page = if exact_target_hit {
+        if owner.phase() != AttemptPhase::Paused {
+            owner.discard();
+            return Err(CachedRetainedPreviewError::Retained(
+                RetainedPreviewError::Continue(SnapshotContinueError::NotPaused),
+            ));
+        }
+        let status = owner.status();
+        if status.exit_failure {
+            let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+            let observed_inputs =
+                super::cli_preview::extract_observed_local_inputs(&owner, &session.env().cwd);
+            owner.discard();
+            return Err(CachedRetainedPreviewError::TexError {
+                status,
+                terminal_bytes,
+                observed_inputs,
+            });
+        }
+        let exact_owner_boundary = owner.paused_at.is_some_and(|boundary| {
+            boundary.matches_exact_shipped_page(status.pages, target_page)
+        });
+        if !exact_owner_boundary {
+            owner.discard();
+            return Err(CachedRetainedPreviewError::Retained(
+                RetainedPreviewError::TargetPageOvershot {
+                    requested_page: target_page.get(),
+                    actual_pages: status.pages,
+                },
+            ));
+        }
+        Duration::ZERO
+    } else {
+        let t_continue = Instant::now();
+        // When refreshing from EndPreamble for page > 1, capture the page
+        // immediately before target_page so subsequent edits on target_page
+        // return to 1-page replay.
+        if stage_guard.is_some() && target_page.get() > 1 {
+            let pre_target = ShippedPageTarget::new(target_page.get() - 1)
+                .expect("target_page > 1 implies target_page - 1 >= 1");
+            match owner.try_continue_until(pre_target) {
+                Ok(RunUntil::Paused(status)) => {
+                    if status.exit_failure {
+                        if let Some(guard) = stage_guard.take() {
+                            let _ = guard.cancel();
+                        }
+                        let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                        let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                            &owner,
+                            &session.env().cwd,
+                        );
+                        owner.discard();
+                        return Err(CachedRetainedPreviewError::TexError {
+                            status,
+                            terminal_bytes,
+                            observed_inputs,
+                        });
+                    }
+                    if status.pages == pre_target.get() {
+                        let cap_res = stage_guard
+                            .as_mut()
+                            .map(|guard| guard.pool_mut().capture_staged(&owner));
+                        if let Some(Err(error)) = cap_res {
+                            if !matches!(error, StageError::Capacity | StageError::Duplicate) {
+                                if let Some(guard) = stage_guard.take() {
+                                    let _ = guard.cancel();
+                                }
+                                owner.discard();
+                                return Err(CachedRetainedPreviewError::Stage {
+                                    stage: RetainedRefreshStagePoint::LaterCapture {
+                                        requested_page: pre_target.get(),
+                                        actual_pages: status.pages,
+                                    },
+                                    error,
+                                });
+                            }
+                        }
+                    } else if status.pages > target_page.get() {
+                        if let Some(guard) = stage_guard.take() {
+                            let _ = guard.cancel();
+                        }
+                        owner.discard();
+                        return Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::TargetPageOvershot {
+                                requested_page: target_page.get(),
+                                actual_pages: status.pages,
+                            },
+                        ));
+                    }
+                }
+                Ok(RunUntil::Finished(status)) => {
+                    if let Some(guard) = stage_guard.take() {
+                        let _ = guard.cancel();
+                    }
+                    let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                    let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                        &owner,
+                        &session.env().cwd,
+                    );
+                    owner.discard();
+                    return Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
+                        requested_page: target_page.get(),
+                        actual_pages: status.pages,
+                        exit_failure: status.exit_failure,
+                        terminal_bytes,
+                        observed_inputs,
+                    });
+                }
+                Err(error) => {
+                    if let Some(guard) = stage_guard.take() {
+                        let _ = guard.cancel();
+                    }
+                    owner.discard();
+                    return Err(CachedRetainedPreviewError::Retained(
+                        RetainedPreviewError::Continue(error),
+                    ));
+                }
+            }
+        }
+
+        if owner.status().pages < target_page.get() {
+            let status = match owner.try_continue_until(target_page) {
+                Ok(RunUntil::Paused(status)) => status,
+                Ok(RunUntil::Finished(status)) => {
+                    if let Some(guard) = stage_guard.take() {
+                        let _ = guard.cancel();
+                    }
+                    let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                    let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                        &owner,
+                        &session.env().cwd,
+                    );
+                    owner.discard();
+                    return Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
+                        requested_page: target_page.get(),
+                        actual_pages: status.pages,
+                        exit_failure: status.exit_failure,
+                        terminal_bytes,
+                        observed_inputs,
+                    });
+                }
+                Err(error) => {
+                    if let Some(guard) = stage_guard.take() {
+                        let _ = guard.cancel();
+                    }
+                    owner.discard();
+                    return Err(CachedRetainedPreviewError::Retained(
+                        RetainedPreviewError::Continue(error),
+                    ));
+                }
+            };
+            if status.exit_failure {
+                if let Some(guard) = stage_guard.take() {
+                    let _ = guard.cancel();
+                }
+                let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                let observed_inputs =
+                    super::cli_preview::extract_observed_local_inputs(&owner, &session.env().cwd);
+                owner.discard();
+                return Err(CachedRetainedPreviewError::TexError {
+                    status,
+                    terminal_bytes,
+                    observed_inputs,
+                });
+            }
+            if status.pages != target_page.get() {
+                if let Some(guard) = stage_guard.take() {
+                    let _ = guard.cancel();
+                }
+                owner.discard();
+                return Err(CachedRetainedPreviewError::Retained(
+                    RetainedPreviewError::TargetPageOvershot {
+                        requested_page: target_page.get(),
+                        actual_pages: status.pages,
+                    },
+                ));
+            }
+        }
+        t_continue.elapsed()
+    };
+
+    let t_export = Instant::now();
+    let preview = match owner.export_last_shipped_page_preview() {
+        Ok(preview) => preview,
+        Err(error) => {
+            if let Some(guard) = stage_guard.take() {
+                let _ = guard.cancel();
+            }
+            owner.discard();
+            return Err(CachedRetainedPreviewError::Retained(
+                RetainedPreviewError::Export(error),
+            ));
+        }
+    };
+    let export = t_export.elapsed();
+
+    if preview.page_number != target_page.get() as usize {
+        if let Some(guard) = stage_guard.take() {
+            let _ = guard.cancel();
+        }
+        owner.discard();
+        return Err(CachedRetainedPreviewError::Retained(
+            RetainedPreviewError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: preview.page_number as i32,
+            },
+        ));
+    }
+
+    let t_raster = Instant::now();
+    let (raster, raster_cache_hit) = match raster_backend.rasterize_preview(&preview, raster_request)
+    {
+        Ok(res) => res,
+        Err(error) => {
+            if let Some(guard) = stage_guard.take() {
+                let _ = guard.cancel();
+            }
+            owner.discard();
+            return Err(CachedRetainedPreviewError::Retained(
+                RetainedPreviewError::Raster(error),
+            ));
+        }
+    };
+    let raster_elapsed = t_raster.elapsed();
+
+    let tail = match stage_guard {
+        Some(guard) => {
+            let (pool, branch_token) = guard.into_parts();
+            CachedRetainedPreviewTail::PendingRefresh(PendingRetainedRefresh {
+                pool: Some(pool),
+                owner: Some(owner),
+                branch_token,
+                plan: refresh_plan.expect("stage_guard requires refresh_plan"),
+                preamble_captured,
+            })
+        }
+        None => CachedRetainedPreviewTail::Owner(owner),
+    };
+
+    Ok(CachedRetainedPreviewOutcome {
+        selected_id,
+        selected_captured_pages,
+        used_exact_target: exact_target_hit,
+        preamble_captured,
+        preview,
+        raster,
+        raster_cache_hit,
+        timings: RetainedPreviewTimings {
+            select,
+            instantiate,
+            continue_to_page,
+            export,
+            raster: raster_elapsed,
+        },
+        tail,
     })
 }
 

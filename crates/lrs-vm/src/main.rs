@@ -6,6 +6,10 @@ use lrs_vm::cmd::{BATCH_MODE, ERROR_STOP_MODE, NONSTOP_MODE, SCROLL_MODE};
 use lrs_vm::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
 
 fn main() -> ExitCode {
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    if raw_args.first().map(String::as_str) == Some("preview") {
+        return lrs_vm::run_preview_cli(&raw_args[1..]);
+    }
     let mut interaction = ERROR_STOP_MODE;
     let mut etex = false;
     let mut ini = false;
@@ -17,7 +21,7 @@ fn main() -> ExitCode {
     let mut shell_escape_request = ShellEscapeRequest::Default;
     let mut restricted_shell = false;
     let mut positional: Vec<String> = Vec::new();
-    let mut args = std::env::args().skip(1);
+    let mut args = raw_args.into_iter();
     while let Some(arg) = args.next() {
         if arg == "--list-primitives" {
             list_primitives = true;
