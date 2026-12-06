@@ -257,6 +257,15 @@ Grok High scoped GO on the parameter arena, scanner and snapshot invariants.
 Integrated the reviewed source locally. No benchmark rerun.
 `node:delegated-task:command%3Amcp%3Aa534528b-da86-41e4-9c09-b1fc3f7d525f%3Adelegate-task%3A699ac467-8f97-4835-904b-eb1078d2f87f`.
 
+Active Neon High first-preview optimization from `70766208` targets early
+body edits with visible pixel changes on real 02010, uncached warm worker,
+and replay from EndPreamble. One focused regression and one bounded paired
+release check, 90-minute cap.
+`node:delegated-task:command%3Amcp%3Ac5e9f467-80ff-46f1-871c-5cf660061931%3Adelegate-task%3Ae41cc4b7-a7b5-4a6a-901e-dbe093a26050`.
+Root reclaimed 292,122,911 B of inactive compiler libraries with no writers
+and 3,213 pins unchanged. Free before launch 5,204,824,064 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-early-edit.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
