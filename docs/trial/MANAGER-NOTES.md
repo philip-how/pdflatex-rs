@@ -293,6 +293,15 @@ Grok High scoped GO on the exercised Linux x86_64 Poppler 25.03 / FreeType
 locally from the reviewed source. No timing rerun or wider ABI claim.
 `node:delegated-task:command%3Amcp%3A452ced56-e853-40bf-9f85-ac72450e9ae4%3Adelegate-task%3A0c65a6a9-629b-4e41-85f9-3f16ee21fbad`.
 
+Active Neon High paired interactive comparison from `51547e6a`: same warm
+paper, early page 2 and retained late page 27, real source writes through
+identical warm Poppler viewport raster against fresh pdfTeX. No production
+changes. 75-minute cap.
+`node:delegated-task:command%3Amcp%3Ab27ce6d7-447a-41d3-be1c-2a3e64c2fad7%3Adelegate-task%3A60f39e5b-6f1e-48cb-a8b3-7d8071653f12`.
+Root reclaimed 367,162,752 B of inactive compiler libraries with no writers
+and 3,580 pins unchanged. Free before launch 5,177,438,208 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-compare-pdftex.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
