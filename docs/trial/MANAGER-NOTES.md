@@ -275,6 +275,15 @@ Integrated locally. No timing rerun. Session caps are 8 maps, 256 faces,
 and 256 subsets. The ordinary batch host does not use the cache.
 `node:delegated-task:command%3Amcp%3A539296f4-6d62-4094-b3e6-44e37d48132a%3Adelegate-task%3A6a89613e-569c-48e2-843e-c1e86e8f9517`.
 
+Active Neon High renderer optimization from `9661a0e4` targets the 18–19 ms
+warm raster phase on changed visible pages of the real paper. Preserve exact
+pixels and quality, worker isolation and limits. One focused check and one
+bounded paired run, 90-minute cap.
+`node:delegated-task:command%3Amcp%3A581d42b4-9aaa-4ffe-af32-bab4159cb54d%3Adelegate-task%3Ae3835b13-c4cc-4427-b676-27ca12d3143a`.
+Root reclaimed 286,638,184 B of inactive compiler libraries with no writers
+and 3,366 pins unchanged. Free before launch 5,190,766,592 B.
+Receipt `/var/tmp/latex-rs-cache-maintenance-2026-12-06-raster-phase.json`.
+
 ## Provider switch and resume
 
 Use Antigravity `gemini-4-neon` with `thought_level=high` explicitly. The user
