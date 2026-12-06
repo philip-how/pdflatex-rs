@@ -967,13 +967,13 @@ impl<'pool> PendingRetainedRefresh<'pool> {
     /// refuse to commit or promote when tail continuation ends with a TeX error
     /// (`exit_failure == true`), cancelling the staged set and preserving the
     /// prior durable outputs and live pool.  An optional read-only observer runs
-    /// on the finished attempt right before `commit()` consumes it.
+    /// on the finished attempt right before `commit()` consumes (or discards) it.
     pub(crate) fn finish_and_promote_clean(
         self,
         session: &Session,
-        before_commit: Option<&mut dyn FnMut(&CompileAttempt)>,
+        before_finalize: Option<&mut dyn FnMut(&CompileAttempt)>,
     ) -> CleanTailFinish {
-        self.finish_and_promote_inner(session, true, before_commit)
+        self.finish_and_promote_inner(session, true, before_finalize)
     }
 
     fn finish_and_promote_inner(
@@ -1114,6 +1114,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
 
         let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
         let status_before_commit = owner.status();
+        if let Some(observer) = before_commit.as_mut() {
+            observer(&owner);
+        }
         if require_clean_exit
             && (status_before_commit.exit_failure || owner.phase() == AttemptPhase::Fatal)
         {
@@ -1125,9 +1128,6 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                 staged_cancelled,
                 timings,
             };
-        }
-        if let Some(observer) = before_commit.as_mut() {
-            observer(&owner);
         }
 
         let t_commit = Instant::now();
@@ -1430,12 +1430,14 @@ pub(crate) enum CachedRetainedPreviewError {
     TexError {
         status: AttemptStatus,
         terminal_bytes: Option<Vec<u8>>,
+        observed_inputs: Vec<(std::path::PathBuf, super::cli_preview::ObservedInputFact)>,
     },
     DocumentEndedBeforeTarget {
         requested_page: i32,
         actual_pages: i32,
         exit_failure: bool,
         terminal_bytes: Option<Vec<u8>>,
+        observed_inputs: Vec<(std::path::PathBuf, super::cli_preview::ObservedInputFact)>,
     },
     Stage {
         stage: RetainedRefreshStagePoint,
@@ -1535,10 +1537,13 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
         let status = owner.status();
         if status.exit_failure {
             let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+            let observed_inputs =
+                super::cli_preview::extract_observed_local_inputs(&owner, &session.env().cwd);
             owner.discard();
             return Err(CachedRetainedPreviewError::TexError {
                 status,
                 terminal_bytes,
+                observed_inputs,
             });
         }
         let exact_owner_boundary = owner.paused_at.is_some_and(|boundary| {
@@ -1569,10 +1574,15 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                             let _ = guard.cancel();
                         }
                         let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                        let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                            &owner,
+                            &session.env().cwd,
+                        );
                         owner.discard();
                         return Err(CachedRetainedPreviewError::TexError {
                             status,
                             terminal_bytes,
+                            observed_inputs,
                         });
                     }
                     if status.pages == pre_target.get() {
@@ -1612,12 +1622,17 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                         let _ = guard.cancel();
                     }
                     let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                    let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                        &owner,
+                        &session.env().cwd,
+                    );
                     owner.discard();
                     return Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
                         requested_page: target_page.get(),
                         actual_pages: status.pages,
                         exit_failure: status.exit_failure,
                         terminal_bytes,
+                        observed_inputs,
                     });
                 }
                 Err(error) => {
@@ -1640,12 +1655,17 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                         let _ = guard.cancel();
                     }
                     let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                    let observed_inputs = super::cli_preview::extract_observed_local_inputs(
+                        &owner,
+                        &session.env().cwd,
+                    );
                     owner.discard();
                     return Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
                         requested_page: target_page.get(),
                         actual_pages: status.pages,
                         exit_failure: status.exit_failure,
                         terminal_bytes,
+                        observed_inputs,
                     });
                 }
                 Err(error) => {
@@ -1663,10 +1683,13 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                     let _ = guard.cancel();
                 }
                 let terminal_bytes = owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                let observed_inputs =
+                    super::cli_preview::extract_observed_local_inputs(&owner, &session.env().cwd);
                 owner.discard();
                 return Err(CachedRetainedPreviewError::TexError {
                     status,
                     terminal_bytes,
+                    observed_inputs,
                 });
             }
             if status.pages != target_page.get() {

@@ -4,11 +4,14 @@
 //! checkpoint/refresh paths, [`CachedPreviewRasterBackend`], and explicit
 //! [`WarmPopplerPreviewRasterizer`] or single-shot [`PopplerPreviewRasterizer`].
 //! Keeps one warm session and one raster backend across edits of the same
-//! document, publishes a standard RGB PNG atomically outside the document root,
-//! performs a single guarded fresh rebuild on prefix/dependency/nonadmissible
-//! changes, and preserves the prior published image on errors.
+//! document, gates final RGB PNG replacement on a successful current commit,
+//! publishes atomically outside the document root, tracks pre-attempt input
+//! fingerprints so mid-render/prime/tail saves are never swallowed, performs a
+//! single guarded fresh rebuild on prefix/dependency/nonadmissible changes, and
+//! preserves the prior published image on errors.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::num::NonZeroUsize;
@@ -42,8 +45,8 @@ use super::preview_raster_worker::{
 use super::retention::{SelectionFailureKind, SnapshotRetention};
 use super::snapshot::{RunToken, RunUntil, ShippedPageTarget, SnapshotBoundary};
 use super::{
-    AttemptPhase, ClockProfile, CompileAttempt, CompileRequest, Session, SessionProfile,
-    SourceInput, StdinPolicy, TerminalPolicy,
+    AttemptPhase, ClockProfile, CommittedAttempt, CompileAttempt, CompileRequest, Session,
+    SessionProfile, SourceInput, StdinPolicy, TerminalPolicy,
 };
 
 pub(crate) const DEFAULT_PREVIEW_DPI: u32 = 150;
@@ -69,11 +72,43 @@ Options:
   --dpi <N>               Rasterization DPI, 1..=600 (default: 150)
   -o, --output <PATH>     PNG output path outside the document directory
   --worker <PATH>         Optional local lrs-poppler-worker executable
-  --jobname <NAME>        Override TeX \\jobname
+  --jobname <NAME>        Override TeX \\jobname (single ordinary path segment)
   --progname <NAME>       Override kpathsea progname (default: pdflatex)
   --no-shell-escape       Disable \\pdfshellescape (status 0)
   --shell-restricted      Keep restricted \\pdfshellescape (default, status 2)
   -h, --help              Show this help text";
+
+/// Validate that a jobname is one ordinary path segment with no separators
+/// (including backslash), `.` / `..`, NUL, or control characters before using
+/// it to construct any path.
+pub(crate) fn validate_job_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("--jobname requires a non-empty name".into());
+    }
+    if name == "." || name == ".." {
+        return Err(format!(
+            "invalid --jobname {name:?}: '.' and '..' are not allowed"
+        ));
+    }
+    if name.chars().any(|ch| {
+        ch == '\0'
+            || ch == '/'
+            || ch == '\\'
+            || ch == std::path::MAIN_SEPARATOR
+            || ch.is_control()
+    }) {
+        return Err(format!(
+            "invalid --jobname {name:?}: must be a single path segment without separators or control characters"
+        ));
+    }
+    let mut comps = Path::new(name).components();
+    match (comps.next(), comps.next()) {
+        (Some(Component::Normal(seg)), None) if seg == OsStr::new(name) => Ok(()),
+        _ => Err(format!(
+            "invalid --jobname {name:?}: must be a single ordinary path segment"
+        )),
+    }
+}
 
 /// Parsed raw CLI options before filesystem resolution.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,9 +200,7 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
             continue;
         }
         if let Some(val) = take_opt_value(args, &mut i, &["--jobname", "-jobname"])? {
-            if val.is_empty() {
-                return Err("--jobname requires a non-empty name".into());
-            }
+            validate_job_name(&val)?;
             job_name = Some(val);
             continue;
         }
@@ -190,7 +223,9 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
             continue;
         }
         if arg.starts_with('-') {
-            return Err(format!("unknown preview option {arg:?} (try `lrs-vm preview --help`)"));
+            return Err(format!(
+                "unknown preview option {arg:?} (try `lrs-vm preview --help`)"
+            ));
         }
         positional.push(arg.clone());
         i += 1;
@@ -237,7 +272,11 @@ pub(crate) fn parse_preview_args(args: &[String]) -> Result<ParsedCliAction, Str
     }))
 }
 
-fn take_opt_value(args: &[String], index: &mut usize, names: &[&str]) -> Result<Option<String>, String> {
+fn take_opt_value(
+    args: &[String],
+    index: &mut usize,
+    names: &[&str],
+) -> Result<Option<String>, String> {
     let arg = &args[*index];
     for &name in names {
         if arg == name {
@@ -284,18 +323,24 @@ impl PreviewConfig {
             ));
         }
 
-        let format_path = resolve_format_path(&opts.format, &cwd_canon)?;
-        let main_entry_path = resolve_main_source_path(&opts.source, &cwd_canon)?;
-        let job_name = opts
-            .job_name
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                Path::new(&opts.source)
+        let job_name = match opts.job_name {
+            Some(explicit) => {
+                validate_job_name(&explicit)?;
+                explicit
+            }
+            None => {
+                let derived = Path::new(&opts.source)
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
-            })
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "texput".to_string());
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "texput".to_string());
+                validate_job_name(&derived)?;
+                derived
+            }
+        };
+
+        let format_path = resolve_format_path(&opts.format, &cwd_canon)?;
+        let main_entry_path = resolve_main_source_path(&opts.source, &cwd_canon)?;
 
         let output_path = match opts.output {
             Some(path) => {
@@ -416,7 +461,12 @@ pub(crate) fn validate_output_path(output_path: &Path, cwd_canon: &Path) -> Resu
     let parent = output_path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
-        .ok_or_else(|| format!("--output path has no parent directory: {}", output_path.display()))?;
+        .ok_or_else(|| {
+            format!(
+                "--output path has no parent directory: {}",
+                output_path.display()
+            )
+        })?;
     let parent_canon = std::fs::canonicalize(parent).map_err(|e| {
         format!(
             "--output parent directory does not exist ({}): {e}",
@@ -500,8 +550,7 @@ pub(crate) fn encode_rgba_as_rgb_png(
         .checked_mul(3)
         .ok_or_else(|| "PNG row byte length overflow".to_string())?;
 
-    let mut encoder =
-        flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
     let mut scanline = vec![0u8; 1 + row_rgb_len];
     let row_rgba_len = (width as usize) * 4;
     for row in rgba.chunks_exact(row_rgba_len) {
@@ -610,9 +659,12 @@ impl Drop for TempPathGuard {
 /// Atomically publish `bytes` to `output_path` via a unique same-directory
 /// sibling temp file + `rename(2)`, leaving prior output untouched on any error.
 pub(crate) fn write_file_atomic(output_path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let parent = output_path
-        .parent()
-        .ok_or_else(|| format!("output path has no parent directory: {}", output_path.display()))?;
+    let parent = output_path.parent().ok_or_else(|| {
+        format!(
+            "output path has no parent directory: {}",
+            output_path.display()
+        )
+    })?;
 
     match std::fs::symlink_metadata(output_path) {
         Ok(meta) => {
@@ -798,6 +850,169 @@ fn selection_failure_reason(kind: &SelectionFailureKind) -> &'static str {
     }
 }
 
+fn is_late_unreceipted_edit_poison(first: &str) -> bool {
+    first.starts_with("UnreceiptedExternalScalarProbe:")
+        || first.starts_with("UnreceiptedExternalStat:")
+        || first.starts_with("UnreceiptedExternalRead:")
+        || first.starts_with("LateResourceOverflow:")
+        || first.starts_with("LateScalarProbeOverflow:")
+        || first.starts_with("LateLookupOverflow:")
+}
+
+/// Event-time local input fact captured from an attempt's `ObservationLedger`
+/// so newly discovered dependencies can be baselined against what TeX actually
+/// read (never silently adopting a concurrent mid-render save).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ObservedInputFact {
+    Bytes([u8; 32]),
+    Absent,
+    StatOnly,
+}
+
+impl ObservedInputFact {
+    fn merge(&mut self, incoming: ObservedInputFact) {
+        match (&self, incoming) {
+            (ObservedInputFact::Bytes(_), _) => {}
+            (_, ObservedInputFact::Bytes(sha)) => *self = ObservedInputFact::Bytes(sha),
+            (ObservedInputFact::StatOnly, _) => {}
+            (ObservedInputFact::Absent, ObservedInputFact::StatOnly) => {
+                *self = ObservedInputFact::StatOnly;
+            }
+            (ObservedInputFact::Absent, ObservedInputFact::Absent) => {}
+        }
+    }
+}
+
+pub(crate) fn extract_observed_local_inputs(
+    attempt: &CompileAttempt,
+    cwd_canon: &Path,
+) -> Vec<(PathBuf, ObservedInputFact)> {
+    let Some(ledger) = attempt.observation_ledger() else {
+        return Vec::new();
+    };
+    let mut map: BTreeMap<PathBuf, ObservedInputFact> = BTreeMap::new();
+    for obs in ledger.entries().iter() {
+        if map.len() >= MAX_WATCHED_FILES {
+            break;
+        }
+        match obs {
+            Observation::SourceOpen {
+                target, raw_sha256, ..
+            } => {
+                record_local_input(
+                    &mut map,
+                    &target.entry_path,
+                    cwd_canon,
+                    ObservedInputFact::Bytes(*raw_sha256),
+                );
+            }
+            Observation::Read {
+                target,
+                phase,
+                whole_sha256,
+                ..
+            } if *phase == ReadPhase::ExternalInputBaseline => {
+                record_local_input(
+                    &mut map,
+                    &target.entry_path,
+                    cwd_canon,
+                    ObservedInputFact::Bytes(*whole_sha256),
+                );
+            }
+            Observation::OpenInput {
+                target,
+                phase,
+                bytes_sha256,
+                ..
+            } if *phase == ReadPhase::ExternalInputBaseline => {
+                record_local_input(
+                    &mut map,
+                    &target.entry_path,
+                    cwd_canon,
+                    ObservedInputFact::Bytes(*bytes_sha256),
+                );
+            }
+            Observation::Stat { target, phase, .. }
+            | Observation::MetaProbe { target, phase, .. }
+                if *phase == ReadPhase::ExternalInputBaseline =>
+            {
+                record_local_input(
+                    &mut map,
+                    &target.entry_path,
+                    cwd_canon,
+                    ObservedInputFact::StatOnly,
+                );
+            }
+            Observation::Lookup {
+                request,
+                absence: true,
+                ..
+            } => {
+                if let Ok(req_str) = std::str::from_utf8(request) {
+                    if let Some(candidate) = safe_local_lookup_path(req_str, cwd_canon) {
+                        record_local_input(
+                            &mut map,
+                            &candidate,
+                            cwd_canon,
+                            ObservedInputFact::Absent,
+                        );
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    map.into_iter().collect()
+}
+
+fn record_local_input(
+    map: &mut BTreeMap<PathBuf, ObservedInputFact>,
+    path: &Path,
+    cwd_canon: &Path,
+    fact: ObservedInputFact,
+) {
+    if !path.starts_with(cwd_canon) {
+        return;
+    }
+    if let Some(existing) = map.get_mut(path) {
+        existing.merge(fact);
+    } else if map.len() < MAX_WATCHED_FILES {
+        map.insert(path.to_path_buf(), fact);
+    }
+}
+
+fn safe_local_lookup_path(request: &str, cwd_canon: &Path) -> Option<PathBuf> {
+    let cleaned = request.trim().trim_matches('"');
+    if cleaned.is_empty() || cleaned.contains('\0') {
+        return None;
+    }
+    let rel = Path::new(cleaned);
+    if rel.is_absolute() {
+        return None;
+    }
+    for comp in rel.components() {
+        match comp {
+            Component::Normal(_) | Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    Some(cwd_canon.join(rel))
+}
+
+fn own_written_paths(committed: &CommittedAttempt) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for file in committed.files.published() {
+        out.push(file.path);
+    }
+    out
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct AttemptWatchFacts {
+    pub(crate) observed_inputs: Vec<(PathBuf, ObservedInputFact)>,
+    pub(crate) own_written_paths: Vec<PathBuf>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PreviewMode {
     Fresh,
@@ -829,7 +1044,9 @@ pub(crate) struct PreviewReport {
     pub(crate) pool_generation: Option<u64>,
     pub(crate) raster_cache_hit: bool,
     pub(crate) wrote_output: bool,
-    pub(crate) preview_elapsed: Duration,
+    /// Pre-commit compile + export + raster time (never labeled as publication).
+    pub(crate) render_elapsed: Duration,
+    /// Full edit-to-visible-PNG wall time including verified commit and atomic PNG publish.
     pub(crate) total_elapsed: Duration,
     pub(crate) output_path: PathBuf,
     pub(crate) width: u32,
@@ -863,10 +1080,10 @@ impl PreviewReport {
             " cache=miss"
         });
         line.push_str(&format!(
-            " size={}x{} preview_ms={:.1} total_ms={:.1} output={}",
+            " size={}x{} render_ms={:.1} total_ms={:.1} output={}",
             self.width,
             self.height,
-            self.preview_elapsed.as_secs_f64() * 1000.0,
+            self.render_elapsed.as_secs_f64() * 1000.0,
             self.total_elapsed.as_secs_f64() * 1000.0,
             self.output_path.display()
         ));
@@ -958,11 +1175,11 @@ impl std::fmt::Display for PreviewRunError {
             PreviewRunError::Session(msg) => write!(f, "preview session failed: {msg}"),
             PreviewRunError::TailTexError(msg) => write!(
                 f,
-                "later pages failed to compile (durable PDF/aux unchanged): {msg}"
+                "later pages failed to compile (prior preview and durable PDF/aux preserved): {msg}"
             ),
             PreviewRunError::TailCommit(msg) => write!(
                 f,
-                "durable commit did not finish (will re-check source): {msg}"
+                "durable commit did not finish (prior preview preserved): {msg}"
             ),
         }
     }
@@ -973,7 +1190,6 @@ struct WarmDocState {
     run_token: RunToken,
     pool: SnapshotRetention,
     has_end_preamble: bool,
-    watched_deps: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -991,9 +1207,15 @@ pub(crate) struct PreviewRunner {
     config: PreviewConfig,
     raster_backend: CachedPreviewRasterBackend,
     warm: Option<WarmDocState>,
+    watched_deps: BTreeSet<PathBuf>,
+    last_attempt_facts: AttemptWatchFacts,
     revision: u64,
     last_published: Option<PublishedPreviewRecord>,
     worker_dead: bool,
+    #[cfg(test)]
+    on_after_raster_before_tail: Option<Box<dyn FnMut()>>,
+    #[cfg(test)]
+    on_before_prime: Option<Box<dyn FnMut()>>,
 }
 
 impl PreviewRunner {
@@ -1020,13 +1242,21 @@ impl PreviewRunner {
                 ))
             }
         };
+        let mut watched_deps = BTreeSet::new();
+        watched_deps.insert(config.main_entry_path.clone());
         Ok(Self {
             config,
             raster_backend: CachedPreviewRasterBackend::new(backend),
             warm: None,
+            watched_deps,
+            last_attempt_facts: AttemptWatchFacts::default(),
             revision: 0,
             last_published: None,
             worker_dead: false,
+            #[cfg(test)]
+            on_after_raster_before_tail: None,
+            #[cfg(test)]
+            on_before_prime: None,
         })
     }
 
@@ -1038,11 +1268,43 @@ impl PreviewRunner {
         self.worker_dead
     }
 
-    pub(crate) fn watched_deps(&self) -> &[PathBuf] {
-        self.warm
-            .as_ref()
-            .map(|w| w.watched_deps.as_slice())
-            .unwrap_or(&[])
+    pub(crate) fn main_entry_path(&self) -> &Path {
+        &self.config.main_entry_path
+    }
+
+    pub(crate) fn watched_deps_vec(&self) -> Vec<PathBuf> {
+        self.watched_deps.iter().cloned().collect()
+    }
+
+    pub(crate) fn last_attempt_facts(&self) -> &AttemptWatchFacts {
+        &self.last_attempt_facts
+    }
+
+    pub(crate) fn needs_watch_pool_prime(&self) -> bool {
+        self.config.watch
+            && !self.worker_dead
+            && self.warm.as_ref().is_some_and(|w| !w.has_end_preamble)
+            && self.config.aux_path().is_file()
+    }
+
+    fn record_attempt_facts(&mut self, facts: AttemptWatchFacts) {
+        for (path, _) in &facts.observed_inputs {
+            if self.watched_deps.len() >= MAX_WATCHED_FILES {
+                break;
+            }
+            self.watched_deps.insert(path.clone());
+        }
+        self.last_attempt_facts = facts;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_on_after_raster_before_tail(&mut self, hook: Option<Box<dyn FnMut()>>) {
+        self.on_after_raster_before_tail = hook;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_on_before_prime(&mut self, hook: Option<Box<dyn FnMut()>>) {
+        self.on_before_prime = hook;
     }
 
     #[cfg(test)]
@@ -1053,6 +1315,11 @@ impl PreviewRunner {
     #[cfg(test)]
     pub(crate) fn pool_len(&self) -> usize {
         self.warm.as_ref().map_or(0, |w| w.pool.len())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_end_preamble(&self) -> bool {
+        self.warm.as_ref().is_some_and(|w| w.has_end_preamble)
     }
 
     #[cfg(test)]
@@ -1071,9 +1338,11 @@ impl PreviewRunner {
         }
     }
 
-    /// Execute one initial render or warm edit render, publishing the PNG
-    /// atomically on success and preserving prior output on error.
+    /// Execute one initial render or warm edit render. Final PNG replacement is
+    /// strictly gated on a successful current commit; prior output is preserved
+    /// on any error or refused commit.
     pub(crate) fn render_revision(&mut self) -> Result<PreviewReport, PreviewRunError> {
+        self.last_attempt_facts = AttemptWatchFacts::default();
         if self.worker_dead || !self.raster_backend.backend().is_usable() {
             self.worker_dead = true;
             return Err(PreviewRunError::Raster(
@@ -1101,23 +1370,19 @@ impl PreviewRunner {
         self.render_fresh(rev, t_total, None)
     }
 
-    /// On a brand-new LaTeX document that had no `.aux` before the initial
-    /// pass, run one bounded warm-pool prime pass in `--watch` mode once pass 1
-    /// creates `<jobname>.aux` so the very first user edit hits `EndPreamble`.
-    pub(crate) fn prime_watch_pool_if_needed(&mut self) {
-        if !self.config.watch || self.worker_dead {
-            return;
-        }
-        let needs_prime = self
-            .warm
-            .as_ref()
-            .is_some_and(|w| !w.has_end_preamble);
-        if !needs_prime || !self.config.aux_path().is_file() {
-            return;
+    /// On a brand-new LaTeX document that had no `.aux` before pass 1, run one
+    /// bounded warm-pool prime pass in `--watch` mode once pass 1 creates
+    /// `<jobname>.aux` so the very first user edit hits `EndPreamble`.
+    pub(crate) fn run_watch_pool_prime(&mut self) -> Result<PreviewReport, PreviewRunError> {
+        self.last_attempt_facts = AttemptWatchFacts::default();
+        #[cfg(test)]
+        if let Some(hook) = self.on_before_prime.take() {
+            let mut hook = hook;
+            hook();
         }
         let t_total = Instant::now();
         self.warm = None;
-        let _ = self.render_fresh(self.revision, t_total, None);
+        self.render_fresh(self.revision, t_total, None)
     }
 
     pub(crate) fn shutdown(mut self) -> Result<(), PreviewRasterError> {
@@ -1126,264 +1391,450 @@ impl PreviewRunner {
     }
 
     fn try_warm_retained_edit(&mut self, rev: u64, t_total: Instant) -> WarmEditStep {
+        enum WarmPhase {
+            NeedsFreshRebuild(&'static str, Option<AttemptWatchFacts>),
+            EarlyError {
+                err: PreviewRunError,
+                facts: Option<AttemptWatchFacts>,
+                worker_dead: bool,
+            },
+            TailError {
+                err: PreviewRunError,
+                facts: AttemptWatchFacts,
+                drop_warm: bool,
+            },
+            Committed {
+                selected_captured_pages: i32,
+                preview: PausedPagePreview,
+                raster: Arc<PreviewRasterResult>,
+                raster_cache_hit: bool,
+                render_elapsed: Duration,
+                mode: PreviewMode,
+                pool_generation: Option<u64>,
+                facts: AttemptWatchFacts,
+            },
+        }
+
         let req = self.config.compile_request();
         let target_page = self.config.page;
         let raster_request = self.config.raster_request();
         let refresh_plan = RetainedRefreshPlan::new(true, vec![target_page]).ok();
-
-        let warm = self.warm.as_mut().expect("checked warm.is_some()");
-        if warm.pool.is_empty() {
-            return WarmEditStep::NeedsFreshRebuild("no-checkpoint");
-        }
-        let pool_gen_before = warm.pool.generation();
-        if warm.session.request_source_revision(&req).is_err() {
-            return WarmEditStep::NeedsFreshRebuild("session-reset");
-        }
-
-        let outcome = match preview_page_from_retention_cached_with_refresh(
-            &mut warm.pool,
-            &warm.session,
-            &warm.run_token,
-            EditedInput::Disk,
-            target_page,
-            refresh_plan,
-            &mut self.raster_backend,
-            raster_request,
-        ) {
-            Ok(outcome) => outcome,
-            Err(CachedRetainedPreviewError::Retained(RetainedPreviewError::Selection(failure))) => {
-                return WarmEditStep::NeedsFreshRebuild(selection_failure_reason(&failure.kind));
-            }
-            Err(CachedRetainedPreviewError::Retained(
-                RetainedPreviewError::Instantiate(_) | RetainedPreviewError::Continue(_),
-            )) => {
-                return WarmEditStep::NeedsFreshRebuild("session-reset");
-            }
-            Err(CachedRetainedPreviewError::Retained(RetainedPreviewError::Export(
-                PreviewExportError::Continuity(_),
-            ))) => {
-                return WarmEditStep::NeedsFreshRebuild("session-reset");
-            }
-            Err(CachedRetainedPreviewError::Stage { .. }) => {
-                return WarmEditStep::NeedsFreshRebuild("session-reset");
-            }
-            Err(CachedRetainedPreviewError::TexError { terminal_bytes, .. }) => {
-                return WarmEditStep::Done(Err(PreviewRunError::TexError(summarize_tex_error(
-                    terminal_bytes.as_deref(),
-                ))));
-            }
-            Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
-                requested_page,
-                actual_pages,
-                exit_failure,
-                terminal_bytes,
-            }) => {
-                let tex_error = exit_failure
-                    .then(|| summarize_tex_error(terminal_bytes.as_deref()));
-                return WarmEditStep::Done(Err(PreviewRunError::DocumentEndedBeforeTarget {
-                    requested_page,
-                    actual_pages,
-                    tex_error,
-                }));
-            }
-            Err(CachedRetainedPreviewError::Retained(
-                RetainedPreviewError::DocumentEndedBeforeTarget {
-                    requested_page,
-                    actual_pages,
-                    exit_failure,
-                },
-            )) => {
-                return WarmEditStep::Done(Err(PreviewRunError::DocumentEndedBeforeTarget {
-                    requested_page,
-                    actual_pages,
-                    tex_error: exit_failure.then(|| "TeX compilation failed".to_string()),
-                }));
-            }
-            Err(CachedRetainedPreviewError::Retained(
-                RetainedPreviewError::TargetPageOvershot {
-                    requested_page,
-                    actual_pages,
-                },
-            )) => {
-                return WarmEditStep::Done(Err(PreviewRunError::TargetPageOvershot {
-                    requested_page,
-                    actual_pages,
-                }));
-            }
-            Err(CachedRetainedPreviewError::Retained(RetainedPreviewError::Export(err))) => {
-                return WarmEditStep::Done(Err(PreviewRunError::Export(err.to_string())));
-            }
-            Err(CachedRetainedPreviewError::Retained(RetainedPreviewError::Raster(err))) => {
-                if !self.raster_backend.backend().is_usable() {
-                    self.worker_dead = true;
-                }
-                return WarmEditStep::Done(Err(PreviewRunError::Raster(err)));
-            }
-        };
-
-        let CachedRetainedPreviewOutcome {
-            selected_captured_pages,
-            used_exact_target,
-            preview,
-            raster,
-            raster_cache_hit,
-            tail,
-            ..
-        } = outcome;
-        let width = raster.width;
-        let height = raster.height;
-
-        // Publish the updated preview PNG immediately (before running the tail)
-        // so viewers and benchmarks observe the fast interactive preview wall.
-        let wrote_output = match publish_frame(
-            &self.config.output_path,
-            self.config.dpi,
-            &preview,
-            &raster,
-            raster_cache_hit,
-            &mut self.last_published,
-        ) {
-            Ok(wrote) => wrote,
-            Err(err) => {
-                drop(tail);
-                return WarmEditStep::Done(Err(PreviewRunError::Output(err)));
-            }
-        };
-        let preview_elapsed = t_total.elapsed();
-
         let cwd = self.config.cwd.clone();
-        let main_entry = self.config.main_entry_path.clone();
-        let mut new_deps: Option<Vec<PathBuf>> = None;
-        let mut drop_warm = false;
 
-        let (mode, pool_generation, tail_err) = match tail {
-            CachedRetainedPreviewTail::PendingRefresh(pending) => {
-                let mut collector = |attempt: &CompileAttempt| {
-                    new_deps = Some(extract_watched_local_paths(attempt, &cwd, &main_entry));
-                };
-                match pending.finish_and_promote_clean(&warm.session, Some(&mut collector)) {
-                    CleanTailFinish::Disposition(RetainedRefreshDisposition::Promoted {
-                        promoted_generation,
-                        ..
-                    }) => (PreviewMode::FastRefresh, Some(promoted_generation), None),
-                    CleanTailFinish::Disposition(
-                        RetainedRefreshDisposition::CommittedNotPromoted { .. },
-                    ) => (PreviewMode::Fast, Some(pool_gen_before), None),
-                    CleanTailFinish::TexError { terminal_bytes, .. } => (
-                        PreviewMode::Fast,
-                        Some(pool_gen_before),
-                        Some(PreviewRunError::TailTexError(summarize_tex_error(
-                            terminal_bytes.as_deref(),
-                        ))),
-                    ),
-                    CleanTailFinish::Disposition(RetainedRefreshDisposition::CommitFailed {
-                        error,
-                        ..
-                    }) => {
-                        if matches!(
-                            error,
-                            CommitError::Partial { .. } | CommitError::ContinuityUnknown { .. }
-                        ) {
-                            drop_warm = true;
-                        }
-                        (
-                            PreviewMode::Fast,
-                            Some(pool_gen_before),
-                            Some(PreviewRunError::TailCommit(format!("{error:?}"))),
-                        )
-                    }
-                    CleanTailFinish::Disposition(RetainedRefreshDisposition::StageFailed {
-                        error,
-                        ..
-                    }) => (
-                        PreviewMode::Fast,
-                        Some(pool_gen_before),
-                        Some(PreviewRunError::TailCommit(format!("staging failed: {error:?}"))),
-                    ),
-                    CleanTailFinish::Disposition(RetainedRefreshDisposition::ContinueFailed {
-                        error,
-                        ..
-                    }) => (
-                        PreviewMode::Fast,
-                        Some(pool_gen_before),
-                        Some(PreviewRunError::TailCommit(error.to_string())),
-                    ),
-                }
-            }
-            CachedRetainedPreviewTail::Owner(mut owner) => {
-                let mode = if used_exact_target {
-                    PreviewMode::FastExact
+        let phase = {
+            let warm = self.warm.as_mut().expect("checked warm.is_some()");
+            if warm.pool.is_empty() {
+                WarmPhase::NeedsFreshRebuild("no-checkpoint", None)
+            } else {
+                let pool_gen_before = warm.pool.generation();
+                if warm.session.request_source_revision(&req).is_err() {
+                    WarmPhase::NeedsFreshRebuild("session-reset", None)
                 } else {
-                    PreviewMode::Fast
-                };
-                match owner.try_continue() {
-                    Ok(final_status) => {
-                        if final_status.exit_failure || owner.phase() == AttemptPhase::Fatal {
-                            let summary = summarize_tex_error(owner.terminal_bytes());
-                            owner.discard();
-                            (
-                                mode,
-                                Some(pool_gen_before),
-                                Some(PreviewRunError::TailTexError(summary)),
-                            )
-                        } else {
-                            new_deps = Some(extract_watched_local_paths(&owner, &cwd, &main_entry));
-                            match owner.commit() {
-                                Ok(_) => (mode, Some(pool_gen_before), None),
-                                Err(error) => {
-                                    if matches!(
-                                        error,
-                                        CommitError::Partial { .. }
-                                            | CommitError::ContinuityUnknown { .. }
-                                    ) {
-                                        drop_warm = true;
+                    let mut current_plan = refresh_plan;
+                    loop {
+                        let had_plan = current_plan.is_some();
+                        let attempt = match preview_page_from_retention_cached_with_refresh(
+                            &mut warm.pool,
+                            &warm.session,
+                            &warm.run_token,
+                            EditedInput::Disk,
+                            target_page,
+                            current_plan.take(),
+                            &mut self.raster_backend,
+                            raster_request,
+                        ) {
+                        Ok(outcome) => {
+                            let CachedRetainedPreviewOutcome {
+                                selected_captured_pages,
+                                used_exact_target,
+                                preview,
+                                raster,
+                                raster_cache_hit,
+                                tail,
+                                ..
+                            } = outcome;
+                            let render_elapsed = t_total.elapsed();
+
+                            #[cfg(test)]
+                            if let Some(mut hook) = self.on_after_raster_before_tail.take() {
+                                hook();
+                            }
+
+                            let mut observed_inputs: Vec<(PathBuf, ObservedInputFact)> = Vec::new();
+                            let mut written_paths: Vec<PathBuf> = Vec::new();
+                            let mut drop_warm = false;
+                            let mut rebuild_non_admissible = false;
+
+                            // Finish tail and verify commit BEFORE publishing PNG so a refused
+                            // commit or tail error never overwrites the last good published image.
+                            let (mode, pool_generation, tail_err) = match tail {
+                                CachedRetainedPreviewTail::PendingRefresh(pending) => {
+                                    let mut collector = |attempt: &CompileAttempt| {
+                                        observed_inputs =
+                                            extract_observed_local_inputs(attempt, &cwd);
+                                    };
+                                    match pending
+                                        .finish_and_promote_clean(&warm.session, Some(&mut collector))
+                                    {
+                                        CleanTailFinish::Disposition(
+                                            RetainedRefreshDisposition::Promoted {
+                                                committed,
+                                                promoted_generation,
+                                                ..
+                                            },
+                                        ) => {
+                                            written_paths = own_written_paths(&committed);
+                                            (
+                                                PreviewMode::FastRefresh,
+                                                Some(promoted_generation),
+                                                None,
+                                            )
+                                        }
+                                        CleanTailFinish::Disposition(
+                                            RetainedRefreshDisposition::CommittedNotPromoted {
+                                                committed,
+                                                ..
+                                            },
+                                        ) => {
+                                            written_paths = own_written_paths(&committed);
+                                            (PreviewMode::Fast, Some(pool_gen_before), None)
+                                        }
+                                        CleanTailFinish::TexError { terminal_bytes, .. } => (
+                                            PreviewMode::Fast,
+                                            Some(pool_gen_before),
+                                            Some(PreviewRunError::TailTexError(
+                                                summarize_tex_error(terminal_bytes.as_deref()),
+                                            )),
+                                        ),
+                                        CleanTailFinish::Disposition(
+                                            RetainedRefreshDisposition::CommitFailed {
+                                                error, ..
+                                            },
+                                        ) => {
+                                            if matches!(
+                                                error,
+                                                CommitError::Partial { .. }
+                                                    | CommitError::ContinuityUnknown { .. }
+                                            ) {
+                                                drop_warm = true;
+                                            } else if matches!(
+                                                &error,
+                                                CommitError::EditEpochChanged { first }
+                                                    if is_late_unreceipted_edit_poison(first)
+                                            ) {
+                                                rebuild_non_admissible = true;
+                                            }
+                                            (
+                                                PreviewMode::Fast,
+                                                Some(pool_gen_before),
+                                                Some(PreviewRunError::TailCommit(format!(
+                                                    "{error:?}"
+                                                ))),
+                                            )
+                                        }
+                                        CleanTailFinish::Disposition(
+                                            RetainedRefreshDisposition::StageFailed {
+                                                error, ..
+                                            },
+                                        ) => (
+                                            PreviewMode::Fast,
+                                            Some(pool_gen_before),
+                                            Some(PreviewRunError::TailCommit(format!(
+                                                "staging failed: {error:?}"
+                                            ))),
+                                        ),
+                                        CleanTailFinish::Disposition(
+                                            RetainedRefreshDisposition::ContinueFailed {
+                                                error,
+                                                ..
+                                            },
+                                        ) => (
+                                            PreviewMode::Fast,
+                                            Some(pool_gen_before),
+                                            Some(PreviewRunError::TailCommit(error.to_string())),
+                                        ),
                                     }
-                                    (
-                                        mode,
-                                        Some(pool_gen_before),
-                                        Some(PreviewRunError::TailCommit(format!("{error:?}"))),
-                                    )
                                 }
+                                CachedRetainedPreviewTail::Owner(mut owner) => {
+                                    let mode = if used_exact_target {
+                                        PreviewMode::FastExact
+                                    } else {
+                                        PreviewMode::Fast
+                                    };
+                                    match owner.try_continue() {
+                                        Ok(final_status) => {
+                                            observed_inputs =
+                                                extract_observed_local_inputs(&owner, &cwd);
+                                            if final_status.exit_failure
+                                                || owner.phase() == AttemptPhase::Fatal
+                                            {
+                                                let summary =
+                                                    summarize_tex_error(owner.terminal_bytes());
+                                                owner.discard();
+                                                (
+                                                    mode,
+                                                    Some(pool_gen_before),
+                                                    Some(PreviewRunError::TailTexError(summary)),
+                                                )
+                                            } else {
+                                                match owner.commit() {
+                                                    Ok(committed) => {
+                                                        written_paths =
+                                                            own_written_paths(&committed);
+                                                        (mode, Some(pool_gen_before), None)
+                                                    }
+                                                    Err(error) => {
+                                                        if matches!(
+                                                            error,
+                                                            CommitError::Partial { .. }
+                                                                | CommitError::ContinuityUnknown {
+                                                                    ..
+                                                                }
+                                                        ) {
+                                                            drop_warm = true;
+                                                        } else if matches!(
+                                                            &error,
+                                                            CommitError::EditEpochChanged { first }
+                                                                if is_late_unreceipted_edit_poison(
+                                                                    first
+                                                                )
+                                                        ) {
+                                                            rebuild_non_admissible = true;
+                                                        }
+                                                        (
+                                                            mode,
+                                                            Some(pool_gen_before),
+                                                            Some(PreviewRunError::TailCommit(
+                                                                format!("{error:?}"),
+                                                            )),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Err(error) => {
+                                            observed_inputs =
+                                                extract_observed_local_inputs(&owner, &cwd);
+                                            owner.discard();
+                                            (
+                                                mode,
+                                                Some(pool_gen_before),
+                                                Some(PreviewRunError::TailCommit(
+                                                    error.to_string(),
+                                                )),
+                                            )
+                                        }
+                                    }
+                                }
+                            };
+
+                            let facts = AttemptWatchFacts {
+                                observed_inputs,
+                                own_written_paths: written_paths,
+                            };
+                            if rebuild_non_admissible {
+                                Some(WarmPhase::NeedsFreshRebuild("nonadmissible", Some(facts)))
+                            } else if let Some(err) = tail_err {
+                                Some(WarmPhase::TailError {
+                                    err,
+                                    facts,
+                                    drop_warm,
+                                })
+                            } else {
+                                Some(WarmPhase::Committed {
+                                    selected_captured_pages,
+                                    preview,
+                                    raster,
+                                    raster_cache_hit,
+                                    render_elapsed,
+                                    mode,
+                                    pool_generation,
+                                    facts,
+                                })
                             }
                         }
-                    }
-                    Err(error) => {
-                        owner.discard();
-                        (
-                            mode,
-                            Some(pool_gen_before),
-                            Some(PreviewRunError::TailCommit(error.to_string())),
-                        )
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::Selection(failure),
+                        )) => Some(WarmPhase::NeedsFreshRebuild(
+                            selection_failure_reason(&failure.kind),
+                            None,
+                        )),
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::Instantiate(_)
+                            | RetainedPreviewError::Continue(_),
+                        )) => Some(WarmPhase::NeedsFreshRebuild("session-reset", None)),
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::Export(PreviewExportError::Continuity(_)),
+                        )) => Some(WarmPhase::NeedsFreshRebuild("session-reset", None)),
+                        Err(CachedRetainedPreviewError::Stage { .. }) => {
+                            if had_plan {
+                                None
+                            } else {
+                                Some(WarmPhase::NeedsFreshRebuild("session-reset", None))
+                            }
+                        }
+                        Err(CachedRetainedPreviewError::TexError {
+                            terminal_bytes,
+                            observed_inputs,
+                            ..
+                        }) => Some(WarmPhase::EarlyError {
+                            err: PreviewRunError::TexError(summarize_tex_error(
+                                terminal_bytes.as_deref(),
+                            )),
+                            facts: Some(AttemptWatchFacts {
+                                observed_inputs,
+                                own_written_paths: Vec::new(),
+                            }),
+                            worker_dead: false,
+                        }),
+                        Err(CachedRetainedPreviewError::DocumentEndedBeforeTarget {
+                            requested_page,
+                            actual_pages,
+                            exit_failure,
+                            terminal_bytes,
+                            observed_inputs,
+                        }) => {
+                            let tex_error = exit_failure
+                                .then(|| summarize_tex_error(terminal_bytes.as_deref()));
+                            Some(WarmPhase::EarlyError {
+                                err: PreviewRunError::DocumentEndedBeforeTarget {
+                                    requested_page,
+                                    actual_pages,
+                                    tex_error,
+                                },
+                                facts: Some(AttemptWatchFacts {
+                                    observed_inputs,
+                                    own_written_paths: Vec::new(),
+                                }),
+                                worker_dead: false,
+                            })
+                        }
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::DocumentEndedBeforeTarget {
+                                requested_page,
+                                actual_pages,
+                                exit_failure,
+                            },
+                        )) => Some(WarmPhase::EarlyError {
+                            err: PreviewRunError::DocumentEndedBeforeTarget {
+                                requested_page,
+                                actual_pages,
+                                tex_error: exit_failure
+                                    .then(|| "TeX compilation failed".to_string()),
+                            },
+                            facts: None,
+                            worker_dead: false,
+                        }),
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::TargetPageOvershot {
+                                requested_page,
+                                actual_pages,
+                            },
+                        )) => Some(WarmPhase::EarlyError {
+                            err: PreviewRunError::TargetPageOvershot {
+                                requested_page,
+                                actual_pages,
+                            },
+                            facts: None,
+                            worker_dead: false,
+                        }),
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::Export(err),
+                        )) => Some(WarmPhase::EarlyError {
+                            err: PreviewRunError::Export(err.to_string()),
+                            facts: None,
+                            worker_dead: false,
+                        }),
+                        Err(CachedRetainedPreviewError::Retained(
+                            RetainedPreviewError::Raster(err),
+                        )) => Some(WarmPhase::EarlyError {
+                            err: PreviewRunError::Raster(err),
+                            facts: None,
+                            worker_dead: !self.raster_backend.backend().is_usable(),
+                        }),
+                        };
+                        if let Some(phase) = attempt {
+                            break phase;
+                        }
                     }
                 }
             }
         };
 
-        if let Some(deps) = new_deps {
-            warm.watched_deps = deps;
-        }
-        if drop_warm {
-            self.warm = None;
-        }
-        if let Some(err) = tail_err {
-            return WarmEditStep::Done(Err(err));
-        }
+        match phase {
+            WarmPhase::NeedsFreshRebuild(reason, facts) => {
+                if let Some(facts) = facts {
+                    self.record_attempt_facts(facts);
+                }
+                WarmEditStep::NeedsFreshRebuild(reason)
+            }
+            WarmPhase::EarlyError {
+                err,
+                facts,
+                worker_dead,
+            } => {
+                if worker_dead {
+                    self.worker_dead = true;
+                }
+                if let Some(facts) = facts {
+                    self.record_attempt_facts(facts);
+                }
+                WarmEditStep::Done(Err(err))
+            }
+            WarmPhase::TailError {
+                err,
+                facts,
+                drop_warm,
+            } => {
+                if drop_warm {
+                    self.warm = None;
+                }
+                self.record_attempt_facts(facts);
+                WarmEditStep::Done(Err(err))
+            }
+            WarmPhase::Committed {
+                selected_captured_pages,
+                preview,
+                raster,
+                raster_cache_hit,
+                render_elapsed,
+                mode,
+                pool_generation,
+                facts,
+            } => {
+                let width = raster.width;
+                let height = raster.height;
+                self.record_attempt_facts(facts);
 
-        WarmEditStep::Done(Ok(PreviewReport {
-            revision: rev,
-            mode,
-            rebuild_reason: None,
-            page: target_page.get(),
-            checkpoint_pages: Some(selected_captured_pages),
-            pool_generation,
-            raster_cache_hit,
-            wrote_output,
-            preview_elapsed,
-            total_elapsed: t_total.elapsed(),
-            output_path: self.config.output_path.clone(),
-            width,
-            height,
-        }))
+                let wrote_output = match publish_frame(
+                    &self.config.output_path,
+                    self.config.dpi,
+                    &preview,
+                    &raster,
+                    raster_cache_hit,
+                    &mut self.last_published,
+                ) {
+                    Ok(wrote) => wrote,
+                    Err(err) => return WarmEditStep::Done(Err(PreviewRunError::Output(err))),
+                };
+
+                WarmEditStep::Done(Ok(PreviewReport {
+                    revision: rev,
+                    mode,
+                    rebuild_reason: None,
+                    page: target_page.get(),
+                    checkpoint_pages: Some(selected_captured_pages),
+                    pool_generation,
+                    raster_cache_hit,
+                    wrote_output,
+                    render_elapsed,
+                    total_elapsed: t_total.elapsed(),
+                    output_path: self.config.output_path.clone(),
+                    width,
+                    height,
+                }))
+            }
+        }
     }
 
     fn render_fresh(
@@ -1430,12 +1881,20 @@ impl PreviewRunner {
                     observation: ObservationPolicy::FieldSensitive,
                     continuity: ContinuityPolicy::Enabled,
                 };
-                let session2 =
-                    Session::new(&self.config.format_path, &self.config.cwd, profile2)
-                        .map_err(|err| PreviewRunError::Session(err.to_string()))?;
+                let session2 = Session::new(&self.config.format_path, &self.config.cwd, profile2)
+                    .map_err(|err| PreviewRunError::Session(err.to_string()))?;
                 return self.finish_fresh_session(session2, rev, t_total, rebuild_reason, false);
             }
-            FreshRunOutcome::Error(err) => return Err(err),
+            FreshRunOutcome::Error {
+                error,
+                observed_inputs,
+            } => {
+                self.record_attempt_facts(AttemptWatchFacts {
+                    observed_inputs,
+                    own_written_paths: Vec::new(),
+                });
+                return Err(error);
+            }
         };
 
         self.complete_fresh(session, fresh, rev, t_total, rebuild_reason)
@@ -1456,7 +1915,16 @@ impl PreviewRunner {
                     "fresh preview failed to reach target page".into(),
                 ));
             }
-            FreshRunOutcome::Error(err) => return Err(err),
+            FreshRunOutcome::Error {
+                error,
+                observed_inputs,
+            } => {
+                self.record_attempt_facts(AttemptWatchFacts {
+                    observed_inputs,
+                    own_written_paths: Vec::new(),
+                });
+                return Err(error);
+            }
         };
         self.complete_fresh(session, fresh, rev, t_total, rebuild_reason)
     }
@@ -1475,37 +1943,69 @@ impl PreviewRunner {
         {
             Ok(res) => res,
             Err(err) => {
+                let observed_inputs =
+                    extract_observed_local_inputs(&fresh.attempt, &self.config.cwd);
                 fresh.attempt.discard();
+                self.record_attempt_facts(AttemptWatchFacts {
+                    observed_inputs,
+                    own_written_paths: Vec::new(),
+                });
                 if !self.raster_backend.backend().is_usable() {
                     self.worker_dead = true;
                 }
                 return Err(PreviewRunError::Raster(err));
             }
         };
+        let render_elapsed = t_total.elapsed();
 
-        // On a fresh build, finish and verify clean exit before publishing PNG
-        // and installing warm state so errored documents preserve prior output.
+        #[cfg(test)]
+        if let Some(hook) = self.on_after_raster_before_tail.take() {
+            let mut hook = hook;
+            hook();
+        }
+
+        // Finish and verify clean exit and commit BEFORE publishing PNG and
+        // installing warm state so errored or superseded documents preserve
+        // prior output.
         let final_status = match fresh.attempt.try_continue() {
             Ok(status) => status,
             Err(err) => {
+                let observed_inputs =
+                    extract_observed_local_inputs(&fresh.attempt, &self.config.cwd);
                 fresh.attempt.discard();
+                self.record_attempt_facts(AttemptWatchFacts {
+                    observed_inputs,
+                    own_written_paths: Vec::new(),
+                });
                 return Err(PreviewRunError::Session(err.to_string()));
             }
         };
+        let observed_inputs = extract_observed_local_inputs(&fresh.attempt, &self.config.cwd);
         if final_status.exit_failure || fresh.attempt.phase() == AttemptPhase::Fatal {
             let summary = summarize_tex_error(fresh.attempt.terminal_bytes());
             fresh.attempt.discard();
+            self.record_attempt_facts(AttemptWatchFacts {
+                observed_inputs,
+                own_written_paths: Vec::new(),
+            });
             return Err(PreviewRunError::TexError(summary));
         }
 
-        let watched_deps = extract_watched_local_paths(
-            &fresh.attempt,
-            &self.config.cwd,
-            &self.config.main_entry_path,
-        );
-        if let Err(err) = fresh.attempt.commit() {
-            return Err(PreviewRunError::TailCommit(format!("{err:?}")));
-        }
+        let committed = match fresh.attempt.commit() {
+            Ok(committed) => committed,
+            Err(err) => {
+                self.record_attempt_facts(AttemptWatchFacts {
+                    observed_inputs,
+                    own_written_paths: Vec::new(),
+                });
+                return Err(PreviewRunError::TailCommit(format!("{err:?}")));
+            }
+        };
+        let written_paths = own_written_paths(&committed);
+        self.record_attempt_facts(AttemptWatchFacts {
+            observed_inputs,
+            own_written_paths: written_paths,
+        });
 
         let wrote_output = publish_frame(
             &self.config.output_path,
@@ -1523,10 +2023,8 @@ impl PreviewRunner {
             run_token: fresh.run_token,
             pool: fresh.pool,
             has_end_preamble: fresh.has_end_preamble,
-            watched_deps,
         });
 
-        let elapsed = t_total.elapsed();
         Ok(PreviewReport {
             revision: rev,
             mode: if rebuild_reason.is_some() {
@@ -1540,8 +2038,8 @@ impl PreviewRunner {
             pool_generation,
             raster_cache_hit,
             wrote_output,
-            preview_elapsed: elapsed,
-            total_elapsed: elapsed,
+            render_elapsed,
+            total_elapsed: t_total.elapsed(),
             output_path: self.config.output_path.clone(),
             width: raster.width,
             height: raster.height,
@@ -1565,7 +2063,10 @@ struct FreshReady {
 enum FreshRunOutcome {
     Ready(FreshReady),
     RetryWithoutPreamble,
-    Error(PreviewRunError),
+    Error {
+        error: PreviewRunError,
+        observed_inputs: Vec<(PathBuf, ObservedInputFact)>,
+    },
 }
 
 fn retain_best_effort(
@@ -1586,13 +2087,21 @@ fn run_fresh_to_target(
 ) -> FreshRunOutcome {
     let mut attempt = match session.start(config.compile_request()) {
         Ok(attempt) => attempt,
-        Err(err) => return FreshRunOutcome::Error(PreviewRunError::Session(err.to_string())),
+        Err(err) => {
+            return FreshRunOutcome::Error {
+                error: PreviewRunError::Session(err.to_string()),
+                observed_inputs: Vec::new(),
+            };
+        }
     };
     let Some(run_token) = attempt.run_token().cloned() else {
         attempt.discard();
-        return FreshRunOutcome::Error(PreviewRunError::Session(
-            "continuity session missing original run token".into(),
-        ));
+        return FreshRunOutcome::Error {
+            error: PreviewRunError::Session(
+                "continuity session missing original run token".into(),
+            ),
+            observed_inputs: Vec::new(),
+        };
     };
     let mut pool =
         SnapshotRetention::new(NonZeroUsize::new(MAX_POOL_CAPACITY).expect("non-zero capacity"));
@@ -1605,8 +2114,12 @@ fn run_fresh_to_target(
             Ok(RunUntil::Paused(status)) => {
                 if status.exit_failure {
                     let summary = summarize_tex_error(attempt.terminal_bytes());
+                    let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                     attempt.discard();
-                    return FreshRunOutcome::Error(PreviewRunError::TexError(summary));
+                    return FreshRunOutcome::Error {
+                        error: PreviewRunError::TexError(summary),
+                        observed_inputs,
+                    };
                 }
                 if status.pages == 0 {
                     has_end_preamble = retain_best_effort(&mut pool, session, &attempt);
@@ -1614,22 +2127,33 @@ fn run_fresh_to_target(
             }
             Ok(RunUntil::Finished(status)) => {
                 let summary = summarize_tex_error(attempt.terminal_bytes());
+                let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                 attempt.discard();
                 if status.exit_failure {
-                    return FreshRunOutcome::Error(PreviewRunError::TexError(summary));
+                    return FreshRunOutcome::Error {
+                        error: PreviewRunError::TexError(summary),
+                        observed_inputs,
+                    };
                 }
                 if status.pages < target_page.get() {
-                    return FreshRunOutcome::Error(PreviewRunError::DocumentEndedBeforeTarget {
-                        requested_page: target_page.get(),
-                        actual_pages: status.pages,
-                        tex_error: None,
-                    });
+                    return FreshRunOutcome::Error {
+                        error: PreviewRunError::DocumentEndedBeforeTarget {
+                            requested_page: target_page.get(),
+                            actual_pages: status.pages,
+                            tex_error: None,
+                        },
+                        observed_inputs,
+                    };
                 }
                 return FreshRunOutcome::RetryWithoutPreamble;
             }
             Err(err) => {
+                let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                 attempt.discard();
-                return FreshRunOutcome::Error(PreviewRunError::Session(err.to_string()));
+                return FreshRunOutcome::Error {
+                    error: PreviewRunError::Session(err.to_string()),
+                    observed_inputs,
+                };
             }
         }
     }
@@ -1643,23 +2167,29 @@ fn run_fresh_to_target(
             if attempt.status().pages >= cp.get() {
                 continue;
             }
-            attempt
-                .try_continue_until(cp)
-                .map_err(|e| e.to_string())
+            attempt.try_continue_until(cp).map_err(|e| e.to_string())
         };
         match step_result {
             Ok(RunUntil::Paused(status)) => {
                 if status.exit_failure {
                     let summary = summarize_tex_error(attempt.terminal_bytes());
+                    let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                     attempt.discard();
-                    return FreshRunOutcome::Error(PreviewRunError::TexError(summary));
+                    return FreshRunOutcome::Error {
+                        error: PreviewRunError::TexError(summary),
+                        observed_inputs,
+                    };
                 }
                 if status.pages > target_page.get() {
+                    let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                     attempt.discard();
-                    return FreshRunOutcome::Error(PreviewRunError::TargetPageOvershot {
-                        requested_page: target_page.get(),
-                        actual_pages: status.pages,
-                    });
+                    return FreshRunOutcome::Error {
+                        error: PreviewRunError::TargetPageOvershot {
+                            requested_page: target_page.get(),
+                            actual_pages: status.pages,
+                        },
+                        observed_inputs,
+                    };
                 }
                 if status.pages < target_page.get() {
                     retain_best_effort(&mut pool, session, &attempt);
@@ -1677,42 +2207,62 @@ fn run_fresh_to_target(
                 let tex_error = status
                     .exit_failure
                     .then(|| summarize_tex_error(attempt.terminal_bytes()));
+                let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                 attempt.discard();
-                return FreshRunOutcome::Error(PreviewRunError::DocumentEndedBeforeTarget {
-                    requested_page: target_page.get(),
-                    actual_pages: status.pages,
-                    tex_error,
-                });
+                return FreshRunOutcome::Error {
+                    error: PreviewRunError::DocumentEndedBeforeTarget {
+                        requested_page: target_page.get(),
+                        actual_pages: status.pages,
+                        tex_error,
+                    },
+                    observed_inputs,
+                };
             }
             Err(msg) => {
+                let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
                 attempt.discard();
-                return FreshRunOutcome::Error(PreviewRunError::Session(msg));
+                return FreshRunOutcome::Error {
+                    error: PreviewRunError::Session(msg),
+                    observed_inputs,
+                };
             }
         }
     }
 
     if attempt.phase() != AttemptPhase::Paused || attempt.status().pages != target_page.get() {
         let actual_pages = attempt.status().pages;
+        let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
         attempt.discard();
-        return FreshRunOutcome::Error(PreviewRunError::TargetPageOvershot {
-            requested_page: target_page.get(),
-            actual_pages,
-        });
+        return FreshRunOutcome::Error {
+            error: PreviewRunError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages,
+            },
+            observed_inputs,
+        };
     }
 
     let preview = match attempt.export_last_shipped_page_preview() {
         Ok(preview) => preview,
         Err(err) => {
+            let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
             attempt.discard();
-            return FreshRunOutcome::Error(PreviewRunError::Export(err.to_string()));
+            return FreshRunOutcome::Error {
+                error: PreviewRunError::Export(err.to_string()),
+                observed_inputs,
+            };
         }
     };
     if preview.page_number != target_page.get() as usize {
+        let observed_inputs = extract_observed_local_inputs(&attempt, &config.cwd);
         attempt.discard();
-        return FreshRunOutcome::Error(PreviewRunError::TargetPageOvershot {
-            requested_page: target_page.get(),
-            actual_pages: preview.page_number as i32,
-        });
+        return FreshRunOutcome::Error {
+            error: PreviewRunError::TargetPageOvershot {
+                requested_page: target_page.get(),
+                actual_pages: preview.page_number as i32,
+            },
+            observed_inputs,
+        };
     }
 
     FreshRunOutcome::Ready(FreshReady {
@@ -1755,105 +2305,26 @@ fn publish_frame(
     Ok(true)
 }
 
-fn extract_watched_local_paths(
-    attempt: &CompileAttempt,
-    cwd_canon: &Path,
-    main_entry: &Path,
-) -> Vec<PathBuf> {
-    let mut paths = BTreeSet::new();
-    paths.insert(main_entry.to_path_buf());
-
-    let Some(ledger) = attempt.observation_ledger() else {
-        return paths.into_iter().collect();
-    };
-    for obs in ledger.entries().iter() {
-        if paths.len() >= MAX_WATCHED_FILES {
-            break;
-        }
-        match obs {
-            Observation::SourceOpen { target, .. } => {
-                maybe_add_local_path(&mut paths, &target.entry_path, cwd_canon);
-            }
-            Observation::Read { target, phase, .. }
-            | Observation::OpenInput { target, phase, .. }
-            | Observation::Stat { target, phase, .. }
-            | Observation::MetaProbe { target, phase, .. }
-                if *phase == ReadPhase::ExternalInputBaseline =>
-            {
-                maybe_add_local_path(&mut paths, &target.entry_path, cwd_canon);
-            }
-            Observation::Lookup {
-                request,
-                absence: true,
-                ..
-            } => {
-                if let Ok(req_str) = std::str::from_utf8(request) {
-                    if let Some(candidate) = safe_local_lookup_path(req_str, cwd_canon) {
-                        if paths.len() < MAX_WATCHED_FILES {
-                            paths.insert(candidate);
-                        }
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    paths.into_iter().collect()
-}
-
-fn maybe_add_local_path(set: &mut BTreeSet<PathBuf>, path: &Path, cwd_canon: &Path) {
-    if set.len() >= MAX_WATCHED_FILES {
-        return;
-    }
-    if path.starts_with(cwd_canon) {
-        set.insert(path.to_path_buf());
-    }
-}
-
-fn safe_local_lookup_path(request: &str, cwd_canon: &Path) -> Option<PathBuf> {
-    let cleaned = request.trim().trim_matches('"');
-    if cleaned.is_empty() || cleaned.contains('\0') {
-        return None;
-    }
-    let rel = Path::new(cleaned);
-    if rel.is_absolute() {
-        return None;
-    }
-    for comp in rel.components() {
-        match comp {
-            Component::Normal(_) | Component::CurDir => {}
-            _ => return None,
-        }
-    }
-    Some(cwd_canon.join(rel))
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct FileFingerprint {
-    exists: bool,
-    dev: u64,
-    ino: u64,
-    len: u64,
-    mtime_sec: i64,
-    mtime_nsec: i64,
-    sha256: Option<[u8; 32]>,
+enum DiskFileFingerprint {
+    Absent,
+    Present {
+        dev: u64,
+        ino: u64,
+        len: u64,
+        mtime_sec: i64,
+        mtime_nsec: i64,
+        sha256: Option<[u8; 32]>,
+    },
 }
 
-impl FileFingerprint {
+impl DiskFileFingerprint {
     fn capture(path: &Path, hash_budget: &mut u64, force_hash: bool) -> Self {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
             let Ok(meta) = std::fs::metadata(path) else {
-                return Self {
-                    exists: false,
-                    dev: 0,
-                    ino: 0,
-                    len: 0,
-                    mtime_sec: 0,
-                    mtime_nsec: 0,
-                    sha256: None,
-                };
+                return Self::Absent;
             };
             let is_file = meta.is_file();
             let len = meta.len();
@@ -1869,8 +2340,7 @@ impl FileFingerprint {
             } else {
                 None
             };
-            Self {
-                exists: true,
+            Self::Present {
                 dev: meta.dev(),
                 ino: meta.ino(),
                 len,
@@ -1882,15 +2352,7 @@ impl FileFingerprint {
         #[cfg(not(unix))]
         {
             let Ok(meta) = std::fs::metadata(path) else {
-                return Self {
-                    exists: false,
-                    dev: 0,
-                    ino: 0,
-                    len: 0,
-                    mtime_sec: 0,
-                    mtime_nsec: 0,
-                    sha256: None,
-                };
+                return Self::Absent;
             };
             let len = meta.len();
             let sha256 = if meta.is_file() && (force_hash || *hash_budget >= len) {
@@ -1903,8 +2365,7 @@ impl FileFingerprint {
             } else {
                 None
             };
-            Self {
-                exists: true,
+            Self::Present {
                 dev: 0,
                 ino: 0,
                 len,
@@ -1914,14 +2375,18 @@ impl FileFingerprint {
             }
         }
     }
+
+    fn exists(&self) -> bool {
+        matches!(self, Self::Present { .. })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct WatchSnapshot {
-    entries: Vec<(PathBuf, FileFingerprint)>,
+struct DiskWatchSnapshot {
+    entries: BTreeMap<PathBuf, DiskFileFingerprint>,
 }
 
-impl WatchSnapshot {
+impl DiskWatchSnapshot {
     fn capture(main_entry: &Path, deps: &[PathBuf]) -> Self {
         let mut all = BTreeSet::new();
         all.insert(main_entry.to_path_buf());
@@ -1936,7 +2401,7 @@ impl WatchSnapshot {
             .into_iter()
             .map(|path| {
                 let is_main = path == main_entry;
-                let fp = FileFingerprint::capture(&path, &mut budget, is_main);
+                let fp = DiskFileFingerprint::capture(&path, &mut budget, is_main);
                 (path, fp)
             })
             .collect();
@@ -1945,14 +2410,247 @@ impl WatchSnapshot {
 
     fn main_exists(&self, main_entry: &Path) -> bool {
         self.entries
+            .get(main_entry)
+            .is_some_and(DiskFileFingerprint::exists)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum BaselineEntry {
+    Absent,
+    /// Exact content digest read by TeX during an attempt for a newly
+    /// discovered dependency that was not yet in `pre_inputs`.
+    ObservedBytes([u8; 32]),
+    /// Full pre-attempt (or post-own-commit) disk fingerprint.
+    Captured(DiskFileFingerprint),
+}
+
+impl BaselineEntry {
+    fn matches_disk(&self, disk: &DiskFileFingerprint) -> bool {
+        match (self, disk) {
+            (BaselineEntry::Absent, DiskFileFingerprint::Absent) => true,
+            (
+                BaselineEntry::ObservedBytes(expected),
+                DiskFileFingerprint::Present {
+                    sha256: Some(actual),
+                    ..
+                },
+            ) => expected == actual,
+            (BaselineEntry::Captured(expected), actual) => expected == actual,
+            _ => false,
+        }
+    }
+}
+
+/// Pre-attempt input baseline maintained across watch iterations.
+///
+/// Every non-own-written input retains its **pre-attempt** fingerprint (or
+/// event-time observed digest for newly discovered dependencies) so edits that
+/// land during initial build, prime pass, fast render, tail commit, or a failed
+/// attempt are never swallowed, while stable errors settle once without spinning.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct WatchBaseline {
+    entries: BTreeMap<PathBuf, BaselineEntry>,
+}
+
+impl WatchBaseline {
+    fn from_snapshot(snap: &DiskWatchSnapshot) -> Self {
+        let entries = snap
+            .entries
             .iter()
-            .find(|(p, _)| p == main_entry)
-            .is_some_and(|(_, fp)| fp.exists)
+            .map(|(p, fp)| (p.clone(), BaselineEntry::Captured(fp.clone())))
+            .collect();
+        Self { entries }
+    }
+
+    fn after_attempt(
+        pre_inputs: &DiskWatchSnapshot,
+        facts: &AttemptWatchFacts,
+        main_entry: &Path,
+    ) -> Self {
+        let mut own_written: BTreeSet<PathBuf> = BTreeSet::new();
+        for path in &facts.own_written_paths {
+            if path != main_entry {
+                own_written.insert(path.clone());
+                if let Ok(canon) = std::fs::canonicalize(path) {
+                    if canon != main_entry {
+                        own_written.insert(canon);
+                    }
+                }
+            }
+        }
+
+        let mut entries: BTreeMap<PathBuf, BaselineEntry> = BTreeMap::new();
+        let mut budget = MAX_WATCH_HASH_BYTES;
+
+        // 1. Keep pre-attempt fingerprints for every existing watched input
+        //    (updating only files our own successful commit just wrote).
+        for (path, pre_fp) in &pre_inputs.entries {
+            if entries.len() >= MAX_WATCHED_FILES {
+                break;
+            }
+            if own_written.contains(path) {
+                let post_fp = DiskFileFingerprint::capture(path, &mut budget, false);
+                entries.insert(path.clone(), BaselineEntry::Captured(post_fp));
+            } else {
+                entries.insert(path.clone(), BaselineEntry::Captured(pre_fp.clone()));
+            }
+        }
+
+        // 2. Add any newly discovered dependencies using event-time facts from
+        //    the attempt's ObservationLedger (never blindly adopting a newer
+        //    post-render disk save).
+        for (path, fact) in &facts.observed_inputs {
+            if entries.contains_key(path) {
+                continue;
+            }
+            if entries.len() >= MAX_WATCHED_FILES {
+                break;
+            }
+            if own_written.contains(path) {
+                let post_fp = DiskFileFingerprint::capture(path, &mut budget, false);
+                entries.insert(path.clone(), BaselineEntry::Captured(post_fp));
+                continue;
+            }
+            let entry = match fact {
+                ObservedInputFact::Bytes(sha256) => BaselineEntry::ObservedBytes(*sha256),
+                ObservedInputFact::Absent => BaselineEntry::Absent,
+                ObservedInputFact::StatOnly => {
+                    let fp = DiskFileFingerprint::capture(path, &mut budget, false);
+                    BaselineEntry::Captured(fp)
+                }
+            };
+            entries.insert(path.clone(), entry);
+        }
+
+        Self { entries }
+    }
+
+    pub(crate) fn matches_current_disk(&self, main_entry: &Path) -> bool {
+        let mut budget = MAX_WATCH_HASH_BYTES;
+        for (path, expected) in &self.entries {
+            let force_hash = path == main_entry
+                || matches!(expected, BaselineEntry::ObservedBytes(_));
+            let actual = DiskFileFingerprint::capture(path, &mut budget, force_hash);
+            if !expected.matches_disk(&actual) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// Outcome of one watch cycle executed by [`WatchLoopState`].
+#[derive(Debug)]
+pub(crate) enum WatchStepOutcome {
+    Ok(PreviewReport),
+    Error {
+        revision: u64,
+        error: PreviewRunError,
+        superseded_by_concurrent_edit: bool,
+    },
+    SourceMissing {
+        next_revision: u64,
+    },
+}
+
+/// Testable watch-loop coordinator that owns the pre-attempt input baseline and
+/// drives initial, prime, and incremental watch steps without swallowing saves
+/// or spinning on stable errors.
+pub(crate) struct WatchLoopState {
+    main_entry: PathBuf,
+    baseline: WatchBaseline,
+}
+
+impl WatchLoopState {
+    pub(crate) fn new(main_entry: PathBuf) -> Self {
+        Self {
+            main_entry,
+            baseline: WatchBaseline::default(),
+        }
+    }
+
+    pub(crate) fn baseline(&self) -> &WatchBaseline {
+        &self.baseline
+    }
+
+    pub(crate) fn has_pending_change(&self) -> bool {
+        !self.baseline.matches_current_disk(&self.main_entry)
+    }
+
+    /// Execute the initial watch pass (and optional one-time warm-pool prime
+    /// when a brand-new LaTeX document created `.aux`), keeping pre-attempt
+    /// fingerprints so saves arriving during pass 1 or prime trigger immediate
+    /// re-render.
+    pub(crate) fn run_initial(&mut self, runner: &mut PreviewRunner) -> WatchStepOutcome {
+        let deps = runner.watched_deps_vec();
+        let pre_inputs = DiskWatchSnapshot::capture(&self.main_entry, &deps);
+        let result = runner.render_revision();
+        let facts = runner.last_attempt_facts().clone();
+        self.baseline = WatchBaseline::after_attempt(&pre_inputs, &facts, &self.main_entry);
+
+        match result {
+            Ok(mut report) => {
+                // Only run the optional prime pass if no newer edit already
+                // arrived during pass 1; otherwise let the watch loop render
+                // the newer revision directly (which will now see the new .aux).
+                if runner.needs_watch_pool_prime() && !self.has_pending_change() {
+                    let prime_deps = runner.watched_deps_vec();
+                    let prime_pre = DiskWatchSnapshot::capture(&self.main_entry, &prime_deps);
+                    let prime_res = runner.run_watch_pool_prime();
+                    let prime_facts = runner.last_attempt_facts().clone();
+                    self.baseline =
+                        WatchBaseline::after_attempt(&prime_pre, &prime_facts, &self.main_entry);
+                    if let Ok(prime_report) = prime_res {
+                        report = prime_report;
+                    }
+                }
+                WatchStepOutcome::Ok(report)
+            }
+            Err(error) => {
+                let superseded = matches!(error, PreviewRunError::TailCommit(_))
+                    && self.has_pending_change();
+                WatchStepOutcome::Error {
+                    revision: runner.revision(),
+                    error,
+                    superseded_by_concurrent_edit: superseded,
+                }
+            }
+        }
+    }
+
+    /// Execute one subsequent watch step using pre-attempt input fingerprints.
+    pub(crate) fn run_next_step(&mut self, runner: &mut PreviewRunner) -> WatchStepOutcome {
+        let deps = runner.watched_deps_vec();
+        let pre_inputs = DiskWatchSnapshot::capture(&self.main_entry, &deps);
+        if !pre_inputs.main_exists(&self.main_entry) {
+            self.baseline = WatchBaseline::from_snapshot(&pre_inputs);
+            return WatchStepOutcome::SourceMissing {
+                next_revision: runner.revision() + 1,
+            };
+        }
+
+        let result = runner.render_revision();
+        let facts = runner.last_attempt_facts().clone();
+        self.baseline = WatchBaseline::after_attempt(&pre_inputs, &facts, &self.main_entry);
+
+        match result {
+            Ok(report) => WatchStepOutcome::Ok(report),
+            Err(error) => {
+                let superseded = matches!(error, PreviewRunError::TailCommit(_))
+                    && self.has_pending_change();
+                WatchStepOutcome::Error {
+                    revision: runner.revision(),
+                    error,
+                    superseded_by_concurrent_edit: superseded,
+                }
+            }
+        }
     }
 }
 
 enum WatchWait {
-    Changed(WatchSnapshot),
+    Changed,
     Stopped,
 }
 
@@ -2060,21 +2758,41 @@ impl DirectoryWatcher {
         saw_any
     }
 
+    fn drain_and_settle(&mut self, main_entry: &Path, deps: &[PathBuf]) {
+        self.sync_dirs(main_entry, deps);
+        let mut current = DiskWatchSnapshot::capture(main_entry, deps);
+        let deadline = Instant::now() + Duration::from_millis(MISSING_MAIN_GRACE_MS);
+        while !stop_requested() && Instant::now() < deadline {
+            let _ = self.drain_events();
+            if current.main_exists(main_entry) {
+                std::thread::sleep(Duration::from_millis(WATCH_COALESCE_MS));
+                let _ = self.drain_events();
+                let next = DiskWatchSnapshot::capture(main_entry, deps);
+                if next == current {
+                    return;
+                }
+                current = next;
+            } else {
+                std::thread::sleep(Duration::from_millis(10));
+                current = DiskWatchSnapshot::capture(main_entry, deps);
+            }
+        }
+    }
+
     fn wait_for_change(
         &mut self,
         main_entry: &Path,
         deps: &[PathBuf],
-        baseline: &WatchSnapshot,
+        baseline: &WatchBaseline,
     ) -> WatchWait {
         self.sync_dirs(main_entry, deps);
         while !stop_requested() {
-            let current = WatchSnapshot::capture(main_entry, deps);
-            if current != *baseline {
-                let settled = self.settle_snapshot(main_entry, deps, current);
+            if !baseline.matches_current_disk(main_entry) {
+                self.drain_and_settle(main_entry, deps);
                 return if stop_requested() {
                     WatchWait::Stopped
                 } else {
-                    WatchWait::Changed(settled)
+                    WatchWait::Changed
                 };
             }
 
@@ -2097,33 +2815,6 @@ impl DirectoryWatcher {
             }
         }
         WatchWait::Stopped
-    }
-
-    fn settle_snapshot(
-        &self,
-        main_entry: &Path,
-        deps: &[PathBuf],
-        mut current: WatchSnapshot,
-    ) -> WatchSnapshot {
-        // Coalesce rapid multi-write / atomic-rename editor saves and allow a
-        // brief grace period if main.tex is transiently unlinked mid-replace.
-        let deadline = Instant::now() + Duration::from_millis(MISSING_MAIN_GRACE_MS);
-        while !stop_requested() && Instant::now() < deadline {
-            let _ = self.drain_events();
-            if current.main_exists(main_entry) {
-                std::thread::sleep(Duration::from_millis(WATCH_COALESCE_MS));
-                let _ = self.drain_events();
-                let next = WatchSnapshot::capture(main_entry, deps);
-                if next == current {
-                    return current;
-                }
-                current = next;
-            } else {
-                std::thread::sleep(Duration::from_millis(10));
-                current = WatchSnapshot::capture(main_entry, deps);
-            }
-        }
-        current
     }
 }
 
@@ -2148,21 +2839,59 @@ impl DirectoryWatcher {
         Self
     }
 
+    fn drain_and_settle(&mut self, _main_entry: &Path, _deps: &[PathBuf]) {
+        std::thread::sleep(Duration::from_millis(WATCH_COALESCE_MS));
+    }
+
     fn wait_for_change(
         &mut self,
         main_entry: &Path,
-        deps: &[PathBuf],
-        baseline: &WatchSnapshot,
+        _deps: &[PathBuf],
+        baseline: &WatchBaseline,
     ) -> WatchWait {
         while !stop_requested() {
-            let current = WatchSnapshot::capture(main_entry, deps);
-            if current != *baseline {
+            if !baseline.matches_current_disk(main_entry) {
                 std::thread::sleep(Duration::from_millis(WATCH_COALESCE_MS));
-                return WatchWait::Changed(WatchSnapshot::capture(main_entry, deps));
+                return WatchWait::Changed;
             }
             std::thread::sleep(Duration::from_millis(WATCH_POLL_MS as u64));
         }
         WatchWait::Stopped
+    }
+}
+
+fn emit_watch_outcome(outcome: WatchStepOutcome, main_entry: &Path, worker_dead: bool) -> bool {
+    match outcome {
+        WatchStepOutcome::Ok(report) => {
+            println!("{}", report.format_status_line());
+            let _ = std::io::stdout().flush();
+            false
+        }
+        WatchStepOutcome::SourceMissing { next_revision } => {
+            eprintln!(
+                "lrs-vm preview: error (prior output preserved): source file missing: {}",
+                main_entry.display()
+            );
+            println!("error rev={next_revision} reason=source-missing preserved=true");
+            let _ = std::io::stdout().flush();
+            false
+        }
+        WatchStepOutcome::Error {
+            revision,
+            error,
+            superseded_by_concurrent_edit,
+        } => {
+            let fatal = error.is_fatal_worker_error() || worker_dead;
+            if !superseded_by_concurrent_edit || fatal {
+                eprintln!("lrs-vm preview: error (prior output preserved): {error}");
+                println!(
+                    "error rev={revision} reason={} preserved=true",
+                    error.reason_code()
+                );
+                let _ = std::io::stdout().flush();
+            }
+            fatal
+        }
     }
 }
 
@@ -2229,95 +2958,34 @@ pub(crate) fn run_preview_cli(args: &[String]) -> ExitCode {
 
     install_stop_signal_handlers();
     let mut watcher = DirectoryWatcher::new();
+    let mut watch_state = WatchLoopState::new(main_entry.clone());
     let mut exit_code = ExitCode::SUCCESS;
 
-    let mut target_snapshot = WatchSnapshot::capture(&main_entry, runner.watched_deps());
-    match runner.render_revision() {
-        Ok(report) => {
-            runner.prime_watch_pool_if_needed();
-            // Re-capture after our own commit (and optional prime) so our own
-            // durable .aux/.pdf/.log writes do not self-trigger a rebuild.
-            target_snapshot = WatchSnapshot::capture(&main_entry, runner.watched_deps());
-            println!("{}", report.format_status_line());
-            let _ = std::io::stdout().flush();
-        }
-        Err(err) => {
-            eprintln!("lrs-vm preview: error (prior output preserved): {err}");
-            println!(
-                "error rev={} reason={} preserved=true",
-                runner.revision(),
-                err.reason_code()
-            );
-            let _ = std::io::stdout().flush();
-            if err.is_fatal_worker_error() || runner.worker_dead() {
-                exit_code = ExitCode::FAILURE;
-                let _ = runner.shutdown();
-                return exit_code;
-            }
-        }
+    let initial = watch_state.run_initial(&mut runner);
+    if emit_watch_outcome(initial, &main_entry, runner.worker_dead()) {
+        let _ = runner.shutdown();
+        return ExitCode::FAILURE;
     }
 
     while !stop_requested() {
-        let next_snapshot = match watcher.wait_for_change(
-            &main_entry,
-            runner.watched_deps(),
-            &target_snapshot,
-        ) {
-            WatchWait::Changed(snap) => snap,
-            WatchWait::Stopped => break,
+        let deps = runner.watched_deps_vec();
+        let should_run = if watch_state.has_pending_change() {
+            watcher.drain_and_settle(&main_entry, &deps);
+            !stop_requested()
+        } else {
+            matches!(
+                watcher.wait_for_change(&main_entry, &deps, watch_state.baseline()),
+                WatchWait::Changed
+            )
         };
-
-        if !next_snapshot.main_exists(&main_entry) {
-            eprintln!(
-                "lrs-vm preview: error (prior output preserved): source file missing: {}",
-                main_entry.display()
-            );
-            println!(
-                "error rev={} reason=source-missing preserved=true",
-                runner.revision() + 1
-            );
-            let _ = std::io::stdout().flush();
-            target_snapshot = next_snapshot;
-            continue;
+        if !should_run {
+            break;
         }
 
-        let pre_render_main = FileFingerprint::capture(&main_entry, &mut 0, true);
-        match runner.render_revision() {
-            Ok(report) => {
-                let post_render_main = FileFingerprint::capture(&main_entry, &mut 0, true);
-                if post_render_main == pre_render_main {
-                    target_snapshot = WatchSnapshot::capture(&main_entry, runner.watched_deps());
-                } else {
-                    // Main source changed while we were rendering; keep the
-                    // older snapshot so the next loop immediately picks up the
-                    // newer revision without leaving a stale image.
-                    target_snapshot = next_snapshot;
-                }
-                println!("{}", report.format_status_line());
-                let _ = std::io::stdout().flush();
-            }
-            Err(err) => {
-                let post_render_main = FileFingerprint::capture(&main_entry, &mut 0, true);
-                if post_render_main != pre_render_main {
-                    // Main source changed mid-render; keep watching against the
-                    // pre-edit baseline so we immediately re-run for the newer
-                    // revision without leaving a stale image.
-                    target_snapshot = next_snapshot;
-                } else {
-                    eprintln!("lrs-vm preview: error (prior output preserved): {err}");
-                    println!(
-                        "error rev={} reason={} preserved=true",
-                        runner.revision(),
-                        err.reason_code()
-                    );
-                    let _ = std::io::stdout().flush();
-                    target_snapshot = WatchSnapshot::capture(&main_entry, runner.watched_deps());
-                }
-                if err.is_fatal_worker_error() || runner.worker_dead() {
-                    exit_code = ExitCode::FAILURE;
-                    break;
-                }
-            }
+        let step = watch_state.run_next_step(&mut runner);
+        if emit_watch_outcome(step, &main_entry, runner.worker_dead()) {
+            exit_code = ExitCode::FAILURE;
+            break;
         }
     }
 

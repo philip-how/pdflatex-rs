@@ -8,8 +8,9 @@ use crate::shellescape::ShellEscapeMode;
 
 use super::cli_preview::{
     DEFAULT_PREVIEW_DPI, ParsedCliAction, PreviewConfig, PreviewMode, PreviewRunError,
-    PreviewRunner, encode_rgba_as_rgb_png, parse_preview_args, plan_initial_checkpoints,
-    summarize_tex_error, validate_output_path, write_file_atomic,
+    PreviewRunner, WatchLoopState, WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args,
+    plan_initial_checkpoints, summarize_tex_error, validate_job_name, validate_output_path,
+    write_file_atomic,
 };
 use super::preview_raster::{PreviewRasterLimits, PreviewRasterRequest, parse_p6_to_rgba};
 use super::preview_tests::{
@@ -110,7 +111,12 @@ fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
     (width, height, rgb)
 }
 
-fn oracle_full_page_rgb(pdf_bytes: &[u8], page: usize, dpi: u32, tmp_pdf: &Path) -> (u32, u32, Vec<u8>) {
+fn oracle_full_page_rgb(
+    pdf_bytes: &[u8],
+    page: usize,
+    dpi: u32,
+    tmp_pdf: &Path,
+) -> (u32, u32, Vec<u8>) {
     std::fs::write(tmp_pdf, pdf_bytes).expect("write oracle pdf");
     let page_str = page.to_string();
     let dpi_str = dpi.to_string();
@@ -169,6 +175,39 @@ fn assert_png_matches_oracle(
         }
     }
     assert_eq!(diff_px, 0, "{label}: {diff_px} differing RGB pixels vs oracle");
+}
+
+fn make_watch_runner(
+    format: &Path,
+    doc_dir: &Path,
+    output_png: &Path,
+    page: i32,
+    dpi: u32,
+    worker_bin: Option<&Path>,
+) -> PreviewRunner {
+    let mut raw_args = vec![
+        "--watch".to_string(),
+        "--fmt".to_string(),
+        format.display().to_string(),
+        "--page".to_string(),
+        page.to_string(),
+        "--dpi".to_string(),
+        dpi.to_string(),
+        "--output".to_string(),
+        output_png.display().to_string(),
+    ];
+    if let Some(worker) = worker_bin {
+        raw_args.push("--worker".to_string());
+        raw_args.push(worker.display().to_string());
+    }
+    raw_args.push("main.tex".to_string());
+
+    let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    let config = PreviewConfig::resolve(opts, doc_dir).expect("resolve config");
+    PreviewRunner::new(config).expect("create runner")
 }
 
 #[test]
@@ -232,6 +271,73 @@ fn cli_preview_arg_parsing_and_shell_escape_policy() {
     assert!(parse_preview_args(&s(&["--fmt", "a.lfmt"])).is_err());
     assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "a.tex", "b.tex"])).is_err());
     assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "&pdflatex"])).is_err());
+}
+
+#[test]
+fn cli_preview_jobname_validation_rejects_traversal_and_separators() {
+    for valid in ["paper", "main-2026_v1", "doc.v2", "a"] {
+        assert!(
+            validate_job_name(valid).is_ok(),
+            "expected valid jobname {valid:?}"
+        );
+    }
+
+    let invalid_cases = [
+        "",
+        ".",
+        "..",
+        "../escape",
+        "sub/job",
+        "sub\\job",
+        "/abs",
+        "\\abs",
+        "./job",
+        "job/",
+        "job\\",
+        "a/../b",
+        "job\0nul",
+        "job\nnl",
+        "job\rtab",
+    ];
+    for bad in invalid_cases {
+        assert!(
+            validate_job_name(bad).is_err(),
+            "expected invalid jobname {bad:?} to be rejected"
+        );
+        assert!(
+            parse_preview_args(&s(&["--fmt", "a.lfmt", "--jobname", bad, "main.tex"])).is_err(),
+            "parse_preview_args must reject --jobname {bad:?}"
+        );
+        assert!(
+            parse_preview_args(&s(&[
+                "--fmt",
+                "a.lfmt",
+                &format!("-jobname={bad}"),
+                "main.tex",
+            ]))
+            .is_err(),
+            "parse_preview_args must reject -jobname={bad:?}"
+        );
+    }
+
+    // Even if constructed directly, PreviewConfig::resolve rejects bad jobnames
+    // before touching any format/output/aux paths.
+    let root = scratch("cli-preview-jobname-resolve");
+    let doc_dir = root.join("doc");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    let opts = match parse_preview_args(&s(&["--fmt", "missing.lfmt", "main.tex"])).unwrap() {
+        ParsedCliAction::Run(mut opts) => {
+            opts.job_name = Some("../escape".to_string());
+            opts
+        }
+        ParsedCliAction::Help => unreachable!(),
+    };
+    let err = PreviewConfig::resolve(opts, &doc_dir).unwrap_err();
+    assert!(
+        err.contains("jobname"),
+        "expected jobname rejection before path resolution, got: {err}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[test]
@@ -339,41 +445,24 @@ fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
     std::fs::create_dir_all(&out_dir).expect("out dir");
     copy_tree_preserving(&template, &doc_dir);
 
-    // Add an included local dependency on page 2 so dependency edits visibly change the preview.
-    std::fs::write(doc_dir.join("snippet.tex"), "Initial snippet.").expect("write snippet");
-    let base_source = ARTICLE_SOURCE.replace(
-        "Ref \\ref{sec:one}.",
-        "Ref \\ref{sec:one}. \\input{snippet}",
-    );
+    // Add an included local dependency loaded in the preamble and rendered on
+    // page 2 so body edits stay on the fast retained path while dependency edits
+    // trigger a guarded dependency-changed rebuild that visibly updates page 2.
+    std::fs::write(
+        doc_dir.join("snippet.tex"),
+        "\\newcommand{\\snippettext}{Initial snippet.}\n",
+    )
+    .expect("write snippet");
+    let base_source = ARTICLE_SOURCE
+        .replace("\\begin{document}", "\\input{snippet}\n\\begin{document}")
+        .replace("Ref \\ref{sec:one}.", "Ref \\ref{sec:one}. \\snippettext");
     std::fs::write(doc_dir.join("main.tex"), &base_source).expect("write base main.tex");
 
     let output_png = out_dir.join("page2.png");
     let worker_bin = resolve_worker_binary();
     let using_warm_worker = worker_bin.is_some();
 
-    let mut raw_args = vec![
-        "--watch".to_string(),
-        "--fmt".to_string(),
-        format.display().to_string(),
-        "--page".to_string(),
-        "2".to_string(),
-        "--dpi".to_string(),
-        "120".to_string(),
-        "--output".to_string(),
-        output_png.display().to_string(),
-    ];
-    if let Some(worker) = &worker_bin {
-        raw_args.push("--worker".to_string());
-        raw_args.push(worker.display().to_string());
-    }
-    raw_args.push("main.tex".to_string());
-
-    let opts = match parse_preview_args(&raw_args).expect("parse opts") {
-        ParsedCliAction::Run(opts) => opts,
-        ParsedCliAction::Help => panic!("unexpected help"),
-    };
-    let config = PreviewConfig::resolve(opts, &doc_dir).expect("resolve config");
-    let mut runner = PreviewRunner::new(config).expect("create runner");
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
     let initial_worker_pid = runner.worker_pid();
 
     // 0. Initial fresh build -> PNG matches clean oracle.
@@ -381,6 +470,7 @@ fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
     assert_eq!(r0.mode, PreviewMode::Fresh);
     assert_eq!(r0.page, 2);
     assert!(r0.wrote_output);
+    assert!(r0.total_elapsed >= r0.render_elapsed);
     assert_eq!(runner.pool_len(), 3, "expected [EndPreamble, p1, p2]");
     let oracle_0 = run_clean_oracle(&format, &doc_dir, &root, "o0");
     let oracle_0_rgb = oracle_full_page_rgb(&oracle_0.pdf_bytes, 2, 120, &root.join("o0.pdf"));
@@ -401,9 +491,7 @@ fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
     let png_1_bytes = std::fs::read(&output_png).expect("read png 1");
     assert_ne!(png_1_bytes, png_0_bytes, "page-2 edit must change PNG pixels");
 
-    // 2. Off-page edit on page 3 (starting from base_source so p2 checkpoint matches) ->
-    //    first write back base_source? No, let's test an early edit on page 1 FIRST so
-    //    refresh promotes [EndPreamble, p1, p2] to generation 1, then test off-page!
+    // 2. Early edit on page 1 -> refresh promotes [EndPreamble, p1, p2] to generation 1.
     let edit_p1 = edit_p2.replace("Page one text A B a.", "Page one EARLY text A B a.");
     std::fs::write(doc_dir.join("main.tex"), &edit_p1).expect("write p1 edit");
     let r2 = runner.render_revision().expect("page-1 refresh edit");
@@ -467,8 +555,11 @@ fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
 
     // 6. External dependency edit (`snippet.tex`) -> guarded fresh rebuild (`dependency-changed`).
     let png_before_dep = std::fs::read(&output_png).expect("read png before dep edit");
-    std::fs::write(doc_dir.join("snippet.tex"), "Updated snippet text.")
-        .expect("update snippet");
+    std::fs::write(
+        doc_dir.join("snippet.tex"),
+        "\\newcommand{\\snippettext}{Updated snippet text.}\n",
+    )
+    .expect("update snippet");
     let r6 = runner.render_revision().expect("dependency rebuild");
     assert_eq!(r6.mode, PreviewMode::Rebuild);
     assert_eq!(r6.rebuild_reason, Some("dependency-changed"));
@@ -541,5 +632,369 @@ fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
     assert_eq!(runner.worker_pid(), initial_worker_pid);
     runner.shutdown().expect("clean worker shutdown");
 
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_refused_commit_preserves_prior_png_and_rerenders_queued_edit() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-refused-commit");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // Initial render publishes good PNG v0.
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(rep) => assert_eq!(rep.mode, PreviewMode::Fresh),
+        other => panic!("expected Ok initial render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let png_v0 = std::fs::read(&output_png).expect("read png v0");
+
+    // Edit 1 starts rendering on the retained fast path; right after page-2
+    // rasterization and BEFORE commit(), a concurrent save writes Edit 2.
+    let edit_v1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    let edit_v2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &edit_v1).unwrap();
+    assert!(watch.has_pending_change());
+
+    let main_for_hook = main_path.clone();
+    let edit_v2_for_hook = edit_v2.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&main_for_hook, &edit_v2_for_hook).expect("concurrent edit v2");
+    })));
+
+    // Commit MUST be refused (MainSourceChanged), prior PNG MUST survive
+    // untouched, and watch MUST immediately show a pending change for Edit 2.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailCommit(_),
+            superseded_by_concurrent_edit,
+            ..
+        } => {
+            assert!(
+                superseded_by_concurrent_edit,
+                "concurrent mid-tail edit must be marked superseded"
+            );
+        }
+        other => panic!("expected refused TailCommit error, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).expect("read png after refused commit"),
+        png_v0,
+        "prior PNG must survive a refused commit byte-for-byte"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "queued concurrent edit must remain pending after refused commit"
+    );
+
+    // Next watch step immediately compiles Edit 2 cleanly and publishes its PNG.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected clean rerender of edit v2, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_v2 = run_clean_oracle(&format, &doc_dir, &root, "oracle-v2");
+    let oracle_v2_rgb = oracle_full_page_rgb(&oracle_v2.pdf_bytes, 2, 120, &root.join("ov2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v2_rgb, using_warm_worker, "queued v2");
+    assert_ne!(std::fs::read(&output_png).unwrap(), png_v0);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_mid_render_dependency_save_on_initial_and_subsequent_passes_rerenders() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-mid-render-dep");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let snippet_path = doc_dir.join("snippet.tex");
+    std::fs::write(&snippet_path, "\\newcommand{\\snippettext}{DEP-V0}\n").unwrap();
+    let base_source = ARTICLE_SOURCE
+        .replace("\\begin{document}", "\\input{snippet}\n\\begin{document}")
+        .replace("Ref \\ref{sec:one}.", "Ref \\ref{sec:one}. \\snippettext");
+    std::fs::write(doc_dir.join("main.tex"), &base_source).unwrap();
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // (a) Mid-render save to newly discovered dependency during INITIAL run:
+    //     snippet.tex is updated right after page-2 rasterization, before commit.
+    let snippet_for_init = snippet_path.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&snippet_for_init, "\\newcommand{\\snippettext}{DEP-V1}\n")
+            .expect("mid-initial dep save");
+    })));
+
+    // Commit refuses because local world changed (snippet.tex), AND the
+    // baseline retains DEP-V0 (from ObservationLedger), never swallowing DEP-V1.
+    let init_outcome = watch.run_initial(&mut runner);
+    assert!(
+        matches!(
+            init_outcome,
+            WatchStepOutcome::Error {
+                error: PreviewRunError::TailCommit(_),
+                superseded_by_concurrent_edit: true,
+                ..
+            } | WatchStepOutcome::Ok(_)
+        ),
+        "unexpected initial outcome: {init_outcome:?}"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "mid-initial dependency save must NOT be swallowed"
+    );
+
+    // Rerender immediately compiles DEP-V1 and settles cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean DEP-V1 render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_dep1 = run_clean_oracle(&format, &doc_dir, &root, "dep1");
+    let oracle_dep1_rgb =
+        oracle_full_page_rgb(&oracle_dep1.pdf_bytes, 2, 120, &root.join("dep1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_dep1_rgb, using_warm_worker, "DEP-V1");
+    let png_dep1 = std::fs::read(&output_png).unwrap();
+
+    // (b) Mid-render save to ALREADY-WATCHED dependency during subsequent edit:
+    let edit_main = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(doc_dir.join("main.tex"), &edit_main).unwrap();
+    let snippet_for_edit = snippet_path.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&snippet_for_edit, "\\newcommand{\\snippettext}{DEP-V2}\n")
+            .expect("mid-edit dep save");
+    })));
+
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailCommit(_),
+            superseded_by_concurrent_edit: true,
+            ..
+        } => {}
+        other => panic!("expected refused commit on mid-render dep edit, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        png_dep1,
+        "prior PNG must be preserved when mid-render dependency edit refuses commit"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "mid-edit dependency save must NOT be swallowed"
+    );
+
+    // Next watch step rebuilds with both edit_main and DEP-V2 cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Rebuild);
+            assert_eq!(rep.rebuild_reason, Some("dependency-changed"));
+        }
+        other => panic!("expected dependency rebuild for DEP-V2, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_dep2 = run_clean_oracle(&format, &doc_dir, &root, "dep2");
+    let oracle_dep2_rgb =
+        oracle_full_page_rgb(&oracle_dep2.pdf_bytes, 2, 120, &root.join("dep2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_dep2_rgb, using_warm_worker, "DEP-V2");
+    assert_ne!(std::fs::read(&output_png).unwrap(), png_dep1);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_mid_prime_save_on_brand_new_doc_rerenders_and_warms_pool() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-mid-prime");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    // Brand-new LaTeX document with NO pre-existing main.aux -> triggers watch pool prime.
+    let v0 = "\
+\\documentclass{article}
+\\begin{document}
+\\section{One}
+Fresh doc INITIAL text.
+\\end{document}
+";
+    let v1 = v0.replace("INITIAL", "PRIMED1");
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, v0).unwrap();
+    assert!(!doc_dir.join("main.aux").exists());
+
+    let output_png = out_dir.join("page1.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 1, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // Inject a save to main.tex right as the watch-pool prime pass starts.
+    let main_for_prime = main_path.clone();
+    let v1_for_prime = v1.clone();
+    runner.set_on_before_prime(Some(Box::new(move || {
+        std::fs::write(&main_for_prime, &v1_for_prime).expect("save during prime");
+    })));
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected Ok initial run, got {other:?}"),
+    }
+    assert!(doc_dir.join("main.aux").is_file(), "pass 1 must create main.aux");
+    assert!(
+        watch.has_pending_change(),
+        "edit saved during prime pass must NOT be swallowed by prime baseline"
+    );
+
+    // Next step renders v1 cleanly with a warmed EndPreamble pool.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean render of v1 after mid-prime edit, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    assert!(runner.has_end_preamble(), "warm pool must contain EndPreamble");
+    let oracle_v1 = run_clean_oracle(&format, &doc_dir, &root, "prime-v1");
+    let oracle_v1_rgb = oracle_full_page_rgb(&oracle_v1.pdf_bytes, 1, 120, &root.join("pv1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v1_rgb, using_warm_worker, "post-prime v1");
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_stable_error_no_spin_and_mid_failure_fix_rerenders() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-stable-error");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected initial Ok, got {other:?}"),
+    }
+    let good_png = std::fs::read(&output_png).unwrap();
+
+    // 1. Stable TeX error on page 2 -> handled ONCE, prior PNG preserved, no spin.
+    let broken_p2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, "\\badstablecmd{}");
+    std::fs::write(doc_dir.join("main.tex"), &broken_p2).unwrap();
+    assert!(watch.has_pending_change());
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TexError(_),
+            superseded_by_concurrent_edit: false,
+            ..
+        } => {}
+        other => panic!("expected stable TexError, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&output_png).unwrap(), good_png);
+    assert!(
+        !watch.has_pending_change(),
+        "stable error with unchanged inputs must NOT spin"
+    );
+
+    // 2. Failing tail (page 3 broken) while user concurrently saves a valid fix
+    //    to main.tex mid-attempt -> prior PNG preserved AND queued fix preserved!
+    let broken_p3 = ARTICLE_SOURCE
+        .replace(ORIGINAL_MARKER, EDITED_MARKERS[0])
+        .replace("Page three text. No preview.", "\\badtailcmd{}");
+    let fixed_doc = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[2]);
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &broken_p3).unwrap();
+    assert!(watch.has_pending_change());
+
+    let main_for_fix = main_path.clone();
+    let fixed_for_hook = fixed_doc.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&main_for_fix, &fixed_for_hook).expect("save fix mid-failing-attempt");
+    })));
+
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailTexError(_),
+            ..
+        } => {}
+        other => panic!("expected TailTexError, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        good_png,
+        "prior PNG must be preserved on TailTexError (commit-gated publish)"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "queued fix saved during failed attempt must remain pending"
+    );
+
+    // Next watch step immediately renders the queued fix cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected clean recovery render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_fix = run_clean_oracle(&format, &doc_dir, &root, "fix");
+    let oracle_fix_rgb = oracle_full_page_rgb(&oracle_fix.pdf_bytes, 2, 120, &root.join("fix.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_fix_rgb, using_warm_worker, "queued fix");
+    assert_ne!(std::fs::read(&output_png).unwrap(), good_png);
+
+    runner.shutdown().expect("shutdown");
     let _ = std::fs::remove_dir_all(&root);
 }

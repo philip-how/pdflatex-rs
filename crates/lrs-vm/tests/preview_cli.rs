@@ -291,6 +291,32 @@ fn preview_cli_help_shell_escape_and_output_guardrails() {
         "expected outside-directory refusal, got: {stderr}"
     );
 
+    // Invalid jobnames (traversal, separators, backslash, dot/parent) must be
+    // rejected before constructing any paths or creating any files.
+    for bad_job in ["../escape", "sub/job", "sub\\job", "..", "."] {
+        let bad = Command::new(lrs_vm_bin())
+            .current_dir(&doc_dir)
+            .args([
+                "preview",
+                "--fmt",
+                &fake_fmt.display().to_string(),
+                "--jobname",
+                bad_job,
+                "main.tex",
+            ])
+            .output()
+            .expect("run jobname guardrail");
+        assert!(
+            !bad.status.success(),
+            "expected --jobname {bad_job:?} to be rejected"
+        );
+        let stderr = String::from_utf8_lossy(&bad.stderr);
+        assert!(
+            stderr.contains("jobname"),
+            "expected jobname diagnostic for {bad_job:?}, got: {stderr}"
+        );
+    }
+
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -405,7 +431,9 @@ Page three tail text.
     // Initial render
     let line1 = next_line("initial");
     assert!(
-        line1.starts_with("ok rev=1 mode=fresh page=2 "),
+        line1.starts_with("ok rev=1 mode=fresh page=2 ")
+            && line1.contains(" render_ms=")
+            && line1.contains(" total_ms="),
         "unexpected rev 1 line: {line1}"
     );
     assert_png_matches_pdf_page(&output_png, &main_pdf, 2, 120, using_worker, "watch rev 1");
@@ -423,7 +451,7 @@ Page three tail text.
     let png_v1 = std::fs::read(&output_png).expect("read png v1");
     assert_ne!(png_v1, png_v0, "edit 1 must visibly update PNG");
 
-    // Edit 2: TeX error -> error line, prior PNG preserved byte-for-byte
+    // Edit 2: TeX error -> error line once (no spin), prior PNG preserved byte-for-byte
     let doc_broken = doc_v1.replace("EDITED01", "\\undefinedwatchcmd{}");
     std::fs::write(&main_tex, &doc_broken).unwrap();
     let line3 = next_line("tex error");
@@ -435,6 +463,10 @@ Page three tail text.
         std::fs::read(&output_png).expect("read png after error"),
         png_v1,
         "prior PNG must stay byte-identical on TeX error"
+    );
+    assert!(
+        rx.recv_timeout(Duration::from_millis(350)).is_err(),
+        "stable error must not spin or emit duplicate error lines"
     );
 
     // Edit 3: recovery edit -> fast path again, updated PNG matches clean one-shot oracle
