@@ -84,10 +84,11 @@ Run a second pass for cross-references and tables of contents, or pair it with `
 
 ## Live watch preview (Linux)
 
-`lrs-vm preview --watch` is available now for live edit previews on Linux. It keeps one warm session and checkpoint pool alive across saves and atomically publishes a full-page PNG after each committed edit (keeping the previous image intact on errors).
+`lrs-vm preview --watch` keeps one warm session and checkpoint pool alive across saves and atomically publishes a full-page PNG after each save (keeping the previous image intact on errors).
 
+- **Page-only mode:** add `--page-only` so warm saves update only the selected page PNG; the PDF and cross-references update on a full build.
 - **Output path:** pass `-o`/`--output` outside the document directory so PNG writes never disturb watched inputs (if omitted, it writes to your system temp directory).
-- **Rasterizer:** uses `pdftoppm` (`poppler-utils`) by default; pass `--worker <PATH>` to use the optional warm Poppler worker (build guide in [`scripts/preview-worker/README.md`](scripts/preview-worker/README.md)).
+- **Rasterizer:** uses `pdftoppm` (`poppler-utils`) by default; pass `--worker <PATH>` for the optional warm Poppler worker (build guide in [`scripts/preview-worker/README.md`](scripts/preview-worker/README.md)).
 
 ```sh
 cd /path/to/your-paper
@@ -98,11 +99,19 @@ cd /path/to/your-paper
   --page 1 \
   -o /tmp/preview-p1.png \
   main.tex
+
+# Fastest warm page loop: add --page-only (and optional warm Poppler worker)
+"$LRS_VM" preview --watch --page-only \
+  --fmt /tmp/lrs-demo/pdflatex.lfmt \
+  --page 1 \
+  --worker /var/tmp/lrs-poppler-worker \
+  -o /tmp/preview-p1.png \
+  main.tex
 ```
 
-To use the optional warm Poppler worker, add `--worker /var/tmp/lrs-poppler-worker` (see `"$LRS_VM" preview --help` for `--dpi`, `--jobname`, and shell-escape options).
+See `"$LRS_VM" preview --help` for `--dpi`, `--jobname`, and shell-escape options.
 
-In a bounded Linux CLI smoke on the same 27-page arXiv paper (`n = 6` edits/page, full-page 1275×1650 PNG at 150 DPI, warm worker), `lrs-vm preview --watch` rendered pages in **~37 ms** (page 2) and **~32 ms** (page 27), publishing the committed PNG **~239 ms** and **~89 ms** after save (including watch debounce and full-document commit) — distinct from the 28–34 ms cropped engine viewport benchmark above.
+On the same 27-page arXiv paper (six identical edits per arm/page, full-page 1275×1650 PNG at 150 DPI, warm worker), save-to-PNG medians are **~209 ms** (page 2) and **~64 ms** (page 27) with default `--watch`, and **~60 ms** (page 2) and **~56 ms** (page 27) with `--watch --page-only`, producing identical final PNGs.
 
 ---
 

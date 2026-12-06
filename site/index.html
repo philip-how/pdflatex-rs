@@ -475,7 +475,8 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             <div class="step-num" aria-hidden="true">4</div>
             <div class="step-body">
               <h3>Watch and preview live (Linux)</h3>
-              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> and publish a full-page PNG outside the document directory on every committed save. Uses <code>pdftoppm</code> by default, or add <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
+              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> to publish a full-page PNG outside the document directory on each save. Add <code>--page-only</code> so warm saves update only the selected page PNG (the PDF and cross-references update on a full build). Uses <code>pdftoppm</code> by default, or pass <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
+              <p>On the 27-page arXiv paper (six identical edits per arm/page, full-page 1275&times;1650 PNG at 150&nbsp;DPI, warm worker), save-to-PNG medians are <strong>~209&nbsp;ms</strong> (page&nbsp;2) and <strong>~64&nbsp;ms</strong> (page&nbsp;27) by default, and <strong>~60&nbsp;ms</strong> / <strong>~56&nbsp;ms</strong> with <code>--page-only</code>, producing identical final PNGs.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; live watch preview</span>
@@ -488,7 +489,8 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
                 </div>
                 <pre class="cmd-pre" id="cmd-preview"><code>../target/release/lrs-vm preview --watch \
   --fmt ./pdflatex.lfmt --page 1 \
-  -o /tmp/knuth-plass.png knuth-plass.tex</code></pre>
+  -o /tmp/knuth-plass.png knuth-plass.tex
+<span class="cmd-comment"># Add --page-only for faster warm page refreshes, and --worker &lt;PATH&gt; for warm Poppler</span></code></pre>
               </div>
             </div>
           </li>
