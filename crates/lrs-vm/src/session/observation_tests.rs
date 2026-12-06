@@ -419,15 +419,41 @@ fn identity_line_facts_distinguish_behaviour_that_trimming_normalises() {
         "terminated CR is removed before trimming"
     );
     let (count_e, sha_e) = super::observation::identity_lines_count_and_sha256(b"a\r \n");
+    assert_eq!(count_e, 2, "CR ends line 1 and space+LF ends line 2");
     assert_ne!(
         (count_a, sha_a),
         (count_e, sha_e),
-        "a CR followed by a space is not removed"
+        "a CR followed by space+LF splits into two lines"
     );
-    assert_ne!(
+    assert_eq!(
         super::observation::identity_lines_count_and_sha256(b"\r"),
         super::observation::identity_lines_count_and_sha256(b"\r\n"),
-        "unterminated CR is retained"
+        "standalone CR and CRLF both terminate one blank line"
+    );
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(b"\r"),
+        super::observation::identity_lines_count_and_sha256(b"\n"),
+        "standalone CR and LF both terminate one blank line"
+    );
+    assert_ne!(
+        crate::checkpoint::sha256(b"\r"),
+        crate::checkpoint::sha256(b"\r\n"),
+        "the raw digest still distinguishes CR from CRLF"
+    );
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(b"\r\r").0,
+        2,
+        "two standalone CRs are two blank lines"
+    );
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(b"\n\r").0,
+        2,
+        "LF followed by CR is two blank lines"
+    );
+    assert_eq!(
+        super::observation::identity_lines_count_and_sha256(b"a\r\r\n").0,
+        2,
+        "CR followed by CRLF is two lines"
     );
 }
 

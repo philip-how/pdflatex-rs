@@ -3189,7 +3189,7 @@ fn capture_prefix(
             )),
         );
     }
-    let Some(prefix_len) = raw_prefix_len(raw, next_line) else {
+    let Some(prefix_len) = crate::host::raw_prefix_len(raw, next_line) else {
         return (
             empty_prefix(next_line, lines),
             Some(EditUnavailableReason::MalformedMainPrefix(
@@ -3249,22 +3249,6 @@ fn empty_prefix(next_line: usize, lines: &[Vec<u8>]) -> MainPrefixIdentity {
     }
 }
 
-fn raw_prefix_len(raw: &[u8], lines: usize) -> Option<usize> {
-    if lines == 0 {
-        return None;
-    }
-    let mut seen = 0;
-    for (index, byte) in raw.iter().enumerate() {
-        if *byte == b'\n' {
-            seen += 1;
-            if seen == lines {
-                return Some(index + 1);
-            }
-        }
-    }
-    None
-}
-
 /// Compute the edited suffix and validate raw-prefix/line association.
 pub(crate) fn admit(
     snapshot: &super::snapshot::SessionSnapshot,
@@ -3296,6 +3280,9 @@ pub(crate) fn admit(
     }
     let prefix_len = prefix.raw_prefix_len as usize;
     if crate::checkpoint::sha256(&edited_raw[..prefix_len]) != prefix.raw_prefix_sha256 {
+        return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
+    }
+    if crate::host::raw_prefix_len(&edited_raw, prefix.next_line) != Some(prefix_len) {
         return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
     }
     let identity: [u8; 256] = std::array::from_fn(|i| i as u8);

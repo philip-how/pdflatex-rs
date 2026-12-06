@@ -1008,7 +1008,7 @@ impl Host {
     }
 
     fn apply_translate_bytes(&mut self, data: &[u8]) {
-        for (lineno, raw) in data.split(|&b| b == b'\n').enumerate() {
+        for (lineno, raw) in data.split(|&b| b == b'\n' || b == b'\r').enumerate() {
             let text = String::from_utf8_lossy(raw);
             let text = text.split('%').next().unwrap_or("");
             let mut nums = text.split_whitespace().filter_map(|t| {
@@ -1098,10 +1098,11 @@ pub(crate) fn local_display(name: &str) -> String {
     format!("./{trimmed}")
 }
 
-/// Split a file into lines the way `input_ln` sees it.  CR before LF is
-/// dropped, trailing blanks are not part of a line (§31), and every byte is
-/// mapped through the translate table (`xord`).  The live checkpoint profile
-/// reuses this exact split when it derives or validates a saved raw prefix.
+/// Split a file into lines the way pdfTeX/Web2C `input_ln` (`texmfmp.c`) sees
+/// it.  Lines end on `LF`, `CRLF`, or standalone `CR`, trailing ASCII spaces
+/// are not part of a line (§31), and every remaining byte is mapped through the
+/// translate table (`xord`).  The live checkpoint and session-edit profiles
+/// reuse this exact split when deriving or validating a saved raw prefix.
 pub(crate) fn split_lines(
     data: &[u8],
     empty_file_is_blank: bool,
@@ -1109,14 +1110,21 @@ pub(crate) fn split_lines(
 ) -> Vec<Vec<u8>> {
     let mut lines = Vec::new();
     let mut cur = Vec::new();
-    for &b in data {
+    let mut i = 0;
+    while i < data.len() {
+        let b = data[i];
         if b == b'\n' {
-            if cur.last() == Some(&b'\r') {
-                cur.pop();
-            }
             lines.push(std::mem::take(&mut cur));
+            i += 1;
+        } else if b == b'\r' {
+            lines.push(std::mem::take(&mut cur));
+            i += 1;
+            if i < data.len() && data[i] == b'\n' {
+                i += 1;
+            }
         } else {
             cur.push(xord[b as usize]);
+            i += 1;
         }
     }
     if !cur.is_empty() {
@@ -1131,6 +1139,40 @@ pub(crate) fn split_lines(
         }
     }
     lines
+}
+
+/// Raw half-open prefix length ending immediately after the line terminator
+/// (`LF`, `CRLF`, or standalone `CR`) of the one-based `lines`-th physical
+/// line, matching [`split_lines`].  Returns `None` when `lines == 0` or the
+/// `lines`-th physical line is unterminated.
+pub(crate) fn raw_prefix_len(raw: &[u8], lines: usize) -> Option<usize> {
+    if lines == 0 {
+        return None;
+    }
+    let mut seen = 0usize;
+    let mut i = 0usize;
+    while i < raw.len() {
+        let b = raw[i];
+        if b == b'\n' {
+            i += 1;
+            seen += 1;
+            if seen == lines {
+                return Some(i);
+            }
+        } else if b == b'\r' {
+            i += 1;
+            if i < raw.len() && raw[i] == b'\n' {
+                i += 1;
+            }
+            seen += 1;
+            if seen == lines {
+                return Some(i);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
 }
 
 /// The C view of an environment value: bytes up to the first NUL.
@@ -1326,6 +1368,128 @@ mod tests {
         assert!(display.ends_with("article.cls"));
         let (path, _) = Host::find_file("cmr10.tfm", lrs_kpse::Format::Tfm).expect("cmr10.tfm");
         assert!(path.ends_with("cmr10.tfm"));
+    }
+
+    #[test]
+    fn split_lines_handles_cr_lf_crlf_mixed_and_eof() {
+        let id: [u8; 256] = std::array::from_fn(|i| i as u8);
+        let split = |raw: &[u8], empty_blank: bool| super::split_lines(raw, empty_blank, &id);
+
+        assert_eq!(split(b"", true), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"", false), Vec::<Vec<u8>>::new());
+        assert_eq!(split(b"\r", false), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"\n", false), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"\r\n", false), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"\r\r", false), vec![vec![], vec![]]);
+        assert_eq!(split(b"\n\r", false), vec![vec![], vec![]]);
+        assert_eq!(split(b"\r\n\r", false), vec![vec![], vec![]]);
+        assert_eq!(split(b"a\rb\rc\r", false), vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec()]);
+        assert_eq!(split(b"a\rb\rc", false), vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec()]);
+        assert_eq!(
+            split(b"a\rb\r\nc\nd\n\re", false),
+            vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec(), b"d".to_vec(), vec![], b"e".to_vec()]
+        );
+        assert_eq!(
+            split(b"a \rb  \r\nc \nd\t\r", false),
+            vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec(), b"d\t".to_vec()]
+        );
+        assert_eq!(split(b"a\r\r\n", false), vec![b"a".to_vec(), vec![]]);
+        assert_eq!(split(b"a\r \n", false), vec![b"a".to_vec(), vec![]]);
+        assert_eq!(split(b"   ", false), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"   \r", false), vec![Vec::<u8>::new()]);
+        assert_eq!(split(b"  \r  ", false), vec![vec![], vec![]]);
+    }
+
+    #[test]
+    fn raw_prefix_len_matches_split_lines_for_cr_lf_crlf_and_mixed() {
+        let id: [u8; 256] = std::array::from_fn(|i| i as u8);
+        assert_eq!(super::raw_prefix_len(b"a\rb\r", 0), None);
+        assert_eq!(super::raw_prefix_len(b"a\rb\r", 1), Some(2));
+        assert_eq!(super::raw_prefix_len(b"a\rb\r", 2), Some(4));
+        assert_eq!(super::raw_prefix_len(b"a\rb\r", 3), None);
+        assert_eq!(super::raw_prefix_len(b"a\rb", 1), Some(2));
+        assert_eq!(super::raw_prefix_len(b"a\rb", 2), None);
+        assert_eq!(super::raw_prefix_len(b"a\r\nb\nc\r", 1), Some(3));
+        assert_eq!(super::raw_prefix_len(b"a\r\nb\nc\r", 2), Some(5));
+        assert_eq!(super::raw_prefix_len(b"a\r\nb\nc\r", 3), Some(7));
+        assert_eq!(super::raw_prefix_len(b"a\n\rb", 1), Some(2));
+        assert_eq!(super::raw_prefix_len(b"a\n\rb", 2), Some(3));
+        assert_eq!(super::raw_prefix_len(b"a\r\r\nb", 1), Some(2));
+        assert_eq!(super::raw_prefix_len(b"a\r\r\nb", 2), Some(4));
+
+        // A CR-terminated prefix followed by an inserted LF mutates the
+        // line terminator from CR to CRLF, shifting the full-file boundary.
+        let cr_only = b"line1\rline2\r";
+        let prefix_len = super::raw_prefix_len(cr_only, 1).expect("line 1");
+        assert_eq!(&cr_only[..prefix_len], b"line1\r");
+        let mutated_to_crlf = b"line1\r\nline2\r";
+        assert_eq!(&mutated_to_crlf[..prefix_len], b"line1\r");
+        assert_eq!(super::raw_prefix_len(&mutated_to_crlf[..prefix_len], 1), Some(prefix_len));
+        assert_eq!(super::raw_prefix_len(mutated_to_crlf, 1), Some(prefix_len + 1));
+        assert_eq!(super::split_lines(cr_only, true, &id).len(), 2);
+        assert_eq!(super::split_lines(mutated_to_crlf, true, &id).len(), 2);
+    }
+
+    #[test]
+    fn vm_reads_cr_only_and_mixed_input_and_openin_lines() {
+        let dir = std::env::temp_dir().join(format!(
+            "lrs-cr-line-endings-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let sub = dir.join("sub.tex");
+        std::fs::write(
+            &sub,
+            b"% comment 1\r\\report\r% comment 2\r\n\\report\n\r\\report\r\\report",
+        )
+        .expect("sub.tex");
+        let data = dir.join("data.txt");
+        std::fs::write(&data, b"a \rb\r\nc\nd\n\re").expect("data.txt");
+        let main = dir.join("main.tex");
+        std::fs::write(
+            &main,
+            format!(
+                "\\catcode`\\{{=1\\catcode`\\}}=2\\catcode`\\#=6\\catcode`\\%=14\r\
+                 \\def\\report{{\\immediate\\write16{{AT:\\the\\inputlineno}}}}\r\
+                 \\input {}\r\
+                 \\openin0={}\r\
+                 \\def\\rd{{\\ifeof0\\else\\readline0 to\\l\\immediate\\write16{{RD:[\\l]}}\\expandafter\\rd\\fi}}\r\
+                 \\rd\\closein0\r\
+                 \\end\r",
+                sub.display(),
+                data.display(),
+            )
+            .as_bytes(),
+        )
+        .expect("main.tex");
+
+        let mut vm = crate::Vm::new(crate::cmd::NONSTOP_MODE, true).expect("vm");
+        vm.ini = true;
+        vm.job_name = dir.join("main").to_string_lossy().into_owned();
+        let main_arg = main.to_string_lossy().into_owned();
+        vm.run(&main_arg);
+        assert!(!vm.exit_failure(), "CR-only main.tex must compile cleanly");
+        let log = std::fs::read_to_string(dir.join("main.log")).expect("main.log");
+        let ats: Vec<&str> = log.lines().filter(|l| l.starts_with("AT:")).collect();
+        assert_eq!(ats, vec!["AT:2", "AT:4", "AT:6", "AT:7"]);
+        let rds: Vec<&str> = log.lines().filter(|l| l.starts_with("RD:")).collect();
+        assert_eq!(
+            rds,
+            vec![
+                "RD:[a^^M]",
+                "RD:[b^^M]",
+                "RD:[c^^M]",
+                "RD:[d^^M]",
+                "RD:[^^M]",
+                "RD:[e^^M]",
+                "RD:[^^M]",
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

@@ -124,7 +124,10 @@ pub fn make_subset_tag(
 
 /// Rewrite one included Type 1 program.  `program` is the PFB clear +
 /// encrypted concatenation; `len1` separates them.  `builtin` is the
-/// program's own encoding (not a map `.enc`).
+/// program's own encoding (not a map `.enc`).  When `slant` or `extend` is
+/// non-zero, `/FontName`, `/FontMatrix`, and `/ItalicAngle` are transformed
+/// to match pdfTeX `writet1.c`.
+#[allow(clippy::too_many_arguments)]
 pub fn subset_program(
     program: &[u8],
     len1: u32,
@@ -134,6 +137,8 @@ pub fn subset_program(
     top_level: &BTreeSet<Vec<u8>>,
     all_glyphs: bool,
     tag: &str,
+    slant: i32,
+    extend: i32,
 ) -> Result<SubsetProgram, String> {
     let len1 = len1 as usize;
     let len2 = len2 as usize;
@@ -150,6 +155,8 @@ pub fn subset_program(
         clear,
         &fontname,
         tag,
+        slant,
+        extend,
         builtin,
         builtin_is_standard,
         top_level,
@@ -183,6 +190,33 @@ pub fn subset_program(
         charset,
         warnings,
     })
+}
+
+/// Transform a non-subsetted (`<<`) Type 1 program's clear header in place for
+/// `SlantFont`/`ExtendFont`, leaving `/FontName`, `/UniqueID`, and the
+/// encrypted `eexec` bytes intact (matching pdfTeX `writet1.c`).
+pub fn transform_full_program(
+    program: &[u8],
+    len1: u32,
+    len2: u32,
+    slant: i32,
+    extend: i32,
+) -> (Vec<u8>, u32, u32, u32) {
+    let len1_usize = (len1 as usize).min(program.len());
+    let clear = &program[..len1_usize];
+    let rest = &program[len1_usize..];
+    let mut out = Vec::with_capacity(program.len() + 32);
+    let mut start = 0usize;
+    while start < clear.len() {
+        let end = newline_after(clear, start);
+        let raw_line = &clear[start..end];
+        let rewritten = rewrite_transform_keys(raw_line, slant, extend);
+        out.extend_from_slice(&rewritten);
+        start = end;
+    }
+    let new_len1 = out.len() as u32;
+    out.extend_from_slice(rest);
+    (out, new_len1, len2, 0)
 }
 
 fn parse_font_name(clear: &[u8]) -> Option<Vec<u8>> {
@@ -310,12 +344,16 @@ fn header_with_count(header: &[u8], key: &[u8], count: usize) -> Result<Vec<u8>,
     Ok(out)
 }
 
-/// `t1_subset_ascii_part`: rewrite `/Encoding`, drop `/UniqueID`, prefix the
-/// program `/FontName`, and stop after the `currentfile eexec` line.
+/// `t1_subset_ascii_part`: rewrite `/Encoding`, drop `/UniqueID`, prefix and
+/// suffix the program `/FontName`, transform `/FontMatrix` and `/ItalicAngle`,
+/// and stop after the `currentfile eexec` line.
+#[allow(clippy::too_many_arguments)]
 fn rewrite_clear(
     clear: &[u8],
     fontname: &[u8],
     tag: &str,
+    slant: i32,
+    extend: i32,
     builtin: &[Option<Vec<u8>>; 256],
     builtin_is_standard: bool,
     top_level: &BTreeSet<Vec<u8>>,
@@ -328,7 +366,9 @@ fn rewrite_clear(
             break;
         }
         if !skip_unique_id(&lines[index]) {
-            out.extend_from_slice(&rewrite_font_name(&lines[index], fontname, tag));
+            let line = rewrite_font_name(&lines[index], fontname, tag, slant, extend);
+            let line = rewrite_transform_keys(&line, slant, extend);
+            out.extend_from_slice(&line);
         }
         index += 1;
     }
@@ -378,7 +418,9 @@ fn rewrite_clear(
     while index < lines.len() {
         let line = &lines[index];
         if !skip_unique_id(line) {
-            out.extend_from_slice(line);
+            let rewritten = rewrite_font_name(line, fontname, tag, slant, extend);
+            let rewritten = rewrite_transform_keys(&rewritten, slant, extend);
+            out.extend_from_slice(&rewritten);
         }
         index += 1;
         if contains(line, b"currentfile eexec") {
@@ -392,7 +434,16 @@ fn rewrite_clear(
     Ok(out)
 }
 
-fn rewrite_font_name(line: &[u8], fontname: &[u8], tag: &str) -> Vec<u8> {
+fn rewrite_font_name(
+    line: &[u8],
+    fontname: &[u8],
+    tag: &str,
+    slant: i32,
+    extend: i32,
+) -> Vec<u8> {
+    if !trim(line).starts_with(b"/FontName") {
+        return line.to_vec();
+    }
     let Some(key) = find(line, b"/FontName") else {
         return line.to_vec();
     };
@@ -407,11 +458,176 @@ fn rewrite_font_name(line: &[u8], fontname: &[u8], tag: &str) -> Vec<u8> {
     if !line[slash + 1..].starts_with(fontname) {
         return line.to_vec();
     }
-    let mut out = Vec::with_capacity(line.len() + 7);
+    let name_end = slash + 1 + fontname.len();
+    let mut out = Vec::with_capacity(line.len() + 32);
     out.extend_from_slice(&line[..slash + 1]);
     out.extend_from_slice(tag.as_bytes());
     out.push(b'+');
-    out.extend_from_slice(&line[slash + 1..]);
+    out.extend_from_slice(fontname);
+    if slant != 0 {
+        out.extend_from_slice(format!("-Slant_{slant}").as_bytes());
+    }
+    if extend != 0 {
+        out.extend_from_slice(format!("-Extend_{extend}").as_bytes());
+    }
+    out.extend_from_slice(&line[name_end..]);
+    out
+}
+
+fn rewrite_transform_keys(line: &[u8], slant: i32, extend: i32) -> Vec<u8> {
+    if slant == 0 && extend == 0 {
+        return line.to_vec();
+    }
+    let trimmed = trim(line);
+    if trimmed.starts_with(b"/FontMatrix") {
+        return rewrite_font_matrix(line, slant, extend);
+    }
+    if slant != 0 && trimmed.starts_with(b"/ItalicAngle") {
+        return rewrite_italic_angle(line, slant);
+    }
+    line.to_vec()
+}
+
+/// `t1_modify_fm` (`writet1.c`): right-multiply the 6-element Type 1
+/// `/FontMatrix` by the slant matrix and then the extend matrix, formatting
+/// each element with C `%g` followed by a space.
+fn rewrite_font_matrix(line: &[u8], slant: i32, extend: i32) -> Vec<u8> {
+    let Some(key) = find(line, b"/FontMatrix") else {
+        return line.to_vec();
+    };
+    let after_key = key + b"/FontMatrix".len();
+    let Some((open_rel, close_byte)) = line[after_key..]
+        .iter()
+        .enumerate()
+        .find_map(|(i, &b)| match b {
+            b'[' => Some((i, b']')),
+            b'{' => Some((i, b'}')),
+            _ => None,
+        })
+    else {
+        return line.to_vec();
+    };
+    let open = after_key + open_rel;
+    let Some(close_rel) = line[open + 1..].iter().position(|&b| b == close_byte) else {
+        return line.to_vec();
+    };
+    let close = open + 1 + close_rel;
+    let Ok(inner) = std::str::from_utf8(&line[open + 1..close]) else {
+        return line.to_vec();
+    };
+    let mut a: Vec<f64> = inner
+        .split_ascii_whitespace()
+        .filter_map(|tok| tok.parse::<f64>().ok())
+        .collect();
+    if a.len() != 6 {
+        return line.to_vec();
+    }
+    if slant != 0 {
+        let s = slant as f64 / 1000.0;
+        a[0] += a[1] * s;
+        a[2] += a[3] * s;
+        a[4] += a[5] * s;
+    }
+    if extend != 0 {
+        let e = extend as f64 / 1000.0;
+        a[0] *= e;
+        a[2] *= e;
+        a[4] *= e;
+    }
+    let mut out = Vec::with_capacity(line.len() + 32);
+    out.extend_from_slice(&line[..=open]);
+    for val in a {
+        out.extend_from_slice(format_c_g(val).as_bytes());
+        out.push(b' ');
+    }
+    out.extend_from_slice(&line[close..]);
+    out
+}
+
+/// `t1_modify_italic` (`writet1.c`): subtract `atan(slant/1000) * 180 / pi`
+/// from the Type 1 `/ItalicAngle` and format with C `%g`.
+fn rewrite_italic_angle(line: &[u8], slant: i32) -> Vec<u8> {
+    let Some(key) = find(line, b"/ItalicAngle") else {
+        return line.to_vec();
+    };
+    let mut num_start = key + b"/ItalicAngle".len();
+    while num_start < line.len() && matches!(line[num_start], b' ' | b'\t') {
+        num_start += 1;
+    }
+    let mut num_end = num_start;
+    while num_end < line.len()
+        && (line[num_end].is_ascii_digit()
+            || matches!(line[num_end], b'.' | b'-' | b'+' | b'e' | b'E'))
+    {
+        num_end += 1;
+    }
+    let Ok(num_str) = std::str::from_utf8(&line[num_start..num_end]) else {
+        return line.to_vec();
+    };
+    let Ok(orig) = num_str.parse::<f64>() else {
+        return line.to_vec();
+    };
+    let new_angle = orig - (slant as f64 / 1000.0).atan().to_degrees();
+    let mut out = Vec::with_capacity(line.len() + 16);
+    out.extend_from_slice(&line[..num_start]);
+    out.extend_from_slice(format_c_g(new_angle).as_bytes());
+    out.extend_from_slice(&line[num_end..]);
+    out
+}
+
+/// Format an `f64` identically to ISO C `printf("%g", value)` (`%.6g`).
+pub(crate) fn format_c_g(value: f64) -> String {
+    let neg = value.is_sign_negative();
+    let abs = value.abs();
+    if abs == 0.0 {
+        return if neg {
+            "-0".to_string()
+        } else {
+            "0".to_string()
+        };
+    }
+    let sci = format!("{abs:.5e}");
+    let (mantissa, exp_str) = sci.split_once('e').expect("scientific format");
+    let exp: i32 = exp_str.parse().expect("exponent");
+    let digits: String = mantissa.chars().filter(|&c| c != '.').collect();
+    debug_assert_eq!(digits.len(), 6);
+    let mut out = String::with_capacity(16);
+    if neg {
+        out.push('-');
+    }
+    if !(-4..6).contains(&exp) {
+        let trimmed = digits.trim_end_matches('0');
+        out.push_str(&trimmed[..1]);
+        if trimmed.len() > 1 {
+            out.push('.');
+            out.push_str(&trimmed[1..]);
+        }
+        out.push('e');
+        if exp < 0 {
+            out.push('-');
+        } else {
+            out.push('+');
+        }
+        let abs_exp = exp.unsigned_abs();
+        if abs_exp < 10 {
+            out.push('0');
+        }
+        out.push_str(&abs_exp.to_string());
+    } else if exp >= 0 {
+        let split = (exp + 1) as usize;
+        out.push_str(&digits[..split]);
+        let frac = digits[split..].trim_end_matches('0');
+        if !frac.is_empty() {
+            out.push('.');
+            out.push_str(frac);
+        }
+    } else {
+        out.push_str("0.");
+        for _ in 0..(-exp - 1) {
+            out.push('0');
+        }
+        out.push_str(digits.trim_end_matches('0'));
+    }
     out
 }
 
@@ -1172,6 +1388,8 @@ mod tests {
             &top,
             false,
             &tag,
+            0,
+            0,
         )
         .unwrap();
 
@@ -1265,6 +1483,8 @@ mod tests {
             &top,
             false,
             &tag,
+            0,
+            0,
         )
         .unwrap();
         let mut padded = decrypt(&output.program[output.len1 as usize..], EEXEC_SEED);
@@ -1481,6 +1701,8 @@ mod tests {
             &top,
             false,
             "UYACKR",
+            0,
+            0,
         )
         .unwrap();
         assert_eq!(output.charset, used(&[b"A", b"B"]));
@@ -1522,6 +1744,8 @@ mod tests {
             &top,
             true,
             &tag,
+            0,
+            0,
         )
         .unwrap();
         let mut padded = decrypt(&output.program[output.len1 as usize..], EEXEC_SEED);
@@ -1536,6 +1760,100 @@ mod tests {
             output.charset,
             used(&[b"A"]),
             "all_glyphs does not add charstrings to the CharSet name set"
+        );
+    }
+
+    #[test]
+    fn format_c_g_matches_pdftex_printf_g() {
+        assert_eq!(format_c_g(0.0), "0");
+        assert_eq!(format_c_g(-0.0), "-0");
+        assert_eq!(format_c_g(0.001), "0.001");
+        assert_eq!(format_c_g(0.000167), "0.000167");
+        assert_eq!(format_c_g(1e-6), "1e-06");
+        assert_eq!(format_c_g(-45.0), "-45");
+        assert_eq!(format_c_g(-9.4809036180), "-9.4809");
+        assert_eq!(format_c_g(-0.0572957604), "-0.0572958");
+        assert_eq!(format_c_g(0.000151782), "0.000151782");
+        assert_eq!(format_c_g(0.000591741), "0.000591741");
+        assert_eq!(format_c_g(0.0002004), "0.0002004");
+        assert_eq!(format_c_g(-0.0008), "-0.0008");
+        assert_eq!(format_c_g(1_000_000.0), "1e+06");
+    }
+
+    #[test]
+    fn slant_and_extend_rewrite_subset_and_full_clear_headers() {
+        let mut clear = b"%!PS-AdobeFont-1.0: Test\n/ItalicAngle -10 def\n/FontName /Test def\n/UniqueID 12345 def\n/FontType 1 def\n/FontMatrix [0.002 0.0001 0.0003 0.004 0.005 0.006] readonly def\n/FontBBox {0 0 1000 1000} readonly def\n/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 65 /A put\nreadonly def\ncurrentfile eexec\n".to_vec();
+        let glyph_a = encrypt_charstring(&[14], 0);
+        let glyph_notdef = encrypt_charstring(&[14], 0);
+        let mut private =
+            b"1234dup /Private 4 dict dup begin\n/lenIV 0 def\n/CharStrings 2 dict dup begin\n"
+                .to_vec();
+        for (name, data) in [("A", &glyph_a), (".notdef", &glyph_notdef)] {
+            private.extend_from_slice(format!("/{name} {} RD ", data.len()).as_bytes());
+            private.extend_from_slice(data);
+            private.extend_from_slice(b" ND\n");
+        }
+        private.extend_from_slice(
+            b"end\nend\nreadonly put\nput\ndup/FontName get exch definefont pop\nmark currentfile closefile\n",
+        );
+        let len1 = clear.len();
+        clear.extend_from_slice(&encrypt(&private, EEXEC_SEED));
+        let len2 = clear.len() - len1;
+
+        let mut builtin: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        builtin[65] = Some(b"A".to_vec());
+        let top = used(&[b"A"]);
+        let mut tags = HashSet::new();
+        let tag = make_subset_tag(&top, b"Test-Slant_200-Extend_1500", &mut tags);
+        let output = subset_program(
+            &clear,
+            len1 as u32,
+            len2 as u32,
+            &builtin,
+            false,
+            &top,
+            false,
+            &tag,
+            200,
+            1500,
+        )
+        .unwrap();
+        let subset_clear = String::from_utf8_lossy(&output.program[..output.len1 as usize]);
+        assert!(
+            subset_clear.contains(&format!("/FontName /{tag}+Test-Slant_200-Extend_1500 def\n")),
+            "{subset_clear}"
+        );
+        assert!(
+            subset_clear.contains(
+                "/FontMatrix [0.00303 0.0001 0.00165 0.004 0.0093 0.006 ] readonly def\n"
+            ),
+            "{subset_clear}"
+        );
+        assert!(
+            subset_clear.contains("/ItalicAngle -21.3099 def\n"),
+            "{subset_clear}"
+        );
+        assert!(!subset_clear.contains("/UniqueID"), "{subset_clear}");
+
+        // Non-subsetted full inclusion transforms FontMatrix and ItalicAngle
+        // while keeping original /FontName, /UniqueID, and encrypted bytes.
+        let (full, full_len1, full_len2, full_len3) =
+            transform_full_program(&clear, len1 as u32, len2 as u32, 200, 1500);
+        assert_eq!(full_len2, len2 as u32);
+        assert_eq!(full_len3, 0);
+        assert_eq!(&full[full_len1 as usize..], &clear[len1..]);
+        let full_clear = String::from_utf8_lossy(&full[..full_len1 as usize]);
+        assert!(full_clear.contains("/FontName /Test def\n"), "{full_clear}");
+        assert!(full_clear.contains("/UniqueID 12345 def\n"), "{full_clear}");
+        assert!(
+            full_clear.contains(
+                "/FontMatrix [0.00303 0.0001 0.00165 0.004 0.0093 0.006 ] readonly def\n"
+            ),
+            "{full_clear}"
+        );
+        assert!(
+            full_clear.contains("/ItalicAngle -21.3099 def\n"),
+            "{full_clear}"
         );
     }
 }

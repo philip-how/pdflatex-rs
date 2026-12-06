@@ -7337,20 +7337,46 @@ fn empty_pdfmapfile_blocks_the_default_map_before_first_use() {
 }
 
 #[test]
-fn runtime_map_transform_fails_visibly_only_when_selected() {
+fn runtime_map_transform_emits_slanted_and_extended_type1_descriptor_and_matrix() {
     let run = run_inline(
         "m313-map-transform",
-        "\\pdfmapline{}\n\\pdfmapline{+cmr10 CMR10 \" 0.167 SlantFont \" <cmr10.pfb}\n\\font\\regular=cmr10\n\\shipout\\hbox{\\regular A}",
+        concat!(
+            "\\pdfcompresslevel=0\n",
+            "\\pdfmapline{}\n",
+            "\\pdfmapline{+cmr10 CMR10 \" 0.167 SlantFont \" <cmr10.pfb}\n",
+            "\\pdfmapline{+cmr9 CMR10 \" 1.2 ExtendFont \" <cmr10.pfb}\n",
+            "\\pdfmapline{+cmr8 CMR10 \" 0.167 SlantFont 1.2 ExtendFont \" <<cmr10.pfb}\n",
+            "\\pdfmapline{+cmr7 CMR10 <cmr10.pfb}\n",
+            "\\font\\fsl=cmr10 \\font\\fex=cmr9 \\font\\fbo=cmr8 \\font\\freg=cmr7\n",
+            "\\shipout\\hbox{\\fsl A\\fex A\\fbo A\\freg A}",
+        ),
         false,
     );
-    assert!(!run.success, "{}", run.log);
+    assert!(run.success, "{}", run.log);
+    let pdf = std::fs::read(run.pdf()).expect("pdf bytes");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("/BaseFont /"), "{text}");
+    assert!(text.contains("+CMR10-Slant_167\n"), "missing slanted subset BaseFont");
+    assert!(text.contains("+CMR10-Extend_1200\n"), "missing extended subset BaseFont");
     assert!(
-        run.log
-            .contains("transformed fonts are unsupported (SlantFont/ExtendFont): cmr10.pfb"),
-        "the selected transform must fail visibly:\n{}",
-        run.log
+        text.contains("/BaseFont /CMR10-Slant_167-Extend_1200\n"),
+        "missing non-subsetted combined BaseFont"
     );
-    assert!(!run.pdf().exists());
+    assert!(
+        text.contains("/FontMatrix [0.001 0 0.000167 0.001 0 0 ]"),
+        "missing slanted FontMatrix"
+    );
+    assert!(
+        text.contains("/FontMatrix [0.0012 0 0 0.001 0 0 ]"),
+        "missing extended FontMatrix"
+    );
+    assert!(
+        text.contains("/FontMatrix [0.0012 0 0.0002004 0.001 0 0 ]"),
+        "missing combined FontMatrix"
+    );
+    assert!(text.contains("/ItalicAngle -9.4809 def"), "missing slanted Type 1 ItalicAngle");
+    assert!(text.contains("/ItalicAngle -9\n"), "missing slanted FontDescriptor ItalicAngle");
+    assert!(text.contains("/FontName /CMR10 def"), "non-subsetted Type 1 keeps original FontName");
 }
 
 #[test]

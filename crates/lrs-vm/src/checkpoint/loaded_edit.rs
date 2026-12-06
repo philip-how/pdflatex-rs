@@ -23,7 +23,7 @@ use super::loaded::{
 };
 use super::*;
 use crate::eqtb::END_LINE_CHAR_CODE;
-use crate::host::split_lines;
+use crate::host::{raw_prefix_len, split_lines};
 use crate::{InputName, LexState, State, Vm};
 use serde::{Deserialize, Serialize};
 use std::io::BufWriter;
@@ -149,22 +149,6 @@ pub(crate) fn write_loaded_edit_capsule(
     let bytes = encode_loaded_edit(capsule)?;
     std::fs::write(path, &bytes).map_err(|error| CheckpointError::io(path, error))?;
     Ok(bytes.len())
-}
-
-/// Raw half-open prefix ending after the physical line at one-based
-/// `next_line`.  The loaded-edit profile always has a following physical line,
-/// so a valid prefix ends with LF.
-fn raw_prefix_len(bytes: &[u8], next_line: usize) -> Option<usize> {
-    let mut seen = 0usize;
-    for (index, &byte) in bytes.iter().enumerate() {
-        if byte == b'\n' {
-            seen += 1;
-            if seen == next_line {
-                return Some(index + 1);
-            }
-        }
-    }
-    None
 }
 
 /// Cursor/buffer agreement shared by capture and restored-state validation.
@@ -513,6 +497,11 @@ pub(super) fn validate_edit_source(
     if raw_prefix_len(&bytes[..prefix_len], next_line) != Some(prefix_len) {
         return Err(CheckpointError::InvalidCapsule(
             "saved prefix offset is not the end of its buffered line".to_string(),
+        ));
+    }
+    if raw_prefix_len(&bytes, next_line) != Some(prefix_len) {
+        return Err(CheckpointError::source(
+            "raw consumed/buffered main source prefix changed".to_string(),
         ));
     }
     let current_lines = split_lines(&bytes, true, &identity_xord());
