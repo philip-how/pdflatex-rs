@@ -9,11 +9,11 @@ A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `l
 | **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
 | **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
 
-Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [16-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+Both arms fed the same warm Poppler renderer. [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/latex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
 
 ## LaTeX in the wild
 
-We drew a blind sample of 16 arXiv papers across mathematics, language processing, particle physics, and statistics before compiling any of them. **8 papers and 120 pages matched pdfTeX exactly** on page boxes, normalized drawing streams, and rendered pixels. [Read all 16 results and source pins](docs/ARXIV-COMPATIBILITY.md).
+**8 of 11 papers matched pdfTeX exactly across 120 pages** on page boxes, normalized drawing streams, and rendered pixels, from a blind sample of arXiv papers across mathematics, language processing, particle physics, and statistics that pdfTeX compiled under our test setup. [Read all 11 results and source pins](docs/ARXIV-COMPATIBILITY.md).
 
 ---
 
