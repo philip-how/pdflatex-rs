@@ -731,23 +731,31 @@ impl Vm {
         // in source order, so a sharing size performs its own `fmlookup` and
         // any warning/failure appears at the same glyph.  The owned `FontInfo`
         // snapshot is only needed when this call creates the resource.
-        let existing = {
-            let info = &self.state.fonts[resource_font.0 as usize];
-            self.pdf_doc
-                .as_ref()
-                .expect("initialized")
-                .font_resource_entry(&info.name)
+        let (pk_res, mag) = {
+            let doc = self.pdf_doc.as_ref().expect("initialized");
+            let fallback = crate::pdf::pk::effective_pk_resolution(
+                self.state.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
+            );
+            (doc.pk_resolution_or(fallback), doc.config().mag)
         };
         let face_result = {
             let info = &self.state.fonts[resource_font.0 as usize];
             self.pdf_font_cache
-                .face_io(&mut self.host, resource_font, info)
+                .face_io_with_pk(&mut self.host, resource_font, info, pk_res, mag)
         };
         self.flush_pdf_font_warnings();
         let face = face_result.map_err(|e| ShipoutError::MissingFontFace {
             font: resource_font,
             name: e.0.clone(),
         })?;
+        let is_pk = face.is_pk();
+        let existing = {
+            let info = &self.state.fonts[resource_font.0 as usize];
+            self.pdf_doc
+                .as_ref()
+                .expect("initialized")
+                .font_resource_entry_for(&info.name, info.size, is_pk)
+        };
         let (canonical, object, doc_font_index) = match existing {
             Some(resource) => resource,
             None => {
@@ -757,7 +765,7 @@ impl Vm {
                     .pdf_doc
                     .as_ref()
                     .expect("initialized")
-                    .canonical_font(&info.name)
+                    .canonical_font_for(&info.name, info.size, is_pk)
                     .unwrap_or(resource_font.0);
                 let (object, doc_font_index) =
                     self.pdf_doc.as_mut().expect("initialized").use_font_entry(
@@ -1431,10 +1439,12 @@ impl Vm {
         {
             let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
             let mag = self.prepare_shipout_mag();
-            self.pdf_doc
-                .as_mut()
-                .expect("started above")
-                .freeze_page_settings(digits, compress_level, mag);
+            let pk_res = crate::pdf::pk::effective_pk_resolution(
+                self.eqtb.int_par(PDF_PK_RESOLUTION_CODE),
+            );
+            let doc = self.pdf_doc.as_mut().expect("started above");
+            doc.freeze_page_settings(digits, compress_level, mag);
+            doc.freeze_pk_resolution(pk_res);
         }
         Ok(())
     }

@@ -103,6 +103,15 @@ struct SubsetCacheKey {
     extend: i32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct PkFaceCacheKey {
+    pk_sha256: [u8; 32],
+    pk_len: usize,
+    tfm_name: String,
+    pk_resolution: u32,
+    dpi: u32,
+}
+
 /// Session-scoped, bounded, content-addressed cache for pure deterministic PDF
 /// font parsing and Type 1 subsetting products.
 ///
@@ -114,6 +123,7 @@ struct SubsetCacheKey {
 pub(crate) struct PdfResourceCache {
     default_maps: BoundedCache<DefaultMapCacheKey, Arc<ParsedDefaultMap>>,
     faces: BoundedCache<FontFaceCacheKey, Arc<FontFace>>,
+    pk_faces: BoundedCache<PkFaceCacheKey, Arc<FontFace>>,
     subsets: BoundedCache<SubsetCacheKey, Arc<SubsetProgram>>,
     #[cfg(test)]
     map_hits: usize,
@@ -128,6 +138,7 @@ impl Default for PdfResourceCache {
         PdfResourceCache {
             default_maps: BoundedCache::new(MAX_CACHED_DEFAULT_MAPS),
             faces: BoundedCache::new(MAX_CACHED_FONT_FACES),
+            pk_faces: BoundedCache::new(MAX_CACHED_FONT_FACES),
             subsets: BoundedCache::new(MAX_CACHED_SUBSETS),
             #[cfg(test)]
             map_hits: 0,
@@ -821,6 +832,16 @@ pub struct FontFace {
     /// `/StdVW` from the encrypted Private dictionary, if present.
     pub stem_v: Option<i32>,
     pub x_height: Option<i32>,
+    /// Validated pre-generated PK bitmap program when embedded as PDF Type 3
+    /// (`writet3.c`); `None` for all Type 1 faces.
+    pub pk: Option<Arc<super::pk::PkFont>>,
+}
+
+impl FontFace {
+    #[inline]
+    pub fn is_pk(&self) -> bool {
+        self.pk.is_some()
+    }
 }
 
 /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
@@ -997,6 +1018,10 @@ impl FontCache {
             .collect()
     }
 
+    pub fn is_pk_font(&self, id: FontId) -> bool {
+        self.faces.get(&id).is_some_and(|face| face.is_pk())
+    }
+
     /// Resolve and cache the face for one VM font record.  The map lookup is
     /// pinned to this font id: a later map mutation cannot change a face that
     /// has already been used, but a newly loaded font record performs a fresh
@@ -1006,7 +1031,7 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
     ) -> Result<Arc<FontFace>, FontError> {
-        self.face_in(None, id, info)
+        self.face_in(None, id, info, 72, 1000)
     }
 
     pub(crate) fn face_io(
@@ -1015,7 +1040,18 @@ impl FontCache {
         id: FontId,
         info: &crate::fonts::FontInfo,
     ) -> Result<Arc<FontFace>, FontError> {
-        self.face_in(Some(host), id, info)
+        self.face_in(Some(host), id, info, 72, 1000)
+    }
+
+    pub(crate) fn face_io_with_pk(
+        &mut self,
+        host: &mut Host,
+        id: FontId,
+        info: &crate::fonts::FontInfo,
+        pk_resolution: u32,
+        mag: i32,
+    ) -> Result<Arc<FontFace>, FontError> {
+        self.face_in(Some(host), id, info, pk_resolution, mag)
     }
 
     fn face_in(
@@ -1023,18 +1059,26 @@ impl FontCache {
         mut host: Option<&mut Host>,
         id: FontId,
         info: &crate::fonts::FontInfo,
+        pk_resolution: u32,
+        mag: i32,
     ) -> Result<Arc<FontFace>, FontError> {
         if let Some(face) = self.faces.get(&id) {
             return Ok(face.clone());
         }
         self.ensure_default_loaded(host.as_deref_mut());
-        let (slot, entry) = self.map.lookup_tfm_slot(&info.name).ok_or_else(|| {
+        let Some((slot, entry)) = self.map.lookup_tfm_slot(&info.name) else {
             if let Some(error) = self.map.error_for(&info.name) {
-                FontError::new(error.to_string())
-            } else {
-                FontError::new(format!("font {} is not in pdftex.map", display_name(info)))
+                return Err(FontError::new(error.to_string()));
             }
-        })?;
+            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, mag, true)?;
+            self.faces.insert(id, face.clone());
+            return Ok(face);
+        };
+        if entry.format == MapFormat::Pk {
+            let face = load_pk_face_in(host.as_deref_mut(), info, pk_resolution, mag, false)?;
+            self.faces.insert(id, face.clone());
+            return Ok(face);
+        }
         if let Some(reason) = &entry.unsupported {
             return Err(FontError::new(reason.clone()));
         }
@@ -1757,7 +1801,7 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
         MapFormat::OpenType => Some(format!(
             "font format .otf is unsupported (Type 1 only): {file_display}"
         )),
-        MapFormat::Pk => Some("PK bitmap fonts are unsupported (Type 1 only)".to_string()),
+        MapFormat::Pk => None,
         MapFormat::Type1 if entry.font_file.is_none() => Some(format!(
             "built-in Type 1 font is unsupported (no embedded font file): {}",
             entry.tfm_name
@@ -2181,6 +2225,7 @@ fn load_face_in(
             descent,
             stem_v: stroke_width,
             x_height,
+            pk: None,
         });
         if let Some(handle) = resource_cache.as_ref() {
             if let Ok(mut cache) = handle.lock() {
@@ -2276,6 +2321,7 @@ fn load_face_in(
         descent,
         stem_v: stroke_width,
         x_height,
+        pk: None,
     });
     if let (Some(handle), Some((pfb_sha256, pfb_len))) = (resource_cache.as_ref(), pfb_identity) {
         let key = FontFaceCacheKey {
@@ -2294,6 +2340,102 @@ fn load_face_in(
         };
         if let Ok(mut cache) = handle.lock() {
             cache.faces.insert(key, Arc::clone(&face));
+        }
+    }
+    Ok(face)
+}
+
+/// Resolve and validate a pre-generated PK bitmap font through `lrs-kpse`
+/// (`Format::Pk`) without invoking external font generators.  Fresh lookup and
+/// read observations always execute before consulting `PdfResourceCache`.
+fn load_pk_face_in(
+    mut host: Option<&mut Host>,
+    info: &crate::fonts::FontInfo,
+    pk_resolution: u32,
+    mag: i32,
+    from_missing_map: bool,
+) -> Result<Arc<FontFace>, FontError> {
+    let pk_res = super::pk::effective_pk_resolution(pk_resolution as i32);
+    let dpi = super::pk::pk_lookup_dpi(pk_res, info.size, info.design_size, mag);
+    let pk_name = format!("{}.{dpi}pk", info.name);
+    let found = match host.as_deref_mut() {
+        Some(host) => host.find_file_bytes_io(pk_name.as_bytes(), lrs_kpse::Format::Pk),
+        None => Host::find_file_bytes(pk_name.as_bytes(), lrs_kpse::Format::Pk),
+    };
+    let Some((path, _)) = found else {
+        return Err(FontError::new(if from_missing_map {
+            format!(
+                "font {} is not in pdftex.map (PK font {} not found)",
+                display_name(info),
+                pk_name
+            )
+        } else {
+            format!("PK font not found: {pk_name}")
+        }));
+    };
+    let (bytes, observed_sha256) = match host.as_deref_mut() {
+        Some(host) => host.read_file_io_with_sha256(&path, crate::session::ReadMode::Whole),
+        None => Host::read_file(&path).map(|data| (data, None)),
+    }
+    .ok_or_else(|| FontError::new(format!("cannot read {}", path.display())))?;
+
+    let resource_cache = host
+        .as_deref()
+        .and_then(|host| host.pdf_resource_cache().cloned());
+    let cache_key = resource_cache.as_ref().map(|_| {
+        let pk_sha256 = observed_sha256.unwrap_or_else(|| crate::checkpoint::sha256(&bytes));
+        PkFaceCacheKey {
+            pk_sha256,
+            pk_len: bytes.len(),
+            tfm_name: info.name.clone(),
+            pk_resolution: pk_res,
+            dpi,
+        }
+    });
+    if let (Some(handle), Some(key)) = (resource_cache.as_ref(), cache_key.as_ref()) {
+        if let Some(face) = handle.lock().ok().and_then(|cache| cache.pk_faces.get(key)) {
+            return Ok(face);
+        }
+    }
+
+    let pk = super::pk::PkFont::parse(bytes, pk_res, dpi, pk_name.clone())
+        .map_err(|err| FontError::new(format!("invalid PK font {pk_name}: {err}")))?;
+    let program_key = FontProgramKey {
+        font_file: pk_name.into_bytes(),
+    };
+    let descriptor_key = FontDescriptorKey {
+        program: program_key.clone(),
+        slant: 0,
+        extend: 0,
+    };
+    let face = Arc::new(FontFace {
+        tfm_name: info.name.clone(),
+        ps_name: String::new(),
+        program_key,
+        descriptor_key,
+        program: Vec::new(),
+        pfb_identity: None,
+        len1: 0,
+        len2: 0,
+        len3: 0,
+        encoding: std::array::from_fn(|_| None),
+        builtin_encoding: std::array::from_fn(|_| None),
+        builtin_is_standard: false,
+        enc_file: None,
+        included: true,
+        subsetted: false,
+        bbox: [0; 4],
+        italic_angle: 0,
+        ascent: None,
+        cap_height: None,
+        descent: None,
+        stem_v: None,
+        x_height: None,
+        pk: Some(Arc::new(pk)),
+    });
+    if let (Some(handle), Some(key)) = (resource_cache.as_ref(), cache_key) {
+        if let Ok(mut cache) = handle.lock() {
+            cache.pk_faces.insert(key, Arc::clone(&face));
         }
     }
     Ok(face)
@@ -4192,5 +4334,31 @@ def\n";
         assert_ne!(base, extended);
         assert_ne!(slanted, extended);
         assert_ne!(slanted, both);
+    }
+
+    #[test]
+    fn pk_map_entries_and_cache_keys_are_supported_and_distinct() {
+        let map = parse_map(b"dsrom12\n");
+        let entry = map.get("dsrom12").expect("bare PK map entry");
+        assert_eq!(entry.format, MapFormat::Pk);
+        assert!(entry.unsupported.is_none(), "{:?}", entry.unsupported);
+
+        let k600 = PkFaceCacheKey {
+            pk_sha256: [1; 32],
+            pk_len: 5088,
+            tfm_name: "dsrom12".to_string(),
+            pk_resolution: 600,
+            dpi: 600,
+        };
+        let k720 = PkFaceCacheKey {
+            dpi: 720,
+            ..k600.clone()
+        };
+        let k300 = PkFaceCacheKey {
+            pk_resolution: 300,
+            ..k600.clone()
+        };
+        assert_ne!(k600, k720);
+        assert_ne!(k600, k300);
     }
 }

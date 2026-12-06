@@ -7380,6 +7380,50 @@ fn runtime_map_transform_emits_slanted_and_extended_type1_descriptor_and_matrix(
 }
 
 #[test]
+fn pk_type3_font_embeds_pregenerated_pk_without_map_entry() {
+    let run = run_inline(
+        "m313-pk-type3",
+        concat!(
+            "\\pdfcompresslevel=0\n",
+            "\\pdfdecimaldigits=4\n",
+            "\\pdfpkresolution=600\n",
+            "\\pdfmapline{-cmr10}\n",
+            "\\font\\pkfont=cmr10 at 10pt\n",
+            "\\shipout\\hbox{\\pkfont Agyp.}",
+        ),
+        false,
+    );
+    assert!(run.success, "{}", run.log);
+    let pdf = std::fs::read(run.pdf()).expect("pdf bytes");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(text.contains("/Subtype /Type3\n"), "missing Type3 font");
+    assert!(
+        text.contains("/FontMatrix [ .01205 0 0 .01205 0 0 ]\n"),
+        "missing writet3 FontMatrix"
+    );
+    assert!(
+        text.contains("/FontBBox [ 2 -18 59 60 ]\n"),
+        "missing writet3 FontBBox"
+    );
+    assert!(
+        text.contains("/Resources << /ProcSet [ /PDF /ImageB ] >>\n"),
+        "missing Type3 ImageB ProcSet"
+    );
+    assert!(
+        text.contains("/Differences [ 46 /a46 47 /.notdef 65 /a65 66 /.notdef 103 /a103 104 /.notdef 112 /a112 113 /.notdef 121 /a121 ]"),
+        "missing writet3 Encoding Differences"
+    );
+    assert!(
+        text.contains("62.24 0 3 0 59 60 d1\nq\n55 0 0 60 3 0 cm\nBI\n/W 55\n/H 60\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "missing writet3 CharProc for 'A'"
+    );
+    assert!(
+        text.contains("41.49 0 2 -18 41 38 d1\nq\n38 0 0 56 2 -18 cm\nBI\n/W 38\n/H 56\n/IM true\n/BPC 1\n/D [1 0]\nID "),
+        "missing writet3 CharProc for descender 'g'"
+    );
+}
+
+#[test]
 fn pdf_same_fontname_distinct_programs_keep_separate_objects() {
     // The imported CMR10 replacement uses cmr10.pfb; the native cmbx10 face
     // uses boldalias.pfb, whose Type 1 /FontName was changed to CMR10.  Both

@@ -13,6 +13,7 @@ pub mod import;
 pub mod link;
 pub mod meta;
 pub mod object;
+pub mod pk;
 mod shipout;
 mod source_encoding;
 pub mod sourcefont;
@@ -224,6 +225,7 @@ impl PdfDocument {
             },
             digits_frozen,
             page_settings_frozen,
+            pk_resolution: 0,
             pages: Vec::new(),
             pages_objects: Vec::new(),
             current_pages: None,
@@ -328,6 +330,7 @@ pub struct PdfDocument {
     /// an immediate form or object as well as a page.
     digits_frozen: bool,
     page_settings_frozen: bool,
+    pk_resolution: u32,
     pages: Vec<CommittedPage>,
     pages_objects: Vec<PdfObjId>,
     current_pages: Option<PdfObjId>,
@@ -352,6 +355,7 @@ impl PdfDocument {
             config,
             digits_frozen: false,
             page_settings_frozen: false,
+            pk_resolution: 0,
             pages: Vec::new(),
             pages_objects: Vec::new(),
             current_pages: None,
@@ -403,6 +407,20 @@ impl PdfDocument {
         self.config.compress_level = compress_level;
         self.config.mag = mag;
         self.page_settings_frozen = true;
+    }
+
+    pub fn freeze_pk_resolution(&mut self, pk_resolution: u32) {
+        if self.pk_resolution == 0 {
+            self.pk_resolution = pk_resolution;
+        }
+    }
+
+    pub fn pk_resolution_or(&self, fallback: u32) -> u32 {
+        if self.pk_resolution != 0 {
+            self.pk_resolution
+        } else {
+            fallback
+        }
     }
 
     /// Reserve the three object numbers allocated before traversal.  Source
@@ -523,6 +541,18 @@ impl PdfDocument {
         self.font_resource(tfm_name).map(|(canonical, _)| canonical)
     }
 
+    /// Existing canonical resource for a Type 1 font (shared by TFM name) or a
+    /// PK Type 3 font (shared only by exact TFM name and scaled size).
+    pub(crate) fn canonical_font_for(
+        &self,
+        tfm_name: &str,
+        size: i32,
+        is_pk: bool,
+    ) -> Option<u32> {
+        self.font_resource_entry_for(tfm_name, size, is_pk)
+            .map(|(canonical, _, _)| canonical)
+    }
+
     /// Existing resource `(canonical, object)` for this exact TFM name.
     /// Allows a hot-path caller that already has the resource to reuse its
     /// identity without building the full owned [`FontInfo`] snapshot again.
@@ -538,6 +568,25 @@ impl PdfDocument {
             .iter()
             .enumerate()
             .find(|(_, font)| font.face.tfm_name == tfm_name)
+            .map(|(index, font)| (font.canonical, font.object, index))
+    }
+
+    /// Existing resource `(canonical, object, doc_font_index)`, matching Type 1
+    /// fonts across sizes and PK Type 3 fonts only at identical scaled size.
+    pub(crate) fn font_resource_entry_for(
+        &self,
+        tfm_name: &str,
+        size: i32,
+        is_pk: bool,
+    ) -> Option<(u32, PdfObjId, usize)> {
+        self.fonts
+            .iter()
+            .enumerate()
+            .find(|(_, font)| {
+                font.face.tfm_name == tfm_name
+                    && font.face.is_pk() == is_pk
+                    && (!is_pk || font.info.size == size)
+            })
             .map(|(index, font)| (font.canonical, font.object, index))
     }
 
@@ -752,14 +801,18 @@ impl PdfDocument {
         // source object numbers and object-stream membership.
         let mut used_sets: Vec<Option<BTreeSet<u8>>> = vec![None; self.fonts.len()];
         let mut enc_used: HashMap<&[u8], BTreeSet<u8>> = HashMap::new();
+        let mut type1_indices: Vec<usize> = Vec::with_capacity(font_indices.len());
         for &index in font_indices {
             let font = &self.fonts[index];
             let used = font.used.to_btree_set();
-            if let Some(enc_file) = font.face.enc_file.as_deref() {
-                enc_used
-                    .entry(enc_file)
-                    .or_default()
-                    .extend(used.iter().copied());
+            if !font.face.is_pk() {
+                type1_indices.push(index);
+                if let Some(enc_file) = font.face.enc_file.as_deref() {
+                    enc_used
+                        .entry(enc_file)
+                        .or_default()
+                        .extend(used.iter().copied());
+                }
             }
             used_sets[index] = Some(used);
         }
@@ -769,6 +822,21 @@ impl PdfDocument {
 
         for &index in font_indices.iter().rev() {
             let font = &self.fonts[index];
+            let used = used_sets[index].as_ref().expect("materialized above");
+            if let Some(pk) = font.face.pk.as_deref() {
+                pk::write_type3_font(
+                    objects,
+                    font.object,
+                    font.canonical,
+                    &font.info,
+                    pk,
+                    used,
+                    self.config.decimal_digits,
+                    compress,
+                    font_attrs.attr(crate::ids::FontId(font.canonical)),
+                )?;
+                continue;
+            }
             if let Some(enc_file) = font.face.enc_file.as_deref() {
                 if !enc_objects.contains_key(enc_file) {
                     let object = objects.reserve(PdfObjectKind::Other);
@@ -776,7 +844,6 @@ impl PdfDocument {
                     enc_order.push(enc_file);
                 }
             }
-            let used = used_sets[index].as_ref().expect("materialized above");
             let (first, last) = font::char_range(font.info.bc, font.info.ec, used);
             widths[index] = Some(Self::write_widths(objects, &font.info, first, last));
         }
@@ -786,7 +853,7 @@ impl PdfDocument {
         // import time.  The shared descriptors/programs are written only
         // after every native and imported reference has contributed, so a
         // subset is the union over all users of one source program.
-        let mut descriptor_order: Vec<usize> = font_indices.to_vec();
+        let mut descriptor_order: Vec<usize> = type1_indices.clone();
         descriptor_order.sort_by(|a, b| {
             let ka = &self.fonts[*a].face.descriptor_key;
             let kb = &self.fonts[*b].face.descriptor_key;
@@ -819,7 +886,7 @@ impl PdfDocument {
         enc_order.sort();
         for &enc_file in &enc_order {
             let object = enc_objects[enc_file];
-            let face_encoding = font_indices
+            let face_encoding = type1_indices
                 .iter()
                 .map(|&index| &self.fonts[index])
                 .find(|font| font.face.enc_file.as_deref() == Some(enc_file))
@@ -832,7 +899,7 @@ impl PdfDocument {
         }
 
         // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
-        let mut font_order: Vec<usize> = font_indices.to_vec();
+        let mut font_order: Vec<usize> = type1_indices;
         font_order.sort_by(|a, b| {
             self.fonts[*a]
                 .face
