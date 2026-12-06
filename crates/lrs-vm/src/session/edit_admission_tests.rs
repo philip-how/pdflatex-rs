@@ -2034,3 +2034,70 @@ fn field_sensitive_late_resource_scalar_results_revalidate_without_real_paper() 
     owner.discard();
     cleanup(&root);
 }
+
+#[test]
+fn cr_only_source_admits_suffix_edit_and_rejects_cr_to_crlf_prefix_boundary() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("cr-only-edit-admission");
+    let template = root.join("baseline");
+    std::fs::create_dir_all(&template).expect("baseline");
+    let main = b"\\documentclass{article}\r\\begin{document}\rFirst page CR text.\r\\newpage\rSecond page CR text.\r\\end{document}\r";
+    std::fs::write(template.join("main.tex"), main).expect("main");
+    let seed = open_session(&PathBuf::from(format_path().unwrap()), &template);
+    let mut seed_attempt = start(&seed, "main.tex", "main");
+    assert!(!seed_attempt.try_run().expect("seed").exit_failure);
+    seed_attempt.commit().expect("seed commit");
+
+    let run = root.join("run");
+    copy_tree_preserving(&template, &run);
+    let (session, owner, snapshot) = paused_snapshot(&run, SnapshotBoundary::AfterFirstShipout);
+    let prefix = match &snapshot.edit_baseline {
+        EditSnapshotBaseline::Available { prefix, .. } => prefix.clone(),
+        EditSnapshotBaseline::Unavailable(reason) => panic!("expected baseline: {reason:?}"),
+    };
+    let prefix_len = prefix.raw_prefix_len as usize;
+    assert_eq!(
+        main[prefix_len - 1],
+        b'\r',
+        "captured CR-only prefix must end on CR"
+    );
+
+    // Turning the saved CR prefix terminator into CRLF changes line next_line's
+    // raw boundary even though raw bytes [..prefix_len] are unchanged.
+    let mut crlf_mutated = Vec::with_capacity(main.len() + 1);
+    crlf_mutated.extend_from_slice(&main[..prefix_len]);
+    crlf_mutated.push(b'\n');
+    crlf_mutated.extend_from_slice(&main[prefix_len..]);
+    let marker = b"Second page CR text.";
+    let pos = crlf_mutated
+        .windows(marker.len())
+        .position(|w| w == marker)
+        .expect("marker");
+    crlf_mutated.splice(pos..pos + marker.len(), b"Second page CR edited.".iter().copied());
+    std::fs::write(run.join("main.tex"), &crlf_mutated).expect("crlf edit");
+    assert_eq!(
+        snapshot
+            .admit_main_suffix_edit(&session, EditedInput::Disk)
+            .err(),
+        Some(EditAdmissionError::PrefixOrBufferedLineChanged),
+        "CR->CRLF mutation at prefix boundary must reject"
+    );
+
+    // Pure suffix edit after the CR boundary is admitted cleanly.
+    let mut edited = main.to_vec();
+    let pos = edited
+        .windows(marker.len())
+        .position(|w| w == marker)
+        .expect("marker");
+    edited.splice(pos..pos + marker.len(), b"Second page CR edited.".iter().copied());
+    std::fs::write(run.join("main.tex"), &edited).expect("suffix edit");
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("CR-only suffix edit should admit");
+    assert!(!admission.replacement_lines.is_empty());
+
+    owner.discard();
+    cleanup(&root);
+}

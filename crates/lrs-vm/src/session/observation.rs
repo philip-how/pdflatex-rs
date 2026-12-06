@@ -1089,32 +1089,34 @@ pub(crate) fn translated_lines_sha256(lines: &[Vec<u8>]) -> [u8; 32] {
 ///
 /// This is the identity specialisation of
 /// `host::split_lines(raw, true, &identity)` followed by
-/// [`translated_lines_sha256`]: split on raw LF, drop a CR only when it is the
-/// last byte before a terminating LF (before trimming), trim trailing ASCII
-/// spaces from every finished line, keep a final partial line, treat an empty
-/// file as one blank line, and frame each line as a little-endian `u64` byte
-/// length followed by its bytes.  It is only valid for the identity table and
-/// is deliberately not a general `xord` splitter.
+/// [`translated_lines_sha256`]: split on raw `LF`, `CRLF`, or standalone `CR`,
+/// trim trailing ASCII spaces from every finished line, keep a final partial
+/// line, treat an empty file as one blank line, and frame each line as a
+/// little-endian `u64` byte length followed by its bytes.  It is only valid for
+/// the identity table and is deliberately not a general `xord` splitter.
 pub(crate) fn identity_lines_count_and_sha256(raw: &[u8]) -> (usize, [u8; 32]) {
     let mut hasher = Sha256::new();
     let mut count = 0usize;
     let mut start = 0usize;
     let mut i = 0usize;
     while i < raw.len() {
-        if raw[i] == b'\n' {
+        let b = raw[i];
+        if b == b'\n' || b == b'\r' {
             let mut end = i;
-            if end > start && raw[end - 1] == b'\r' {
-                end -= 1;
-            }
             while end > start && raw[end - 1] == b' ' {
                 end -= 1;
             }
             count += 1;
             hasher.update(((end - start) as u64).to_le_bytes());
             hasher.update(&raw[start..end]);
-            start = i + 1;
+            i += 1;
+            if b == b'\r' && i < raw.len() && raw[i] == b'\n' {
+                i += 1;
+            }
+            start = i;
+        } else {
+            i += 1;
         }
-        i += 1;
     }
     if start < raw.len() {
         let mut end = raw.len();
