@@ -1,0 +1,1360 @@
+//! Focused unit and in-process integration tests for `lrs-vm preview`.
+
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use crate::shellescape::ShellEscapeMode;
+
+use super::cli_preview::{
+    AttemptWatchFacts, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot, ObservedInputFact, ParsedCliAction,
+    PreviewConfig, PreviewMode, PreviewRunError, PreviewRunner, WatchBaseline, WatchLoopState,
+    WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args, plan_initial_checkpoints,
+    summarize_tex_error, validate_job_name, validate_output_path, write_file_atomic,
+};
+use super::preview_raster::{PreviewRasterLimits, PreviewRasterRequest, parse_p6_to_rgba};
+use super::preview_tests::{
+    ARTICLE_SOURCE, EDITED_MARKERS, ORIGINAL_MARKER, PDFTOPPM, build_article_template,
+    require_format, run_clean_oracle,
+};
+use super::snapshot::ShippedPageTarget;
+use super::snapshot_tests::{copy_tree_preserving, scratch};
+
+const PROTOTYPE_WORKER_PATH: &str = "/var/tmp/lrs-warm-poppler-worker-2026-12-05/lrs-poppler-worker";
+
+fn resolve_worker_binary() -> Option<PathBuf> {
+    if let Some(path) = std::env::var_os("LRS_POPPLER_WORKER") {
+        let path = PathBuf::from(path);
+        return path.is_file().then_some(path);
+    }
+    let proto = PathBuf::from(PROTOTYPE_WORKER_PATH);
+    proto.is_file().then_some(proto)
+}
+
+fn s(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_string()).collect()
+}
+
+/// Minimal test PNG decoder verifying signature, CRCs, IHDR, zlib IDAT, IEND.
+fn decode_rgb_png(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+    assert!(bytes.len() >= 8, "PNG shorter than signature");
+    assert_eq!(
+        &bytes[..8],
+        &[137, 80, 78, 71, 13, 10, 26, 10],
+        "invalid PNG signature"
+    );
+    let mut pos = 8usize;
+    let mut width = 0u32;
+    let mut height = 0u32;
+    let mut saw_ihdr = false;
+    let mut saw_iend = false;
+    let mut idat = Vec::new();
+
+    while pos < bytes.len() {
+        assert!(pos + 12 <= bytes.len(), "truncated PNG chunk header");
+        let len = u32::from_be_bytes([
+            bytes[pos],
+            bytes[pos + 1],
+            bytes[pos + 2],
+            bytes[pos + 3],
+        ]) as usize;
+        let kind = &bytes[pos + 4..pos + 8];
+        pos += 8;
+        assert!(pos + len + 4 <= bytes.len(), "truncated PNG chunk body");
+        let body = &bytes[pos..pos + len];
+        let stored_crc = u32::from_be_bytes([
+            bytes[pos + len],
+            bytes[pos + len + 1],
+            bytes[pos + len + 2],
+            bytes[pos + len + 3],
+        ]);
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(body);
+        assert_eq!(crc.sum(), stored_crc, "PNG CRC mismatch on chunk {kind:?}");
+        pos += len + 4;
+
+        match kind {
+            b"IHDR" => {
+                assert!(!saw_ihdr && len == 13);
+                saw_ihdr = true;
+                width = u32::from_be_bytes([body[0], body[1], body[2], body[3]]);
+                height = u32::from_be_bytes([body[4], body[5], body[6], body[7]]);
+                assert_eq!(body[8], 8, "expected 8-bit depth");
+                assert_eq!(body[9], 2, "expected RGB color type 2");
+                assert_eq!(body[10], 0);
+                assert_eq!(body[11], 0);
+                assert_eq!(body[12], 0);
+            }
+            b"IDAT" => idat.extend_from_slice(body),
+            b"IEND" => {
+                assert_eq!(len, 0);
+                saw_iend = true;
+                break;
+            }
+            _ => {}
+        }
+    }
+    assert!(saw_ihdr && saw_iend, "missing IHDR or IEND");
+
+    let mut raw = Vec::new();
+    flate2::read::ZlibDecoder::new(idat.as_slice())
+        .read_to_end(&mut raw)
+        .expect("inflate IDAT");
+    let stride = 1 + (width as usize) * 3;
+    assert_eq!(raw.len(), stride * (height as usize));
+    let mut rgb = Vec::with_capacity((width as usize) * (height as usize) * 3);
+    for row in raw.chunks_exact(stride) {
+        assert_eq!(row[0], 0, "expected filter type 0");
+        rgb.extend_from_slice(&row[1..]);
+    }
+    (width, height, rgb)
+}
+
+fn oracle_full_page_rgb(
+    pdf_bytes: &[u8],
+    page: usize,
+    dpi: u32,
+    tmp_pdf: &Path,
+) -> (u32, u32, Vec<u8>) {
+    std::fs::write(tmp_pdf, pdf_bytes).expect("write oracle pdf");
+    let page_str = page.to_string();
+    let dpi_str = dpi.to_string();
+    let output = Command::new(PDFTOPPM)
+        .args(["-r", &dpi_str, "-f", &page_str, "-l", &page_str, "-singlefile"])
+        .arg(tmp_pdf)
+        .output()
+        .expect("pdftoppm oracle");
+    assert!(
+        output.status.success(),
+        "pdftoppm failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let parsed = parse_p6_to_rgba(
+        &output.stdout,
+        PreviewRasterRequest::full_page(dpi),
+        PreviewRasterLimits::default(),
+    )
+    .expect("parse oracle P6");
+    let mut rgb = Vec::with_capacity((parsed.width as usize) * (parsed.height as usize) * 3);
+    for px in parsed.rgba.chunks_exact(4) {
+        rgb.extend_from_slice(&px[..3]);
+    }
+    (parsed.width, parsed.height, rgb)
+}
+
+fn assert_png_matches_oracle(
+    png_path: &Path,
+    oracle: &(u32, u32, Vec<u8>),
+    using_warm_worker: bool,
+    label: &str,
+) {
+    let png_bytes = std::fs::read(png_path).expect("read published PNG");
+    let (w, h, rgb) = decode_rgb_png(&png_bytes);
+    let (ow, oh, ref orgb) = *oracle;
+    if using_warm_worker {
+        assert!(
+            w.abs_diff(ow) <= 1 && h.abs_diff(oh) <= 1,
+            "{label}: warm worker dims {w}x{h} differ by >1px from oracle {ow}x{oh}"
+        );
+    } else {
+        assert_eq!((w, h), (ow, oh), "{label}: single-shot dims mismatch");
+    }
+    let min_w = w.min(ow) as usize;
+    let min_h = h.min(oh) as usize;
+    let mut diff_px = 0usize;
+    for y in 0..min_h {
+        let row_a = &rgb[y * (w as usize) * 3..y * (w as usize) * 3 + min_w * 3];
+        let row_b = &orgb[y * (ow as usize) * 3..y * (ow as usize) * 3 + min_w * 3];
+        if row_a != row_b {
+            for (pa, pb) in row_a.chunks_exact(3).zip(row_b.chunks_exact(3)) {
+                if pa != pb {
+                    diff_px += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(diff_px, 0, "{label}: {diff_px} differing RGB pixels vs oracle");
+}
+
+fn make_watch_runner(
+    format: &Path,
+    doc_dir: &Path,
+    output_png: &Path,
+    page: i32,
+    dpi: u32,
+    worker_bin: Option<&Path>,
+) -> PreviewRunner {
+    let mut raw_args = vec![
+        "--watch".to_string(),
+        "--fmt".to_string(),
+        format.display().to_string(),
+        "--page".to_string(),
+        page.to_string(),
+        "--dpi".to_string(),
+        dpi.to_string(),
+        "--output".to_string(),
+        output_png.display().to_string(),
+    ];
+    if let Some(worker) = worker_bin {
+        raw_args.push("--worker".to_string());
+        raw_args.push(worker.display().to_string());
+    }
+    raw_args.push("main.tex".to_string());
+
+    let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    let config = PreviewConfig::resolve(opts, doc_dir).expect("resolve config");
+    PreviewRunner::new(config).expect("create runner")
+}
+
+#[test]
+fn cli_preview_arg_parsing_and_shell_escape_policy() {
+    assert_eq!(parse_preview_args(&s(&["--help"])), Ok(ParsedCliAction::Help));
+    assert_eq!(parse_preview_args(&s(&["-h"])), Ok(ParsedCliAction::Help));
+
+    let parsed = match parse_preview_args(&s(&[
+        "--watch",
+        "--fmt",
+        "/tmp/pdflatex.lfmt",
+        "--page",
+        "2",
+        "--dpi=120",
+        "-o",
+        "/tmp/out.png",
+        "--worker=/tmp/worker",
+        "--jobname=paper",
+        "--progname",
+        "pdflatex",
+        "--no-shell-escape",
+        "main.tex",
+    ]))
+    .expect("valid args")
+    {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    assert!(parsed.watch);
+    assert_eq!(parsed.format, "/tmp/pdflatex.lfmt");
+    assert_eq!(parsed.page.get(), 2);
+    assert_eq!(parsed.dpi, 120);
+    assert_eq!(parsed.output, Some(PathBuf::from("/tmp/out.png")));
+    assert_eq!(parsed.worker, Some(PathBuf::from("/tmp/worker")));
+    assert_eq!(parsed.job_name.as_deref(), Some("paper"));
+    assert_eq!(parsed.progname, "pdflatex");
+    assert_eq!(parsed.shell_escape.mode(), ShellEscapeMode::Disabled);
+    assert_eq!(parsed.source, "main.tex");
+
+    // Defaults
+    let defaults = match parse_preview_args(&s(&["-fmt=/tmp/pdflatex.lfmt", "doc.tex"]))
+        .expect("default args")
+    {
+        ParsedCliAction::Run(opts) => opts,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    assert!(!defaults.watch);
+    assert_eq!(defaults.page.get(), 1);
+    assert_eq!(defaults.dpi, DEFAULT_PREVIEW_DPI);
+    assert_eq!(defaults.shell_escape.mode(), ShellEscapeMode::Restricted);
+
+    // Rejections (no shell-escape widening, unknown flags, invalid bounds)
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--shell-escape", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "-shell-escape", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--page", "0", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--page", "-3", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--dpi", "0", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--dpi", "601", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "--unknown", "main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["main.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "a.tex", "b.tex"])).is_err());
+    assert!(parse_preview_args(&s(&["--fmt", "a.lfmt", "&pdflatex"])).is_err());
+}
+
+#[test]
+fn cli_preview_jobname_validation_rejects_traversal_and_separators() {
+    for valid in ["paper", "main-2026_v1", "doc.v2", "a"] {
+        assert!(
+            validate_job_name(valid).is_ok(),
+            "expected valid jobname {valid:?}"
+        );
+    }
+
+    let invalid_cases = [
+        "",
+        ".",
+        "..",
+        "../escape",
+        "sub/job",
+        "sub\\job",
+        "/abs",
+        "\\abs",
+        "./job",
+        "job/",
+        "job\\",
+        "a/../b",
+        "job\0nul",
+        "job\nnl",
+        "job\rtab",
+    ];
+    for bad in invalid_cases {
+        assert!(
+            validate_job_name(bad).is_err(),
+            "expected invalid jobname {bad:?} to be rejected"
+        );
+        assert!(
+            parse_preview_args(&s(&["--fmt", "a.lfmt", "--jobname", bad, "main.tex"])).is_err(),
+            "parse_preview_args must reject --jobname {bad:?}"
+        );
+        assert!(
+            parse_preview_args(&s(&[
+                "--fmt",
+                "a.lfmt",
+                &format!("-jobname={bad}"),
+                "main.tex",
+            ]))
+            .is_err(),
+            "parse_preview_args must reject -jobname={bad:?}"
+        );
+    }
+
+    // Even if constructed directly, PreviewConfig::resolve rejects bad jobnames
+    // before touching any format/output/aux paths.
+    let root = scratch("cli-preview-jobname-resolve");
+    let doc_dir = root.join("doc");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    let opts = match parse_preview_args(&s(&["--fmt", "missing.lfmt", "main.tex"])).unwrap() {
+        ParsedCliAction::Run(mut opts) => {
+            opts.job_name = Some("../escape".to_string());
+            opts
+        }
+        ParsedCliAction::Help => unreachable!(),
+    };
+    let err = PreviewConfig::resolve(opts, &doc_dir).unwrap_err();
+    assert!(
+        err.contains("jobname"),
+        "expected jobname rejection before path resolution, got: {err}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn cli_preview_output_validation_and_atomic_write() {
+    let root = scratch("cli-preview-output-validation");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).expect("doc dir");
+    std::fs::create_dir_all(&out_dir).expect("out dir");
+    let doc_canon = std::fs::canonicalize(&doc_dir).expect("canon doc");
+
+    // Output inside document directory must be refused.
+    let inside = doc_canon.join("preview.png");
+    let err = validate_output_path(&inside, &doc_canon).unwrap_err();
+    assert!(
+        err.contains("outside the document directory"),
+        "unexpected error: {err}"
+    );
+
+    // Output outside document directory succeeds.
+    let outside = out_dir.join("preview.png");
+    let validated = validate_output_path(&outside, &doc_canon).expect("valid outside output");
+
+    // Atomic write publishes bytes cleanly and leaves no sibling temp files.
+    write_file_atomic(&validated, b"first-image").expect("atomic write 1");
+    assert_eq!(std::fs::read(&validated).unwrap(), b"first-image");
+    write_file_atomic(&validated, b"second-image").expect("atomic write 2");
+    assert_eq!(std::fs::read(&validated).unwrap(), b"second-image");
+    let entries: Vec<_> = std::fs::read_dir(&out_dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(entries, vec!["preview.png".to_string()]);
+
+    // Symlink target is refused and does not overwrite its target.
+    #[cfg(unix)]
+    {
+        let target = out_dir.join("real.png");
+        std::fs::write(&target, b"keep-me").unwrap();
+        let link = out_dir.join("link.png");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        assert!(validate_output_path(&link, &doc_canon).is_err());
+        assert!(write_file_atomic(&link, b"bad").is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"keep-me");
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn cli_preview_png_encoder_roundtrip_and_helpers() {
+    // 3x2 RGBA synthetic image
+    let rgba: Vec<u8> = vec![
+        255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, // row 0
+        10, 20, 30, 255, 40, 50, 60, 255, 250, 251, 252, 255, // row 1
+    ];
+    let png = encode_rgba_as_rgb_png(3, 2, &rgba).expect("encode PNG");
+    let (w, h, rgb) = decode_rgb_png(&png);
+    assert_eq!((w, h), (3, 2));
+    assert_eq!(
+        rgb,
+        vec![255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30, 40, 50, 60, 250, 251, 252]
+    );
+    assert!(encode_rgba_as_rgb_png(0, 2, &[]).is_err());
+    assert!(encode_rgba_as_rgb_png(2, 2, &[0u8; 8]).is_err());
+
+    // Error summarizer extracts TeX `! ` and `l.<N>` cleanly.
+    let term = b"This is pdfTeX\n! Undefined control sequence.\n<recently read> \\bogus\nl.14 \\bogus{} text\n";
+    let summary = summarize_tex_error(Some(term));
+    assert!(summary.contains("! Undefined control sequence."));
+    assert!(summary.contains("l.14 \\bogus{} text"));
+
+    // Checkpoint planner stays bounded (<= 4 page checkpoints) and includes page-1 and page.
+    let p1: Vec<i32> = plan_initial_checkpoints(ShippedPageTarget::new(1).unwrap())
+        .into_iter()
+        .map(ShippedPageTarget::get)
+        .collect();
+    assert_eq!(p1, vec![1]);
+
+    let p2: Vec<i32> = plan_initial_checkpoints(ShippedPageTarget::new(2).unwrap())
+        .into_iter()
+        .map(ShippedPageTarget::get)
+        .collect();
+    assert_eq!(p2, vec![1, 2]);
+
+    let p27: Vec<i32> = plan_initial_checkpoints(ShippedPageTarget::new(27).unwrap())
+        .into_iter()
+        .map(ShippedPageTarget::get)
+        .collect();
+    assert_eq!(p27, vec![9, 18, 26, 27]);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_runner_warm_edits_refresh_rebuild_errors_and_oracle_pixels() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-runner-e2e");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).expect("out dir");
+    copy_tree_preserving(&template, &doc_dir);
+
+    // Add an included local dependency loaded in the preamble and rendered on
+    // page 2 so body edits stay on the fast retained path while dependency edits
+    // trigger a guarded dependency-changed rebuild that visibly updates page 2.
+    std::fs::write(
+        doc_dir.join("snippet.tex"),
+        "\\newcommand{\\snippettext}{Initial snippet.}\n",
+    )
+    .expect("write snippet");
+    let base_source = ARTICLE_SOURCE
+        .replace("\\begin{document}", "\\input{snippet}\n\\begin{document}")
+        .replace("Ref \\ref{sec:one}.", "Ref \\ref{sec:one}. \\snippettext");
+    std::fs::write(doc_dir.join("main.tex"), &base_source).expect("write base main.tex");
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let initial_worker_pid = runner.worker_pid();
+
+    // 0. Initial fresh build -> PNG matches clean oracle.
+    let r0 = runner.render_revision().expect("initial fresh render");
+    assert_eq!(r0.mode, PreviewMode::Fresh);
+    assert_eq!(r0.page, 2);
+    assert!(r0.wrote_output);
+    assert!(r0.total_elapsed >= r0.render_elapsed);
+    assert_eq!(runner.pool_len(), 3, "expected [EndPreamble, p1, p2]");
+    let oracle_0 = run_clean_oracle(&format, &doc_dir, &root, "o0");
+    let oracle_0_rgb = oracle_full_page_rgb(&oracle_0.pdf_bytes, 2, 120, &root.join("o0.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_0_rgb, using_warm_worker, "initial");
+    let png_0_bytes = std::fs::read(&output_png).expect("read png 0");
+
+    // 1. Body edit on viewed page 2 -> fast retained path from page-1 checkpoint.
+    let edit_p2 = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(doc_dir.join("main.tex"), &edit_p2).expect("write p2 edit");
+    let r1 = runner.render_revision().expect("page-2 fast edit");
+    assert_eq!(r1.mode, PreviewMode::Fast);
+    assert_eq!(r1.checkpoint_pages, Some(1));
+    assert!(!r1.raster_cache_hit);
+    assert!(r1.wrote_output);
+    let oracle_1 = run_clean_oracle(&format, &doc_dir, &root, "o1");
+    let oracle_1_rgb = oracle_full_page_rgb(&oracle_1.pdf_bytes, 2, 120, &root.join("o1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_1_rgb, using_warm_worker, "p2 fast edit");
+    let png_1_bytes = std::fs::read(&output_png).expect("read png 1");
+    assert_ne!(png_1_bytes, png_0_bytes, "page-2 edit must change PNG pixels");
+
+    // 2. Early edit on page 1 -> refresh promotes [EndPreamble, p1, p2] to generation 1.
+    let edit_p1 = edit_p2.replace("Page one text A B a.", "Page one EARLY text A B a.");
+    std::fs::write(doc_dir.join("main.tex"), &edit_p1).expect("write p1 edit");
+    let r2 = runner.render_revision().expect("page-1 refresh edit");
+    assert_eq!(r2.mode, PreviewMode::FastRefresh);
+    assert_eq!(r2.checkpoint_pages, Some(0));
+    assert_eq!(r2.pool_generation, Some(1));
+    assert_eq!(runner.pool_generation(), Some(1));
+    let oracle_2 = run_clean_oracle(&format, &doc_dir, &root, "o2");
+    let oracle_2_rgb = oracle_full_page_rgb(&oracle_2.pdf_bytes, 2, 120, &root.join("o2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_2_rgb, using_warm_worker, "p1 refresh");
+
+    // 3. Off-page edit on page 3 after generation-1 refresh -> exact-target + raster cache hit!
+    let reqs_before_offpage = runner.worker_requests_sent();
+    let edit_p3 = edit_p1.replace(
+        "Page three text. No preview.",
+        "Page three OFF-PAGE edited text.",
+    );
+    std::fs::write(doc_dir.join("main.tex"), &edit_p3).expect("write p3 edit");
+    let r3 = runner.render_revision().expect("page-3 off-page edit");
+    assert_eq!(r3.mode, PreviewMode::FastExact);
+    assert_eq!(r3.checkpoint_pages, Some(2));
+    assert!(r3.raster_cache_hit, "off-page edit must hit raster cache");
+    assert!(!r3.wrote_output, "identical cached frame skips redundant disk write");
+    assert_eq!(
+        runner.worker_requests_sent(),
+        reqs_before_offpage,
+        "cache hit must not dispatch a warm worker request"
+    );
+    let oracle_3 = run_clean_oracle(&format, &doc_dir, &root, "o3");
+    let oracle_3_rgb = oracle_full_page_rgb(&oracle_3.pdf_bytes, 2, 120, &root.join("o3.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_3_rgb, using_warm_worker, "p3 exact-target");
+
+    // 4. Page-2 edit after generation-1 refresh -> hits refreshed p1 checkpoint at gen 1!
+    let edit_p2_gen1 = edit_p3.replace(EDITED_MARKERS[0], EDITED_MARKERS[1]);
+    std::fs::write(doc_dir.join("main.tex"), &edit_p2_gen1).expect("write p2 gen1 edit");
+    let r4 = runner.render_revision().expect("page-2 edit on gen 1");
+    assert_eq!(r4.mode, PreviewMode::Fast);
+    assert_eq!(r4.checkpoint_pages, Some(1));
+    assert_eq!(r4.pool_generation, Some(1));
+    let oracle_4 = run_clean_oracle(&format, &doc_dir, &root, "o4");
+    let oracle_4_rgb = oracle_full_page_rgb(&oracle_4.pdf_bytes, 2, 120, &root.join("o4.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_4_rgb, using_warm_worker, "p2 gen1");
+
+    // 5. Preamble edit -> guarded fresh rebuild (`prefix-changed`), same warm worker PID.
+    let edit_preamble = edit_p2_gen1.replace(
+        "\\pdfglyphtounicode{a}{0061}",
+        "\\pdfglyphtounicode{a}{0062}",
+    );
+    std::fs::write(doc_dir.join("main.tex"), &edit_preamble).expect("write preamble edit");
+    let r5 = runner.render_revision().expect("preamble rebuild");
+    assert_eq!(r5.mode, PreviewMode::Rebuild);
+    assert_eq!(r5.rebuild_reason, Some("prefix-changed"));
+    assert_eq!(
+        runner.worker_pid(),
+        initial_worker_pid,
+        "warm worker must stay alive across guarded fresh rebuilds"
+    );
+    let oracle_5 = run_clean_oracle(&format, &doc_dir, &root, "o5");
+    let oracle_5_rgb = oracle_full_page_rgb(&oracle_5.pdf_bytes, 2, 120, &root.join("o5.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_5_rgb, using_warm_worker, "preamble rebuild");
+
+    // 6. External dependency edit (`snippet.tex`) -> guarded fresh rebuild (`dependency-changed`).
+    let png_before_dep = std::fs::read(&output_png).expect("read png before dep edit");
+    std::fs::write(
+        doc_dir.join("snippet.tex"),
+        "\\newcommand{\\snippettext}{Updated snippet text.}\n",
+    )
+    .expect("update snippet");
+    let r6 = runner.render_revision().expect("dependency rebuild");
+    assert_eq!(r6.mode, PreviewMode::Rebuild);
+    assert_eq!(r6.rebuild_reason, Some("dependency-changed"));
+    assert_eq!(runner.worker_pid(), initial_worker_pid);
+    let oracle_6 = run_clean_oracle(&format, &doc_dir, &root, "o6");
+    let oracle_6_rgb = oracle_full_page_rgb(&oracle_6.pdf_bytes, 2, 120, &root.join("o6.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_6_rgb, using_warm_worker, "dep rebuild");
+    let png_before_error = std::fs::read(&output_png).expect("read png before error");
+    assert_ne!(
+        png_before_error, png_before_dep,
+        "dependency edit on page 2 must visibly update published PNG"
+    );
+
+    // 7. TeX error on page 2 -> simple diagnostic, prior PNG preserved byte-for-byte.
+    let broken_tex = edit_preamble.replace(EDITED_MARKERS[1], "\\undefinedpreviewmacro{}");
+    std::fs::write(doc_dir.join("main.tex"), &broken_tex).expect("write broken tex");
+    match runner.render_revision() {
+        Err(PreviewRunError::TexError(msg)) => {
+            assert!(
+                msg.contains("Undefined control sequence"),
+                "expected simple TeX error summary, got: {msg}"
+            );
+        }
+        other => panic!("expected TexError, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).expect("read png after error"),
+        png_before_error,
+        "prior PNG must be preserved byte-for-byte on TeX error"
+    );
+
+    // 8. Document shrinks to 1 page (< requested page 2) -> clear error, prior PNG preserved.
+    let short_doc = edit_preamble
+        .split("\\newpage")
+        .next()
+        .expect("page 1")
+        .to_string()
+        + "\n\\end{document}\n";
+    std::fs::write(doc_dir.join("main.tex"), short_doc).expect("write short doc");
+    match runner.render_revision() {
+        Err(PreviewRunError::DocumentEndedBeforeTarget {
+            requested_page: 2,
+            actual_pages: 1,
+            ..
+        }) => {}
+        other => panic!("expected DocumentEndedBeforeTarget(2, 1), got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).expect("read png after short doc"),
+        png_before_error,
+        "prior PNG must be preserved when document ends before target page"
+    );
+
+    // 9. Recovery edit -> hits preserved warm page-1 checkpoint and matches oracle bit-for-bit.
+    let recovered = edit_preamble.replace(EDITED_MARKERS[1], EDITED_MARKERS[2]);
+    std::fs::write(doc_dir.join("main.tex"), &recovered).expect("write recovered tex");
+    let r9 = runner.render_revision().expect("recovery render");
+    assert_eq!(r9.mode, PreviewMode::Fast);
+    assert_eq!(r9.checkpoint_pages, Some(1));
+    let oracle_9 = run_clean_oracle(&format, &doc_dir, &root, "o9");
+    let oracle_9_rgb = oracle_full_page_rgb(&oracle_9.pdf_bytes, 2, 120, &root.join("o9.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_9_rgb, using_warm_worker, "recovery");
+    assert_ne!(
+        std::fs::read(&output_png).expect("read recovered png"),
+        png_before_error,
+        "recovery edit must publish new pixels, never stale image"
+    );
+
+    // 10. Clean worker teardown.
+    assert_eq!(runner.worker_pid(), initial_worker_pid);
+    runner.shutdown().expect("clean worker shutdown");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_refused_commit_preserves_prior_png_and_rerenders_queued_edit() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-refused-commit");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // Initial render publishes good PNG v0.
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(rep) => assert_eq!(rep.mode, PreviewMode::Fresh),
+        other => panic!("expected Ok initial render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let png_v0 = std::fs::read(&output_png).expect("read png v0");
+
+    // Edit 1 starts rendering on the retained fast path; right after page-2
+    // rasterization and BEFORE commit(), a concurrent save writes Edit 2.
+    let edit_v1 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    let edit_v2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &edit_v1).unwrap();
+    assert!(watch.has_pending_change());
+
+    let main_for_hook = main_path.clone();
+    let edit_v2_for_hook = edit_v2.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&main_for_hook, &edit_v2_for_hook).expect("concurrent edit v2");
+    })));
+
+    // Commit MUST be refused (MainSourceChanged), prior PNG MUST survive
+    // untouched, and watch MUST immediately show a pending change for Edit 2.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailCommit(_),
+            superseded_by_concurrent_edit,
+            ..
+        } => {
+            assert!(
+                superseded_by_concurrent_edit,
+                "concurrent mid-tail edit must be marked superseded"
+            );
+        }
+        other => panic!("expected refused TailCommit error, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).expect("read png after refused commit"),
+        png_v0,
+        "prior PNG must survive a refused commit byte-for-byte"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "queued concurrent edit must remain pending after refused commit"
+    );
+
+    // Next watch step immediately compiles Edit 2 cleanly and publishes its PNG.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected clean rerender of edit v2, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_v2 = run_clean_oracle(&format, &doc_dir, &root, "oracle-v2");
+    let oracle_v2_rgb = oracle_full_page_rgb(&oracle_v2.pdf_bytes, 2, 120, &root.join("ov2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v2_rgb, using_warm_worker, "queued v2");
+    assert_ne!(std::fs::read(&output_png).unwrap(), png_v0);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_mid_render_dependency_save_on_initial_and_subsequent_passes_rerenders() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-mid-render-dep");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let snippet_path = doc_dir.join("snippet.tex");
+    std::fs::write(&snippet_path, "\\newcommand{\\snippettext}{DEP-V0}\n").unwrap();
+    let base_source = ARTICLE_SOURCE
+        .replace("\\begin{document}", "\\input{snippet}\n\\begin{document}")
+        .replace("Ref \\ref{sec:one}.", "Ref \\ref{sec:one}. \\snippettext");
+    std::fs::write(doc_dir.join("main.tex"), &base_source).unwrap();
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // (a) Mid-render save to newly discovered dependency during INITIAL run:
+    //     snippet.tex is updated right after page-2 rasterization, before commit.
+    let snippet_for_init = snippet_path.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&snippet_for_init, "\\newcommand{\\snippettext}{DEP-V1}\n")
+            .expect("mid-initial dep save");
+    })));
+
+    // Commit refuses because local world changed (snippet.tex), AND the
+    // baseline retains DEP-V0 (from ObservationLedger), never swallowing DEP-V1.
+    let init_outcome = watch.run_initial(&mut runner);
+    assert!(
+        matches!(
+            init_outcome,
+            WatchStepOutcome::Error {
+                error: PreviewRunError::TailCommit(_),
+                superseded_by_concurrent_edit: true,
+                ..
+            } | WatchStepOutcome::Ok(_)
+        ),
+        "unexpected initial outcome: {init_outcome:?}"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "mid-initial dependency save must NOT be swallowed"
+    );
+
+    // Rerender immediately compiles DEP-V1 and settles cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean DEP-V1 render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_dep1 = run_clean_oracle(&format, &doc_dir, &root, "dep1");
+    let oracle_dep1_rgb =
+        oracle_full_page_rgb(&oracle_dep1.pdf_bytes, 2, 120, &root.join("dep1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_dep1_rgb, using_warm_worker, "DEP-V1");
+    let png_dep1 = std::fs::read(&output_png).unwrap();
+
+    // (b) Mid-render save to ALREADY-WATCHED dependency during subsequent edit:
+    let edit_main = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(doc_dir.join("main.tex"), &edit_main).unwrap();
+    let snippet_for_edit = snippet_path.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&snippet_for_edit, "\\newcommand{\\snippettext}{DEP-V2}\n")
+            .expect("mid-edit dep save");
+    })));
+
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailCommit(_),
+            superseded_by_concurrent_edit: true,
+            ..
+        } => {}
+        other => panic!("expected refused commit on mid-render dep edit, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        png_dep1,
+        "prior PNG must be preserved when mid-render dependency edit refuses commit"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "mid-edit dependency save must NOT be swallowed"
+    );
+
+    // Next watch step rebuilds with both edit_main and DEP-V2 cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Rebuild);
+            assert_eq!(rep.rebuild_reason, Some("dependency-changed"));
+        }
+        other => panic!("expected dependency rebuild for DEP-V2, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_dep2 = run_clean_oracle(&format, &doc_dir, &root, "dep2");
+    let oracle_dep2_rgb =
+        oracle_full_page_rgb(&oracle_dep2.pdf_bytes, 2, 120, &root.join("dep2.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_dep2_rgb, using_warm_worker, "DEP-V2");
+    assert_ne!(std::fs::read(&output_png).unwrap(), png_dep1);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_mid_prime_save_on_brand_new_doc_rerenders_and_warms_pool() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-mid-prime");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    // Brand-new LaTeX document with NO pre-existing main.aux -> triggers watch pool prime.
+    let v0 = "\
+\\documentclass{article}
+\\begin{document}
+\\section{One}
+Fresh doc INITIAL text.
+\\end{document}
+";
+    let v1 = v0.replace("INITIAL", "PRIMED1");
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, v0).unwrap();
+    assert!(!doc_dir.join("main.aux").exists());
+
+    let output_png = out_dir.join("page1.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 1, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    // Inject a save to main.tex right as the watch-pool prime pass starts.
+    let main_for_prime = main_path.clone();
+    let v1_for_prime = v1.clone();
+    runner.set_on_before_prime(Some(Box::new(move || {
+        std::fs::write(&main_for_prime, &v1_for_prime).expect("save during prime");
+    })));
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected Ok initial run, got {other:?}"),
+    }
+    assert!(doc_dir.join("main.aux").is_file(), "pass 1 must create main.aux");
+    assert!(
+        watch.has_pending_change(),
+        "edit saved during prime pass must NOT be swallowed by prime baseline"
+    );
+
+    // Next step renders v1 cleanly with a warmed EndPreamble pool.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean render of v1 after mid-prime edit, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    assert!(runner.has_end_preamble(), "warm pool must contain EndPreamble");
+    let oracle_v1 = run_clean_oracle(&format, &doc_dir, &root, "prime-v1");
+    let oracle_v1_rgb = oracle_full_page_rgb(&oracle_v1.pdf_bytes, 1, 120, &root.join("pv1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_v1_rgb, using_warm_worker, "post-prime v1");
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_stable_error_no_spin_and_mid_failure_fix_rerenders() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-stable-error");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected initial Ok, got {other:?}"),
+    }
+    let good_png = std::fs::read(&output_png).unwrap();
+
+    // 1. Stable TeX error on page 2 -> handled ONCE, prior PNG preserved, no spin.
+    let broken_p2 = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, "\\badstablecmd{}");
+    std::fs::write(doc_dir.join("main.tex"), &broken_p2).unwrap();
+    assert!(watch.has_pending_change());
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TexError(_),
+            superseded_by_concurrent_edit: false,
+            ..
+        } => {}
+        other => panic!("expected stable TexError, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&output_png).unwrap(), good_png);
+    assert!(
+        !watch.has_pending_change(),
+        "stable error with unchanged inputs must NOT spin"
+    );
+
+    // 2. Failing tail (page 3 broken) while user concurrently saves a valid fix
+    //    to main.tex mid-attempt -> prior PNG preserved AND queued fix preserved!
+    let broken_p3 = ARTICLE_SOURCE
+        .replace(ORIGINAL_MARKER, EDITED_MARKERS[0])
+        .replace("Page three text. No preview.", "\\badtailcmd{}");
+    let fixed_doc = ARTICLE_SOURCE.replace(ORIGINAL_MARKER, EDITED_MARKERS[2]);
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &broken_p3).unwrap();
+    assert!(watch.has_pending_change());
+
+    let main_for_fix = main_path.clone();
+    let fixed_for_hook = fixed_doc.clone();
+    runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+        std::fs::write(&main_for_fix, &fixed_for_hook).expect("save fix mid-failing-attempt");
+    })));
+
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TailTexError(_),
+            ..
+        } => {}
+        other => panic!("expected TailTexError, got {other:?}"),
+    }
+    assert_eq!(
+        std::fs::read(&output_png).unwrap(),
+        good_png,
+        "prior PNG must be preserved on TailTexError (commit-gated publish)"
+    );
+    assert!(
+        watch.has_pending_change(),
+        "queued fix saved during failed attempt must remain pending"
+    );
+
+    // Next watch step immediately renders the queued fix cleanly.
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected clean recovery render, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+    let oracle_fix = run_clean_oracle(&format, &doc_dir, &root, "fix");
+    let oracle_fix_rgb = oracle_full_page_rgb(&oracle_fix.pdf_bytes, 2, 120, &root.join("fix.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle_fix_rgb, using_warm_worker, "queued fix");
+    assert_ne!(std::fs::read(&output_png).unwrap(), good_png);
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(unix)]
+fn overwrite_in_place_preserving_metadata(path: &Path, new_bytes: &[u8]) {
+    use std::ffi::CString;
+    use std::io::Write as _;
+    use std::os::unix::ffi::OsStrExt as _;
+    use std::os::unix::fs::MetadataExt as _;
+
+    let before = std::fs::metadata(path).expect("stat before overwrite");
+    assert_eq!(
+        before.len() as usize,
+        new_bytes.len(),
+        "in-place metadata-preserving overwrite requires equal byte length"
+    );
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .expect("open in-place");
+    file.write_all(new_bytes).expect("write in-place");
+    file.flush().expect("flush in-place");
+    drop(file);
+
+    let c_path = CString::new(path.as_os_str().as_bytes()).expect("cstr path");
+    let times = [
+        libc::timespec {
+            tv_sec: before.atime(),
+            tv_nsec: before.atime_nsec(),
+        },
+        libc::timespec {
+            tv_sec: before.mtime(),
+            tv_nsec: before.mtime_nsec(),
+        },
+    ];
+    let rc = unsafe { libc::utimensat(libc::AT_FDCWD, c_path.as_ptr(), times.as_ptr(), 0) };
+    assert_eq!(rc, 0, "utimensat failed to restore timestamps");
+
+    let after = std::fs::metadata(path).expect("stat after overwrite");
+    assert_eq!(before.dev(), after.dev());
+    assert_eq!(before.ino(), after.ino());
+    assert_eq!(before.len(), after.len());
+    assert_eq!(before.mtime(), after.mtime());
+    assert_eq!(before.mtime_nsec(), after.mtime_nsec());
+}
+
+#[test]
+fn cli_preview_watch_hash_budget_reconciles_own_written_stat_only_and_observed_bytes() {
+    let root = scratch("cli-preview-watch-hash-budget");
+    std::fs::create_dir_all(&root).unwrap();
+
+    let main_tex = root.join("main.tex");
+    let a0 = root.join("a_0.dat");
+    let a1 = root.join("a_1.dat");
+    let main_aux = root.join("main.aux");
+    let z_stat = root.join("z_stat.dat");
+    let snippet = root.join("snippet.tex");
+
+    std::fs::write(&main_tex, b"\\documentclass{article}\n").unwrap();
+    std::fs::write(&a0, vec![b'A'; 512]).unwrap();
+    std::fs::write(&a1, vec![b'B'; 512]).unwrap();
+    std::fs::write(&main_aux, vec![b'X'; 1500]).unwrap();
+    std::fs::write(&z_stat, vec![b'Z'; 1600]).unwrap();
+
+    // Shared budget of 1024 bytes is 100% consumed by a_0.dat (512 B) + a_1.dat (512 B)
+    // ahead of own-written main.aux (1500 B) and newly discovered StatOnly z_stat.dat (1600 B).
+    let budget: u64 = 1024;
+    let deps = vec![a0.clone(), a1.clone(), main_aux.clone()];
+    let pre_inputs = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+
+    // Simulate a commit writing a new main.aux and discovering z_stat.dat via StatOnly.
+    std::fs::write(&main_aux, vec![b'Y'; 1520]).unwrap();
+    let facts = AttemptWatchFacts {
+        observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
+        own_written_paths: vec![main_aux.clone()],
+    };
+    let baseline = WatchBaseline::after_attempt_with_budget(&pre_inputs, &facts, &main_tex, budget);
+
+    assert!(
+        baseline.budgeted_hash_bytes(&main_tex) <= budget,
+        "after_attempt must respect the shared budget"
+    );
+    assert!(baseline.has_tracked_digest(&a0));
+    assert!(baseline.has_tracked_digest(&a1));
+    assert!(
+        !baseline.has_tracked_digest(&main_aux),
+        "over-budget own-written main.aux must not use a private budget"
+    );
+    assert!(
+        !baseline.has_tracked_digest(&z_stat),
+        "over-budget StatOnly path must not use a private budget"
+    );
+
+    let (matched, hashed) = baseline.matches_current_disk_counting(&main_tex);
+    assert!(
+        matched,
+        "over-budget own-written aux and StatOnly must settle without spinning"
+    );
+    assert!(hashed <= budget, "matches_current_disk exceeded hash budget");
+
+    // Real change to over-budget own-written main.aux must be detected.
+    std::fs::write(&main_aux, vec![b'W'; 1525]).unwrap();
+    assert!(
+        !baseline.matches_current_disk(&main_tex),
+        "real edit to over-budget main.aux must trigger change"
+    );
+    // Re-capture clean baseline with new main.aux.
+    let pre_inputs2 = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+    let baseline2 = WatchBaseline::after_attempt_with_budget(
+        &pre_inputs2,
+        &AttemptWatchFacts {
+            observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
+            own_written_paths: vec![main_aux.clone()],
+        },
+        &main_tex,
+        budget,
+    );
+    assert!(baseline2.matches_current_disk(&main_tex));
+
+    // Real change to over-budget StatOnly z_stat.dat must be detected.
+    std::fs::write(&z_stat, vec![b'Q'; 1605]).unwrap();
+    assert!(
+        !baseline2.matches_current_disk(&main_tex),
+        "real edit to over-budget StatOnly file must trigger change"
+    );
+
+    // Known-digest file with UNCHANGED metadata (same dev/ino/len/mtime_sec/mtime_nsec)
+    // must STILL be detected as changed (never discard tracked digest changes).
+    #[cfg(unix)]
+    {
+        let pre_meta = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+        let base_meta = WatchBaseline::after_attempt_with_budget(
+            &pre_meta,
+            &AttemptWatchFacts::default(),
+            &main_tex,
+            budget,
+        );
+        assert!(base_meta.has_tracked_digest(&a0));
+        assert!(base_meta.matches_current_disk(&main_tex));
+
+        overwrite_in_place_preserving_metadata(&a0, &vec![b'C'; 512]);
+        assert!(
+            !base_meta.matches_current_disk(&main_tex),
+            "tracked digest change must be detected even when stat metadata is identical"
+        );
+    }
+
+    // Newly discovered ObservedBytes file (16 B) under an already-exhausted 1024 B budget:
+    // evicts one larger Captured digest (keeping its pre-attempt stat) so in-flight
+    // mid-render edits are NEVER swallowed while total budgeted bytes stay <= 1024 B.
+    let pre_full = DiskWatchSnapshot::capture_with_budget(&main_tex, &deps, budget);
+    let before_bytes = b"DEP-BEFORE-EDIT!";
+    let after_bytes = b"DEP-AFTER-EDIT!!";
+    std::fs::write(&snippet, after_bytes).unwrap(); // mid-render save already landed on disk
+    let obs_facts = AttemptWatchFacts {
+        observed_inputs: vec![(
+            snippet.clone(),
+            ObservedInputFact::Bytes {
+                sha256: crate::checkpoint::sha256(before_bytes),
+                stat: None,
+            },
+        )],
+        own_written_paths: vec![main_aux.clone()],
+    };
+    let obs_base =
+        WatchBaseline::after_attempt_with_budget(&pre_full, &obs_facts, &main_tex, budget);
+    assert!(obs_base.budgeted_hash_bytes(&main_tex) <= budget);
+    assert!(obs_base.has_tracked_digest(&snippet));
+    assert!(
+        !obs_base.matches_current_disk(&main_tex),
+        "mid-render edit to newly discovered ObservedBytes must not be swallowed under full budget"
+    );
+
+    // When disk still matches ObservedBytes, baseline settles cleanly within budget.
+    std::fs::write(&snippet, before_bytes).unwrap();
+    let (obs_matched, obs_hashed) = obs_base.matches_current_disk_counting(&main_tex);
+    assert!(obs_matched, "unchanged ObservedBytes must settle cleanly");
+    assert!(obs_hashed <= budget);
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_budget_exhaustion_with_real_aux_write_settles_and_reacts() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-watch-budget-real-aux");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    // Part 1: Real default 16 MiB MAX_WATCH_HASH_BYTES budget with two preceding
+    // watched files totaling 18 MiB (> 16 MiB), alphabetically before main.aux.
+    // Sparse files via set_len(9 MiB) consume 0 disk blocks while reporting 9 MiB.
+    let pad1 = doc_dir.join("a_pad_1.bin");
+    let pad2 = doc_dir.join("a_pad_2.bin");
+    for pad in [&pad1, &pad2] {
+        let f = std::fs::File::create(pad).expect("create sparse pad");
+        f.set_len(9 * 1024 * 1024).expect("set_len 9 MiB");
+    }
+    // Small watched file (64 B) used in Part 2 to exhaust a 64 B budget before main.aux.
+    let small_dep = doc_dir.join("a_small.tex");
+    let small_content = format!("{:<63}\n", "% small watched dep");
+    assert_eq!(small_content.len(), 64);
+    std::fs::write(&small_dep, &small_content).unwrap();
+
+    let base_source = ARTICLE_SOURCE.replace(
+        "\\begin{document}",
+        "\\input{a_small}\n\\edef\\padone{\\pdffilesize{a_pad_1.bin}}\n\\edef\\padtwo{\\pdffilesize{a_pad_2.bin}}\n\\begin{document}",
+    );
+    let main_path = doc_dir.join("main.tex");
+    std::fs::write(&main_path, &base_source).unwrap();
+
+    let output_png = out_dir.join("page2.png");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    let mut runner = make_watch_runner(&format, &doc_dir, &output_png, 2, 120, worker_bin.as_deref());
+    let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+    let main_canon = runner.main_entry_path().to_path_buf();
+    let aux_canon = main_canon.with_extension("aux");
+
+    match watch.run_initial(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected initial Ok under >16 MiB watched set, got {other:?}"),
+    }
+    let (matched0, hashed0) = watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(matched0, "initial run under >16 MiB preceding files must settle");
+    assert!(hashed0 <= 16 * 1024 * 1024);
+    assert!(watch.baseline().budgeted_hash_bytes(&main_canon) <= 16 * 1024 * 1024);
+
+    // Edit main.tex so real lrs-vm commit rewrites main.aux -> must settle cleanly (no spin).
+    let edit1 = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[0]);
+    std::fs::write(&main_path, &edit1).unwrap();
+    assert!(watch.has_pending_change());
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(rep) => {
+            assert_eq!(rep.mode, PreviewMode::Fast);
+            assert_eq!(rep.checkpoint_pages, Some(1));
+        }
+        other => panic!("expected fast Ok after edit1, got {other:?}"),
+    }
+    let (matched1, hashed1) = watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(
+        matched1,
+        "watch loop must settle after real own main.aux write with >16 MiB preceding files"
+    );
+    assert!(hashed1 <= 16 * 1024 * 1024);
+
+    let oracle1 = run_clean_oracle(&format, &doc_dir, &root, "budget-o1");
+    let oracle1_rgb = oracle_full_page_rgb(&oracle1.pdf_bytes, 2, 120, &root.join("bo1.pdf"));
+    assert_png_matches_oracle(&output_png, &oracle1_rgb, using_warm_worker, "budget edit1");
+
+    // Known-digest real main.aux mutated in-place with UNCHANGED stat metadata must be caught.
+    assert!(
+        watch.baseline().has_tracked_digest(&aux_canon),
+        "small main.aux should be digest-tracked under smallest-first 16 MiB budget"
+    );
+    let aux_orig = std::fs::read(&aux_canon).expect("read main.aux");
+    let mut aux_mutated = aux_orig.clone();
+    assert!(!aux_mutated.is_empty());
+    aux_mutated[0] = if aux_mutated[0] == b'\\' { b'%' } else { b'\\' };
+    overwrite_in_place_preserving_metadata(&aux_canon, &aux_mutated);
+    assert!(
+        watch.has_pending_change(),
+        "real main.aux mutation with identical stat metadata must be detected"
+    );
+    // Restore main.aux and verify real size change to over-budget a_pad_2.bin is detected.
+    std::fs::write(&aux_canon, &aux_orig).unwrap();
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean rebuild after aux restore, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+
+    let f2 = std::fs::OpenOptions::new().write(true).open(&pad2).unwrap();
+    f2.set_len(9 * 1024 * 1024 + 1).unwrap();
+    drop(f2);
+    assert!(
+        watch.has_pending_change(),
+        "real change to over-budget preceding file must be detected"
+    );
+    match watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected rebuild after pad2 change, got {other:?}"),
+    }
+    assert!(!watch.has_pending_change());
+
+    // Part 2: Exhaust the entire shared budget (64 B) with a_small.tex (64 B)
+    // strictly ahead of real own-written main.aux (~150+ B), so main.aux itself
+    // is forced stat-only across pre_inputs, after_attempt, and matches_current_disk.
+    let mut tight_watch = WatchLoopState::with_hash_budget(main_canon.clone(), 64);
+    let edit2 = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[1]);
+    std::fs::write(&main_path, &edit2).unwrap();
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected Ok under tight 64 B budget, got {other:?}"),
+    }
+    assert!(
+        !tight_watch.baseline().has_tracked_digest(&aux_canon),
+        "real main.aux (>64 B) must stay stat-only when 64 B budget is exhausted by a_small.tex"
+    );
+    assert!(tight_watch.baseline().budgeted_hash_bytes(&main_canon) <= 64);
+    let (tight_matched, tight_hashed) =
+        tight_watch.baseline().matches_current_disk_counting(&main_canon);
+    assert!(
+        tight_matched,
+        "tight budget with over-budget real own main.aux write must settle without spinning"
+    );
+    assert!(tight_hashed <= 64);
+
+    // Real external edit to over-budget main.aux must trigger a rebuild.
+    let mut aux_edited = std::fs::read(&aux_canon).unwrap();
+    aux_edited.extend_from_slice(b"% external aux edit\n");
+    std::fs::write(&aux_canon, &aux_edited).unwrap();
+    assert!(
+        tight_watch.has_pending_change(),
+        "real edit to over-budget main.aux must be detected"
+    );
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected clean Ok after external aux edit, got {other:?}"),
+    }
+    assert!(!tight_watch.has_pending_change());
+
+    // Stable TeX error under exhausted budget must also settle once without spinning,
+    // and fixing main.tex must immediately re-render.
+    let broken = edit2.replace(EDITED_MARKERS[1], "\\budgetstableerr{}");
+    std::fs::write(&main_path, &broken).unwrap();
+    assert!(tight_watch.has_pending_change());
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Error {
+            error: PreviewRunError::TexError(_),
+            superseded_by_concurrent_edit: false,
+            ..
+        } => {}
+        other => panic!("expected stable TexError under tight budget, got {other:?}"),
+    }
+    assert!(
+        !tight_watch.has_pending_change(),
+        "stable error under exhausted budget must not spin"
+    );
+
+    let recovered = base_source.replace(ORIGINAL_MARKER, EDITED_MARKERS[2]);
+    std::fs::write(&main_path, &recovered).unwrap();
+    assert!(tight_watch.has_pending_change());
+    match tight_watch.run_next_step(&mut runner) {
+        WatchStepOutcome::Ok(_) => {}
+        other => panic!("expected recovery Ok under tight budget, got {other:?}"),
+    }
+    assert!(!tight_watch.has_pending_change());
+
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
