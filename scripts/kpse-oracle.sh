@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Regenerate the kpathsea oracle used by crates/lrs-kpse/tests/oracle.rs.
+# Regenerate the kpathsea oracle used by crates/pdflatex-rs-kpse/tests/oracle.rs.
 #
-# The committed queries live in crates/lrs-kpse/tests/queries.tsv.  This
+# The committed queries live in crates/pdflatex-rs-kpse/tests/queries.tsv.  This
 # script records exactly one kpsewhich answer per query in oracle.tsv.
 # It is deliberately run with an almost empty environment so a developer's
 # TEXINPUTS/BIBINPUTS cannot change the committed answers.
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-QUERIES="$ROOT/crates/lrs-kpse/tests/queries.tsv"
-OUT="$ROOT/crates/lrs-kpse/tests/oracle.tsv"
+QUERIES="$ROOT/crates/pdflatex-rs-kpse/tests/queries.tsv"
+OUT="$ROOT/crates/pdflatex-rs-kpse/tests/oracle.tsv"
 KPSEWHICH=${KPSEWHICH:-$HOME/.TinyTeX/bin/x86_64-linux/kpsewhich}
 
 if [ ! -x "$KPSEWHICH" ]; then

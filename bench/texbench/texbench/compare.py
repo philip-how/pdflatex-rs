@@ -1,4 +1,4 @@
-"""Two-level PDF equality for the latex-rs compatibility profile.
+"""Two-level PDF equality for the pdflatex-rs compatibility profile.
 
 Gate level (PLAN "Compatibility profile", item 1): same page count and media
 boxes; same glyphs from the same fonts at the same positions; same paths,

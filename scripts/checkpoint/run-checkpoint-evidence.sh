@@ -23,7 +23,7 @@ mkdir -p "$EVIDENCE"
 echo "checkpoint evidence: root=$ROOT target=$TARGET tmp=$TMPDIR"
 echo "checkpoint evidence: git=$(git rev-parse HEAD)"
 CARGO_TARGET_DIR="$TARGET" LRS_CHECKPOINT_EVIDENCE_ROOT="$EVIDENCE" \
-  cargo test -j1 -p lrs-vm --lib checkpoint:: -- \
+  cargo test -j1 -p pdflatex-rs --lib checkpoint:: -- \
   --test-threads=1 --nocapture 2>&1 | tee "$EVIDENCE/results.log"
 
 if ! grep -q "test result: ok. 9 passed; 0 failed" "$EVIDENCE/results.log"; then

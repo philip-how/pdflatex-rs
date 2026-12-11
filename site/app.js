@@ -1,4 +1,4 @@
-/* Minimal progressive enhancements for latex-rs landing page.
+/* Minimal progressive enhancements for pdflatex-rs landing page.
    Everything renders and functions cleanly without JavaScript. */
 (function () {
   "use strict";

@@ -1,6 +1,6 @@
 # Documentation
 
-The primary engine is `lrs-vm`.  Start with the root
+The primary engine is `pdflatex-rs`.  Start with the root
 [`README.md`](../README.md).
 
 ## Native engine
@@ -12,7 +12,7 @@ The primary engine is `lrs-vm`.  Start with the root
   measured baseline benchmark.
 - [`trial/PERFORMANCE-PROFILE-2026-11-11.md`](trial/PERFORMANCE-PROFILE-2026-11-11.md)
   — long-document profile and the measured language-tracking correction.
-- [`../crates/lrs-vm/ARCHITECTURE.md`](../crates/lrs-vm/ARCHITECTURE.md) —
+- [`../crates/pdflatex-rs/ARCHITECTURE.md`](../crates/pdflatex-rs/ARCHITECTURE.md) —
   module ownership, state/format model and command handlers.
 - `trial/M*.md` — milestone design and acceptance records.  These are working
   trial records; their paths describe the native tree unless the document says
@@ -29,7 +29,7 @@ Legacy source, assets and historical reports are under
 - [`../legacy/BENCHMARK_BLOCKER.md`](../legacy/BENCHMARK_BLOCKER.md)
 
 Old benchmark claims and compatibility statements in those documents are
-history for the legacy engine, not native `lrs-vm` results.
+history for the legacy engine, not native `pdflatex-rs` results.
 
 ## Shared
 

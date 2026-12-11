@@ -1,7 +1,7 @@
 # Optional Warm Poppler Preview Worker
 
 Standalone out-of-process Poppler C++ rasterizer helper consumed by the
-crate-private `WarmPopplerPreviewRasterizer` backend in `crates/lrs-vm`.
+crate-private `WarmPopplerPreviewRasterizer` backend in `crates/pdflatex-rs`.
 
 - **Optional / out-of-VM**: not built by Cargo, no `build.rs`, no default
   native dependency, no automatic fallback or built-in deployment.
@@ -24,5 +24,5 @@ crate-private `WarmPopplerPreviewRasterizer` backend in `crates/lrs-vm`.
 ```bash
 POPPLER_CPP_INCLUDE_DIR=/path/to/poppler/cpp \
 POPPLER_CPP_LIB=/usr/lib/x86_64-linux-gnu/libpoppler-cpp.so.2 \
-  ./scripts/preview-worker/build.sh /var/tmp/lrs-poppler-worker
+  ./scripts/preview-worker/build.sh /var/tmp/pdflatex-rs-poppler-worker
 ```

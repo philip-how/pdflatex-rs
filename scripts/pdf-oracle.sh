@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate the committed PDF oracles used by crates/lrs-vm/tests/pdf_shipout.rs.
+# Regenerate the committed PDF oracles used by crates/pdflatex-rs/tests/pdf_shipout.rs.
 #
 # The oracle is the pinned pdfTeX 3.141592653-2.6-1.40.29 from TinyTeX.  Every
 # fixture is run with the same explicit source/options as the Rust test:
@@ -7,15 +7,15 @@
 #   pdftex -ini -etex -interaction=nonstopmode NAME.tex
 #
 # Tests never invoke pdfTeX; they compare against the committed PDFs in
-# crates/lrs-vm/tests/pdf/oracle/.  Accept non-zero pdfTeX exit status only if
+# crates/pdflatex-rs/tests/pdf/oracle/.  Accept non-zero pdfTeX exit status only if
 # the expected PDF was still written (some fixtures intentionally exercise
 # recoverable TeX diagnostics).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PDFDIR="$ROOT/crates/lrs-vm/tests/pdf"
+PDFDIR="$ROOT/crates/pdflatex-rs/tests/pdf"
 ORACLE="$PDFDIR/oracle"
-PRELUDE="$ROOT/crates/lrs-vm/tests/trace/prelude.tex"
+PRELUDE="$ROOT/crates/pdflatex-rs/tests/trace/prelude.tex"
 export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
 
 command -v pdftex >/dev/null || { echo "error: pdftex not found" >&2; exit 2; }
@@ -35,7 +35,7 @@ for tex in "${files[@]}"; do
     [ -f "$tex" ] || { echo "error: no such fixture: $tex" >&2; exit 2; }
     base=$(basename "$tex")
     name=${base%.tex}
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-pdf-oracle.XXXXXX")
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-pdf-oracle.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
     cp "$PRELUDE" "$tmp/prelude.tex"
     cp "$tex" "$tmp/$base"

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Generate expected .log files for the lrs-vm trace corpus.
+# Generate expected .log files for the pdflatex-rs trace corpus.
 #
 #   scripts/vm-oracle.sh [file.tex ...]
 #
-# With no arguments every crates/lrs-vm/tests/trace/*.tex except prelude.tex
+# With no arguments every crates/pdflatex-rs/tests/trace/*.tex except prelude.tex
 # is processed.  Each test runs in its own temporary directory (the test,
 # prelude.tex and aux/ are copied there), the pdfTeX log is normalized with
 # scripts/vm-normalize.py, and NAME.log is written next to NAME.tex.
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TRACE="$ROOT/crates/lrs-vm/tests/trace"
+TRACE="$ROOT/crates/pdflatex-rs/tests/trace"
 NORMALIZE="$ROOT/scripts/vm-normalize.py"
 
 export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
@@ -56,7 +56,7 @@ for tex in "${files[@]}"; do
         %!max-print-line=*) max_print=${first_line#%!max-print-line=} ;;
     esac
 
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-oracle.XXXXXX")
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-oracle.XXXXXX")
     trap 'rm -rf "$tmp"' EXIT
     # Copy every sibling .tex: traces may \input helper files from the same
     # directory, and the Rust runner does the same.

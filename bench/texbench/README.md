@@ -1,6 +1,6 @@
 # texbench: PLAN compatibility-profile harness
 
-Differential PDF tests for latex-rs against the pinned pdfLaTeX oracle.  The
+Differential PDF tests for pdflatex-rs against the pinned pdfLaTeX oracle.  The
 binding contract is `docs/trial/PLAN.md` ("Compatibility profile" and "Oracle
 and tests"), not this README.
 
@@ -129,12 +129,12 @@ combined.
 
 ## Candidate engines
 
-Build the selected candidate first: `cargo build --release -p lrs-vm` for the
+Build the selected candidate first: `cargo build --release -p pdflatex-rs` for the
 native format engine, or `cargo build --release -p lrs-cli` for the legacy
 pipeline.  Both binaries land in the workspace `target/release/`.
 
 - `--candidate old` (default): `target/release/lrs build {main} -o {pdf}`
-- `--candidate vm`: `target/release/lrs-vm -fmt=<format> -interaction=nonstopmode {main}`
+- `--candidate vm`: `target/release/pdflatex-rs -fmt=<format> -interaction=nonstopmode {main}`
 
 `--format` overrides the `.lfmt` path (default
 `target/release/latex.lfmt`).  A missing binary or format fails every case

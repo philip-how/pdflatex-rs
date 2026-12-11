@@ -36,7 +36,7 @@ def resolve_candidate(candidate: str, engine: list[str] | None = None,
             raise CandidateMissing(f"candidate missing: {binary}")
         return [str(binary), "build", "{main}", "-o", "{pdf}"], "old"
     if candidate == "vm":
-        binary = root / "target/release/lrs-vm"
+        binary = root / "target/release/pdflatex-rs"
         if not binary.is_file():
             raise CandidateMissing(f"candidate missing: {binary}")
         fmt = format_path or (root / "target/release/latex.lfmt")

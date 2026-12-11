@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce fmtutil's pdflatex format build with pdfTeX and lrs-vm and print
+# Reproduce fmtutil's pdflatex format build with pdfTeX and pdflatex-rs and print
 # the first normalized log difference.
 #
 #   scripts/vm-latex-fmt.sh [tracing]
@@ -15,7 +15,7 @@
 # with `\input pdflatex.ini` as the format source.  The wrapper only sets
 # the tracing parameters before latex.ltx is read, identically for both.
 #
-# LRS_VM selects the binary (default: target/release/lrs-vm); KEEP=1 keeps
+# PDFLATEX_RS_BIN selects the binary (default: target/release/pdflatex-rs); KEEP=1 keeps
 # the work directory (its path is always printed).
 set -euo pipefail
 
@@ -23,7 +23,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 export PATH="$HOME/.cargo/bin:$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
 
 TRACING=${1:-commands}
-LRS_VM=${LRS_VM:-$ROOT/target/release/lrs-vm}
+ENGINE=${PDFLATEX_RS_BIN:-${LRS_VM:-"$ROOT/target/release/pdflatex-rs"}}
 PDFTEX=${PDFTEX:-pdftex}
 NORMALIZE="$ROOT/scripts/vm-normalize.py"
 FIRST_DIFF="$ROOT/scripts/vm-first-diff.py"
@@ -32,7 +32,7 @@ FIRST_DIFF="$ROOT/scripts/vm-first-diff.py"
 ENGINE_TIMEOUT=${ENGINE_TIMEOUT:-45}
 
 command -v "$PDFTEX" >/dev/null || { echo "error: pdftex not found (TinyTeX?)" >&2; exit 1; }
-[ -x "$LRS_VM" ] || { echo "error: $LRS_VM not built (cargo build -p lrs-vm --release)" >&2; exit 1; }
+[ -x "$ENGINE" ] || { echo "error: $ENGINE not built (cargo build -p pdflatex-rs --release)" >&2; exit 1; }
 
 case "$TRACING" in
     commands) SETUP='\tracingcommands=3' ;;
@@ -41,7 +41,7 @@ case "$TRACING" in
     *) echo "error: tracing must be commands, full or none" >&2; exit 2 ;;
 esac
 
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-latex-fmt.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-latex-fmt.XXXXXX")
 cleanup() { [ "${KEEP:-0}" = 1 ] || rm -rf "$WORK"; }
 trap cleanup EXIT
 
@@ -81,11 +81,11 @@ echo "pdftex:  $(echo "$mid - $start" | bc) s, $(describe_status "$oracle_status
 
 start=$(date +%s.%N)
 set +e
-(cd "$WORK/ours" && (ulimit -f 1200000; timeout "$ENGINE_TIMEOUT" "$LRS_VM" "${args[@]}" </dev/null >/dev/null 2>&1))
+(cd "$WORK/ours" && (ulimit -f 1200000; timeout "$ENGINE_TIMEOUT" "$ENGINE" "${args[@]}" </dev/null >/dev/null 2>&1))
 ours_status=$?
 set -e
 mid=$(date +%s.%N)
-echo "lrs-vm:  $(echo "$mid - $start" | bc) s, $(describe_status "$ours_status")"
+echo "pdflatex-rs:  $(echo "$mid - $start" | bc) s, $(describe_status "$ours_status")"
 
 for engine in oracle ours; do
     if [ -f "$WORK/$engine/pdflatex.log" ]; then
@@ -118,7 +118,7 @@ set -e
 
 if [ "$oracle_status" -ne 0 ] || [ "$ours_status" -ne 0 ]; then
     echo "RESULT: ENGINE FAILED (pdftex: $(describe_status "$oracle_status");" \
-         "lrs-vm: $(describe_status "$ours_status"))"
+         "pdflatex-rs: $(describe_status "$ours_status"))"
     echo "The comparison above is of diagnostic prefixes only; NOT a pass."
     exit 3
 fi

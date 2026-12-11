@@ -4,7 +4,7 @@
 > LaTeX pipeline.  It remains buildable and its compatibility/benchmark
 > evidence is retained for reference, but it is **not** the primary engine.
 > In particular, the incremental-latency numbers below are historical legacy
-> results; they are not results of the native `lrs-vm` TeX interpreter.
+> results; they are not results of the native `pdflatex-rs` TeX interpreter.
 >
 > The primary engine is documented in [`../README.md`](../README.md).
 
@@ -33,7 +33,7 @@ document model and near-instant incremental previews.
 | `scripts/smoke.sh` | Legacy CLI example smoke test |
 
 The crates are workspace members, but the workspace default members are the
-native `lrs-vm` and `lrs-kpse` crates.  Build and test the legacy pipeline
+native `pdflatex-rs` and `pdflatex-rs-kpse` crates.  Build and test the legacy pipeline
 explicitly, for example with `-p lrs-cli` or `--workspace`.
 
 ## Design
@@ -95,7 +95,7 @@ corpus (see [`bench/RESULTS.md`](bench/RESULTS.md)):
 
 Cold compilation was 52.0 ms / 114.8 ms / 260.6 ms for the same corpus, also
 faster than pdflatex on this machine.  These numbers belong to the legacy
-incremental engine only and must not be presented as native `lrs-vm` results;
+incremental engine only and must not be presented as native `pdflatex-rs` results;
 the current native measurements are in
 [`../docs/trial/PERFORMANCE-PROFILE-2026-11-11.md`](../docs/trial/PERFORMANCE-PROFILE-2026-11-11.md).
 
@@ -137,7 +137,7 @@ package.  The supported subset and compatibility roadmap are documented in
 
 ## License
 
-The legacy pipeline crates are MIT OR Apache-2.0.  The native `lrs-vm` crate
+The legacy pipeline crates are MIT OR Apache-2.0.  The native `pdflatex-rs` crate
 is GPL-2.0-or-later; see the repository root
 [`../README.md`](../README.md#license).  Vendored Latin Modern fonts and the
 public-domain Liang hyphenation patterns retain their own notices; see

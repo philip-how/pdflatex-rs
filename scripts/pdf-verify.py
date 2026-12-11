@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare an lrs-vm PDF with its committed pinned-pdfTeX oracle.
+"""Compare an pdflatex-rs PDF with its committed pinned-pdfTeX oracle.
 
 Checks, independently:
   * page count;

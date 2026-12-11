@@ -2,8 +2,8 @@
 resolver = "2"
 # Primary native engine and its Rust TeX file resolver.
 members = [
-    "crates/lrs-vm",
-    "crates/lrs-kpse",
+    "crates/pdflatex-rs",
+    "crates/pdflatex-rs-kpse",
     # Historical LaTeX pipeline, kept buildable for compatibility and reports.
     "legacy/crates/lrs-tex",
     "legacy/crates/lrs-layout",
@@ -13,14 +13,14 @@ members = [
 ]
 # `cargo build` and `cargo test` without flags target the native engine only.
 # Use `cargo build -p lrs-cli` or `--workspace` for the legacy pipeline.
-default-members = ["crates/lrs-vm", "crates/lrs-kpse"]
+default-members = ["crates/pdflatex-rs", "crates/pdflatex-rs-kpse"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/philip-how/latex-rs"
+repository = "https://github.com/philip-how/pdflatex-rs"
 
 [workspace.dependencies]
 ttf-parser = "0.25"

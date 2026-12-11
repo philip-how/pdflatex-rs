@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>latex-rs — Real LaTeX, 8–10× Faster to Preview</title>
-  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively—8–10× faster warm-preview engine (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX) and live CLI watch previews via lrs-vm preview --watch.">
+  <title>pdflatex-rs — Real LaTeX, 8–10× Faster to Preview</title>
+  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively—8–10× faster warm-preview engine (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX) and live CLI watch previews via pdflatex-rs preview --watch.">
   <meta name="theme-color" content="#f7f2e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -15,8 +15,8 @@
 
   <header class="masthead">
     <div class="container masthead-inner">
-      <a class="brand" href="#top" aria-label="latex-rs home">
-        <span class="brand-mark">latex<span class="brand-rs">-rs</span></span>
+      <a class="brand" href="#top" aria-label="pdflatex-rs home">
+        <span class="brand-mark">pdflatex<span class="brand-rs">-rs</span></span>
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a href="#specimen">Specimen</a>
@@ -40,32 +40,30 @@
           </p>
           <h1 id="hero-heading">Real LaTeX, 8&ndash;10&times; faster to preview.</h1>
           <p class="hero-lead">
-            A from-scratch TeX engine in Rust&mdash;not a wrapper, not a lookalike.
+            A from-scratch TeX engine in Rust.
             Its warm-preview engine renders edits on a 27-page arXiv paper to a
             cropped viewport in <strong>28&ndash;34&nbsp;ms vs. 279&ndash;285&nbsp;ms</strong>
-            for fresh <code>pdfTeX</code> with zero differing pixels&mdash;and now
-            powers live CLI watch previews via <code>lrs-vm preview --watch</code>
-            alongside full-document PDF compiles.
+            for fresh <code>pdfTeX</code> with zero differing pixels. Run <code>pdflatex-rs preview --watch</code>
+            for live previews, or compile the full document to PDF.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#warm-preview">See the benchmark</a>
             <a class="btn btn-secondary" href="#preview-cli">Try preview --watch</a>
           </div>
           <p class="repo-note">
-            <a href="https://github.com/philip-how/latex-rs">GitHub repository</a>
-            &middot; private while the public release is prepared
+            <a href="https://github.com/philip-how/pdflatex-rs">GitHub repository</a>
           </p>
         </div>
 
         <aside class="pipeline-plate" aria-label="Native engine execution pipeline">
           <div class="plate-header">
             <span class="plate-title">From TeX to PDF</span>
-            <span class="plate-sub">lrs-kpse &rarr; lrs-vm &rarr; PDF</span>
+            <span class="plate-sub">pdflatex-rs-kpse &rarr; pdflatex-rs &rarr; PDF</span>
           </div>
 
           <svg class="pipeline-svg" viewBox="0 0 460 228" role="img" aria-labelledby="pipeline-svg-title pipeline-svg-desc">
-            <title id="pipeline-svg-title">latex-rs native compilation pipeline</title>
-            <desc id="pipeline-svg-desc">Installed TeX Live data files flow through lrs-kpse into lrs-vm, which loads a native .lfmt format snapshot and ships PDF output directly without calling external TeX binaries.</desc>
+            <title id="pipeline-svg-title">pdflatex-rs native compilation pipeline</title>
+            <desc id="pipeline-svg-desc">Installed TeX Live data files flow through pdflatex-rs-kpse into pdflatex-rs, which loads a native .lfmt format snapshot and ships PDF output directly without calling external TeX binaries.</desc>
 
             <!-- Background subtle grid -->
             <rect x="0.5" y="0.5" width="459" height="227" rx="3" fill="#fbf8f0" stroke="#d5cbb8"/>
@@ -79,9 +77,9 @@
             <line x1="230" y1="60" x2="230" y2="78" stroke="#942525" stroke-width="1.5"/>
             <polygon points="225,75 235,75 230,82" fill="#942525"/>
 
-            <!-- Step 2: lrs-kpse -->
+            <!-- Step 2: pdflatex-rs-kpse -->
             <rect x="18" y="83" width="194" height="58" rx="2" fill="#fffdf7" stroke="#191714" stroke-width="1.2"/>
-            <text x="30" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#942525">crates/lrs-kpse</text>
+            <text x="30" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#942525">crates/pdflatex-rs-kpse</text>
             <text x="30" y="119" font-family="Georgia, serif" font-size="11" fill="#191714">Pure-Rust kpathsea resolver</text>
             <text x="30" y="133" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#5f584d">Reads texmf.cnf &amp; ls-R in-process</text>
 
@@ -89,9 +87,9 @@
             <line x1="212" y1="112" x2="244" y2="112" stroke="#942525" stroke-width="1.5"/>
             <polygon points="241,107 241,117 248,112" fill="#942525"/>
 
-            <!-- Step 3: lrs-vm -->
+            <!-- Step 3: pdflatex-rs -->
             <rect x="249" y="83" width="193" height="58" rx="2" fill="#1c1916" stroke="#1c1916"/>
-            <text x="261" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#f2a199">crates/lrs-vm</text>
+            <text x="261" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#f2a199">crates/pdflatex-rs</text>
             <text x="261" y="119" font-family="Georgia, serif" font-size="11" fill="#fffdf7">TeX82 · e-TeX · pdfTeX VM</text>
             <text x="261" y="133" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#c7beb0">Dumps &amp; loads genuine .lfmt</text>
 
@@ -219,7 +217,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         </div>
 
         <p class="specimen-caption">
-          <span><a href="knuth-plass.pdf">Open the real PDF compiled by latex-rs</a></span>
+          <span><a href="knuth-plass.pdf">Open the real PDF compiled by pdflatex-rs</a></span>
           <span>In the wild: 11 of 11 arXiv papers matched pdfTeX exactly across 198 pages &middot; <a href="papers.html">11-paper report</a></span>
         </p>
       </div>
@@ -270,12 +268,12 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
 
             <div class="bench-row bar-lrs">
               <div class="bench-label">
-                <strong>latex-rs warm preview</strong>
+                <strong>pdflatex-rs warm preview</strong>
               </div>
               <div
                 class="bar-track"
                 role="img"
-                aria-label="latex-rs early edit median: 34.3 milliseconds (11.4% of 300 ms scale; 26.7 ms compile/export and 7.7 ms warm Poppler raster)">
+                aria-label="pdflatex-rs early edit median: 34.3 milliseconds (11.4% of 300 ms scale; 26.7 ms compile/export and 7.7 ms warm Poppler raster)">
                 <div class="bar-total" style="--total-pct: 11.43%;"></div>
                 <div class="bar-phases">
                   <div class="bar-seg-compile" style="--compile-pct: 8.90%;"></div>
@@ -321,12 +319,12 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
 
             <div class="bench-row bar-lrs">
               <div class="bench-label">
-                <strong>latex-rs warm preview</strong>
+                <strong>pdflatex-rs warm preview</strong>
               </div>
               <div
                 class="bar-track"
                 role="img"
-                aria-label="latex-rs late edit median: 27.7 milliseconds (9.2% of 300 ms scale; 21.6 ms compile/export and 6.1 ms warm Poppler raster)">
+                aria-label="pdflatex-rs late edit median: 27.7 milliseconds (9.2% of 300 ms scale; 21.6 ms compile/export and 6.1 ms warm Poppler raster)">
                 <div class="bar-total" style="--total-pct: 9.23%;"></div>
                 <div class="bar-phases">
                   <div class="bar-seg-compile" style="--compile-pct: 7.20%;"></div>
@@ -374,7 +372,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
           <div class="bench-legend">
             <span class="legend-item">
               <span class="swatch swatch-lrs" aria-hidden="true"></span>
-              latex-rs warm preview
+              pdflatex-rs warm preview
             </span>
             <span class="legend-item">
               <span class="swatch swatch-pdftex" aria-hidden="true"></span>
@@ -409,7 +407,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="step-num" aria-hidden="true">1</div>
             <div class="step-body">
               <h3>Build the engine</h3>
-              <p>TinyTeX under <code>~/.TinyTeX</code> is found automatically; otherwise point <code>LRS_TINYTEX_BIN</code> at your TeX binary directory.</p>
+              <p>TinyTeX under <code>~/.TinyTeX</code> is found automatically; otherwise point <code>PDFLATEX_RS_TINYTEX_BIN</code> at your TeX binary directory.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; build</span>
@@ -420,8 +418,8 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
                     Copy
                   </button>
                 </div>
-                <pre class="cmd-pre" id="cmd-build"><code>git clone https://github.com/philip-how/latex-rs.git
-cd latex-rs
+                <pre class="cmd-pre" id="cmd-build"><code>git clone https://github.com/philip-how/pdflatex-rs.git
+cd pdflatex-rs
 cargo build --release</code></pre>
               </div>
             </div>
@@ -431,7 +429,7 @@ cargo build --release</code></pre>
             <div class="step-num" aria-hidden="true">2</div>
             <div class="step-body">
               <h3>Dump a native pdflatex format</h3>
-              <p><code>lrs-vm</code> builds its own <code>.lfmt</code> straight from your installed <code>pdflatex.ini</code> and <code>latex.ltx</code>.</p>
+              <p><code>pdflatex-rs</code> builds its own <code>.lfmt</code> straight from your installed <code>pdflatex.ini</code> and <code>latex.ltx</code>.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; format snapshot</span>
@@ -442,9 +440,9 @@ cargo build --release</code></pre>
                     Copy
                   </button>
                 </div>
-                <pre class="cmd-pre" id="cmd-format"><code>mkdir -p ./lrs-format &amp;&amp; cd ./lrs-format
+                <pre class="cmd-pre" id="cmd-format"><code>mkdir -p ./pdflatex-rs-format &amp;&amp; cd ./pdflatex-rs-format
 printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
-../target/release/lrs-vm -ini -jobname=pdflatex \
+../target/release/pdflatex-rs -ini -jobname=pdflatex \
   -progname=pdflatex '*fmtbuild.tex'</code></pre>
               </div>
             </div>
@@ -454,7 +452,7 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             <div class="step-num" aria-hidden="true">3</div>
             <div class="step-body">
               <h3>Compile a document</h3>
-              <p>Drop the <a href="#specimen"><code>knuth-plass.tex</code> specimen</a> into <code>lrs-format</code> and ship a PDF straight from Rust.</p>
+              <p>Drop the <a href="#specimen"><code>knuth-plass.tex</code> specimen</a> into <code>pdflatex-rs-format</code> and ship a PDF straight from Rust.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; compile</span>
@@ -465,7 +463,7 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
                     Copy
                   </button>
                 </div>
-                <pre class="cmd-pre" id="cmd-compile"><code>../target/release/lrs-vm -fmt=./pdflatex.lfmt \
+                <pre class="cmd-pre" id="cmd-compile"><code>../target/release/pdflatex-rs -fmt=./pdflatex.lfmt \
   -progname=pdflatex -interaction=nonstopmode knuth-plass.tex</code></pre>
               </div>
             </div>
@@ -475,7 +473,7 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
             <div class="step-num" aria-hidden="true">4</div>
             <div class="step-body">
               <h3>Watch and preview live (Linux)</h3>
-              <p>Keep one warm checkpointed session alive with <code>lrs-vm preview --watch</code> to publish a PNG outside the document directory on each save (full page by default). Add <code>--page-only</code> so warm saves update only the selected page PNG (the PDF and cross-references update on a full build), and <code>--viewport X,Y,W,H</code> to crop a fixed top-left rectangle in pixels at <code>--dpi</code>. Uses <code>pdftoppm</code> by default, or pass <code>--worker /var/tmp/lrs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
+              <p>Keep one warm checkpointed session alive with <code>pdflatex-rs preview --watch</code> to publish a PNG outside the document directory on each save (full page by default). Add <code>--page-only</code> so warm saves update only the selected page PNG (the PDF and cross-references update on a full build), and <code>--viewport X,Y,W,H</code> to crop a fixed top-left rectangle in pixels at <code>--dpi</code>. Uses <code>pdftoppm</code> by default, or pass <code>--worker /var/tmp/pdflatex-rs-poppler-worker</code> for the optional warm Poppler worker (<code>scripts/preview-worker/README.md</code>).</p>
               <p>In a paired warm-worker CLI run on <code>arXiv 2401.02010</code> (<code>--watch --page-only</code>, 150&nbsp;DPI, 10 measured edits per arm/page), save-to-PNG medians are <strong>52.0&nbsp;ms</strong> (page&nbsp;2) / <strong>38.4&nbsp;ms</strong> (page&nbsp;27) full-page (1275&times;1650) and <strong>42.4&nbsp;ms</strong> / <strong>29.4&nbsp;ms</strong> cropped (900&times;600 via <code>--viewport 150,700,900,600</code>), with exact decoded region pixels&mdash;end-to-end CLI PNG saves, separate from the historical 28&ndash;34&nbsp;ms (8&ndash;10&times;) engine-to-RGBA benchmark above.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
@@ -487,7 +485,7 @@ printf '\\input pdflatex.ini\n' &gt; fmtbuild.tex
                     Copy
                   </button>
                 </div>
-                <pre class="cmd-pre" id="cmd-preview"><code>../target/release/lrs-vm preview --watch \
+                <pre class="cmd-pre" id="cmd-preview"><code>../target/release/pdflatex-rs preview --watch \
   --fmt ./pdflatex.lfmt --page 1 \
   -o /tmp/knuth-plass.png knuth-plass.tex
 <span class="cmd-comment"># Faster warm loop: --watch --page-only --viewport 150,700,900,600 (27-page paper</span>

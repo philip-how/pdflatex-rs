@@ -21,7 +21,7 @@ inline constexpr uint16_t REQ_KNOWN_FLAGS   = REQ_FLAG_VIEWPORT;
 
 inline constexpr uint32_t HELLO_FLAG_CAN_RENDER = 0x0001u;
 
-// Bounds matching crates/lrs-vm/src/session/preview_raster.rs defaults.
+// Bounds matching crates/pdflatex-rs/src/session/preview_raster.rs defaults.
 inline constexpr size_t   MAX_PDF_BYTES     = 32u * 1024u * 1024u;
 inline constexpr uint32_t MAX_DPI           = 600u;
 inline constexpr uint32_t MAX_WIDTH         = 8192u;

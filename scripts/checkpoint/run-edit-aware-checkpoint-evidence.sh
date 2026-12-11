@@ -27,7 +27,7 @@ mkdir -p "$EVIDENCE"
 echo "edit-aware evidence: root=$ROOT target=$TARGET tmp=$TMPDIR"
 echo "edit-aware evidence: git=$(git rev-parse HEAD)"
 CARGO_TARGET_DIR="$TARGET" LRS_CHECKPOINT_EVIDENCE_ROOT="$EVIDENCE" \
-  cargo test --locked --offline -j1 -p lrs-vm --lib checkpoint:: -- \
+  cargo test --locked --offline -j1 -p pdflatex-rs --lib checkpoint:: -- \
   --test-threads=1 --nocapture 2>&1 | tee "$EVIDENCE/results.log"
 
 if ! grep -q "test result: ok. 15 passed; 0 failed" "$EVIDENCE/results.log"; then
@@ -37,7 +37,7 @@ fi
 
 if [[ -f "$RETAINED_FORMAT" ]]; then
   LRS_REAL_FORMAT="$RETAINED_FORMAT" CARGO_TARGET_DIR="$TARGET" \
-    cargo test --locked --offline -j1 -p lrs-vm --test format \
+    cargo test --locked --offline -j1 -p pdflatex-rs --test format \
     actual_real_format_map_and_primitives -- --ignored --nocapture \
     2>&1 | tee "$EVIDENCE/retained-format.log"
 else

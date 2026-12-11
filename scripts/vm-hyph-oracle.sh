@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate crates/lrs-vm/tests/hyphenation-en-us.tsv from pdfTeX.
+# Regenerate crates/pdflatex-rs/tests/hyphenation-en-us.tsv from pdfTeX.
 #
 # The oracle loads the hyph-utf8 American English pattern file the way
 # LaTeX's hyphen.cfg/language.dat does for `usenglishmax': language.dat
@@ -11,13 +11,13 @@
 #
 #   scripts/vm-hyph-oracle.sh [output.tsv]
 #
-# This script is the test oracle only; lrs-vm never invokes pdfTeX.
+# This script is the test oracle only; pdflatex-rs never invokes pdfTeX.
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-WORDS="$ROOT/crates/lrs-vm/tests/hyphenation-words.txt"
-OUT=${1:-"$ROOT/crates/lrs-vm/tests/hyphenation-en-us.tsv"}
+WORDS="$ROOT/crates/pdflatex-rs/tests/hyphenation-words.txt"
+OUT=${1:-"$ROOT/crates/pdflatex-rs/tests/hyphenation-en-us.tsv"}
 
 export PATH="$HOME/.TinyTeX/bin/x86_64-linux:${PATH}"
 command -v pdftex >/dev/null || { echo "error: pdftex not found (TinyTeX?)" >&2; exit 1; }
@@ -28,7 +28,7 @@ patterns=$(kpsewhich hyph-en-us.tex)
 loader=$(kpsewhich loadhyph-en-us.tex)
 [ -n "$loader" ] || { echo "error: loadhyph-en-us.tex not found" >&2; exit 1; }
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-hyph.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-hyph.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 cp "$patterns" "$tmp/hyph-en-us.tex"
 cp "$loader" "$tmp/loadhyph-en-us.tex"

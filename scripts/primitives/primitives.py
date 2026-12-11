@@ -759,19 +759,19 @@ def load_json(path: Path, default=None):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def lrs_vm_binary() -> Path:
+def pdflatex_rs_binary() -> Path:
     """The engine binary whose `--list-primitives` fills the status column."""
-    env = os.environ.get("LRS_VM")
-    return Path(env) if env else ROOT / "target" / "debug" / "lrs-vm"
+    env = os.environ.get("PDFLATEX_RS_BIN") or os.environ.get("LRS_VM")
+    return Path(env) if env else ROOT / "target" / "debug" / "pdflatex-rs"
 
 
 def implemented_primitives() -> set[str]:
-    """Registered primitive names, as reported by `lrs-vm --list-primitives`."""
-    binary = lrs_vm_binary()
+    """Registered primitive names, as reported by `pdflatex-rs --list-primitives`."""
+    binary = pdflatex_rs_binary()
     if not binary.exists():
         raise SystemExit(
-            f"{binary} not found; run `cargo build -p lrs-vm` first "
-            "(or set LRS_VM to the binary)"
+            f"{binary} not found; run `cargo build -p pdflatex-rs` first "
+            "(or set PDFLATEX_RS_BIN to the binary)"
         )
     result = subprocess.run(
         [str(binary), "--list-primitives"],
@@ -889,7 +889,7 @@ def render() -> None:
     )
     out.append(
         f"- Status: **{len(implemented & set(prims))} implemented**, "
-        f"**{len(set(prims) - implemented)} missing** (from `lrs-vm --list-primitives`).\n"
+        f"**{len(set(prims) - implemented)} missing** (from `pdflatex-rs --list-primitives`).\n"
     )
 
     out.append("## Measurement method\n")

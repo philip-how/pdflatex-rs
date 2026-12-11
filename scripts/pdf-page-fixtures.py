@@ -14,7 +14,7 @@ their CMaps.  Neither script is a production renderer.
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "crates/lrs-vm/tests/pdf/assets"
+OUT = ROOT / "crates/pdflatex-rs/tests/pdf/assets"
 
 
 def stream(body: bytes, extra: bytes = b"") -> bytes:

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Compare pdfTeX's log with lrs-vm's log for one trace test.
+# Compare pdfTeX's log with pdflatex-rs's log for one trace test.
 #
 #   scripts/vm-diff.sh file.tex
 #
 # Both engines run in separate temporary directories containing the test,
 # prelude.tex and aux/.  The two logs are normalized and diffed; the exit
-# status is 0 iff they are identical.  LRS_VM can point at another binary.
+# status is 0 iff they are identical.  PDFLATEX_RS_BIN can point at another binary.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TRACE="$ROOT/crates/lrs-vm/tests/trace"
+TRACE="$ROOT/crates/pdflatex-rs/tests/trace"
 NORMALIZE="$ROOT/scripts/vm-normalize.py"
-LRS_VM=${LRS_VM:-"$ROOT/target/debug/lrs-vm"}
+ENGINE=${PDFLATEX_RS_BIN:-${LRS_VM:-"$ROOT/target/debug/pdflatex-rs"}}
 
 export PATH="$HOME/.TinyTeX/bin/x86_64-linux:$PATH"
 
@@ -22,7 +22,7 @@ fi
 tex=$1
 [ -f "$tex" ] || { echo "error: no such file: $tex" >&2; exit 2; }
 command -v pdftex >/dev/null || { echo "error: pdftex not found (TinyTeX?)" >&2; exit 2; }
-[ -x "$LRS_VM" ] || { echo "error: lrs-vm binary not found: $LRS_VM" >&2; exit 2; }
+[ -x "$ENGINE" ] || { echo "error: pdflatex-rs binary not found: $ENGINE" >&2; exit 2; }
 
 if [ "$(head -n 1 "$tex")" = "%!format=latex" ]; then
     echo "skip: $tex needs the LaTeX format (runner skips it for now)" >&2
@@ -46,15 +46,15 @@ prepare() {
     fi
 }
 
-pdf_tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-diff-pdf.XXXXXX")
-vm_tmp=$(mktemp -d "${TMPDIR:-/tmp}/lrs-vm-diff-vm.XXXXXX")
+pdf_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-diff-pdf.XXXXXX")
+vm_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pdflatex-rs-diff-vm.XXXXXX")
 trap 'rm -rf "$pdf_tmp" "$vm_tmp"' EXIT
 prepare "$pdf_tmp"
 prepare "$vm_tmp"
 
 set +e
 (cd "$pdf_tmp" && pdftex -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1)
-(cd "$vm_tmp" && "$LRS_VM" -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1)
+(cd "$vm_tmp" && "$ENGINE" -ini -etex -interaction=nonstopmode "$base" >/dev/null 2>&1)
 set -e
 
 if [ ! -f "$pdf_tmp/$name.log" ]; then
@@ -62,14 +62,14 @@ if [ ! -f "$pdf_tmp/$name.log" ]; then
     exit 2
 fi
 if [ ! -f "$vm_tmp/$name.log" ]; then
-    echo "error: lrs-vm produced no log for $base" >&2
+    echo "error: pdflatex-rs produced no log for $base" >&2
     exit 2
 fi
 
 python3 "$NORMALIZE" <"$pdf_tmp/$name.log" >"$pdf_tmp/expected.log"
 python3 "$NORMALIZE" <"$vm_tmp/$name.log" >"$vm_tmp/actual.log"
 
-if diff -u --label "pdftex/$name.log" --label "lrs-vm/$name.log" \
+if diff -u --label "pdftex/$name.log" --label "pdflatex-rs/$name.log" \
         "$pdf_tmp/expected.log" "$vm_tmp/actual.log"; then
     :
 else

@@ -39,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         execute = sub.add_parser(action, help=help_text)
         if action == "run":
             execute.add_argument("--candidate", choices=["old", "vm"], default="old",
-                                 help="old: target/release/lrs; vm: target/release/lrs-vm with -fmt=FILE")
+                                 help="old: target/release/lrs; vm: target/release/pdflatex-rs with -fmt=FILE")
             execute.add_argument("--engine", type=argv_json,
                                  help="Advanced: explicit JSON argv override with {main}/{pdf} placeholders")
             execute.add_argument("--format", type=Path,

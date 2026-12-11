@@ -388,10 +388,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lrs-kpse"
-version = "0.1.0"
-
-[[package]]
 name = "lrs-layout"
 version = "0.1.0"
 dependencies = [
@@ -421,21 +417,6 @@ version = "0.1.0"
 dependencies = [
  "rustc-hash",
  "unicode-normalization",
-]
-
-[[package]]
-name = "lrs-vm"
-version = "0.1.0"
-dependencies = [
- "bincode",
- "flate2",
- "libc",
- "lopdf",
- "lrs-kpse",
- "md-5",
- "serde",
- "sha2",
- "zlib-rs",
 ]
 
 [[package]]
@@ -558,6 +539,25 @@ dependencies = [
  "libc",
  "objc2-core-foundation",
 ]
+
+[[package]]
+name = "pdflatex-rs"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "flate2",
+ "libc",
+ "lopdf",
+ "md-5",
+ "pdflatex-rs-kpse",
+ "serde",
+ "sha2",
+ "zlib-rs",
+]
+
+[[package]]
+name = "pdflatex-rs-kpse"
+version = "0.1.0"
 
 [[package]]
 name = "png"

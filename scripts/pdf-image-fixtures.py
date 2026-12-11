@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "crates/lrs-vm/tests/pdf/assets"
+OUT = ROOT / "crates/pdflatex-rs/tests/pdf/assets"
 
 
 def chunk(kind: bytes, body: bytes) -> bytes:

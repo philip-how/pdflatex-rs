@@ -138,6 +138,6 @@ def build() -> bytes:
 
 
 if __name__ == "__main__":
-    path = Path(__file__).resolve().parents[1] / "crates/lrs-vm/tests/pdf/assets/pdf-infodict.pdf"
+    path = Path(__file__).resolve().parents[1] / "crates/pdflatex-rs/tests/pdf/assets/pdf-infodict.pdf"
     path.write_bytes(build())
     print(path)

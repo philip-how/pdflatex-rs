@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the committed same-FontName Type 1 test asset.
 
-`crates/lrs-vm/tests/pdf/assets/boldalias.pfb` is the installed cmbx10.pfb
+`crates/pdflatex-rs/tests/pdf/assets/boldalias.pfb` is the installed cmbx10.pfb
 with only the clear-segment `/FontName /CMBX10` changed to `/FontName /CMR10`
 and that PFB segment length updated.  The encrypted program, metrics, widths
 and outlines are untouched.  This is test data for the source `fd_tree`
@@ -39,7 +39,7 @@ def main() -> None:
         raise SystemExit(f"{source}: /FontName /CMBX10 not found in clear segment")
     target = (
         pathlib.Path(__file__).resolve().parent.parent
-        / "crates/lrs-vm/tests/pdf/assets/boldalias.pfb"
+        / "crates/pdflatex-rs/tests/pdf/assets/boldalias.pfb"
     )
     target.write_bytes(data[:2] + struct.pack("<I", len(renamed)) + renamed + data[6 + length :])
     print(f"wrote {target} ({target.stat().st_size} bytes)")
