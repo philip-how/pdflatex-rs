@@ -105,7 +105,11 @@ fn tex_binary_directory_accepts_both_names_and_prefers_the_current_name() {
         )
         .expect("write resolver probe");
     }
-    fs::write(dir.join("main.tex"), "\\input env-probe.tex\n").expect("write source");
+    fs::write(
+        dir.join("main.tex"),
+        "\\catcode`\\{=1\n\\catcode`\\}=2\n\\input env-probe.tex\n",
+    )
+    .expect("write source");
 
     for (current_bin, legacy_bin, expected) in [
         (None, Some(&legacy), "legacy tree"),
