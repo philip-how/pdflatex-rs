@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="latex-rs">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="pdflatex-rs">
   <rect x="2" y="2" width="60" height="60" rx="8" fill="#faf6ee" stroke="#191714" stroke-width="2.5"/>
   <rect x="6" y="6" width="52" height="52" rx="4" fill="none" stroke="#c8bda8" stroke-width="1"/>
-  <text x="15" y="42" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" fill="#191714">L</text>
+  <text x="12" y="42" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-weight="700" fill="#191714">P</text>
   <text x="31" y="47" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-style="italic" font-weight="700" fill="#942525">rs</text>
 </svg>
