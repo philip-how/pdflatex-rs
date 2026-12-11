@@ -8,6 +8,7 @@
 
 use std::time::Instant;
 
+use pdflatex_rs::Vm;
 use pdflatex_rs::cmd::BATCH_MODE;
 use pdflatex_rs::cmd::{CALL, RELAX, STOP};
 use pdflatex_rs::eqtb::{Meaning, Payload};
