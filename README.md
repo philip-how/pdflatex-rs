@@ -1,6 +1,6 @@
 # latex-rs
 
-A TeX engine fully rewritten in Rust with pdfTeX compatibility, and **10x faster interactive editing performance**. This project was primarily an experiment to see the capabilities of Large Language Models on these kind of long mega-projects, with very little human intervention and no human-written code. 
+A TeX engine fully rewritten in Rust with pdfTeX compatibility, and **10x faster interactive editing performance**. This project was primarily an experiment to see the capabilities of LLMs on these kind of long mega-projects, with very little human intervention and no human-written code. 
 
 The workflow for this project was initially Deepseek V4.1 1017 in a loop alone, however eventually this hit a wall performance wise, so the project was restarted from scratch with an alternative approach.
 
