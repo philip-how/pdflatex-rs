@@ -16,7 +16,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use pdflatex_rs_kpse::{Format, Kpse};
 
@@ -528,6 +528,11 @@ pub(crate) struct DerivedSourceBaseline {
     pub(crate) current_inode: Option<(u64, u64)>,
 }
 
+const MAX_IDENTITY_LINES_CACHE_ENTRIES: usize = 4096;
+
+/// Stores line counts and digests keyed by the freshly verified raw SHA-256.
+type IdentityLinesCache = Arc<Mutex<HashMap<[u8; 32], (usize, [u8; 32])>>>;
+
 /// Immutable read-only readset evidence captured once per `SessionSnapshot`
 /// and shared across admissions and derived attempts via `Arc`.
 ///
@@ -541,6 +546,7 @@ pub(crate) struct CapturedReadset {
     pub(crate) policy: ObservationPolicy,
     pub(crate) local_baseline: Arc<LocalBaselineFingerprint>,
     pub(crate) resolver_baseline: Arc<ResolverBaselineIdentity>,
+    identity_lines_cache: IdentityLinesCache,
 }
 
 pub(crate) fn is_readset_observation(event: &Observation) -> bool {
@@ -575,6 +581,7 @@ pub(crate) fn capture_readset_evidence(vm: &crate::Vm) -> Option<Arc<CapturedRea
         policy: ledger.policy(),
         local_baseline,
         resolver_baseline,
+        identity_lines_cache: IdentityLinesCache::default(),
     }))
 }
 
@@ -597,6 +604,7 @@ pub(crate) struct EditReadset {
     pub(crate) env_sha256: [u8; 32],
     pub(crate) cwd: PathBuf,
     pub(crate) resolver: Arc<Kpse>,
+    identity_lines_cache: IdentityLinesCache,
 }
 
 #[derive(Clone)]
@@ -1282,6 +1290,7 @@ impl EditReadset {
             env_sha256: self.env_sha256,
             cwd: self.cwd.clone(),
             resolver: Arc::clone(&self.resolver),
+            identity_lines_cache: IdentityLinesCache::default(),
         }
     }
 }
@@ -1309,20 +1318,32 @@ struct VerifiedExternalFile {
 }
 
 impl VerifiedExternalFile {
-    fn identity_lines(&mut self) -> (usize, [u8; 32]) {
+    fn identity_lines(&mut self, cache: &IdentityLinesCache) -> (usize, [u8; 32]) {
         if let Some(lines) = self.identity_lines {
             return lines;
         }
-        let raw = self
-            .bytes
-            .as_deref()
-            .expect("pre-scanned SourceOpen file retained raw bytes");
-        let computed = super::observation::identity_lines_count_and_sha256(raw);
-        self.identity_lines = Some(computed);
+        let cached = cache
+            .lock()
+            .ok()
+            .and_then(|lines| lines.get(&self.raw_sha256).copied());
+        let lines = cached.unwrap_or_else(|| {
+            let raw = self
+                .bytes
+                .as_deref()
+                .expect("pre-scanned SourceOpen file retained raw bytes");
+            let computed = super::observation::identity_lines_count_and_sha256(raw);
+            if let Ok(mut lines) = cache.lock() {
+                if lines.len() < MAX_IDENTITY_LINES_CACHE_ENTRIES {
+                    lines.insert(self.raw_sha256, computed);
+                }
+            }
+            computed
+        });
+        self.identity_lines = Some(lines);
         if !self.keep_bytes_for_range {
             self.bytes = None;
         }
-        computed
+        lines
     }
 }
 
@@ -1705,7 +1726,7 @@ fn validate_readset_with_cache<'a>(
                         target.id.display().to_string(),
                     ));
                 }
-                let (actual_count, actual_sha) = file.identity_lines();
+                let (actual_count, actual_sha) = file.identity_lines(&readset.identity_lines_cache);
                 if actual_count != *line_count || actual_sha != *lines_sha {
                     return Err(EditMismatch::new(
                         "ExternalSourceLinesChanged",
@@ -3485,6 +3506,7 @@ fn build_readset(
             env_sha256: env_sha256(&session.env.vars),
             cwd: session.env.cwd.clone(),
             resolver: Arc::clone(session.resolver()),
+            identity_lines_cache: Arc::clone(&captured.identity_lines_cache),
         });
     }
     let ledger = snapshot
@@ -3523,6 +3545,7 @@ fn build_readset(
         env_sha256: env_sha256(&session.env.vars),
         cwd: session.env.cwd.clone(),
         resolver,
+        identity_lines_cache: IdentityLinesCache::default(),
     })
 }
 
@@ -3814,6 +3837,7 @@ mod validate_readset_read_tests {
                 env_sha256: env_sha256(&env_map),
                 cwd: canonical_root,
                 resolver,
+                identity_lines_cache: IdentityLinesCache::default(),
             };
             ReadFixture {
                 root,
@@ -4339,5 +4363,113 @@ mod validate_readset_read_tests {
                 .category,
             "ExternalInputChanged"
         );
+    }
+
+    #[test]
+    fn identity_lines_memo_preserves_readset_checks() {
+        let fixture = ReadFixture::new("identity-lines-memo");
+        let data = b"alpha line  \r\nbeta line\n";
+        let target = fixture.write_external_file("pkg_src.tex", data);
+        let raw_sha256 = crate::checkpoint::sha256(data);
+        let (line_count, lines_sha256) =
+            super::super::observation::identity_lines_count_and_sha256(data);
+        let mut readset = fixture.readset_with_read(
+            target.clone(),
+            ReadMode::Range {
+                offset: 1,
+                requested: 3,
+                returned: 3,
+            },
+            crate::checkpoint::sha256(&data[1..4]),
+            raw_sha256,
+        );
+        let source_open = |line_count, translated_lines_sha256| Observation::SourceOpen {
+            seq: 0,
+            file_index: 1,
+            target: target.clone(),
+            origin: SourceOrigin::Disk,
+            raw_len: data.len() as u64,
+            raw_sha256,
+            translated_lines_sha256,
+            line_count,
+            xord_sha256: [0; 32],
+        };
+        Arc::make_mut(&mut readset.observations).insert(0, source_open(line_count, lines_sha256));
+
+        validate_readset(&readset, &fixture.main).expect("first validation populates the memo");
+        assert_eq!(
+            readset.identity_lines_cache.lock().unwrap().get(&raw_sha256),
+            Some(&(line_count, lines_sha256))
+        );
+        validate_readset(&readset, &fixture.main).expect("warm memo preserves the partial range");
+
+        let mut wrong_lines_sha256 = lines_sha256;
+        wrong_lines_sha256[0] ^= 1;
+        for forged in [
+            source_open(line_count + 1, lines_sha256),
+            source_open(line_count, wrong_lines_sha256),
+        ] {
+            let mut forged_readset = readset.clone();
+            Arc::make_mut(&mut forged_readset.observations)[0] = forged;
+            assert_eq!(
+                validate_readset(&forged_readset, &fixture.main)
+                    .expect_err("cached bytes still require the correct line evidence")
+                    .category,
+                "ExternalSourceLinesChanged"
+            );
+        }
+
+        let before = std::fs::metadata(&target.id).unwrap();
+        let mtime = before.modified().unwrap();
+        let mut changed = data.to_vec();
+        changed[0] = b'A';
+        std::fs::write(&target.id, changed).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&target.id)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+        let after = std::fs::metadata(&target.id).unwrap();
+        assert_eq!(after.len(), before.len());
+        assert_eq!((after.dev(), after.ino()), (before.dev(), before.ino()));
+        assert_eq!(after.modified().unwrap(), mtime);
+        assert_eq!(
+            validate_readset(&readset, &fixture.main)
+                .expect_err("cached line evidence still requires a fresh raw hash")
+                .category,
+            "ExternalSourceChanged"
+        );
+
+        let replacement = target.id.with_extension("tmp");
+        std::fs::write(&replacement, data).unwrap();
+        std::fs::rename(&replacement, &target.id).unwrap();
+        assert_eq!(
+            validate_readset(&readset, &fixture.main)
+                .expect_err("cached bytes still require the captured inode")
+                .category,
+            "TargetIdentityChanged"
+        );
+    }
+
+    #[test]
+    fn identity_lines_memo_stops_growing_at_its_bound() {
+        let cache = IdentityLinesCache::default();
+        for index in 0..=MAX_IDENTITY_LINES_CACHE_ENTRIES {
+            let raw = index.to_string().into_bytes();
+            let expected = super::super::observation::identity_lines_count_and_sha256(&raw);
+            let raw_sha256 = crate::checkpoint::sha256(&raw);
+            let mut file = VerifiedExternalFile {
+                dev_ino: (0, 0),
+                nlink: 1,
+                len: raw.len(),
+                raw_sha256,
+                identity_lines: None,
+                bytes: Some(raw),
+                keep_bytes_for_range: false,
+            };
+            assert_eq!(file.identity_lines(&cache), expected);
+        }
+        assert_eq!(cache.lock().unwrap().len(), MAX_IDENTITY_LINES_CACHE_ENTRIES);
     }
 }
