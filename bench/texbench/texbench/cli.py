@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
             execute.add_argument("--engine", type=argv_json,
                                  help="Advanced: explicit JSON argv override with {main}/{pdf} placeholders")
             execute.add_argument("--format", type=Path,
-                                 help="Format file for --candidate vm (default target/release/latex.lfmt)")
+                                 help="Format for --candidate vm (default LRS_REAL_FORMAT or the schema34 cache)")
         execute.add_argument("--reference", type=argv_json, default=REFERENCE)
         execute.add_argument("--suite", choices=["all", "smoke", "papers"], default="all")
         execute.add_argument("--cases", nargs="+")

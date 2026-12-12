@@ -3,20 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use super::snapshot_tests::format_path;
 use super::*;
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
-
-fn format_path() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("LRS_SESSION_FORMAT") {
-        let path = PathBuf::from(path);
-        return path.is_file().then_some(path);
-    }
-    let retained = PathBuf::from(
-        "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
-    );
-    retained.is_file().then_some(retained)
-}
 
 fn require_format() -> Option<PathBuf> {
     if pdflatex_rs_kpse::default_selfdir().is_none() {
@@ -1168,14 +1158,17 @@ fn fixed_six_case_three_attempt_campaign() {
     }
     let home = PathBuf::from(std::env::var_os("HOME").expect("HOME"));
     let frozen = home.join(".cache/latex-rs-perf-flush-node-clone-2026-11-15/bin/lrs-vm-candidate");
-    let format =
+    let frozen_format =
         home.join(".cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt");
+    let Some(format) = require_format() else {
+        return;
+    };
     let corpus =
         home.join(".cache/latex-rs-build-tmp/corpus-current-108-readiness-2026-11-13/cases");
     let seeds = home.join(".cache/latex-rs-incremental-foundation-2026-11-15/seed");
     let fix = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../docs/trial/benchmark-2026-11-11/fixtures");
-    if !frozen.is_file() || !format.is_file() || !corpus.is_dir() || !seeds.is_dir() {
+    if !frozen.is_file() || !frozen_format.is_file() || !corpus.is_dir() || !seeds.is_dir() {
         eprintln!("session campaign inputs unavailable; skipping");
         return;
     }
@@ -1200,7 +1193,7 @@ fn fixed_six_case_three_attempt_campaign() {
         for run in 0..3 {
             let dir = case_root.join(format!("native-{run}"));
             let start = Instant::now();
-            let output = frozen_run(&frozen, &format, case, &dir, &fix, &corpus, &seeds);
+            let output = frozen_run(&frozen, &frozen_format, case, &dir, &fix, &corpus, &seeds);
             let wall = start.elapsed();
             assert!(
                 output.status.success(),

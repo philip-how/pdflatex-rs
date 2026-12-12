@@ -18,6 +18,9 @@
 //! `scripts/pdf-fonts.py` checks font identity, Widths, Differences,
 //! ToUnicode and the embedded programs' observable facts.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -101,7 +104,7 @@ fn run_checker(script: &str, ours: &Path, oracle: &Path) {
 }
 
 fn probe(tag: &str, source: &str, oracle_pdf: &str, oracle_aux: Option<&str>) {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-quoted-hyph-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();

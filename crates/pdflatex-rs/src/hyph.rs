@@ -49,7 +49,7 @@ fn pattern_memory() -> HyphOverflow {
 /// The linked trie and auxiliary arrays used while patterns are being read
 /// (§929-958).  Kept in `State` so a dump taken before `init_trie` is still
 /// complete; after `init_trie` the linked data is dead but harmless.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct LinkedTrie {
     /// `trie_c`: characters to match (node 0 is the sentinel).
     #[serde(deserialize_with = "crate::snapshot::de_byte_vec")]
@@ -105,6 +105,18 @@ impl LinkedTrie {
             max: 0,
             not_ready: true,
         }
+    }
+
+    /// The packed trie is complete by the time a format is dumped.
+    pub(crate) fn packed_workspace(&self) -> Option<Self> {
+        if self.not_ready {
+            return None;
+        }
+        Some(Self {
+            max: self.max,
+            not_ready: false,
+            ..Self::default()
+        })
     }
 
     fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {

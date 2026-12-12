@@ -9,18 +9,11 @@ use super::*;
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
-const FORMAT: &str =
-    "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt";
 const FIXTURE_A: &str = "docs/trial/unread-suffix-snapshot-2026-11-16/fixture/case-a";
 const FIXTURE_B: &str = "docs/trial/unread-suffix-snapshot-2026-11-16/fixture/case-b";
 
 pub(crate) fn format_path() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("LRS_SESSION_FORMAT") {
-        let path = PathBuf::from(path);
-        return path.is_file().then_some(path);
-    }
-    let retained = PathBuf::from(FORMAT);
-    retained.is_file().then_some(retained)
+    crate::test_format_path::format_path("LRS_SESSION_FORMAT")
 }
 
 fn require_format() -> Option<PathBuf> {
@@ -30,7 +23,7 @@ fn require_format() -> Option<PathBuf> {
     }
     let path = format_path();
     if path.is_none() {
-        eprintln!("skipping snapshot test: no genuine format");
+        eprintln!("skipping snapshot test: set LRS_SESSION_FORMAT to a current .lfmt");
     }
     path
 }

@@ -18,6 +18,9 @@
 //! 144 dpi raster; `scripts/pdf-fonts.py` checks font identity, Widths,
 //! Differences and ToUnicode.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -131,7 +134,7 @@ fn run_checker(script: &str, ours: &Path, oracle: &Path) {
 }
 
 fn smoke(tag: &str, source: &str, pages: usize, oracle: &str) {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-article-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -172,7 +175,7 @@ fn smoke(tag: &str, source: &str, pages: usize, oracle: &str) {
 /// through `\zposx`/`\zposy`.  The final aux must equal pinned pdfLaTeX's,
 /// and the labels must resolve to integer source coordinates in pass 2.
 fn smoke_zref_savepos(tag: &str, source: &str, pages: usize, oracle_pdf: &str, oracle_aux: &str) {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-article-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -322,9 +325,9 @@ Native text before: \textcolor{red}{red}. \href{https://example.com}{link}.
 /// Genuine graphicx PDF-page article through the real pdflatex format.
 /// Run explicitly with `LRS_REAL_FORMAT` and `LRS_PDF_PAGES_ARTICLE_ORACLE`.
 #[test]
-#[ignore = "requires a genuine schema-33 pdflatex.lfmt and a pinned PDF-page article oracle"]
+#[ignore = "requires a genuine pdflatex.lfmt and a pinned PDF-page article oracle"]
 fn real_pdflatex_graphicx_pdf_pages_article_matches_gates() {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let oracle =
         std::env::var("LRS_PDF_PAGES_ARTICLE_ORACLE").expect("set LRS_PDF_PAGES_ARTICLE_ORACLE");
     let dir = std::env::temp_dir().join(format!("lrs-article-pdf-pages-{}", std::process::id()));
@@ -378,9 +381,9 @@ fn real_pdflatex_graphicx_pdf_pages_article_matches_gates() {
 /// Genuine graphicx PNG+JPEG article through the real pdflatex format.
 /// Run explicitly with `LRS_REAL_FORMAT` and `LRS_IMAGE_ARTICLE_ORACLE`.
 #[test]
-#[ignore = "requires a genuine schema-33 pdflatex.lfmt and a pinned image-article oracle"]
+#[ignore = "requires a genuine pdflatex.lfmt and a pinned image-article oracle"]
 fn real_pdflatex_graphicx_images_article_matches_gates() {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let oracle = std::env::var("LRS_IMAGE_ARTICLE_ORACLE").expect("set LRS_IMAGE_ARTICLE_ORACLE");
     let dir = std::env::temp_dir().join(format!("lrs-article-images-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);

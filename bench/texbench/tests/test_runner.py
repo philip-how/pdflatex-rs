@@ -14,7 +14,7 @@ from texbench.cli import main
 from texbench.corpus import ROOT
 from texbench.prepare import prepare
 from texbench.report import summary, write_reports
-from texbench.runner import load_cases, run
+from texbench.runner import load_cases, resolve_candidate, run
 
 
 class RunnerTests(unittest.TestCase):
@@ -103,11 +103,31 @@ class RunnerTests(unittest.TestCase):
 
     def test_missing_vm_candidate_fails_cleanly(self):
         cases = load_cases("smoke", self.root, ["text"])
-        with redirect_stdout(io.StringIO()):
+        with patch("texbench.runner.repo_root", return_value=self.root), redirect_stdout(io.StringIO()):
             report = run(cases, None, self.root / "vm", candidate="vm")
         self.assertEqual(report["cases"][0]["status"], "candidate_error")
         self.assertIn("candidate missing", report["cases"][0]["error"])
         self.assertTrue(report["complete"])
+
+    def test_vm_format_uses_schema34_cache_and_honors_overrides(self):
+        binary = self.root / "target/release/pdflatex-rs"
+        binary.parent.mkdir(parents=True)
+        binary.touch()
+        cached = self.root / ".cache/latex-rs-build-tmp/schema34/pdflatex.lfmt"
+        cached.parent.mkdir(parents=True)
+        cached.touch()
+        override = self.root / "override.lfmt"
+        override.touch()
+        explicit = self.root / "explicit.lfmt"
+        explicit.touch()
+
+        with patch("texbench.runner.repo_root", return_value=self.root), \
+             patch("texbench.runner.Path.home", return_value=self.root), \
+             patch.dict("os.environ", {"LRS_REAL_FORMAT": ""}):
+            self.assertIn(f"-fmt={cached}", resolve_candidate("vm")[0])
+            with patch.dict("os.environ", {"LRS_REAL_FORMAT": str(override)}):
+                self.assertIn(f"-fmt={override}", resolve_candidate("vm")[0])
+                self.assertIn(f"-fmt={explicit}", resolve_candidate("vm", format_path=explicit)[0])
 
     def test_partial_report_marks_unrun_cases_as_failures(self):
         report = {"complete": False, "cases": [{"id": "a", "status": "passed"}, {"id": "b", "status": "not_run"}]}

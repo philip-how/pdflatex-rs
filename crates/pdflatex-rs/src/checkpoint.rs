@@ -1438,7 +1438,7 @@ fn check_fresh_vm(vm: &Vm) -> Result<(), CheckpointError> {
 fn restore_state(state: FormatState, boundary: &BoundaryReport) -> Result<State, CheckpointError> {
     let mut restored = state.restore().map_err(CheckpointError::Restore)?;
     // `SemanticNest::clang` and `delim_ptr` are serde-skipped to keep the
-    // schema-33 `.lfmt` bytes stable.  A format load discards the nest, but a
+    // structural snapshot layout stable. A format load discards the nest, but a
     // live checkpoint must not: `recover_clang` infers `prev_graf % 65536`,
     // which is wrong at a vertical boundary after a paragraph.  The profile
     // asserts `delim_ptr` is absent and captures the exact live `clang` in

@@ -22,7 +22,19 @@ const END_MATCH: u32 = 14 << 8;
 const PARAM_BASE: u32 = 5 << 8;
 
 /// A TeX token.  Compact (one `u32`) but opaque.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, serde::Serialize, serde::Deserialize)]
+#[repr(transparent)]
+#[derive(
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Debug,
+    serde::Serialize,
+    serde::Deserialize,
+    bytemuck::Pod,
+    bytemuck::Zeroable,
+)]
 pub struct Token(u32);
 
 /// The interpretation of a token's bits.
@@ -41,6 +53,12 @@ pub enum TokenKind {
 }
 
 impl Token {
+    /// Decode one packed token from the fixed little-endian format layout.
+    #[inline]
+    pub(crate) const fn from_format_bytes(bytes: [u8; 4]) -> Self {
+        Self(u32::from_le_bytes(bytes))
+    }
+
     // ----- construction -------------------------------------------------
 
     #[inline]

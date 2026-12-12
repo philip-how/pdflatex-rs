@@ -84,11 +84,13 @@ where
             self,
             mut map: A,
         ) -> Result<Self::Value, A::Error> {
-            let mut out = BTreeMap::new();
+            // The serializer writes these in key order. Collect first so
+            // BTreeMap can build bulk nodes from the sorted entries.
+            let mut entries = Vec::new();
             while let Some((crate::snapshot::BulkByteVec(k), v)) = map.next_entry()? {
-                out.insert(k, v);
+                entries.push((k, v));
             }
-            Ok(out)
+            Ok(entries.into_iter().collect())
         }
     }
     deserializer.deserialize_map(EntriesVisitor)

@@ -52,17 +52,26 @@ The build also provides `lrs-vm` as an executable alias for existing scripts.
 
 ### 2. Dump a `pdflatex` format
 
-`pdflatex-rs` builds its own `.lfmt` snapshot straight from `pdflatex.ini` and `latex.ltx` (the leading `*` is pdfTeX's e-TeX extended-mode marker):
+`pdflatex-rs` builds its own `.lfmt` snapshot from `pdflatex.ini` and `latex.ltx`. The leading `*` enables e-TeX extended mode. Build a fresh format for schema 34.
 
 ```sh
-mkdir -p /tmp/pdflatex-rs-demo && cd /tmp/pdflatex-rs-demo
-printf '\\input pdflatex.ini\n' > fmtbuild.tex
-"$PDFLATEX_RS_BIN" -ini -jobname=pdflatex -progname=pdflatex '*fmtbuild.tex'
+FORMAT_DIR="$HOME/.cache/latex-rs-build-tmp/schema34"
+PDFLATEX_RS_FORMAT="$FORMAT_DIR/pdflatex.lfmt"
+mkdir -p "$FORMAT_DIR"
+(
+  cd "$FORMAT_DIR"
+  printf '\\input pdflatex.ini\n' > fmtbuild.tex
+  "$PDFLATEX_RS_BIN" -ini -jobname=pdflatex -progname=pdflatex \
+    -translate-file=cp227.tcx -interaction=nonstopmode '*fmtbuild.tex'
+)
 ```
+
+Session tests, checkpoint tests, real-format tests, and texbench default to this cache. Set `LRS_SESSION_FORMAT`, `LRS_CHECKPOINT_FORMAT`, or `LRS_REAL_FORMAT` to select another schema-34 file for the corresponding checks.
 
 ### 3. Compile your first document
 
 ```sh
+mkdir -p /tmp/pdflatex-rs-demo && cd /tmp/pdflatex-rs-demo
 cat > hello.tex <<'EOF'
 \documentclass{article}
 \begin{document}
@@ -70,7 +79,7 @@ Hello from \LaTeX{} running natively in Rust!
 \end{document}
 EOF
 
-"$PDFLATEX_RS_BIN" -fmt=./pdflatex.lfmt -progname=pdflatex -interaction=nonstopmode hello.tex
+"$PDFLATEX_RS_BIN" -fmt="$PDFLATEX_RS_FORMAT" -progname=pdflatex -interaction=nonstopmode hello.tex
 ```
 
 This ships `hello.pdf` and `hello.log` straight from Rust.
@@ -79,7 +88,7 @@ This ships `hello.pdf` and `hello.log` straight from Rust.
 
 ```sh
 cd /path/to/your-paper
-"$PDFLATEX_RS_BIN" -fmt=/tmp/pdflatex-rs-demo/pdflatex.lfmt -progname=pdflatex -interaction=nonstopmode main.tex
+"$PDFLATEX_RS_BIN" -fmt="$PDFLATEX_RS_FORMAT" -progname=pdflatex -interaction=nonstopmode main.tex
 ```
 
 Run a second pass for cross-references and tables of contents, or pair it with `bibtex`/`biber` the same way you would with `pdflatex`.
@@ -100,7 +109,7 @@ cd /path/to/your-paper
 
 # Watch and publish page 1 as a 150 DPI full-page PNG (uses pdftoppm by default)
 "$PDFLATEX_RS_BIN" preview --watch \
-  --fmt /tmp/pdflatex-rs-demo/pdflatex.lfmt \
+  --fmt "$PDFLATEX_RS_FORMAT" \
   --page 1 \
   -o /tmp/preview-p1.png \
   main.tex
@@ -109,7 +118,7 @@ cd /path/to/your-paper
 # (150,700,900,600 fits the 27-page arXiv paper at 150 DPI; pick bounds for your page/DPI)
 "$PDFLATEX_RS_BIN" preview --watch --page-only \
   --viewport 150,700,900,600 \
-  --fmt /tmp/pdflatex-rs-demo/pdflatex.lfmt \
+  --fmt "$PDFLATEX_RS_FORMAT" \
   --page 1 \
   --worker /var/tmp/pdflatex-rs-poppler-worker \
   -o /tmp/preview-p1.png \

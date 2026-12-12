@@ -6,6 +6,9 @@
 //! trace suite; this test covers persistence of every value variant and
 //! exact-byte keys.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -113,8 +116,8 @@ fn real_format_dump_and_reload_preserves_every_map_variant() {
     assert_eq!(&bytes[..8], b"LRSFMT01");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        33,
-        "combined persistent map must use format schema 33"
+        34,
+        "combined persistent map must use format schema 34"
     );
 
     let mut loaded = Vm::new(BATCH_MODE, true).expect("test startup environment");
@@ -184,9 +187,9 @@ fn reloaded_format_can_define_and_replace_entries() {
 }
 
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh schema-33 pdflatex.lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a fresh pdflatex.lfmt"]
 fn real_pdflatex_format_preserves_glyph_map_and_resets_object_runtime() {
-    let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let path = real_format::path();
     let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
     vm.load_format(&path).expect("load real pdflatex format");
     assert_eq!(

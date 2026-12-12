@@ -10,9 +10,12 @@
 //! table (`etex.ch` §19.277-19.284).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::BuildHasher;
+use std::ops::Range;
 use std::sync::Arc;
 
 use crate::cmd;
+use crate::dump::SliceBincodeReader;
 use crate::ids::*;
 use crate::token::Token;
 
@@ -1179,9 +1182,151 @@ impl FastMeaning {
 
 /// Immutable frozen prefix of a [`CsTable`] shared across snapshots and
 /// derived branches via `Arc`.
-struct CsBase {
-    names: Vec<Option<Vec<u8>>>,
-    hash: CsHashMap<Vec<u8>, CsId>,
+enum CsBase {
+    Owned(OwnedCsTable),
+    Packed(PackedCsTable),
+}
+
+impl CsBase {
+    fn len(&self) -> usize {
+        match self {
+            Self::Owned(table) => table.names.len(),
+            Self::Packed(table) => table.names.len(),
+        }
+    }
+
+    fn name(&self, index: usize) -> Option<&[u8]> {
+        match self {
+            Self::Owned(table) => table.names[index].as_deref(),
+            Self::Packed(table) => table.names[index]
+                .as_ref()
+                .map(|span| &table.bytes[span.clone()]),
+        }
+    }
+
+    fn lookup(&self, name: &[u8]) -> Option<CsId> {
+        match self {
+            Self::Owned(table) => table.hash.get(name).copied(),
+            Self::Packed(table) => table
+                .hash
+                .find(CsBuildHasher.hash_one(name), |(span, _)| {
+                    table.bytes[span.clone()] == *name
+                })
+                .map(|(_, cs)| *cs),
+        }
+    }
+
+    fn into_owned(self) -> OwnedCsTable {
+        match self {
+            Self::Owned(table) => table,
+            Self::Packed(table) => table.to_owned_table(),
+        }
+    }
+}
+
+/// A loaded format owns its names in one buffer. The index and hash table
+/// refer to byte ranges established while decoding the format.
+struct PackedCsTable {
+    bytes: Vec<u8>,
+    names: Vec<Option<Range<usize>>>,
+    hash: hashbrown::HashTable<(Range<usize>, CsId)>,
+}
+
+// Each name has a u32 length. Its high bit says the printable name also
+// serves as a hash key, and all ones indicates an unnamed slot.
+const CS_NAME_IN_HASH: u32 = 1 << 31;
+const CS_NAME_MISSING: u32 = u32::MAX;
+const CS_NAME_LEN_MASK: u32 = CS_NAME_IN_HASH - 1;
+
+impl PackedCsTable {
+    fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        let sizes = reader.take_elements(4)?;
+        let sizes = || {
+            sizes
+                .chunks_exact(4)
+                .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
+        };
+        let count = sizes().len();
+        if count > u32::MAX as usize {
+            return Err(Box::new(bincode::ErrorKind::SizeLimit));
+        }
+        let mut names = Vec::with_capacity(count);
+        let mut bytes_len = 0usize;
+        let mut keys = 0usize;
+        for size in sizes() {
+            if size == CS_NAME_MISSING {
+                names.push(None);
+                continue;
+            }
+            let start = bytes_len;
+            bytes_len = bytes_len
+                .checked_add((size & CS_NAME_LEN_MASK) as usize)
+                .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+            names.push(Some(start..bytes_len));
+            keys += usize::from(size & CS_NAME_IN_HASH != 0);
+        }
+        let mut bytes = reader.take_slice(bytes_len)?.to_vec();
+
+        let extra_keys = reader.sequence_len(12)?;
+        let mut hash = hashbrown::HashTable::with_capacity(keys + extra_keys);
+        for (index, size) in sizes().enumerate() {
+            if size != CS_NAME_MISSING && size & CS_NAME_IN_HASH != 0 {
+                let span = names[index].as_ref().unwrap().clone();
+                let cs = CsId(index as u32);
+                Self::insert_key(&mut hash, &bytes, span, cs);
+            }
+        }
+        // Structural snapshots can keep an exact lookup key even when a
+        // slot's printable name differs. Ordinary formats have no such rows.
+        for _ in 0..extra_keys {
+            let name = reader.take_elements(1)?;
+            let cs: CsId = reader.deserialize()?;
+            if cs.0 as usize >= names.len() {
+                return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                    "control sequence in hash has out-of-range id {}",
+                    cs.0
+                ))));
+            }
+            let start = bytes.len();
+            bytes.extend_from_slice(name);
+            Self::insert_key(&mut hash, &bytes, start..bytes.len(), cs);
+        }
+        Ok(Self { bytes, names, hash })
+    }
+
+    fn insert_key(
+        hash: &mut hashbrown::HashTable<(Range<usize>, CsId)>,
+        bytes: &[u8],
+        span: Range<usize>,
+        cs: CsId,
+    ) {
+        let name = &bytes[span.clone()];
+        match hash.entry(
+            CsBuildHasher.hash_one(name),
+            |(key, _)| bytes[key.clone()] == *name,
+            |(key, _)| CsBuildHasher.hash_one(&bytes[key.clone()]),
+        ) {
+            hashbrown::hash_table::Entry::Occupied(mut entry) => entry.get_mut().1 = cs,
+            hashbrown::hash_table::Entry::Vacant(entry) => {
+                entry.insert((span, cs));
+            }
+        }
+    }
+
+    fn to_owned_table(&self) -> OwnedCsTable {
+        OwnedCsTable {
+            names: self
+                .names
+                .iter()
+                .map(|span| span.as_ref().map(|span| self.bytes[span.clone()].to_vec()))
+                .collect(),
+            hash: self
+                .hash
+                .iter()
+                .map(|(span, cs)| (self.bytes[span.clone()].to_vec(), *cs))
+                .collect(),
+        }
+    }
 }
 
 /// Local entry count above which [`CsTable::freeze_shared`] flattens into a
@@ -1190,10 +1335,9 @@ const FREEZE_FLATTEN_THRESHOLD: usize = 512;
 
 /// Interned control-sequence names, separate from their meanings.
 ///
-/// Ordinary runs keep `base: None` and mutate `names`/`hash` directly with no
-/// extra indirection.  When a session snapshot freezes its captured table via
-/// [`CsTable::freeze_shared`], the snapshot and every branch cloned from it
-/// share the immutable [`CsBase`] via `Arc` while isolating branch-local
+/// INITEX builds mutable names and a hash. Loading a format or freezing a
+/// session snapshot keeps the prefix in an immutable [`CsBase`], shared via
+/// `Arc` with any cloned branches, while isolating branch-local
 /// internings, frozen font-slot allocations, and `set_name` overrides in
 /// private fields.
 #[derive(Clone)]
@@ -1209,58 +1353,45 @@ pub struct CsTable {
     hash: CsHashMap<Vec<u8>, CsId>,
 }
 
-/// Format representation of [`CsTable::hash`]: serializes as a deterministic
-/// sorted sequence of `(Vec<u8>, CsId)` entries, and deserializes directly into
-/// the runtime `CsHashMap` via bulk byte-slice reads without an intermediate `Vec`.
-enum FormatCsHash {
-    Sorted(Vec<(Vec<u8>, CsId)>),
-    Map(CsHashMap<Vec<u8>, CsId>),
+/// Sort the hash entries so the snapshot stays deterministic.
+fn serialize_cs_hash<S: serde::Serializer>(
+    hash: &CsHashMap<Vec<u8>, CsId>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeSeq as _;
+    let mut sorted: Vec<_> = hash.iter().collect();
+    sorted.sort_unstable_by_key(|&(name, _)| name);
+    let mut seq = serializer.serialize_seq(Some(sorted.len()))?;
+    for entry in sorted {
+        seq.serialize_element(&entry)?;
+    }
+    seq.end()
 }
 
-impl serde::Serialize for FormatCsHash {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        match self {
-            FormatCsHash::Sorted(entries) => entries.serialize(serializer),
-            FormatCsHash::Map(map) => {
-                let mut sorted: Vec<(&[u8], CsId)> =
-                    map.iter().map(|(k, &v)| (k.as_slice(), v)).collect();
-                sorted.sort_by(|a, b| a.0.cmp(b.0));
-                use serde::ser::SerializeSeq as _;
-                let mut seq = serializer.serialize_seq(Some(sorted.len()))?;
-                for (k, v) in sorted {
-                    // Serialize as `(Vec<u8>, CsId)` sequence layout (u64 len + bytes + u32).
-                    seq.serialize_element(&(k.to_vec(), v))?;
-                }
-                seq.end()
+fn deserialize_cs_hash<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<CsHashMap<Vec<u8>, CsId>, D::Error> {
+    struct CsHashVisitor;
+    impl<'de> serde::de::Visitor<'de> for CsHashVisitor {
+        type Value = CsHashMap<Vec<u8>, CsId>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a sequence of (name, CsId) entries")
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
+            let mut map = CsHashMap::with_capacity_and_hasher(cap, CsBuildHasher);
+            while let Some((crate::snapshot::BulkByteVec(name), cs)) = seq.next_element()? {
+                map.insert(name, cs);
             }
+            Ok(map)
         }
     }
-}
-
-impl<'de> serde::Deserialize<'de> for FormatCsHash {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct CsHashVisitor;
-        impl<'de> serde::de::Visitor<'de> for CsHashVisitor {
-            type Value = FormatCsHash;
-
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a sequence of (name, CsId) entries")
-            }
-
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                mut seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                let cap = seq.size_hint().unwrap_or(0).min(1 << 16);
-                let mut map = CsHashMap::with_capacity_and_hasher(cap, CsBuildHasher);
-                while let Some((crate::snapshot::BulkByteVec(name), cs)) = seq.next_element()? {
-                    map.insert(name, cs);
-                }
-                Ok(FormatCsHash::Map(map))
-            }
-        }
-        deserializer.deserialize_seq(CsHashVisitor)
-    }
+    deserializer.deserialize_seq(CsHashVisitor)
 }
 
 fn de_opt_byte_vec_list<'de, D>(deserializer: D) -> Result<Vec<Option<Vec<u8>>>, D::Error>
@@ -1343,21 +1474,75 @@ where
     deserializer.deserialize_seq(PrimsVisitor)
 }
 
-/// Format representation of [`CsTable`]: names in id order plus the lookup
-/// map as sorted entries.  Sorting keeps the snapshot deterministic
-/// (`HashMap` iteration order is not), while preserving which names are
-/// deliberately absent from the map (frozen font identifiers).
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) struct FormatCsTable {
+/// The schema-33 layout: printable names in id order and sorted hash
+/// entries. Frozen font identifiers are deliberately absent from the hash.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct OwnedCsTable {
     #[serde(deserialize_with = "de_opt_byte_vec_list")]
     names: Vec<Option<Vec<u8>>>,
-    hash: FormatCsHash,
+    #[serde(
+        serialize_with = "serialize_cs_hash",
+        deserialize_with = "deserialize_cs_hash"
+    )]
+    hash: CsHashMap<Vec<u8>, CsId>,
+}
+
+impl OwnedCsTable {
+    fn write_format(&self, out: &mut Vec<u8>) -> bincode::Result<()> {
+        bincode::serialize_into(&mut *out, &self.names.len())?;
+        for (index, name) in self.names.iter().enumerate() {
+            let size = match name {
+                None => CS_NAME_MISSING,
+                Some(name) => {
+                    let len = u32::try_from(name.len())
+                        .ok()
+                        .filter(|&len| len < CS_NAME_LEN_MASK)
+                        .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+                    if self.hash.get(name) == Some(&CsId(index as u32)) {
+                        len | CS_NAME_IN_HASH
+                    } else {
+                        len
+                    }
+                }
+            };
+            out.extend_from_slice(&size.to_le_bytes());
+        }
+        for name in self.names.iter().flatten() {
+            out.extend_from_slice(name);
+        }
+        let mut extra_keys: Vec<_> = self
+            .hash
+            .iter()
+            .filter(|&(name, cs)| {
+                self.names.get(cs.0 as usize).and_then(Option::as_ref) != Some(name)
+            })
+            .collect();
+        extra_keys.sort_unstable_by_key(|&(name, _)| name);
+        bincode::serialize_into(out, &extra_keys)
+    }
+}
+
+pub(crate) struct FormatCsTable(CsBase);
+
+impl serde::Serialize for FormatCsTable {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.0 {
+            CsBase::Owned(table) => table.serialize(serializer),
+            CsBase::Packed(table) => table.to_owned_table().serialize(serializer),
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for FormatCsTable {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        OwnedCsTable::deserialize(deserializer).map(|table| Self(CsBase::Owned(table)))
+    }
 }
 
 impl CsTable {
     #[inline]
     fn base_len(&self) -> usize {
-        self.base.as_ref().map_or(0, |base| base.names.len())
+        self.base.as_ref().map_or(0, |base| base.len())
     }
 
     #[inline]
@@ -1368,7 +1553,7 @@ impl CsTable {
     #[inline]
     fn hash_get(&self, name: &[u8]) -> Option<CsId> {
         if let Some(base) = &self.base {
-            if let Some(&cs) = base.hash.get(name) {
+            if let Some(cs) = base.lookup(name) {
                 return Some(cs);
             }
             if self.hash.is_empty() {
@@ -1382,35 +1567,12 @@ impl CsTable {
     /// subsequent clones share all existing control-sequence names and hash
     /// buckets in O(1) while keeping branch mutations private.
     pub(crate) fn freeze_shared(&mut self) {
-        match &self.base {
-            None => {
-                let names = std::mem::take(&mut self.names);
-                let hash = std::mem::take(&mut self.hash);
-                self.overrides.clear();
-                self.base = Some(Arc::new(CsBase { names, hash }));
-            }
-            Some(base) => {
-                if self.names.len() + self.hash.len() + self.overrides.len()
-                    <= FREEZE_FLATTEN_THRESHOLD
-                {
-                    return;
-                }
-                let mut flat_names = base.names.clone();
-                for (index, name) in self.overrides.drain(..) {
-                    if index >= flat_names.len() {
-                        flat_names.resize(index + 1, None);
-                    }
-                    flat_names[index] = Some(name);
-                }
-                flat_names.extend(self.names.drain(..));
-                let mut flat_hash = base.hash.clone();
-                flat_hash.extend(self.hash.drain());
-                self.base = Some(Arc::new(CsBase {
-                    names: flat_names,
-                    hash: flat_hash,
-                }));
-            }
+        if self.base.is_some()
+            && self.names.len() + self.hash.len() + self.overrides.len() <= FREEZE_FLATTEN_THRESHOLD
+        {
+            return;
         }
+        self.base = Some(Arc::new(CsBase::Owned(self.take_owned_table())));
     }
 
     #[cfg(test)]
@@ -1425,70 +1587,54 @@ impl CsTable {
 
     #[cfg(test)]
     pub(crate) fn unshare_for_test(&mut self) {
-        let Some(base) = self.base.take() else {
-            return;
-        };
-        let (mut flat_names, mut flat_hash) = match Arc::try_unwrap(base) {
-            Ok(owned) => (owned.names, owned.hash),
-            Err(shared) => (shared.names.clone(), shared.hash.clone()),
-        };
-        for (index, name) in self.overrides.drain(..) {
-            if index >= flat_names.len() {
-                flat_names.resize(index + 1, None);
-            }
-            flat_names[index] = Some(name);
-        }
-        flat_names.extend(self.names.drain(..));
-        flat_hash.extend(self.hash.drain());
-        self.names = flat_names;
-        self.hash = flat_hash;
+        let table = self.take_owned_table();
+        self.names = table.names;
+        self.hash = table.hash;
     }
 
-    fn capture_format(self) -> FormatCsTable {
-        let CsTable {
-            base,
-            names,
-            overrides,
-            hash,
-        } = self;
-        let (flat_names, flat_hash) = match base {
-            None => (names, hash),
+    fn take_owned_table(&mut self) -> OwnedCsTable {
+        match self.base.take() {
+            None => OwnedCsTable {
+                names: std::mem::take(&mut self.names),
+                hash: std::mem::take(&mut self.hash),
+            },
             Some(base) => {
-                let (mut base_names, mut base_hash) = match Arc::try_unwrap(base) {
-                    Ok(owned) => (owned.names, owned.hash),
-                    Err(shared) => (shared.names.clone(), shared.hash.clone()),
+                let mut table = match Arc::try_unwrap(base) {
+                    Ok(owned) => owned.into_owned(),
+                    Err(shared) => match &*shared {
+                        CsBase::Owned(table) => table.clone(),
+                        CsBase::Packed(table) => table.to_owned_table(),
+                    },
                 };
-                for (index, name) in overrides {
-                    if index >= base_names.len() {
-                        base_names.resize(index + 1, None);
-                    }
-                    base_names[index] = Some(name);
+                for (index, name) in self.overrides.drain(..) {
+                    table.names[index] = Some(name);
                 }
-                base_names.extend(names);
-                base_hash.extend(hash);
-                (base_names, base_hash)
+                table.names.append(&mut self.names);
+                table.hash.extend(self.hash.drain());
+                table
             }
-        };
-        let mut sorted_hash: Vec<_> = flat_hash.into_iter().collect();
-        sorted_hash.sort_by(|a, b| a.0.cmp(&b.0));
-        FormatCsTable {
-            names: flat_names,
-            hash: FormatCsHash::Sorted(sorted_hash),
         }
+    }
+
+    fn capture_format(mut self) -> FormatCsTable {
+        FormatCsTable(CsBase::Owned(self.take_owned_table()))
     }
 
     fn restore_format(value: FormatCsTable) -> CsTable {
-        let hash = match value.hash {
-            FormatCsHash::Sorted(entries) => entries.into_iter().collect(),
-            FormatCsHash::Map(map) => map,
+        let (base, names, hash) = match value.0 {
+            CsBase::Owned(table) => (None, table.names, table.hash),
+            packed @ CsBase::Packed(_) => {
+                (Some(Arc::new(packed)), Vec::new(), CsHashMap::default())
+            }
         };
         CsTable {
-            base: None,
-            names: value.names,
+            base,
+            names,
             overrides: Vec::new(),
             hash,
         }
     }
+
     fn new() -> CsTable {
         let mut names = vec![None; HASH_BASE];
         for (i, name) in [
@@ -1520,7 +1666,7 @@ impl CsTable {
         match &self.base {
             None => self.names.get(index).and_then(|n| n.as_deref()),
             Some(base) => {
-                let base_len = base.names.len();
+                let base_len = base.len();
                 if index < base_len {
                     if !self.overrides.is_empty() {
                         if let Some((_, name)) =
@@ -1529,7 +1675,7 @@ impl CsTable {
                             return Some(name.as_slice());
                         }
                     }
-                    base.names[index].as_deref()
+                    base.name(index)
                 } else {
                     self.names
                         .get(index - base_len)
@@ -1601,7 +1747,7 @@ impl CsTable {
             return CsId(NULL_CS as u32);
         }
         if let Some(base) = &self.base {
-            if let Some(&cs) = base.hash.get(name) {
+            if let Some(cs) = base.lookup(name) {
                 return cs;
             }
         }
@@ -1785,6 +1931,15 @@ pub struct Eqtb {
 pub(crate) struct FormatEqtb {
     pub cs: FormatCsTable,
     pub meanings: Vec<FormatMeaning>,
+    // Keep the dense tables off the outer checkpoint decoder's stack.
+    // Box is transparent in the bincode layout.
+    rest: Box<FormatEqtbRest>,
+}
+
+// Struct boundaries have no encoding in bincode. Keep the derived wire
+// order while allowing the slice loader to decode the large prefix directly.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct FormatEqtbRest {
     #[serde(deserialize_with = "de_primitive_names")]
     pub primitive_names: BTreeSet<Vec<u8>>,
     #[serde(deserialize_with = "de_primitives")]
@@ -1829,10 +1984,27 @@ pub(crate) struct FormatEqtb {
 }
 
 impl FormatEqtb {
+    pub(crate) fn write_format(&self, out: &mut Vec<u8>) -> bincode::Result<()> {
+        match &self.cs.0 {
+            CsBase::Owned(table) => table.write_format(out)?,
+            CsBase::Packed(table) => table.to_owned_table().write_format(out)?,
+        }
+        bincode::serialize_into(&mut *out, &self.meanings)?;
+        bincode::serialize_into(out, &self.rest)
+    }
+
+    pub(crate) fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        Ok(Self {
+            cs: FormatCsTable(CsBase::Packed(PackedCsTable::read_format(reader)?)),
+            meanings: reader.deserialize()?,
+            rest: reader.deserialize()?,
+        })
+    }
+
     /// Read-only integer parameter access for checkpoint compatibility checks.
     /// This does not expose the table for mutation or change `.lfmt` bytes.
     pub(crate) fn int_par(&self, code: usize) -> i32 {
-        self.int_pars[code]
+        self.rest.int_pars[code]
     }
 }
 
@@ -1888,34 +2060,36 @@ impl Eqtb {
         FormatEqtb {
             cs,
             meanings,
-            primitive_names,
-            primitives,
-            save_stack,
-            cur_level,
-            cur_group,
-            cur_boundary,
-            int_pars,
-            int_par_levels,
-            dimen_pars,
-            dimen_par_levels,
-            glue_pars,
-            glue_par_levels,
-            toks_pars,
-            toks_par_levels,
-            cur_font,
-            cur_font_level,
-            math_fonts,
-            math_font_levels,
-            codes,
-            code_levels,
-            int_regs,
-            dimen_regs,
-            glue_regs,
-            mu_glue_regs,
-            toks_regs,
-            box_regs,
-            par_shape,
-            par_shape_level,
+            rest: Box::new(FormatEqtbRest {
+                primitive_names,
+                primitives,
+                save_stack,
+                cur_level,
+                cur_group,
+                cur_boundary,
+                int_pars,
+                int_par_levels,
+                dimen_pars,
+                dimen_par_levels,
+                glue_pars,
+                glue_par_levels,
+                toks_pars,
+                toks_par_levels,
+                cur_font,
+                cur_font_level,
+                math_fonts,
+                math_font_levels,
+                codes,
+                code_levels,
+                int_regs,
+                dimen_regs,
+                glue_regs,
+                mu_glue_regs,
+                toks_regs,
+                box_regs,
+                par_shape,
+                par_shape_level,
+            }),
         }
     }
 
@@ -1923,9 +2097,8 @@ impl Eqtb {
         value: FormatEqtb,
         resolver: &TokenResolver,
     ) -> Result<Eqtb, String> {
-        let FormatEqtb {
-            cs,
-            meanings,
+        let FormatEqtb { cs, meanings, rest } = value;
+        let FormatEqtbRest {
             primitive_names,
             primitives,
             save_stack,
@@ -1954,13 +2127,16 @@ impl Eqtb {
             box_regs,
             par_shape,
             par_shape_level,
-        } = value;
+        } = *rest;
         let cs = CsTable::restore_format(cs);
         let primitives: CsHashMap<Vec<u8>, (u16, i32)> = primitives.into_iter().collect();
-        let meanings = meanings
-            .into_iter()
-            .map(|m| Meaning::restore_format(m, resolver))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut live_meanings = Vec::with_capacity(meanings.len());
+        let mut fast = Vec::with_capacity(meanings.len());
+        for meaning in meanings {
+            let meaning = Meaning::restore_format(meaning, resolver)?;
+            fast.push(FastMeaning::from_meaning(&meaning));
+            live_meanings.push(meaning);
+        }
         let save_stack = save_stack
             .into_iter()
             .map(|e| SaveEntry::restore_format(e, resolver))
@@ -1970,10 +2146,9 @@ impl Eqtb {
             .map(|r| resolver.resolve(r))
             .collect::<Result<Vec<_>, _>>()?;
         let toks_regs = toks_regs.restore_format(resolver)?;
-        let fast = meanings.iter().map(FastMeaning::from_meaning).collect();
         let mut eqtb = Eqtb {
             cs,
-            meanings,
+            meanings: live_meanings,
             fast,
             font_id_cs: BTreeMap::new(),
             primitive_names,
@@ -2193,14 +2368,13 @@ impl Eqtb {
     fn rebuild_font_id_cs(&mut self) {
         self.font_id_cs.clear();
         for index in HASH_BASE..self.cs.len() {
-            let cs = CsId(index as u32);
-            if self.cs.is_interned(cs) {
-                continue;
-            }
             if let Some(meaning) = self.meanings.get(index) {
                 if meaning.cmd == cmd::SET_FONT {
                     if let Payload::Font(font) = meaning.payload {
-                        self.font_id_cs.insert(font.0, cs);
+                        let cs = CsId(index as u32);
+                        if !self.cs.is_interned(cs) {
+                            self.font_id_cs.insert(font.0, cs);
+                        }
                     }
                 }
             }
@@ -2747,6 +2921,46 @@ impl Eqtb {
 mod tests {
     use super::*;
     use crate::TokenList;
+
+    #[test]
+    fn packed_control_sequences_round_trip_print_names_and_lookup_keys() {
+        let mut table = CsTable::new();
+        let name = b"macro\xff";
+        let id = table.lookup_or_insert(name);
+        let frozen = table.alloc_slot(name);
+        let alias = table.alloc_slot(b"printed text");
+        table.hash.insert(b"lookup key".to_vec(), alias);
+
+        let owned = table.take_owned_table();
+        let mut data = Vec::new();
+        owned.write_format(&mut data).unwrap();
+        let packed = PackedCsTable::read_format(&mut SliceBincodeReader::new(&data)).unwrap();
+        let mut loaded = CsTable::restore_format(FormatCsTable(CsBase::Packed(packed)));
+        assert_eq!(loaded.name(id), Some(name.as_slice()));
+        assert_eq!(loaded.name(frozen), Some(name.as_slice()));
+        assert_eq!(loaded.lookup_or_insert(name), id);
+        assert_eq!(loaded.name(alias), Some(b"printed text".as_slice()));
+        assert_eq!(loaded.lookup(b"lookup key"), Some(alias));
+        assert_eq!(loaded.lookup(b"printed text"), None);
+
+        let mut recaptured = Vec::new();
+        loaded
+            .take_owned_table()
+            .write_format(&mut recaptured)
+            .unwrap();
+        assert_eq!(recaptured, data);
+        assert!(
+            PackedCsTable::read_format(&mut SliceBincodeReader::new(&data[..data.len() - 1]))
+                .is_err()
+        );
+        let name_pool_start = 8 + 4 * owned.names.len();
+        let error = PackedCsTable::read_format(&mut SliceBincodeReader::new(
+            &data[..name_pool_start],
+        ))
+        .err()
+        .expect("truncated name pool");
+        assert!(error.to_string().contains("unexpected end of file"));
+    }
 
     #[test]
     fn high_font_identifiers_never_alias_interned_names() {

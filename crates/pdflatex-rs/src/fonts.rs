@@ -31,6 +31,120 @@ pub struct FontParamTable {
     pub values: Vec<i32>,
 }
 
+// A .lfmt parameter table stores its logical length, a boolean selecting
+// sparse blocks, and the words. In sparse mode a bitmap precedes the words
+// and a clear bit represents a block of zeros. Large expl3 integer arrays
+// routinely have long zero spans; normal TFM parameters stay as raw words.
+// The budget limits expansion from bitmap data alone to TeX's font memory.
+const FONT_PARAM_BLOCK_WORDS: usize = 64;
+
+impl FontParamTable {
+    pub(crate) fn write_format(tables: &[Self], out: &mut Vec<u8>) -> bincode::Result<()> {
+        bincode::serialize_into(&mut *out, &tables.len())?;
+        let mut sparse_words_left = FONT_MEM_SIZE;
+        for table in tables {
+            let values = &table.values;
+            bincode::serialize_into(&mut *out, &values.len())?;
+            if let Some(bitmap) = Self::sparse_bitmap(values, sparse_words_left) {
+                out.push(1);
+                out.extend_from_slice(&bitmap);
+                for (index, block) in values.chunks(FONT_PARAM_BLOCK_WORDS).enumerate() {
+                    if font_param_block_present(&bitmap, index) {
+                        write_font_param_words(out, block);
+                    }
+                }
+                sparse_words_left -= values.len();
+            } else {
+                out.push(0);
+                write_font_param_words(out, values);
+            }
+        }
+        Ok(())
+    }
+
+    fn sparse_bitmap(values: &[i32], words_left: usize) -> Option<Vec<u8>> {
+        if values.len() < FONT_PARAM_BLOCK_WORDS || values.len() > words_left {
+            return None;
+        }
+        let mut bitmap = vec![0; values.len().div_ceil(FONT_PARAM_BLOCK_WORDS * 8)];
+        let mut literal_words = 0;
+        for (index, block) in values.chunks(FONT_PARAM_BLOCK_WORDS).enumerate() {
+            if block.iter().any(|&value| value != 0) {
+                bitmap[index / 8] |= 1 << (index % 8);
+                literal_words += block.len();
+            }
+        }
+        (bitmap.len() + literal_words * 4 < values.len() * 4).then_some(bitmap)
+    }
+
+    pub(crate) fn read_format(
+        reader: &mut crate::dump::SliceBincodeReader<'_>,
+    ) -> bincode::Result<Vec<Self>> {
+        let count = reader.sequence_len(9)?;
+        let mut tables = Vec::with_capacity(count);
+        let mut sparse_words_left = FONT_MEM_SIZE;
+        for _ in 0..count {
+            let len: usize = reader.deserialize()?;
+            let sparse: bool = reader.deserialize()?;
+            let values = if sparse {
+                sparse_words_left = sparse_words_left
+                    .checked_sub(len)
+                    .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+                Self::read_sparse_words(reader, len)?
+            } else {
+                let byte_len = len
+                    .checked_mul(4)
+                    .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+                font_param_words(reader.take_slice(byte_len)?).collect()
+            };
+            tables.push(Self { values });
+        }
+        Ok(tables)
+    }
+
+    fn read_sparse_words(
+        reader: &mut crate::dump::SliceBincodeReader<'_>,
+        len: usize,
+    ) -> bincode::Result<Vec<i32>> {
+        let blocks = len.div_ceil(FONT_PARAM_BLOCK_WORDS);
+        let bitmap = reader.take_slice(blocks.div_ceil(8))?;
+        let literal_blocks = (0..blocks).filter(|&index| font_param_block_present(bitmap, index));
+        let range = |index: usize| {
+            let start = index * FONT_PARAM_BLOCK_WORDS;
+            start..(start + FONT_PARAM_BLOCK_WORDS).min(len)
+        };
+        // Validate the entire literal span before allocating zero-filled words.
+        let literal_words: usize = literal_blocks.clone().map(|index| range(index).len()).sum();
+        let mut words = font_param_words(reader.take_slice(literal_words * 4)?);
+        let mut values = vec![0; len];
+        for index in literal_blocks {
+            for value in &mut values[range(index)] {
+                *value = words.next().unwrap();
+            }
+        }
+        Ok(values)
+    }
+}
+
+fn font_param_block_present(bitmap: &[u8], index: usize) -> bool {
+    bitmap[index / 8] & (1 << (index % 8)) != 0
+}
+
+fn write_font_param_words(out: &mut Vec<u8>, values: &[i32]) {
+    #[cfg(target_endian = "little")]
+    out.extend_from_slice(bytemuck::cast_slice(values));
+    #[cfg(target_endian = "big")]
+    for word in values {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+}
+
+fn font_param_words(bytes: &[u8]) -> impl Iterator<Item = i32> + '_ {
+    bytes
+        .chunks_exact(4)
+        .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
+}
+
 /// A typed handle to one runtime code table.  pdfTeX stores the table in
 /// `pdf_mem` and keeps a raw `pdf_font_*_base` index per font; expanded fonts
 /// alias their base font's index (`copy_expand_params`, `pdftex.web:17469`).
@@ -1705,6 +1819,44 @@ pub fn register(r: &mut Registry) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_font_params_round_trip_and_check_payload_sizes() {
+        use crate::dump::SliceBincodeReader;
+
+        let mut sparse = vec![0; FONT_PARAM_BLOCK_WORDS * 4 + 1];
+        sparse[0] = i32::MIN;
+        *sparse.last_mut().unwrap() = i32::MAX;
+        let tables = [
+            FontParamTable { values: vec![] },
+            FontParamTable {
+                values: vec![7; FONT_PARAM_BLOCK_WORDS],
+            },
+            FontParamTable { values: sparse },
+        ];
+        let mut encoded = Vec::new();
+        FontParamTable::write_format(&tables, &mut encoded).unwrap();
+        assert!(encoded.len() < bincode::serialized_size(&tables[..]).unwrap() as usize);
+        let parsed = FontParamTable::read_format(&mut SliceBincodeReader::new(&encoded)).unwrap();
+        assert_eq!(parsed, tables);
+        assert!(
+            FontParamTable::read_format(&mut SliceBincodeReader::new(
+                &encoded[..encoded.len() - 1]
+            ))
+            .is_err()
+        );
+
+        let mut oversized = bincode::serialize(&(1usize, FONT_MEM_SIZE + 1, true)).unwrap();
+        assert!(matches!(
+            *FontParamTable::read_format(&mut SliceBincodeReader::new(&oversized)).unwrap_err(),
+            bincode::ErrorKind::SizeLimit,
+        ));
+        oversized[16] = 2;
+        assert!(matches!(
+            *FontParamTable::read_format(&mut SliceBincodeReader::new(&oversized)).unwrap_err(),
+            bincode::ErrorKind::InvalidBoolEncoding(2),
+        ));
+    }
 
     fn size_word(value: u32) -> [u8; 4] {
         value.to_be_bytes()

@@ -792,7 +792,8 @@ fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
     let root = scratch("shared-cs-table-isolation");
     let template = build_article_template(&format, &root);
 
-    // Verify ordinary non-snapshotted attempt keeps CsTable unshared.
+    // Capture may flatten local names into a new immutable prefix. The
+    // original attempt should keep the prefix it loaded from the format.
     let ordinary_dir = root.join("ordinary");
     super::snapshot_tests::copy_tree_preserving(&template, &ordinary_dir);
     let ordinary_session = Session::new(
@@ -819,10 +820,7 @@ fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
         RunUntil::Paused(status) => assert_eq!(status.pages, 0),
         RunUntil::Finished(status) => panic!("finished early: {status:?}"),
     }
-    assert!(
-        ordinary.vm().state.eqtb.cs.shared_base_ptr().is_none(),
-        "ordinary path must not allocate a shared CsTable base"
-    );
+    let original_prefix = ordinary.vm().state.eqtb.cs.shared_base_ptr().unwrap();
     let snap = ordinary.snapshot().expect("snapshot");
     let _snap_ptr = snap
         .captured_vm()
@@ -831,10 +829,14 @@ fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
         .cs
         .shared_base_ptr()
         .expect("captured snapshot must freeze shared CsTable base");
-    assert_eq!(snap.captured_vm().state.eqtb.cs.local_entry_counts(), (0, 0, 0));
-    assert!(
-        ordinary.vm().state.eqtb.cs.shared_base_ptr().is_none(),
-        "snapshot capture must leave live owner unshared"
+    assert_eq!(
+        snap.captured_vm().state.eqtb.cs.local_entry_counts(),
+        (0, 0, 0)
+    );
+    assert_eq!(
+        ordinary.vm().state.eqtb.cs.shared_base_ptr(),
+        Some(original_prefix),
+        "snapshot capture must leave the live attempt's prefix in place"
     );
     let snap_fp_before = snap.fingerprint();
     drop(ordinary);

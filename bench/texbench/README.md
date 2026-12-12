@@ -136,9 +136,11 @@ pipeline.  Both binaries land in the workspace `target/release/`.
 - `--candidate old` (default): `target/release/lrs build {main} -o {pdf}`
 - `--candidate vm`: `target/release/pdflatex-rs -fmt=<format> -interaction=nonstopmode {main}`
 
-`--format` overrides the `.lfmt` path (default
-`target/release/latex.lfmt`).  A missing binary or format fails every case
-cleanly with `candidate missing: ...`; it is not a skip.  `--engine` remains
+`--format` overrides `LRS_REAL_FORMAT` and the default
+`~/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt`. Build the current
+schema-34 format using the [root quickstart](../../README.md#2-dump-a-pdflatex-format).
+A missing binary or format fails every case with `candidate missing: ...`.
+`--engine` remains
 available for adapter experiments and tests (JSON argv with `{main}`, `{pdf}`,
 `{jobname}`, `{work}`).
 

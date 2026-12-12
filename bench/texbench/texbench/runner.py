@@ -39,8 +39,12 @@ def resolve_candidate(candidate: str, engine: list[str] | None = None,
         binary = root / "target/release/pdflatex-rs"
         if not binary.is_file():
             raise CandidateMissing(f"candidate missing: {binary}")
-        fmt = format_path or (root / "target/release/latex.lfmt")
-        if not Path(fmt).is_file():
+        fmt = Path(
+            format_path
+            or os.environ.get("LRS_REAL_FORMAT")
+            or Path.home() / ".cache/latex-rs-build-tmp/schema34/pdflatex.lfmt"
+        )
+        if not fmt.is_file():
             raise CandidateMissing(f"candidate missing: format file {fmt}")
         # Match build.REFERENCE: the pinned reference is always invoked with
         # -no-shell-escape.  The candidate must run under the same launch

@@ -24,9 +24,11 @@ bench = false
 
 [dependencies]
 bincode = "1"
+bytemuck = { version = "1", features = ["derive"] }
 pdflatex-rs-kpse = { path = "../pdflatex-rs-kpse" }
 libc = "0.2"
 flate2 = { workspace = true }
+hashbrown = { version = "0.17", default-features = false }
 lopdf.workspace = true
 serde = { version = "1.0.229", features = ["derive", "rc"] }
 md-5 = "0.10"

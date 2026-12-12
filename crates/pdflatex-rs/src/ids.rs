@@ -170,6 +170,32 @@ impl<'de> serde::Deserialize<'de> for TokenTable {
 }
 
 impl TokenTable {
+    pub(crate) fn read_format(
+        reader: &mut crate::dump::SliceBincodeReader<'_>,
+    ) -> bincode::Result<Self> {
+        let count = reader.sequence_len(8)?;
+        let mut lists = Vec::with_capacity(count);
+        let mut tokens = Vec::new();
+        for _ in 0..count {
+            let bytes = reader.take_elements(4)?;
+            // When the payload is aligned, copy straight into the final Rc.
+            // The fallback also handles arbitrary caller-owned byte slices.
+            #[cfg(target_endian = "little")]
+            if let Ok(words) = bytemuck::try_cast_slice(bytes) {
+                lists.push(TokenList::from_slice(words));
+                continue;
+            }
+            tokens.clear();
+            tokens.extend(
+                bytes
+                    .chunks_exact(4)
+                    .map(|bytes| Token::from_format_bytes(bytes.try_into().unwrap())),
+            );
+            lists.push(TokenList::from_slice(&tokens));
+        }
+        Ok(Self { lists })
+    }
+
     /// Number of owned token lists in the table.
     pub(crate) fn len(&self) -> usize {
         self.lists.len()

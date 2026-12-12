@@ -1,6 +1,10 @@
 //! Focused subprocess CLI tests for `pdflatex-rs preview` and unchanged one-shot `pdflatex-rs`.
 
 #[cfg(target_os = "linux")]
+#[path = "support/format_path.rs"]
+mod format_path;
+
+#[cfg(target_os = "linux")]
 use std::io::{BufRead as _, BufReader, Read as _};
 #[cfg(target_os = "linux")]
 use std::path::Path;
@@ -15,9 +19,6 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[cfg(target_os = "linux")]
-const DEFAULT_FORMAT: &str =
-    "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt";
 #[cfg(target_os = "linux")]
 const PROTOTYPE_WORKER: &str =
     "/var/tmp/lrs-warm-poppler-worker-2026-12-05/lrs-poppler-worker";
@@ -50,16 +51,11 @@ fn resolve_format() -> Option<PathBuf> {
         eprintln!("skipping preview_cli test: TeX selfdir missing");
         return None;
     }
-    if let Some(path) = std::env::var_os("LRS_SESSION_FORMAT") {
-        let p = PathBuf::from(path);
-        return p.is_file().then_some(p);
+    let format = format_path::format_path("LRS_SESSION_FORMAT");
+    if format.is_none() {
+        eprintln!("skipping preview_cli test: set LRS_SESSION_FORMAT or build the schema-34 cache");
     }
-    let p = PathBuf::from(DEFAULT_FORMAT);
-    if !p.is_file() {
-        eprintln!("skipping preview_cli test: genuine format missing");
-        return None;
-    }
-    Some(p)
+    format
 }
 
 #[cfg(target_os = "linux")]

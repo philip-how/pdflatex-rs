@@ -1976,7 +1976,7 @@ fn loaded_checkpoint_process_helper() {
     );
     if !fresh_format_role {
         vm.load_format(format.to_str().expect("utf-8 format path"))
-            .expect("load retained genuine schema-33 format");
+            .expect("load genuine LaTeX format");
     }
 
     match role.as_str() {
@@ -2960,14 +2960,7 @@ fn loaded_checkpoint_process_helper() {
 }
 
 fn retained_loaded_format() -> Option<PathBuf> {
-    std::env::var_os("LRS_CHECKPOINT_FORMAT")
-        .map(PathBuf::from)
-        .or_else(|| {
-            let path = PathBuf::from(
-                "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt",
-            );
-            path.is_file().then_some(path)
-        })
+    crate::test_format_path::format_path("LRS_CHECKPOINT_FORMAT")
 }
 
 fn rewrite_loaded_capsule(
@@ -2999,7 +2992,7 @@ fn capture_loaded_case(
 }
 
 /// Focused independent-process acceptance for the loaded-format profile.
-/// Requires the retained genuine schema-33 format; not run by the ordinary
+/// Requires a genuine LaTeX format; not run by the ordinary
 /// full suite.
 #[test]
 #[ignore = "requires LRS_CHECKPOINT_FORMAT and an independent-process evidence root"]
@@ -5965,12 +5958,20 @@ fn loaded_edit_fresh_format_negative_controls() {
             &captured_aux,
         );
     }
+    use crate::dump::FORMAT_VERSION;
+    let old_version = FORMAT_VERSION - 1;
+    let version_refusal = format!("has format version {old_version}, expected {FORMAT_VERSION}");
     for (label, mutate) in [
         (
             "magic",
             (|bytes: &mut Vec<u8>| bytes[0] ^= 0x01) as fn(&mut Vec<u8>),
         ),
-        ("version", (|bytes: &mut Vec<u8>| bytes[8] = 34) as fn(&mut Vec<u8>)),
+        (
+            "version",
+            (|bytes: &mut Vec<u8>| {
+                bytes[8..12].copy_from_slice(&(FORMAT_VERSION - 1).to_le_bytes());
+            }) as fn(&mut Vec<u8>),
+        ),
         (
             "footer",
             (|bytes: &mut Vec<u8>| {
@@ -5989,8 +5990,8 @@ fn loaded_edit_fresh_format_negative_controls() {
         });
         let needle = match label {
             "magic" => "is not a pdflatex-rs format",
-            "version" => "has format version 34",
-            _ => "missing canonical trailing schema-33 printable table",
+            "version" => &version_refusal,
+            _ => "missing canonical trailing printable table",
         };
         assert_loaded_edit_role_failure(
             fresh,

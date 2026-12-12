@@ -14,6 +14,9 @@
 //! it and falls through to the hyphenating pass.  It is a diagnostic oracle,
 //! not a claimed fix or a calibration of the expected badness.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,7 +42,7 @@ Antony~W Rix, John~G Beerends, Michael~P Hollier, et~al.,
 #[test]
 #[ignore = "requires LRS_REAL_FORMAT and LRS_LINEBREAK_14043_SPCONF"]
 fn first_pass_keeps_et_al_before_the_quotation() {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let spconf = std::env::var("LRS_LINEBREAK_14043_SPCONF")
         .expect("set LRS_LINEBREAK_14043_SPCONF");
     let dir = std::env::temp_dir().join(format!(

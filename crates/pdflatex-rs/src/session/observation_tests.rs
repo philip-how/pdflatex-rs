@@ -22,9 +22,6 @@ use super::{ClockProfile, CompileRequest, Session, SessionProfile, SourceInput};
 
 static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
 
-const FORMAT: &str =
-    "/home/philip/.cache/latex-rs-build-tmp/etex-middle-delimiters-2026-11-13/pdflatex.lfmt";
-
 fn scratch(tag: &str) -> PathBuf {
     let n = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
     let dir =
@@ -844,23 +841,19 @@ fn enabled_profile() -> SessionProfile {
     }
 }
 
-fn format_available() -> bool {
-    Path::new(FORMAT).is_file()
-}
-
 #[test]
 fn snapshot_carries_opt_in_ledger_source_receipt_and_local_baseline() {
-    if !format_available() {
-        eprintln!("skipping observation snapshot test: format missing");
+    let Some(format) = super::snapshot_tests::format_path() else {
+        eprintln!("skipping observation snapshot test: set LRS_SESSION_FORMAT to a current .lfmt");
         return;
-    }
+    };
     let dir = scratch("snapshot");
     std::fs::write(
         dir.join("main.tex"),
         b"\\documentclass{article}\n\\begin{document}\nFirst page.\\label{one}\n\\newpage\nSecond page.\\label{two}\n\\end{document}\n",
     )
     .unwrap();
-    let session = Session::new(Path::new(FORMAT), &dir, enabled_profile()).expect("session");
+    let session = Session::new(&format, &dir, enabled_profile()).expect("session");
     let mut attempt = session
         .start(CompileRequest {
             source: SourceInput::Disk {

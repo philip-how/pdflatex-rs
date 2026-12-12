@@ -22,6 +22,9 @@
 //! `scripts/pdf-fonts.py` checks font identity, Widths, Differences,
 //! ToUnicode and embedded-program facts.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -54,7 +57,7 @@ fn run_checker(script: &str, ours: &Path, oracle: &Path) {
 }
 
 #[test]
-#[ignore = "requires a genuine schema-33 pdflatex.lfmt with \\middle"]
+#[ignore = "requires a genuine pdflatex.lfmt with \\middle"]
 fn real_pdflatex_middle_delimiters_match_gates() {
     probe(
         "middle",
@@ -64,7 +67,7 @@ fn real_pdflatex_middle_delimiters_match_gates() {
 }
 
 #[test]
-#[ignore = "requires a genuine schema-33 pdflatex.lfmt with \\middle"]
+#[ignore = "requires a genuine pdflatex.lfmt with \\middle"]
 fn real_pdflatex_braket_set_middle_matches_gates() {
     probe(
         "braket",
@@ -74,7 +77,7 @@ fn real_pdflatex_braket_set_middle_matches_gates() {
 }
 
 fn probe(tag: &str, source: &str, oracle: &Path) {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-etex-middle-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();

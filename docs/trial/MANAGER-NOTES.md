@@ -5,8 +5,10 @@
 occasional idea bursts. With the user's approval all old cargo target dirs in
 worktrees and /var/tmp were deleted (~60 GB). Disk had 65 GB free afterwards, so
 the storage floors and old binary "pins" below are obsolete. Keep
-/var/tmp/hyperref-canonical-role-2026-11-15/target warm for the main agent and
-the genuine .lfmt in ~/.cache; with 6 GB RAM, run at most two compiling agents.
+/var/tmp/hyperref-canonical-role-2026-11-15/target warm for the main agent. The
+current engine uses `~/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt`. Keep
+older format pins paired with their historical binaries. With 6 GB RAM, run
+at most two compiling agents.
 
 Updated 2026-12-05 UTC. User authorized Antigravity Gemini 4 Neon High
 for engineering and research. Manager is Codex 6.2 Sol High.

@@ -1,10 +1,8 @@
 //! Format snapshots (`tex.web` §1299-1329, pdfTeX §1300).
 //!
-//! A `.lfmt` is a versioned bincode serialization of the whole `State`.
-//! `State` is derived, so every field added by any track is covered without
-//! maintaining a field list here.  Runtime-only data (host streams, the
-//! input stack, selectors and the job name) is reinitialized after loading,
-//! exactly the fields `store_fmt_file`/`load_fmt_file` do not dump.
+//! A `.lfmt` is a versioned interpreter snapshot. Most fields use bincode,
+//! with packed disk encodings for large tables. Runtime data such as host
+//! streams, the input stack, selectors and the job name is reset on load.
 
 use std::path::PathBuf;
 
@@ -13,11 +11,11 @@ use crate::eqtb::*;
 use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
-use crate::snapshot::{FormatState, FormatStateWith};
+use crate::snapshot::FormatState;
 use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 /// Slice-backed `bincode::BincodeRead` exposing the unconsumed trailing slice
-/// so schema-33 format loads decode directly from `&[u8]` (no `IoReader`
+/// so format loads decode directly from `&[u8]` (no `IoReader`
 /// bounce buffer) and validate the exact `PRINTABLE_MAGIC` footer immediately
 /// after the bincode payload.
 pub(crate) struct SliceBincodeReader<'a> {
@@ -31,7 +29,7 @@ impl<'a> SliceBincodeReader<'a> {
     }
 
     #[inline]
-    fn remaining(&self) -> &'a [u8] {
+    pub(crate) fn remaining(&self) -> &'a [u8] {
         self.slice
     }
 
@@ -50,12 +48,20 @@ impl<'a> SliceBincodeReader<'a> {
         self.take_slice(bytes)
     }
 
+    /// Read a sequence length whose rows consume at least `min_width` bytes.
+    pub(crate) fn sequence_len(&mut self, min_width: usize) -> bincode::Result<usize> {
+        let count: usize = self.deserialize()?;
+        if count > self.remaining().len() / min_width {
+            return Err(Box::new(bincode::ErrorKind::SizeLimit));
+        }
+        Ok(count)
+    }
+
     #[inline(always)]
-    fn take_slice(&mut self, length: usize) -> bincode::Result<&'a [u8]> {
+    pub(crate) fn take_slice(&mut self, length: usize) -> bincode::Result<&'a [u8]> {
         if length > self.slice.len() {
-            return Err(Box::new(bincode::ErrorKind::Io(std::io::Error::new(
+            return Err(Box::new(bincode::ErrorKind::Io(std::io::Error::from(
                 std::io::ErrorKind::UnexpectedEof,
-                "",
             ))));
         }
         let (head, tail) = self.slice.split_at(length);
@@ -195,7 +201,9 @@ const PRINTABLE_FOOTER_LEN: usize = 8 + 32;
 // each font's words independently; equal values cannot prove that source
 // alias, so every 0..=32 header is rejected, including an actual retained
 // schema-32 format.
-const VERSION: u32 = 33;
+// Schema 34 packs control-sequence names and font parameter words, and
+// omits runtime input lines. Structural checkpoints retain their own layout.
+const VERSION: u32 = 34;
 
 pub(crate) const FORMAT_MAGIC: &[u8; 8] = MAGIC;
 pub(crate) const FORMAT_VERSION: u32 = VERSION;
@@ -252,9 +260,11 @@ impl Vm {
         let interaction = self.interaction;
         let etex = self.etex;
         let live = std::mem::replace(&mut self.state, State::new(interaction, etex));
-        let format = FormatState::capture(live);
-        let mut bytes = Vec::new();
-        let serialized = bincode::serialize_into(&mut bytes, &format);
+        let mut format = FormatState::capture(live);
+        let mut out = Vec::new();
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&VERSION.to_le_bytes());
+        let serialized = format.write_format(&mut out);
         let restored = format.restore();
         match restored {
             Ok(state) => self.state = state,
@@ -267,10 +277,6 @@ impl Vm {
             self.fatal_error(&format!("*** (cannot serialize format: {e})"));
             return;
         }
-        let mut out = Vec::with_capacity(12 + bytes.len() + PRINTABLE_FOOTER_LEN);
-        out.extend_from_slice(MAGIC);
-        out.extend_from_slice(&VERSION.to_le_bytes());
-        out.extend_from_slice(&bytes);
         out.extend_from_slice(PRINTABLE_MAGIC);
         let mut printable = [0u8; 32];
         for (byte, entry) in self.host.xprn.iter().enumerate() {
@@ -356,7 +362,7 @@ impl Vm {
             ));
         }
         let mut reader = SliceBincodeReader::new(&data[12..]);
-        let format = FormatStateWith::read_format(&mut reader)
+        let format = FormatState::read_format(&mut reader)
             .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
         // A format that reopens dumped runtime images during restore would
         // read them through native static I/O before the attempt file view
@@ -396,7 +402,7 @@ impl Vm {
             let footer = reader.remaining();
             if footer.len() < PRINTABLE_FOOTER_LEN || &footer[..8] != PRINTABLE_MAGIC {
                 return Err(format!(
-                    "bad format data in {path_display}: missing schema-33 printable table"
+                    "bad format data in {path_display}: missing printable table"
                 ));
             }
             let mut table = [false; 256];
@@ -406,7 +412,7 @@ impl Vm {
             table
         };
         let mut state = format
-            .restore_scrubbed()
+            .restore()
             .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
         validate_font_param_tables(&state)
             .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
@@ -418,7 +424,7 @@ impl Vm {
         // receipt ledger untouched.
         let handlers = crate::dispatch::fresh_handlers();
         self.state = state;
-        // A schema-33 format always carries the frozen printable pool table;
+        // The format always carries the frozen printable pool table;
         // its bytes are the format's, independent of runtime TCX or prior
         // loads.
         self.host.xprn = printable;
@@ -638,7 +644,7 @@ impl Vm {
         let footer = &data[data.len() - PRINTABLE_FOOTER_LEN..];
         if &footer[..8] != PRINTABLE_MAGIC {
             return Err(format!(
-                "bad format data in {}: missing canonical trailing schema-33 printable table",
+                "bad format data in {}: missing canonical trailing printable table",
                 canonical.display()
             ));
         }
@@ -831,7 +837,7 @@ mod tests {
     use super::*;
     use crate::cmd::BATCH_MODE;
 
-    /// A schema-33 payload needs the printable footer; these focused tests
+    /// A format payload needs the printable footer; these focused tests
     /// only exercise state validation, so use INITEX's ASCII default.
     fn with_ascii_printable(mut data: Vec<u8>) -> Vec<u8> {
         let mut bits = [0u8; 32];
@@ -844,9 +850,12 @@ mod tests {
     }
 
     #[test]
-    fn schema33_printability_is_frozen_in_the_format() {
+    fn printability_is_frozen_in_the_format() {
         let source = Vm::new(BATCH_MODE, true).expect("startup");
-        let payload = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let mut payload = Vec::new();
+        FormatState::capture(source.state)
+            .write_format_payload(&mut payload)
+            .unwrap();
         let mut fresh = MAGIC.to_vec();
         fresh.extend_from_slice(&VERSION.to_le_bytes());
         fresh.extend_from_slice(&payload);
@@ -868,10 +877,13 @@ mod tests {
     #[test]
     fn old_schema_headers_are_rejected_before_parsing() {
         let source = Vm::new(BATCH_MODE, true).expect("startup");
-        let payload = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let mut payload = Vec::new();
+        FormatState::capture(source.state)
+            .write_format_payload(&mut payload)
+            .unwrap();
         let dir = std::env::temp_dir().join(format!("lrs-old-schema-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for version in [31u32, 32u32] {
+        for version in [31u32, 32, 33] {
             let mut data = MAGIC.to_vec();
             data.extend_from_slice(&version.to_le_bytes());
             data.extend_from_slice(&payload);
@@ -900,7 +912,10 @@ mod tests {
             .eqtb
             .assign_glue_reg(3, crate::eqtb::GlueSpec::shared_zero(), true, false);
         source.total_pages = 7;
-        let bytes = bincode::serialize(&FormatState::capture(source.state)).unwrap();
+        let mut bytes = Vec::new();
+        FormatState::capture(source.state)
+            .write_format_payload(&mut bytes)
+            .unwrap();
         let path = std::env::temp_dir().join(format!(
             "pdflatex-rs-runtime-reset-{}.lfmt",
             std::process::id()
@@ -1012,7 +1027,10 @@ mod tests {
         // error instead of indexing out of bounds during the first query.
         vm.fonts[0].param_table = FontParamTableId(7);
         let state = vm.state;
-        let bytes = bincode::serialize(&FormatState::capture(state)).unwrap();
+        let mut bytes = Vec::new();
+        FormatState::capture(state)
+            .write_format_payload(&mut bytes)
+            .unwrap();
         let path = std::env::temp_dir().join(format!(
             "pdflatex-rs-bad-font-param-table-{}.lfmt",
             std::process::id()
@@ -1032,7 +1050,7 @@ mod tests {
     }
 
     #[test]
-    fn fast_format_decode_matches_full_format_state_and_rejects_corrupt_files_section() {
+    fn public_format_load_matches_full_snapshot_restore() {
         let mut source = Vm::new(BATCH_MODE, true).expect("test startup environment");
         source.pdf.glyph_to_unicode.define(b"A", b"0041");
         source.pdf.glyph_to_unicode.define(b"ff", b"0066 0066");
@@ -1058,10 +1076,16 @@ mod tests {
             "FormatState wire bytes must remain identical across round-trip"
         );
 
-        // SliceBincodeReader + ValidatedSkippedFiles must produce identical post-scrub state.
+        // The public format omits runtime input while retaining the same
+        // persistent state. Only the snapshot codec carries the input lines.
         let mut frame = MAGIC.to_vec();
         frame.extend_from_slice(&VERSION.to_le_bytes());
-        frame.extend_from_slice(&payload);
+        format_full.write_format_payload(&mut frame).unwrap();
+        assert!(
+            !frame
+                .windows(b"SENTINEL_NAME_OK".len())
+                .any(|w| w == b"SENTINEL_NAME_OK")
+        );
         let valid_lfmt = with_ascii_printable(frame);
 
         let mut vm_fast = Vm::new(BATCH_MODE, true).expect("startup");
@@ -1090,50 +1114,15 @@ mod tests {
         let ref_bytes = bincode::serialize(&FormatState::capture(vm_ref.state)).unwrap();
         assert_eq!(
             fast_bytes, ref_bytes,
-            "fast skipped-files load must match full FormatState restore byte-for-byte"
+            "public format load must match full FormatState restore after reset"
         );
 
-        // Invalid UTF-8 inside skipped FileData.name must still be rejected.
-        let mut bad_name = valid_lfmt.clone();
-        let name_pos = bad_name
-            .windows(b"SENTINEL_NAME_OK".len())
-            .position(|w| w == b"SENTINEL_NAME_OK")
-            .expect("sentinel name in payload");
-        bad_name[name_pos] = 0xFF;
         let mut vm_err = Vm::new(BATCH_MODE, true).expect("startup");
-        assert!(
-            vm_err.load_format_bytes(&bad_name, "bad-name.lfmt").is_err(),
-            "invalid UTF-8 in skipped FileData.name must fail closed"
-        );
-
-        // Invalid UTF-8 inside skipped FileData.display must still be rejected.
-        let mut bad_disp = valid_lfmt.clone();
-        let disp_pos = bad_disp
-            .windows(b"SENTINEL_DISP_OK".len())
-            .position(|w| w == b"SENTINEL_DISP_OK")
-            .expect("sentinel display in payload");
-        bad_disp[disp_pos] = 0xFE;
-        assert!(
-            vm_err.load_format_bytes(&bad_disp, "bad-disp.lfmt").is_err(),
-            "invalid UTF-8 in skipped FileData.display must fail closed"
-        );
-
-        // Truncation inside skipped FileData.lines or footer must still be rejected.
-        let line_pos = valid_lfmt
-            .windows(b"second line".len())
-            .position(|w| w == b"second line")
-            .expect("line bytes in payload");
-        assert!(
-            vm_err
-                .load_format_bytes(&valid_lfmt[..line_pos + 3], "trunc-line.lfmt")
-                .is_err(),
-            "truncated FileData line must fail closed"
-        );
         assert!(
             vm_err
                 .load_format_bytes(&valid_lfmt[..valid_lfmt.len() - 4], "trunc-footer.lfmt")
                 .is_err(),
-            "truncated printable footer must fail closed"
+            "truncated footer must fail closed"
         );
     }
 }

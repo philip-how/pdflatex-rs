@@ -45,6 +45,10 @@ pub mod token;
 pub mod tounicode;
 pub mod tracing;
 
+#[cfg(test)]
+#[path = "../tests/support/format_path.rs"]
+mod test_format_path;
+
 use cmd::*;
 use eqtb::*;
 use host::Host;

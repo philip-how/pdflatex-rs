@@ -17,6 +17,9 @@
 //! names are compression-dependent aliases; see
 //! `docs/trial/M3-BEAMER-TRANSPARENCY.md`.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -57,7 +60,7 @@ const EXPECTED_INSTALLS: [&str; 6] = [
 #[test]
 #[ignore = "requires LRS_REAL_FORMAT and the committed default-compression beamer oracle"]
 fn real_beamer_default_object_streams_keep_mask_object_numbers() {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-beamer-objstm-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create fixture dir");
@@ -155,7 +158,7 @@ print("default object-stream masks", 23, 35, 67)
 #[test]
 #[ignore = "requires LRS_REAL_FORMAT and the committed beamer transparency oracle"]
 fn real_beamer_title_transparency_mask_lifecycle_is_source_exact() {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!("lrs-beamer-pgf-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create fixture dir");

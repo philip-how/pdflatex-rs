@@ -26,6 +26,6 @@ cp pgf-transparency-title.pdf pgf-transparency-title.aux oracle/
 Run the test explicitly:
 
 ```sh
-LRS_REAL_FORMAT=/path/to/pdflatex.lfmt \
+LRS_REAL_FORMAT="$HOME/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt" \
   cargo test -p pdflatex-rs --test beamer -- --ignored --nocapture
 ```

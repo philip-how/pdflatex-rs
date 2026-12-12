@@ -23,6 +23,9 @@
 //! neighbour control: plain prose with no kern before the space must keep
 //! its existing first-pass break.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::process::Command;
 
@@ -69,7 +72,7 @@ Chen, Bang-Yen. Complex extensors, warped products and Lagrangian immersions. So
 "#;
 
 fn run(tag: &str, source: &str) -> String {
-    let format = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let format = real_format::path();
     let dir = std::env::temp_dir().join(format!(
         "lrs-linebreak-05280-{tag}-{}",
         std::process::id()

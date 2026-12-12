@@ -61,115 +61,6 @@ impl<'de> serde::Deserialize<'de> for BulkByteVec {
     }
 }
 
-/// Zero-allocation validator/skipper for `FormatState::files` (`Vec<FileData>`)
-/// during ordinary `load_format_data`, where `scrub_loaded_state` always
-/// discards `state.files`.  Preserves exact schema-33 wire parsing, UTF-8
-/// validation on `name`/`display`, and truncation/length checks without
-/// allocating any line buffers.
-pub(crate) struct ValidatedSkippedFiles;
-
-impl<'de> serde::Deserialize<'de> for ValidatedSkippedFiles {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct IgnoredUtf8Str;
-        impl<'de> serde::Deserialize<'de> for IgnoredUtf8Str {
-            #[inline]
-            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct StrSkip;
-                impl<'de> serde::de::Visitor<'de> for StrSkip {
-                    type Value = IgnoredUtf8Str;
-                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                        f.write_str("a UTF-8 string")
-                    }
-                    #[inline]
-                    fn visit_str<E: serde::de::Error>(self, _v: &str) -> Result<Self::Value, E> {
-                        Ok(IgnoredUtf8Str)
-                    }
-                }
-                d.deserialize_str(StrSkip)
-            }
-        }
-
-        struct IgnoredByteSlice;
-        impl<'de> serde::Deserialize<'de> for IgnoredByteSlice {
-            #[inline]
-            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct BytesSkip;
-                impl<'de> serde::de::Visitor<'de> for BytesSkip {
-                    type Value = IgnoredByteSlice;
-                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                        f.write_str("a byte slice")
-                    }
-                    #[inline]
-                    fn visit_bytes<E: serde::de::Error>(self, _v: &[u8]) -> Result<Self::Value, E> {
-                        Ok(IgnoredByteSlice)
-                    }
-                    #[inline]
-                    fn visit_byte_buf<E: serde::de::Error>(
-                        self,
-                        _v: Vec<u8>,
-                    ) -> Result<Self::Value, E> {
-                        Ok(IgnoredByteSlice)
-                    }
-                    fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                        self,
-                        mut seq: A,
-                    ) -> Result<Self::Value, A::Error> {
-                        while seq.next_element::<u8>()?.is_some() {}
-                        Ok(IgnoredByteSlice)
-                    }
-                }
-                d.deserialize_bytes(BytesSkip)
-            }
-        }
-
-        struct IgnoredLines;
-        impl<'de> serde::Deserialize<'de> for IgnoredLines {
-            #[inline]
-            fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                struct LinesSkip;
-                impl<'de> serde::de::Visitor<'de> for LinesSkip {
-                    type Value = IgnoredLines;
-                    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                        f.write_str("a sequence of file lines")
-                    }
-                    fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                        self,
-                        mut seq: A,
-                    ) -> Result<Self::Value, A::Error> {
-                        while seq.next_element::<IgnoredByteSlice>()?.is_some() {}
-                        Ok(IgnoredLines)
-                    }
-                }
-                d.deserialize_seq(LinesSkip)
-            }
-        }
-
-        #[derive(serde::Deserialize)]
-        struct SkippedFileData {
-            _name: IgnoredUtf8Str,
-            _display: IgnoredUtf8Str,
-            _lines: IgnoredLines,
-            _next: usize,
-        }
-
-        struct FilesSkip;
-        impl<'de> serde::de::Visitor<'de> for FilesSkip {
-            type Value = ValidatedSkippedFiles;
-            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("a sequence of FileData")
-            }
-            fn visit_seq<A: serde::de::SeqAccess<'de>>(
-                self,
-                mut seq: A,
-            ) -> Result<Self::Value, A::Error> {
-                while seq.next_element::<SkippedFileData>()?.is_some() {}
-                Ok(ValidatedSkippedFiles)
-            }
-        }
-        deserializer.deserialize_seq(FilesSkip)
-    }
-}
-
 /// Format representation of [`InputState`].
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct FormatInputState {
@@ -264,20 +155,17 @@ pub(crate) struct FormatMarkClass {
     pub split_bot: Option<TokenRef>,
 }
 
-// The field order is the schema-33 wire order. Generate both the Serde
-// snapshot representation and the slice loader from the same fields.
+// Use the same field order for structural checkpoints and .lfmt files.
+// The public format can use packed codecs or omit fields reset on load.
 macro_rules! format_state {
-    ($( $(#[$attr:meta])* pub $field:ident: $ty:ty $(=> $read:expr)?, )*) => {
+    ($( $(#[$attr:meta])* pub $field:ident: $ty:ty $(=> $read:expr $(; $write:expr)?)?, )*) => {
         /// The serialized form of the whole interpreter state.
-        ///
-        /// Parameterized on `Files` so ordinary format loads can validate and
-        /// skip the input file table without allocating its source buffers.
         #[derive(serde::Serialize, serde::Deserialize)]
-        pub(crate) struct FormatStateWith<Files = Vec<FileData>> {
+        pub(crate) struct FormatState {
             $( $(#[$attr])* pub $field: $ty, )*
         }
 
-        impl FormatStateWith<ValidatedSkippedFiles> {
+        impl FormatState {
             pub(crate) fn read_format(
                 reader: &mut crate::dump::SliceBincodeReader<'_>,
             ) -> bincode::Result<Self> {
@@ -285,16 +173,24 @@ macro_rules! format_state {
                     $( $field: format_state!(@read reader $(, $read)?)?, )*
                 })
             }
+
+            pub(crate) fn write_format_payload(&self, out: &mut Vec<u8>) -> bincode::Result<()> {
+                $( format_state!(@write out, self.$field $($(, $write)?)?)?; )*
+                Ok(())
+            }
         }
     };
     (@read $reader:ident) => { $reader.deserialize() };
-    (@read $reader:ident, $read:expr) => { $read($reader) };
+    (@read $reader:ident, $read:expr) => { ($read)(&mut *$reader) };
+    (@write $out:ident, $field:expr) => { bincode::serialize_into(&mut *$out, &$field) };
+    (@write $out:ident, $field:expr, $write:expr) => { ($write)(&$field, &mut *$out) };
 }
 
 format_state! {
     /// Owned token-list table, indexed by [`TokenRef`].
-    pub token_lists: TokenTable,
-    pub eqtb: crate::eqtb::FormatEqtb,
+    pub token_lists: TokenTable => TokenTable::read_format,
+    pub eqtb: crate::eqtb::FormatEqtb => crate::eqtb::FormatEqtb::read_format;
+        crate::eqtb::FormatEqtb::write_format,
     pub nodes: crate::nodes::FormatNodeArena,
     pub nest: Vec<crate::nodes::SemanticNest>,
     pub cur_list: crate::nodes::SemanticNest,
@@ -314,7 +210,8 @@ format_state! {
     /// state because pdfTeX dumps each font's `param_base` index: automatic
     /// expansion aliases survive dump/load even though `pdf_font_blink` and
     /// `pdf_font_auto_expand` do not.
-    pub font_param_tables: Vec<crate::fonts::FontParamTable>,
+    pub font_param_tables: Vec<crate::fonts::FontParamTable> => crate::fonts::FontParamTable::read_format;
+        crate::fonts::FontParamTable::write_format,
     /// Source `char_base[f]` identity.  Entry `i` is the first font whose
     /// character-info block font `i` shares, or `i` itself when it owns a
     /// fresh block.  `store_fmt_file` dumps the raw `char_base` offsets, so
@@ -339,7 +236,7 @@ format_state! {
     pub buffer: Vec<u8>,
     pub first: usize,
     pub in_open: usize,
-    pub files: Files,
+    pub files: Vec<FileData> => |_| bincode::Result::Ok(Vec::new()); |_, _| bincode::Result::Ok(()),
     pub pseudo_files: Vec<Vec<Vec<u8>>>,
     pub read_open: [u8; 17],
     pub open_parens: usize,
@@ -436,10 +333,23 @@ format_state! {
     pub split_bot_mark: Option<TokenRef>,
 }
 
-/// Full schema-33 format snapshot retaining all `files` entries.
-pub(crate) type FormatState = FormatStateWith<Vec<FileData>>;
-
 impl FormatState {
+    /// Write the public format without the workspace used to build the
+    /// already packed hyphenation trie. The live state after dumping and
+    /// structural checkpoints retain the workspace and input lines.
+    pub(crate) fn write_format(&mut self, out: &mut Vec<u8>) -> bincode::Result<()> {
+        let trie_workspace = self
+            .hyph
+            .build
+            .packed_workspace()
+            .map(|empty| std::mem::replace(&mut self.hyph.build, empty));
+        let result = self.write_format_payload(out);
+        if let Some(workspace) = trie_workspace {
+            self.hyph.build = workspace;
+        }
+        result
+    }
+
     /// Convert a live state into its owned format representation.
     ///
     /// Table ids are assigned in the fixed sequence below, so the same state
@@ -755,23 +665,7 @@ impl FormatState {
     }
 
     /// Rebuild the live state, sharing one `Rc` per table entry.
-    pub(crate) fn restore(self) -> Result<State, String> {
-        let mut this = self;
-        let files = std::mem::take(&mut this.files);
-        this.restore_with_files(files)
-    }
-}
-
-impl FormatStateWith<ValidatedSkippedFiles> {
-    /// Rebuild the live state for `load_format_data`, where `scrub_loaded_state`
-    /// discards `files` immediately after restore.
-    pub(crate) fn restore_scrubbed(self) -> Result<State, String> {
-        self.restore_with_files(Vec::new())
-    }
-}
-
-impl<Files> FormatStateWith<Files> {
-    fn restore_with_files(mut self, files: Vec<FileData>) -> Result<State, String> {
+    pub(crate) fn restore(mut self) -> Result<State, String> {
         let resolver = TokenResolver::new(self.token_lists);
         let eqtb = crate::eqtb::Eqtb::restore_format(self.eqtb, &resolver)?;
         let nodes = crate::nodes::NodeArena::restore_format(self.nodes, &resolver)?;
@@ -909,7 +803,7 @@ impl<Files> FormatStateWith<Files> {
             buffer: self.buffer,
             first: self.first,
             in_open: self.in_open,
-            files,
+            files: self.files,
             pseudo_files: self.pseudo_files,
             read_open: self.read_open,
             open_parens: self.open_parens,

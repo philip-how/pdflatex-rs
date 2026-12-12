@@ -1,6 +1,9 @@
 //! §1299-1329 dump/load acceptance: log lines, group rule, INITEX rule,
 //! the `&name` first-line convention and versioned file handling.
 
+#[path = "support/real_format.rs"]
+mod real_format;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -88,7 +91,7 @@ fn dump_writes_versioned_format_and_logs_like_pdftex() {
     );
     let bytes = fs::read(dir.join("fmtbuild.lfmt")).expect("format file");
     assert_eq!(&bytes[..8], b"LRSFMT01");
-    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 33);
+    assert_eq!(u32::from_le_bytes(bytes[8..12].try_into().unwrap()), 34);
     assert!(bytes.len() > 1000);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1097,7 +1100,7 @@ fn older_format_version_is_rejected_cleanly() {
     assert!(!out.status.success());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("has format version 2, expected 33"),
+        stderr.contains("has format version 2, expected 34"),
         "unexpected version diagnostic: {stderr}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -1105,13 +1108,10 @@ fn older_format_version_is_rejected_cleanly() {
 
 #[test]
 fn previous_combined_format_versions_are_rejected() {
-    // Schema 31 adds the dumped per-font interword glue cache; schema 30
-    // added the persistent font-parameter table pool, schema 29 the
-    // serialized MarginKern node and schema 28 the special-whatsit late flag.
-    // Every earlier header must be rejected rather than misread under the
-    // new field layout.
+    // Packed control-sequence names and font parameter tables require the
+    // current schema. Reject old layouts before trying to decode any fields.
     let dir = temp_dir("combined-versions");
-    for version in 0u32..=32 {
+    for version in 0u32..=33 {
         let mut bytes = b"LRSFMT01".to_vec();
         bytes.extend_from_slice(&version.to_le_bytes());
         bytes.extend_from_slice(&[0; 16]);
@@ -1130,7 +1130,7 @@ fn previous_combined_format_versions_are_rejected() {
         assert!(!out.status.success(), "version {version} was accepted");
         let stderr = String::from_utf8_lossy(&out.stderr);
         assert!(
-            stderr.contains(&format!("has format version {version}, expected 33")),
+            stderr.contains(&format!("has format version {version}, expected 34")),
             "unexpected version {version} diagnostic: {stderr}"
         );
     }
@@ -1242,7 +1242,7 @@ fn corrupt_format_is_rejected_with_a_clear_error() {
 fn actual_real_format_map_and_primitives() {
     use pdflatex_rs::tounicode::GlyphUnicodeValue;
 
-    let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let path = real_format::path();
     let mut vm = pdflatex_rs::Vm::new(pdflatex_rs::cmd::NONSTOP_MODE, true)
         .expect("test startup environment");
     vm.load_format(&path).expect("load real format");
@@ -1317,11 +1317,11 @@ fn actual_real_format_map_and_primitives() {
 /// format's `\everyjob` restores the UTF-8 active-character macros, and a
 /// protected active character written to a file keeps its source byte.
 /// Run explicitly with `--ignored` and `LRS_REAL_FORMAT`.  A genuine
-/// schema-33 format carries the frozen printable pool table.
+/// format carries the frozen printable pool table.
 #[test]
-#[ignore = "requires LRS_REAL_FORMAT pointing at a genuine schema-33 .lfmt"]
+#[ignore = "requires LRS_REAL_FORMAT pointing at a genuine .lfmt"]
 fn real_format_writes_raw_utf8_bytes() {
-    let path = std::env::var("LRS_REAL_FORMAT").expect("set LRS_REAL_FORMAT");
+    let path = real_format::path();
     let dir = temp_dir("real-format-utf8");
     fs::write(
         dir.join("raw.tex"),
@@ -1453,7 +1453,7 @@ fn virtual_font_declarations_and_used_local_fonts_survive_dump_load() {
     let bytes = fs::read(dir.join("after.lfmt")).expect("after-use format");
     assert_eq!(
         u32::from_le_bytes(bytes[8..12].try_into().unwrap()),
-        33,
+        34,
         "VF execution is runtime-only; schema must remain 33"
     );
     fs::write(dir.join("after-use.tex"), format!("{}\\end\n", vf_pages())).expect("after-use source");
