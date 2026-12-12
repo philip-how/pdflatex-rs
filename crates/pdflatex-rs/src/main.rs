@@ -152,9 +152,19 @@ fn main() -> ExitCode {
     // process status.  A recovered TeX error therefore exits 1 even though
     // the completed PDF (including later pages) is kept; warnings stay 0 and
     // fatal errors still discard the PDF elsewhere.
-    if vm.exit_failure() {
+    let status = if vm.exit_failure() {
         ExitCode::FAILURE
     } else {
         ExitCode::SUCCESS
-    }
+    };
+    // The PDF and any format dump are written and closed synchronously.
+    // Close the remaining file writers so their buffers are written, even
+    // when TeX leaves a stream open or takes an early error path.
+    vm.host.flush_term();
+    drop(vm.host.log_file.take());
+    vm.host.open_out.clear();
+
+    // Only this one-shot CLI can let the OS reclaim the engine allocations.
+    std::mem::forget(vm);
+    status
 }

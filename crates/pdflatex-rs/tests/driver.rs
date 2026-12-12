@@ -186,6 +186,8 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
 \\shipout\\hbox{\\vrule width3pt height2pt}
 \\errmessage{recovered-source-error}
 \\shipout\\hbox{\\vrule width4pt height2pt}
+\\immediate\\openout3=recovered.side
+\\immediate\\write3{buffered output}
 \\end
 ",
     )
@@ -216,6 +218,15 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
     assert!(
         dir.join("recovered.pdf").is_file(),
         "recovered error removed the completed PDF"
+    );
+    assert_eq!(
+        fs::read(dir.join("recovered.side")).unwrap(),
+        b"buffered output\n"
+    );
+    assert!(
+        fs::read_to_string(dir.join("recovered.log"))
+            .unwrap()
+            .contains("Output written on recovered.pdf (2 pages,")
     );
 
     // Undefined control sequences are ordinary recovered errors too: the
@@ -293,6 +304,8 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
         dir.join("fatal.tex"),
         "\\input prelude
 \\pdfoutput=1 \\pdfpagewidth=100pt \\pdfpageheight=80pt
+\\immediate\\openout3=fatal.side
+\\immediate\\write3{before fatal error}
 \\shipout\\hbox{\\pdfsetmatrix{1 2 3}\\vrule width3pt height2pt}
 \\end
 ",
@@ -316,6 +329,10 @@ fn recovered_tex_error_exits_one_but_keeps_the_later_pdf() {
     assert!(
         !dir.join("fatal.pdf").exists(),
         "fatal PDF error left a completed output file"
+    );
+    assert_eq!(
+        fs::read(dir.join("fatal.side")).unwrap(),
+        b"before fatal error\n"
     );
 
     let _ = fs::remove_dir_all(&dir);

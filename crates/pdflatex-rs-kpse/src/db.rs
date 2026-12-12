@@ -7,7 +7,7 @@
 //!
 //! All directory and filename slices are stored as compact `(start, len)` byte
 //! spans into a single owned `ls-R` text buffer, backed by flat open-addressed
-//! FNV-1a index tables and intrusive linked lists.  This avoids per-entry heap
+//! index tables and intrusive linked lists.  This avoids per-entry heap
 //! `String`/`Vec` allocations on cold startup and process teardown while
 //! preserving exact kpathsea directory-tree and BFS ranking semantics.
 
@@ -21,6 +21,13 @@ const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
 #[inline]
 fn fx_mix(h: u64, word: u64) -> u64 {
     (h.rotate_left(5) ^ word).wrapping_mul(FX_SEED)
+}
+
+#[inline]
+fn finish_hash(h: u64) -> u64 {
+    // The tables mask off the low bits. Bring higher bits of the product
+    // into those bits to reduce clustering for similar filenames.
+    h.rotate_left(26)
 }
 
 #[inline]
@@ -39,7 +46,7 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         }
         h = fx_mix(h, tail);
     }
-    h
+    finish_hash(h)
 }
 
 #[inline]
@@ -85,7 +92,7 @@ fn hash_joined(dir: &str, name: &str) -> u64 {
         }
         h = fx_mix(h, tail);
     }
-    h
+    finish_hash(h)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,7 +286,14 @@ impl Db {
                 len: s.len() as u32,
             };
 
-            for physical in text.split('\n') {
+            // A newline is always a UTF-8 boundary. Include the final
+            // segment even when the database has no trailing newline.
+            let ends =
+                memchr::memchr_iter(b'\n', text.as_bytes()).chain(std::iter::once(text.len()));
+            let mut start = 0;
+            for end in ends {
+                let physical = &text[start..end];
+                start = end + 1;
                 let line = physical.strip_suffix('\r').unwrap_or(physical);
                 if line.is_empty() {
                     continue;
@@ -318,7 +332,7 @@ impl Db {
             return None;
         }
 
-        // Build flat directory table and open-addressed FNV-1a index.
+        // Build the flat directory table and its open-addressed index.
         let mut dirs = Vec::with_capacity(raw_headers.len() + 16);
         let mut dir_slots = vec![EMPTY_SLOT; ((raw_headers.len() + 16) * 2).next_power_of_two()];
         let root_id = intern_dir(&text, &mut dirs, &mut dir_slots, Span::EMPTY);
@@ -835,7 +849,7 @@ deep.tex\r
 ignored.tex\r
 {abs}/sub:\r
 nested.tex\r
-"
+last-é.tex"
         );
         std::fs::write(root.join("ls-R"), content).unwrap();
         let db = Db::load(&root).unwrap();
@@ -860,6 +874,10 @@ nested.tex\r
             .map(|c| join_rel(c.dir, c.name))
             .collect();
         assert_eq!(nested_cands, vec!["sub/nested.tex"]);
+        assert_eq!(
+            db.find_in_dir("sub", "last-é.tex", false),
+            Some("sub/last-é.tex".into())
+        );
 
         // Outside-root headers are ignored and directory entries are excluded.
         assert_eq!(db.candidates("ignored.tex").count(), 0);
