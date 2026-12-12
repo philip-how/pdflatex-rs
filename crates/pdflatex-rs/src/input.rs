@@ -366,69 +366,43 @@ impl Vm {
         }
     }
 
-    /// Inline fast path for reading the next token from an active token list
-    /// without indirect jump tables or 32-byte `eqtb.meanings` lookups.
-    /// Returns `true` when `cur_cs`/`cur_cmd`/`cur_chr` are ready to return.
+    /// Fetch from the usual token-list sources. The original packed token
+    /// can be reused after decoding unless the scanner changes the meaning
+    /// of the input (for example when inserting an alignment template).
     #[inline(always)]
-    fn try_get_next_fast(&mut self) -> bool {
+    fn try_get_next_fast(&mut self) -> Option<Token> {
         // A substituted primitive meaning only describes the token that was
         // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
         if self.primitive_payload.is_some() {
             self.clear_primitive_payload();
         }
         let state = &mut self.state;
-        let Some(lvl) = state.input_stack.last_mut() else {
-            return false;
-        };
+        let lvl = state.input_stack.last_mut()?;
         if lvl.state != LexState::TokenList {
-            return false;
+            return None;
         }
         let t = if let TokenSource::List(list) = &lvl.source {
-            let slice = list.as_slice();
-            let loc = lvl.loc;
-            if loc < slice.len() {
-                lvl.loc = loc + 1;
-                slice[loc]
-            } else {
-                return false;
-            }
+            let token = *list.as_slice().get(lvl.loc)?;
+            lvl.loc += 1;
+            token
         } else if let TokenSource::Param { start, end } = lvl.source {
             let idx = start + lvl.loc;
-            if idx < end {
-                lvl.loc += 1;
-                state.param_tokens[idx]
-            } else {
-                return false;
+            if idx >= end {
+                return None;
             }
+            lvl.loc += 1;
+            state.param_tokens[idx]
         } else if let TokenSource::BackedUp(tok) = lvl.source {
-            if lvl.loc == 0 {
-                lvl.loc = 1;
-                tok
-            } else {
-                return false;
+            if lvl.loc != 0 {
+                return None;
             }
-        } else if let TokenSource::DontExpand(tok) = lvl.source {
-            if lvl.loc == 0 {
-                lvl.loc = 2;
-                let p = (tok.raw() - CS_TOKEN_FLAG) as usize;
-                let fm = state.eqtb.fast[p];
-                state.cur_cs = CsId(p as u32);
-                if fm.cmd > MAX_COMMAND {
-                    state.cur_cmd = RELAX;
-                    state.cur_chr = NO_EXPAND_FLAG;
-                    return true;
-                }
-                state.cur_cmd = fm.cmd;
-                state.cur_chr = fm.chr;
-                if fm.cmd <= CAR_RET && fm.cmd >= TAB_MARK && state.align_state == 0 {
-                    return self.finish_cs_token_slow();
-                }
-                return true;
-            }
-            return false;
+            lvl.loc = 1;
+            tok
         } else {
-            return false;
+            // Handle the suppressed control sequence with the slow scanner.
+            return None;
         };
+
         let raw = t.raw();
         if raw >= CS_TOKEN_FLAG {
             let p = (raw - CS_TOKEN_FLAG) as usize;
@@ -438,43 +412,29 @@ impl Vm {
             state.cur_cmd = cmd;
             state.cur_chr = fm.chr;
             if cmd < OUTER_CALL && !(cmd <= CAR_RET && cmd >= TAB_MARK && state.align_state == 0) {
-                return true;
+                return Some(if state.cur_cs == CsId::NONE {
+                    self.pack_current_token()
+                } else {
+                    t
+                });
             }
-            return self.finish_cs_token_slow();
+            return self.finish_cs_token_slow().then(|| self.pack_current_token());
         }
         let cat = (raw >> 8) as u16;
-        let byte = (raw & 0xFF) as u8;
-        if cat > CAR_RET && cat < 13 {
-            state.cur_cs = CsId::NONE;
-            state.cur_cmd = cat;
-            state.cur_chr = byte as i32;
-            return true;
+        match cat {
+            LEFT_BRACE => state.align_state += 1,
+            RIGHT_BRACE => state.align_state -= 1,
+            MATH_SHIFT | MAC_PARAM..=OTHER_CHAR => {}
+            _ => return self.finish_non_cs_token_slow(t).then(|| self.pack_current_token()),
         }
-        if cat == LEFT_BRACE {
-            state.cur_cs = CsId::NONE;
-            state.cur_cmd = cat;
-            state.cur_chr = byte as i32;
-            state.align_state += 1;
-            return true;
-        }
-        if cat == RIGHT_BRACE {
-            state.cur_cs = CsId::NONE;
-            state.cur_cmd = cat;
-            state.cur_chr = byte as i32;
-            state.align_state -= 1;
-            return true;
-        }
-        if cat == MATH_SHIFT {
-            state.cur_cs = CsId::NONE;
-            state.cur_cmd = cat;
-            state.cur_chr = byte as i32;
-            return true;
-        }
-        self.finish_non_cs_token_slow(t)
+        state.cur_cs = CsId::NONE;
+        state.cur_cmd = cat;
+        state.cur_chr = raw as u8 as i32;
+        Some(t)
     }
 
     pub fn get_next(&mut self) {
-        if !self.try_get_next_fast() {
+        if self.try_get_next_fast().is_none() {
             self.get_next_slow();
         }
     }
@@ -1169,15 +1129,24 @@ impl Vm {
         }
     }
 
+    #[inline]
+    fn pack_current_token(&self) -> Token {
+        let state = &self.state;
+        if state.cur_cs != CsId::NONE {
+            Token::cs(state.cur_cs)
+        } else {
+            Token::char(state.cur_cmd, state.cur_chr as u8)
+        }
+    }
+
     // §342: get_token.
     pub fn get_token(&mut self) {
-        if !self.try_get_next_fast() {
-            self.get_next_slow();
-        }
-        self.cur_tok = if self.cur_cs != CsId::NONE {
-            Token::cs(self.cur_cs)
-        } else {
-            Token::char(self.cur_cmd, self.cur_chr as u8)
+        self.state.cur_tok = match self.try_get_next_fast() {
+            Some(token) => token,
+            None => {
+                self.get_next_slow();
+                self.pack_current_token()
+            }
         };
     }
 
@@ -1201,30 +1170,26 @@ impl Vm {
     }
 
     pub fn get_x_token(&mut self) {
-        loop {
-            if !self.try_get_next_fast() {
+        self.state.cur_tok = loop {
+            let token = self.try_get_next_fast();
+            if token.is_none() {
                 self.get_next_slow();
             }
-            if self.cur_cmd <= MAX_COMMAND {
-                break;
+            if self.state.cur_cmd <= MAX_COMMAND {
+                break token.unwrap_or_else(|| self.pack_current_token());
             }
-            if self.cur_cmd >= CALL && self.cur_cmd < END_TEMPLATE {
+            if self.state.cur_cmd >= CALL && self.state.cur_cmd < END_TEMPLATE {
                 self.macro_call();
-            } else if self.cur_cmd >= END_TEMPLATE {
-                self.cur_cs = CsId(FROZEN_ENDV as u32);
-                self.cur_cmd = ENDV;
-                break;
+            } else if self.state.cur_cmd >= END_TEMPLATE {
+                self.state.cur_cs = CsId(FROZEN_ENDV as u32);
+                self.state.cur_cmd = ENDV;
+                break Token::cs(self.state.cur_cs);
             } else {
                 self.expand();
             }
-            if self.done {
+            if self.state.done {
                 return;
             }
-        }
-        self.cur_tok = if self.cur_cs != CsId::NONE {
-            Token::cs(self.cur_cs)
-        } else {
-            Token::char(self.cur_cmd, self.cur_chr as u8)
         };
     }
 

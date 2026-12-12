@@ -1618,75 +1618,100 @@ impl NodeArena {
         let mut tail: Option<NodeId> = None;
         let mut p = id;
         while let Some(cur) = p {
-            let Some(slot) = self
-                .slots
-                .get(cur.0 as usize)
-                .and_then(|s| s.as_ref())
-                .cloned()
-            else {
+            let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
                 break;
             };
-            let mut node = slot.node;
-            match &mut node {
-                Node::HList(b) | Node::VList(b) => {
-                    b.list = self.copy_node_list(b.list);
+            let next = slot.link;
+            // Ordinary glyphs, kerns and glue have no child list or shared
+            // payload. Copy their fields directly before linking the new node.
+            let node = match &slot.node {
+                Node::Char { font, character } => Node::Char {
+                    font: *font,
+                    character: *character,
+                },
+                Node::Kern { width, subtype } => Node::Kern {
+                    width: *width,
+                    subtype: *subtype,
+                },
+                Node::Glue {
+                    spec,
+                    subtype,
+                    leader: None,
+                } => Node::Glue {
+                    spec: *spec,
+                    subtype: *subtype,
+                    leader: None,
+                },
+                node => {
+                    let mut node = node.clone();
+                    self.copy_node_children(&mut node);
+                    node
                 }
-                Node::Unset(u) => {
-                    u.list = self.copy_node_list(u.list);
-                    u.span_head = self.copy_span_list(u.span_head);
-                }
-                Node::Ins { list, .. } => {
-                    *list = self.copy_node_list(*list);
-                }
-                Node::Adjust(list) => {
-                    *list = self.copy_node_list(*list);
-                }
-                Node::Ligature { list, .. } => {
-                    *list = self.copy_node_list(*list);
-                }
-                Node::Disc {
-                    pre_break,
-                    post_break,
-                    ..
-                } => {
-                    *pre_break = self.copy_node_list(*pre_break);
-                    *post_break = self.copy_node_list(*post_break);
-                }
-                Node::Glue { leader, .. } => {
-                    *leader = self.copy_node_list(*leader);
-                }
-                Node::Noad(n) => {
-                    for field in [&mut n.nucleus, &mut n.supscr, &mut n.subscr, &mut n.accent] {
-                        match field {
-                            MathField::SubBox(id) => *id = self.copy_node_list(Some(*id)).unwrap(),
-                            MathField::SubMlist(list) => *list = self.copy_node_list(*list),
-                            _ => {}
-                        }
-                    }
-                    n.new_hlist = self.copy_node_list(n.new_hlist);
-                }
-                Node::Choice {
-                    display,
-                    text,
-                    script,
-                    script_script,
-                } => {
-                    *display = self.copy_node_list(*display);
-                    *text = self.copy_node_list(*text);
-                    *script = self.copy_node_list(*script);
-                    *script_script = self.copy_node_list(*script_script);
-                }
-                _ => {}
-            }
+            };
             let new = self.alloc(node);
             match tail {
                 Some(t) => self.set_link(t, Some(new)),
                 None => head = Some(new),
             }
             tail = Some(new);
-            p = slot.link;
+            p = next;
         }
         head
+    }
+
+    #[inline(never)]
+    fn copy_node_children(&mut self, node: &mut Node) {
+        match node {
+            Node::HList(b) | Node::VList(b) => {
+                b.list = self.copy_node_list(b.list);
+            }
+            Node::Unset(u) => {
+                u.list = self.copy_node_list(u.list);
+                u.span_head = self.copy_span_list(u.span_head);
+            }
+            Node::Ins { list, .. } => {
+                *list = self.copy_node_list(*list);
+            }
+            Node::Adjust(list) => {
+                *list = self.copy_node_list(*list);
+            }
+            Node::Ligature { list, .. } => {
+                *list = self.copy_node_list(*list);
+            }
+            Node::Disc {
+                pre_break,
+                post_break,
+                ..
+            } => {
+                *pre_break = self.copy_node_list(*pre_break);
+                *post_break = self.copy_node_list(*post_break);
+            }
+            Node::Glue { leader, .. } => {
+                *leader = self.copy_node_list(*leader);
+            }
+            Node::Noad(n) => {
+                for field in [&mut n.nucleus, &mut n.supscr, &mut n.subscr, &mut n.accent] {
+                    match field {
+                        MathField::SubBox(id) => *id = self.copy_node_list(Some(*id)).unwrap(),
+                        MathField::SubMlist(list) => *list = self.copy_node_list(*list),
+                        _ => {}
+                    }
+                }
+                n.new_hlist = self.copy_node_list(n.new_hlist);
+            }
+            Node::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            } => {
+                *display = self.copy_node_list(*display);
+                *text = self.copy_node_list(*text);
+                *script = self.copy_node_list(*script);
+                *script_script = self.copy_node_list(*script_script);
+            }
+            _ => {}
+        }
     }
 
     /// `flush_node_list` (§202): free a list and every sublist.
@@ -1696,67 +1721,41 @@ impl NodeArena {
             let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
                 break;
             };
-            // Snapshot the link and child ids before recursing.  The old code
-            // cloned the whole 112-byte `NodeSlot` only to inspect these
-            // fields and then dropped the clone; the children stay live in
-            // the arena and are freed child-first below.
+            // Copy the child IDs before freeing any of them. Most nodes
+            // either have no children or own a single list.
             let next = slot.link;
-            let mut children = [None; 5];
-            let mut child_count = 0;
-            let mut unset = false;
-            let mut span_head = None;
-            match &slot.node {
-                Node::HList(b) | Node::VList(b) => {
-                    children[0] = b.list;
-                    child_count = 1;
-                }
+            let child = match &slot.node {
+                Node::HList(b) | Node::VList(b) => b.list,
+                Node::Ins { list, .. } | Node::Adjust(list) | Node::Ligature { list, .. } => *list,
+                Node::Glue { leader, .. } => *leader,
                 Node::Unset(u) => {
-                    children[0] = u.list;
-                    child_count = 1;
-                    unset = true;
-                    span_head = u.span_head;
-                }
-                Node::Ins { list, .. } => {
-                    children[0] = *list;
-                    child_count = 1;
-                }
-                Node::Adjust(list) => {
-                    children[0] = *list;
-                    child_count = 1;
-                }
-                Node::Ligature { list, .. } => {
-                    children[0] = *list;
-                    child_count = 1;
+                    let (list, span_head) = (u.list, u.span_head);
+                    self.flush_node_list(list);
+                    self.flush_span_list(span_head);
+                    None
                 }
                 Node::Disc {
                     pre_break,
                     post_break,
                     ..
                 } => {
-                    children[0] = *pre_break;
-                    children[1] = *post_break;
-                    child_count = 2;
-                }
-                Node::Glue { leader, .. } => {
-                    children[0] = *leader;
-                    child_count = 1;
+                    let (pre, post) = (*pre_break, *post_break);
+                    self.flush_node_list(pre);
+                    post
                 }
                 Node::Noad(n) => {
-                    for field in [&n.nucleus, &n.supscr, &n.subscr, &n.accent] {
+                    let lists = [&n.nucleus, &n.supscr, &n.subscr, &n.accent].map(|field| {
                         match field {
-                            MathField::SubBox(id) => {
-                                children[child_count] = Some(*id);
-                                child_count += 1;
-                            }
-                            MathField::SubMlist(list) => {
-                                children[child_count] = *list;
-                                child_count += 1;
-                            }
-                            _ => {}
+                            MathField::SubBox(id) => Some(*id),
+                            MathField::SubMlist(list) => *list,
+                            _ => None,
                         }
+                    });
+                    let new_hlist = n.new_hlist;
+                    for id in lists.into_iter().flatten() {
+                        self.flush_node_list(Some(id));
                     }
-                    children[child_count] = n.new_hlist;
-                    child_count += 1;
+                    new_hlist
                 }
                 Node::Choice {
                     display,
@@ -1764,16 +1763,17 @@ impl NodeArena {
                     script,
                     script_script,
                 } => {
-                    children = [*display, *text, *script, *script_script, None];
-                    child_count = 4;
+                    let lists = [*display, *text, *script];
+                    let script_script = *script_script;
+                    for list in lists {
+                        self.flush_node_list(list);
+                    }
+                    script_script
                 }
-                _ => {}
-            }
-            for child in children[..child_count].iter().copied() {
+                _ => None,
+            };
+            if child.is_some() {
                 self.flush_node_list(child);
-            }
-            if unset {
-                self.flush_span_list(span_head);
             }
             p = next;
             self.free_node(cur);

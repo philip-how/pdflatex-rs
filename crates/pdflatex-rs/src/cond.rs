@@ -603,6 +603,7 @@ impl Vm {
         let saved = self.is_in_csname;
         self.is_in_csname = true;
         loop {
+            self.append_csname_chars(&mut chars);
             self.get_x_token();
             if self.cur_cs != CsId::NONE {
                 break;

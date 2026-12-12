@@ -147,6 +147,52 @@ impl Vm {
         }
     }
 
+    /// Consume the literal letter/other prefix of a name directly from a
+    /// token list. Those tokens can neither expand nor change alignment.
+    pub(crate) fn append_csname_chars(&mut self, name: &mut SmallCsName) {
+        if self.primitive_payload.is_some() {
+            return;
+        }
+        let state = &mut self.state;
+        let Some(lvl) = state.input_stack.last_mut() else {
+            return;
+        };
+        if lvl.state != LexState::TokenList {
+            return;
+        }
+        let remaining = match &lvl.source {
+            TokenSource::List(list) => list.as_slice().get(lvl.loc..).unwrap_or_default(),
+            TokenSource::Param { start, end } => {
+                let pos = start + lvl.loc;
+                if pos < *end {
+                    &state.param_tokens[pos..*end]
+                } else {
+                    &[]
+                }
+            }
+            _ => return,
+        };
+        let mut consumed = 0;
+        for &token in remaining {
+            let cat = token.raw() >> 8;
+            if cat != LETTER as u32 && cat != OTHER_CHAR as u32 {
+                break;
+            }
+            name.push(token.raw() as u8);
+            consumed += 1;
+        }
+        if consumed != 0 {
+            // The next expansion sees the same current token as when
+            // get_x_token delivers each character individually.
+            let last = remaining[consumed - 1];
+            lvl.loc += consumed;
+            state.cur_tok = last;
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = (last.raw() >> 8) as u16;
+            state.cur_chr = last.raw() as u8 as i32;
+        }
+    }
+
     // §368: \csname.  The name is a byte string, so the scan collects the
     // same `byte().unwrap_or(0)` values directly: no token vector plus a
     // second byte copy for multiletter names.  `Token::byte` is pure and
@@ -156,6 +202,7 @@ impl Vm {
         let saved_in_csname = self.is_in_csname;
         self.is_in_csname = true;
         loop {
+            self.append_csname_chars(&mut name);
             self.get_x_token();
             if self.cur_cs != CsId::NONE {
                 break;
