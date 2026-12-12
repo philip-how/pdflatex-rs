@@ -377,30 +377,44 @@ impl Vm {
             self.clear_primitive_payload();
         }
         let state = &mut self.state;
-        let lvl = state.input_stack.last_mut()?;
-        if lvl.state != LexState::TokenList {
-            return None;
-        }
-        let t = if let TokenSource::List(list) = &lvl.source {
-            let token = *list.as_slice().get(lvl.loc)?;
-            lvl.loc += 1;
-            token
-        } else if let TokenSource::Param { start, end } = lvl.source {
-            let idx = start + lvl.loc;
-            if idx >= end {
+        let t = loop {
+            let lvl = state.input_stack.last_mut()?;
+            if lvl.state != LexState::TokenList {
                 return None;
             }
-            lvl.loc += 1;
-            state.param_tokens[idx]
-        } else if let TokenSource::BackedUp(tok) = lvl.source {
-            if lvl.loc != 0 {
+            if let TokenSource::List(list) = &lvl.source {
+                let token = *list.as_slice().get(lvl.loc)?;
+                lvl.loc += 1;
+                break token;
+            }
+            if let TokenSource::Param { start, end } = lvl.source {
+                let idx = start + lvl.loc;
+                if idx < end {
+                    lvl.loc += 1;
+                    break state.param_tokens[idx];
+                }
+                if lvl.index != PARAMETER {
+                    return None;
+                }
+            } else if let TokenSource::BackedUp(token) = lvl.source {
+                if lvl.loc == 0 {
+                    lvl.loc = 1;
+                    break token;
+                }
+                if !matches!(lvl.index, BACKED_UP | INSERTED) {
+                    return None;
+                }
+            } else {
+                // Handle suppressed control sequences in the slow scanner.
                 return None;
             }
-            lvl.loc = 1;
-            tok
-        } else {
-            // Handle the suppressed control sequence with the slow scanner.
-            return None;
+            // These input levels own neither macro arguments nor alignment
+            // templates. Their only end-of-list action is to pop the frame.
+            let len = state.input_stack.len();
+            if len <= 1 {
+                return None;
+            }
+            state.input_stack.truncate(len - 1);
         };
 
         let raw = t.raw();
@@ -889,22 +903,58 @@ impl Vm {
         true
     }
 
+    /// Reuse a consumed inline backup when it is the only level §325
+    /// would remove. The new backup inherits the underlying frame's context.
+    #[inline(never)]
+    fn rearm_inline_backup(&mut self) -> bool {
+        let state = &mut self.state;
+        let [.., parent, top] = state.input_stack.as_mut_slice() else {
+            return false;
+        };
+        if parent.state == LexState::TokenList
+            && parent.index != V_TEMPLATE
+            && parent.loc >= parent.token_list_len()
+        {
+            return false;
+        }
+        let tok = state.cur_tok;
+        state.align_state += Self::backup_brace_delta(tok);
+        top.index = BACKED_UP;
+        top.loc = 0;
+        top.limit = parent.limit;
+        top.name = parent.name;
+        top.line = parent.line;
+        top.eof_seen = parent.eof_seen;
+        top.source = TokenSource::BackedUp(tok);
+        true
+    }
+
+    #[inline]
+    fn backup_brace_delta(tok: Token) -> i32 {
+        match tok.raw() >> 8 {
+            cat if cat == LEFT_BRACE as u32 => -1,
+            cat if cat == RIGHT_BRACE as u32 => 1,
+            _ => 0,
+        }
+    }
+
     // §325: back_input.
     pub fn back_input(&mut self) {
         while self.cur_input().state == LexState::TokenList
             && self.cur_input().loc >= self.cur_input().token_list_len()
             && self.cur_input().index != V_TEMPLATE
         {
+            let top = self.cur_input();
+            if matches!(top.index, BACKED_UP | INSERTED)
+                && top.is_backed_up_token()
+                && self.rearm_inline_backup()
+            {
+                return;
+            }
             self.end_token_list();
         }
         let tok = self.cur_tok;
-        if tok.is_brace() {
-            if tok.is_left_brace() {
-                self.align_state -= 1;
-            } else {
-                self.align_state += 1;
-            }
-        }
+        self.state.align_state += Self::backup_brace_delta(tok);
         let (limit, name, line, eof_seen) = {
             let parent = self.cur_input();
             (parent.limit, parent.name, parent.line, parent.eof_seen)

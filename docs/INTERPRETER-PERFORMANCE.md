@@ -63,3 +63,35 @@ The candidate produced byte-identical PDFs to merged master for both benchmark i
 1. Reduce macro argument copying and token-list ownership traffic. A representation that retains immutable argument spans could avoid copies when a whole argument already lives in one list. Measure frame pushes, reference counts and copied tokens by source before changing lifetimes.
 2. Reduce the cost of selecting a source and moving through exhausted frames in the scanner. Profile how often the scanner crosses list boundaries before changing the input frame layout. The tested restart refactor was slower.
 3. Improve node-arena density for common leaf types. The production copies are required by TeX. The profile suggests measuring bytes moved and cache misses in the arena before changing its representation.
+
+## Follow-up from `41074fdb`
+
+Both engines used the same schema-34 LaTeX format. Each change was timed with 24 alternating fresh-process pairs on CPU 2 after four warm-up pairs. A negative percentage means the candidate took less time. Percentages use the median of the within-pair time ratios.
+
+| Change | Paper candidate / previous | Paired change | Article candidate / previous | Paired change |
+| --- | ---: | ---: | ---: | ---: |
+| Retire exhausted backup and parameter frames directly in the scanner (`6918d7ef`) | 236.469 / 237.586 ms | −0.31% | 24.736 / 25.028 ms | −1.09% |
+| Reuse a consumed inline backup when it is the only level to unwind (`4f9e70c9`) | 235.669 / 237.418 ms | −0.45% | 24.685 / 24.705 ms | −0.05% |
+
+Frame retirement is restricted to inline backups and parameter levels that own no macro arguments and no alignment templates. Backup reuse preserves the inherited file context and the brace adjustment. The old top frame is still visible until TeX would pop it.
+
+| Rejected change | Paper candidate / previous | Paired change | Article candidate / previous | Paired change |
+| --- | ---: | ---: | ---: | ---: |
+| Retain a reference-counted window into the original list (`a86e16ca`) | 250.200 / 237.146 ms | +5.70% | 25.607 / 25.017 ms | +2.17% |
+| Recycle any final exhausted token-list frame (`74a0ce9d`) | 240.176 / 237.026 ms | +1.28% | 25.031 / 25.005 ms | +0.33% |
+| Share parameter arena spans in braced forwarding (`927f3a80`) | 239.164 / 237.138 ms | +0.87% | 24.835 / 24.981 ms | −0.64% |
+| Transfer the argument through an exact tail call, checked on macro entry (`ddc061f0`) | 238.011 / 236.676 ms | +0.48% | 24.612 / 24.640 ms | −0.11% |
+| Transfer the argument after the group scanner encounters the parameter token (`ee9fdca1`) | 241.394 / 240.079 ms | +0.42% | 24.935 / 24.916 ms | −0.03% |
+
+The last row is a repeat after a concurrent Rust build affected the first campaign. The alternate argument representations all increased the paper’s compile time, so the follow-up retains the two input-frame changes.
+
+The final candidate used 30 alternating fresh-process pairs per comparison.
+
+| Comparison | Paper candidate / comparison | Paired change | Article candidate / comparison | Paired change |
+| --- | ---: | ---: | ---: | ---: |
+| Master `41074fdb` | 235.677 / 236.756 ms | −0.57% | 25.029 / 25.268 ms | −1.19% |
+| pdfTeX 1.40.29 | 235.538 / 283.618 ms | −16.95% | 25.001 / 57.865 ms | −56.86% |
+
+Both benchmark PDFs were byte-identical to master and passed the pdfTeX PDF checks. Raw benchmark samples and gate logs are in `.tools/macro-arguments` in the implementation worktree.
+
+The follow-up passed 346 gated traces, 339 format-reload comparisons, 27 format tests, 274 PDF shipout cases, 13 installed-LaTeX PDF parity tests, and 32 expansion, input, and node unit tests. The candidate and master produce the same normalized log for the one ungated trace mismatch. All 11 compatibility papers produced byte-identical native PDFs and matched the retained pdfTeX references on page boxes, normalized streams, and 144 DPI rasters across 198 pages.
