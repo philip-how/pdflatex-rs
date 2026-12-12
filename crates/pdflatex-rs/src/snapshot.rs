@@ -264,13 +264,34 @@ pub(crate) struct FormatMarkClass {
     pub split_bot: Option<TokenRef>,
 }
 
-/// The serialized form of the whole interpreter state.
-///
-/// Parameterized on `Files` only so `load_format_data` can validate and skip
-/// the scrubbed `files` table (`ValidatedSkippedFiles`) with zero allocations
-/// while keeping the exact schema-33 wire layout shared with [`FormatState`].
-#[derive(serde::Serialize, serde::Deserialize)]
-pub(crate) struct FormatStateWith<Files = Vec<FileData>> {
+// The field order is the schema-33 wire order. Generate both the Serde
+// snapshot representation and the slice loader from the same fields.
+macro_rules! format_state {
+    ($( $(#[$attr:meta])* pub $field:ident: $ty:ty $(=> $read:expr)?, )*) => {
+        /// The serialized form of the whole interpreter state.
+        ///
+        /// Parameterized on `Files` so ordinary format loads can validate and
+        /// skip the input file table without allocating its source buffers.
+        #[derive(serde::Serialize, serde::Deserialize)]
+        pub(crate) struct FormatStateWith<Files = Vec<FileData>> {
+            $( $(#[$attr])* pub $field: $ty, )*
+        }
+
+        impl FormatStateWith<ValidatedSkippedFiles> {
+            pub(crate) fn read_format(
+                reader: &mut crate::dump::SliceBincodeReader<'_>,
+            ) -> bincode::Result<Self> {
+                Ok(Self {
+                    $( $field: format_state!(@read reader $(, $read)?)?, )*
+                })
+            }
+        }
+    };
+    (@read $reader:ident) => { $reader.deserialize() };
+    (@read $reader:ident, $read:expr) => { $read($reader) };
+}
+
+format_state! {
     /// Owned token-list table, indexed by [`TokenRef`].
     pub token_lists: TokenTable,
     pub eqtb: crate::eqtb::FormatEqtb,
@@ -301,7 +322,7 @@ pub(crate) struct FormatStateWith<Files = Vec<FileData>> {
     /// names or values, it proves the source alias; restore rejects an owner
     /// that is not an earlier font.
     pub font_char_aliases: Vec<u32>,
-    pub hyph: crate::hyph::HyphState,
+    pub hyph: crate::hyph::HyphState => crate::hyph::HyphState::read_format,
     pub param_stack: Vec<TokenRef>,
     pub cond: crate::cond::CondStack,
     pub shown_mode: i32,

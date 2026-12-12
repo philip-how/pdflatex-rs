@@ -13,26 +13,41 @@ use crate::eqtb::*;
 use crate::host::Host;
 use crate::ids::*;
 use crate::nodes::SemanticNest;
-use crate::snapshot::{FormatState, FormatStateWith, ValidatedSkippedFiles};
+use crate::snapshot::{FormatState, FormatStateWith};
 use crate::{FileData, InputName, InputState, LexState, READ_CLOSED, State, TERM_ONLY, Vm};
 
 /// Slice-backed `bincode::BincodeRead` exposing the unconsumed trailing slice
 /// so schema-33 format loads decode directly from `&[u8]` (no `IoReader`
 /// bounce buffer) and validate the exact `PRINTABLE_MAGIC` footer immediately
 /// after the bincode payload.
-struct SliceBincodeReader<'a> {
+pub(crate) struct SliceBincodeReader<'a> {
     slice: &'a [u8],
 }
 
 impl<'a> SliceBincodeReader<'a> {
     #[inline]
-    fn new(slice: &'a [u8]) -> Self {
+    pub(crate) fn new(slice: &'a [u8]) -> Self {
         Self { slice }
     }
 
     #[inline]
     fn remaining(&self) -> &'a [u8] {
         self.slice
+    }
+
+    pub(crate) fn deserialize<T: serde::de::DeserializeOwned>(&mut self) -> bincode::Result<T> {
+        bincode::deserialize_from_custom(self)
+    }
+
+    /// The schema stores a fixed little-endian u64 element count before
+    /// each vector or map. Check its entire byte span before allocating.
+    pub(crate) fn take_elements(&mut self, width: usize) -> bincode::Result<&'a [u8]> {
+        let len: u64 = self.deserialize()?;
+        let bytes = usize::try_from(len)
+            .ok()
+            .and_then(|len| len.checked_mul(width))
+            .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+        self.take_slice(bytes)
     }
 
     #[inline(always)]
@@ -341,9 +356,8 @@ impl Vm {
             ));
         }
         let mut reader = SliceBincodeReader::new(&data[12..]);
-        let format: FormatStateWith<ValidatedSkippedFiles> =
-            bincode::deserialize_from_custom(&mut reader)
-                .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
+        let format = FormatStateWith::read_format(&mut reader)
+            .map_err(|e| format!("bad format data in {path_display}: {e}"))?;
         // A format that reopens dumped runtime images during restore would
         // read them through native static I/O before the attempt file view
         // exists.  Refuse that profile explicitly instead of silently

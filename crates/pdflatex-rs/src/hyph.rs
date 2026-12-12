@@ -15,6 +15,7 @@
 
 use crate::Vm;
 use crate::cmd::*;
+use crate::dump::SliceBincodeReader;
 use crate::eqtb::*;
 use crate::registry::Registry;
 
@@ -106,6 +107,42 @@ impl LinkedTrie {
         }
     }
 
+    fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        Ok(Self {
+            c: reader.take_elements(1)?.to_vec(),
+            o: read_format_words(reader, u16::from_le_bytes)?,
+            l: read_format_words(reader, u32::from_le_bytes)?,
+            r: read_format_words(reader, u32::from_le_bytes)?,
+            op_hash: read_format_words(reader, u16::from_le_bytes)?,
+            op_lang: reader.take_elements(1)?.to_vec(),
+            op_val: read_format_words(reader, u16::from_le_bytes)?,
+            op_ptr: reader.deserialize()?,
+            used: read_format_words(reader, u16::from_le_bytes)?,
+            hash: reader
+                .take_elements(8)?
+                .chunks_exact(8)
+                .map(|pair| {
+                    let key = u32::from_le_bytes(pair[..4].try_into().unwrap());
+                    let value = u32::from_le_bytes(pair[4..].try_into().unwrap());
+                    (key, value)
+                })
+                .collect(),
+            taken: reader
+                .take_elements(1)?
+                .iter()
+                .map(|&byte| match byte {
+                    0 => Ok(false),
+                    1 => Ok(true),
+                    _ => Err(Box::new(bincode::ErrorKind::InvalidBoolEncoding(byte))),
+                })
+                .collect::<bincode::Result<_>>()?,
+            back: read_format_words(reader, u32::from_le_bytes)?,
+            min: read_format_words(reader, u32::from_le_bytes)?,
+            max: reader.deserialize()?,
+            not_ready: reader.deserialize()?,
+        })
+    }
+
     #[inline]
     fn node(&self, p: u32) -> (u8, u16, u32, u32) {
         let p = p as usize;
@@ -135,6 +172,15 @@ impl PackedTrie {
             op: vec![0; 257],
             max: 0,
         }
+    }
+
+    fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        Ok(Self {
+            link: read_format_words(reader, u32::from_le_bytes)?,
+            ch: reader.take_elements(1)?.to_vec(),
+            op: read_format_words(reader, u16::from_le_bytes)?,
+            max: reader.deserialize()?,
+        })
     }
 
     #[inline]
@@ -169,6 +215,26 @@ impl OpTables {
             start: vec![0; 256],
         }
     }
+
+    fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        Ok(Self {
+            distance: reader.take_elements(1)?.to_vec(),
+            num: reader.take_elements(1)?.to_vec(),
+            next: read_format_words(reader, u16::from_le_bytes)?,
+            start: read_format_words(reader, u16::from_le_bytes)?,
+        })
+    }
+}
+
+fn read_format_words<const WIDTH: usize, T>(
+    reader: &mut SliceBincodeReader<'_>,
+    mut decode: impl FnMut([u8; WIDTH]) -> T,
+) -> bincode::Result<Vec<T>> {
+    Ok(reader
+        .take_elements(WIDTH)?
+        .chunks_exact(WIDTH)
+        .map(|bytes| decode(bytes.try_into().unwrap()))
+        .collect())
 }
 
 /// The exception dictionary built by `\hyphenation` (`tex.web` §923,
@@ -232,6 +298,19 @@ impl HyphState {
             exceptions: Exceptions::new(),
             cur_lang: 0,
         }
+    }
+
+    /// Decode the schema-33 hyphenation tables from the checked input slice.
+    /// The structural snapshot continues to use the generic Serde codec.
+    pub(crate) fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+        Ok(Self {
+            build: LinkedTrie::read_format(reader)?,
+            ops: OpTables::read_format(reader)?,
+            packed: PackedTrie::read_format(reader)?,
+            hyph_start: reader.deserialize()?,
+            exceptions: reader.deserialize()?,
+            cur_lang: reader.deserialize()?,
+        })
     }
 
     pub fn set_cur_lang(&mut self, language: i32) {
@@ -1034,6 +1113,48 @@ mod tests {
         }
         state.init_trie().unwrap();
         state
+    }
+
+    #[test]
+    fn bulk_format_decode_matches_serde_for_linked_and_packed_tries() {
+        let mut state = HyphState::new();
+        state.insert_pattern(b"abc", &[0, 0, 1, 0]).unwrap();
+        state.exceptions.insert(b"abcd\0".to_vec(), vec![2]).unwrap();
+        for packed in [false, true] {
+            if packed {
+                state.init_trie().unwrap();
+            }
+            let bytes = bincode::serialize(&state).unwrap();
+            let decoded = HyphState::read_format(&mut SliceBincodeReader::new(&bytes)).unwrap();
+            assert_eq!(bincode::serialize(&decoded).unwrap(), bytes);
+            let truncated = &bytes[..bytes.len() / 2];
+            assert!(HyphState::read_format(&mut SliceBincodeReader::new(truncated)).is_err());
+        }
+    }
+
+    #[test]
+    fn bulk_format_decode_rejects_overflowing_word_count_and_invalid_bool() {
+        let state = state_with(&[(b"abc", &[0, 0, 1, 0])]);
+        let bytes = bincode::serialize(&state).unwrap();
+        let words_len_offset = bincode::serialized_size(&state.build.c).unwrap() as usize;
+        let mut invalid_len = bytes.clone();
+        invalid_len[words_len_offset..words_len_offset + 8].copy_from_slice(&u64::MAX.to_le_bytes());
+        assert!(HyphState::read_format(&mut SliceBincodeReader::new(&invalid_len)).is_err());
+
+        // Find the last stored `taken` flag from the serialized fields
+        // following the vector in the schema.
+        let linked_len = bincode::serialized_size(&state.build).unwrap() as usize;
+        let after_taken = bincode::serialized_size(&(
+            &state.build.back,
+            &state.build.min,
+            state.build.max,
+            state.build.not_ready,
+        ))
+        .unwrap() as usize;
+        let mut invalid_flag = bytes;
+        invalid_flag[linked_len - after_taken - 1] = 2;
+        let error = HyphState::read_format(&mut SliceBincodeReader::new(&invalid_flag)).unwrap_err();
+        assert!(matches!(*error, bincode::ErrorKind::InvalidBoolEncoding(2)));
     }
 
     #[test]

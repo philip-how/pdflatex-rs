@@ -570,9 +570,9 @@ impl FontMap {
             .to_string();
         events.push(MapEvent::BeginFile(display.clone()));
         let mut changed = false;
-        for raw in normalized_map_file_lines(&data) {
-            changed |= self.process_line(&raw, mode, suppress_dup, Some(&display), events);
-        }
+        for_each_map_file_line(&data, |line| {
+            changed |= self.process_line(line, mode, suppress_dup, Some(&display), events);
+        });
         events.push(MapEvent::EndFile);
         changed
     }
@@ -649,15 +649,15 @@ fn ensure_default_map_in(
             let mut map_events = Vec::new();
             map_events.push(MapEvent::BeginFile(display.clone()));
             let mut changed = false;
-            for raw in normalized_map_file_lines(&data) {
+            for_each_map_file_line(&data, |line| {
                 changed |= fresh.process_line(
-                    &raw,
+                    line,
                     MapMode::DupIgnore,
                     false,
                     Some(&display),
                     &mut map_events,
                 );
-            }
+            });
             map_events.push(MapEvent::EndFile);
             let parsed = Arc::new(ParsedDefaultMap {
                 slots: fresh.slots,
@@ -687,12 +687,12 @@ fn ensure_default_map_in(
 
 /// Source `append_char_to_buf` normalization for MAPFILE lines: tab becomes
 /// a space, CR/EOF/newline ends the line, and consecutive spaces collapse.
-fn normalized_map_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
-    let mut lines = Vec::new();
+fn for_each_map_file_line(data: &[u8], mut visit: impl FnMut(&[u8])) {
     let mut line = Vec::new();
     for &byte in data {
         if byte == b'\r' || byte == b'\n' {
-            lines.push(std::mem::take(&mut line));
+            visit(&line);
+            line.clear();
             continue;
         }
         let byte = if byte == b'\t' { b' ' } else { byte };
@@ -705,9 +705,8 @@ fn normalized_map_file_lines(data: &[u8]) -> Vec<Vec<u8>> {
         line.push(byte);
     }
     if !line.is_empty() {
-        lines.push(line);
+        visit(&line);
     }
-    lines
 }
 
 /// `lookup_fontmap` name transformation: strip a six-letter subset tag, then
@@ -1690,11 +1689,11 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
         unsupported: None,
     };
     let tfm = cur.read_field();
-    entry.tfm_name = display_bytes(&tfm);
+    entry.tfm_name = display_bytes(tfm);
     if !cur.digit() {
         let ps = cur.read_field();
         if !ps.is_empty() {
-            entry.ps_name = Some(display_bytes(&ps));
+            entry.ps_name = Some(display_bytes(ps));
         }
     }
     if cur.digit() {
@@ -1791,13 +1790,14 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
     }
     // Valid source entries this backend cannot embed.  Keep the database
     // entry and fail only when the TFM is selected.
-    let file_display = entry.font_file_display();
     entry.unsupported = match entry.format {
         MapFormat::TrueType => Some(format!(
-            "font format .ttf is unsupported (Type 1 only): {file_display}"
+            "font format .ttf is unsupported (Type 1 only): {}",
+            entry.font_file_display()
         )),
         MapFormat::OpenType => Some(format!(
-            "font format .otf is unsupported (Type 1 only): {file_display}"
+            "font format .otf is unsupported (Type 1 only): {}",
+            entry.font_file_display()
         )),
         MapFormat::Pk => None,
         MapFormat::Type1 if entry.font_file.is_none() => Some(format!(
@@ -1805,7 +1805,8 @@ fn parse_map_line(line: &[u8]) -> (Option<MapEntry>, Vec<String>) {
             entry.tfm_name
         )),
         MapFormat::Type1 if !entry.included => Some(format!(
-            "non-embedded Type 1 font is unsupported: {file_display}"
+            "non-embedded Type 1 font is unsupported: {}",
+            entry.font_file_display()
         )),
         _ => None,
     };
@@ -1860,12 +1861,12 @@ impl<'a> MapCursor<'a> {
         }
     }
 
-    fn read_field(&mut self) -> Vec<u8> {
+    fn read_field(&mut self) -> &'a [u8] {
         let start = self.pos;
         while !matches!(self.peek(), None | Some(b' ' | b'<' | b'"')) {
             self.pos += 1;
         }
-        let field = self.bytes[start..self.pos].to_vec();
+        let field = &self.bytes[start..self.pos];
         self.skip_space();
         field
     }
@@ -1953,7 +1954,7 @@ fn parse_map_special(
     }
     let field = cur.read_field();
     if field.len() > 4 && field[field.len() - 4..].eq_ignore_ascii_case(b".enc") {
-        entry.encoding_file = Some(field);
+        entry.encoding_file = Some(field.to_vec());
         *u = 0;
         *v = 0;
     } else if !field.is_empty() {
@@ -1963,7 +1964,7 @@ fn parse_map_special(
                 entry.subsetted = true;
             }
         }
-        entry.font_file = Some(field);
+        entry.font_file = Some(field.to_vec());
         *u = 0;
         *v = 0;
     } else {
@@ -3681,9 +3682,9 @@ mod tests {
         let mut map = FontMap::default();
         map.default_pending = false;
         let mut events = Vec::new();
-        for line in normalized_map_file_lines(data) {
-            map.process_line(&line, MapMode::DupIgnore, false, None, &mut events);
-        }
+        for_each_map_file_line(data, |line| {
+            map.process_line(line, MapMode::DupIgnore, false, None, &mut events);
+        });
         map
     }
 
