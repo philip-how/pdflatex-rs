@@ -123,6 +123,15 @@ impl GlyphToUnicode {
         self.entries.get(name)
     }
 
+    pub(crate) fn has_prefix(&self, prefix: &[u8]) -> bool {
+        use std::ops::Bound::{Included, Unbounded};
+
+        self.entries
+            .range::<[u8], _>((Included(prefix), Unbounded))
+            .next()
+            .is_some_and(|(name, _)| name.starts_with(prefix))
+    }
+
     /// All entries in exact-byte key order.
     pub fn entries(&self) -> impl Iterator<Item = (&[u8], &GlyphUnicodeValue)> {
         self.entries

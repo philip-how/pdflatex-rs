@@ -25,9 +25,11 @@
 //! `SubsetProgram::charset` additionally contains seac components, exactly
 //! the set printed in `/CharSet` by `writefont.c`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use md5::{Digest, Md5};
+use memchr::{memchr2, memchr2_iter, memmem, memrchr2};
 
 use super::font::STANDARD_ENCODING;
 
@@ -82,6 +84,11 @@ fn cencrypt(plain: u8, cr: &mut u16) -> u8 {
 fn decrypt(data: &[u8], seed: u16) -> Vec<u8> {
     let mut cr = seed;
     data.iter().map(|&byte| cdecrypt(byte, &mut cr)).collect()
+}
+
+/// Decrypt the Private dictionary, including its four eexec pad bytes.
+pub(super) fn decrypt_eexec(data: &[u8]) -> Vec<u8> {
+    decrypt(data, EEXEC_SEED)
 }
 
 fn encrypt(data: &[u8], seed: u16) -> Vec<u8> {
@@ -146,14 +153,41 @@ pub fn subset_program(
         return Err("subsetting a Type 1 program without eexec data is unsupported".into());
     }
     let clear = &program[..len1];
-    let encrypted = &program[len1..len1 + len2];
+    let private = decrypt_eexec(&program[len1..len1 + len2]);
+    subset_decrypted_program(
+        clear,
+        &private,
+        builtin,
+        builtin_is_standard,
+        top_level,
+        all_glyphs,
+        tag,
+        slant,
+        extend,
+    )
+}
 
+#[allow(clippy::too_many_arguments)]
+pub(super) fn subset_decrypted_program(
+    clear: &[u8],
+    private: &[u8],
+    builtin: &[Option<Vec<u8>>; 256],
+    builtin_is_standard: bool,
+    top_level: &BTreeSet<Vec<u8>>,
+    all_glyphs: bool,
+    tag: &str,
+    slant: i32,
+    extend: i32,
+) -> Result<SubsetProgram, String> {
+    if private.is_empty() {
+        return Err("subsetting a Type 1 program without eexec data is unsupported".into());
+    }
     let fontname =
         parse_font_name(clear).ok_or_else(|| "Type 1 program has no /FontName".to_string())?;
     let mut warnings = Vec::new();
     let clear_out = rewrite_clear(
         clear,
-        &fontname,
+        fontname,
         tag,
         slant,
         extend,
@@ -162,7 +196,6 @@ pub fn subset_program(
         top_level,
     )?;
 
-    let private = decrypt(encrypted, EEXEC_SEED);
     if private.len() < 4 {
         return Err("truncated Type 1 eexec data".into());
     }
@@ -219,7 +252,7 @@ pub fn transform_full_program(
     (out, new_len1, len2, 0)
 }
 
-fn parse_font_name(clear: &[u8]) -> Option<Vec<u8>> {
+fn parse_font_name(clear: &[u8]) -> Option<&[u8]> {
     for line in lines(clear) {
         let line = trim(line);
         if let Some(rest) = line.strip_prefix(b"/FontName") {
@@ -230,7 +263,7 @@ fn parse_font_name(clear: &[u8]) -> Option<Vec<u8>> {
                 .position(|&b| b.is_ascii_whitespace())
                 .unwrap_or(name.len());
             if end > 0 {
-                return Some(name[..end].to_vec());
+                return Some(&name[..end]);
             }
         }
     }
@@ -238,7 +271,14 @@ fn parse_font_name(clear: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn lines(data: &[u8]) -> impl Iterator<Item = &[u8]> {
-    data.split(|&b| b == b'\n' || b == b'\r')
+    let mut start = 0;
+    memchr2_iter(b'\n', b'\r', data)
+        .chain(std::iter::once(data.len()))
+        .map(move |end| {
+            let line = &data[start..end];
+            start = end + 1;
+            line
+        })
 }
 
 fn trim(mut bytes: &[u8]) -> &[u8] {
@@ -267,26 +307,20 @@ fn skip_unique_id(line: &[u8]) -> bool {
 /// newline, and skips blank lines.  `t1_getline` also turns CR into LF, so CR,
 /// CRLF and LF all terminate a line.  Both the clear and decrypted private
 /// streams pass through this reader.
-fn normalize_line(content: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(content.len() + 1);
-    for &byte in content {
-        let byte = if byte == b'\t' { b' ' } else { byte };
-        if byte == b'\r' {
-            break;
-        }
-        if byte == b' ' && (out.is_empty() || out.last() == Some(&b' ')) {
-            continue;
-        }
-        out.push(byte);
-    }
-    if out.is_empty() {
+fn normalize_line(raw: &[u8]) -> Option<Cow<'_, [u8]>> {
+    let content = normalize_segment(line_content(raw), Some(b' '), true);
+    if content.is_empty() {
         return None;
     }
-    if out.last() == Some(&b' ') {
-        out.pop();
+    if matches!(content, Cow::Borrowed(_))
+        && raw.len() == content.len() + 1
+        && raw.last() == Some(&b'\n')
+    {
+        return Some(Cow::Borrowed(raw));
     }
+    let mut out = content.into_owned();
     out.push(b'\n');
-    Some(out)
+    Some(Cow::Owned(out))
 }
 
 /// Position just after the line terminator at `pos`, matching `t1_getline`'s
@@ -294,31 +328,25 @@ fn normalize_line(content: &[u8]) -> Option<Vec<u8>> {
 /// is one terminator; the LF of the pair would otherwise only produce the
 /// blank line that `t1_getline` restarts on.
 fn newline_after(data: &[u8], pos: usize) -> usize {
-    let mut index = pos;
-    while index < data.len() && data[index] != b'\n' && data[index] != b'\r' {
-        index += 1;
-    }
-    if index == data.len() {
-        return index;
-    }
-    index += 1;
-    if data.get(index - 1) == Some(&b'\r') && data.get(index) == Some(&b'\n') {
-        index += 1;
-    }
-    index
+    let Some(offset) = memchr2(b'\n', b'\r', &data[pos..]) else {
+        return data.len();
+    };
+    let end = pos + offset + 1;
+    end + usize::from(data[end - 1] == b'\r' && data.get(end) == Some(&b'\n'))
 }
 
-fn normalized_lines(data: &[u8]) -> Vec<Vec<u8>> {
-    let mut lines = Vec::new();
-    let mut start = 0usize;
-    while start < data.len() {
-        let end = newline_after(data, start);
-        if let Some(line) = normalize_line(line_content(&data[start..end])) {
-            lines.push(line);
+fn normalized_lines(data: &[u8]) -> impl Iterator<Item = Cow<'_, [u8]>> {
+    let mut start = 0;
+    std::iter::from_fn(move || {
+        if start == data.len() {
+            return None;
         }
+        let end = newline_after(data, start);
+        let raw = &data[start..end];
         start = end;
-    }
-    lines
+        Some(raw)
+    })
+    .filter_map(normalize_line)
 }
 
 /// Rewrite the decimal dictionary size in one normalised header line.
@@ -358,33 +386,29 @@ fn rewrite_clear(
     builtin_is_standard: bool,
     top_level: &BTreeSet<Vec<u8>>,
 ) -> Result<Vec<u8>, String> {
-    let lines = normalized_lines(clear);
+    let mut lines = normalized_lines(clear);
     let mut out = Vec::with_capacity(clear.len());
-    let mut index = 0usize;
-    while index < lines.len() {
-        if lines[index].starts_with(b"/Encoding") {
-            break;
+    let encoding = loop {
+        let Some(line) = lines.next() else {
+            return Err("Type 1 program has no /Encoding".into());
+        };
+        if line.starts_with(b"/Encoding") {
+            break line;
         }
-        if !skip_unique_id(&lines[index]) {
-            let line = rewrite_font_name(&lines[index], fontname, tag, slant, extend);
-            let line = rewrite_transform_keys(&line, slant, extend);
-            out.extend_from_slice(&line);
+        if !skip_unique_id(&line) {
+            let rewritten = rewrite_font_name(&line, fontname, tag, slant, extend);
+            let rewritten = rewrite_transform_keys(&rewritten, slant, extend);
+            out.extend_from_slice(&rewritten);
         }
-        index += 1;
-    }
-    if index == lines.len() {
-        return Err("Type 1 program has no /Encoding".into());
-    }
+    };
 
     // Consume the original encoding through its terminating `def` line.
-    let standard_line = lines[index]
-        .windows(b"StandardEncoding".len())
-        .any(|window| window == b"StandardEncoding");
-    while index < lines.len() {
-        let is_end = trim(line_content(&lines[index])).ends_with(b"def");
-        index += 1;
-        if is_end {
-            break;
+    let standard_line = contains(&encoding, b"StandardEncoding");
+    if !trim(line_content(&encoding)).ends_with(b"def") {
+        for line in lines.by_ref() {
+            if trim(line_content(&line)).ends_with(b"def") {
+                break;
+            }
         }
     }
     if builtin_is_standard || standard_line {
@@ -414,49 +438,42 @@ fn rewrite_clear(
     }
 
     // Copy the remaining clear text through the eexec marker.
-    let mut found_eexec = false;
-    while index < lines.len() {
-        let line = &lines[index];
-        if !skip_unique_id(line) {
-            let rewritten = rewrite_font_name(line, fontname, tag, slant, extend);
+    for line in lines {
+        if !skip_unique_id(&line) {
+            let rewritten = rewrite_font_name(&line, fontname, tag, slant, extend);
             let rewritten = rewrite_transform_keys(&rewritten, slant, extend);
             out.extend_from_slice(&rewritten);
         }
-        index += 1;
-        if contains(line, b"currentfile eexec") {
-            found_eexec = true;
-            break;
+        if contains(&line, b"currentfile eexec") {
+            return Ok(out);
         }
     }
-    if !found_eexec {
-        return Err("Type 1 program has no eexec marker".into());
-    }
-    Ok(out)
+    Err("Type 1 program has no eexec marker".into())
 }
 
-fn rewrite_font_name(
-    line: &[u8],
+fn rewrite_font_name<'a>(
+    line: &'a [u8],
     fontname: &[u8],
     tag: &str,
     slant: i32,
     extend: i32,
-) -> Vec<u8> {
+) -> Cow<'a, [u8]> {
     if !trim(line).starts_with(b"/FontName") {
-        return line.to_vec();
+        return Cow::Borrowed(line);
     }
     let Some(key) = find(line, b"/FontName") else {
-        return line.to_vec();
+        return Cow::Borrowed(line);
     };
     let after = key + b"/FontName".len();
     let Some(slash_rel) = line[after..].iter().position(|&b| b == b'/') else {
-        return line.to_vec();
+        return Cow::Borrowed(line);
     };
     let slash = after + slash_rel;
     // Ignore a program /FontName that does not carry the source name; the
     // source scan overwrites fd->fontname with it, but the accepted pinned
     // fonts all agree with the map name.
     if !line[slash + 1..].starts_with(fontname) {
-        return line.to_vec();
+        return Cow::Borrowed(line);
     }
     let name_end = slash + 1 + fontname.len();
     let mut out = Vec::with_capacity(line.len() + 32);
@@ -471,21 +488,21 @@ fn rewrite_font_name(
         out.extend_from_slice(format!("-Extend_{extend}").as_bytes());
     }
     out.extend_from_slice(&line[name_end..]);
-    out
+    Cow::Owned(out)
 }
 
-fn rewrite_transform_keys(line: &[u8], slant: i32, extend: i32) -> Vec<u8> {
+fn rewrite_transform_keys(line: &[u8], slant: i32, extend: i32) -> Cow<'_, [u8]> {
     if slant == 0 && extend == 0 {
-        return line.to_vec();
+        return Cow::Borrowed(line);
     }
     let trimmed = trim(line);
     if trimmed.starts_with(b"/FontMatrix") {
-        return rewrite_font_matrix(line, slant, extend);
+        return Cow::Owned(rewrite_font_matrix(line, slant, extend));
     }
     if slant != 0 && trimmed.starts_with(b"/ItalicAngle") {
-        return rewrite_italic_angle(line, slant);
+        return Cow::Owned(rewrite_italic_angle(line, slant));
     }
-    line.to_vec()
+    Cow::Borrowed(line)
 }
 
 /// `t1_modify_fm` (`writet1.c`): right-multiply the 6-element Type 1
@@ -636,61 +653,53 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
+    memmem::find(haystack, needle)
 }
 
 #[derive(Clone, Debug, Default)]
-struct CsEntry {
-    name: Vec<u8>,
+struct CsEntry<'a> {
+    name: &'a [u8],
     /// Two-byte token plus surrounding spaces, e.g. ` RD `.
-    token_prefix: Vec<u8>,
+    token_prefix: Cow<'a, [u8]>,
     /// Encrypted CharString bytes (`cslen` bytes).
-    data: Vec<u8>,
+    data: Cow<'a, [u8]>,
     /// Bytes after the data through the end of the line, e.g. ` NP`.
-    token_suffix: Vec<u8>,
+    token_suffix: Cow<'a, [u8]>,
     used: bool,
     valid: bool,
 }
 
 #[derive(Clone, Debug)]
-struct CsSection {
+struct CsSection<'a> {
     /// Normalised header line, including `/Subrs` or `/CharStrings`.
-    header: Vec<u8>,
-    entries: Vec<CsEntry>,
+    header: Cow<'a, [u8]>,
+    entries: Vec<CsEntry<'a>>,
     /// Byte position immediately after the last entry line.
     after_entries: usize,
     start: usize,
 }
 
-fn parse_cs_section(
-    data: &[u8],
+fn parse_cs_section<'a>(
+    data: &'a [u8],
     key: &[u8],
     require_line_start: bool,
-) -> Result<CsSection, String> {
-    let mut pos = 0usize;
-    let mut found = None;
-    while pos < data.len() {
-        let end = newline_after(data, pos);
-        let line = &data[pos..end];
-        if (require_line_start && line.starts_with(key))
-            || (!require_line_start && contains(line, key))
-        {
-            found = Some(pos);
-            break;
+) -> Result<CsSection<'a>, String> {
+    let start = if require_line_start {
+        let mut pos = 0;
+        while pos < data.len() && !data[pos..].starts_with(key) {
+            pos = newline_after(data, pos);
         }
-        pos = end;
+        (pos < data.len()).then_some(pos)
+    } else {
+        // The key contains no line breaks.  Find its first occurrence and
+        // recover that line's beginning without scanning the binary Subrs.
+        find(data, key).map(|pos| memrchr2(b'\n', b'\r', &data[..pos]).map_or(0, |i| i + 1))
     }
-    let start =
-        found.ok_or_else(|| format!("Type 1 program has no {}", String::from_utf8_lossy(key)))?;
+    .ok_or_else(|| format!("Type 1 program has no {}", String::from_utf8_lossy(key)))?;
     let newline = newline_after(data, start);
-    let header = normalize_line(line_content(&data[start..newline]))
+    let header = normalize_line(&data[start..newline])
         .ok_or_else(|| "Type 1 dictionary header is empty".to_string())?;
-    if header_with_count(&header, key, 0)? == header {
+    if header_with_count(&header, key, 0)? == header.as_ref() {
         return Err(format!(
             "Type 1 {} header has no dictionary size",
             String::from_utf8_lossy(key)
@@ -741,7 +750,10 @@ fn parse_cs_section(
     })
 }
 
-fn parse_cs_entry(data: &[u8], start: usize) -> Result<(Option<usize>, CsEntry, usize), String> {
+fn parse_cs_entry(
+    data: &[u8],
+    start: usize,
+) -> Result<(Option<usize>, CsEntry<'_>, usize), String> {
     let mut pos = start;
     if data.get(pos) != Some(&b'/') && !data[pos..].starts_with(b"dup ") {
         return Err("invalid CharString entry".into());
@@ -762,8 +774,7 @@ fn parse_cs_entry(data: &[u8], start: usize) -> Result<(Option<usize>, CsEntry, 
         while pos < data.len() && data[pos] == b' ' {
             pos += 1;
         }
-        let name = b"<subr>".to_vec();
-        let (entry, next) = parse_entry_rest(data, pos, name)?;
+        let (entry, next) = parse_entry_rest(data, pos, b"<subr>")?;
         Ok((Some(index), entry, next))
     } else {
         pos += 1;
@@ -771,7 +782,7 @@ fn parse_cs_entry(data: &[u8], start: usize) -> Result<(Option<usize>, CsEntry, 
         while pos < data.len() && !data[pos].is_ascii_whitespace() && data[pos] != b'/' {
             pos += 1;
         }
-        let name = data[name_start..pos].to_vec();
+        let name = &data[name_start..pos];
         let (entry, next) = parse_entry_rest(data, pos, name)?;
         Ok((None, entry, next))
     }
@@ -779,33 +790,44 @@ fn parse_cs_entry(data: &[u8], start: usize) -> Result<(Option<usize>, CsEntry, 
 
 /// Normalise a non-newline segment with `append_char_to_buf`'s collapsing,
 /// using the preceding line byte for the "previous was space" test.
-fn normalize_segment(bytes: &[u8], previous: Option<u8>, trim_trailing: bool) -> Vec<u8> {
+fn normalize_segment(
+    bytes: &[u8],
+    previous: Option<u8>,
+    trim_trailing: bool,
+) -> Cow<'_, [u8]> {
+    let bytes = if trim_trailing {
+        let end = bytes
+            .iter()
+            .rposition(|&byte| byte != b' ' && byte != b'\t')
+            .map_or(0, |index| index + 1);
+        &bytes[..end]
+    } else {
+        bytes
+    };
+    if !bytes.contains(&b'\t')
+        && !bytes.windows(2).any(|pair| pair == b"  ")
+        && !(previous == Some(b' ') && bytes.first() == Some(&b' '))
+    {
+        return Cow::Borrowed(bytes);
+    }
     let mut out = Vec::with_capacity(bytes.len());
     let mut last = previous;
     for &byte in bytes {
         let byte = if byte == b'\t' { b' ' } else { byte };
-        if byte == b'\r' {
-            break;
-        }
         if byte == b' ' && last == Some(b' ') {
             continue;
         }
         out.push(byte);
         last = Some(byte);
     }
-    if trim_trailing {
-        while out.last() == Some(&b' ') {
-            out.pop();
-        }
-    }
-    out
+    Cow::Owned(out)
 }
 
-fn parse_entry_rest(
-    data: &[u8],
+fn parse_entry_rest<'a>(
+    data: &'a [u8],
     mut pos: usize,
-    name: Vec<u8>,
-) -> Result<(CsEntry, usize), String> {
+    name: &'a [u8],
+) -> Result<(CsEntry<'a>, usize), String> {
     while pos < data.len() && data[pos].is_ascii_whitespace() {
         pos += 1;
     }
@@ -847,7 +869,7 @@ fn parse_entry_rest(
     if data_end > data.len() {
         return Err("truncated CharString data".into());
     }
-    let encrypted = data[pos..data_end].to_vec();
+    let encrypted = &data[pos..data_end];
     pos = data_end;
     let suffix_start = pos;
     while pos < data.len() && data[pos] != b'\n' && data[pos] != b'\r' {
@@ -866,7 +888,7 @@ fn parse_entry_rest(
         CsEntry {
             name,
             token_prefix,
-            data: encrypted,
+            data: Cow::Borrowed(encrypted),
             token_suffix,
             used: false,
             valid: true,
@@ -882,8 +904,8 @@ fn rewrite_private(
     charset: &mut BTreeSet<Vec<u8>>,
     warnings: &mut Vec<String>,
 ) -> Result<Vec<u8>, String> {
-    let subrs = parse_cs_section(private, b"/Subrs", true).ok();
-    let charstrings = parse_cs_section(private, b"/CharStrings", false)?;
+    let mut subrs = parse_cs_section(private, b"/Subrs", true).ok();
+    let mut charstrings = parse_cs_section(private, b"/CharStrings", false)?;
 
     // Prefix through the region before /Subrs (or /CharStrings).
     let prefix_end = subrs.as_ref().map_or(charstrings.start, |s| s.start);
@@ -900,10 +922,10 @@ fn rewrite_private(
     }
     let mut subsetter = Subsetter::new(
         subrs
-            .as_ref()
-            .map(|section| section.entries.clone())
+            .as_mut()
+            .map(|section| std::mem::take(&mut section.entries))
             .unwrap_or_default(),
-        charstrings.entries.clone(),
+        std::mem::take(&mut charstrings.entries),
         len_iv,
     );
     subsetter.run(top_level, all_glyphs)?;
@@ -920,7 +942,7 @@ fn rewrite_private(
         let pair = subr_entries
             .iter()
             .find(|entry| entry.valid)
-            .map(|entry| (entry.token_prefix.clone(), entry.token_suffix.clone()))
+            .map(|entry| (&entry.token_prefix, &entry.token_suffix))
             .ok_or_else(|| "Type 1 /Subrs dictionary is empty".to_string())?;
         let count = (subr_max + 1) as usize;
         out.extend_from_slice(&header_with_count(&section.header, b"/Subrs", count)?);
@@ -934,7 +956,7 @@ fn rewrite_private(
                 out.push(b'\n');
             } else {
                 out.extend_from_slice(format!("dup {index} {}", return_data.len()).as_bytes());
-                out.extend_from_slice(&pair.0);
+                out.extend_from_slice(pair.0);
                 out.extend_from_slice(&return_data);
                 // The source prints ` %s` for the second token on the same
                 // logical line (the first `t1_putline` has no newline yet).
@@ -961,7 +983,7 @@ fn rewrite_private(
     )?);
     for entry in entries.iter().filter(|entry| entry.used) {
         out.push(b'/');
-        out.extend_from_slice(&entry.name);
+        out.extend_from_slice(entry.name);
         out.extend_from_slice(format!(" {}", entry.data.len()).as_bytes());
         out.extend_from_slice(&entry.token_prefix);
         out.extend_from_slice(&entry.data);
@@ -982,7 +1004,7 @@ fn rewrite_private(
         let end = newline_after(private, pos);
         let raw = &private[pos..end];
         pos = end;
-        let Some(line) = normalize_line(line_content(raw)) else {
+        let Some(line) = normalize_line(raw) else {
             continue;
         };
         out.extend_from_slice(&line);
@@ -1078,9 +1100,9 @@ fn standard_glyph_name(code: i32) -> Option<&'static [u8]> {
     }
 }
 
-struct Subsetter {
-    subrs: Vec<CsEntry>,
-    charstrings: Vec<CsEntry>,
+struct Subsetter<'a> {
+    subrs: Vec<CsEntry<'a>>,
+    charstrings: Vec<CsEntry<'a>>,
     len_iv: i32,
     table: [CcEntry; CS_MAX],
     last_other_subr3: i32,
@@ -1089,8 +1111,8 @@ struct Subsetter {
     warnings: Vec<String>,
 }
 
-impl Subsetter {
-    fn new(subrs: Vec<CsEntry>, charstrings: Vec<CsEntry>, len_iv: i32) -> Subsetter {
+impl<'a> Subsetter<'a> {
+    fn new(subrs: Vec<CsEntry<'a>>, charstrings: Vec<CsEntry<'a>>, len_iv: i32) -> Self {
         Subsetter {
             subrs,
             charstrings,
@@ -1118,9 +1140,8 @@ impl Subsetter {
             entry.used = true;
         }
         self.mark_glyph(NOTDEF)?;
-        let names: Vec<Vec<u8>> = top_level.iter().cloned().collect();
-        for name in names {
-            self.mark_glyph(&name)?;
+        for name in top_level {
+            self.mark_glyph(name)?;
         }
         Ok(())
     }
@@ -1153,15 +1174,11 @@ impl Subsetter {
 
     fn decode(&mut self, is_subr: bool, index: usize) -> Result<(), String> {
         let data = if is_subr {
-            self.subrs[index].data.clone()
+            &self.subrs[index].data
         } else {
-            self.charstrings[index].data.clone()
+            &self.charstrings[index].data
         };
-        let mut cr = CHARSTRING_SEED;
-        let mut plain = Vec::with_capacity(data.len());
-        for &cipher in &data {
-            plain.push(cdecrypt(cipher, &mut cr));
-        }
+        let plain = decrypt(data, CHARSTRING_SEED);
         if plain.len() < self.len_iv as usize {
             return Err("Type 1 CharString shorter than /lenIV".into());
         }
@@ -1300,14 +1317,14 @@ impl Subsetter {
     }
 }
 
-fn append_return(entry: &mut CsEntry) -> Result<(), String> {
+fn append_return(entry: &mut CsEntry<'_>) -> Result<(), String> {
     let mut cr = CHARSTRING_SEED;
     let mut plain = Vec::with_capacity(entry.data.len() + 1);
-    for &cipher in &entry.data {
+    for &cipher in entry.data.iter() {
         plain.push(cdecrypt(cipher, &mut cr));
     }
     plain.push(11);
-    entry.data = encrypt(&plain, CHARSTRING_SEED);
+    entry.data = Cow::Owned(encrypt(&plain, CHARSTRING_SEED));
     Ok(())
 }
 
@@ -1644,7 +1661,7 @@ mod tests {
         .unwrap();
         assert_eq!(zero.entries.len(), 2);
         assert!(zero.entries[0].data.is_empty());
-        assert_eq!(zero.entries[1].data, b"\x20");
+        assert_eq!(zero.entries[1].data.as_ref(), b"\x20");
     }
 
     /// End-to-end: a valid CharString whose first *encrypted* byte is `0x20`

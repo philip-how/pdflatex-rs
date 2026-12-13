@@ -7,14 +7,15 @@
 //! fallback face, T1/OT1 table or AFM-advance placement.  TFM `FontInfo`
 //! widths remain authoritative.
 
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::hash::Hash;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::host::Host;
 use crate::ids::FontId;
 use crate::pdf::object::{ObjectStore, PdfObjectKind};
-use crate::pdf::type1subset::{SubsetProgram, make_subset_tag};
+use crate::pdf::type1subset::{SubsetProgram, decrypt_eexec, make_subset_tag};
 
 const MAX_CACHED_DEFAULT_MAPS: usize = 8;
 const MAX_CACHED_FONT_FACES: usize = 256;
@@ -64,7 +65,7 @@ impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
 struct ParsedDefaultMap {
     slots: Vec<MapSlot>,
     tfm_entries: HashMap<String, usize>,
-    ps_entries: HashMap<(String, i32, i32), usize>,
+    ps_entries: OnceLock<PsEntries>,
     events: Vec<MapEvent>,
     changed: bool,
 }
@@ -254,15 +255,36 @@ pub struct FontDescriptorKey {
     pub extend: i32,
 }
 
-/// One `fm_entry` in the runtime map database.  `tfm_link` and `ps_link`
-/// mirror the source AVL link bits; `in_use` is `fmlookup`'s pin that makes
-/// later `=`/`-` operations refuse to replace or delete the entry.
+/// One `fm_entry` in the runtime map database.  `in_use` is the `fmlookup`
+/// pin that makes later `=`/`-` operations refuse to replace or delete it.
 #[derive(Clone, Debug)]
 struct MapSlot {
     entry: MapEntry,
-    tfm_link: bool,
-    ps_link: bool,
     in_use: bool,
+}
+
+type PsEntries = HashMap<(String, i32, i32), usize>;
+
+/// Only included Type 1 programs can be selected for PostScript replacement.
+fn can_link_ps(entry: &MapEntry) -> bool {
+    entry.format == MapFormat::Type1 && entry.font_file.is_some() && entry.included
+}
+
+/// Build the replacement index for an initial additive map. TFM duplicates
+/// were already rejected. The first eligible slot for each PS key wins.
+fn index_ps_entries(slots: &[MapSlot]) -> PsEntries {
+    let mut entries = HashMap::new();
+    for (index, slot) in slots.iter().enumerate() {
+        let entry = &slot.entry;
+        if can_link_ps(entry) {
+            if let Some(name) = &entry.ps_name {
+                entries
+                    .entry((name.clone(), entry.slant, entry.extend))
+                    .or_insert(index);
+            }
+        }
+    }
+    entries
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -296,8 +318,9 @@ pub struct FontMap {
     base_in_use: HashSet<usize>,
     slots: Vec<MapSlot>,
     tfm_entries: HashMap<String, usize>,
-    /// Source `ps_tree`: exact `(ps_name, slant, extend)`.
-    ps_entries: HashMap<(String, i32, i32), usize>,
+    /// Source `ps_tree`: exact `(ps_name, slant, extend)`. Built on first
+    /// replacement lookup or mutation affecting PostScript links.
+    ps_entries: OnceLock<PsEntries>,
     default_pending: bool,
 }
 
@@ -308,7 +331,7 @@ impl Default for FontMap {
             base_in_use: HashSet::new(),
             slots: Vec::new(),
             tfm_entries: HashMap::new(),
-            ps_entries: HashMap::new(),
+            ps_entries: OnceLock::new(),
             default_pending: true,
         }
     }
@@ -320,7 +343,7 @@ impl FontMap {
             && self.base_in_use.is_empty()
             && self.slots.is_empty()
             && self.tfm_entries.is_empty()
-            && self.ps_entries.is_empty()
+            && self.ps_entries.get().is_none_or(HashMap::is_empty)
     }
 
     fn materialize_base_mut(&mut self) {
@@ -376,42 +399,34 @@ impl FontMap {
     /// refuses a later `=`/`-` for a map entry already used by an embedded
     /// font replacement.
     pub fn replacement_entry(&self, ps_name: &str) -> Option<&MapEntry> {
+        let (slots, index) = self.replacement_slot(ps_name)?;
+        Some(&slots[index].entry)
+    }
+
+    fn replacement_slot(&self, ps_name: &str) -> Option<(&[MapSlot], usize)> {
+        let (slots, index) = match &self.base {
+            Some(base) => (&base.slots, &base.ps_entries),
+            None => (&self.slots, &self.ps_entries),
+        };
         let (name, slant, extend) = split_ps_transform(ps_name);
-        if let Some(base) = &self.base {
-            return base
-                .ps_entries
-                .get(&(name.to_string(), slant, extend))
-                .map(|&slot| &base.slots[slot].entry);
-        }
-        self.ps_entries
-            .get(&(name.to_string(), slant, extend))
-            .map(|&slot| &self.slots[slot].entry)
+        let slot = *index
+            .get_or_init(|| index_ps_entries(slots))
+            .get(&(name.to_string(), slant, extend))?;
+        Some((slots, slot))
     }
 
     fn lookup_replacement(&mut self, ps_name: &str) -> Option<MapEntry> {
-        let (name, slant, extend) = split_ps_transform(ps_name);
-        if let Some(base) = &self.base {
-            let slot = *base.ps_entries.get(&(name.to_string(), slant, extend))?;
+        let (slots, slot) = self.replacement_slot(ps_name)?;
+        let entry = slots[slot].entry.clone();
+        if self.base.is_some() {
             self.base_in_use.insert(slot);
-            return Some(base.slots[slot].entry.clone());
+        } else {
+            self.slots[slot].in_use = true;
         }
-        let slot = *self.ps_entries.get(&(name.to_string(), slant, extend))?;
-        self.slots[slot].in_use = true;
-        Some(self.slots[slot].entry.clone())
+        Some(entry)
     }
 
-    fn slot(&mut self, entry: MapEntry) -> usize {
-        let index = self.slots.len();
-        self.slots.push(MapSlot {
-            entry,
-            tfm_link: false,
-            ps_link: false,
-            in_use: false,
-        });
-        index
-    }
-
-    /// `avl_do_entry` (`mapfile.c:180-239`).  Returns whether a link changed.
+    #[cfg(test)]
     fn do_entry(
         &mut self,
         entry: MapEntry,
@@ -420,21 +435,38 @@ impl FontMap {
         file: Option<&str>,
         events: &mut Vec<MapEvent>,
     ) -> bool {
-        self.materialize_base_mut();
-        let mut changed = false;
-        let mut drop_entry = false;
-        let tfm_name = entry.tfm_name.clone();
-        let ps_key = entry
-            .ps_name
-            .as_ref()
-            .map(|name| (name.clone(), entry.slant, entry.extend));
-        let add_tfm = tfm_name != "<nontfm>";
-        let mut new_slot = None;
+        self.apply_entry(entry, mode, suppress_dup, file, events, false)
+    }
 
-        if add_tfm {
-            if let Some(&old) = self.tfm_entries.get(&tfm_name) {
-                match mode {
-                    MapMode::DupIgnore => {
+    /// `avl_do_entry` (`mapfile.c:180-239`). Returns whether a link changed.
+    /// The initial additive file can collect PS candidates in slot order.
+    fn apply_entry(
+        &mut self,
+        entry: MapEntry,
+        mode: MapMode,
+        suppress_dup: bool,
+        file: Option<&str>,
+        events: &mut Vec<MapEvent>,
+        defer_ps: bool,
+    ) -> bool {
+        self.materialize_base_mut();
+        let slot = self.slots.len();
+        let mut changed = false;
+        let mut tfm_link = false;
+        let mut ps_link = false;
+
+        if entry.tfm_name != "<nontfm>" {
+            match self.tfm_entries.entry(entry.tfm_name.clone()) {
+                Entry::Vacant(vacant) => {
+                    if mode != MapMode::Delete {
+                        vacant.insert(slot);
+                        tfm_link = true;
+                    }
+                }
+                Entry::Occupied(mut occupied) => {
+                    let old = &self.slots[*occupied.get()];
+                    let tfm_name = &entry.tfm_name;
+                    if mode == MapMode::DupIgnore {
                         if !suppress_dup {
                             events.push(MapEvent::Warning {
                                 file: file.map(ToOwned::to_owned),
@@ -443,69 +475,64 @@ impl FontMap {
                                 ),
                             });
                         }
-                        drop_entry = true;
+                        return false;
                     }
-                    MapMode::Replace | MapMode::Delete => {
-                        if self.slots[old].in_use {
-                            events.push(MapEvent::Warning {
-                                file: file.map(ToOwned::to_owned),
-                                message: format!(
-                                    "fontmap entry for `{tfm_name}' has been used, replace/delete not allowed"
-                                ),
-                            });
-                            drop_entry = true;
-                        } else {
-                            self.tfm_entries.remove(&tfm_name);
-                            self.slots[old].tfm_link = false;
-                            changed = true;
-                        }
+                    if old.in_use {
+                        events.push(MapEvent::Warning {
+                            file: file.map(ToOwned::to_owned),
+                            message: format!(
+                                "fontmap entry for `{tfm_name}' has been used, replace/delete not allowed"
+                            ),
+                        });
+                        return false;
+                    }
+                    changed = true;
+                    if mode == MapMode::Delete {
+                        occupied.remove();
+                    } else {
+                        occupied.insert(slot);
+                        tfm_link = true;
                     }
                 }
             }
-            if !drop_entry && mode != MapMode::Delete {
-                let slot = self.slot(entry.clone());
-                self.slots[slot].tfm_link = true;
-                self.tfm_entries.insert(tfm_name.clone(), slot);
-                new_slot = Some(slot);
-                changed = true;
-            }
         }
 
-        if !drop_entry {
-            if let Some(key) = ps_key {
-                if let Some(&old) = self.ps_entries.get(&key) {
-                    match mode {
-                        MapMode::DupIgnore => {
-                            drop_entry = true;
+        if let Some(name) = &entry.ps_name {
+            let add_ps = mode != MapMode::Delete && can_link_ps(&entry);
+            if defer_ps {
+                ps_link = add_ps;
+            } else {
+                self.ps_entries.get_or_init(|| index_ps_entries(&self.slots));
+                let entries = self.ps_entries.get_mut().expect("initialized above");
+                match entries.entry((name.clone(), entry.slant, entry.extend)) {
+                    Entry::Vacant(vacant) => {
+                        if add_ps {
+                            vacant.insert(slot);
+                            ps_link = true;
                         }
-                        MapMode::Replace | MapMode::Delete => {
-                            if self.slots[old].in_use {
-                                drop_entry = true;
+                    }
+                    Entry::Occupied(mut occupied) => {
+                        let old = &self.slots[*occupied.get()];
+                        if mode != MapMode::DupIgnore && !old.in_use {
+                            changed = true;
+                            if add_ps {
+                                occupied.insert(slot);
+                                ps_link = true;
                             } else {
-                                self.ps_entries.remove(&key);
-                                self.slots[old].ps_link = false;
-                                changed = true;
+                                occupied.remove();
                             }
                         }
                     }
                 }
-                // The source probes ps_tree only for an included Type 1 font
-                // file (`is_t1fontfile(fm) && is_included(fm)`).
-                let add_ps = !drop_entry
-                    && mode != MapMode::Delete
-                    && entry.format == MapFormat::Type1
-                    && entry.font_file.is_some()
-                    && entry.included;
-                if add_ps {
-                    let slot = match new_slot {
-                        Some(slot) => slot,
-                        None => self.slot(entry.clone()),
-                    };
-                    self.slots[slot].ps_link = true;
-                    self.ps_entries.insert(key, slot);
-                    changed = true;
-                }
             }
+        }
+
+        if tfm_link || ps_link {
+            self.slots.push(MapSlot {
+                entry,
+                in_use: false,
+            });
+            changed = true;
         }
         changed
     }
@@ -517,6 +544,7 @@ impl FontMap {
         suppress_dup: bool,
         file: Option<&str>,
         events: &mut Vec<MapEvent>,
+        defer_ps: bool,
     ) -> bool {
         let (entry, warnings) = parse_map_line(line);
         for warning in warnings {
@@ -526,9 +554,27 @@ impl FontMap {
             });
         }
         match entry {
-            Some(entry) => self.do_entry(entry, mode, suppress_dup, file, events),
+            Some(entry) => self.apply_entry(entry, mode, suppress_dup, file, events, defer_ps),
             None => false,
         }
+    }
+
+    fn process_file_lines(
+        &mut self,
+        data: &[u8],
+        mode: MapMode,
+        suppress_dup: bool,
+        file: Option<&str>,
+        events: &mut Vec<MapEvent>,
+    ) -> bool {
+        let defer_ps = mode == MapMode::DupIgnore
+            && self.is_empty_tables()
+            && self.ps_entries.get().is_none();
+        let mut changed = false;
+        for_each_map_file_line(data, |line| {
+            changed |= self.process_line(line, mode, suppress_dup, file, events, defer_ps);
+        });
+        changed
     }
 
     fn process_file_in(
@@ -569,10 +615,7 @@ impl FontMap {
             .unwrap_or(&path_text)
             .to_string();
         events.push(MapEvent::BeginFile(display.clone()));
-        let mut changed = false;
-        for_each_map_file_line(&data, |line| {
-            changed |= self.process_line(line, mode, suppress_dup, Some(&display), events);
-        });
+        let changed = self.process_file_lines(&data, mode, suppress_dup, Some(&display), events);
         events.push(MapEvent::EndFile);
         changed
     }
@@ -648,16 +691,13 @@ fn ensure_default_map_in(
             };
             let mut map_events = Vec::new();
             map_events.push(MapEvent::BeginFile(display.clone()));
-            let mut changed = false;
-            for_each_map_file_line(&data, |line| {
-                changed |= fresh.process_line(
-                    line,
-                    MapMode::DupIgnore,
-                    false,
-                    Some(&display),
-                    &mut map_events,
-                );
-            });
+            let changed = fresh.process_file_lines(
+                &data,
+                MapMode::DupIgnore,
+                false,
+                Some(&display),
+                &mut map_events,
+            );
             map_events.push(MapEvent::EndFile);
             let parsed = Arc::new(ParsedDefaultMap {
                 slots: fresh.slots,
@@ -799,6 +839,9 @@ pub struct FontFace {
     pub descriptor_key: FontDescriptorKey,
     /// Clear + encrypted Type 1 program (PFB markers removed).
     pub program: Vec<u8>,
+    /// Decrypted Private dictionary, including eexec padding, retained for
+    /// subsets so font finalization can reuse the descriptor scan's input.
+    private: Vec<u8>,
     /// Fresh-read SHA-256 and raw byte length of the source PFB bytes when
     /// loaded under a session resource cache, used to key pure subset caching.
     pub(crate) pfb_identity: Option<([u8; 32], usize)>,
@@ -1163,7 +1206,7 @@ impl FontCache {
                 .process_file_in(host.as_deref_mut(), name, mode, suppress_dup, &mut events)
         } else {
             self.map
-                .process_line(s, mode, suppress_dup, None, &mut events)
+                .process_line(s, mode, suppress_dup, None, &mut events, false)
         };
         if changed {
             // Source has no face cache; a fresh source PDF inclusion calls
@@ -1393,10 +1436,9 @@ impl FontCache {
                     cached_subset = Some(output);
                     lens
                 } else {
-                    let output = super::type1subset::subset_program(
-                        &face.program,
-                        face.len1,
-                        face.len2,
+                    let output = super::type1subset::subset_decrypted_program(
+                        &face.program[..face.len1 as usize],
+                        &face.private,
                         &face.builtin_encoding,
                         face.builtin_is_standard,
                         &glyphs,
@@ -2180,13 +2222,7 @@ fn load_face_in(
         let clear = &parts.program[..parts.len1 as usize];
         let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
         let (bbox, italic_angle) = parse_descriptor_keys(clear, entry.slant, entry.extend);
-        let private = if parts.len2 > 0 {
-            type1_decrypt_private(
-                &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
-            )
-        } else {
-            Vec::new()
-        };
+        let private = parts.decrypt_private();
         let (ascent, cap_height, descent, stroke_width, x_height) =
             parse_metric_keys(clear, &private);
         let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
@@ -2207,6 +2243,7 @@ fn load_face_in(
             program_key: entry.program_key(),
             descriptor_key: entry.descriptor_key(),
             program: parts.program,
+            private: if entry.subsetted { private } else { Vec::new() },
             pfb_identity,
             len1: parts.len1,
             len2: parts.len2,
@@ -2248,13 +2285,7 @@ fn load_face_in(
     }
     let ps_name = parse_font_name(clear).unwrap_or_else(|| entry.ps_name().to_string());
     let (bbox, italic_angle) = parse_descriptor_keys(clear, entry.slant, entry.extend);
-    let private = if parts.len2 > 0 {
-        type1_decrypt_private(
-            &parts.program[parts.len1 as usize..(parts.len1 + parts.len2) as usize],
-        )
-    } else {
-        Vec::new()
-    };
+    let private = parts.decrypt_private();
     let (ascent, cap_height, descent, stroke_width, x_height) = parse_metric_keys(clear, &private);
     let (builtin_encoding, builtin_is_standard) = parse_builtin_program_encoding(clear)?;
     let (encoding, enc_file, enc_identity) = match policy {
@@ -2303,6 +2334,7 @@ fn load_face_in(
         program_key: entry.program_key(),
         descriptor_key: entry.descriptor_key(),
         program: parts.program,
+        private: if entry.subsetted { private } else { Vec::new() },
         pfb_identity,
         len1: parts.len1,
         len2: parts.len2,
@@ -2412,6 +2444,7 @@ fn load_pk_face_in(
         program_key,
         descriptor_key,
         program: Vec::new(),
+        private: Vec::new(),
         pfb_identity: None,
         len1: 0,
         len2: 0,
@@ -2449,6 +2482,11 @@ struct PfbParts {
 }
 
 impl PfbParts {
+    fn decrypt_private(&self) -> Vec<u8> {
+        let start = self.len1 as usize;
+        decrypt_eexec(&self.program[start..start + self.len2 as usize])
+    }
+
     fn parse(bytes: &[u8]) -> Result<PfbParts, FontError> {
         let mut i = 0usize;
         let mut clear = Vec::new();
@@ -2593,7 +2631,8 @@ fn parse_metric_keys(
     let mut descent = None;
     let mut stem_v = None;
     let mut x_height = None;
-    for line in clear_lines(clear).chain(private.split(|&b| b == b'\n' || b == b'\r')) {
+    let private = if private.len() > 4 { &private[4..] } else { private };
+    for line in clear_lines(clear).chain(clear_lines(private)) {
         ascent = ascent.or_else(|| parse_metric_int(line, b"/Ascent"));
         cap_height = cap_height.or_else(|| parse_metric_int(line, b"/CapHeight"));
         descent = descent.or_else(|| parse_metric_int(line, b"/Descent"));
@@ -2601,25 +2640,6 @@ fn parse_metric_keys(
         x_height = x_height.or_else(|| parse_metric_int(line, b"/XHeight"));
     }
     (ascent, cap_height, descent, stem_v, x_height)
-}
-
-/// Type 1 `eexec` decryption with the fixed seed; the first four bytes are
-/// random padding.  Used only to read Private-dictionary descriptor keys.
-fn type1_decrypt_private(encrypted: &[u8]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(encrypted.len());
-    let mut state: u16 = 55_665;
-    for &cipher in encrypted {
-        let plain = (cipher as u16 ^ (state >> 8)) as u8;
-        out.push(plain);
-        state = (cipher as u16)
-            .wrapping_add(state)
-            .wrapping_mul(52_845)
-            .wrapping_add(22_719);
-    }
-    if out.len() > 4 {
-        out.drain(..4);
-    }
-    out
 }
 
 /// Built-in Type 1 encoding from a PFB/PFA program, for embedded-PDF font
@@ -3346,6 +3366,16 @@ pub fn glyph_unicode(
     map: &crate::tounicode::GlyphToUnicode,
 ) -> Option<UniRendered> {
     let name = name?;
+    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
+    let prefix_len = qualified.len();
+    glyph_unicode_with_prefix(name, map, Some((&mut qualified, prefix_len)))
+}
+
+fn glyph_unicode_with_prefix(
+    name: &[u8],
+    map: &crate::tounicode::GlyphToUnicode,
+    mut qualified: Option<(&mut Vec<u8>, usize)>,
+) -> Option<UniRendered> {
     if name == b".notdef" {
         return None;
     }
@@ -3361,7 +3391,8 @@ pub fn glyph_unicode(
     if name.contains(&b'_') {
         let mut hex = Vec::new();
         for component in name.split(|&b| b == b'_') {
-            match glyph_unicode(Some(component), tfm_name, map) {
+            let key = qualified.as_mut().map(|(key, len)| (&mut **key, *len));
+            match glyph_unicode_with_prefix(component, map, key) {
                 Some(UniRendered::Numeric(code)) => hex.extend_from_slice(utf16be(code).as_bytes()),
                 Some(UniRendered::Hex(digits)) => hex.extend(digits),
                 None => {}
@@ -3370,10 +3401,12 @@ pub fn glyph_unicode(
         return Some(UniRendered::Hex(hex));
     }
 
-    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
-    qualified.extend_from_slice(name);
-    if let Some(value) = map.get(&qualified) {
-        return mapped_value(value);
+    if let Some((key, prefix_len)) = qualified {
+        key.truncate(prefix_len);
+        key.extend_from_slice(name);
+        if let Some(value) = map.get(key) {
+            return mapped_value(value);
+        }
     }
     if let Some(value) = map.get(name) {
         return mapped_value(value);
@@ -3506,8 +3539,18 @@ pub fn write_tounicode(
     // `gtab[257]` in tounicode.c: the extra slot is the UNI_UNDEF sentinel
     // that bounds the lookahead at slot 255.
     let mut gtab: [Option<UniRendered>; 257] = std::array::from_fn(|_| None);
-    for (i, glyph) in encoding.iter().enumerate() {
-        gtab[i] = glyph_unicode(glyph.as_deref(), tfm_name, map);
+    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
+    let prefix_len = qualified.len();
+    let has_overrides = map.has_prefix(&qualified);
+    for (entry, glyph) in gtab.iter_mut().zip(encoding) {
+        if let Some(glyph) = glyph {
+            let key = if has_overrides {
+                Some((&mut qualified, prefix_len))
+            } else {
+                None
+            };
+            *entry = glyph_unicode_with_prefix(glyph, map, key);
+        }
     }
 
     // range_size[i]: 0 = no entry, 1 = bfchar, >1 = bfrange run.
@@ -3560,10 +3603,12 @@ pub fn write_tounicode(
         }
     }
 
-    let mut out: Vec<u8> = Vec::new();
+    use std::io::Write;
+
+    let mut out = Vec::with_capacity(512 + 20 * (bfrange_count + bfchar_count));
     macro_rules! out_push {
         ($($arg:tt)*) => {
-            out.extend_from_slice(format!($($arg)*).as_bytes())
+            write!(&mut out, $($arg)*).expect("write CMap to memory")
         };
     }
     out_push!("%!PS-Adobe-3.0 Resource-CMap\n");
@@ -3648,9 +3693,9 @@ pub fn write_tounicode(
 /// `is_last_byte_valid`: the last UTF-16 byte must not overflow a bfrange
 /// when code increments.
 fn last_byte_valid(first: usize, last: usize, code: u32) -> bool {
-    let rendered = utf16be(code);
-    let l = u32::from_str_radix(&rendered[rendered.len() - 2..], 16).unwrap_or(0);
-    l < 255 - (last as u32 - first as u32)
+    // Both 0x10000 and the base of the low-surrogate range are multiples of
+    // 256, so the final UTF-16 byte also equals the code point's low byte.
+    (code & 0xff) < 255 - (last as u32 - first as u32)
 }
 
 /// First and last marked code (pdfTeX's `get_char_range`).
@@ -3682,9 +3727,7 @@ mod tests {
         let mut map = FontMap::default();
         map.default_pending = false;
         let mut events = Vec::new();
-        for_each_map_file_line(data, |line| {
-            map.process_line(line, MapMode::DupIgnore, false, None, &mut events);
-        });
+        map.process_file_lines(data, MapMode::DupIgnore, false, None, &mut events);
         map
     }
 

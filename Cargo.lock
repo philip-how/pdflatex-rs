@@ -565,6 +565,7 @@ dependencies = [
  "libc",
  "lopdf",
  "md-5",
+ "memchr",
  "pdflatex-rs-kpse",
  "serde",
  "sha2",

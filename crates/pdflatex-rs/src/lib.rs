@@ -2085,14 +2085,12 @@ impl Vm {
         let metadata = self.render_pdf_metadata(doc.output_name(), &creation_date);
         let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;
         let omit_charset = self.eqtb.int_par(PDF_OMIT_CHARSET_CODE) != 0;
-        let map = self.pdf.glyph_to_unicode.clone();
-        let mut emit_cmaps = gentounicode && !map.is_empty();
-        if gentounicode && map.is_empty() && doc.has_fonts() {
+        let emit_cmaps = gentounicode && !self.state.pdf.glyph_to_unicode.is_empty();
+        if gentounicode && !emit_cmaps && doc.has_fonts() {
             // `write_tounicode`: the global tree is NULL.  Warn once and
             // disable ToUnicode for this output; suppresswarningdupmap does
             // not apply to glyph warnings.
             self.pdftex_warn(b"no GlyphToUnicode entry has been inserted yet!");
-            emit_cmaps = false;
         }
         let pages_attr = {
             let list = self.eqtb.toks_par(PDF_PAGES_ATTR_LOC);
@@ -2106,7 +2104,7 @@ impl Vm {
         let result = match doc.finish_with_cache(
             &mut self.state.pdf_objects,
             emit_cmaps,
-            &map,
+            &self.state.pdf.glyph_to_unicode,
             pages_attr.as_deref(),
             metadata,
             &mut self.pdf_font_cache,
