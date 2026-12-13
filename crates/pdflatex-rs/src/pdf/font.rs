@@ -7,6 +7,7 @@
 //! fallback face, T1/OT1 table or AFM-advance placement.  TFM `FontInfo`
 //! widths remain authoritative.
 
+use std::borrow::Cow;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher, Hash};
@@ -1898,7 +1899,7 @@ impl FontCache {
         compress_level: i32,
         omit_charset: bool,
     ) -> Result<(), String> {
-        self.write_shared_font_objects_with_cache(objects, compress_level, omit_charset, None)
+        self.write_shared_font_objects_with_cache(objects, compress_level, omit_charset, None, None)
     }
 
     pub(crate) fn write_shared_font_objects_with_cache(
@@ -1907,6 +1908,7 @@ impl FontCache {
         compress_level: i32,
         omit_charset: bool,
         resource_cache: Option<&PdfResourceCacheHandle>,
+        pool: Option<&super::worker::PdfWorkPool>,
     ) -> Result<(), String> {
         let mut keys: Vec<FontDescriptorKey> = self.descriptors.keys().cloned().collect();
         keys.sort_by(|a, b| {
@@ -1916,6 +1918,7 @@ impl FontCache {
                 b.extend,
             ))
         });
+        let pool = pool.filter(|p| keys.len() > 1 || p.is_active());
         for key in keys {
             let (face, glyphs, all_glyphs, subsetted, style, shared) = {
                 let state = self.descriptors.get(&key).expect("collected above");
@@ -2026,13 +2029,13 @@ impl FontCache {
                 face.program.as_slice()
             };
             let header = format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n");
-            let font_stream = if compress_level > 0 {
-                let (payload, filter) = crate::pdf::compress_bytes(program, compress_level);
-                crate::pdf::stream_body_with_header(&payload, filter, header.as_bytes())
-            } else {
-                crate::pdf::stream_body_with_header(program, "", header.as_bytes())
-            };
-            objects.put(shared.font_file, font_stream);
+            let body = super::object::ObjectBody::stream(
+                Cow::Borrowed(program),
+                header.into_bytes(),
+                compress_level,
+                pool,
+            )?;
+            objects.put_standalone_body(shared.font_file, body);
             let state = self.descriptors.get_mut(&key).expect("collected above");
             state.tag = tag.clone();
             state.charset = charset.clone().unwrap_or_default();
@@ -4040,6 +4043,12 @@ pub fn utf16be(code: u32) -> String {
 /// bytes, so the stream is not necessarily UTF-8; `Display` is only the lossy
 /// diagnostic view.
 pub struct CMapStream(Vec<u8>);
+
+impl CMapStream {
+    pub(crate) fn into_bytes(self) -> Vec<u8> {
+        self.0
+    }
+}
 
 impl std::ops::Deref for CMapStream {
     type Target = [u8];

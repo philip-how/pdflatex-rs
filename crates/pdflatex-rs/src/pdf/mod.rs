@@ -19,7 +19,9 @@ mod source_encoding;
 pub mod sourcefont;
 pub mod type1subset;
 pub mod vf;
+pub(crate) mod worker;
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -37,7 +39,13 @@ pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str)
     if level <= 0 {
         return (data.to_vec(), "");
     }
+    (
+        deflate_bytes(data, level).expect("compress PDF stream"),
+        "/Filter /FlateDecode",
+    )
+}
 
+fn deflate_bytes(data: &[u8], level: i32) -> Result<Vec<u8>, String> {
     // pdfTeX's writezip.c uses deflateInit(level): a zlib wrapper, a 15-bit
     // window, memory level 8, and the default strategy.
     let mut deflate = Deflate::new(level.clamp(1, 9), true, 15);
@@ -56,16 +64,20 @@ pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str)
             let previous_out = deflate.total_out();
             let status = deflate
                 .compress(input, &mut buffer, flush)
-                .expect("compress PDF stream");
-            input = &input[(deflate.total_in() - previous_in) as usize..];
+                .map_err(|error| format!("PDF stream compression failed: {error:?}"))?;
+            let consumed = (deflate.total_in() - previous_in) as usize;
             let written = (deflate.total_out() - previous_out) as usize;
+            input = &input[consumed..];
             compressed.extend_from_slice(&buffer[..written]);
             if status == Status::StreamEnd || (flush == DeflateFlush::NoFlush && input.is_empty()) {
                 break;
             }
+            if consumed == 0 && written == 0 {
+                return Err("PDF stream compression made no progress".into());
+            }
         }
     }
-    (compressed, "/Filter /FlateDecode")
+    Ok(compressed)
 }
 
 /// Form XObject streams write their dictionary fields (`/Type`, `/Subtype`,
@@ -78,24 +90,6 @@ pub(crate) fn stream_body_with_header(payload: &[u8], filter: &str, header: &[u8
     if !filter.is_empty() {
         body.extend_from_slice(filter.as_bytes());
         body.push(b'\n');
-    }
-    body.extend_from_slice(b">>\nstream\n");
-    body.extend_from_slice(payload);
-    body.extend_from_slice(b"\nendstream");
-    body
-}
-
-fn stream_body(payload: &[u8], filter: &str, extra: &str) -> Vec<u8> {
-    let mut body = format!("<<\n/Length {}\n", payload.len()).into_bytes();
-    if !filter.is_empty() {
-        body.extend_from_slice(filter.as_bytes());
-        body.push(b'\n');
-    }
-    if !extra.is_empty() {
-        body.extend_from_slice(extra.as_bytes());
-        if !extra.ends_with('\n') {
-            body.push(b'\n');
-        }
     }
     body.extend_from_slice(b">>\nstream\n");
     body.extend_from_slice(payload);
@@ -661,6 +655,7 @@ impl PdfDocument {
     /// and `page_resources` are the rendered `\pdfpageattr`/`\pdfpageresources`
     /// token lists read at page finalization, exactly when the source reads
     /// them.  `total_pages` is the already-incremented physical page count.
+    #[cfg(test)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish_page(
         &mut self,
@@ -680,8 +675,48 @@ impl PdfDocument {
         total_pages: i32,
         page_group: Option<PdfObjId>,
     ) -> Result<PdfObjId, String> {
-        let (payload, filter) = compress_bytes(&content, self.config.compress_level);
-        objects.put(build.stream, stream_body(&payload, filter, ""));
+        self.finish_page_with_pool(
+            objects,
+            build,
+            content,
+            media_width,
+            media_height,
+            fonts,
+            xforms,
+            images,
+            image_procset,
+            annots,
+            mark_bodies,
+            page_attr,
+            page_resources,
+            total_pages,
+            page_group,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn finish_page_with_pool(
+        &mut self,
+        objects: &mut ObjectStore,
+        build: PageBuild,
+        content: Vec<u8>,
+        media_width: i32,
+        media_height: i32,
+        fonts: &[(u32, PdfObjId)],
+        xforms: &[(i32, PdfObjId)],
+        images: &[(i32, PdfObjId)],
+        image_procset: u8,
+        annots: &[PdfObjId],
+        mark_bodies: &[(PdfObjId, Vec<u8>)],
+        page_attr: Option<&[u8]>,
+        page_resources: Option<&[u8]>,
+        total_pages: i32,
+        page_group: Option<PdfObjId>,
+        pool: Option<&worker::PdfWorkPool>,
+    ) -> Result<PdfObjId, String> {
+        let body = object::ObjectBody::stream(Cow::Owned(content), Vec::new(), self.config.compress_level, pool)?;
+        objects.put_standalone_body(build.stream, body);
 
         // `pdf_begin_dict(pdf_last_page, 1)` happens before
         // `<Generate parent pages object>` allocates a Pages object
@@ -826,6 +861,7 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
+        pool: Option<&worker::PdfWorkPool>,
     ) -> Result<(), String> {
         let all_indices: Vec<usize> = (0..self.fonts.len()).collect();
         self.write_font_objects_for(
@@ -838,6 +874,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             resource_cache,
+            pool,
         )
     }
 
@@ -853,6 +890,7 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
+        pool: Option<&worker::PdfWorkPool>,
     ) -> Result<(), String> {
         // `create_fontdictionary`/`write_charwidth_array` run in the source
         // `head_tab[obj_type_font]` loop: newest font first.  The optional
@@ -940,6 +978,7 @@ impl PdfDocument {
             compress,
             omit_charset,
             resource_cache,
+            pool,
         )?;
 
         // `write_fontencodings` runs after descriptors and before font
@@ -960,7 +999,7 @@ impl PdfDocument {
         }
 
         // `write_fontdictionaries` walks `fo_tree` in TFM-name order.
-        let mut font_order: Vec<usize> = type1_indices;
+        let mut font_order = type1_indices;
         font_order.sort_by(|a, b| {
             self.fonts[*a]
                 .face
@@ -968,6 +1007,7 @@ impl PdfDocument {
                 .cmp(&self.fonts[*b].face.tfm_name)
         });
 
+        let tounicode_pool = pool.filter(|p| font_order.len() > 1 || p.is_active());
         for index in font_order {
             let font = &self.fonts[index];
             let face_encoding = &font.face.encoding;
@@ -995,12 +1035,15 @@ impl PdfDocument {
                 && !font_attrs.nobuiltin(crate::ids::FontId(font.canonical))
             {
                 let cmap = font::write_tounicode(face_encoding, tfm_name, enc_file, map);
-                if compress > 0 {
-                    let (payload, filter) = compress_bytes(&cmap, compress);
-                    Some(Self::add_stream_body(objects, &payload, filter, ""))
-                } else {
-                    Some(Self::add_stream_body(objects, &cmap, "", ""))
-                }
+                let body = object::ObjectBody::stream(
+                    Cow::Owned(cmap.into_bytes()),
+                    Vec::new(),
+                    compress,
+                    tounicode_pool,
+                )?;
+                let id = objects.reserve(PdfObjectKind::Other);
+                objects.put_standalone_body(id, body);
+                Some(id)
             } else {
                 None
             };
@@ -1027,15 +1070,6 @@ impl PdfDocument {
             objects.put_level(font_object, dict, 1);
         }
         Ok(())
-    }
-
-    fn add_stream_body(
-        objects: &mut ObjectStore,
-        payload: &[u8],
-        filter: &str,
-        extra: &str,
-    ) -> PdfObjId {
-        objects.add(PdfObjectKind::Other, stream_body(payload, filter, extra))
     }
 
     fn write_widths(objects: &mut ObjectStore, info: &FontInfo, first: u8, last: u8) -> PdfObjId {
@@ -1114,6 +1148,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             None,
+            None,
         )
     }
 
@@ -1129,6 +1164,7 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
+        pool: Option<&worker::PdfWorkPool>,
     ) -> Result<FinishedPdf, String> {
         let bytes = self.finish_pages(
             &self.pages,
@@ -1143,6 +1179,7 @@ impl PdfDocument {
             omit_charset,
             true,
             resource_cache,
+            pool,
         )?;
         Ok(FinishedPdf {
             pages: self.pages.len(),
@@ -1194,7 +1231,7 @@ impl PdfDocument {
             if font_attrs.attr(crate::ids::FontId(canonical)).is_some() {
                 return Ok(None);
             }
-            if live_objects.object_used(font_obj) || live_objects.object_body(font_obj).is_some() {
+            if live_objects.object_used(font_obj) || live_objects.has_body(font_obj) {
                 return Ok(None);
             }
             font_indices.push(index);
@@ -1226,6 +1263,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             resource_cache,
+            None,
         )?;
 
         let pages_body = format!(
@@ -1310,6 +1348,7 @@ impl PdfDocument {
             omit_charset,
             false,
             resource_cache,
+            None,
         )
     }
 
@@ -1328,6 +1367,7 @@ impl PdfDocument {
         omit_charset: bool,
         include_dest_names: bool,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
+        pool: Option<&worker::PdfWorkPool>,
     ) -> Result<Vec<u8>, String> {
         self.write_font_objects(
             objects,
@@ -1337,6 +1377,7 @@ impl PdfDocument {
             font_attrs,
             omit_charset,
             resource_cache,
+            pool,
         )?;
         let root = Self::build_pages_tree_for(pages, pages_objects, objects, pages_attr)?;
 
@@ -1388,13 +1429,14 @@ impl PdfDocument {
             Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
-        objects.finish(
+        objects.finish_with_pool(
             catalog,
             info,
             metadata.trailer_toks.as_deref(),
             metadata.trailer_id.as_deref(),
             self.config.major_version,
             self.config.minor_version,
+            pool,
         )
     }
 

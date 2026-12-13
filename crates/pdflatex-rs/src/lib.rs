@@ -869,6 +869,8 @@ pub struct Vm {
     /// `pdftex_fail`/`pdf_error` remove the in-progress PDF and exit without
     /// TeX's normal `No pages of output.` postlude.  Runtime only.
     pub(crate) pdf_aborted: bool,
+    /// Lazy, bounded background pool for PDF stream compression.
+    pub(crate) pdf_workers: crate::pdf::worker::PdfWorkPool,
     /// Bounded list of pre-capture raw-file utility observations in this
     /// runtime.  This is deliberately outside serializable `State`: it records
     /// what the process actually observed, and a format load starts with an
@@ -1171,6 +1173,7 @@ impl Vm {
             pdf_shipping_page: false,
             pdf_cur_page_height: 0,
             pdf_aborted: false,
+            pdf_workers: crate::pdf::worker::PdfWorkPool::new(),
             raw_file_observations: Vec::new(),
             raw_file_observation_overflow: false,
             raw_file_observation_phases: Vec::new(),
@@ -2111,6 +2114,7 @@ impl Vm {
             &self.pdf_font_attrs,
             omit_charset,
             self.host.pdf_resource_cache(),
+            Some(&self.pdf_workers),
         ) {
             Ok(finished) => {
                 if let Err(error) = self

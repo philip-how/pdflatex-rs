@@ -424,6 +424,9 @@ impl Vm {
         // receipt ledger untouched.
         let handlers = crate::dispatch::fresh_handlers();
         self.state = state;
+        // Drop the old object table before joining its workers. Any snapshot
+        // still holding a stream body can receive its result during shutdown.
+        self.pdf_workers = crate::pdf::worker::PdfWorkPool::new();
         // The format always carries the frozen printable pool table;
         // its bytes are the format's, independent of runtime TCX or prior
         // loads.
@@ -932,6 +935,18 @@ mod tests {
         std::fs::write(&path, with_ascii_printable(data)).unwrap();
 
         let mut vm = Vm::new(BATCH_MODE, false).expect("test startup environment");
+        vm.pdf_workers = crate::pdf::worker::PdfWorkPool::with_max_workers(1);
+        let stream = vec![b'a'; 4096];
+        let deferred = vm
+            .pdf_workers
+            .try_submit(std::borrow::Cow::Borrowed(&stream), Vec::new(), 6)
+            .unwrap();
+        let stream_object = vm.state.pdf_objects.reserve(crate::pdf::PdfObjectKind::Other);
+        vm.state.pdf_objects.put_standalone_body(
+            stream_object,
+            crate::pdf::object::ObjectBody::Pending(deferred),
+        );
+        let snapshot = vm.state.pdf_objects.clone();
         vm.pdf_doc = Some(crate::pdf::PdfDocument::new(
             "runtime-reset.pdf".to_string(),
             crate::pdf::PdfConfig {
@@ -972,6 +987,9 @@ mod tests {
             },
         );
         vm.load_format(&path.to_string_lossy()).unwrap();
+        assert!(!vm.pdf_workers.is_active());
+        let expected = crate::pdf::worker::build_stream(&stream, b"", 6).unwrap();
+        assert_eq!(snapshot.object_body(stream_object), Some(expected.as_slice()));
         assert!(
             vm.pdf_doc.is_none(),
             "format load must drop runtime PDF state"

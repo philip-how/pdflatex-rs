@@ -387,8 +387,7 @@ fn walk_list(
                             "StartLink node {} points at object {} without a persistent Other slot",
                             id.0, object.0
                         )));
-                    } else if objects.object_used(*object) || objects.object_body(*object).is_some()
-                    {
+                    } else if objects.object_used(*object) || objects.has_body(*object) {
                         failures.push(BoundaryViolation::Pdf(format!(
                             "StartLink object {} already has a written runtime body",
                             object.0
@@ -414,8 +413,7 @@ fn walk_list(
                             "Annot node {} points at object {} without a persistent Other slot",
                             id.0, object.0
                         )));
-                    } else if objects.object_used(*object) || objects.object_body(*object).is_some()
-                    {
+                    } else if objects.object_used(*object) || objects.has_body(*object) {
                         failures.push(BoundaryViolation::Pdf(format!(
                             "Annot object {} already has a written runtime body",
                             object.0
@@ -610,7 +608,13 @@ fn check_pdf_shell_runtime(
         }
     }
 
-    let objects = vm.state.pdf_objects.capture_runtime_table();
+    let objects = match vm.state.pdf_objects.capture_runtime_table() {
+        Ok(objects) => objects,
+        Err(detail) => {
+            failures.push(BoundaryViolation::Pdf(format!("PDF object runtime: {detail}")));
+            return Err(failures);
+        }
+    };
     if let Err(detail) = vm.state.pdf_objects.validate_runtime_table(&objects) {
         failures.push(BoundaryViolation::Pdf(format!(
             "PDF object runtime: {detail}"

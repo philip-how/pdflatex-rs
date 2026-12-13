@@ -22,6 +22,8 @@ use crate::pdf::link::{
     PdfDestType, PdfLinkData, PdfMarkGeometry, PdfRect,
 };
 use crate::pdf::vf::{self, PacketReader, RawLocal, VfKind, VfLocal, VfSink};
+use std::borrow::Cow;
+use crate::pdf::object::ObjectBody;
 use crate::pdf::{PdfConfig, PdfDocument, PdfObjId, PdfObjectKind};
 
 /// `\shipout` is `\leader_ship` with `a_leaders-1` (`tex.web:20827`);
@@ -688,7 +690,7 @@ impl Vm {
             .pdf_doc
             .as_mut()
             .expect("initialized above")
-            .finish_page(
+            .finish_page_with_pool(
                 &mut self.state.pdf_objects,
                 build,
                 builder.into_bytes(),
@@ -704,6 +706,7 @@ impl Vm {
                 page_resources.as_deref(),
                 total_pages,
                 page_group,
+                Some(&self.pdf_workers),
             )
             .map_err(ShipoutError::Io)?;
         // Imported Type 1 replacement performs its map lookup while writing
@@ -2330,9 +2333,8 @@ impl Vm {
         header.extend_from_slice(content::format_bp(form_height, digits).as_bytes());
         header.extend_from_slice(b"]\n/FormType 1\n/Matrix [1 0 0 1 0 0]\n");
         header.extend_from_slice(format!("/Resources {} 0 R\n", resources_object.0).as_bytes());
-        let (payload, filter) = crate::pdf::compress_bytes(&content, compress_level);
-        let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
-        self.state.pdf_objects.put(id, body);
+        let body = self.compressed_stream(content, header, compress_level)?;
+        self.state.pdf_objects.put_standalone_body(id, body);
         self.dead_cycles = 0;
         Ok(FormWriteOutcome::Written)
     }
@@ -2618,10 +2620,10 @@ impl Vm {
             .map(|tokens| self.tokens_to_string(tokens));
         self.print_str(" <");
         self.print_bytes(&entry.name);
-        let mut extra_objects: Vec<(PdfObjId, Vec<u8>)> = Vec::new();
+        let mut extra_objects = Vec::new();
         let (body, needs_group) = match parsed.kind {
             crate::pdf::image::PdfImageKind::Jpeg => (
-                self.jpeg_body(&parsed, &entry, attr.as_deref(), &bytes)?,
+                ObjectBody::Ready(self.jpeg_body(&parsed, &entry, attr.as_deref(), &bytes)?),
                 false,
             ),
             crate::pdf::image::PdfImageKind::Pdf => unreachable!("handled above"),
@@ -2662,7 +2664,7 @@ impl Vm {
                         copy.colors, copy.columns, copy.bits_per_component
                     );
                     let body = crate::pdf::stream_body_with_header(&copy.idat, &filter, &header);
-                    (body, false)
+                    (ObjectBody::Ready(body), false)
                 } else {
                     let output = crate::pdf::image::png_output(png, &options).map_err(|error| {
                         ShipoutError::PdfError {
@@ -2678,7 +2680,7 @@ impl Vm {
                         )
                         .as_bytes(),
                     );
-                    match &output.colorspace {
+                    match output.colorspace {
                         crate::pdf::image::PngColorSpace::Gray => {
                             if entry.colorspace_ref != 0 {
                                 header.extend_from_slice(
@@ -2719,10 +2721,7 @@ impl Vm {
                                     .as_bytes(),
                                 );
                             }
-                            let (payload, filter) =
-                                crate::pdf::compress_bytes(palette, compress_level);
-                            let palette_body =
-                                crate::pdf::stream_body_with_header(&payload, filter, b"");
+                            let palette_body = self.compressed_stream(palette, Vec::new(), compress_level)?;
                             extra_objects.push((palette_object, palette_body));
                         }
                     }
@@ -2739,22 +2738,18 @@ impl Vm {
                             )
                             .as_bytes(),
                         );
-                        let (payload, filter) = crate::pdf::compress_bytes(&smask, compress_level);
-                        let smask_body =
-                            crate::pdf::stream_body_with_header(&payload, filter, &smask_header);
+                        let smask_body = self.compressed_stream(smask, smask_header, compress_level)?;
                         extra_objects.push((smask_object, smask_body));
                     }
-                    let (payload, filter) =
-                        crate::pdf::compress_bytes(&output.data, compress_level);
-                    let body = crate::pdf::stream_body_with_header(&payload, filter, &header);
+                    let body = self.compressed_stream(output.data, header, compress_level)?;
                     (body, output.needs_group)
                 };
                 (body, needs_group)
             }
         };
-        self.state.pdf_objects.put(id, body);
+        self.state.pdf_objects.put_standalone_body(id, body);
         for (object, body) in extra_objects {
-            self.state.pdf_objects.put(object, body);
+            self.state.pdf_objects.put_standalone_body(object, body);
         }
         if needs_group && entry.group_ref > 0 {
             // A format load restores the image table and the group object
@@ -2901,7 +2896,7 @@ impl Vm {
         // `pdf_write_image` renders the expanded `attr` tokens at the source
         // write point, before `write_image` starts with `/Type`.  graphicx
         // uses this for `/Group<</S/Transparency/K false/I false>>`.
-        let mut body = b"<<\n".to_vec();
+        let mut body = Vec::new();
         if let Some(tokens) = &def.attr {
             let attr = self.tokens_to_string(tokens);
             if !attr.is_empty() {
@@ -2931,7 +2926,7 @@ impl Vm {
             None
         };
         let mut separate_group = None;
-        {
+        let body = {
             if suppress & 8 == 0 {
                 if let Some(info_ref) = info_ref {
                     let info_id = import::copy_reference(
@@ -3064,6 +3059,7 @@ impl Vm {
             let compress_level = self.eqtb.int_par(PDF_COMPRESS_LEVEL_CODE);
             match contents {
                 PageContents::Single(stream) => {
+                    body.splice(..0, *b"<<\n");
                     let length = stream
                         .dict
                         .get(b"Length")
@@ -3134,21 +3130,12 @@ impl Vm {
                     body.extend_from_slice(b">>\nstream\n");
                     body.extend_from_slice(&stream.content);
                     body.extend_from_slice(b"\nendstream");
+                    ObjectBody::Ready(body)
                 }
-                PageContents::Decoded(payload) => {
-                    let (payload, filter) = crate::pdf::compress_bytes(&payload, compress_level);
-                    body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
-                    if !filter.is_empty() {
-                        body.extend_from_slice(filter.as_bytes());
-                        body.push(b'\n');
-                    }
-                    body.extend_from_slice(b">>\nstream\n");
-                    body.extend_from_slice(&payload);
-                    body.extend_from_slice(b"\nendstream");
-                }
+                PageContents::Decoded(payload) => self.compressed_stream(payload, body, compress_level)?,
             }
-        }
-        self.state.pdf_objects.put(id, body);
+        };
+        self.state.pdf_objects.put_standalone_body(id, body);
         for warning in warnings {
             self.pdftex_warn_file(&entry.name, &warning);
         }
@@ -3339,7 +3326,7 @@ impl Vm {
         } else {
             None
         };
-        let body = if def.file {
+        let mut data = if def.file {
             let Some((path, _)) = self
                 .host
                 .find_file_bytes_io(&data, pdflatex_rs_kpse::Format::Tex)
@@ -3352,7 +3339,7 @@ impl Vm {
                     message: "cannot open file for embedding",
                 });
             };
-            let Some(mut bytes) = self
+            let Some(bytes) = self
                 .host
                 .read_file_io(&path, crate::session::ReadMode::Whole)
             else {
@@ -3368,46 +3355,36 @@ impl Vm {
             self.print_str("<<");
             self.print_bytes(&data);
             self.print_str(">>");
-            if !def.stream && !bytes.is_empty() && bytes.last() != Some(&b'\n') {
-                bytes.push(b'\n');
-            }
-            if def.stream {
-                let (payload, filter) = crate::pdf::compress_bytes(&bytes, compress_level);
-                Self::raw_stream_body(attr.as_deref(), &payload, filter)
-            } else {
-                bytes
-            }
-        } else if def.stream {
-            let (payload, filter) = crate::pdf::compress_bytes(&data, compress_level);
-            Self::raw_stream_body(attr.as_deref(), &payload, filter)
+            bytes
         } else {
-            let mut data = data;
-            data.push(b'\n');
             data
         };
-        if !self.state.pdf_objects.mark_raw_written(id, body) {
+        let body = if def.stream {
+            let mut header = attr.unwrap_or_default();
+            if !header.is_empty() {
+                header.push(b'\n');
+            }
+            self.compressed_stream(data, header, compress_level)?
+        } else {
+            if !def.file || (!data.is_empty() && data.last() != Some(&b'\n')) {
+                data.push(b'\n');
+            }
+            ObjectBody::Ready(data)
+        };
+        if !self.state.pdf_objects.mark_raw_body_written(id, body) {
             return Err(ShipoutError::UnresolvedRawObject(id));
         }
         Ok(())
     }
 
-    fn raw_stream_body(attr: Option<&[u8]>, payload: &[u8], filter: &str) -> Vec<u8> {
-        let mut body = b"<<\n".to_vec();
-        if let Some(attr) = attr {
-            if !attr.is_empty() {
-                body.extend_from_slice(attr);
-                body.push(b'\n');
-            }
-        }
-        body.extend_from_slice(format!("/Length {}\n", payload.len()).as_bytes());
-        if !filter.is_empty() {
-            body.extend_from_slice(filter.as_bytes());
-            body.push(b'\n');
-        }
-        body.extend_from_slice(b">>\nstream\n");
-        body.extend_from_slice(payload);
-        body.extend_from_slice(b"\nendstream");
-        body
+    fn compressed_stream(
+        &self,
+        data: Vec<u8>,
+        header: Vec<u8>,
+        level: i32,
+    ) -> Result<ObjectBody, ShipoutError> {
+        ObjectBody::stream(Cow::Owned(data), header, level, Some(&self.pdf_workers))
+            .map_err(ShipoutError::Io)
     }
 
     /// Called by `\immediate\pdfobj`: the source's `pdf_begin_obj` runs

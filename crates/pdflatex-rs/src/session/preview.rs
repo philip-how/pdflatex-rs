@@ -2044,7 +2044,7 @@ impl CompileAttempt {
                 ))
             })?;
         if live_objects.object_used(selection.parent_object)
-            || live_objects.object_body(selection.parent_object).is_some()
+            || live_objects.has_body(selection.parent_object)
         {
             return Err(PreviewExportError::NonFrozenPage(format!(
                 "selected page parent Pages object {} is already finalized",
@@ -2057,7 +2057,7 @@ impl CompileAttempt {
                 "selected page /Contents indirect reference is missing".into(),
             )
         })?;
-        if !live_objects.object_used(content_id) || live_objects.object_body(content_id).is_none() {
+        if !live_objects.object_used(content_id) || !live_objects.has_body(content_id) {
             return Err(PreviewExportError::NonFrozenPage(format!(
                 "selected page /Contents object {} is not committed",
                 content_id.0
@@ -2068,9 +2068,7 @@ impl CompileAttempt {
                 "selected page /Resources indirect reference is missing".into(),
             )
         })?;
-        if !live_objects.object_used(resources_id)
-            || live_objects.object_body(resources_id).is_none()
-        {
+        if !live_objects.object_used(resources_id) || !live_objects.has_body(resources_id) {
             return Err(PreviewExportError::NonFrozenPage(format!(
                 "selected page /Resources object {} is not committed",
                 resources_id.0
