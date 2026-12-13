@@ -21,8 +21,9 @@ pub mod type1subset;
 pub mod vf;
 
 use std::collections::{BTreeSet, HashMap};
-use std::io::Write;
 use std::sync::Arc;
+
+use zlib_rs::{Deflate, DeflateFlush, Status};
 
 use crate::fonts::FontInfo;
 pub use image::{ImageStore, PdfImageKind};
@@ -33,19 +34,38 @@ use content::{ONE_HUNDRED_BP, divide_scaled, format_mag_bp, min_bp_val};
 use font::FontFace;
 
 pub(crate) fn compress_bytes(data: &[u8], level: i32) -> (Vec<u8>, &'static str) {
-    if level > 0 {
-        let level = level.clamp(1, 9) as u32;
-        let cap = (data.len() / 8).clamp(64, 65_536);
-        let mut encoder = flate2::write::ZlibEncoder::new(
-            Vec::with_capacity(cap),
-            flate2::Compression::new(level),
-        );
-        encoder.write_all(data).expect("write to memory");
-        let compressed = encoder.finish().expect("finish memory compression");
-        (compressed, "/Filter /FlateDecode")
-    } else {
-        (data.to_vec(), "")
+    if level <= 0 {
+        return (data.to_vec(), "");
     }
+
+    // pdfTeX's writezip.c uses deflateInit(level): a zlib wrapper, a 15-bit
+    // window, memory level 8, and the default strategy.
+    let mut deflate = Deflate::new(level.clamp(1, 9), true, 15);
+    let mut compressed = Vec::with_capacity((data.len() / 8).clamp(64, 65_536));
+    let mut buffer = [0; 32_768]; // writezip.c's ZIP_BUF_SIZE
+
+    // The PDF output buffer feeds Z_NO_FLUSH until the end of the stream.
+    let mut chunks = data.chunks(16_384); // pdftex.web's pdf_op_buf_size
+    let last = chunks.next_back().unwrap_or_default();
+    let inputs = chunks
+        .map(|chunk| (chunk, DeflateFlush::NoFlush))
+        .chain([(last, DeflateFlush::Finish)]);
+    for (mut input, flush) in inputs {
+        loop {
+            let previous_in = deflate.total_in();
+            let previous_out = deflate.total_out();
+            let status = deflate
+                .compress(input, &mut buffer, flush)
+                .expect("compress PDF stream");
+            input = &input[(deflate.total_in() - previous_in) as usize..];
+            let written = (deflate.total_out() - previous_out) as usize;
+            compressed.extend_from_slice(&buffer[..written]);
+            if status == Status::StreamEnd || (flush == DeflateFlush::NoFlush && input.is_empty()) {
+                break;
+            }
+        }
+    }
+    (compressed, "/Filter /FlateDecode")
 }
 
 /// Form XObject streams write their dictionary fields (`/Type`, `/Subtype`,
