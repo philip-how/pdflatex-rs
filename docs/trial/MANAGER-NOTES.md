@@ -10,6 +10,12 @@ current engine uses `~/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt`. Keep
 older format pins paired with their historical binaries. With 6 GB RAM, run
 at most two compiling agents.
 
+2026-12-13: the user approved Gemini 4 Neon High (antigravity) for regular use.
+All README, website and other prose writing goes to Neon, not Sol ("sol is not
+good at writing"). Sol does engineering and reviews. Neon's open-ended perf
+branch t3/93deb5cf (claimed article -25%, paper -9%) is under Sol review
+before merge.
+
 Updated 2026-12-05 UTC. User authorized Antigravity Gemini 4 Neon High
 for engineering and research. Manager is Codex 6.2 Sol High.
 Specific earlier history: manager-history/MANAGER-NOTES-THROUGH-2026-11-18T103900Z.md.
