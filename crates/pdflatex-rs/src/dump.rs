@@ -720,7 +720,9 @@ pub(crate) fn validate_font_param_tables(state: &State) -> Result<(), String> {
 }
 
 fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
-    state.input_stack = vec![InputState {
+    state.input_stack.clear();
+    state.input_stack.reserve(64);
+    state.input_stack.push(InputState {
         state: LexState::NewLine,
         index: 0,
         start: 1,
@@ -730,7 +732,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
         name: InputName::Terminal,
         line: 0,
         eof_seen: false,
-    }];
+    });
     state.buffer = vec![0];
     state.first = 1;
     state.in_open = 0;
@@ -738,7 +740,11 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.pseudo_files.clear();
     state.read_open = [READ_CLOSED; 17];
     state.param_stack.clear();
+    state.param_stack.reserve(64);
     state.param_tokens.clear();
+    state.param_tokens.reserve(256);
+    state.temp_head.clear();
+    state.temp_head.reserve(64);
     state.pstack.clear();
     state.open_parens = 0;
     state.force_eof = false;

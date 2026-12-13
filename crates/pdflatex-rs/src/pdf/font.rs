@@ -9,8 +9,10 @@
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
-use std::hash::Hash;
+use std::hash::{BuildHasher, Hash};
 use std::sync::{Arc, Mutex, OnceLock};
+
+use crate::eqtb::CsBuildHasher;
 
 use crate::host::Host;
 use crate::ids::FontId;
@@ -61,13 +63,517 @@ impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct RawMapLine {
+    line_start: u32,
+    line_len: u32,
+    tfm_start: u32,
+    tfm_len: u32,
+}
+
 #[derive(Clone, Debug)]
-struct ParsedDefaultMap {
+struct MaterializedMap {
     slots: Vec<MapSlot>,
     tfm_entries: HashMap<String, usize>,
     ps_entries: OnceLock<PsEntries>,
+}
+
+#[derive(Debug)]
+struct ParsedDefaultMap {
+    raw: Vec<u8>,
+    lines: Vec<RawMapLine>,
+    /// Compact 4-byte hash table mapping ASCII TFM byte slice -> index in `lines`.
+    tfm_index: hashbrown::HashTable<u32>,
+    /// Populated on demand only for `get()`, `replacement_slot()`, or
+    /// `materialize_base_mut()`.
+    materialized: OnceLock<MaterializedMap>,
     events: Vec<MapEvent>,
     changed: bool,
+}
+
+impl ParsedDefaultMap {
+    #[inline]
+    fn tfm_bytes(&self, slot: usize) -> &[u8] {
+        let line = self.lines[slot];
+        let start = line.tfm_start as usize;
+        &self.raw[start..start + line.tfm_len as usize]
+    }
+
+    #[inline]
+    fn lookup_tfm_slot_index(&self, tfm: &str) -> Option<usize> {
+        if let Some(mat) = self.materialized.get() {
+            return mat.tfm_entries.get(tfm).copied();
+        }
+        let key = tfm.as_bytes();
+        let h = CsBuildHasher.hash_one(key);
+        self.tfm_index
+            .find(h, |&slot| self.tfm_bytes(slot as usize) == key)
+            .map(|&slot| slot as usize)
+    }
+
+    fn parse_slot_entry(&self, slot: usize) -> MapEntry {
+        if let Some(mat) = self.materialized.get() {
+            return mat.slots[slot].entry.clone();
+        }
+        let line = self.lines[slot];
+        let start = line.line_start as usize;
+        let raw_line = &self.raw[start..start + line.line_len as usize];
+        let mut norm = Vec::new();
+        let slice = normalize_single_map_line(raw_line, &mut norm);
+        let (entry, _) = parse_map_line(slice);
+        entry.expect("validated lazy map line must parse")
+    }
+
+    fn materialize(&self) -> &MaterializedMap {
+        self.materialized.get_or_init(|| {
+            let mut slots = Vec::with_capacity(self.lines.len());
+            let mut tfm_entries = HashMap::with_capacity(self.lines.len());
+            let mut norm = Vec::with_capacity(256);
+            for (slot_idx, line) in self.lines.iter().enumerate() {
+                let start = line.line_start as usize;
+                let raw_line = &self.raw[start..start + line.line_len as usize];
+                let slice = normalize_single_map_line(raw_line, &mut norm);
+                let (entry, _) = parse_map_line(slice);
+                let entry = entry.expect("validated lazy map line must parse");
+                if entry.tfm_name != "<nontfm>" {
+                    tfm_entries.insert(entry.tfm_name.clone(), slot_idx);
+                }
+                slots.push(MapSlot {
+                    entry,
+                    in_use: false,
+                });
+            }
+            MaterializedMap {
+                slots,
+                tfm_entries,
+                ps_entries: OnceLock::new(),
+            }
+        })
+    }
+
+    fn from_eager(
+        slots: Vec<MapSlot>,
+        tfm_entries: HashMap<String, usize>,
+        ps_entries: OnceLock<PsEntries>,
+        events: Vec<MapEvent>,
+        changed: bool,
+    ) -> Self {
+        let materialized = OnceLock::new();
+        let _ = materialized.set(MaterializedMap {
+            slots,
+            tfm_entries,
+            ps_entries,
+        });
+        Self {
+            raw: Vec::new(),
+            lines: Vec::new(),
+            tfm_index: hashbrown::HashTable::new(),
+            materialized,
+            events,
+            changed,
+        }
+    }
+
+    /// Build a lazy index for an initial additive map file (`MapMode::DupIgnore`
+    /// on empty tables) without allocating per-line `String`s or `Vec`s.
+    /// Returns `Err(raw)` to fall back to the eager parser only if the input
+    /// exceeds 4 GiB or contains a non-ASCII TFM key.
+    fn try_from_raw(
+        raw: Vec<u8>,
+        suppress_dup: bool,
+        file: Option<&str>,
+        events: &mut Vec<MapEvent>,
+    ) -> Result<Self, Vec<u8>> {
+        if raw.len() >= u32::MAX as usize {
+            return Err(raw);
+        }
+        let est = (raw.len() / 64).max(16);
+        let mut lines: Vec<RawMapLine> = Vec::with_capacity(est);
+        let mut tfm_index: hashbrown::HashTable<u32> = hashbrown::HashTable::with_capacity(est);
+        let mut norm_buf = Vec::new();
+        let mut changed = false;
+        let saved_events_len = events.len();
+        let mut pos = 0usize;
+        while pos < raw.len() {
+            let rest = &raw[pos..];
+            let (line_end, next_pos) = match memchr::memchr2(b'\n', b'\r', rest) {
+                Some(off) => (pos + off, pos + off + 1),
+                None => (raw.len(), raw.len()),
+            };
+            let mut start = pos;
+            while start < line_end && matches!(raw[start], b' ' | b'\t') {
+                start += 1;
+            }
+            pos = next_pos;
+            if start >= line_end || is_cfg_comment(raw[start]) {
+                continue;
+            }
+            let raw_line = &raw[start..line_end];
+            match fast_validate_map_line(raw_line) {
+                FastMapLine::Valid { tfm_len } => {
+                    let tfm = &raw[start..start + tfm_len];
+                    let h = CsBuildHasher.hash_one(tfm);
+                    match tfm_index.entry(
+                        h,
+                        |&slot| {
+                            let l = lines[slot as usize];
+                            let s = l.tfm_start as usize;
+                            &raw[s..s + l.tfm_len as usize] == tfm
+                        },
+                        |&slot| {
+                            let l = lines[slot as usize];
+                            let s = l.tfm_start as usize;
+                            CsBuildHasher.hash_one(&raw[s..s + l.tfm_len as usize])
+                        },
+                    ) {
+                        hashbrown::hash_table::Entry::Occupied(_) => {
+                            if !suppress_dup {
+                                let tfm_str = String::from_utf8_lossy(tfm);
+                                events.push(MapEvent::Warning {
+                                    file: file.map(ToOwned::to_owned),
+                                    message: format!(
+                                        "fontmap entry for `{tfm_str}' already exists, duplicates ignored"
+                                    ),
+                                });
+                            }
+                        }
+                        hashbrown::hash_table::Entry::Vacant(vac) => {
+                            let slot = lines.len() as u32;
+                            vac.insert(slot);
+                            lines.push(RawMapLine {
+                                line_start: start as u32,
+                                line_len: (line_end - start) as u32,
+                                tfm_start: start as u32,
+                                tfm_len: tfm_len as u32,
+                            });
+                            changed = true;
+                        }
+                    }
+                }
+                FastMapLine::NonAsciiTfm => {
+                    events.truncate(saved_events_len);
+                    return Err(raw);
+                }
+                FastMapLine::SlowFallback => {
+                    let slice = normalize_single_map_line(raw_line, &mut norm_buf);
+                    let (entry, warnings) = parse_map_line(slice);
+                    for warning in warnings {
+                        events.push(MapEvent::Warning {
+                            file: file.map(ToOwned::to_owned),
+                            message: warning,
+                        });
+                    }
+                    let Some(entry) = entry else {
+                        continue;
+                    };
+                    if !entry.tfm_name.is_ascii() {
+                        events.truncate(saved_events_len);
+                        return Err(raw);
+                    }
+                    let mut tfm_link = false;
+                    let ps_link = entry.ps_name.is_some() && can_link_ps(&entry);
+                    let tfm_len = entry.tfm_name.len();
+                    if entry.tfm_name != "<nontfm>" {
+                        let tfm = entry.tfm_name.as_bytes();
+                        let h = CsBuildHasher.hash_one(tfm);
+                        match tfm_index.entry(
+                            h,
+                            |&slot| {
+                                let l = lines[slot as usize];
+                                let s = l.tfm_start as usize;
+                                &raw[s..s + l.tfm_len as usize] == tfm
+                            },
+                            |&slot| {
+                                let l = lines[slot as usize];
+                                let s = l.tfm_start as usize;
+                                CsBuildHasher.hash_one(&raw[s..s + l.tfm_len as usize])
+                            },
+                        ) {
+                            hashbrown::hash_table::Entry::Occupied(_) => {
+                                if !suppress_dup {
+                                    events.push(MapEvent::Warning {
+                                        file: file.map(ToOwned::to_owned),
+                                        message: format!(
+                                            "fontmap entry for `{}' already exists, duplicates ignored",
+                                            entry.tfm_name
+                                        ),
+                                    });
+                                }
+                                continue;
+                            }
+                            hashbrown::hash_table::Entry::Vacant(vac) => {
+                                let slot = lines.len() as u32;
+                                vac.insert(slot);
+                                tfm_link = true;
+                            }
+                        }
+                    }
+                    if tfm_link || ps_link {
+                        lines.push(RawMapLine {
+                            line_start: start as u32,
+                            line_len: (line_end - start) as u32,
+                            tfm_start: start as u32,
+                            tfm_len: tfm_len as u32,
+                        });
+                        changed = true;
+                    }
+                }
+            }
+        }
+        Ok(Self {
+            raw,
+            lines,
+            tfm_index,
+            materialized: OnceLock::new(),
+            events: Vec::new(),
+            changed,
+        })
+    }
+}
+
+enum FastMapLine {
+    Valid { tfm_len: usize },
+    NonAsciiTfm,
+    SlowFallback,
+}
+
+/// Normalize one raw map line identically to `for_each_map_file_line` (tabs
+/// become spaces, leading spaces skipped, consecutive spaces collapsed).
+/// Borrows `raw_line` directly when already normalized.
+#[inline]
+fn normalize_single_map_line<'a>(raw_line: &'a [u8], buf: &'a mut Vec<u8>) -> &'a [u8] {
+    let mut prev_space = false;
+    let mut needs_norm = false;
+    for (i, &b) in raw_line.iter().enumerate() {
+        if b == b'\t' || (b == b' ' && (i == 0 || prev_space)) {
+            needs_norm = true;
+            break;
+        }
+        prev_space = b == b' ';
+    }
+    if !needs_norm {
+        return raw_line;
+    }
+    buf.clear();
+    for &byte in raw_line {
+        let byte = if byte == b'\t' { b' ' } else { byte };
+        if byte == b' ' && (buf.is_empty() || buf.last() == Some(&b' ')) {
+            continue;
+        }
+        buf.push(byte);
+    }
+    buf.as_slice()
+}
+
+/// Byte classification for `fast_validate_map_line`:
+/// bit 0 (1): whitespace (` ` or `\t`)
+/// bit 1 (2): field delimiter (`<` or `"`)
+/// bit 2 (4): non-ASCII (`>= 128`)
+const MAP_BYTE_CLASS: [u8; 256] = {
+    let mut t = [0u8; 256];
+    t[b' ' as usize] = 1;
+    t[b'\t' as usize] = 1;
+    t[b'<' as usize] = 2;
+    t[b'"' as usize] = 2;
+    let mut i = 128usize;
+    while i < 256 {
+        t[i] = 4;
+        i += 1;
+    }
+    t
+};
+
+/// Zero-allocation validator matching `parse_map_line` + `check_fm_entry`.
+/// Returns `Valid` only when `parse_map_line` is guaranteed to yield
+/// `Some(entry)` with zero warnings and an ASCII, non-`<nontfm>` TFM name.
+fn fast_validate_map_line(line: &[u8]) -> FastMapLine {
+    let len = line.len();
+    let mut pos = 0usize;
+    while pos < len {
+        let cls = MAP_BYTE_CLASS[line[pos] as usize];
+        if cls != 0 {
+            if cls & 4 != 0 {
+                return FastMapLine::NonAsciiTfm;
+            }
+            break;
+        }
+        pos += 1;
+    }
+    let tfm_len = pos;
+    if tfm_len == 0 || (tfm_len == 8 && &line[..8] == b"<nontfm>") {
+        return FastMapLine::SlowFallback;
+    }
+    while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+        pos += 1;
+    }
+
+    let mut has_ps = false;
+    if pos < len && !line[pos].is_ascii_digit() {
+        let ps_start = pos;
+        while pos < len && (MAP_BYTE_CLASS[line[pos] as usize] & 3) == 0 {
+            pos += 1;
+        }
+        has_ps = pos > ps_start;
+        while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+            pos += 1;
+        }
+    }
+    if pos < len && line[pos].is_ascii_digit() {
+        let start = pos;
+        while pos < len && line[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        if pos == len || (MAP_BYTE_CLASS[line[pos] as usize] & 3) != 0 {
+            while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+                pos += 1;
+            }
+        } else {
+            pos = start;
+        }
+    }
+
+    let mut u = 0u8;
+    let mut v = 0u8;
+    let mut font_file: Option<&[u8]> = None;
+    let mut has_enc = false;
+    let mut included = false;
+    let mut subsetted = false;
+    let mut slant = 0i32;
+    let mut extend = 0i32;
+
+    while pos < len {
+        match line[pos] {
+            b'"' => {
+                pos += 1;
+                loop {
+                    while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+                        pos += 1;
+                    }
+                    let cur = MapCursor { bytes: line, pos };
+                    if let Some((value, used)) = cur.float_prefix() {
+                        pos += used;
+                        while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+                            pos += 1;
+                        }
+                        let rest = &line[pos..];
+                        if rest.starts_with(b"SlantFont") {
+                            slant = round_float_milli(value);
+                            pos += b"SlantFont".len();
+                        } else if rest.starts_with(b"ExtendFont") {
+                            extend = round_float_milli(value);
+                            if extend == 1000 {
+                                extend = 0;
+                            }
+                            pos += b"ExtendFont".len();
+                        } else {
+                            return FastMapLine::SlowFallback;
+                        }
+                    } else {
+                        while pos < len {
+                            let c = line[pos];
+                            if c == b' ' || c == b'\t' || c == b'"' {
+                                break;
+                            }
+                            pos += 1;
+                        }
+                    }
+                    if pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+                        continue;
+                    }
+                    if pos < len && line[pos] == b'"' {
+                        pos += 1;
+                        break;
+                    }
+                    return FastMapLine::SlowFallback;
+                }
+            }
+            b'P' if line[pos..].starts_with(b"PidEid=") => {
+                return FastMapLine::SlowFallback;
+            }
+            first => {
+                let mut a = 0u8;
+                let mut b = 0u8;
+                if first == b'<' {
+                    a = b'<';
+                    pos += 1;
+                    if pos < len {
+                        let next = line[pos];
+                        if next == b'<' || next == b'[' {
+                            b = next;
+                            pos += 1;
+                        }
+                    }
+                }
+                let fstart = pos;
+                while pos < len && (MAP_BYTE_CLASS[line[pos] as usize] & 3) == 0 {
+                    pos += 1;
+                }
+                let field = &line[fstart..pos];
+                if field.len() > 4
+                    && (field[field.len() - 1] | 0x20) == b'c'
+                    && field[field.len() - 4..].eq_ignore_ascii_case(b".enc")
+                {
+                    has_enc = true;
+                    u = 0;
+                    v = 0;
+                } else if !field.is_empty() {
+                    if a == b'<' || u == b'<' {
+                        included = true;
+                        if (a == b'<' && b == 0) || (a == 0 && v == 0) {
+                            subsetted = true;
+                        }
+                    }
+                    font_file = Some(field);
+                    u = 0;
+                    v = 0;
+                } else {
+                    u = a;
+                    v = b;
+                }
+            }
+        }
+        while pos < len && MAP_BYTE_CLASS[line[pos] as usize] == 1 {
+            pos += 1;
+        }
+    }
+
+    let format = if !has_ps && font_file.is_none() {
+        MapFormat::Pk
+    } else {
+        match font_file {
+            Some(file) if matches!(file.last().map(|&c| c | 0x20), Some(b'f' | b'c')) => {
+                if has_extension(file, b"ttf") || has_extension(file, b"ttc") {
+                    MapFormat::TrueType
+                } else if has_extension(file, b"otf") {
+                    MapFormat::OpenType
+                } else {
+                    MapFormat::Type1
+                }
+            }
+            _ => MapFormat::Type1,
+        }
+    };
+
+    if font_file.is_some() && !included {
+        return FastMapLine::SlowFallback;
+    }
+    if format == MapFormat::TrueType && has_enc && !subsetted {
+        return FastMapLine::SlowFallback;
+    }
+    let t1_included = format == MapFormat::Type1 && font_file.is_some() && included;
+    if (slant != 0 || extend != 0) && !t1_included {
+        return FastMapLine::SlowFallback;
+    }
+    if slant.wrapping_abs() > 1000 || extend.wrapping_abs() > 2000 {
+        return FastMapLine::SlowFallback;
+    }
+    if font_file.is_some() && format == MapFormat::Pk {
+        return FastMapLine::SlowFallback;
+    }
+    if has_ps && format == MapFormat::Pk {
+        return FastMapLine::SlowFallback;
+    }
+    FastMapLine::Valid { tfm_len }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -348,9 +854,10 @@ impl FontMap {
 
     fn materialize_base_mut(&mut self) {
         if let Some(base) = self.base.take() {
-            self.slots = base.slots.clone();
-            self.tfm_entries = base.tfm_entries.clone();
-            self.ps_entries = base.ps_entries.clone();
+            let mat = base.materialize();
+            self.slots = mat.slots.clone();
+            self.tfm_entries = mat.tfm_entries.clone();
+            self.ps_entries = mat.ps_entries.clone();
             for slot in self.base_in_use.drain() {
                 self.slots[slot].in_use = true;
             }
@@ -360,10 +867,8 @@ impl FontMap {
     /// Read-only lookup used by diagnostics/tests.
     pub fn get(&self, tfm: &str) -> Option<&MapEntry> {
         if let Some(base) = &self.base {
-            return base
-                .tfm_entries
-                .get(tfm)
-                .map(|&slot| &base.slots[slot].entry);
+            let slot = base.lookup_tfm_slot_index(tfm)?;
+            return Some(&base.materialize().slots[slot].entry);
         }
         self.tfm_entries
             .get(tfm)
@@ -374,9 +879,9 @@ impl FontMap {
     /// entry `in_use`.  A later `=`/`-` operation refuses to touch it.
     fn lookup_tfm_slot(&mut self, tfm: &str) -> Option<(usize, MapEntry)> {
         if let Some(base) = &self.base {
-            let slot = *base.tfm_entries.get(tfm)?;
+            let slot = base.lookup_tfm_slot_index(tfm)?;
             self.base_in_use.insert(slot);
-            return Some((slot, base.slots[slot].entry.clone()));
+            return Some((slot, base.parse_slot_entry(slot)));
         }
         let slot = *self.tfm_entries.get(tfm)?;
         self.slots[slot].in_use = true;
@@ -405,13 +910,18 @@ impl FontMap {
 
     fn replacement_slot(&self, ps_name: &str) -> Option<(&[MapSlot], usize)> {
         let (slots, index) = match &self.base {
-            Some(base) => (&base.slots, &base.ps_entries),
+            Some(base) => {
+                let mat = base.materialize();
+                (&mat.slots, &mat.ps_entries)
+            }
             None => (&self.slots, &self.ps_entries),
         };
         let (name, slant, extend) = split_ps_transform(ps_name);
-        let slot = *index
-            .get_or_init(|| index_ps_entries(slots))
-            .get(&(name.to_string(), slant, extend))?;
+        let slot = *index.get_or_init(|| index_ps_entries(slots)).get(&(
+            name.to_string(),
+            slant,
+            extend,
+        ))?;
         Some((slots, slot))
     }
 
@@ -502,7 +1012,8 @@ impl FontMap {
             if defer_ps {
                 ps_link = add_ps;
             } else {
-                self.ps_entries.get_or_init(|| index_ps_entries(&self.slots));
+                self.ps_entries
+                    .get_or_init(|| index_ps_entries(&self.slots));
                 let entries = self.ps_entries.get_mut().expect("initialized above");
                 match entries.entry((name.clone(), entry.slant, entry.extend)) {
                     Entry::Vacant(vacant) => {
@@ -567,9 +1078,8 @@ impl FontMap {
         file: Option<&str>,
         events: &mut Vec<MapEvent>,
     ) -> bool {
-        let defer_ps = mode == MapMode::DupIgnore
-            && self.is_empty_tables()
-            && self.ps_entries.get().is_none();
+        let defer_ps =
+            mode == MapMode::DupIgnore && self.is_empty_tables() && self.ps_entries.get().is_none();
         let mut changed = false;
         for_each_map_file_line(data, |line| {
             changed |= self.process_line(line, mode, suppress_dup, file, events, defer_ps);
@@ -615,7 +1125,23 @@ impl FontMap {
             .unwrap_or(&path_text)
             .to_string();
         events.push(MapEvent::BeginFile(display.clone()));
-        let changed = self.process_file_lines(&data, mode, suppress_dup, Some(&display), events);
+        let changed = if mode == MapMode::DupIgnore
+            && self.is_empty_tables()
+            && self.ps_entries.get().is_none()
+        {
+            match ParsedDefaultMap::try_from_raw(data, suppress_dup, Some(&display), events) {
+                Ok(parsed) => {
+                    let changed = parsed.changed;
+                    self.base = Some(Arc::new(parsed));
+                    changed
+                }
+                Err(data) => {
+                    self.process_file_lines(&data, mode, suppress_dup, Some(&display), events)
+                }
+            }
+        } else {
+            self.process_file_lines(&data, mode, suppress_dup, Some(&display), events)
+        };
         events.push(MapEvent::EndFile);
         changed
     }
@@ -685,27 +1211,41 @@ fn ensure_default_map_in(
         let parsed = if let Some(parsed) = cached {
             parsed
         } else {
-            let mut fresh = FontMap {
-                default_pending: false,
-                ..FontMap::default()
-            };
             let mut map_events = Vec::new();
             map_events.push(MapEvent::BeginFile(display.clone()));
-            let changed = fresh.process_file_lines(
-                &data,
-                MapMode::DupIgnore,
+            let parsed = match ParsedDefaultMap::try_from_raw(
+                data,
                 false,
                 Some(&display),
                 &mut map_events,
-            );
-            map_events.push(MapEvent::EndFile);
-            let parsed = Arc::new(ParsedDefaultMap {
-                slots: fresh.slots,
-                tfm_entries: fresh.tfm_entries,
-                ps_entries: fresh.ps_entries,
-                events: map_events,
-                changed,
-            });
+            ) {
+                Ok(mut parsed) => {
+                    map_events.push(MapEvent::EndFile);
+                    parsed.events = map_events;
+                    Arc::new(parsed)
+                }
+                Err(data) => {
+                    let mut fresh = FontMap {
+                        default_pending: false,
+                        ..FontMap::default()
+                    };
+                    let changed = fresh.process_file_lines(
+                        &data,
+                        MapMode::DupIgnore,
+                        false,
+                        Some(&display),
+                        &mut map_events,
+                    );
+                    map_events.push(MapEvent::EndFile);
+                    Arc::new(ParsedDefaultMap::from_eager(
+                        fresh.slots,
+                        fresh.tfm_entries,
+                        fresh.ps_entries,
+                        map_events,
+                        changed,
+                    ))
+                }
+            };
             if let Ok(mut cache) = cache_handle.lock() {
                 cache.default_maps.insert(key, Arc::clone(&parsed));
             }
@@ -887,8 +1427,7 @@ impl FontFace {
 }
 
 /// Runtime face cache.  Not serialized; rebuilt from persistent fonts.
-#[derive(Default)]
-#[derive(Clone)]
+#[derive(Default, Clone)]
 pub struct FontCache {
     map: FontMap,
     faces: HashMap<FontId, Arc<FontFace>>,
@@ -1044,7 +1583,7 @@ impl FontCache {
         &self,
     ) -> Vec<(String, Option<Vec<u8>>, Option<Vec<u8>>)> {
         let slots: &[MapSlot] = match &self.map.base {
-            Some(base) => &base.slots,
+            Some(base) => &base.materialize().slots,
             None => &self.map.slots,
         };
         self.faces_by_slot
@@ -1396,11 +1935,8 @@ impl FontCache {
             let mut owned_subset: Option<SubsetProgram> = None;
             let mut transformed_full: Option<Vec<u8>> = None;
             let (len1, len2, len3) = if subsetted {
-                let subset_tag = make_subset_tag(
-                    &glyphs,
-                    transformed_name.as_bytes(),
-                    &mut self.used_tags,
-                );
+                let subset_tag =
+                    make_subset_tag(&glyphs, transformed_name.as_bytes(), &mut self.used_tags);
                 let cache_key = match (resource_cache, face.pfb_identity) {
                     (Some(_), Some((pfb_sha256, pfb_len))) => Some(SubsetCacheKey {
                         pfb_sha256,
@@ -1541,7 +2077,10 @@ impl FontCache {
     /// suffix, then select a map entry by its PostScript name.  A map entry
     /// whose program file is unavailable is not eligible and the source font
     /// is copied instead.
-    pub fn replacement_face(&mut self, base_font: &str) -> Result<Option<Arc<FontFace>>, FontError> {
+    pub fn replacement_face(
+        &mut self,
+        base_font: &str,
+    ) -> Result<Option<Arc<FontFace>>, FontError> {
         self.replacement_face_in(None, base_font)
     }
 
@@ -2048,7 +2587,9 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
         ));
         bad += 4;
     }
-    if entry.slant.abs() > 1000 {
+    // The pinned pdfTeX binary wraps abs(INT_MIN) after an extreme
+    // negative transform is converted to an integer.
+    if entry.slant.wrapping_abs() > 1000 {
         warnings.push(format!(
             "invalid entry for `{}': SlantFont value too big: {}",
             entry.tfm_name,
@@ -2056,7 +2597,7 @@ fn check_fm_entry(entry: &mut MapEntry, warnings: &mut Vec<String>) -> bool {
         ));
         bad += 8;
     }
-    if entry.extend.abs() > 2000 {
+    if entry.extend.wrapping_abs() > 2000 {
         warnings.push(format!(
             "invalid entry for `{}': ExtendFont value too big: {}",
             entry.tfm_name,
@@ -2148,10 +2689,13 @@ fn load_face_in(
     // need no `.enc` read or already validated this exact PFB content before.
     // This preserves exact error and observation order for malformed PFBs.
     let pfb_already_validated = match (resource_cache.as_ref(), pfb_identity) {
-        (Some(handle), Some((pfb_sha256, pfb_len))) => handle
-            .lock()
-            .ok()
-            .is_some_and(|cache| cache.faces.map.keys().any(|k| k.pfb_sha256 == pfb_sha256 && k.pfb_len == pfb_len)),
+        (Some(handle), Some((pfb_sha256, pfb_len))) => handle.lock().ok().is_some_and(|cache| {
+            cache
+                .faces
+                .map
+                .keys()
+                .any(|k| k.pfb_sha256 == pfb_sha256 && k.pfb_len == pfb_len)
+        }),
         _ => false,
     };
 
@@ -2171,16 +2715,13 @@ fn load_face_in(
                         )));
                     };
                     let (enc_data, observed_enc_sha256) = match host.as_deref_mut() {
-                        Some(host) => {
-                            host.read_file_io_with_sha256(&enc_path, crate::session::ReadMode::Whole)
-                        }
+                        Some(host) => host
+                            .read_file_io_with_sha256(&enc_path, crate::session::ReadMode::Whole),
                         None => Host::read_file(&enc_path).map(|data| (data, None)),
                     }
-                    .ok_or_else(|| {
-                        FontError::new(format!("cannot read {}", enc_path.display()))
-                    })?;
-                    let sha = observed_enc_sha256
-                        .unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
+                    .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
+                    let sha =
+                        observed_enc_sha256.unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
                     let enc_len = enc_data.len();
                     (Some(enc_data), Some((sha, enc_len)))
                 } else {
@@ -2309,11 +2850,15 @@ fn load_face_in(
                 }
                 .ok_or_else(|| FontError::new(format!("cannot read {}", enc_path.display())))?;
                 let enc_id = resource_cache.as_ref().map(|_| {
-                    let sha = observed_enc_sha256
-                        .unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
+                    let sha =
+                        observed_enc_sha256.unwrap_or_else(|| crate::checkpoint::sha256(&enc_data));
                     (sha, enc_data.len())
                 });
-                (parse_enc_file(&enc_data)?, entry.encoding_file.clone(), enc_id)
+                (
+                    parse_enc_file(&enc_data)?,
+                    entry.encoding_file.clone(),
+                    enc_id,
+                )
             } else {
                 (builtin_encoding.clone(), entry.encoding_file.clone(), None)
             }
@@ -2631,7 +3176,11 @@ fn parse_metric_keys(
     let mut descent = None;
     let mut stem_v = None;
     let mut x_height = None;
-    let private = if private.len() > 4 { &private[4..] } else { private };
+    let private = if private.len() > 4 {
+        &private[4..]
+    } else {
+        private
+    };
     for line in clear_lines(clear).chain(clear_lines(private)) {
         ascent = ascent.or_else(|| parse_metric_int(line, b"/Ascent"));
         cap_height = cap_height.or_else(|| parse_metric_int(line, b"/CapHeight"));
@@ -3736,6 +4285,62 @@ mod tests {
     }
 
     #[test]
+    fn lazy_map_preserves_eager_warnings_entries_and_pins() {
+        let input = b"% comment\r\n   first PS <first.pfb\r\n\
+                      first Other <duplicate.pfb\n\
+                      missing PS \" no closing quote\n\
+                      number PS \" -1e100 SlantFont \" <number.pfb\n\
+                      second\tPS \" 0.1 SlantFont \"  <second.pfb\r\
+                      fallback PS \" 1 UnknownFont \" <fallback.pfb\n\
+                      third T 4 <<font.ttf <font.enc\n\
+                      fourth PS font.pfb";
+        let file = Some("default.map");
+        let mut eager = FontMap::default();
+        let mut eager_events = Vec::new();
+        let changed =
+            eager.process_file_lines(input, MapMode::DupIgnore, false, file, &mut eager_events);
+        let mut lazy_events = Vec::new();
+        let parsed = ParsedDefaultMap::try_from_raw(input.to_vec(), false, file, &mut lazy_events)
+            .expect("lazy map supported");
+        assert_eq!(lazy_events, eager_events);
+        assert!(!lazy_events.iter().any(|event| matches!(
+            event, MapEvent::Warning { message, .. } if message.contains("`number'")
+        )));
+        assert_eq!(parsed.changed, changed);
+        let mut lazy = FontMap {
+            base: Some(Arc::new(parsed)),
+            default_pending: false,
+            ..FontMap::default()
+        };
+        for key in [
+            "first", "missing", "number", "second", "fallback", "third", "fourth",
+        ] {
+            // Debug includes the full parsed entry, including exact program
+            // and encoding bytes, even for an unsupported embedding mode.
+            assert_eq!(
+                format!("{:?}", lazy.lookup_tfm(key)),
+                format!("{:?}", eager.lookup_tfm(key)),
+                "{key}"
+            );
+        }
+        assert_eq!(
+            format!("{:?}", lazy.lookup_replacement("PS")),
+            format!("{:?}", eager.lookup_replacement("PS"))
+        );
+        for (line, mode) in [
+            (b"first New <replacement.pfb".as_slice(), MapMode::Replace),
+            (b"second".as_slice(), MapMode::Delete),
+            (b"first PS <duplicate.pfb".as_slice(), MapMode::DupIgnore),
+        ] {
+            assert_eq!(
+                lazy.process_line(line, mode, false, None, &mut lazy_events, false),
+                eager.process_line(line, mode, false, None, &mut eager_events, false)
+            );
+        }
+        assert_eq!(lazy_events, eager_events);
+    }
+
+    #[test]
     fn map_line_selects_exact_tfm_and_reencoding() {
         let map = parse_map(
             b"cmr10 CMR10 <cmr10.pfb\necrm1000 SFRM1000 \" T1Encoding ReEncodeFont \" <cm-super-t1.enc <sfrm1000.pfb\n% comment\n",
@@ -3800,7 +4405,10 @@ mod tests {
         let u = map.get("u").expect("u");
         assert!(u.unsupported.is_none(), "{:?}", u.unsupported);
         assert_eq!((u.slant, u.extend), (0, 0));
-        assert_eq!(transformed_ps_name("NimbusRomNo9L-Regu", 0, 0), "NimbusRomNo9L-Regu");
+        assert_eq!(
+            transformed_ps_name("NimbusRomNo9L-Regu", 0, 0),
+            "NimbusRomNo9L-Regu"
+        );
         assert_eq!(
             transformed_ps_name("NimbusRomNo9L-Regu", 167, 0),
             "NimbusRomNo9L-Regu-Slant_167"
@@ -4368,9 +4976,19 @@ def\n";
             slant: 0,
             extend: 0,
         };
-        let slanted = SubsetCacheKey { slant: 167, ..base.clone() };
-        let extended = SubsetCacheKey { extend: 1200, ..base.clone() };
-        let both = SubsetCacheKey { slant: 167, extend: 1200, ..base.clone() };
+        let slanted = SubsetCacheKey {
+            slant: 167,
+            ..base.clone()
+        };
+        let extended = SubsetCacheKey {
+            extend: 1200,
+            ..base.clone()
+        };
+        let both = SubsetCacheKey {
+            slant: 167,
+            extend: 1200,
+            ..base.clone()
+        };
         assert_ne!(base, slanted);
         assert_ne!(base, extended);
         assert_ne!(slanted, extended);

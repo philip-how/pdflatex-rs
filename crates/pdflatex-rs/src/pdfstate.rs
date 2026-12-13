@@ -238,6 +238,43 @@ impl Default for PdfState {
 }
 
 impl PdfState {
+    pub(crate) fn read_format(
+        reader: &mut crate::dump::SliceBincodeReader<'_>,
+    ) -> bincode::Result<Self> {
+        let fixed = reader.take_slice(4 + 8 + 55 * 4 + 8 + 8 + 8 + 8)?;
+        let random_seed = i32::from_le_bytes(fixed[0..4].try_into().unwrap());
+        let randoms_len = u64::from_le_bytes(fixed[4..12].try_into().unwrap());
+        if randoms_len != 55 {
+            return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                "expected 55 table entries, found {randoms_len}"
+            ))));
+        }
+        let mut randoms = [0i32; 55];
+        for (i, slot) in randoms.iter_mut().enumerate() {
+            let off = 12 + i * 4;
+            *slot = i32::from_le_bytes(fixed[off..off + 4].try_into().unwrap());
+        }
+        let mut off = 12 + 55 * 4;
+        let j_random = usize::try_from(u64::from_le_bytes(fixed[off..off + 8].try_into().unwrap()))
+            .map_err(|_| Box::new(bincode::ErrorKind::SizeLimit))?;
+        off += 8;
+        let timer_secs = i64::from_le_bytes(fixed[off..off + 8].try_into().unwrap());
+        off += 8;
+        let timer_micros = i64::from_le_bytes(fixed[off..off + 8].try_into().unwrap());
+        off += 8;
+        let start_epoch = i64::from_le_bytes(fixed[off..off + 8].try_into().unwrap());
+        let glyph_to_unicode = crate::tounicode::GlyphToUnicode::read_format(reader)?;
+        Ok(Self {
+            random_seed,
+            randoms,
+            j_random,
+            timer_secs,
+            timer_micros,
+            start_epoch,
+            glyph_to_unicode,
+        })
+    }
+
     pub fn new(host: &Host) -> PdfState {
         let (secs, micros) = host.start_clock();
         let start_epoch = host.start_epoch();

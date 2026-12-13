@@ -216,10 +216,10 @@ impl Kpse {
         // one hash lookup per path element instead of a walk of the tree.
         // Pick by (directory BFS rank, variant index) to preserve kpathsea's
         // directory-major search order.
-        let mut best: Option<(usize, usize, String)> = None;
+        let mut best: Option<BestCandidate> = None;
         for (variant_index, variant) in variants.iter().enumerate() {
             let base_name = variant.rsplit('/').next().unwrap_or(variant);
-            for candidate in db.candidates(base_name) {
+            db.for_each_candidate(base_name, |candidate| {
                 consider_candidate(
                     db,
                     candidate,
@@ -229,10 +229,10 @@ impl Kpse {
                     variant_index,
                     &mut best,
                 );
-            }
+            });
             if let Some(real) = db.alias_target(variant) {
                 let real_base = real.rsplit('/').next().unwrap_or(&real);
-                for candidate in db.candidates(real_base) {
+                db.for_each_candidate(real_base, |candidate| {
                     consider_candidate(
                         db,
                         candidate,
@@ -242,10 +242,10 @@ impl Kpse {
                         variant_index,
                         &mut best,
                     );
-                }
+                });
             }
         }
-        best.map(|(_, _, full)| db.root().join(full))
+        best.map(|b| db.root().join(b.full))
     }
 
     fn search_disk(
@@ -493,6 +493,13 @@ fn search_dir_for<'a>(full: &'a str, variant: &str) -> Option<&'a str> {
     Some(prefix.strip_suffix('/').unwrap_or(prefix))
 }
 
+struct BestCandidate {
+    dir: String,
+    rank: Option<usize>,
+    variant: usize,
+    full: String,
+}
+
 fn consider_candidate(
     db: &crate::db::Db,
     candidate: crate::db::CandidateRef<'_>,
@@ -500,7 +507,7 @@ fn consider_candidate(
     base_rel: &str,
     tokens: &[Token],
     variant_index: usize,
-    best: &mut Option<(usize, usize, String)>,
+    best: &mut Option<BestCandidate>,
 ) {
     if !variant.contains('/') && !candidate.name.contains('/') {
         if candidate.name != variant {
@@ -509,20 +516,15 @@ fn consider_candidate(
         if !dir_matches(candidate.dir, base_rel, tokens) {
             return;
         }
-        let rank = candidate.dir_rank.unwrap_or(usize::MAX);
-        let better = match best {
-            None => true,
-            Some((best_rank, best_variant, _)) => {
-                (rank, variant_index) < (*best_rank, *best_variant)
-            }
-        };
-        if better {
-            *best = Some((
-                rank,
-                variant_index,
-                crate::db::join_rel(candidate.dir, candidate.name),
-            ));
-        }
+        let full = crate::db::join_rel(candidate.dir, candidate.name);
+        consider_with_rank(
+            db,
+            candidate.dir,
+            candidate.dir_rank,
+            &full,
+            variant_index,
+            best,
+        );
     } else {
         let full = crate::db::join_rel(candidate.dir, candidate.name);
         let Some(search_dir) = search_dir_for(&full, variant) else {
@@ -531,24 +533,41 @@ fn consider_candidate(
         if !dir_matches(search_dir, base_rel, tokens) {
             return;
         }
-        consider(db, search_dir, &full, variant_index, best);
+        consider_with_rank(db, search_dir, None, &full, variant_index, best);
     }
 }
 
-fn consider(
+fn consider_with_rank(
     db: &crate::db::Db,
     dir: &str,
+    known_rank: Option<usize>,
     full: &str,
     variant_index: usize,
-    best: &mut Option<(usize, usize, String)>,
+    best: &mut Option<BestCandidate>,
 ) {
-    let rank = db.rank(dir).unwrap_or(usize::MAX);
-    let better = match best {
-        None => true,
-        Some((best_rank, best_variant, _)) => (rank, variant_index) < (*best_rank, *best_variant),
-    };
-    if better {
-        *best = Some((rank, variant_index, full.to_string()));
+    match best {
+        None => {
+            *best = Some(BestCandidate {
+                dir: dir.to_string(),
+                rank: known_rank,
+                variant: variant_index,
+                full: full.to_string(),
+            });
+        }
+        Some(prev) => {
+            let prev_rank = *prev
+                .rank
+                .get_or_insert_with(|| db.rank(&prev.dir).unwrap_or(usize::MAX));
+            let rank = known_rank.unwrap_or_else(|| db.rank(dir).unwrap_or(usize::MAX));
+            if (rank, variant_index) < (prev_rank, prev.variant) {
+                *prev = BestCandidate {
+                    dir: dir.to_string(),
+                    rank: Some(rank),
+                    variant: variant_index,
+                    full: full.to_string(),
+                };
+            }
+        }
     }
 }
 

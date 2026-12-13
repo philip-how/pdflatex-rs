@@ -40,6 +40,11 @@ pub struct TokenList(pub Rc<[Token]>);
 pub struct TokenRef(u64);
 
 impl TokenRef {
+    #[inline]
+    pub(crate) const fn from_raw(raw: u64) -> Self {
+        Self(raw)
+    }
+
     /// The table entry this handle names.
     #[inline]
     pub fn index(self) -> usize {

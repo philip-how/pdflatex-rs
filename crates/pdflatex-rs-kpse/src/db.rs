@@ -13,7 +13,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 const EMPTY_SLOT: u32 = u32::MAX;
 const FX_SEED: u64 = 0x517c_c1b7_2722_0a95;
@@ -105,12 +105,27 @@ impl Span {
     const EMPTY: Span = Span { start: 0, len: 0 };
 
     #[inline]
-    fn as_str(self, text: &str) -> &str {
+    fn as_str<'a>(self, text: &'a str) -> &'a str {
         if self.len == 0 {
             ""
         } else {
             let start = self.start as usize;
             &text[start..start + self.len as usize]
+        }
+    }
+
+    #[inline]
+    fn as_str_split<'a>(self, main: &'a str, extra: &'a str) -> &'a str {
+        if self.len == 0 {
+            ""
+        } else {
+            let start = self.start as usize;
+            if start < main.len() {
+                &main[start..start + self.len as usize]
+            } else {
+                let off = start - main.len();
+                &extra[off..off + self.len as usize]
+            }
         }
     }
 }
@@ -197,6 +212,16 @@ struct FileRec {
     next_in_bucket: u32,
 }
 
+/// Number of distinct filename queries served by direct `memmem` scanning of
+/// the raw `ls-R` buffer before lazily constructing the full hash index.
+/// Small compiles (like a one-page article) finish well below this threshold
+/// without allocating or hashing the 35,000+ entries in `texmf-dist/ls-R`.
+const LAZY_SCAN_THRESHOLD: usize = 8;
+
+/// Minimum `ls-R` byte size where lazy `memmem` scanning beats building the
+/// full hash index immediately.
+const LAZY_SCAN_MIN_BYTES: usize = 16 * 1024;
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CandidateRef<'a> {
     pub(crate) dir: &'a str,
@@ -204,29 +229,14 @@ pub(crate) struct CandidateRef<'a> {
     pub(crate) dir_rank: Option<usize>,
 }
 
-pub(crate) struct CandidateIter<'a> {
-    db: &'a Db,
-    next: u32,
-}
-
-impl<'a> Iterator for CandidateIter<'a> {
-    type Item = CandidateRef<'a>;
-
-    #[inline]
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.next == EMPTY_SLOT {
-            return None;
-        }
-        let rec = &self.db.files[self.next as usize];
-        self.next = rec.next_in_bucket;
-        let dir_rec = &self.db.dirs[rec.dir_id as usize];
-        let dir_rank = (dir_rec.rank != EMPTY_SLOT).then_some(dir_rec.rank as usize);
-        Some(CandidateRef {
-            dir: dir_rec.rel.as_str(&self.db.text),
-            name: rec.name.as_str(&self.db.text),
-            dir_rank,
-        })
-    }
+#[derive(Debug)]
+struct DbIndex {
+    extra: String,
+    dirs: Vec<DirRec>,
+    dir_slots: Vec<u32>,
+    buckets: Vec<NameBucket>,
+    name_slots: Vec<u32>,
+    files: Vec<FileRec>,
 }
 
 /// The actual bytes that produced one loaded database.  Bytes are retained
@@ -244,35 +254,13 @@ pub(crate) struct Db {
     root: PathBuf,
     source: DbSource,
     text: String,
-    dirs: Vec<DirRec>,
-    dir_slots: Vec<u32>,
-    buckets: Vec<NameBucket>,
-    name_slots: Vec<u32>,
-    files: Vec<FileRec>,
+    index: OnceLock<DbIndex>,
+    scan_cache: Mutex<HashMap<String, Vec<(String, String)>>>,
     aliases: HashMap<String, String>,
 }
 
-impl Db {
-    /// Load `<root>/ls-R` (and its optional sibling `aliases`).  Returns
-    /// `None` when the database does not exist or cannot be read.
-    #[cfg(test)]
-    pub fn load(root: &Path) -> Option<Db> {
-        Self::load_with(root, false)
-    }
-
-    /// Load the database, optionally retaining the exact bytes that were
-    /// parsed.  The optional `aliases` file is also captured when tracked.
-    pub(crate) fn load_with(root: &Path, track_sources: bool) -> Option<Db> {
-        let data = std::fs::read(root.join("ls-R")).ok()?;
-        let tracked_ls_r = track_sources.then(|| Arc::from(data.as_slice()));
-        let mut text = match String::from_utf8(data) {
-            Ok(s) => s,
-            Err(err) => String::from_utf8_lossy(err.as_bytes()).into_owned(),
-        };
-        if text.len() > (u32::MAX as usize) / 2 {
-            return None;
-        }
-
+impl DbIndex {
+    fn build(text: &str, root: &Path) -> DbIndex {
         let est_lines = (text.len() / 16).max(16);
         let mut raw_headers: Vec<TempSpan> = Vec::with_capacity((est_lines / 8).max(16));
         let mut raw_entries: Vec<(u32, Span)> = Vec::with_capacity(est_lines);
@@ -302,7 +290,7 @@ impl Db {
                     match dir {
                         Some(rel_span) => {
                             let rel_str = match rel_span {
-                                TempSpan::Main(s) => s.as_str(&text),
+                                TempSpan::Main(s) => s.as_str(text),
                                 TempSpan::Extra(s) => s.as_str(&extra),
                             };
                             if hidden_path(rel_str) {
@@ -325,23 +313,17 @@ impl Db {
         }
 
         let extra_offset = text.len() as u32;
-        if !extra.is_empty() {
-            text.push_str(&extra);
-        }
-        if text.len() > (u32::MAX as usize) {
-            return None;
-        }
 
         // Build the flat directory table and its open-addressed index.
         let mut dirs = Vec::with_capacity(raw_headers.len() + 16);
         let mut dir_slots = vec![EMPTY_SLOT; ((raw_headers.len() + 16) * 2).next_power_of_two()];
-        let root_id = intern_dir(&text, &mut dirs, &mut dir_slots, Span::EMPTY);
+        let root_id = intern_dir(text, &extra, &mut dirs, &mut dir_slots, Span::EMPTY);
         debug_assert_eq!(root_id, 0);
 
         let mut header_dir_ids: Vec<u32> = Vec::with_capacity(raw_headers.len());
         for raw_hdr in raw_headers {
             let span = raw_hdr.resolve(extra_offset);
-            let id = intern_dir(&text, &mut dirs, &mut dir_slots, span);
+            let id = intern_dir(text, &extra, &mut dirs, &mut dir_slots, span);
             header_dir_ids.push(id);
         }
 
@@ -354,7 +336,7 @@ impl Db {
             if rel_span.len == 0 {
                 continue;
             }
-            let rel_str = rel_span.as_str(&text);
+            let rel_str = rel_span.as_str_split(text, &extra);
             let parent_span = match rel_str.rsplit_once('/') {
                 Some((parent, _)) => Span {
                     start: rel_span.start,
@@ -363,7 +345,7 @@ impl Db {
                 None => Span::EMPTY,
             };
             let dirs_before = dirs.len();
-            let parent_id = intern_dir(&text, &mut dirs, &mut dir_slots, parent_span);
+            let parent_id = intern_dir(text, &extra, &mut dirs, &mut dir_slots, parent_span);
             if dirs.len() > dirs_before {
                 has_unlinked_parents = true;
             }
@@ -376,6 +358,19 @@ impl Db {
                     dirs[prev_last as usize].next_sibling = dir_id;
                 }
                 dirs[parent_id as usize].last_child = dir_id;
+            }
+        }
+
+        // Compact 4096-bit Bloom filter over directory name segments so
+        // non-directory filenames skip `dir_index_contains_joined`.
+        let mut dir_seg_bloom = [0u64; 64];
+        for rec in &dirs {
+            let rel = rec.rel.as_str_split(text, &extra);
+            if !rel.is_empty() {
+                for seg in rel.split('/') {
+                    let h = hash_bytes(seg.as_bytes());
+                    dir_seg_bloom[(h & 63) as usize] |= 1u64 << ((h >> 6) & 63);
+                }
             }
         }
 
@@ -400,39 +395,52 @@ impl Db {
         let mut files: Vec<FileRec> = Vec::with_capacity(raw_entries.len());
         let mut buckets: Vec<NameBucket> = Vec::with_capacity(raw_entries.len());
         let mut name_slots =
-            vec![EMPTY_SLOT; ((raw_entries.len() + 16) * 2).next_power_of_two()];
+            vec![EMPTY_SLOT; ((raw_entries.len() * 4) / 3 + 16).next_power_of_two()];
 
         for (header_idx, name_span) in raw_entries {
             let dir_id = header_dir_ids[header_idx as usize];
             let dir_rec = &dirs[dir_id as usize];
-            let dir_str = dir_rec.rel.as_str(&text);
-            let name_str = name_span.as_str(&text);
+            let dir_str = dir_rec.rel.as_str_split(text, &extra);
+            let name_str = name_span.as_str(text);
             let name_has_slash = name_str.contains('/');
-            if (has_unlinked_parents || dir_rec.first_child != EMPTY_SLOT || name_has_slash)
-                && dir_index_contains_joined(&text, &dirs, &dir_slots, dir_str, name_str)
-            {
-                continue; // a directory entry, not a file
+            let name_hash = hash_bytes(name_str.as_bytes());
+            if has_unlinked_parents || dir_rec.first_child != EMPTY_SLOT || name_has_slash {
+                let maybe_dir = if name_has_slash {
+                    true
+                } else {
+                    (dir_seg_bloom[(name_hash & 63) as usize] & (1u64 << ((name_hash >> 6) & 63)))
+                        != 0
+                };
+                if maybe_dir
+                    && dir_index_contains_joined(text, &extra, &dirs, &dir_slots, dir_str, name_str)
+                {
+                    continue; // a directory entry, not a file
+                }
             }
 
-            let base_span = if name_has_slash {
+            let (base_span, base_hash) = if name_has_slash {
                 match name_str.rsplit_once('/') {
-                    Some((_, base)) => Span {
-                        start: name_span.start + (name_str.len() - base.len()) as u32,
-                        len: base.len() as u32,
-                    },
-                    None => name_span,
+                    Some((_, base)) => (
+                        Span {
+                            start: name_span.start + (name_str.len() - base.len()) as u32,
+                            len: base.len() as u32,
+                        },
+                        hash_bytes(base.as_bytes()),
+                    ),
+                    None => (name_span, name_hash),
                 }
             } else {
-                name_span
+                (name_span, name_hash)
             };
-            let base_str = base_span.as_str(&text);
+            let base_str = base_span.as_str(text);
 
             let bucket_idx = intern_bucket(
-                &text,
+                text,
                 &mut buckets,
                 &mut name_slots,
                 base_span,
                 base_str,
+                base_hash,
             );
 
             // Deduplicate against candidates already in this basename bucket.
@@ -440,8 +448,10 @@ impl Db {
             let mut cur = buckets[bucket_idx].head;
             while cur != EMPTY_SLOT {
                 let existing = &files[cur as usize];
-                let ex_dir = dirs[existing.dir_id as usize].rel.as_str(&text);
-                let ex_name = existing.name.as_str(&text);
+                let ex_dir = dirs[existing.dir_id as usize]
+                    .rel
+                    .as_str_split(text, &extra);
+                let ex_name = existing.name.as_str(text);
                 if same_joined_path(ex_dir, ex_name, dir_str, name_str) {
                     dup = true;
                     break;
@@ -467,6 +477,79 @@ impl Db {
             bucket.tail = file_idx;
         }
 
+        DbIndex {
+            extra,
+            dirs,
+            dir_slots,
+            buckets,
+            name_slots,
+            files,
+        }
+    }
+
+    fn for_each_candidate<'a>(
+        &'a self,
+        text: &'a str,
+        name: &str,
+        mut visit: impl FnMut(CandidateRef<'a>),
+    ) {
+        let mask = self.name_slots.len() - 1;
+        let mut pos = (hash_bytes(name.as_bytes()) as usize) & mask;
+        loop {
+            let idx = self.name_slots[pos];
+            if idx == EMPTY_SLOT {
+                return;
+            }
+            let bucket = &self.buckets[idx as usize];
+            if bucket.base.len as usize == name.len() && bucket.base.as_str(text) == name {
+                let mut cur = bucket.head;
+                while cur != EMPTY_SLOT {
+                    let rec = &self.files[cur as usize];
+                    cur = rec.next_in_bucket;
+                    let dir_rec = &self.dirs[rec.dir_id as usize];
+                    let dir_rank = (dir_rec.rank != EMPTY_SLOT).then_some(dir_rec.rank as usize);
+                    visit(CandidateRef {
+                        dir: dir_rec.rel.as_str_split(text, &self.extra),
+                        name: rec.name.as_str(text),
+                        dir_rank,
+                    });
+                }
+                return;
+            }
+            pos = (pos + 1) & mask;
+        }
+    }
+}
+
+impl Db {
+    /// Load `<root>/ls-R` (and its optional sibling `aliases`).  Returns
+    /// `None` when the database does not exist or cannot be read.
+    #[cfg(test)]
+    pub fn load(root: &Path) -> Option<Db> {
+        Self::load_with(root, false)
+    }
+
+    /// Load the database, optionally retaining the exact bytes that were
+    /// parsed.  The optional `aliases` file is also captured when tracked.
+    pub(crate) fn load_with(root: &Path, track_sources: bool) -> Option<Db> {
+        let data = std::fs::read(root.join("ls-R")).ok()?;
+        if data.len() > (u32::MAX as usize) / 2 {
+            return None;
+        }
+        let tracked_ls_r = track_sources.then(|| Arc::from(data.as_slice()));
+        // Search the same UTF-8 bytes in both paths. Searching the original
+        // bytes can miss a name containing a lossy replacement character.
+        let text = match String::from_utf8(data) {
+            Ok(text) => text,
+            Err(err) => String::from_utf8_lossy(err.as_bytes()).into_owned(),
+        };
+        if text.len() > (u32::MAX as usize) / 2 {
+            return None;
+        }
+        let index = OnceLock::new();
+        if text.len() < LAZY_SCAN_MIN_BYTES {
+            let _ = index.set(DbIndex::build(&text, root));
+        }
         let mut db = Db {
             root: root.to_path_buf(),
             source: DbSource {
@@ -475,15 +558,18 @@ impl Db {
                 aliases: None,
             },
             text,
-            dirs,
-            dir_slots,
-            buckets,
-            name_slots,
-            files,
+            index,
+            scan_cache: Mutex::new(HashMap::new()),
             aliases: HashMap::new(),
         };
         db.load_aliases();
         Some(db)
+    }
+
+    #[inline]
+    fn ensure_index(&self) -> &DbIndex {
+        self.index
+            .get_or_init(|| DbIndex::build(&self.text, &self.root))
     }
 
     fn load_aliases(&mut self) {
@@ -515,31 +601,53 @@ impl Db {
         &self.source
     }
 
-    pub(crate) fn candidates(&self, name: &str) -> CandidateIter<'_> {
-        let mask = self.name_slots.len() - 1;
-        let mut pos = (hash_bytes(name.as_bytes()) as usize) & mask;
-        loop {
-            let idx = self.name_slots[pos];
-            if idx == EMPTY_SLOT {
-                return CandidateIter {
-                    db: self,
-                    next: EMPTY_SLOT,
-                };
-            }
-            let bucket = &self.buckets[idx as usize];
-            if bucket.base.len as usize == name.len() && bucket.base.as_str(&self.text) == name {
-                return CandidateIter {
-                    db: self,
-                    next: bucket.head,
-                };
-            }
-            pos = (pos + 1) & mask;
+    pub(crate) fn for_each_candidate(&self, name: &str, mut visit: impl FnMut(CandidateRef<'_>)) {
+        if let Some(index) = self.index.get() {
+            index.for_each_candidate(&self.text, name, visit);
+            return;
         }
+        if name.len() >= 2 && !name.contains(['\r', '\n']) {
+            let mut cache = self.scan_cache.lock().unwrap();
+            if let Some(cached) = cache.get(name) {
+                for (dir, entry) in cached {
+                    visit(CandidateRef {
+                        dir,
+                        name: entry,
+                        dir_rank: None,
+                    });
+                }
+                return;
+            }
+            if cache.len() < LAZY_SCAN_THRESHOLD
+                && let Some(scanned) = scan_raw_candidates(&self.text, &self.root, name)
+            {
+                for (dir, entry) in &scanned {
+                    visit(CandidateRef {
+                        dir,
+                        name: entry,
+                        dir_rank: None,
+                    });
+                }
+                cache.insert(name.to_string(), scanned);
+                return;
+            }
+        }
+        self.ensure_index()
+            .for_each_candidate(&self.text, name, visit);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn candidates(&self, name: &str) -> Vec<(String, String)> {
+        let mut out = Vec::new();
+        self.for_each_candidate(name, |c| out.push((c.dir.to_string(), c.name.to_string())));
+        out
     }
 
     pub fn rank(&self, dir: &str) -> Option<usize> {
-        let dir_id = dir_index_get(&self.text, &self.dirs, &self.dir_slots, dir)?;
-        let rank = self.dirs[dir_id as usize].rank;
+        let text = &self.text;
+        let index = self.ensure_index();
+        let dir_id = dir_index_get(text, &index.extra, &index.dirs, &index.dir_slots, dir)?;
+        let rank = index.dirs[dir_id as usize].rank;
         (rank != EMPTY_SLOT).then_some(rank as usize)
     }
 
@@ -547,19 +655,22 @@ impl Db {
     /// is first, then its direct subdirectories, then their children.
     #[cfg(test)]
     pub fn dirs_under(&self, base: &str) -> Vec<String> {
-        let Some(start_id) = dir_index_get(&self.text, &self.dirs, &self.dir_slots, base) else {
+        let text = &self.text;
+        let index = self.ensure_index();
+        let Some(start_id) = dir_index_get(text, &index.extra, &index.dirs, &index.dir_slots, base)
+        else {
             return Vec::new();
         };
         let mut queue = VecDeque::new();
         queue.push_back(start_id);
         let mut out = Vec::with_capacity(64);
         while let Some(dir_id) = queue.pop_front() {
-            let rec = &self.dirs[dir_id as usize];
-            out.push(rec.rel.as_str(&self.text).to_string());
+            let rec = &index.dirs[dir_id as usize];
+            out.push(rec.rel.as_str_split(text, &index.extra).to_string());
             let mut child = rec.first_child;
             while child != EMPTY_SLOT {
                 queue.push_back(child);
-                child = self.dirs[child as usize].next_sibling;
+                child = index.dirs[child as usize].next_sibling;
             }
         }
         out
@@ -571,12 +682,14 @@ impl Db {
     pub fn find_in_dir(&self, dir: &str, name: &str, _casefold: bool) -> Option<String> {
         let has_exact = |target_dir: &str, target_name: &str| -> Option<String> {
             let base = target_name.rsplit('/').next().unwrap_or(target_name);
-            for cand in self.candidates(base) {
-                if same_joined_path(cand.dir, cand.name, target_dir, target_name) {
-                    return Some(join_rel(cand.dir, cand.name));
+            let mut found = None;
+            self.for_each_candidate(base, |cand| {
+                if found.is_none() && same_joined_path(cand.dir, cand.name, target_dir, target_name)
+                {
+                    found = Some(join_rel(cand.dir, cand.name));
                 }
-            }
-            None
+            });
+            found
         };
         if let Some(found) = has_exact(dir, name) {
             return Some(found);
@@ -605,7 +718,13 @@ impl Db {
     }
 }
 
-fn dir_index_get(text: &str, dirs: &[DirRec], slots: &[u32], rel: &str) -> Option<u32> {
+fn dir_index_get(
+    text: &str,
+    extra: &str,
+    dirs: &[DirRec],
+    slots: &[u32],
+    rel: &str,
+) -> Option<u32> {
     let mask = slots.len() - 1;
     let mut pos = (hash_bytes(rel.as_bytes()) as usize) & mask;
     loop {
@@ -614,7 +733,7 @@ fn dir_index_get(text: &str, dirs: &[DirRec], slots: &[u32], rel: &str) -> Optio
             return None;
         }
         let span = dirs[idx as usize].rel;
-        if span.len as usize == rel.len() && span.as_str(text) == rel {
+        if span.len as usize == rel.len() && span.as_str_split(text, extra) == rel {
             return Some(idx);
         }
         pos = (pos + 1) & mask;
@@ -623,6 +742,7 @@ fn dir_index_get(text: &str, dirs: &[DirRec], slots: &[u32], rel: &str) -> Optio
 
 fn dir_index_contains_joined(
     text: &str,
+    extra: &str,
     dirs: &[DirRec],
     slots: &[u32],
     dir: &str,
@@ -643,20 +763,28 @@ fn dir_index_contains_joined(
             return false;
         }
         let span = dirs[idx as usize].rel;
-        if span.len as usize == expected_len && eq_joined(span.as_str(text), dir, name) {
+        if span.len as usize == expected_len && eq_joined(span.as_str_split(text, extra), dir, name)
+        {
             return true;
         }
         pos = (pos + 1) & mask;
     }
 }
 
-fn intern_dir(text: &str, dirs: &mut Vec<DirRec>, slots: &mut Vec<u32>, rel: Span) -> u32 {
+fn intern_dir(
+    text: &str,
+    extra: &str,
+    dirs: &mut Vec<DirRec>,
+    slots: &mut Vec<u32>,
+    rel: Span,
+) -> u32 {
     if (dirs.len() + 1) * 2 >= slots.len() {
         let new_len = (slots.len() * 2).max(16);
         let mut new_slots = vec![EMPTY_SLOT; new_len];
         let mask = new_len - 1;
         for (idx, rec) in dirs.iter().enumerate() {
-            let mut pos = (hash_bytes(rec.rel.as_str(text).as_bytes()) as usize) & mask;
+            let mut pos =
+                (hash_bytes(rec.rel.as_str_split(text, extra).as_bytes()) as usize) & mask;
             while new_slots[pos] != EMPTY_SLOT {
                 pos = (pos + 1) & mask;
             }
@@ -664,7 +792,7 @@ fn intern_dir(text: &str, dirs: &mut Vec<DirRec>, slots: &mut Vec<u32>, rel: Spa
         }
         *slots = new_slots;
     }
-    let rel_str = rel.as_str(text);
+    let rel_str = rel.as_str_split(text, extra);
     let mask = slots.len() - 1;
     let mut pos = (hash_bytes(rel_str.as_bytes()) as usize) & mask;
     loop {
@@ -676,7 +804,7 @@ fn intern_dir(text: &str, dirs: &mut Vec<DirRec>, slots: &mut Vec<u32>, rel: Spa
             return id;
         }
         let existing = dirs[idx as usize].rel;
-        if existing.len == rel.len && existing.as_str(text) == rel_str {
+        if existing.len == rel.len && existing.as_str_split(text, extra) == rel_str {
             return idx;
         }
         pos = (pos + 1) & mask;
@@ -689,8 +817,9 @@ fn intern_bucket(
     slots: &mut Vec<u32>,
     base_span: Span,
     base_str: &str,
+    base_hash: u64,
 ) -> usize {
-    if (buckets.len() + 1) * 2 >= slots.len() {
+    if (buckets.len() + 1) * 4 >= slots.len() * 3 {
         let new_len = (slots.len() * 2).max(16);
         let mut new_slots = vec![EMPTY_SLOT; new_len];
         let mask = new_len - 1;
@@ -704,7 +833,7 @@ fn intern_bucket(
         *slots = new_slots;
     }
     let mask = slots.len() - 1;
-    let mut pos = (hash_bytes(base_str.as_bytes()) as usize) & mask;
+    let mut pos = (base_hash as usize) & mask;
     loop {
         let idx = slots[pos];
         if idx == EMPTY_SLOT {
@@ -723,6 +852,82 @@ fn intern_bucket(
         }
         pos = (pos + 1) & mask;
     }
+}
+
+// Use the full index if a possible file is also named in a directory
+// header. The index accounts for implied parents and unusual header order.
+fn scan_raw_candidates(text: &str, root: &Path, name: &str) -> Option<Vec<(String, String)>> {
+    let bytes = text.as_bytes();
+    let mut extra = String::new();
+    let mut candidates: Vec<(String, String)> = Vec::new();
+    let mut possible_directory = false;
+    for m in memchr::memmem::find_iter(bytes, name.as_bytes()) {
+        let end = m + name.len();
+        if m != 0 && !matches!(bytes[m - 1], b'\n' | b'/') {
+            continue;
+        }
+        if matches!(bytes.get(end), Some(b':' | b'/')) {
+            possible_directory = true;
+            continue;
+        }
+        if !ends_physical_line(bytes, end) {
+            continue;
+        }
+        let line_start = memchr::memrchr(b'\n', &bytes[..m]).map_or(0, |nl| nl + 1);
+        let entry = &text[line_start..end];
+        if entry == ".."
+            || directory_header_span(entry, root, entry.as_ptr() as usize, &mut extra).is_some()
+        {
+            continue;
+        }
+        let Some(dir) = find_enclosing_dir(text, root, line_start, &mut extra) else {
+            continue;
+        };
+        if !candidates
+            .iter()
+            .any(|(d, n)| same_joined_path(d, n, &dir, entry))
+        {
+            candidates.push((dir, entry.to_owned()));
+        }
+    }
+    if possible_directory && !candidates.is_empty() {
+        return None;
+    }
+    Some(candidates)
+}
+
+fn ends_physical_line(bytes: &[u8], end: usize) -> bool {
+    match bytes.get(end) {
+        None | Some(b'\n') => true,
+        Some(b'\r') => matches!(bytes.get(end + 1), None | Some(b'\n')),
+        _ => false,
+    }
+}
+
+fn find_enclosing_dir(
+    text: &str,
+    root: &Path,
+    mut pos: usize,
+    extra: &mut String,
+) -> Option<String> {
+    let bytes = text.as_bytes();
+    while let Some(colon) = memchr::memrchr(b':', &bytes[..pos]) {
+        pos = colon;
+        if !ends_physical_line(bytes, colon + 1) {
+            continue;
+        }
+        let start = memchr::memrchr(b'\n', &bytes[..colon]).map_or(0, |nl| nl + 1);
+        let header = &text[start..=colon];
+        extra.clear();
+        if let Some(parsed) = directory_header_span(header, root, header.as_ptr() as usize, extra) {
+            let rel = match parsed? {
+                TempSpan::Main(s) => s.as_str(header),
+                TempSpan::Extra(s) => s.as_str(extra),
+            };
+            return (!hidden_path(rel)).then(|| rel.to_owned());
+        }
+    }
+    None
 }
 
 fn directory_header_span(
@@ -800,6 +1005,58 @@ mod tests {
     }
 
     #[test]
+    fn cold_lookups_match_indexed_lookups_with_lossy_names_and_mixed_line_endings() {
+        let root = tempdir("cold-candidates");
+        let mut data = b"./:\r\nname\xff.tex\r\ntruncated.tex\rrest\nother\r:".to_vec();
+        data.extend_from_slice(b"\n./sub:\r\nbare.tex\r\nSUB.TEX\n");
+        data.extend_from_slice(b"\n".repeat(LAZY_SCAN_MIN_BYTES).as_slice());
+        data.extend_from_slice(b"final.tex");
+        std::fs::write(root.join("ls-R"), data).unwrap();
+
+        let db = Db::load(&root).unwrap();
+        let queries = [
+            "name\u{fffd}.tex",
+            "truncated.tex",
+            "bare.tex",
+            "SUB.TEX",
+            "sub.tex",
+            "final.tex",
+        ];
+        let cold: Vec<_> = queries.iter().map(|name| db.candidates(name)).collect();
+        assert!(db.index.get().is_none());
+        assert_eq!(
+            cold[0],
+            vec![("".to_owned(), "name\u{fffd}.tex".to_owned())]
+        );
+        assert!(cold[1].is_empty());
+        assert!(cold[4].is_empty());
+        assert_eq!(cold[5], vec![("sub".to_owned(), "final.tex".to_owned())]);
+        db.ensure_index();
+        for (name, expected) in queries.into_iter().zip(cold) {
+            assert_eq!(db.candidates(name), expected, "{name}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cold_lookup_defers_ambiguous_directory_entry_to_index() {
+        let root = tempdir("cold-directory");
+        let mut data = b"./:\nbranch\n./branch/nested/leaf:\n".to_vec();
+        data.extend_from_slice(b"\n".repeat(LAZY_SCAN_MIN_BYTES).as_slice());
+        std::fs::write(root.join("ls-R"), data).unwrap();
+
+        // The index infers the immediate parent "branch/nested", but a
+        // grandparent with no header is still an ordinary entry.
+        let db = Db::load(&root).unwrap();
+        assert_eq!(
+            db.candidates("branch"),
+            vec![("".to_owned(), "branch".to_owned())]
+        );
+        assert!(db.index.get().is_some());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn parses_directories_files_and_aliases() {
         let root = tempdir("parse");
         std::fs::create_dir_all(root.join("tex/latex/base")).unwrap();
@@ -865,13 +1122,15 @@ last-é.tex"
         // while preserving candidate order across distinct dirs.
         let file_cands: Vec<_> = db
             .candidates("file.tex")
-            .map(|c| join_rel(c.dir, c.name))
+            .into_iter()
+            .map(|(dir, name)| join_rel(&dir, &name))
             .collect();
         assert_eq!(file_cands, vec!["a/file.tex", "b/file.tex"]);
 
         let nested_cands: Vec<_> = db
             .candidates("nested.tex")
-            .map(|c| join_rel(c.dir, c.name))
+            .into_iter()
+            .map(|(dir, name)| join_rel(&dir, &name))
             .collect();
         assert_eq!(nested_cands, vec!["sub/nested.tex"]);
         assert_eq!(
@@ -880,10 +1139,13 @@ last-é.tex"
         );
 
         // Outside-root headers are ignored and directory entries are excluded.
-        assert_eq!(db.candidates("ignored.tex").count(), 0);
-        assert_eq!(db.candidates("a").count(), 0);
-        assert_eq!(db.candidates("sub").count(), 0);
-        assert_eq!(db.find_in_dir("a/sub", "deep.tex", false), Some("a/sub/deep.tex".into()));
+        assert_eq!(db.candidates("ignored.tex").len(), 0);
+        assert_eq!(db.candidates("a").len(), 0);
+        assert_eq!(db.candidates("sub").len(), 0);
+        assert_eq!(
+            db.find_in_dir("a/sub", "deep.tex", false),
+            Some("a/sub/deep.tex".into())
+        );
 
         // Verify hash_joined matches hash_bytes across every boundary length (0..20).
         for dir in ["", "a", "tex/latex", "fonts/tfm/public/cm"] {
@@ -902,9 +1164,15 @@ last-é.tex"
         )
         .unwrap();
         let db2 = Db::load(&root2).unwrap();
-        assert_eq!(db2.candidates("y").count(), 0);
-        assert_eq!(db2.find_in_dir("x", "real.tex", false), Some("x/real.tex".into()));
-        assert_eq!(db2.find_in_dir("x/y/z", "deep.tex", false), Some("x/y/z/deep.tex".into()));
+        assert_eq!(db2.candidates("y").len(), 0);
+        assert_eq!(
+            db2.find_in_dir("x", "real.tex", false),
+            Some("x/real.tex".into())
+        );
+        assert_eq!(
+            db2.find_in_dir("x/y/z", "deep.tex", false),
+            Some("x/y/z/deep.tex".into())
+        );
 
         std::fs::remove_dir_all(root2).unwrap();
         std::fs::remove_dir_all(root).unwrap();

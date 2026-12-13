@@ -24,6 +24,7 @@
 //! is global across groups and is serialized in the format snapshot.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// One `glyph_unicode_entry` value (tounicode.c:20-24, 110-128).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -96,11 +97,117 @@ where
     deserializer.deserialize_map(EntriesVisitor)
 }
 
+#[derive(Clone, Debug)]
+struct PackedGlyphEntry {
+    start: u32,
+    len: u32,
+    value: GlyphUnicodeValue,
+}
+
+#[derive(Clone, Debug)]
+struct PackedGlyphToUnicode {
+    key_bytes: Vec<u8>,
+    entries: Vec<PackedGlyphEntry>,
+}
+
+impl PackedGlyphToUnicode {
+    #[inline]
+    fn key_slice(&self, entry: &PackedGlyphEntry) -> &[u8] {
+        let s = entry.start as usize;
+        &self.key_bytes[s..s + entry.len as usize]
+    }
+
+    fn get(&self, name: &[u8]) -> Option<&GlyphUnicodeValue> {
+        let idx = self
+            .entries
+            .binary_search_by(|e| self.key_slice(e).cmp(name))
+            .ok()?;
+        Some(&self.entries[idx].value)
+    }
+
+    fn has_prefix(&self, prefix: &[u8]) -> bool {
+        let idx = self.entries.partition_point(|e| self.key_slice(e) < prefix);
+        self.entries
+            .get(idx)
+            .is_some_and(|e| self.key_slice(e).starts_with(prefix))
+    }
+
+    fn to_btree(&self) -> BTreeMap<Vec<u8>, GlyphUnicodeValue> {
+        self.entries
+            .iter()
+            .map(|e| (self.key_slice(e).to_vec(), e.value.clone()))
+            .collect()
+    }
+}
+
+#[derive(Clone, Debug)]
+enum GlyphStorage {
+    Owned(BTreeMap<Vec<u8>, GlyphUnicodeValue>),
+    Packed(Arc<PackedGlyphToUnicode>),
+}
+
 /// The global glyph-name to Unicode table (`glyph_unicode_tree`).
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug)]
 pub struct GlyphToUnicode {
-    #[serde(deserialize_with = "de_glyph_entries")]
-    entries: BTreeMap<Vec<u8>, GlyphUnicodeValue>,
+    storage: GlyphStorage,
+}
+
+impl Default for GlyphToUnicode {
+    fn default() -> Self {
+        Self {
+            storage: GlyphStorage::Owned(BTreeMap::new()),
+        }
+    }
+}
+
+impl PartialEq for GlyphToUnicode {
+    fn eq(&self, other: &Self) -> bool {
+        self.len() == other.len() && self.entries().eq(other.entries())
+    }
+}
+
+impl Eq for GlyphToUnicode {}
+
+impl serde::Serialize for GlyphToUnicode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(self.len()))?;
+        for (k, v) in self.entries() {
+            map.serialize_entry(k, v)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for GlyphToUnicode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        de_glyph_entries(deserializer).map(|entries| Self {
+            storage: GlyphStorage::Owned(entries),
+        })
+    }
+}
+
+enum GlyphEntriesIter<'a> {
+    Owned(std::collections::btree_map::Iter<'a, Vec<u8>, GlyphUnicodeValue>),
+    Packed {
+        key_bytes: &'a [u8],
+        iter: std::slice::Iter<'a, PackedGlyphEntry>,
+    },
+}
+
+impl<'a> Iterator for GlyphEntriesIter<'a> {
+    type Item = (&'a [u8], &'a GlyphUnicodeValue);
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            GlyphEntriesIter::Owned(it) => it.next().map(|(k, v)| (k.as_slice(), v)),
+            GlyphEntriesIter::Packed { key_bytes, iter } => iter.next().map(|e| {
+                let s = e.start as usize;
+                (&key_bytes[s..s + e.len as usize], &e.value)
+            }),
+        }
+    }
 }
 
 impl GlyphToUnicode {
@@ -108,35 +215,157 @@ impl GlyphToUnicode {
         Self::default()
     }
 
+    pub(crate) fn read_format(
+        reader: &mut crate::dump::SliceBincodeReader<'_>,
+    ) -> bincode::Result<Self> {
+        let count = reader.sequence_len(12)?;
+        if count == 0 {
+            return Ok(Self::default());
+        }
+        let mut buf = reader.remaining();
+        let start_len = buf.len();
+
+        #[inline(always)]
+        fn take<'a>(buf: &mut &'a [u8], n: usize) -> bincode::Result<&'a [u8]> {
+            if n > buf.len() {
+                return Err(Box::new(bincode::ErrorKind::Io(std::io::Error::from(
+                    std::io::ErrorKind::UnexpectedEof,
+                ))));
+            }
+            let (head, tail) = buf.split_at(n);
+            *buf = tail;
+            Ok(head)
+        }
+
+        #[inline(always)]
+        fn read_u32(buf: &mut &[u8]) -> bincode::Result<u32> {
+            Ok(u32::from_le_bytes(take(buf, 4)?.try_into().unwrap()))
+        }
+
+        #[inline(always)]
+        fn read_u64(buf: &mut &[u8]) -> bincode::Result<u64> {
+            Ok(u64::from_le_bytes(take(buf, 8)?.try_into().unwrap()))
+        }
+
+        let mut key_bytes = Vec::with_capacity(count.saturating_mul(10));
+        let mut entries: Vec<PackedGlyphEntry> = Vec::with_capacity(count);
+        let mut sorted = true;
+
+        for _ in 0..count {
+            let klen = usize::try_from(read_u64(&mut buf)?)
+                .map_err(|_| Box::new(bincode::ErrorKind::SizeLimit))?;
+            let kslice = take(&mut buf, klen)?;
+            let start = key_bytes.len();
+            if klen > u32::MAX as usize - start {
+                return Err(Box::new(bincode::ErrorKind::Custom(
+                    "glyph_to_unicode key table overflow".to_string(),
+                )));
+            }
+            if sorted {
+                if let Some(prev) = entries.last() {
+                    let ps = prev.start as usize;
+                    if &key_bytes[ps..ps + prev.len as usize] >= kslice {
+                        sorted = false;
+                    }
+                }
+            }
+            key_bytes.extend_from_slice(kslice);
+            let tag = read_u32(&mut buf)?;
+            let value = match tag {
+                0 => GlyphUnicodeValue::Numeric(read_u32(&mut buf)?),
+                1 => {
+                    let vlen = usize::try_from(read_u64(&mut buf)?)
+                        .map_err(|_| Box::new(bincode::ErrorKind::SizeLimit))?;
+                    GlyphUnicodeValue::RawHex(take(&mut buf, vlen)?.to_vec())
+                }
+                2 => GlyphUnicodeValue::Undefined,
+                other => {
+                    return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                        "invalid GlyphUnicodeValue tag {other}"
+                    ))));
+                }
+            };
+            entries.push(PackedGlyphEntry {
+                start: start as u32,
+                len: klen as u32,
+                value,
+            });
+        }
+        let consumed = start_len - buf.len();
+        let _ = reader.take_slice(consumed)?;
+
+        if sorted {
+            Ok(Self {
+                storage: GlyphStorage::Packed(Arc::new(PackedGlyphToUnicode {
+                    key_bytes,
+                    entries,
+                })),
+            })
+        } else {
+            let mut map = BTreeMap::new();
+            for e in entries {
+                let s = e.start as usize;
+                map.insert(key_bytes[s..s + e.len as usize].to_vec(), e.value);
+            }
+            Ok(Self {
+                storage: GlyphStorage::Owned(map),
+            })
+        }
+    }
+
+    fn entries_mut(&mut self) -> &mut BTreeMap<Vec<u8>, GlyphUnicodeValue> {
+        if let GlyphStorage::Packed(packed) = &self.storage {
+            let map = packed.to_btree();
+            self.storage = GlyphStorage::Owned(map);
+        }
+        match &mut self.storage {
+            GlyphStorage::Owned(map) => map,
+            GlyphStorage::Packed(_) => unreachable!(),
+        }
+    }
+
     pub fn len(&self) -> usize {
-        self.entries.len()
+        match &self.storage {
+            GlyphStorage::Owned(m) => m.len(),
+            GlyphStorage::Packed(p) => p.entries.len(),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.len() == 0
     }
 
     /// Exact-byte lookup.  The future font writer applies its own
     /// `tfm:<font>/<glyph>`, suffix-stripping and `uniXXXX` fallbacks; this
     /// API deliberately only exposes the stored keys.
     pub fn get(&self, name: &[u8]) -> Option<&GlyphUnicodeValue> {
-        self.entries.get(name)
+        match &self.storage {
+            GlyphStorage::Owned(m) => m.get(name),
+            GlyphStorage::Packed(p) => p.get(name),
+        }
     }
 
     pub(crate) fn has_prefix(&self, prefix: &[u8]) -> bool {
         use std::ops::Bound::{Included, Unbounded};
 
-        self.entries
-            .range::<[u8], _>((Included(prefix), Unbounded))
-            .next()
-            .is_some_and(|(name, _)| name.starts_with(prefix))
+        match &self.storage {
+            GlyphStorage::Owned(m) => m
+                .range::<[u8], _>((Included(prefix), Unbounded))
+                .next()
+                .is_some_and(|(name, _)| name.starts_with(prefix)),
+            GlyphStorage::Packed(p) => p.has_prefix(prefix),
+        }
     }
 
     /// All entries in exact-byte key order.
     pub fn entries(&self) -> impl Iterator<Item = (&[u8], &GlyphUnicodeValue)> {
-        self.entries
-            .iter()
-            .map(|(name, value)| (name.as_slice(), value))
+        match &self.storage {
+            GlyphStorage::Owned(m) => GlyphEntriesIter::Owned(m.iter()),
+            GlyphStorage::Packed(p) => GlyphEntriesIter::Packed {
+                key_bytes: &p.key_bytes,
+                iter: p.entries.iter(),
+            },
+        }
     }
 
     /// `deftounicode` (tounicode.c:61-131).  Returns the warning pdfTeX
@@ -185,7 +414,7 @@ impl GlyphToUnicode {
         if valid_unistr == 2 {
             // tounicode.c:110-117: copy p to buf2 ignoring every space.
             let raw: Vec<u8> = p.iter().copied().filter(|&b| b != b' ').collect();
-            self.entries
+            self.entries_mut()
                 .insert(name.to_vec(), GlyphUnicodeValue::RawHex(raw));
             return None;
         }
@@ -195,11 +424,11 @@ impl GlyphToUnicode {
         // saturated value, so use the same 64-bit ceiling here.
         let numeric = parse_hex_saturating(&p[..l]);
         if numeric > 0x10FFFF {
-            self.entries
+            self.entries_mut()
                 .insert(name.to_vec(), GlyphUnicodeValue::Undefined);
             Some(GlyphMapWarning::OutOfRange { value: numeric })
         } else {
-            self.entries
+            self.entries_mut()
                 .insert(name.to_vec(), GlyphUnicodeValue::Numeric(numeric as u32));
             None
         }

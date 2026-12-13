@@ -432,14 +432,20 @@ impl Vm {
                     t
                 });
             }
-            return self.finish_cs_token_slow().then(|| self.pack_current_token());
+            return self
+                .finish_cs_token_slow()
+                .then(|| self.pack_current_token());
         }
         let cat = (raw >> 8) as u16;
         match cat {
             LEFT_BRACE => state.align_state += 1,
             RIGHT_BRACE => state.align_state -= 1,
             MATH_SHIFT | MAC_PARAM..=OTHER_CHAR => {}
-            _ => return self.finish_non_cs_token_slow(t).then(|| self.pack_current_token()),
+            _ => {
+                return self
+                    .finish_non_cs_token_slow(t)
+                    .then(|| self.pack_current_token());
+            }
         }
         state.cur_cs = CsId::NONE;
         state.cur_cmd = cat;
@@ -458,7 +464,10 @@ impl Vm {
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = &mut self.state;
-            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            let lvl = state
+                .input_stack
+                .last_mut()
+                .expect("input stack never empty");
             if lvl.state == LexState::TokenList {
                 // §340: input from a token list.
                 let t = if let TokenSource::List(list) = &lvl.source {
@@ -538,9 +547,7 @@ impl Vm {
                             self.check_outer_validity();
                         }
                     }
-                    if self.cur_cmd <= CAR_RET
-                        && self.cur_cmd >= TAB_MARK
-                        && self.align_state == 0
+                    if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0
                     {
                         self.insert_v_template();
                         if self.done {
@@ -730,12 +737,7 @@ impl Vm {
                     if (state == LexState::SkipBlanks || state == LexState::NewLine)
                         && matches!(
                             cat,
-                            MATH_SHIFT
-                                | TAB_MARK
-                                | MAC_PARAM
-                                | SUB_MARK
-                                | LETTER
-                                | OTHER_CHAR
+                            MATH_SHIFT | TAB_MARK | MAC_PARAM | SUB_MARK | LETTER | OTHER_CHAR
                         )
                     {
                         self.cur_input_mut().state = LexState::MidLine;
@@ -1552,6 +1554,24 @@ mod tests {
 
     fn u_template(byte: u8) -> TokenList {
         TokenList::new(vec![Token::other(byte)])
+    }
+
+    #[test]
+    fn public_input_frames_can_be_replaced_between_token_reads() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.begin_token_list(
+            TokenList::new(vec![Token::letter(b'a'), Token::letter(b'b')]),
+            INSERTED,
+        );
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'a'));
+        assert_eq!(vm.cur_input().loc, 1);
+
+        let frame = vm.state.input_stack.last_mut().unwrap();
+        frame.source = TokenSource::List(TokenList::new(vec![Token::letter(b'c')]));
+        frame.loc = 0;
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'c'));
     }
 
     #[test]

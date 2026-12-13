@@ -90,7 +90,7 @@ pub enum MarginSide {
 }
 
 /// A box's common fields (`tex.web` §133-134, §140).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BoxNode {
     pub width: i32,
     pub height: i32,
@@ -241,7 +241,7 @@ pub const SCRIPT_SCRIPT_STYLE: u8 = 6;
 /// One of a noad's principal fields (`tex.web` §1120).  The variants mirror
 /// TeX's `math_type`; `SubMlist(None)` is an empty formula and is not the
 /// same as `Empty`.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MathField {
     Empty,
     MathChar { fam: u8, character: u8 },
@@ -277,7 +277,7 @@ pub struct Delimiter {
 
 /// §1120-1140: a math noad.  The width of the record covers every noad kind;
 /// fields unused by a given kind stay empty/zero.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NoadNode {
     /// `ord_noad` .. `right_noad`.
     pub kind: u8,
@@ -1377,10 +1377,12 @@ pub struct NodeSlot {
 }
 
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
-/// node; links use `Option<NodeId>` instead.
+/// node; links use `0` for `None` and `id` for `Some(NodeId(id))` in a
+/// dense 4-byte parallel array for cache-friendly list traversals.
 #[derive(Clone)]
 pub struct NodeArena {
-    slots: Vec<Option<NodeSlot>>,
+    links: Vec<u32>,
+    slots: Vec<Option<Node>>,
     free: Vec<NodeId>,
 }
 
@@ -1400,13 +1402,14 @@ pub(crate) struct FormatNodeArena {
 
 impl NodeArena {
     pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatNodeArena {
-        let NodeArena { slots, free } = self;
+        let NodeArena { links, slots, free } = self;
         let slots = slots
             .into_iter()
-            .map(|slot| {
-                slot.map(|slot| FormatNodeSlot {
-                    link: slot.link,
-                    node: slot.node.capture_format(capture),
+            .zip(links)
+            .map(|(slot, link)| {
+                slot.map(|node| FormatNodeSlot {
+                    link: (link != 0).then_some(NodeId(link)),
+                    node: node.capture_format(capture),
                 })
             })
             .collect();
@@ -1417,20 +1420,22 @@ impl NodeArena {
         value: FormatNodeArena,
         resolver: &TokenResolver,
     ) -> Result<NodeArena, String> {
-        let slots = value
-            .slots
-            .into_iter()
-            .map(|slot| {
-                slot.map(|slot| {
-                    Ok(NodeSlot {
-                        link: slot.link,
-                        node: Node::restore_format(slot.node, resolver)?,
-                    })
-                })
-                .transpose()
-            })
-            .collect::<Result<Vec<_>, String>>()?;
+        let mut links = Vec::with_capacity(value.slots.len());
+        let mut slots = Vec::with_capacity(value.slots.len());
+        for slot in value.slots {
+            match slot {
+                Some(slot) => {
+                    links.push(slot.link.map_or(0, |id| id.0));
+                    slots.push(Some(Node::restore_format(slot.node, resolver)?));
+                }
+                None => {
+                    links.push(0);
+                    slots.push(None);
+                }
+            }
+        }
         Ok(NodeArena {
+            links,
             slots,
             free: value.free,
         })
@@ -1446,28 +1451,36 @@ impl Default for NodeArena {
 impl NodeArena {
     pub fn new() -> NodeArena {
         NodeArena {
+            links: vec![0],
             slots: vec![None],
             free: Vec::new(),
         }
     }
 
     /// `get_node` (§125).
+    #[inline]
     pub fn alloc(&mut self, node: Node) -> NodeId {
         if let Some(id) = self.free.pop() {
-            self.slots[id.0 as usize] = Some(NodeSlot { link: None, node });
+            let i = id.0 as usize;
+            debug_assert!(self.slots[i].is_none());
+            self.links[i] = 0;
+            self.slots[i] = Some(node);
             id
         } else {
             let id = NodeId(self.slots.len() as u32);
-            self.slots.push(Some(NodeSlot { link: None, node }));
+            self.links.push(0);
+            self.slots.push(Some(node));
             id
         }
     }
 
     /// `free_node` (§126).
+    #[inline]
     pub fn free_node(&mut self, id: NodeId) {
         let i = id.0 as usize;
         if i != 0 && i < self.slots.len() && self.slots[i].is_some() {
             self.slots[i] = None;
+            self.links[i] = 0;
             self.free.push(id);
         }
     }
@@ -1477,31 +1490,29 @@ impl NodeArena {
         self.slots.len() - 1 - self.free.len()
     }
 
+    #[inline]
     pub fn is_valid(&self, id: NodeId) -> bool {
         let i = id.0 as usize;
         i != 0 && i < self.slots.len() && self.slots[i].is_some()
     }
 
+    #[inline]
     pub fn get(&self, id: NodeId) -> Option<&Node> {
-        self.slots
-            .get(id.0 as usize)
-            .and_then(|s| s.as_ref())
-            .map(|s| &s.node)
+        self.slots.get(id.0 as usize).and_then(|s| s.as_ref())
     }
 
     /// Every live slot, including nodes not currently reachable from a box
     /// register.  Used by load-time validation of persisted PDF references.
     pub(crate) fn live_nodes(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-        self.slots.iter().enumerate().filter_map(|(index, slot)| {
-            slot.as_ref().map(|slot| (NodeId(index as u32), &slot.node))
-        })
+        self.slots
+            .iter()
+            .enumerate()
+            .filter_map(|(index, slot)| slot.as_ref().map(|node| (NodeId(index as u32), node)))
     }
 
+    #[inline]
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
-        self.slots
-            .get_mut(id.0 as usize)
-            .and_then(|s| s.as_mut())
-            .map(|s| &mut s.node)
+        self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut())
     }
 
     /// Replace a node while keeping its list link.  Used where tex.web
@@ -1509,20 +1520,21 @@ impl NodeArena {
     /// the infinite `\parfillskip` penalty).
     pub(crate) fn replace_node(&mut self, id: NodeId, node: Node) {
         if let Some(slot) = self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut()) {
-            slot.node = node;
+            *slot = node;
         }
     }
 
+    #[inline]
     pub fn link(&self, id: NodeId) -> Option<NodeId> {
-        self.slots
-            .get(id.0 as usize)
-            .and_then(|s| s.as_ref())
-            .and_then(|s| s.link)
+        let next = *self.links.get(id.0 as usize)?;
+        (next != 0).then_some(NodeId(next))
     }
 
+    #[inline]
     pub fn set_link(&mut self, id: NodeId, link: Option<NodeId>) {
-        if let Some(s) = self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut()) {
-            s.link = link;
+        let i = id.0 as usize;
+        if i < self.slots.len() && self.slots[i].is_some() {
+            self.links[i] = link.map_or(0, |n| n.0);
         }
     }
 
@@ -1535,13 +1547,17 @@ impl NodeArena {
         start: Option<NodeId>,
         end: Option<NodeId>,
     ) -> Option<NodeId> {
+        let end_raw = end.map_or(0, |n| n.0);
         let mut p = start?;
         loop {
-            let next = self.link(p);
-            if next == end {
+            let next = *self.links.get(p.0 as usize)?;
+            if next == end_raw {
                 return Some(p);
             }
-            p = next?;
+            if next == 0 {
+                return None;
+            }
+            p = NodeId(next);
         }
     }
 
@@ -1578,27 +1594,23 @@ impl NodeArena {
     /// with the original.
     fn copy_span_list(&mut self, id: Option<NodeId>) -> Option<NodeId> {
         let mut head = None;
-        let mut tail = None;
+        let mut tail: Option<NodeId> = None;
         let mut p = id;
         while let Some(cur) = p {
-            let Some(slot) = self
-                .slots
-                .get(cur.0 as usize)
-                .and_then(|s| s.as_ref())
-                .cloned()
+            let i = cur.0 as usize;
+            let Some(Node::Span { width, span }) = self.slots.get(i).and_then(|s| s.as_ref())
             else {
                 break;
             };
-            let Node::Span { width, span } = slot.node else {
-                break;
-            };
+            let (width, span) = (*width, *span);
+            let next_raw = self.links[i];
             let new = self.alloc(Node::Span { width, span });
             match tail {
-                Some(t) => self.set_link(t, Some(new)),
+                Some(t) => self.links[t.0 as usize] = new.0,
                 None => head = Some(new),
             }
             tail = Some(new);
-            p = slot.link;
+            p = (next_raw != 0).then_some(NodeId(next_raw));
         }
         head
     }
@@ -1619,13 +1631,14 @@ impl NodeArena {
         let mut tail: Option<NodeId> = None;
         let mut p = id;
         while let Some(cur) = p {
-            let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
+            let i = cur.0 as usize;
+            let Some(slot) = self.slots.get(i).and_then(|s| s.as_ref()) else {
                 break;
             };
-            let next = slot.link;
-            // Ordinary glyphs, kerns and glue have no child list or shared
-            // payload. Copy their fields directly before linking the new node.
-            let node = match &slot.node {
+            let next_raw = self.links[i];
+            // Ordinary leaf and single-child POD nodes need no `Node::clone`
+            // or secondary child-dispatch match.
+            let node = match slot {
                 Node::Char { font, character } => Node::Char {
                     font: *font,
                     character: *character,
@@ -1643,29 +1656,86 @@ impl NodeArena {
                     subtype: *subtype,
                     leader: None,
                 },
-                node => {
-                    let mut node = node.clone();
-                    self.copy_node_children(&mut node);
-                    node
+                Node::HList(b) => {
+                    let mut b = *b;
+                    if b.list.is_some() {
+                        b.list = self.copy_node_list(b.list);
+                    }
+                    Node::HList(b)
                 }
+                Node::VList(b) => {
+                    let mut b = *b;
+                    if b.list.is_some() {
+                        b.list = self.copy_node_list(b.list);
+                    }
+                    Node::VList(b)
+                }
+                Node::Penalty { penalty } => Node::Penalty { penalty: *penalty },
+                Node::Math { subtype, width } => Node::Math {
+                    subtype: *subtype,
+                    width: *width,
+                },
+                Node::Rule {
+                    width,
+                    height,
+                    depth,
+                } => Node::Rule {
+                    width: *width,
+                    height: *height,
+                    depth: *depth,
+                },
+                Node::Ligature {
+                    font,
+                    character,
+                    list,
+                    subtype,
+                } => {
+                    let (font, character, list, subtype) = (*font, *character, *list, *subtype);
+                    let list = if list.is_some() {
+                        self.copy_node_list(list)
+                    } else {
+                        None
+                    };
+                    Node::Ligature {
+                        font,
+                        character,
+                        list,
+                        subtype,
+                    }
+                }
+                Node::MarginKern {
+                    width,
+                    font,
+                    character,
+                    side,
+                } => Node::MarginKern {
+                    width: *width,
+                    font: *font,
+                    character: *character,
+                    side: *side,
+                },
+                Node::Style { subtype } => Node::Style { subtype: *subtype },
+                Node::Span { width, span } => Node::Span {
+                    width: *width,
+                    span: *span,
+                },
+                _ => self.copy_node_slow(i),
             };
             let new = self.alloc(node);
             match tail {
-                Some(t) => self.set_link(t, Some(new)),
+                Some(t) => self.links[t.0 as usize] = new.0,
                 None => head = Some(new),
             }
             tail = Some(new);
-            p = next;
+            p = (next_raw != 0).then_some(NodeId(next_raw));
         }
         head
     }
 
     #[inline(never)]
-    fn copy_node_children(&mut self, node: &mut Node) {
-        match node {
-            Node::HList(b) | Node::VList(b) => {
-                b.list = self.copy_node_list(b.list);
-            }
+    fn copy_node_slow(&mut self, i: usize) -> Node {
+        let mut node = self.slots[i].as_ref().expect("checked live").clone();
+        match &mut node {
             Node::Unset(u) => {
                 u.list = self.copy_node_list(u.list);
                 u.span_head = self.copy_span_list(u.span_head);
@@ -1674,9 +1744,6 @@ impl NodeArena {
                 *list = self.copy_node_list(*list);
             }
             Node::Adjust(list) => {
-                *list = self.copy_node_list(*list);
-            }
-            Node::Ligature { list, .. } => {
                 *list = self.copy_node_list(*list);
             }
             Node::Disc {
@@ -1713,72 +1780,113 @@ impl NodeArena {
             }
             _ => {}
         }
+        node
     }
 
     /// `flush_node_list` (§202): free a list and every sublist.
     pub fn flush_node_list(&mut self, id: Option<NodeId>) {
         let mut p = id;
         while let Some(cur) = p {
-            let Some(slot) = self.slots.get(cur.0 as usize).and_then(|s| s.as_ref()) else {
+            let i = cur.0 as usize;
+            let Some(slot) = self.slots.get(i).and_then(|s| s.as_ref()) else {
                 break;
             };
-            // Copy the child IDs before freeing any of them. Most nodes
-            // either have no children or own a single list.
-            let next = slot.link;
-            let child = match &slot.node {
-                Node::HList(b) | Node::VList(b) => b.list,
-                Node::Ins { list, .. } | Node::Adjust(list) | Node::Ligature { list, .. } => *list,
-                Node::Glue { leader, .. } => *leader,
-                Node::Unset(u) => {
-                    let (list, span_head) = (u.list, u.span_head);
-                    self.flush_node_list(list);
-                    self.flush_span_list(span_head);
-                    None
+            let next_raw = self.links[i];
+            match slot {
+                Node::Char { .. }
+                | Node::Kern { .. }
+                | Node::Glue { leader: None, .. }
+                | Node::Penalty { .. }
+                | Node::Math { .. }
+                | Node::Rule { .. }
+                | Node::MarginKern { .. }
+                | Node::Style { .. }
+                | Node::Span { .. } => {
+                    self.links[i] = 0;
+                    self.slots[i] = None;
+                    self.free.push(cur);
                 }
-                Node::Disc {
-                    pre_break,
-                    post_break,
-                    ..
-                } => {
-                    let (pre, post) = (*pre_break, *post_break);
-                    self.flush_node_list(pre);
-                    post
-                }
-                Node::Noad(n) => {
-                    let lists = [&n.nucleus, &n.supscr, &n.subscr, &n.accent].map(|field| {
-                        match field {
-                            MathField::SubBox(id) => Some(*id),
-                            MathField::SubMlist(list) => *list,
-                            _ => None,
-                        }
-                    });
-                    let new_hlist = n.new_hlist;
-                    for id in lists.into_iter().flatten() {
-                        self.flush_node_list(Some(id));
+                Node::HList(b) | Node::VList(b) => {
+                    let child = b.list;
+                    if child.is_some() {
+                        self.flush_node_list(child);
                     }
-                    new_hlist
+                    self.links[i] = 0;
+                    self.slots[i] = None;
+                    self.free.push(cur);
                 }
-                Node::Choice {
-                    display,
-                    text,
-                    script,
-                    script_script,
-                } => {
-                    let lists = [*display, *text, *script];
-                    let script_script = *script_script;
-                    for list in lists {
-                        self.flush_node_list(list);
+                Node::Ins { list, .. }
+                | Node::Adjust(list)
+                | Node::Ligature { list, .. }
+                | Node::Glue { leader: list, .. } => {
+                    let child = *list;
+                    if child.is_some() {
+                        self.flush_node_list(child);
                     }
-                    script_script
+                    self.links[i] = 0;
+                    self.slots[i] = None;
+                    self.free.push(cur);
                 }
-                _ => None,
-            };
-            if child.is_some() {
-                self.flush_node_list(child);
+                _ => {
+                    self.flush_node_slow(cur, i);
+                }
             }
-            p = next;
-            self.free_node(cur);
+            p = (next_raw != 0).then_some(NodeId(next_raw));
         }
+    }
+
+    #[inline(never)]
+    fn flush_node_slow(&mut self, cur: NodeId, i: usize) {
+        let child = match self.slots[i].as_ref().expect("checked live") {
+            Node::Unset(u) => {
+                let (list, span_head) = (u.list, u.span_head);
+                self.flush_node_list(list);
+                self.flush_span_list(span_head);
+                None
+            }
+            Node::Disc {
+                pre_break,
+                post_break,
+                ..
+            } => {
+                let (pre, post) = (*pre_break, *post_break);
+                self.flush_node_list(pre);
+                post
+            }
+            Node::Noad(n) => {
+                let lists =
+                    [&n.nucleus, &n.supscr, &n.subscr, &n.accent].map(|field| match field {
+                        MathField::SubBox(id) => Some(*id),
+                        MathField::SubMlist(list) => *list,
+                        _ => None,
+                    });
+                let new_hlist = n.new_hlist;
+                for id in lists.into_iter().flatten() {
+                    self.flush_node_list(Some(id));
+                }
+                new_hlist
+            }
+            Node::Choice {
+                display,
+                text,
+                script,
+                script_script,
+            } => {
+                let lists = [*display, *text, *script];
+                let script_script = *script_script;
+                for list in lists {
+                    self.flush_node_list(list);
+                }
+                script_script
+            }
+            _ => None,
+        };
+        if child.is_some() {
+            self.flush_node_list(child);
+        }
+        self.links[i] = 0;
+        self.slots[i] = None;
+        self.free.push(cur);
     }
 }
 
@@ -2711,34 +2819,43 @@ impl Vm {
         let mut prev_char_p: Option<NodeId> = None;
         while let Some(id) = p {
             let next = self.nodes.link(id);
-            let node = self.nodes.get(id).cloned();
-            // §649: ins/mark/adjust move to the adjustment list while one is
-            // active; otherwise they are simply ignored for dimensions.
-            if self.adjust_active
-                && matches!(
-                    node,
-                    Some(Node::Ins { .. }) | Some(Node::Mark { .. }) | Some(Node::Adjust(_))
-                )
-            {
-                match prev {
-                    Some(q) => self.nodes.set_link(q, next),
-                    None => head = next,
-                }
-                match node {
-                    Some(Node::Adjust(inner)) => {
-                        self.append_adjust_list(inner);
-                        self.nodes.free_node(id);
-                    }
-                    _ => self.append_to_adjust(id),
-                }
+            let Some(node) = self.nodes.get(id) else {
+                prev = Some(id);
                 p = next;
                 continue;
+            };
+            // §649: ins/mark/adjust move to the adjustment list while one is
+            // active; otherwise they are simply ignored for dimensions.
+            if self.adjust_active {
+                match node {
+                    Node::Adjust(inner) => {
+                        let inner = *inner;
+                        match prev {
+                            Some(q) => self.nodes.set_link(q, next),
+                            None => head = next,
+                        }
+                        self.append_adjust_list(inner);
+                        self.nodes.free_node(id);
+                        p = next;
+                        continue;
+                    }
+                    Node::Ins { .. } | Node::Mark { .. } => {
+                        match prev {
+                            Some(q) => self.nodes.set_link(q, next),
+                            None => head = next,
+                        }
+                        self.append_to_adjust(id);
+                        p = next;
+                        continue;
+                    }
+                    _ => {}
+                }
             }
-            match node {
-                Some(Node::Char {
+            match *node {
+                Node::Char {
                     mut font,
                     character,
-                }) => {
+                } => {
                     if let Some(substitution) = &mut substitution {
                         prev_char_p = Some(id);
                         let variant = substitution.resolve(self, font, character);
@@ -2764,30 +2881,30 @@ impl Vm {
                     h = h.max(metrics.char_height(character));
                     d = d.max(metrics.char_depth(character));
                 }
-                Some(Node::HList(b)) | Some(Node::VList(b)) => {
+                Node::HList(b) | Node::VList(b) => {
                     x += b.width;
                     h = h.max(b.height - b.shift);
                     d = d.max(b.depth + b.shift);
                 }
-                Some(Node::Unset(u)) => {
+                Node::Unset(ref u) => {
                     x += u.width;
                     h = h.max(u.height);
                     d = d.max(u.depth);
                 }
-                Some(Node::Rule {
+                Node::Rule {
                     width,
                     height,
                     depth,
-                }) => {
+                } => {
                     x += width;
                     h = h.max(height);
                     d = d.max(depth);
                 }
-                Some(Node::Glue {
+                Node::Glue {
                     spec,
                     subtype,
                     leader,
-                }) => {
+                } => {
                     x += spec.width;
                     total_stretch[(spec.stretch_order as usize).min(3)] += spec.stretch;
                     total_shrink[(spec.shrink_order as usize).min(3)] += spec.shrink;
@@ -2800,7 +2917,7 @@ impl Vm {
                         }
                     }
                 }
-                Some(Node::Kern { width, subtype }) => {
+                Node::Kern { width, subtype } => {
                     if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont)
                         && subtype == NORMAL
                     {
@@ -2840,19 +2957,21 @@ impl Vm {
                                 }
                             }
                         }
+                        let width = match self.nodes.get(id) {
+                            Some(Node::Kern { width, .. }) => *width,
+                            _ => width,
+                        };
+                        x += width;
+                    } else {
+                        x += width;
                     }
-                    let width = match self.nodes.get(id) {
-                        Some(Node::Kern { width, .. }) => *width,
-                        _ => width,
-                    };
-                    x += width;
                 }
-                Some(Node::MarginKern {
+                Node::MarginKern {
                     width,
                     font,
                     character,
                     side,
-                }) => match m {
+                } => match m {
                     PackMode::CalExpandRatio => {
                         let stretch_font = self.subst_font_for(font, character, 1000);
                         if stretch_font != font {
@@ -2879,28 +2998,28 @@ impl Vm {
                     }
                     _ => x += width,
                 },
-                Some(Node::Math { width, .. }) => x += width,
-                Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
+                Node::Math { width, .. } => x += width,
+                Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXform {
                     width,
                     height,
                     depth,
                     ..
-                })))
-                | Some(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
+                }))
+                | Node::Whatsit(Whatsit::Pdf(PdfWhatsit::RefXimage {
                     width,
                     height,
                     depth,
                     ..
-                }))) => {
+                })) => {
                     // source words 1..3 (`mem[p+1..p+3]`) are the box
                     // dimensions TeX's hpack sees for a pdfrefxform whatsit.
                     x += width;
                     h = h.max(height);
                     d = d.max(depth);
                 }
-                Some(Node::Ligature {
+                Node::Ligature {
                     font, character, ..
-                }) => {
+                } => {
                     if let Some(substitution) = &mut substitution {
                         prev_char_p = Some(id);
                         self.do_subst_font(id, substitution);
@@ -2923,7 +3042,7 @@ impl Vm {
                     h = h.max(metrics.char_height(character));
                     d = d.max(metrics.char_depth(character));
                 }
-                Some(Node::Disc { .. }) => {
+                Node::Disc { .. } => {
                     if let Some(substitution) = &mut substitution {
                         self.do_subst_font(id, substitution);
                     }
@@ -3279,14 +3398,31 @@ impl Vm {
         let mut cur = p;
         while let Some(id) = cur {
             let next = self.nodes.link(id);
-            let node = self.nodes.get(id).cloned();
-            match node {
-                Some(Node::HList(_)) | Some(Node::VList(_)) | Some(Node::Rule { .. }) => {
-                    let height = match node {
-                        Some(Node::HList(ref b)) | Some(Node::VList(ref b)) => b.height,
-                        Some(Node::Rule { height, .. }) => height,
-                        _ => 0,
+            match self.nodes.get(id) {
+                Some(Node::HList(b)) | Some(Node::VList(b)) => {
+                    let height = b.height;
+                    let mut spec = split_top;
+                    spec.width = if spec.width > height {
+                        spec.width - height
+                    } else {
+                        0
                     };
+                    // §974 `new_skip_param` produces a fresh specification.
+                    spec.shared_zero = false;
+                    let glue = self.nodes.alloc(Node::Glue {
+                        spec,
+                        subtype: SPLIT_TOP_SKIP_CODE as u8 + 1,
+                        leader: None,
+                    });
+                    self.nodes.set_link(glue, Some(id));
+                    match prev {
+                        Some(q) => self.nodes.set_link(q, Some(glue)),
+                        None => head = Some(glue),
+                    }
+                    return head;
+                }
+                Some(Node::Rule { height, .. }) => {
+                    let height = *height;
                     let mut spec = split_top;
                     spec.width = if spec.width > height {
                         spec.width - height
@@ -3380,11 +3516,11 @@ impl Vm {
                 pi = EJECT_PENALTY;
             }
             if let Some(id) = cur {
-                let node = self.nodes.get(id).cloned();
-                match node {
-                    Some(Node::HList(ref b)) | Some(Node::VList(ref b)) => {
-                        cur_height += prev_dp + b.height;
-                        prev_dp = b.depth;
+                match self.nodes.get(id) {
+                    Some(Node::HList(b)) | Some(Node::VList(b)) => {
+                        let (bh, bd) = (b.height, b.depth);
+                        cur_height += prev_dp + bh;
+                        prev_dp = bd;
                         if prev_dp > d {
                             cur_height += prev_dp - d;
                             prev_dp = d;
@@ -3394,6 +3530,7 @@ impl Vm {
                         continue;
                     }
                     Some(Node::Rule { height, depth, .. }) => {
+                        let (height, depth) = (*height, *depth);
                         cur_height += prev_dp + height;
                         prev_dp = depth;
                         if prev_dp > d {
@@ -3414,15 +3551,18 @@ impl Vm {
                         continue;
                     }
                     Some(Node::Glue { spec, .. }) => {
+                        let spec = *spec;
                         if self.precedes_break(prev_p) {
                             pi = 0;
                         }
                         pending_glue = Some(spec);
                     }
                     Some(Node::Kern { width, .. }) => {
-                        let next_type =
-                            self.nodes.link(id).and_then(|q| self.nodes.get(q).cloned());
-                        let break_follows = matches!(next_type, Some(Node::Glue { .. }));
+                        let width = *width;
+                        let break_follows = matches!(
+                            self.nodes.link(id).and_then(|q| self.nodes.get(q)),
+                            Some(Node::Glue { .. })
+                        );
                         if !break_follows {
                             cur_height += prev_dp + width;
                             prev_dp = 0;
@@ -3437,7 +3577,7 @@ impl Vm {
                         pi = 0;
                         pending_kern = Some(width);
                     }
-                    Some(Node::Penalty { penalty }) => pi = penalty,
+                    Some(Node::Penalty { penalty }) => pi = *penalty,
                     _ => {
                         if prev_dp > d {
                             cur_height += prev_dp - d;

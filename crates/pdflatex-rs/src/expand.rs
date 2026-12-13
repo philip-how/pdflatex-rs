@@ -50,18 +50,24 @@ impl SmallCsName {
         }
     }
 
-    #[inline]
+    #[inline(always)]
     pub(crate) fn push(&mut self, b: u8) {
-        if !self.heap.is_empty() {
-            self.heap.push(b);
-        } else if self.len < self.inline.len() {
+        if self.heap.is_empty() && self.len < self.inline.len() {
             self.inline[self.len] = b;
             self.len += 1;
         } else {
+            self.push_slow(b);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn push_slow(&mut self, b: u8) {
+        if self.heap.is_empty() {
             self.heap.reserve(128);
             self.heap.extend_from_slice(&self.inline);
-            self.heap.push(b);
         }
+        self.heap.push(b);
     }
 
     #[inline]
@@ -534,7 +540,7 @@ impl Vm {
                             continue 'param;
                         }
                     } else if self.cur_tok.is_space()
-                        && matches!(at(r).kind(), TokenKind::Match(_) | TokenKind::EndMatch)
+                        && (at(r).is_match() || at(r).is_end_match())
                     {
                         continue 'param;
                     } else {
@@ -543,7 +549,7 @@ impl Vm {
                     }
                     m += 1;
                     let t = at(r);
-                    if !matches!(t.kind(), TokenKind::Match(_) | TokenKind::EndMatch) {
+                    if !t.is_match() && !t.is_end_match() {
                         continue 'param;
                     }
                     let is_end = t.is_end_match();

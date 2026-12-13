@@ -1114,35 +1114,40 @@ pub(crate) fn split_lines(
     empty_file_is_blank: bool,
     xord: &[u8; 256],
 ) -> Vec<Vec<u8>> {
-    let mut lines = Vec::new();
-    let mut cur = Vec::new();
-    let mut i = 0;
+    let identity = xord.iter().enumerate().all(|(idx, &b)| b as usize == idx);
+    let mut lines = Vec::with_capacity((data.len() / 40).max(16));
+    let mut i = 0usize;
     while i < data.len() {
-        let b = data[i];
-        if b == b'\n' {
-            lines.push(std::mem::take(&mut cur));
-            i += 1;
-        } else if b == b'\r' {
-            lines.push(std::mem::take(&mut cur));
-            i += 1;
-            if i < data.len() && data[i] == b'\n' {
-                i += 1;
+        let rest = &data[i..];
+        let (line_end, next_i) = match memchr::memchr2(b'\n', b'\r', rest) {
+            Some(pos) => {
+                let b = rest[pos];
+                let mut advance = pos + 1;
+                if b == b'\r' && advance < rest.len() && rest[advance] == b'\n' {
+                    advance += 1;
+                }
+                (i + pos, i + advance)
             }
+            None => (data.len(), data.len()),
+        };
+        let raw_line = &data[i..line_end];
+        if identity {
+            let mut len = raw_line.len();
+            while len > 0 && raw_line[len - 1] == b' ' {
+                len -= 1;
+            }
+            lines.push(raw_line[..len].to_vec());
         } else {
-            cur.push(xord[b as usize]);
-            i += 1;
+            let mut cur: Vec<u8> = raw_line.iter().map(|&b| xord[b as usize]).collect();
+            while cur.last() == Some(&b' ') {
+                cur.pop();
+            }
+            lines.push(cur);
         }
-    }
-    if !cur.is_empty() {
-        lines.push(cur);
+        i = next_i;
     }
     if lines.is_empty() && empty_file_is_blank {
         lines.push(Vec::new());
-    }
-    for line in &mut lines {
-        while line.last() == Some(&b' ') {
-            line.pop();
-        }
     }
     lines
 }

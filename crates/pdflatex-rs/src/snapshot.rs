@@ -158,10 +158,16 @@ pub(crate) struct FormatMarkClass {
 // Use the same field order for structural checkpoints and .lfmt files.
 // The public format can use packed codecs or omit fields reset on load.
 macro_rules! format_state {
-    ($( $(#[$attr:meta])* pub $field:ident: $ty:ty $(=> $read:expr $(; $write:expr)?)?, )*) => {
+    (
+        $(#[$tok_attr:meta])* pub token_lists: $tok_ty:ty => $tok_read:expr,
+        $(#[$eqtb_attr:meta])* pub eqtb: $eqtb_ty:ty => $eqtb_read:expr; $eqtb_write:expr,
+        $( $(#[$attr:meta])* pub $field:ident: $ty:ty $(=> $read:expr $(; $write:expr)?)?, )*
+    ) => {
         /// The serialized form of the whole interpreter state.
         #[derive(serde::Serialize, serde::Deserialize)]
         pub(crate) struct FormatState {
+            $(#[$tok_attr])* pub token_lists: $tok_ty,
+            $(#[$eqtb_attr])* pub eqtb: $eqtb_ty,
             $( $(#[$attr])* pub $field: $ty, )*
         }
 
@@ -169,12 +175,18 @@ macro_rules! format_state {
             pub(crate) fn read_format(
                 reader: &mut crate::dump::SliceBincodeReader<'_>,
             ) -> bincode::Result<Self> {
+                let token_lists = ($tok_read)(&mut *reader)?;
+                let eqtb = ($eqtb_read)(&mut *reader, &token_lists)?;
                 Ok(Self {
+                    token_lists,
+                    eqtb,
                     $( $field: format_state!(@read reader $(, $read)?)?, )*
                 })
             }
 
             pub(crate) fn write_format_payload(&self, out: &mut Vec<u8>) -> bincode::Result<()> {
+                bincode::serialize_into(&mut *out, &self.token_lists)?;
+                ($eqtb_write)(&self.eqtb, &mut *out)?;
                 $( format_state!(@write out, self.$field $($(, $write)?)?)?; )*
                 Ok(())
             }
@@ -189,7 +201,7 @@ macro_rules! format_state {
 format_state! {
     /// Owned token-list table, indexed by [`TokenRef`].
     pub token_lists: TokenTable => TokenTable::read_format,
-    pub eqtb: crate::eqtb::FormatEqtb => crate::eqtb::FormatEqtb::read_format;
+    pub eqtb: crate::eqtb::FormatEqtb => crate::eqtb::FormatEqtb::read_format_with_tokens;
         crate::eqtb::FormatEqtb::write_format,
     pub nodes: crate::nodes::FormatNodeArena,
     pub nest: Vec<crate::nodes::SemanticNest>,
@@ -224,7 +236,7 @@ format_state! {
     pub cond: crate::cond::CondStack,
     pub shown_mode: i32,
     pub is_in_csname: bool,
-    pub pdf: crate::pdfstate::PdfState,
+    pub pdf: crate::pdfstate::PdfState => crate::pdfstate::PdfState::read_format,
     /// pdfTeX dumps `obj_tab`, `pdf_mem`, `pdf_obj_count` and `pdf_last_obj`
     /// (`pdftex.web:33236-33290`).  Only the typed raw-object table and its
     /// number sequence persist; emitted bodies and written flags do not.

@@ -11,7 +11,6 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::BuildHasher;
-use std::ops::Range;
 use std::sync::Arc;
 
 use crate::cmd;
@@ -452,9 +451,9 @@ pub(crate) mod serde_arrays {
                 items.len()
             )));
         }
-        items
-            .try_into()
-            .map_err(|items: Vec<T>| D::Error::custom(format!("expected {N} entries, found {}", items.len())))
+        items.try_into().map_err(|items: Vec<T>| {
+            D::Error::custom(format!("expected {N} entries, found {}", items.len()))
+        })
     }
 
     pub mod matrix {
@@ -495,7 +494,9 @@ pub(crate) mod serde_arrays {
             let mut rows: Vec<[T; N]> = Vec::with_capacity(M);
             let mut items = items.into_iter();
             for _ in 0..M {
-                let row: Vec<T> = (0..N).map(|_| items.next().expect("length checked")).collect();
+                let row: Vec<T> = (0..N)
+                    .map(|_| items.next().expect("length checked"))
+                    .collect();
                 rows.push(row.try_into().map_err(|row: Vec<T>| {
                     D::Error::custom(format!("expected {N} entries, found {}", row.len()))
                 })?);
@@ -1198,21 +1199,18 @@ impl CsBase {
     fn name(&self, index: usize) -> Option<&[u8]> {
         match self {
             Self::Owned(table) => table.names[index].as_deref(),
-            Self::Packed(table) => table.names[index]
-                .as_ref()
-                .map(|span| &table.bytes[span.clone()]),
+            Self::Packed(table) => {
+                let span = table.names[index];
+                span.is_some().then(|| span.slice(&table.bytes))
+            }
         }
     }
 
-    fn lookup(&self, name: &[u8]) -> Option<CsId> {
+    #[inline]
+    fn lookup_with_hash(&self, name: &[u8], h: u64) -> Option<CsId> {
         match self {
             Self::Owned(table) => table.hash.get(name).copied(),
-            Self::Packed(table) => table
-                .hash
-                .find(CsBuildHasher.hash_one(name), |(span, _)| {
-                    table.bytes[span.clone()] == *name
-                })
-                .map(|(_, cs)| *cs),
+            Self::Packed(table) => table.lookup_with_hash(name, h),
         }
     }
 
@@ -1224,12 +1222,45 @@ impl CsBase {
     }
 }
 
+#[derive(Clone, Copy)]
+struct PackedSpan {
+    start: u32,
+    len: u32,
+}
+
+impl PackedSpan {
+    const NONE: Self = Self {
+        start: u32::MAX,
+        len: 0,
+    };
+
+    #[inline(always)]
+    fn is_some(self) -> bool {
+        self.start != u32::MAX
+    }
+
+    #[inline(always)]
+    fn slice(self, bytes: &[u8]) -> &[u8] {
+        let start = self.start as usize;
+        &bytes[start..start + self.len as usize]
+    }
+}
+
+/// Bit 31 set in `PackedCsTable::hash` values marks an index into `extra`
+/// rather than a direct `CsId`.
+const PACKED_HASH_EXTRA_BIT: u32 = 1 << 31;
+
 /// A loaded format owns its names in one buffer. The index and hash table
-/// refer to byte ranges established while decoding the format.
+/// refer to compact 32-bit byte spans established while decoding the format.
 struct PackedCsTable {
     bytes: Vec<u8>,
-    names: Vec<Option<Range<usize>>>,
-    hash: hashbrown::HashTable<(Range<usize>, CsId)>,
+    names: Vec<PackedSpan>,
+    /// Structural snapshots can keep an exact lookup key whose printable slot
+    /// name differs. Ordinary formats leave this empty.
+    extra: Vec<(PackedSpan, CsId)>,
+    /// Compact 4-byte entries: `cs.0` for primary keys (`names[cs.0]`), or
+    /// `PACKED_HASH_EXTRA_BIT | idx` for `extra[idx]`.
+    hash: hashbrown::HashTable<u32>,
 }
 
 // Each name has a u32 length. Its high bit says the printable name also
@@ -1239,41 +1270,78 @@ const CS_NAME_MISSING: u32 = u32::MAX;
 const CS_NAME_LEN_MASK: u32 = CS_NAME_IN_HASH - 1;
 
 impl PackedCsTable {
+    #[inline(always)]
+    fn entry_name_and_cs(&self, entry: u32) -> (&[u8], CsId) {
+        if entry & PACKED_HASH_EXTRA_BIT == 0 {
+            (self.names[entry as usize].slice(&self.bytes), CsId(entry))
+        } else {
+            let (span, cs) = self.extra[(entry & !PACKED_HASH_EXTRA_BIT) as usize];
+            (span.slice(&self.bytes), cs)
+        }
+    }
+
+    #[inline]
+    fn lookup_with_hash(&self, name: &[u8], h: u64) -> Option<CsId> {
+        if self.extra.is_empty() {
+            self.hash
+                .find(h, |&entry| {
+                    self.names[entry as usize].slice(&self.bytes) == name
+                })
+                .map(|&entry| CsId(entry))
+        } else {
+            self.hash
+                .find(h, |&entry| self.entry_name_and_cs(entry).0 == name)
+                .map(|&entry| self.entry_name_and_cs(entry).1)
+        }
+    }
+
     fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
         let sizes = reader.take_elements(4)?;
-        let sizes = || {
-            sizes
-                .chunks_exact(4)
-                .map(|bytes| u32::from_le_bytes(bytes.try_into().unwrap()))
-        };
-        let count = sizes().len();
-        if count > u32::MAX as usize {
+        let count = sizes.len() / 4;
+        if count >= PACKED_HASH_EXTRA_BIT as usize {
             return Err(Box::new(bincode::ErrorKind::SizeLimit));
         }
         let mut names = Vec::with_capacity(count);
-        let mut bytes_len = 0usize;
+        let mut bytes_len = 0u32;
         let mut keys = 0usize;
-        for size in sizes() {
+        for chunk in sizes.chunks_exact(4) {
+            let size = u32::from_le_bytes(chunk.try_into().unwrap());
             if size == CS_NAME_MISSING {
-                names.push(None);
+                names.push(PackedSpan::NONE);
                 continue;
             }
             let start = bytes_len;
+            let len = size & CS_NAME_LEN_MASK;
             bytes_len = bytes_len
-                .checked_add((size & CS_NAME_LEN_MASK) as usize)
+                .checked_add(len)
+                .filter(|&total| total < u32::MAX)
                 .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
-            names.push(Some(start..bytes_len));
+            names.push(PackedSpan { start, len });
             keys += usize::from(size & CS_NAME_IN_HASH != 0);
         }
-        let mut bytes = reader.take_slice(bytes_len)?.to_vec();
+        let mut bytes = reader.take_slice(bytes_len as usize)?.to_vec();
 
         let extra_keys = reader.sequence_len(12)?;
         let mut hash = hashbrown::HashTable::with_capacity(keys + extra_keys);
-        for (index, size) in sizes().enumerate() {
+        let mut extra = Vec::with_capacity(extra_keys);
+        for (index, chunk) in sizes.chunks_exact(4).enumerate() {
+            let size = u32::from_le_bytes(chunk.try_into().unwrap());
             if size != CS_NAME_MISSING && size & CS_NAME_IN_HASH != 0 {
-                let span = names[index].as_ref().unwrap().clone();
-                let cs = CsId(index as u32);
-                Self::insert_key(&mut hash, &bytes, span, cs);
+                let span = names[index];
+                let name = span.slice(&bytes);
+                let h = CsBuildHasher.hash_one(name);
+                match hash.entry(
+                    h,
+                    |&entry| names[entry as usize].slice(&bytes) == name,
+                    |&entry| CsBuildHasher.hash_one(names[entry as usize].slice(&bytes)),
+                ) {
+                    hashbrown::hash_table::Entry::Occupied(mut occ) => {
+                        *occ.get_mut() = index as u32
+                    }
+                    hashbrown::hash_table::Entry::Vacant(vac) => {
+                        vac.insert(index as u32);
+                    }
+                }
             }
         }
         // Structural snapshots can keep an exact lookup key even when a
@@ -1287,30 +1355,61 @@ impl PackedCsTable {
                     cs.0
                 ))));
             }
-            let start = bytes.len();
+            let start = u32::try_from(bytes.len())
+                .ok()
+                .filter(|&s| s < u32::MAX)
+                .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+            let len =
+                u32::try_from(name.len()).map_err(|_| Box::new(bincode::ErrorKind::SizeLimit))?;
+            let _ = start
+                .checked_add(len)
+                .filter(|&end| end < u32::MAX)
+                .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
             bytes.extend_from_slice(name);
-            Self::insert_key(&mut hash, &bytes, start..bytes.len(), cs);
-        }
-        Ok(Self { bytes, names, hash })
-    }
-
-    fn insert_key(
-        hash: &mut hashbrown::HashTable<(Range<usize>, CsId)>,
-        bytes: &[u8],
-        span: Range<usize>,
-        cs: CsId,
-    ) {
-        let name = &bytes[span.clone()];
-        match hash.entry(
-            CsBuildHasher.hash_one(name),
-            |(key, _)| bytes[key.clone()] == *name,
-            |(key, _)| CsBuildHasher.hash_one(&bytes[key.clone()]),
-        ) {
-            hashbrown::hash_table::Entry::Occupied(mut entry) => entry.get_mut().1 = cs,
-            hashbrown::hash_table::Entry::Vacant(entry) => {
-                entry.insert((span, cs));
+            let span = PackedSpan { start, len };
+            let extra_idx = u32::try_from(extra.len())
+                .ok()
+                .filter(|&i| i < PACKED_HASH_EXTRA_BIT)
+                .ok_or_else(|| Box::new(bincode::ErrorKind::SizeLimit))?;
+            extra.push((span, cs));
+            let encoded = PACKED_HASH_EXTRA_BIT | extra_idx;
+            let key_bytes = span.slice(&bytes);
+            let h = CsBuildHasher.hash_one(key_bytes);
+            match hash.entry(
+                h,
+                |&entry| {
+                    let existing = if entry & PACKED_HASH_EXTRA_BIT == 0 {
+                        names[entry as usize].slice(&bytes)
+                    } else {
+                        extra[(entry & !PACKED_HASH_EXTRA_BIT) as usize]
+                            .0
+                            .slice(&bytes)
+                    };
+                    existing == key_bytes
+                },
+                |&entry| {
+                    let existing = if entry & PACKED_HASH_EXTRA_BIT == 0 {
+                        names[entry as usize].slice(&bytes)
+                    } else {
+                        extra[(entry & !PACKED_HASH_EXTRA_BIT) as usize]
+                            .0
+                            .slice(&bytes)
+                    };
+                    CsBuildHasher.hash_one(existing)
+                },
+            ) {
+                hashbrown::hash_table::Entry::Occupied(mut occ) => *occ.get_mut() = encoded,
+                hashbrown::hash_table::Entry::Vacant(vac) => {
+                    vac.insert(encoded);
+                }
             }
         }
+        Ok(Self {
+            bytes,
+            names,
+            extra,
+            hash,
+        })
     }
 
     fn to_owned_table(&self) -> OwnedCsTable {
@@ -1318,12 +1417,15 @@ impl PackedCsTable {
             names: self
                 .names
                 .iter()
-                .map(|span| span.as_ref().map(|span| self.bytes[span.clone()].to_vec()))
+                .map(|&span| span.is_some().then(|| span.slice(&self.bytes).to_vec()))
                 .collect(),
             hash: self
                 .hash
                 .iter()
-                .map(|(span, cs)| (self.bytes[span.clone()].to_vec(), *cs))
+                .map(|&entry| {
+                    let (name, cs) = self.entry_name_and_cs(entry);
+                    (name.to_vec(), cs)
+                })
                 .collect(),
         }
     }
@@ -1348,9 +1450,9 @@ pub struct CsTable {
     /// Branch-local overrides for slots `< base_len` written by `set_name`
     /// (for example, low font identifiers `FONT_ID_BASE + f`).
     overrides: Vec<(usize, Vec<u8>)>,
-    /// Multiletter names interned after `base` was frozen (disjoint from
-    /// `base.hash`), or all interned names when `base` is `None`.
-    hash: CsHashMap<Vec<u8>, CsId>,
+    /// Compact 4-byte index into `names` for runtime-interned multiletter names
+    /// (disjoint from `base`), avoiding duplicate `Vec<u8>` keys and re-hashing.
+    hash: hashbrown::HashTable<u32>,
 }
 
 /// Sort the hash entries so the snapshot stays deterministic.
@@ -1437,11 +1539,12 @@ where
             self,
             mut seq: A,
         ) -> Result<Self::Value, A::Error> {
-            let mut out = BTreeSet::new();
+            let cap = seq.size_hint().unwrap_or(0).min(1 << 14);
+            let mut items = Vec::with_capacity(cap);
             while let Some(crate::snapshot::BulkByteVec(name)) = seq.next_element()? {
-                out.insert(name);
+                items.push(name);
             }
-            Ok(out)
+            Ok(items.into_iter().collect())
         }
     }
     deserializer.deserialize_seq(PrimNamesVisitor)
@@ -1552,15 +1655,20 @@ impl CsTable {
 
     #[inline]
     fn hash_get(&self, name: &[u8]) -> Option<CsId> {
+        let h = CsBuildHasher.hash_one(name);
         if let Some(base) = &self.base {
-            if let Some(cs) = base.lookup(name) {
+            if let Some(cs) = base.lookup_with_hash(name, h) {
                 return Some(cs);
             }
             if self.hash.is_empty() {
                 return None;
             }
         }
-        self.hash.get(name).copied()
+        let base_len = self.base_len();
+        let names = &self.names;
+        self.hash
+            .find(h, |&local| names[local as usize].as_deref() == Some(name))
+            .map(|&local| CsId((base_len + local as usize) as u32))
     }
 
     /// Freeze this table's owned prefix into a shared immutable [`CsBase`] so
@@ -1577,7 +1685,9 @@ impl CsTable {
 
     #[cfg(test)]
     pub(crate) fn shared_base_ptr(&self) -> Option<*const ()> {
-        self.base.as_ref().map(|base| Arc::as_ptr(base) as *const ())
+        self.base
+            .as_ref()
+            .map(|base| Arc::as_ptr(base) as *const ())
     }
 
     #[cfg(test)]
@@ -1588,17 +1698,36 @@ impl CsTable {
     #[cfg(test)]
     pub(crate) fn unshare_for_test(&mut self) {
         let table = self.take_owned_table();
+        let mut local_hash = hashbrown::HashTable::with_capacity(table.hash.len());
+        for (name, cs) in table.hash {
+            let h = CsBuildHasher.hash_one(name.as_slice());
+            let idx = cs.0;
+            debug_assert_eq!(table.names[idx as usize].as_deref(), Some(name.as_slice()));
+            local_hash.insert_unique(h, idx, |&existing| {
+                CsBuildHasher.hash_one(table.names[existing as usize].as_deref().unwrap_or(&[]))
+            });
+        }
         self.names = table.names;
-        self.hash = table.hash;
+        self.hash = local_hash;
     }
 
     fn take_owned_table(&mut self) -> OwnedCsTable {
         match self.base.take() {
-            None => OwnedCsTable {
-                names: std::mem::take(&mut self.names),
-                hash: std::mem::take(&mut self.hash),
-            },
+            None => {
+                let mut hash = CsHashMap::with_capacity_and_hasher(self.hash.len(), CsBuildHasher);
+                for &local in self.hash.iter() {
+                    if let Some(name) = &self.names[local as usize] {
+                        hash.insert(name.clone(), CsId(local));
+                    }
+                }
+                self.hash.clear();
+                OwnedCsTable {
+                    names: std::mem::take(&mut self.names),
+                    hash,
+                }
+            }
             Some(base) => {
+                let base_len = base.len();
                 let mut table = match Arc::try_unwrap(base) {
                     Ok(owned) => owned.into_owned(),
                     Err(shared) => match &*shared {
@@ -1609,8 +1738,15 @@ impl CsTable {
                 for (index, name) in self.overrides.drain(..) {
                     table.names[index] = Some(name);
                 }
+                for &local in self.hash.iter() {
+                    if let Some(name) = &self.names[local as usize] {
+                        table
+                            .hash
+                            .insert(name.clone(), CsId((base_len + local as usize) as u32));
+                    }
+                }
+                self.hash.clear();
                 table.names.append(&mut self.names);
-                table.hash.extend(self.hash.drain());
                 table
             }
         }
@@ -1621,17 +1757,11 @@ impl CsTable {
     }
 
     fn restore_format(value: FormatCsTable) -> CsTable {
-        let (base, names, hash) = match value.0 {
-            CsBase::Owned(table) => (None, table.names, table.hash),
-            packed @ CsBase::Packed(_) => {
-                (Some(Arc::new(packed)), Vec::new(), CsHashMap::default())
-            }
-        };
         CsTable {
-            base,
-            names,
+            base: Some(Arc::new(value.0)),
+            names: Vec::new(),
             overrides: Vec::new(),
-            hash,
+            hash: hashbrown::HashTable::new(),
         }
     }
 
@@ -1657,7 +1787,7 @@ impl CsTable {
             base: None,
             names,
             overrides: Vec::new(),
-            hash: CsHashMap::with_hasher(CsBuildHasher),
+            hash: hashbrown::HashTable::new(),
         }
     }
 
@@ -1677,9 +1807,7 @@ impl CsTable {
                     }
                     base.name(index)
                 } else {
-                    self.names
-                        .get(index - base_len)
-                        .and_then(|n| n.as_deref())
+                    self.names.get(index - base_len).and_then(|n| n.as_deref())
                 }
             }
         }
@@ -1690,10 +1818,7 @@ impl CsTable {
     fn set_name(&mut self, index: usize, name: &[u8]) {
         let base_len = self.base_len();
         if index < base_len {
-            if let Some((_, existing)) = self
-                .overrides
-                .iter_mut()
-                .find(|(slot, _)| *slot == index)
+            if let Some((_, existing)) = self.overrides.iter_mut().find(|(slot, _)| *slot == index)
             {
                 existing.clear();
                 existing.extend_from_slice(name);
@@ -1746,24 +1871,35 @@ impl CsTable {
         if name.is_empty() {
             return CsId(NULL_CS as u32);
         }
+        let h = CsBuildHasher.hash_one(name);
         if let Some(base) = &self.base {
-            if let Some(cs) = base.lookup(name) {
+            if let Some(cs) = base.lookup_with_hash(name, h) {
                 return cs;
             }
         }
-        if let Some(&cs) = self.hash.get(name) {
-            return cs;
+        let base_len = self.base_len();
+        let names = &mut self.names;
+        match self.hash.entry(
+            h,
+            |&local| names[local as usize].as_deref() == Some(name),
+            |&local| CsBuildHasher.hash_one(names[local as usize].as_deref().unwrap_or(&[])),
+        ) {
+            hashbrown::hash_table::Entry::Occupied(occ) => {
+                CsId((base_len + *occ.get() as usize) as u32)
+            }
+            hashbrown::hash_table::Entry::Vacant(vac) => {
+                let local = names.len();
+                let cs = CsId((base_len + local) as u32);
+                names.push(Some(name.to_vec()));
+                vac.insert(local as u32);
+                cs
+            }
         }
-        let cs = CsId(self.len() as u32);
-        self.names.push(Some(name.to_vec()));
-        self.hash.insert(name.to_vec(), cs);
-        cs
     }
 }
 
 /// A register file: dense 0..255, sparse above, with a level per slot.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[derive(Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct RegFile<T: Clone> {
     default: T,
     dense: Vec<T>,
@@ -1926,11 +2062,39 @@ pub struct Eqtb {
     pub par_shape_level: Level,
 }
 
+/// Meanings payload inside [`FormatEqtb`]: structural serde checkpoints use
+/// `Deferred`, while `.lfmt` loads resolve directly into live `(meanings, fast)`
+/// in a single pass over the bincode slice.
+pub(crate) enum FormatMeanings {
+    Deferred(Vec<FormatMeaning>),
+    Resolved {
+        meanings: Vec<Meaning>,
+        fast: Vec<FastMeaning>,
+    },
+}
+
+impl serde::Serialize for FormatMeanings {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            FormatMeanings::Deferred(v) => v.serialize(serializer),
+            FormatMeanings::Resolved { .. } => Err(serde::ser::Error::custom(
+                "cannot serialize already-resolved FormatMeanings directly",
+            )),
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for FormatMeanings {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Vec::<FormatMeaning>::deserialize(deserializer).map(FormatMeanings::Deferred)
+    }
+}
+
 /// Format representation of [`Eqtb`]; token-list payloads are table refs.
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) struct FormatEqtb {
     pub cs: FormatCsTable,
-    pub meanings: Vec<FormatMeaning>,
+    pub meanings: FormatMeanings,
     // Keep the dense tables off the outer checkpoint decoder's stack.
     // Box is transparent in the bincode layout.
     rest: Box<FormatEqtbRest>,
@@ -1983,6 +2147,202 @@ struct FormatEqtbRest {
     pub par_shape_level: Level,
 }
 
+fn read_and_restore_meanings(
+    reader: &mut SliceBincodeReader<'_>,
+    token_lists: &TokenTable,
+) -> bincode::Result<(Vec<Meaning>, Vec<FastMeaning>)> {
+    let count = reader.sequence_len(8)?;
+    let mut meanings = Vec::with_capacity(count);
+    let mut fast = Vec::with_capacity(count);
+    let mut buf = reader.remaining();
+    let start_len = buf.len();
+
+    #[inline(always)]
+    fn take<'a>(buf: &mut &'a [u8], n: usize) -> bincode::Result<&'a [u8]> {
+        if n > buf.len() {
+            return Err(Box::new(bincode::ErrorKind::Io(std::io::Error::from(
+                std::io::ErrorKind::UnexpectedEof,
+            ))));
+        }
+        let (head, tail) = buf.split_at(n);
+        *buf = tail;
+        Ok(head)
+    }
+
+    #[inline(always)]
+    fn read_u16(buf: &mut &[u8]) -> bincode::Result<u16> {
+        Ok(u16::from_le_bytes(take(buf, 2)?.try_into().unwrap()))
+    }
+
+    #[inline(always)]
+    fn read_u32(buf: &mut &[u8]) -> bincode::Result<u32> {
+        Ok(u32::from_le_bytes(take(buf, 4)?.try_into().unwrap()))
+    }
+
+    #[inline(always)]
+    fn read_u64(buf: &mut &[u8]) -> bincode::Result<u64> {
+        Ok(u64::from_le_bytes(take(buf, 8)?.try_into().unwrap()))
+    }
+
+    #[inline(always)]
+    fn resolve_tok(token_lists: &TokenTable, raw: u64) -> bincode::Result<TokenList> {
+        let id = TokenRef::from_raw(raw);
+        token_lists.get(id.index()).cloned().ok_or_else(|| {
+            Box::new(bincode::ErrorKind::Custom(format!(
+                "unknown token-list id {} (have {})",
+                id.index(),
+                token_lists.len()
+            )))
+        })
+    }
+
+    for _ in 0..count {
+        let cmd = read_u16(&mut buf)?;
+        let tag = read_u32(&mut buf)?;
+        let (payload, chr) = match tag {
+            0 => (Payload::None, 0i32),
+            1 => {
+                let v = read_u32(&mut buf)? as i32;
+                (Payload::Int(v), v)
+            }
+            2 => {
+                let v = read_u32(&mut buf)? as i32;
+                (Payload::Char(v), v)
+            }
+            3 => (
+                Payload::Macro(resolve_tok(token_lists, read_u64(&mut buf)?)?),
+                0,
+            ),
+            4 => (
+                Payload::ProtectedMacro(resolve_tok(token_lists, read_u64(&mut buf)?)?),
+                0,
+            ),
+            5 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::IntParam(v), v as i32)
+            }
+            6 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::DimenParam(v), v as i32)
+            }
+            7 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::GlueParam(v), v as i32)
+            }
+            8 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::MuGlueParam(v), v as i32)
+            }
+            9 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::ToksParam(v), v as i32)
+            }
+            10 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::IntReg(v), v as i32)
+            }
+            11 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::DimenReg(v), v as i32)
+            }
+            12 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::GlueReg(v), v as i32)
+            }
+            13 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::MuGlueReg(v), v as i32)
+            }
+            14 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::ToksReg(v), v as i32)
+            }
+            15 => {
+                let v = read_u16(&mut buf)?;
+                (Payload::BoxReg(v), v as i32)
+            }
+            16 => {
+                let k = match read_u32(&mut buf)? {
+                    0 => RegKind::Int,
+                    1 => RegKind::Dimen,
+                    2 => RegKind::Glue,
+                    3 => RegKind::MuGlue,
+                    other => {
+                        return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                            "invalid RegKind tag {other}"
+                        ))));
+                    }
+                };
+                (Payload::Register(k), k as i32)
+            }
+            17 => {
+                let k = match read_u32(&mut buf)? {
+                    0 => CodeKind::Cat,
+                    1 => CodeKind::Lc,
+                    2 => CodeKind::Uc,
+                    3 => CodeKind::Sf,
+                    4 => CodeKind::Math,
+                    5 => CodeKind::Del,
+                    other => {
+                        return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                            "invalid CodeKind tag {other}"
+                        ))));
+                    }
+                };
+                (Payload::Code(k), k.base())
+            }
+            18 => {
+                let s = match read_u32(&mut buf)? {
+                    0 => FontSub::Text,
+                    1 => FontSub::Script,
+                    2 => FontSub::ScriptScript,
+                    other => {
+                        return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                            "invalid FontSub tag {other}"
+                        ))));
+                    }
+                };
+                (Payload::MathFont(s), s.base())
+            }
+            19 => {
+                let f = FontId(read_u32(&mut buf)?);
+                (Payload::Font(f), f.0 as i32)
+            }
+            20 => {
+                let opt = take(&mut buf, 1)?[0];
+                let (node, chr) = match opt {
+                    0 => (None, 0i32),
+                    1 => {
+                        let id = read_u32(&mut buf)?;
+                        (Some(NodeId(id)), id as i32)
+                    }
+                    other => {
+                        return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                            "invalid Option<NodeId> tag {other}"
+                        ))));
+                    }
+                };
+                (Payload::Node(node), chr)
+            }
+            other => {
+                return Err(Box::new(bincode::ErrorKind::Custom(format!(
+                    "invalid FormatPayload tag {other}"
+                ))));
+            }
+        };
+        let level = Level(read_u16(&mut buf)?);
+        meanings.push(Meaning {
+            cmd,
+            payload,
+            level,
+        });
+        fast.push(FastMeaning { cmd, chr });
+    }
+    let consumed = start_len - buf.len();
+    let _ = reader.take_slice(consumed)?;
+    Ok((meanings, fast))
+}
+
 impl FormatEqtb {
     pub(crate) fn write_format(&self, out: &mut Vec<u8>) -> bincode::Result<()> {
         match &self.cs.0 {
@@ -1993,11 +2353,17 @@ impl FormatEqtb {
         bincode::serialize_into(out, &self.rest)
     }
 
-    pub(crate) fn read_format(reader: &mut SliceBincodeReader<'_>) -> bincode::Result<Self> {
+    pub(crate) fn read_format_with_tokens(
+        reader: &mut SliceBincodeReader<'_>,
+        token_lists: &TokenTable,
+    ) -> bincode::Result<Self> {
+        let cs = FormatCsTable(CsBase::Packed(PackedCsTable::read_format(reader)?));
+        let (meanings, fast) = read_and_restore_meanings(reader, token_lists)?;
+        let rest = reader.deserialize()?;
         Ok(Self {
-            cs: FormatCsTable(CsBase::Packed(PackedCsTable::read_format(reader)?)),
-            meanings: reader.deserialize()?,
-            rest: reader.deserialize()?,
+            cs,
+            meanings: FormatMeanings::Resolved { meanings, fast },
+            rest,
         })
     }
 
@@ -2059,7 +2425,7 @@ impl Eqtb {
         let toks_regs = toks_regs.capture_format(capture);
         FormatEqtb {
             cs,
-            meanings,
+            meanings: FormatMeanings::Deferred(meanings),
             rest: Box::new(FormatEqtbRest {
                 primitive_names,
                 primitives,
@@ -2130,13 +2496,19 @@ impl Eqtb {
         } = *rest;
         let cs = CsTable::restore_format(cs);
         let primitives: CsHashMap<Vec<u8>, (u16, i32)> = primitives.into_iter().collect();
-        let mut live_meanings = Vec::with_capacity(meanings.len());
-        let mut fast = Vec::with_capacity(meanings.len());
-        for meaning in meanings {
-            let meaning = Meaning::restore_format(meaning, resolver)?;
-            fast.push(FastMeaning::from_meaning(&meaning));
-            live_meanings.push(meaning);
-        }
+        let (live_meanings, fast) = match meanings {
+            FormatMeanings::Resolved { meanings, fast } => (meanings, fast),
+            FormatMeanings::Deferred(meanings) => {
+                let mut live_meanings = Vec::with_capacity(meanings.len());
+                let mut fast = Vec::with_capacity(meanings.len());
+                for meaning in meanings {
+                    let meaning = Meaning::restore_format(meaning, resolver)?;
+                    fast.push(FastMeaning::from_meaning(&meaning));
+                    live_meanings.push(meaning);
+                }
+                (live_meanings, fast)
+            }
+        };
         let save_stack = save_stack
             .into_iter()
             .map(|e| SaveEntry::restore_format(e, resolver))
@@ -2367,14 +2739,14 @@ impl Eqtb {
     /// always interned there (§220 keeps the two regions disjoint).
     fn rebuild_font_id_cs(&mut self) {
         self.font_id_cs.clear();
-        for index in HASH_BASE..self.cs.len() {
-            if let Some(meaning) = self.meanings.get(index) {
-                if meaning.cmd == cmd::SET_FONT {
-                    if let Payload::Font(font) = meaning.payload {
-                        let cs = CsId(index as u32);
-                        if !self.cs.is_interned(cs) {
-                            self.font_id_cs.insert(font.0, cs);
-                        }
+        let end = self.cs.len().min(self.fast.len());
+        for index in HASH_BASE..end {
+            let fm = self.fast[index];
+            if fm.cmd == cmd::SET_FONT && fm.chr >= FONT_ID_SLOTS as i32 {
+                if let Payload::Font(font) = self.meanings[index].payload {
+                    let cs = CsId(index as u32);
+                    if !self.cs.is_interned(cs) {
+                        self.font_id_cs.insert(font.0, cs);
                     }
                 }
             }
@@ -2929,9 +3301,9 @@ mod tests {
         let id = table.lookup_or_insert(name);
         let frozen = table.alloc_slot(name);
         let alias = table.alloc_slot(b"printed text");
-        table.hash.insert(b"lookup key".to_vec(), alias);
 
-        let owned = table.take_owned_table();
+        let mut owned = table.take_owned_table();
+        owned.hash.insert(b"lookup key".to_vec(), alias);
         let mut data = Vec::new();
         owned.write_format(&mut data).unwrap();
         let packed = PackedCsTable::read_format(&mut SliceBincodeReader::new(&data)).unwrap();
@@ -2954,12 +3326,29 @@ mod tests {
                 .is_err()
         );
         let name_pool_start = 8 + 4 * owned.names.len();
-        let error = PackedCsTable::read_format(&mut SliceBincodeReader::new(
-            &data[..name_pool_start],
-        ))
-        .err()
-        .expect("truncated name pool");
+        let error =
+            PackedCsTable::read_format(&mut SliceBincodeReader::new(&data[..name_pool_start]))
+                .err()
+                .expect("truncated name pool");
         assert!(error.to_string().contains("unexpected end of file"));
+    }
+
+    #[test]
+    fn duplicate_packed_control_sequence_keys_use_the_last_slot() {
+        let mut data = Vec::new();
+        data.extend_from_slice(&2u64.to_le_bytes());
+        for _ in 0..2 {
+            data.extend_from_slice(&(CS_NAME_IN_HASH | 3).to_le_bytes());
+        }
+        data.extend_from_slice(b"keykey");
+        data.extend_from_slice(&0u64.to_le_bytes());
+
+        let table = PackedCsTable::read_format(&mut SliceBincodeReader::new(&data)).unwrap();
+        assert_eq!(
+            table.lookup_with_hash(b"key", CsBuildHasher.hash_one(b"key".as_slice())),
+            Some(CsId(1))
+        );
+        assert_eq!(table.hash.len(), 1);
     }
 
     #[test]
@@ -3046,7 +3435,10 @@ mod tests {
 
         // Mutate branch B independently at overlapping slot indices.
         let b_only = branch_b.id_lookup(b"branchBOnly");
-        assert_eq!(b_only, a_only, "each branch allocates independently from base_len");
+        assert_eq!(
+            b_only, a_only,
+            "each branch allocates independently from base_len"
+        );
         branch_b.define_font_identifier(FontId(3), "cmsl10B");
         branch_b.define_font_identifier(FontId(42), "cmtt10B");
         branch_b.define_font_identifier(FontId(260), "highBaseB");
@@ -3058,7 +3450,10 @@ mod tests {
         assert_eq!(eqtb.cs.local_entry_counts(), (0, 0, 0));
         assert_eq!(eqtb.lookup(b"branchAOnly"), None);
         assert_eq!(eqtb.lookup(b"branchBOnly"), None);
-        assert_eq!(eqtb.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmr10"[..]));
+        assert_eq!(
+            eqtb.name(CsId((FONT_ID_BASE + 3) as u32)),
+            Some(&b"cmr10"[..])
+        );
         assert_eq!(eqtb.name(CsId((FONT_ID_BASE + 42) as u32)), None);
         assert_eq!(eqtb.name(base_high_font_cs), Some(&b"highBase"[..]));
         assert_eq!(eqtb.name(a_only), None);
@@ -3068,8 +3463,14 @@ mod tests {
         assert_eq!(branch_a.lookup(b"branchBOnly"), None);
         assert_eq!(branch_a.name(a_only), Some(&b"branchAOnly"[..]));
         assert_eq!(branch_a.name(a_second), Some(&b"branchASecond"[..]));
-        assert_eq!(branch_a.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmbx10A"[..]));
-        assert_eq!(branch_a.name(CsId((FONT_ID_BASE + 42) as u32)), Some(&b"cmti10A"[..]));
+        assert_eq!(
+            branch_a.name(CsId((FONT_ID_BASE + 3) as u32)),
+            Some(&b"cmbx10A"[..])
+        );
+        assert_eq!(
+            branch_a.name(CsId((FONT_ID_BASE + 42) as u32)),
+            Some(&b"cmti10A"[..])
+        );
         assert_eq!(branch_a.name(base_high_font_cs), Some(&b"highBaseA"[..]));
         assert_eq!(branch_a.name(a_new_high), Some(&b"highNewA"[..]));
         assert!(!branch_a.cs.is_interned(a_new_high));
@@ -3079,8 +3480,14 @@ mod tests {
         assert_eq!(branch_b.lookup(b"branchBOnly"), Some(b_only));
         assert_eq!(branch_b.lookup(b"branchAOnly"), None);
         assert_eq!(branch_b.name(b_only), Some(&b"branchBOnly"[..]));
-        assert_eq!(branch_b.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmsl10B"[..]));
-        assert_eq!(branch_b.name(CsId((FONT_ID_BASE + 42) as u32)), Some(&b"cmtt10B"[..]));
+        assert_eq!(
+            branch_b.name(CsId((FONT_ID_BASE + 3) as u32)),
+            Some(&b"cmsl10B"[..])
+        );
+        assert_eq!(
+            branch_b.name(CsId((FONT_ID_BASE + 42) as u32)),
+            Some(&b"cmtt10B"[..])
+        );
         assert_eq!(branch_b.name(base_high_font_cs), Some(&b"highBaseB"[..]));
         assert_eq!(branch_b.name(b_new_high), Some(&b"highNewB"[..]));
 
@@ -3128,16 +3535,22 @@ mod tests {
         }
         big_gen.cs.freeze_shared();
         let flattened_ptr = big_gen.cs.shared_base_ptr().expect("flattened base");
-        assert_ne!(flattened_ptr, base_ptr, "large delta must flatten into fresh base");
+        assert_ne!(
+            flattened_ptr, base_ptr,
+            "large delta must flatten into fresh base"
+        );
         assert_eq!(big_gen.cs.local_entry_counts(), (0, 0, 0));
-        assert_eq!(big_gen.name(CsId((FONT_ID_BASE + 3) as u32)), Some(&b"cmbx10A"[..]));
+        assert_eq!(
+            big_gen.name(CsId((FONT_ID_BASE + 3) as u32)),
+            Some(&b"cmbx10A"[..])
+        );
 
         let mut cap_flat = TokenCapture::new();
         let bytes_flat =
             bincode::serialize(&big_gen.capture_format(&mut cap_flat)).expect("serialize flat");
         let mut cap_big_ref = TokenCapture::new();
-        let bytes_big_ref =
-            bincode::serialize(&big_ref.capture_format(&mut cap_big_ref)).expect("serialize big_ref");
+        let bytes_big_ref = bincode::serialize(&big_ref.capture_format(&mut cap_big_ref))
+            .expect("serialize big_ref");
         assert_eq!(bytes_flat, bytes_big_ref);
     }
 
@@ -3176,7 +3589,10 @@ mod tests {
             (cmd::ASSIGN_INT, Payload::IntParam(12)),
             (cmd::ASSIGN_DIMEN, Payload::DimenReg(7)),
             (cmd::CALL, Payload::Macro(TokenList::default())),
-            (cmd::LONG_CALL, Payload::ProtectedMacro(TokenList::default())),
+            (
+                cmd::LONG_CALL,
+                Payload::ProtectedMacro(TokenList::default()),
+            ),
             (cmd::DEF_CODE, Payload::Code(CodeKind::Math)),
             (cmd::DEF_FAMILY, Payload::MathFont(FontSub::Script)),
             (cmd::REGISTER, Payload::Register(RegKind::Glue)),

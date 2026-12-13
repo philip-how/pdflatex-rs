@@ -184,77 +184,78 @@ impl Token {
     }
 
     /// Byte of a token whose catcode is `other_char`, as used by scanners.
-    #[inline]
+    #[inline(always)]
     pub fn other_byte(self) -> Option<u8> {
-        match self.kind() {
-            TokenKind::Char(cat, byte) if cat == cmd::OTHER_CHAR => Some(byte),
-            _ => None,
+        if (self.0 >> 8) == cmd::OTHER_CHAR as u32 {
+            Some(self.0 as u8)
+        } else {
+            None
         }
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_left_brace(self) -> bool {
-        matches!(self.kind(), TokenKind::Char(cat, _) if cat == cmd::LEFT_BRACE)
+        (self.0 >> 8) == cmd::LEFT_BRACE as u32
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_right_brace(self) -> bool {
-        matches!(self.kind(), TokenKind::Char(cat, _) if cat == cmd::RIGHT_BRACE)
+        (self.0 >> 8) == cmd::RIGHT_BRACE as u32
     }
 
     /// Left or right brace, TeX's `tok < right_brace_limit` test.
-    #[inline]
+    #[inline(always)]
     pub fn is_brace(self) -> bool {
-        self.is_left_brace() || self.is_right_brace()
+        (self.0 >> 8).wrapping_sub(cmd::LEFT_BRACE as u32) <= 1
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_space(self) -> bool {
-        match self.kind() {
-            TokenKind::Char(cat, byte) => cat == cmd::SPACER && byte == b' ',
-            _ => false,
-        }
+        self.0 == ((cmd::SPACER as u32) << 8) + b' ' as u32
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_match(self) -> bool {
-        matches!(self.kind(), TokenKind::Match(_))
+        (self.0 >> 8) == 13
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn match_byte(self) -> Option<u8> {
-        match self.kind() {
-            TokenKind::Match(byte) => Some(byte),
-            _ => None,
+        if (self.0 >> 8) == 13 {
+            Some(self.0 as u8)
+        } else {
+            None
         }
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_end_match(self) -> bool {
-        matches!(self.kind(), TokenKind::EndMatch)
+        (self.0 >> 8) == 14
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_param(self) -> bool {
-        matches!(self.kind(), TokenKind::Param(_))
+        (self.0 >> 8) == 5
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn param_index(self) -> Option<u8> {
-        match self.kind() {
-            TokenKind::Param(n) => Some(n),
-            _ => None,
+        if (self.0 >> 8) == 5 {
+            Some(self.0 as u8)
+        } else {
+            None
         }
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_other(self, byte: u8) -> bool {
-        matches!(self.kind(), TokenKind::Char(cat, b) if cat == cmd::OTHER_CHAR && b == byte)
+        self.0 == ((cmd::OTHER_CHAR as u32) << 8) + byte as u32
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn is_char(self, cat: u16, byte: u8) -> bool {
-        matches!(self.kind(), TokenKind::Char(c, b) if c == cat && b == byte)
+        let w = ((cat as u32) << 8) + byte as u32;
+        self.0 == w && w < CS_TOKEN_FLAG && cat != 5 && cat != 13 && cat != 14
     }
 }
 
