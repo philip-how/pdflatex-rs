@@ -12,16 +12,36 @@ The rest of this README was written by AI.
 
 ---
 
-A TeX engine written from scratch in Rust — not a wrapper, not a lookalike. `pdflatex-rs` runs **real LaTeX** (`latex.ltx`, real classes, real packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
+`pdflatex-rs` is a pure-Rust TeX engine that runs **real LaTeX** (`latex.ltx`, standard classes, packages, and your installed TeX Live fonts) and writes PDFs directly, with no `pdftex` or `pdflatex` in the loop.
 
-**8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), the warm-preview engine resumes from a prepared checkpoint to render edits to a cropped 900×600 RGBA viewport (150 DPI) in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels). That checkpointed warm-preview loop is now available in the CLI via `pdflatex-rs preview --watch`, alongside standard full-document PDF compiles.
+### Cold compile performance
+
+On a 24-document corpus (379 pages across 5 smoke fixtures, 8 texbench papers, and 11 blind-sampled arXiv papers), the published fat-LTO + PGO build (`3e1cab74`) was faster than TinyTeX `pdfTeX 1.40.29` (TeX Live 2026) on **all 24 documents** with **24/24 parity gates passed** (Intel Core i5-1135G7, 4 cores / 8 threads, 5 measured alternating fresh-process pairs after 2 warm-ups):
+
+- **All 24 documents:** median **0.665×** wall time (**33.5% less time**, **1.50× faster**; range **0.358×–0.867×**, IQR **0.545×–0.679×**)
+- **By suite:** **0.438×** (2.28× faster) on 5 smoke fixtures, **0.590×** (1.70× faster) on 8 texbench papers, and **0.673×** (1.49× faster) on 11 arXiv compatibility papers
+
+`pdflatex-rs` compresses PDF streams on up to `min(cores - 1, 3)` background worker threads (up to 3 workers on this 4-core CPU; single-core runs spawn none), while `pdfTeX` is single-threaded. Four representative long papers measured both unpinned and pinned to one core (`taskset -c 0`):
+
+| Paper | Pages | Unpinned `pdflatex-rs` vs. `pdfTeX` | Unpinned ratio | Single-core (`taskset -c 0`) | Single-core ratio |
+|---|---:|---:|---:|---:|---:|
+| `attention` (texbench) | 15 | **326.6 ms** vs. 756.7 ms | **0.432×** (2.32×) | **547.7 ms** vs. 758.7 ms | **0.722×** (1.39×) |
+| `2502.00638v1` (arXiv) | 27 | **639.0 ms** vs. 1162.4 ms | **0.550×** (1.82×) | **750.6 ms** vs. 1174.8 ms | **0.639×** (1.57×) |
+| `2502.02870v1` (arXiv) | 24 | **598.2 ms** vs. 879.7 ms | **0.680×** (1.47×) | **608.7 ms** vs. 887.1 ms | **0.686×** (1.46×) |
+| `higgs` (texbench) | 41 | **326.4 ms** vs. 471.9 ms | **0.692×** (1.45×) | **341.8 ms** vs. 475.3 ms | **0.719×** (1.39×) |
+
+[Full 24-document cold-compile report and raw CSV/JSON](docs/COLD-COMPILE-BENCHMARK.md)
+
+### Interactive warm previews
+
+**8–10× faster interactive previews, pixel-identical to pdfTeX:** on the 27-page [arXiv 2401.02010](https://arxiv.org/abs/2401.02010), the warm-preview engine resumes from a prepared checkpoint to render edits to a cropped 900×600 RGBA viewport (150 DPI) in **28–34 ms vs. 279–285 ms** for fresh `pdfTeX` (**0 / 540,000** differing viewport pixels). That checkpointed warm-preview loop is available in the CLI via `pdflatex-rs preview --watch`, alongside standard full-document PDF compiles.
 
 | Edit scenario (`arXiv 2401.02010`, 27 pages) | `pdflatex-rs` edit-to-viewport | `pdfTeX` edit-to-viewport | Paired speedup | Pixel diff vs. `pdfTeX` |
 |---|---:|---:|---:|---|
 | **Early body edit (page 2)** — from `EndPreamble` checkpoint | **34.3 ms** | **284.6 ms** | **8.3×** | **0 / 540,000 px** |
 | **Late edit (page 27)** — from page-25 retained checkpoint | **27.7 ms** | **279.0 ms** | **10.1×** | **0 / 540,000 px** |
 
-Both arms drove the same warm Poppler renderer on a cropped 900×600 engine RGBA viewport (historical engine benchmark, separate from CLI save-to-PNG timings below). [Benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Project homepage](https://philip-how.github.io/pdflatex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
+Both arms drove the same warm Poppler renderer on a cropped 900×600 engine RGBA viewport (historical engine benchmark, separate from CLI save-to-PNG timings below). [Interactive benchmark report and raw timings](docs/trial/interactive-pdftex-02010-2026-12-06/REPORT.md) · [Cold-compile benchmark](docs/COLD-COMPILE-BENCHMARK.md) · [Project homepage](https://philip-how.github.io/pdflatex-rs/) · [11-paper arXiv report](docs/ARXIV-COMPATIBILITY.md)
 
 ## LaTeX in the wild
 
@@ -82,7 +102,7 @@ The script installs the active Rust toolchain's `llvm-tools` component if
 needed and trains on bundled texbench and compatibility fixtures. Run
 `cargo build --profile dist --bin pdflatex-rs` for fat LTO alone. Use
 `cargo build --release` for regular thin-LTO builds.
-[Paired benchmark results and reproduction commands](docs/INTERPRETER-PERFORMANCE.md#distribution-build-with-pgo).
+[24-document corpus benchmark](docs/COLD-COMPILE-BENCHMARK.md) · [PGO vs. release build comparison](docs/INTERPRETER-PERFORMANCE.md#distribution-build-with-pgo).
 
 ### 3. Compile your first document
 
@@ -173,7 +193,7 @@ The checked-in primitive matrix lives in [`docs/trial/PRIMITIVES.md`](docs/trial
 
 | Path | What's inside |
 |---|---|
-| `crates/pdflatex-rs` | Native TeX82/e-TeX/pdfTeX interpreter, page builder, and PDF shipout ([`ARCHITECTURE.md`](crates/pdflatex-rs/ARCHITECTURE.md)) |
+| `crates/pdflatex-rs` | Native TeX / pdfLaTeX interpreter, page builder, and PDF shipout ([`ARCHITECTURE.md`](crates/pdflatex-rs/ARCHITECTURE.md)) |
 | `crates/pdflatex-rs-kpse` | Pure-Rust kpathsea-compatible file resolver (`texmf.cnf`, `ls-R`) |
 | `bench/texbench` | Shared full-document differential harness ([`README.md`](bench/texbench/README.md)) |
 | `scripts/` | Format comparison, PDF verification, primitive matrix generator, and optional warm preview worker |

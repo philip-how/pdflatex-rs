@@ -5,9 +5,13 @@ The primary engine is `pdflatex-rs`.  Start with the root
 
 ## Native engine
 
+- [`COLD-COMPILE-BENCHMARK.md`](COLD-COMPILE-BENCHMARK.md) — current 24-document cold-compile corpus benchmark vs. pdfTeX (`3e1cab74`, fat-LTO + PGO, unpinned and single-core).
+- [`ARXIV-COMPATIBILITY.md`](ARXIV-COMPATIBILITY.md) — 11-paper blind-sampled arXiv parity report (198 pages).
+- [`INTERPRETER-PERFORMANCE.md`](INTERPRETER-PERFORMANCE.md) — interpreter profiling, macro-shape census, and PGO vs. release comparisons.
 - [`trial/PLAN.md`](trial/PLAN.md) — direction, compatibility contract and
   milestones.
 - [`trial/PRIMITIVES.md`](trial/PRIMITIVES.md) — generated primitive matrix.
+- [`trial/CORPUS-TIMING-SWEEP.md`](trial/CORPUS-TIMING-SWEEP.md) — earlier 24-document single-core corpus sweep and top-5 profile (`355c5df4`).
 - [`trial/PERFORMANCE-2026-11-11.md`](trial/PERFORMANCE-2026-11-11.md) —
   measured baseline benchmark.
 - [`trial/PERFORMANCE-PROFILE-2026-11-11.md`](trial/PERFORMANCE-PROFILE-2026-11-11.md)

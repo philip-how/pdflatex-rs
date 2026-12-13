@@ -1,0 +1,114 @@
+{
+  "reference": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "candidate_sha256": "729b3d47aaaf7df6ec4d28cdfd53116fc49dd75d4764927e8059344074a8a3ce",
+  "format_sha256": "c14592502f209f181e5db24b33c7f1d374922445a4231313e80a8673ef4883a3",
+  "commands": {
+    "native": [
+      "/var/tmp/pdflatex-rs-target-docs/pgo/pdflatex-rs",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt",
+      "-progname=pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "{main}"
+    ],
+    "pdftex": [
+      "/home/philip/.TinyTeX/bin/x86_64-linux/pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "{main}"
+    ]
+  },
+  "affinity": [
+    0
+  ],
+  "pairs": 5,
+  "warmups": 2,
+  "complete": true,
+  "cases": [
+    {
+      "id": "attention",
+      "suite": "papers",
+      "main": "ms.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 547.657134,
+      "pdftex_ms": 758.732388,
+      "ratio": 0.7218053989280869,
+      "paired_median_ratio": 0.7219001486785168,
+      "pages": {
+        "native": [
+          15
+        ],
+        "pdftex": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "higgs",
+      "suite": "papers",
+      "main": "TheATLASJulyPaper.tex",
+      "gate": "pass",
+      "variant": "unmodified+compile-fix",
+      "native_ms": 341.776356,
+      "pdftex_ms": 475.255434,
+      "ratio": 0.7191424475117102,
+      "paired_median_ratio": 0.7191424475117102,
+      "pages": {
+        "native": [
+          41
+        ],
+        "pdftex": [
+          41
+        ]
+      }
+    },
+    {
+      "id": "2502.00638v1",
+      "suite": "compatibility",
+      "main": "Lucant_nocomments.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 750.592866,
+      "pdftex_ms": 1174.84737,
+      "ratio": 0.6388854290068334,
+      "paired_median_ratio": 0.6408830933101604,
+      "pages": {
+        "native": [
+          27
+        ],
+        "pdftex": [
+          27
+        ]
+      }
+    },
+    {
+      "id": "2502.02870v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 608.705821,
+      "pdftex_ms": 887.088795,
+      "ratio": 0.6861836429801822,
+      "paired_median_ratio": 0.6874082633407628,
+      "pages": {
+        "native": [
+          24
+        ],
+        "pdftex": [
+          24
+        ]
+      }
+    }
+  ]
+}
