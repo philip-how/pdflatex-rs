@@ -6,7 +6,7 @@ The workflow for this project was initially Deepseek V4.1 1017 in a loop alone, 
 
 The current engine itself used Claude Opus 5.5 and GPT 6.1 Sol managers (switching due to usage limits), Deepseek V4.1 Flash 1017 implementation agents and GPT 6.1 Sol/Grok 4.7 reviewer agents. The interactive preview progress was primarily done by a GPT 6.2 Sol manager and Gemini 4 Neon, which was much more capable of finding significantly more ways to increase performance compared to DeepSeek.
 
-Cold compile performance is roughly on par with base pdfTeX and is probably the main area for future progress, which may still have knock on benefits for the interactive preview performance too. Performance is sufficient for near-real time editing at the moment but there is still some progress needed to reach true real time editing, particularly with the WASM performance penalty.
+Cold compile performance is 40-60% faster than base pdfTeX but is probably still the main area for future progress, which may still have knock on benefits for the interactive preview performance too. Performance is sufficient for near-real time editing at the moment but there is still some progress needed to reach true real time editing, particularly with the WASM performance penalty.
 
 The rest of this README was written by AI.
 
