@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>pdflatex-rs — Real LaTeX, 8–10× Faster to Preview</title>
-  <meta name="description" content="A from-scratch TeX82, e-TeX, and pdfTeX engine in Rust that runs real LaTeX natively—8–10× faster warm-preview engine (28–34 ms vs. 279–285 ms, pixel-identical to pdfTeX) and live CLI watch previews via pdflatex-rs preview --watch.">
+  <title>pdflatex-rs — Real LaTeX in Rust</title>
+  <meta name="description" content="A pure-Rust pdfLaTeX-compatible typesetting engine that runs real LaTeX natively—1.50× median cold-compile speedup over pdfTeX across 24 documents (0.665× wall time) and 8–10× faster warm interactive previews (28–34 ms vs. 279–285 ms), with exact PDF parity.">
   <meta name="theme-color" content="#f7f2e8">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
@@ -20,6 +20,7 @@
       </a>
       <nav class="site-nav" aria-label="Primary">
         <a href="#specimen">Specimen</a>
+        <a href="#cold-compile">Cold Compile</a>
         <a href="#warm-preview">Warm Preview</a>
         <a href="#build">Build &amp; Run</a>
       </nav>
@@ -34,16 +35,17 @@
     <section class="hero" aria-labelledby="hero-heading">
       <div class="container hero-grid">
         <div>
-          <h1 id="hero-heading">Real LaTeX, 8&ndash;10&times; faster to preview.</h1>
+          <h1 id="hero-heading">Real LaTeX in Rust, faster to compile and preview.</h1>
           <p class="hero-lead">
-            A from-scratch TeX engine in Rust.
+            A pure-Rust TeX engine with exact <code>pdfTeX</code> output parity.
+            Cold compiles are faster than <code>pdfTeX</code> on all 24 benchmarked documents
+            (median <strong>0.665&times;</strong> wall time, <strong>1.50&times; faster</strong>).
             Its warm-preview engine renders edits on a 27-page arXiv paper to a
             cropped viewport in <strong>28&ndash;34&nbsp;ms vs. 279&ndash;285&nbsp;ms</strong>
-            for fresh <code>pdfTeX</code> with zero differing pixels. Run <code>pdflatex-rs preview --watch</code>
-            for live previews, or compile the full document to PDF.
+            for fresh <code>pdfTeX</code> with zero differing pixels.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#warm-preview">See the benchmark</a>
+            <a class="btn btn-primary" href="#cold-compile">See the benchmarks</a>
             <a class="btn btn-secondary" href="#preview-cli">Try preview --watch</a>
           </div>
           <p class="repo-note">
@@ -86,7 +88,7 @@
             <!-- Step 3: pdflatex-rs -->
             <rect x="249" y="83" width="193" height="58" rx="2" fill="#1c1916" stroke="#1c1916"/>
             <text x="261" y="102" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#f2a199">crates/pdflatex-rs</text>
-            <text x="261" y="119" font-family="Georgia, serif" font-size="11" fill="#fffdf7">TeX82 · e-TeX · pdfTeX VM</text>
+            <text x="261" y="119" font-family="Georgia, serif" font-size="11" fill="#fffdf7">Pure-Rust pdfLaTeX VM</text>
             <text x="261" y="133" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" fill="#c7beb0">Dumps &amp; loads genuine .lfmt</text>
 
             <!-- Arrow 3 -->
@@ -220,9 +222,200 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
     </section>
 
     <!-- ================================================================
-         § 2 · Warm Preview Benchmark
+         § 2 · Cold Compile Benchmark (24-document corpus)
          ================================================================ -->
-    <section class="section section-tinted" id="warm-preview" aria-labelledby="bench-heading">
+    <section class="section section-tinted" id="cold-compile" aria-labelledby="cold-heading">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="cold-heading">1.50&times; faster cold compiles across 24 documents</h2>
+          <p>Published fat-LTO + PGO build (<code>3e1cab74</code>) vs. TinyTeX <code>pdfTeX 1.40.29</code> across 379 pages (5 smoke fixtures, 8 texbench papers, 11 arXiv papers): faster on 24 of 24 documents with a median wall-time ratio of <strong>0.665&times;</strong> (33.5% less time; range 0.358&times;&ndash;0.867&times;) and 24/24 parity gates passed.</p>
+        </div>
+
+        <div class="bench-card">
+          <div class="bench-toolbar">
+            <div class="bench-toolbar-meta">
+              <strong>Representative long papers</strong> &middot; Intel Core i5-1135G7 (4 cores / 8 threads) &middot; 5 measured alternating pairs after 2 warm-ups
+            </div>
+          </div>
+
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title"><code>attention</code> (15 pages, texbench)</h3>
+                <span class="bench-group-sub">Unpinned with background PDF deflate workers; single-core (<code>taskset -c 0</code>): 547.7 vs. 758.7 ms (0.722&times;, 1.39&times; faster)</span>
+              </div>
+              <span class="speedup-pill">2.32&times; faster</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>pdflatex-rs (PGO)</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdflatex-rs median on attention: 326.6 milliseconds (27.2% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 27.22%;"></div>
+              </div>
+              <div class="bench-value accent">326.6 ms</div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX 1.40.29</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX median on attention: 756.7 milliseconds (63.1% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 63.06%;"></div>
+              </div>
+              <div class="bench-value">756.7 ms</div>
+            </div>
+          </div>
+
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title"><a href="https://arxiv.org/abs/2502.00638v1"><code>2502.00638v1</code></a> (27 pages, arXiv math.NT)</h3>
+                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 750.6 vs. 1174.8 ms (0.639&times;, 1.57&times; faster)</span>
+              </div>
+              <span class="speedup-pill">1.82&times; faster</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>pdflatex-rs (PGO)</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdflatex-rs median on 2502.00638v1: 639.0 milliseconds (53.3% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 53.25%;"></div>
+              </div>
+              <div class="bench-value accent">639.0 ms</div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX 1.40.29</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX median on 2502.00638v1: 1162.4 milliseconds (96.9% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 96.87%;"></div>
+              </div>
+              <div class="bench-value">1162.4 ms</div>
+            </div>
+          </div>
+
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title"><a href="https://arxiv.org/abs/2502.02870v1"><code>2502.02870v1</code></a> (24 pages, arXiv stat.ML)</h3>
+                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 608.7 vs. 887.1 ms (0.686&times;, 1.46&times; faster)</span>
+              </div>
+              <span class="speedup-pill">1.47&times; faster</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>pdflatex-rs (PGO)</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdflatex-rs median on 2502.02870v1: 598.2 milliseconds (49.9% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 49.85%;"></div>
+              </div>
+              <div class="bench-value accent">598.2 ms</div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX 1.40.29</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX median on 2502.02870v1: 879.7 milliseconds (73.3% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 73.31%;"></div>
+              </div>
+              <div class="bench-value">879.7 ms</div>
+            </div>
+          </div>
+
+          <div class="bench-group">
+            <div class="bench-group-head">
+              <div>
+                <h3 class="bench-group-title"><code>higgs</code> (41 pages, texbench)</h3>
+                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 341.8 vs. 475.3 ms (0.719&times;, 1.39&times; faster)</span>
+              </div>
+              <span class="speedup-pill">1.45&times; faster</span>
+            </div>
+
+            <div class="bench-row bar-lrs">
+              <div class="bench-label">
+                <strong>pdflatex-rs (PGO)</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdflatex-rs median on higgs: 326.4 milliseconds (27.2% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 27.20%;"></div>
+              </div>
+              <div class="bench-value accent">326.4 ms</div>
+            </div>
+
+            <div class="bench-row bar-pdftex">
+              <div class="bench-label">
+                <strong>pdfTeX 1.40.29</strong>
+              </div>
+              <div
+                class="bar-track"
+                role="img"
+                aria-label="pdfTeX median on higgs: 471.9 milliseconds (39.3% of 1200 ms scale)">
+                <div class="bar-total" style="--total-pct: 39.33%;"></div>
+              </div>
+              <div class="bench-value">471.9 ms</div>
+            </div>
+          </div>
+
+          <div class="bench-scale" aria-hidden="true">
+            <span class="scale-spacer"></span>
+            <div class="scale-ticks">
+              <span>0 ms</span>
+              <span>400 ms</span>
+              <span>800 ms</span>
+              <span>1200 ms</span>
+            </div>
+            <span class="scale-spacer"></span>
+          </div>
+
+          <div class="bench-legend">
+            <span class="legend-item">
+              <span class="swatch swatch-lrs" aria-hidden="true"></span>
+              pdflatex-rs (fat-LTO + PGO)
+            </span>
+            <span class="legend-item">
+              <span class="swatch swatch-pdftex" aria-hidden="true"></span>
+              pdfTeX 1.40.29 (TeX Live 2026)
+            </span>
+          </div>
+        </div>
+
+        <p class="specimen-caption">
+          <span>Suite medians: 0.438&times; (2.28&times;) on 5 smoke fixtures, 0.590&times; (1.70&times;) on 8 texbench papers, 0.673&times; (1.49&times;) on 11 arXiv papers. <code>pdflatex-rs</code> offloads PDF stream deflation to up to <code>min(cores&nbsp;&minus;&nbsp;1,&nbsp;3)</code> background threads (up to 3 workers here; single-core runs spawn none), while <code>pdfTeX</code> is single-threaded.</span>
+          <span><a href="benchmark.html#cold-compile">All 24 documents &amp; method</a></span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         § 3 · Warm Preview Benchmark
+         ================================================================ -->
+    <section class="section" id="warm-preview" aria-labelledby="bench-heading">
       <div class="container">
         <div class="section-head">
           <h2 id="bench-heading">28&ndash;34 ms from edit to pixels</h2>
@@ -383,15 +576,15 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
 
         <p class="specimen-caption">
           <span>Historical cropped 900&times;600 engine-to-RGBA benchmark (median of five paired edits on <a href="https://arxiv.org/abs/2401.02010">arXiv 2401.02010</a>; both arms drove the same warm Poppler renderer), separate from CLI save-to-PNG timings below.</span>
-          <span><a href="benchmark.html">Benchmark &amp; raw timings</a></span>
+          <span><a href="benchmark.html#interactive-preview">Interactive benchmark &amp; raw timings</a></span>
         </p>
       </div>
     </section>
 
     <!-- ================================================================
-         § 3 · Build & Run Locally
+         § 4 · Build & Run Locally
          ================================================================ -->
-    <section class="section" id="build" aria-labelledby="build-heading">
+    <section class="section section-tinted" id="build" aria-labelledby="build-heading">
       <div class="container">
         <div class="section-head">
           <h2 id="build-heading">Build and run</h2>
@@ -403,7 +596,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="step-num" aria-hidden="true">1</div>
             <div class="step-body">
               <h3>Build the engine</h3>
-              <p>TinyTeX under <code>~/.TinyTeX</code> is found automatically; otherwise point <code>PDFLATEX_RS_TINYTEX_BIN</code> at your TeX binary directory.</p>
+              <p>TinyTeX under <code>~/.TinyTeX</code> is found automatically; otherwise point <code>PDFLATEX_RS_TINYTEX_BIN</code> at your TeX binary directory. For the published fat-LTO + PGO build, run <code>scripts/build-pgo.sh /path/to/pdflatex.lfmt</code> after dumping the format below.</p>
               <div class="cmd-block">
                 <div class="cmd-bar">
                   <span>shell &middot; build</span>
