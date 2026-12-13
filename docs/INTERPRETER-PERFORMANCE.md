@@ -95,3 +95,146 @@ The final candidate used 30 alternating fresh-process pairs per comparison.
 Both benchmark PDFs were byte-identical to master and passed the pdfTeX PDF checks. Raw benchmark samples and gate logs are in `.tools/macro-arguments` in the implementation worktree.
 
 The follow-up passed 346 gated traces, 339 format-reload comparisons, 27 format tests, 274 PDF shipout cases, 13 installed-LaTeX PDF parity tests, and 32 expansion, input, and node unit tests. The candidate and master produce the same normalized log for the one ungated trace mismatch. All 11 compatibility papers produced byte-identical native PDFs and matched the retained pdfTeX references on page boxes, normalized streams, and 144 DPI rasters across 198 pages.
+
+## Node layout and interpreter probes from `ea217dc4`
+
+Each row uses 24 alternating fresh-process pairs on CPU 2 after four warm-up
+pairs, with a warm page cache and the same schema-34 LaTeX format. Generated
+files were removed before each process. Candidate and comparison columns give
+medians in milliseconds. The percentage is the median of the within-pair time
+ratios. Negative percentages favor the candidate.
+
+| Probe | Compared with | Paper candidate / comparison | Paper paired change | Article candidate / comparison | Article paired change | Decision on `ea217dc4` |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Box `UnsetNode`, `NoadNode` and `PdfWhatsit` (`601eb63d`) | `ea217dc4` | 240.028 / 241.579 | −0.38% | 25.280 / 25.477 | −1.02% | Keep |
+| Repeat the 56-byte node layout | `ea217dc4` | 237.272 / 238.434 | −0.56% | 24.741 / 24.943 | −0.73% | Confirmed |
+| Also box horizontal and vertical box records and insertion split-top glue (`4507fb76`) | 56-byte layout | 237.313 / 235.798 | +0.58% | 24.701 / 24.727 | −0.30% | Drop |
+| Read macro parameter references in the fast scanner (`82debf63`) | 56-byte layout | 236.139 / 237.554 | −0.72% | 24.588 / 24.706 | −0.58% | Keep |
+| Reuse character and ligature-stack scratch buffers (`ba9ad177`) | Fast parameter scanner | 239.550 / 237.845 | +0.61% | 25.189 / 25.102 | +0.32% | Drop |
+| Statically dispatch conditional, noexpand and expandafter primitives and skip safe scanner-state saves (`5bbd6065`) | Fast parameter scanner | 238.325 / 234.319 | +1.64% | 24.863 / 24.527 | +1.44% | Drop |
+| Expand consecutive `\expandafter` commands iteratively (`29d8d228`) | Fast parameter scanner | 237.258 / 237.325 | −0.22% | 28.479 / 28.595 | −0.67% | Repeated |
+| Repeat iterative `\expandafter` | Fast parameter scanner | 234.951 / 234.483 | +0.20% | 24.636 / 24.637 | −0.22% | Drop |
+
+On x86-64, `size_of::<Option<NodeSlot>>()` was 112, 56 and 48 bytes
+in the original and the two prototypes, respectively. The runtime
+`Node` shrank from 104 to 48 bytes in the first prototype.
+The boxed payloads are reconstructed from the same format records
+on load. The parameter scanner pushes the existing parameter span
+and continues reading in the same call. It preserves the original
+stack handling on exhausted macro bodies, alignment templates and
+exceptional tokens.
+
+The static dispatch row uses the repeat after a concurrent PDF test run
+inflated the first campaign's run times. Iteration used four inline slots
+for postponed tokens with overflow storage for longer runs. Its repeat
+found no clear win. The nested-conditional and nine-token spill traces
+matched the preceding engine.
+
+### Timing recheck after the upstream merge
+
+The final timing reference was a fresh build of `881a5da7`, which includes
+the font loading, Type 1 subsetting and PDF writer changes. Each row
+again compares 24 alternating fresh-process pairs per input, with the
+same format and CPU affinity. The three recheck rows wait for Rust
+builds to finish and repeat pairs affected by CPU contention.
+
+| Candidate vs. `881a5da7` | Paper candidate / baseline | Paper paired change | Article candidate / baseline | Article paired change |
+| --- | ---: | ---: | ---: | ---: |
+| Both provisional changes, initial post-merge comparison | 253.623 / 250.908 ms | +0.35% | 29.777 / 29.702 ms | +0.44% |
+| Both provisional changes, quiet repeat | 230.790 / 229.906 ms | +0.32% | 23.682 / 23.842 ms | −0.72% |
+| 56-byte node slots alone | 235.114 / 234.106 ms | −0.12% | 24.384 / 24.519 ms | −0.49% |
+| Fast parameter scanner alone | 247.130 / 244.334 ms | +0.78% | 30.327 / 29.884 ms | −0.24% |
+
+The node layout's individual timings were inconclusive on both inputs.
+The parameter scanner alone slowed the paper, and the combined build
+also slowed it in both comparisons. The final branch reverts both
+provisional changes. The working tree's production sources match
+`881a5da7`.
+
+### Macro shape census
+
+The counter build used `ea217dc4` and the same schema-34 format. It compiled
+2401.02010 from clean generated files and 2611.14493 with the prepared ACM
+source, bibliography and warm auxiliary files. The two output PDFs were
+byte-identical to the uninstrumented engine's 27- and 10-page PDFs. The
+temporary instrumentation is on `t3/probe-interpreter-macro-shapes` at
+`e4bca538`.
+
+A call is attributed to the control sequence and its definition shape at
+entry. `Empty` and `SingleToken` take no parameters. `Gobble(n)` discards
+`n` undelimited arguments and `Select(n)` expands to just one of them.
+`Undelimited(n)` includes the remaining macros with `n` undelimited
+parameters, including zero. A conditional selector has a leading
+conditional and a balanced outer `\if...\else...\fi` whose two branches
+end in opposite `\expandafter\@firstoftwo` and
+`\expandafter\@secondoftwo` selectors. Classification uses the current
+command meanings at macro entry.
+
+Source reads count the replacement and substituted parameter tokens
+consumed from a macro's input frames. The denominator includes all tokens
+consumed from lists, inline backups and parameter frames, including the
+bulk scans for arguments, token assignments, skipped branches and control
+sequence names. Argument scan reads count the same underlying stream from
+the receiving macro's point of view. The two read shares can overlap.
+
+| Shape | 2401.02010 calls | Source reads | Argument scan reads | 2611.14493 calls | Source reads | Argument scan reads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empty | 31,637 (5.34%) | 0 | 0 | 39,245 (2.82%) | 0 | 0 |
+| SingleToken | 39,803 (6.72%) | 39,803 (0.26%) | 0 | 47,852 (3.44%) | 47,852 (0.11%) | 0 |
+| Gobble | 29,747 (5.02%) | 0 | 404,662 (2.67%) | 54,442 (3.91%) | 0 | 975,742 (2.16%) |
+| Select | 43,452 (7.34%) | 792,181 (5.23%) | 1,524,344 (10.07%) | 96,550 (6.94%) | 2,496,532 (5.53%) | 4,441,016 (9.83%) |
+| Undelimited | 376,334 (63.57%) | 11,115,566 (73.42%) | 3,137,796 (20.73%) | 901,470 (64.81%) | 29,475,755 (65.27%) | 7,110,224 (15.74%) |
+| Conditional selector | 1,501 (0.25%) | 68,055 (0.45%) | 9,533 (0.06%) | 15,945 (1.15%) | 381,749 (0.85%) | 116,174 (0.26%) |
+| Other | 69,508 (11.74%) | 2,125,118 (14.04%) | 1,635,925 (10.81%) | 235,336 (16.92%) | 9,879,204 (21.88%) | 5,606,144 (12.41%) |
+| **Requested shapes** | **522,474 (88.26%)** | **12,015,605 (79.37%)** | **5,076,335 (33.53%)** | **1,155,504 (83.08%)** | **32,401,888 (71.75%)** | **12,643,156 (28.00%)** |
+
+The first paper made 591,982 calls to 3,625 distinct control sequences and
+consumed 15,139,597 tokens from input lists. The second made 1,390,840
+calls to 7,000 distinct control sequences and consumed 45,159,874 such tokens.
+`Undelimited(0)` contributed 174,518 calls and 3,238,829 source reads on the
+first paper and 411,727 calls and 10,806,644 source reads on the second.
+`Gobble(1)` and `Select(2)` were the most common arities in their
+respective classes on both inputs. `\use_none:n` led the call counts on
+2401.02010 with 18,095 calls, and `\iterate` led on 2611.14493 with
+35,915 calls. The per-macro TSVs and per-arity counts are in
+`.tools/interpreter-probes` in the implementation worktree.
+
+<details>
+<summary>Counts by arity</summary>
+
+Each pair of counts is 2401.02010 / 2611.14493.
+
+| Arity | Gobble calls | Select calls | Select source reads | Undelimited calls | Undelimited source reads |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 / 0 | 0 / 0 | 0 / 0 | 174,518 / 411,727 | 3,238,829 / 10,806,644 |
+| 1 | 22,305 / 43,210 | 6,505 / 14,518 | 213,038 / 467,060 | 115,223 / 236,991 | 3,705,988 / 7,509,199 |
+| 2 | 6,660 / 6,961 | 34,687 / 78,510 | 558,029 / 1,842,283 | 55,895 / 166,678 | 2,231,939 / 6,128,840 |
+| 3 | 336 / 3,749 | 2,097 / 2,693 | 20,344 / 183,367 | 19,827 / 65,264 | 826,519 / 3,489,681 |
+| 4 | 412 / 217 | 163 / 738 | 770 / 3,636 | 5,237 / 14,910 | 425,044 / 1,119,540 |
+| 5 | 0 / 0 | 0 / 91 | 0 / 186 | 2,676 / 2,975 | 343,597 / 307,939 |
+| 6 | 3 / 25 | 0 / 0 | 0 / 0 | 1,837 / 892 | 202,098 / 61,271 |
+| 7 | 30 / 262 | 0 / 0 | 0 / 0 | 221 / 364 | 93,279 / 21,940 |
+| 8 | 1 / 1 | 0 / 0 | 0 / 0 | 239 / 351 | 24,293 / 5,531 |
+| 9 | 0 / 17 | 0 / 0 | 0 / 0 | 661 / 1,318 | 23,980 / 25,170 |
+
+</details>
+
+### Correctness gates
+
+The combined provisional build and the final branch each passed all 346
+gated trace fixtures, 339 format-reload comparisons, 27 format tests,
+274 PDF shipout tests, 13 installed-LaTeX PDF parity tests, and 32
+expansion, input and node unit tests. The existing ungated
+`15-page-tracingoutput` mismatch reproduced identically on the final
+branch and `881a5da7`.
+
+Each build produced byte-identical PDFs to `881a5da7` on all 11
+compatibility papers after two passes. All 198 pages matched the
+retained pdfTeX references on media boxes, normalized streams and
+144 DPI rasters. The final branch also matched both benchmark PDFs
+byte for byte and passed their pdfTeX checks. The independently
+built release executables for the final branch and `881a5da7` were
+byte-identical.
+
+Raw timing pairs, per-macro counts, build commands and gate logs are
+in `.tools/interpreter-probes` in the implementation worktree.
