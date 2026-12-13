@@ -34,6 +34,7 @@ fi
 tex_bin=${PDFLATEX_RS_TINYTEX_BIN:-${LRS_TINYTEX_BIN:-"$HOME/.TinyTeX/bin/${host%%-*}-linux"}}
 if [[ -d $tex_bin ]]; then export PATH="$tex_bin:$PATH"; fi
 command -v bibtex >/dev/null || { printf 'Cannot find bibtex for training\n' >&2; exit 1; }
+command -v python3 >/dev/null || { printf 'Cannot find python3 for training\n' >&2; exit 1; }
 
 work=$(mktemp -d "$output/training.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -59,8 +60,8 @@ export SOURCE_DATE_EPOCH=946684800 FORCE_SOURCE_DATE=1 TZ=UTC LC_ALL=C
 
 train() (
     cd "$1"
-    local document=$2 label=$3 pass
-    for pass in 1 2; do
+    local document=$2 label=$3 passes=${4:-2} pass
+    for ((pass = 1; pass <= passes; pass++)); do
         printf 'Training on %s (pass %s)\n' "$label" "$pass"
         rm -f "$document.pdf"
         if ! LLVM_PROFILE_FILE="$work/raw/$label-$pass-%m.profraw" \
@@ -79,7 +80,8 @@ train() (
     done
 )
 
-# The benchmark paper (2401.02010) and the one-page Hello World are held out.
+# The benchmark paper (2401.02010), one-page Hello World, and the image-heavy
+# corpus papers (attention, higgs, 2502.02811v1, 2502.00638v1, ...) are held out.
 cp -R bench/texbench/fixtures "$work/smoke"
 for fixture in text math layout graphics bibliography; do
     train "$work/smoke" "$fixture" "$fixture"
@@ -90,6 +92,9 @@ for paper in ricci bert; do
     cp -R "bench/texbench/.cache/sources/$paper" "$work/$paper"
     train "$work/$paper" main "$paper"
 done
+python3 scripts/pgo-workload.py "$work/media" crates/pdflatex-rs/tests/pdf/assets
+train "$work/media" figures media-figures 1
+train "$work/media" media-paper media-paper
 
 "$profdata" merge -o "$work/merged.profdata" "$work/raw/"*.profraw
 # A changed profile needs a different rustc flag for Cargo to rebuild the binary.
@@ -98,8 +103,13 @@ mkdir -p "$output/profiles"
 profile="$output/profiles/${profile_digest%% *}.profdata"
 mv -f "$work/merged.profdata" "$profile"
 printf 'Building the optimized engine\n'
+# Keep the zlib-rs match search on the regular fat-LTO pipeline. The PGO
+# pipeline emits a slower inner loop for large image streams, even with image
+# coverage. Use a separate Cargo cache from full-PGO builds.
+optimized="$output/optimized-without-zlib-pgo"
+PDFLATEX_RS_PGO_RUSTC="$compiler" RUSTC="$root/scripts/rustc-pgo.sh" \
 CARGO_ENCODED_RUSTFLAGS="${flags}-Cprofile-use=$profile" \
-    "${build[@]}" --target-dir "$output/optimized"
-cp "$output/optimized/$host/dist/pdflatex-rs" "$work/pdflatex-rs"
+    "${build[@]}" --target-dir "$optimized"
+cp "$optimized/$host/dist/pdflatex-rs" "$work/pdflatex-rs"
 mv -f "$work/pdflatex-rs" "$output/pdflatex-rs"
 printf '%s\n' "$output/pdflatex-rs"
