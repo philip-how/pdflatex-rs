@@ -12,7 +12,10 @@ at most two compiling agents.
 
 2026-12-13: the user approved Gemini 4 Neon High (antigravity) for regular use.
 All README, website and other prose writing goes to Neon, not Sol ("sol is not
-good at writing"). Sol does engineering and reviews. Neon's open-ended perf
+good at writing"). The user has much more Neon usage than Sol and rates Neon
+better on most tasks: Neon is the default worker; use Sol mainly to review large
+or risky Neon branches (its first review found a dangling-pointer bug and two
+ls-R lookup mismatches). Skip reviews that aren't surfacing important issues. Neon's open-ended perf
 branch t3/93deb5cf (claimed article -25%, paper -9%) is under Sol review
 before merge.
 
