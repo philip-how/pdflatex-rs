@@ -9,6 +9,7 @@
 use crate::Vm;
 use crate::cmd::*;
 use crate::eqtb::*;
+use crate::font_expand::FontSubstitution;
 use crate::ids::*;
 use crate::token::*;
 
@@ -2705,6 +2706,8 @@ impl Vm {
         let mut font_stretch = 0i32;
         let mut font_shrink = 0i32;
         let font_expand_ratio = font_expand_ratio_in;
+        let mut substitution = (m == PackMode::SubstExFont)
+            .then(|| FontSubstitution::new(font_expand_ratio, self.font_expand.cache_generation()));
         let mut prev_char_p: Option<NodeId> = None;
         while let Some(id) = p {
             let next = self.nodes.link(id);
@@ -2732,23 +2735,34 @@ impl Vm {
                 continue;
             }
             match node {
-                Some(Node::Char { font, character }) => {
-                    if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont) {
+                Some(Node::Char {
+                    mut font,
+                    character,
+                }) => {
+                    if let Some(substitution) = &mut substitution {
                         prev_char_p = Some(id);
-                        if m == PackMode::CalExpandRatio {
-                            font_stretch += self.char_stretch(font, character);
-                            font_shrink += self.char_shrink(font, character);
-                        } else {
-                            self.do_subst_font(id, font_expand_ratio);
+                        let variant = substitution.resolve(self, font, character);
+                        if variant != font {
+                            if let Some(Node::Char {
+                                font: node_font, ..
+                            }) = self.nodes.get_mut(id)
+                            {
+                                *node_font = variant;
+                            }
+                            font = variant;
                         }
                     }
-                    let (font, character) = match self.nodes.get(id) {
-                        Some(Node::Char { font, character }) => (*font, *character),
-                        _ => (font, character),
-                    };
-                    x += self.font(font).char_width(character);
-                    h = h.max(self.font(font).char_height(character));
-                    d = d.max(self.font(font).char_depth(character));
+                    let metrics = self.font(font);
+                    let width = metrics.char_width(character);
+                    if m == PackMode::CalExpandRatio {
+                        prev_char_p = Some(id);
+                        let (stretch, shrink) = self.char_expansion(font, character, width);
+                        font_stretch += stretch;
+                        font_shrink += shrink;
+                    }
+                    x += width;
+                    h = h.max(metrics.char_height(character));
+                    d = d.max(metrics.char_depth(character));
                 }
                 Some(Node::HList(b)) | Some(Node::VList(b)) => {
                     x += b.width;
@@ -2852,7 +2866,10 @@ impl Vm {
                         x += width;
                     }
                     PackMode::SubstExFont => {
-                        let new_font = self.subst_font_for(font, character, font_expand_ratio);
+                        let new_font = substitution
+                            .as_mut()
+                            .unwrap()
+                            .resolve(self, font, character);
                         let new_width = -self.font_char_pw(new_font, character, side);
                         if let Some(Node::MarginKern { width, font, .. }) = self.nodes.get_mut(id) {
                             *font = new_font;
@@ -2884,14 +2901,9 @@ impl Vm {
                 Some(Node::Ligature {
                     font, character, ..
                 }) => {
-                    if matches!(m, PackMode::CalExpandRatio | PackMode::SubstExFont) {
+                    if let Some(substitution) = &mut substitution {
                         prev_char_p = Some(id);
-                        if m == PackMode::CalExpandRatio {
-                            font_stretch += self.char_stretch(font, character);
-                            font_shrink += self.char_shrink(font, character);
-                        } else {
-                            self.do_subst_font(id, font_expand_ratio);
-                        }
+                        self.do_subst_font(id, substitution);
                     }
                     let (font, character) = match self.nodes.get(id) {
                         Some(Node::Ligature {
@@ -2899,13 +2911,21 @@ impl Vm {
                         }) => (*font, *character),
                         _ => (font, character),
                     };
-                    x += self.font(font).char_width(character);
-                    h = h.max(self.font(font).char_height(character));
-                    d = d.max(self.font(font).char_depth(character));
+                    let metrics = self.font(font);
+                    let width = metrics.char_width(character);
+                    if m == PackMode::CalExpandRatio {
+                        prev_char_p = Some(id);
+                        let (stretch, shrink) = self.char_expansion(font, character, width);
+                        font_stretch += stretch;
+                        font_shrink += shrink;
+                    }
+                    x += width;
+                    h = h.max(metrics.char_height(character));
+                    d = d.max(metrics.char_depth(character));
                 }
                 Some(Node::Disc { .. }) => {
-                    if m == PackMode::SubstExFont {
-                        self.do_subst_font(id, font_expand_ratio);
+                    if let Some(substitution) = &mut substitution {
+                        self.do_subst_font(id, substitution);
                     }
                 }
                 _ => {}

@@ -7,10 +7,8 @@
 //! fitness classes, demerits and three passes (pre-tolerance, tolerance with
 //! hyphenation, emergency stretch).
 //!
-//! pdfTeX's font expansion/protrusion hooks are deliberately not active in
-//! this slice; the break-width computations already keep the glyph-level
-//! width in one place so `hpack` can later take over the pdfTeX adjustment
-//! pass without changing the API.
+//! pdfTeX's font expansion and protrusion feed the line breaker's width and
+//! badness calculations, then `hpack` applies the selected adjustments.
 
 use crate::Vm;
 use crate::arith;
@@ -1243,6 +1241,84 @@ impl EdgeChar {
             EdgeChar::LigatureInterior { .. } => 0,
         }
     }
+
+    /// One edge's contribution to `cal_margin_kern_var` (`pdftex.web:20623`).
+    /// pdfTeX uses `left_pw` for both margins, including for ligature interiors.
+    fn margin_kern_variations(self, vm: &mut Vm) -> ((i32, i32), bool) {
+        use crate::nodes::MarginSide::Left;
+        let (font, character) = (self.font(), self.character());
+        let base = self.left_pw(vm);
+        let expanded = vm.subst_font_for(font, character, 1000);
+        let stretch = if expanded != font {
+            base - vm.font_char_pw(expanded, character, Left)
+        } else {
+            0
+        };
+        let shrunk = vm.subst_font_for(font, character, -1000);
+        let shrink = if shrunk != font {
+            vm.font_char_pw(shrunk, character, Left) - base
+        } else {
+            0
+        };
+        (
+            (stretch, shrink),
+            expanded != FontId::NULL && shrunk != FontId::NULL && !vm.done,
+        )
+    }
+}
+
+/// The right margin usually depends only on the current breakpoint. A
+/// skippable tail or nested hlist can require a search bounded by the active
+/// line's start.
+enum BreakRightEdge {
+    Fixed(Option<NodeId>),
+    Search(NodeId),
+}
+
+/// Memoized measurements of one edge during a call to `try_break_inner`.
+#[derive(Default)]
+struct EdgeProtrusion {
+    node: Option<NodeId>,
+    character: Option<EdgeChar>,
+    width: i32,
+    width_generation: u64,
+    variations: Option<(u64, (i32, i32))>,
+}
+
+impl EdgeProtrusion {
+    fn width(&mut self, vm: &Vm, node: Option<NodeId>, side: crate::nodes::MarginSide) -> i32 {
+        let generation = vm.font_expand.cache_generation();
+        if self.node != node || self.width_generation != generation {
+            let (character, width) = LineBreaker::char_pw(vm, node, side);
+            *self = Self {
+                node,
+                character,
+                width,
+                width_generation: generation,
+                variations: None,
+            };
+        }
+        self.width
+    }
+
+    fn variations(&mut self, vm: &mut Vm) -> (i32, i32) {
+        let Some(character) = self.character else {
+            return (0, 0);
+        };
+        let generation = vm.font_expand.cache_generation();
+        if let Some((cached_generation, result)) = self.variations {
+            if generation == cached_generation {
+                return result;
+            }
+        }
+        let (result, succeeded) = character.margin_kern_variations(vm);
+        // A missing TFM can report an error and leave the engine running.
+        // A reused TFM can rebind an existing font during substitution.
+        if succeeded && generation == vm.font_expand.cache_generation() {
+            self.variations = Some((generation, result));
+        }
+        result
+    }
 }
 
 struct LineBreaker<'a> {
@@ -1281,8 +1357,6 @@ struct LineBreaker<'a> {
     /// The node preceding `cur_p` in the paragraph list, as pdfTeX's global
     /// `prev_p` is used by `total_pw` (`pdftex.web:24665`).
     prev_p: Option<NodeId>,
-    last_leftmost_char: Option<EdgeChar>,
-    last_rightmost_char: Option<EdgeChar>,
 
     easy_line: i32,
     last_special_line: i32,
@@ -1360,8 +1434,6 @@ impl<'a> LineBreaker<'a> {
             no_shrink_error_yet: true,
             cur_p: None,
             prev_p: None,
-            last_leftmost_char: None,
-            last_rightmost_char: None,
             easy_line: 0,
             last_special_line: 0,
             first_width: 0,
@@ -1396,7 +1468,8 @@ impl<'a> LineBreaker<'a> {
         self.init_background();
         // pdftex.web `<Get ready to start>`: these are initialized once per
         // line_break, not per pass.
-        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1 {
+        let level2 = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
+        if level2 {
             self.max_stretch_ratio = -1;
             self.max_shrink_ratio = -1;
             self.cur_font_step = -1;
@@ -1444,7 +1517,9 @@ impl<'a> LineBreaker<'a> {
                 let node = self.vm.nodes.get(p).cloned();
                 match node {
                     Some(Node::Char { .. }) => {
-                        self.prev_p = Some(p);
+                        let mut last = p;
+                        let mut expand_font = None;
+                        let mut expandable = false;
                         let mut q = Some(p);
                         while let Some(c) = q {
                             if self.vm.done {
@@ -1457,15 +1532,27 @@ impl<'a> LineBreaker<'a> {
                             };
                             let w = self.vm.font(font).char_width(character);
                             self.active_width[0] += w;
-                            if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
-                                && self.check_expand_pars(font)
-                            {
-                                self.prev_char_p = Some(c);
-                                self.active_width[6] += self.vm.char_stretch(font, character);
-                                self.active_width[7] += self.vm.char_shrink(font, character);
+                            if level2 {
+                                // This character run cannot change font
+                                // parameters or trigger font substitution.
+                                if expand_font != Some(font) {
+                                    expandable = self.check_expand_pars(font);
+                                    expand_font = Some(font);
+                                }
+                                if expandable {
+                                    self.prev_char_p = Some(c);
+                                    let (stretch, shrink) =
+                                        self.vm.char_expansion(font, character, w);
+                                    self.active_width[6] += stretch;
+                                    self.active_width[7] += shrink;
+                                }
                             }
+                            last = c;
                             q = self.vm.nodes.link(c);
                         }
+                        // The next breakpoint can start its right-edge scan
+                        // here instead of following the same run again.
+                        self.prev_p = Some(last);
                         cur_p = q;
                         continue;
                     }
@@ -1521,9 +1608,7 @@ impl<'a> LineBreaker<'a> {
                             }
                         }
                         self.active_width[0] += width;
-                        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
-                            && subtype == crate::nodes::NORMAL
-                        {
+                        if level2 && subtype == crate::nodes::NORMAL {
                             self.active_width[6] += self.vm.kern_stretch(self.prev_char_p, p);
                             self.active_width[7] += self.vm.kern_shrink(self.prev_char_p, p);
                         }
@@ -1531,13 +1616,13 @@ impl<'a> LineBreaker<'a> {
                     Some(Node::Ligature {
                         font, character, ..
                     }) => {
-                        self.active_width[0] += self.vm.font(font).char_width(character);
-                        if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1
-                            && self.check_expand_pars(font)
-                        {
+                        let w = self.vm.font(font).char_width(character);
+                        self.active_width[0] += w;
+                        if level2 && self.check_expand_pars(font) {
                             self.prev_char_p = Some(p);
-                            self.active_width[6] += self.vm.char_stretch(font, character);
-                            self.active_width[7] += self.vm.char_shrink(font, character);
+                            let (stretch, shrink) = self.vm.char_expansion(font, character, w);
+                            self.active_width[6] += stretch;
+                            self.active_width[7] += shrink;
                         }
                     }
                     Some(Node::Disc {
@@ -1545,7 +1630,6 @@ impl<'a> LineBreaker<'a> {
                         pre_break,
                         post_break,
                     }) => {
-                        let level2 = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
                         let mut disc_width = 0;
                         let mut disc_stretch = 0;
                         let mut disc_shrink = 0;
@@ -2032,21 +2116,25 @@ impl<'a> LineBreaker<'a> {
         let node = self.vm.nodes.get(id).cloned();
         match node {
             Some(Node::Char { font, character }) => {
-                *width += sign * self.vm.font(font).char_width(character);
+                let w = self.vm.font(font).char_width(character);
+                *width += sign * w;
                 if level2 && self.check_expand_pars(font) {
                     self.prev_char_p = Some(id);
-                    *stretch += sign * self.vm.char_stretch(font, character);
-                    *shrink += sign * self.vm.char_shrink(font, character);
+                    let (st, sh) = self.vm.char_expansion(font, character, w);
+                    *stretch += sign * st;
+                    *shrink += sign * sh;
                 }
             }
             Some(Node::Ligature {
                 font, character, ..
             }) => {
-                *width += sign * self.vm.font(font).char_width(character);
+                let w = self.vm.font(font).char_width(character);
+                *width += sign * w;
                 if level2 && self.check_expand_pars(font) {
                     self.prev_char_p = Some(id);
-                    *stretch += sign * self.vm.char_stretch(font, character);
-                    *shrink += sign * self.vm.char_shrink(font, character);
+                    let (st, sh) = self.vm.char_expansion(font, character, w);
+                    *stretch += sign * st;
+                    *shrink += sign * sh;
                 }
             }
             Some(Node::Kern { width: kw, subtype }) => {
@@ -2126,6 +2214,12 @@ impl<'a> LineBreaker<'a> {
         let mut old_l = 0i32;
         let mut line_width = 0i32;
         self.cur_active_width = self.active_width;
+        let protrude = self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 1;
+        let expand = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
+        let mut right_edge = None;
+        let mut line_edges = None;
+        let mut left_protrusion = EdgeProtrusion::default();
+        let mut right_protrusion = EdgeProtrusion::default();
 
         loop {
             let r = self.entry_link(prev_r);
@@ -2154,15 +2248,40 @@ impl<'a> LineBreaker<'a> {
                 self.compute_new_line_width(l, &mut old_l, &mut line_width);
             }
             let mut shortfall = line_width - self.cur_active_width[0];
-            let protrude = self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE);
-            if protrude > 1 {
-                shortfall += self.total_pw(r, self.cur_p);
+            if protrude {
+                use crate::nodes::MarginSide::{Left, Right};
+                let start = match self.break_node(r) {
+                    Some(passive) => self.passives[passive].cur_break,
+                    None => self.vm.nodes.link(self.temp_head),
+                };
+                let right_edge = right_edge.get_or_insert_with(|| self.break_right_edge());
+                // Fitness classes may have the same preceding breakpoint.
+                let (left, right) = match line_edges {
+                    Some((cached_start, left, right)) if cached_start == start => (left, right),
+                    _ => {
+                        let right = match *right_edge {
+                            BreakRightEdge::Fixed(node) => node,
+                            BreakRightEdge::Search(tail) => {
+                                self.find_protchar_right(start, Some(tail))
+                            }
+                        };
+                        let left = self.break_left_edge(start);
+                        line_edges = Some((start, left, right));
+                        (left, right)
+                    }
+                };
+                let left = left_protrusion.width(self.vm, left, Left);
+                let right = right_protrusion.width(self.vm, right, Right);
+                shortfall += left + right;
             }
-            if self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1 && shortfall != 0 {
+            if expand && shortfall != 0 {
                 let mut margin_kern_stretch = 0;
                 let mut margin_kern_shrink = 0;
-                if protrude > 1 {
-                    (margin_kern_stretch, margin_kern_shrink) = self.margin_kern_variations();
+                if protrude {
+                    let (left_stretch, left_shrink) = left_protrusion.variations(self.vm);
+                    let (right_stretch, right_shrink) = right_protrusion.variations(self.vm);
+                    margin_kern_stretch = left_stretch + right_stretch;
+                    margin_kern_shrink = left_shrink + right_shrink;
                 }
                 let total_font_stretch = self.cur_active_width[6] + margin_kern_stretch;
                 let total_font_shrink = self.cur_active_width[7] + margin_kern_shrink;
@@ -2338,141 +2457,78 @@ impl<'a> LineBreaker<'a> {
         Some(r)
     }
 
-    /// `total_pw` (`pdftex.web:24664`): protrusion at both edges of the line
-    /// from active node `q` to the current breakpoint `p`.  Used only when
-    /// `\pdfprotrudechars>1`.
-    fn total_pw(&mut self, q: usize, p: Option<NodeId>) -> i32 {
-        let mut l = match self.break_node(q) {
-            Some(passive) => self.passives[passive].cur_break,
-            None => self.vm.nodes.link(self.temp_head),
-        };
-        let base = self.prev_rightmost(self.prev_p, p);
-        let r = if let Some(pid) = p {
-            match self.vm.nodes.get(pid) {
-                Some(Node::Disc { pre_break, .. }) if pre_break.is_some() => {
-                    let mut last = pre_break.expect("non-empty pre-break");
-                    while let Some(next) = self.vm.nodes.link(last) {
-                        last = next;
-                    }
-                    Some(last)
-                }
-                _ => self.find_protchar_right(l, base),
+    /// The right half of `total_pw` (`pdftex.web:24664`). A nonempty
+    /// discretionary pre-break list supplies the edge directly. Otherwise
+    /// the scan starts at the node whose link points to the breakpoint.
+    fn break_right_edge(&self) -> BreakRightEdge {
+        if let Some(Node::Disc {
+            pre_break: Some(first),
+            ..
+        }) = self.cur_p.and_then(|id| self.vm.nodes.get(id))
+        {
+            let mut last = *first;
+            while let Some(next) = self.vm.nodes.link(last) {
+                last = next;
             }
-        } else {
-            self.find_protchar_right(l, base)
-        };
-        let mut skip_left_finder = false;
-        if let Some(lid) = l {
+            return BreakRightEdge::Fixed(Some(last));
+        }
+        let tail = self.prev_rightmost(self.prev_p, self.cur_p);
+        if let Some(id) = tail {
+            if matches!(self.vm.nodes.get(id), Some(Node::HList(b)) if b.list.is_some())
+                || self.cp_skipable(Some(id))
+            {
+                return BreakRightEdge::Search(id);
+            }
+        }
+        BreakRightEdge::Fixed(tail)
+    }
+
+    /// The left half of `total_pw`. A discretionary post-break list
+    /// supplies its first node directly. Without one, skip its replacement.
+    fn break_left_edge(&self, mut start: Option<NodeId>) -> Option<NodeId> {
+        if let Some(id) = start {
             if let Some(Node::Disc {
                 post_break,
                 replace_count,
                 ..
-            }) = self.vm.nodes.get(lid).cloned()
+            }) = self.vm.nodes.get(id)
             {
-                if let Some(post) = post_break {
-                    l = Some(post);
-                    skip_left_finder = true;
-                } else {
-                    let mut at = self.vm.nodes.link(lid);
-                    for _ in 0..replace_count {
-                        at = at.and_then(|id| self.vm.nodes.link(id));
-                    }
-                    l = at;
+                if post_break.is_some() {
+                    return *post_break;
+                }
+                start = self.vm.nodes.link(id);
+                for _ in 0..*replace_count {
+                    start = start.and_then(|id| self.vm.nodes.link(id));
                 }
             }
         }
-        if !skip_left_finder {
-            l = self.find_protchar_left(l, true);
-        }
-        let left = self.char_pw(l, crate::nodes::MarginSide::Left);
-        let right = self.char_pw(r, crate::nodes::MarginSide::Right);
-        left + right
+        self.find_protchar_left(start, true)
     }
 
-    /// `@<Calculate variations of marginal kerns@>` (`pdftex.web:20619`).
-    /// The source uses `left_pw` for both stored edge characters; keep that
-    /// asymmetry because it feeds level-2 badness.
-    fn margin_kern_variations(&mut self) -> (i32, i32) {
-        let mut stretch = 0;
-        let mut shrink = 0;
-        for edge in [self.last_leftmost_char, self.last_rightmost_char]
-            .into_iter()
-            .flatten()
-        {
-            let (font, character) = (edge.font(), edge.character());
-            // The source evaluates `left_pw(#)` on the stored edge pointer,
-            // not on the scratch character: for a ligature edge that is the
-            // interior `lig_char` word, whose `char_pw` is zero except for
-            // the unresolved font-ID-6 physical-adjacency path.
-            let base = edge.left_pw(self.vm);
-            let expanded = self.vm.subst_font_for(font, character, 1000);
-            if expanded != font {
-                stretch += base
-                    - self
-                        .vm
-                        .font_char_pw(expanded, character, crate::nodes::MarginSide::Left);
-            }
-            let shrunk = self.vm.subst_font_for(font, character, -1000);
-            if shrunk != font {
-                shrink += self
-                    .vm
-                    .font_char_pw(shrunk, character, crate::nodes::MarginSide::Left)
-                    - base;
-            }
-        }
-        (stretch, shrink)
-    }
-
-    /// `char_pw` (`pdftex.web:20866`): `round_xn_over_d(quad(font), code,
-    /// 1000)` for a character or ligature at one margin.  The character
-    /// identity is recorded for a following `new_margin_kern`.
-    fn char_pw(&mut self, p: Option<NodeId>, side: crate::nodes::MarginSide) -> i32 {
-        use crate::nodes::MarginSide;
-        if side == MarginSide::Left {
-            self.last_leftmost_char = None;
-        } else {
-            self.last_rightmost_char = None;
-        }
-        let Some(id) = p else { return 0 };
-        // `lig_char(p)` in the source is the second word of the ligature
-        // node, not a one-word char node.  Record that identity rather than
-        // only font/character: `cal_margin_kern_var` can observe it.
-        let (edge, code) = match self.vm.nodes.get(id) {
-            Some(Node::Char { font, character }) => {
-                let edge = EdgeChar::Char {
-                    font: *font,
-                    character: *character,
-                };
-                let code = match side {
-                    MarginSide::Left => self.vm.font_codes.lp(*font, *character),
-                    MarginSide::Right => self.vm.font_codes.rp(*font, *character),
-                };
-                (edge, code)
-            }
+    /// `char_pw` (`pdftex.web:20866`) returns the protrusion width and
+    /// records whether the edge pointer is a char or a ligature interior.
+    fn char_pw(
+        vm: &Vm,
+        p: Option<NodeId>,
+        side: crate::nodes::MarginSide,
+    ) -> (Option<EdgeChar>, i32) {
+        let edge = match p.and_then(|id| vm.nodes.get(id)) {
+            Some(Node::Char { font, character }) => EdgeChar::Char {
+                font: *font,
+                character: *character,
+            },
             Some(Node::Ligature {
                 font, character, ..
-            }) => {
-                let edge = EdgeChar::LigatureInterior {
-                    font: *font,
-                    character: *character,
-                };
-                let code = match side {
-                    MarginSide::Left => self.vm.font_codes.lp(*font, *character),
-                    MarginSide::Right => self.vm.font_codes.rp(*font, *character),
-                };
-                (edge, code)
-            }
-            _ => return 0,
+            }) => EdgeChar::LigatureInterior {
+                font: *font,
+                character: *character,
+            },
+            _ => return (None, 0),
         };
-        match side {
-            MarginSide::Left => self.last_leftmost_char = Some(edge),
-            MarginSide::Right => self.last_rightmost_char = Some(edge),
-        }
-        if code == 0 {
-            return 0;
-        }
-        let quad = self.vm.font_param(edge.font(), 6).unwrap_or(0);
-        crate::pdf::content::round_xn_over_d(quad, code as i32, 1000)
+        (
+            Some(edge),
+            vm.font_char_pw(edge.font(), edge.character(), side),
+        )
     }
 
     fn badness_and_fitness(&self, shortfall: i32) -> (i32, u8) {
@@ -2882,9 +2938,9 @@ impl<'a> LineBreaker<'a> {
                 let ptmp = self.prev_rightmost(first, Some(q));
                 (self.find_protchar_right(first, ptmp), ptmp)
             };
-            let w = self.char_pw(prot, crate::nodes::MarginSide::Right);
+            let (edge, w) = Self::char_pw(self.vm, prot, crate::nodes::MarginSide::Right);
             if w != 0 {
-                if let (Some(ptmp), Some(edge)) = (ptmp, self.last_rightmost_char) {
+                if let (Some(ptmp), Some(edge)) = (ptmp, edge) {
                     let k = self.vm.nodes.alloc(Node::MarginKern {
                         width: -w,
                         font: edge.font(),
@@ -2924,9 +2980,9 @@ impl<'a> LineBreaker<'a> {
         // leftskip glue and owns the actual edge character.
         if self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 0 {
             let prot = self.find_protchar_left(line, false);
-            let w = self.char_pw(prot, crate::nodes::MarginSide::Left);
+            let (edge, w) = Self::char_pw(self.vm, prot, crate::nodes::MarginSide::Left);
             if w != 0 {
-                if let Some(edge) = self.last_leftmost_char {
+                if let Some(edge) = edge {
                     let k = self.vm.nodes.alloc(Node::MarginKern {
                         width: -w,
                         font: edge.font(),
@@ -4183,28 +4239,60 @@ mod tests {
         vm.font_expand.entry(base).auto_expand = true;
         vm.set_expand_params(base, true, 20, 20, 20, 0);
 
-        let temp_head = vm.nodes.alloc(Node::Char {
-            font: base,
-            character: 16,
-        });
-        let mut breaker = LineBreaker::new(&mut vm, temp_head, 0, 0);
-
         // `char_pw` records the interior lig_char word for a ligature edge.
         // `left_pw` on that pointer is zero in the source, so the base
         // protrusion becomes shrink capacity (and negative stretch).
-        breaker.last_leftmost_char = Some(EdgeChar::LigatureInterior {
+        let ligature = EdgeChar::LigatureInterior {
             font: base,
             character: 16,
-        });
-        assert_eq!(breaker.margin_kern_variations(), (-133, 133));
+        };
+        assert_eq!(
+            ligature.margin_kern_variations(&mut vm),
+            ((-133, 133), true)
+        );
 
         // A genuine char node gives left_pw(#) = left_pw(cp), hence no
         // variation at all.
-        breaker.last_leftmost_char = Some(EdgeChar::Char {
+        let character = EdgeChar::Char {
             font: base,
             character: 16,
+        };
+        assert_eq!(character.margin_kern_variations(&mut vm), ((0, 0), true));
+    }
+
+    #[test]
+    fn cached_glyph_results_follow_tfm_rebinding() {
+        use crate::font_expand::FontSubstitution;
+        use crate::fonts::{FontInfo, ParsedFont};
+        use crate::nodes::MarginSide::Left;
+
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let mut install = |name: &str| {
+            let mut info = FontInfo::null();
+            info.name = name.into();
+            vm.install_parsed_font(ParsedFont {
+                info,
+                params: vec![0, 0, 0, 0, 0, 1000, 0],
+            })
+        };
+        let base = install("rebind");
+        let variant = install("rebind+20");
+        vm.font_codes.set_lp(base, b'a', 100);
+        vm.font_codes.set_lp(variant, b'a', 200);
+        vm.set_expand_params(variant, true, 20, 0, 1, 0);
+
+        let node = vm.nodes.alloc(Node::Char {
+            font: variant,
+            character: b'a',
         });
-        assert_eq!(breaker.margin_kern_variations(), (0, 0));
+        let mut edge = EdgeProtrusion::default();
+        let mut substitution = FontSubstitution::new(1000, vm.font_expand.cache_generation());
+        assert_eq!(edge.width(&vm, Some(node), Left), 200);
+        assert_ne!(substitution.resolve(&mut vm, variant, b'a'), variant);
+
+        assert_eq!(vm.load_expand_font(base, 20), variant);
+        assert_eq!(edge.width(&vm, Some(node), Left), 100);
+        assert_eq!(substitution.resolve(&mut vm, variant, b'a'), variant);
     }
 
     #[test]

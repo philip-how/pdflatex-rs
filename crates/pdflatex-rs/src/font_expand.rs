@@ -163,6 +163,12 @@ impl FontExpandStore {
         self.chain_generation = self.chain_generation.wrapping_add(1);
     }
 
+    /// Derived glyph results are valid within a line-break or packing call
+    /// until an existing font is rebound or an existing chain is relinked.
+    pub(crate) fn cache_generation(&self) -> u64 {
+        self.chain_generation
+    }
+
     /// Look up the first font with `expand_ratio == e` on `font`'s `elink`
     /// chain using the derivable O(1) cache, rebuilding from authoritative
     /// `elink` links whenever stale or absent.
@@ -332,6 +338,44 @@ impl FontExpandStore {
     }
 }
 
+/// Glyph substitutions for one hpack pass, which uses a single expansion
+/// ratio. Collisions replace earlier entries. The font store retains all
+/// actual variants and remains responsible for their creation and order.
+pub(crate) struct FontSubstitution {
+    ratio: i32,
+    generation: u64,
+    glyphs: [Option<(FontId, u8, FontId)>; 64],
+}
+
+impl FontSubstitution {
+    pub(crate) fn new(ratio: i32, generation: u64) -> Self {
+        Self {
+            ratio,
+            generation,
+            glyphs: [None; 64],
+        }
+    }
+
+    pub(crate) fn resolve(&mut self, vm: &mut Vm, font: FontId, character: u8) -> FontId {
+        let generation = vm.font_expand.cache_generation();
+        if self.generation != generation {
+            self.glyphs.fill(None);
+            self.generation = generation;
+        }
+        let slot = &mut self.glyphs[character as usize % 64];
+        if let Some((cached_font, cached_character, variant)) = *slot {
+            if cached_font == font && cached_character == character {
+                return variant;
+            }
+        }
+        let variant = vm.subst_font_for(font, character, self.ratio);
+        if variant != FontId::NULL && !vm.done {
+            *slot = Some((font, character, variant));
+        }
+        variant
+    }
+}
+
 impl Vm {
     /// `expand_font_name` (`pdftex.web:17399`): the base name with the
     /// signed expansion amount appended (`cmr10+20`, `cmr10-20`).
@@ -349,6 +393,11 @@ impl Vm {
     /// scaled; height, depth, lig-kern, extensible and parameter data are
     /// shared with the base font.
     pub(crate) fn auto_expand_font(&mut self, font: FontId, e: i32) -> FontId {
+        let name = self.expand_font_name(font, e);
+        self.auto_expand_font_named(font, e, name)
+    }
+
+    fn auto_expand_font_named(&mut self, font: FontId, e: i32, name: String) -> FontId {
         let base = self.font(font).clone();
         let widths: Vec<i32> = base
             .widths
@@ -387,7 +436,7 @@ impl Vm {
             return FontId::NULL;
         }
         let mut expanded = base;
-        expanded.name = self.expand_font_name(font, e);
+        expanded.name = name;
         // `char_base[k] := char_base[f]` (`pdftex.web:17435`): the variant
         // shares the base's persistent character-info words, so a later
         // `\tagcode` write to either font is visible through both.  The
@@ -450,6 +499,7 @@ impl Vm {
         {
             let k = FontId(existing as u32);
             self.copy_expand_params(k, font, e);
+            self.font_expand.invalidate_chain_caches();
             return k;
         }
         let auto_expand = self
@@ -458,7 +508,7 @@ impl Vm {
             .map(|info| info.auto_expand)
             .unwrap_or(false);
         if auto_expand {
-            let k = self.auto_expand_font(font, e);
+            let k = self.auto_expand_font_named(font, e, name);
             if k != FontId::NULL {
                 self.copy_expand_params(k, font, e);
             }
@@ -771,38 +821,29 @@ impl Vm {
         }
     }
 
-    /// `char_stretch` (`pdftex.web:20690`).
-    pub(crate) fn char_stretch(&self, font: FontId, character: u8) -> i32 {
-        let Some(k) = self.font_expand.get(font).and_then(|info| info.stretch) else {
-            return 0;
+    /// `char_stretch` and `char_shrink` (`pdftex.web:20690-20719`) share
+    /// the base character width and expansion factor.
+    pub(crate) fn char_expansion(&self, font: FontId, character: u8, width: i32) -> (i32, i32) {
+        let Some(info) = self.font_expand.get(font) else {
+            return (0, 0);
         };
+        if info.stretch.is_none() && info.shrink.is_none() {
+            return (0, 0);
+        }
         let ef = self.font_codes.ef(font, character) as i32;
         if ef <= 0 {
-            return 0;
+            return (0, 0);
         }
-        let dw = self.font(k).char_width(character) - self.font(font).char_width(character);
-        if dw > 0 {
-            round_xn_over_d(dw, ef, 1000)
-        } else {
-            0
-        }
-    }
-
-    /// `char_shrink` (`pdftex.web:20705`).
-    pub(crate) fn char_shrink(&self, font: FontId, character: u8) -> i32 {
-        let Some(k) = self.font_expand.get(font).and_then(|info| info.shrink) else {
-            return 0;
-        };
-        let ef = self.font_codes.ef(font, character) as i32;
-        if ef <= 0 {
-            return 0;
-        }
-        let dw = self.font(font).char_width(character) - self.font(k).char_width(character);
-        if dw > 0 {
-            round_xn_over_d(dw, ef, 1000)
-        } else {
-            0
-        }
+        let stretch = info
+            .stretch
+            .map_or(0, |k| self.font(k).char_width(character) - width);
+        let shrink = info
+            .shrink
+            .map_or(0, |k| width - self.font(k).char_width(character));
+        (
+            round_xn_over_d(stretch.max(0), ef, 1000),
+            round_xn_over_d(shrink.max(0), ef, 1000),
+        )
     }
 
     fn edge_font_char(&self, id: Option<NodeId>) -> Option<(FontId, u8)> {
@@ -888,37 +929,31 @@ impl Vm {
     /// Returns the character-level substitution used by the margin-kern
     /// variation code without needing a scratch node.
     pub(crate) fn subst_font_for(&mut self, font: FontId, character: u8, ratio: i32) -> FontId {
-        let info = self.font_expand.get(font).cloned().unwrap_or_default();
+        let Some(info) = self.font_expand.get(font) else {
+            return font;
+        };
+        let (limit, sign) = match ratio.cmp(&0) {
+            std::cmp::Ordering::Greater => (info.stretch, 1),
+            std::cmp::Ordering::Less => (info.shrink, -1),
+            std::cmp::Ordering::Equal => return font,
+        };
+        let Some(limit) = limit else {
+            return font;
+        };
         let ef = self.font_codes.ef(font, character) as i32;
         if ef == 0 {
             return font;
         }
-        if ratio > 0 {
-            if let Some(stretch) = info.stretch {
-                let max = self
-                    .font_expand
-                    .get(stretch)
-                    .map(|k| k.expand_ratio)
-                    .unwrap_or(0);
-                let e = crate::arith::ext_xn_over_d(ratio * ef, max, 1_000_000);
-                return self.expand_font(font, e);
-            }
-        } else if ratio < 0 {
-            if let Some(shrink) = info.shrink {
-                let max = -self
-                    .font_expand
-                    .get(shrink)
-                    .map(|k| k.expand_ratio)
-                    .unwrap_or(0);
-                let e = crate::arith::ext_xn_over_d(ratio * ef, max, 1_000_000);
-                return self.expand_font(font, e);
-            }
-        }
-        font
+        let max = self
+            .font_expand
+            .get(limit)
+            .map_or(0, |k| sign * k.expand_ratio);
+        let e = crate::arith::ext_xn_over_d(ratio * ef, max, 1_000_000);
+        self.expand_font(font, e)
     }
 
     /// `do_subst_font` (`pdftex.web:20812`).
-    pub(crate) fn do_subst_font(&mut self, node: NodeId, ratio: i32) {
+    pub(crate) fn do_subst_font(&mut self, node: NodeId, substitution: &mut FontSubstitution) {
         if let Some(Node::Disc {
             pre_break,
             post_break,
@@ -932,7 +967,7 @@ impl Vm {
                         self.nodes.get(id),
                         Some(Node::Char { .. }) | Some(Node::Ligature { .. })
                     ) {
-                        self.do_subst_font(id, ratio);
+                        self.do_subst_font(id, substitution);
                     }
                     r = self.nodes.link(id);
                 }
@@ -949,7 +984,7 @@ impl Vm {
                 return;
             }
         };
-        let new_font = self.subst_font_for(font, character, ratio);
+        let new_font = substitution.resolve(self, font, character);
         if new_font == font {
             return;
         }
