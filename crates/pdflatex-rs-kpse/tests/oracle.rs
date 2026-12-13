@@ -67,3 +67,125 @@ fn oracle_matches_kpsewhich() {
     }
     println!("oracle: {total}/{total} answers match");
 }
+
+#[cfg(unix)]
+#[test]
+fn recursive_disk_lookup_matches_kpsewhich() {
+    use std::fs;
+    use std::os::unix::ffi::{OsStrExt, OsStringExt};
+    use std::os::unix::fs::symlink;
+    use std::process::Command;
+
+    let Some(selfdir) = home().map(|home| home.join(".TinyTeX/bin/x86_64-linux")) else {
+        return;
+    };
+    let oracle = selfdir.join("kpsewhich");
+    if !oracle.is_file() {
+        return;
+    }
+
+    let root = std::env::temp_dir().join(format!("kpse-disk-oracle-{}", std::process::id()));
+    for child in ["a", "b"] {
+        fs::create_dir_all(root.join(child).join("deep")).unwrap();
+    }
+    let dirs: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    let first = &dirs[0];
+    let second = &dirs[1];
+    for path in [
+        first.join("deep/shared.tex"),
+        second.join("shared.tex"),
+        first.join("TIED.tex"),
+        second.join("tied.tex"),
+        second.join("Folded.tex"),
+        first.join("plain"),
+        second.join("plain.tex"),
+        first.join("deep/suffix.tex"),
+        root.join("deep/suffix.tex"),
+        second
+            .join(std::ffi::OsString::from_vec(b"invalid-\xff".to_vec()))
+            .join("byte-path.tex"),
+    ] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+    }
+    symlink(first.join("deep/shared.tex"), root.join("alias.tex")).unwrap();
+
+    let mut inputs = format!("{}//", root.display());
+    for names in [
+        &[
+            "shared.tex",
+            "tied.tex",
+            "folded.tex",
+            "plain",
+            "alias.tex",
+            "byte-path.tex",
+            "missing.tex",
+        ][..],
+        &["suffix.tex"][..],
+    ] {
+        let environment = [
+            ("TEXINPUTS".to_string(), inputs.clone()),
+            ("texmf_casefold_search".to_string(), "true".to_string()),
+        ];
+        let live = Kpse::with_env_at("pdftex", &selfdir, environment.clone(), &root).unwrap();
+        let snapshot = live.fresh_readonly_validation_view();
+        for name in names {
+            let output = Command::new(&oracle)
+                .args(["-progname=pdftex", "-format=tex", name])
+                .envs(environment.clone())
+                .current_dir(&root)
+                .output()
+                .unwrap();
+            let expected = output.stdout.strip_suffix(b"\n").unwrap_or(&output.stdout);
+            for resolver in [&live, &snapshot] {
+                let actual = resolver.find(name, Format::Tex);
+                assert_eq!(
+                    actual
+                        .as_deref()
+                        .map(|path| path.as_os_str().as_bytes())
+                        .unwrap_or(b""),
+                    expected,
+                    "TEXINPUTS={inputs}, name={name}",
+                );
+            }
+        }
+        inputs.push_str("deep");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn recursive_live_lookup_observes_new_files_in_cached_directories() {
+    use std::fs;
+
+    let root = std::env::temp_dir().join(format!("kpse-live-disk-{}", std::process::id()));
+    let child = root.join("sub");
+    fs::create_dir_all(&child).unwrap();
+    fs::write(child.join("shadowed.tex"), "").unwrap();
+    let resolver = Kpse::with_env_at(
+        "pdftex",
+        &root,
+        [("TEXINPUTS".to_string(), format!("{}//", root.display()))],
+        &child,
+    )
+    .unwrap();
+    assert!(resolver.find("created.tex", Format::Tex).is_none());
+    assert_eq!(
+        resolver.find("shadowed.tex", Format::Tex),
+        Some(child.join("shadowed.tex"))
+    );
+    fs::write(root.join("created.tex"), "").unwrap();
+    fs::write(root.join("shadowed.tex"), "").unwrap();
+    assert_eq!(
+        resolver.find("created.tex", Format::Tex),
+        Some(root.join("created.tex"))
+    );
+    assert_eq!(
+        resolver.find("shadowed.tex", Format::Tex),
+        Some(root.join("shadowed.tex"))
+    );
+    fs::remove_dir_all(root).unwrap();
+}

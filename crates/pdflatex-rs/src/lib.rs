@@ -99,14 +99,14 @@ pub enum InputName {
 /// One macro argument's half-open token span inside [`State::param_tokens`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ParamSpan {
-    pub start: usize,
-    pub end: usize,
+    pub start: u32,
+    pub end: u32,
 }
 
 impl ParamSpan {
     #[inline]
     pub fn len(self) -> usize {
-        self.end - self.start
+        (self.end - self.start) as usize
     }
 
     #[inline]
@@ -130,7 +130,7 @@ pub enum TokenSource {
     /// §369 inline `\noexpand` pair `[FROZEN_DONT_EXPAND, cs]` (no heap allocation).
     DontExpand(Token),
     /// Runtime slice `start..end` inside [`State::param_tokens`].
-    Param { start: usize, end: usize },
+    Param { start: u32, end: u32 },
 }
 
 #[derive(Clone, Debug)]
@@ -174,7 +174,7 @@ impl InputState {
             TokenSource::List(list) => list.len(),
             TokenSource::BackedUp(_) => 1,
             TokenSource::DontExpand(_) => 2,
-            TokenSource::Param { start, end } => end - start,
+            TokenSource::Param { start, end } => (end - start) as usize,
         }
     }
 
@@ -205,16 +205,17 @@ impl InputState {
             },
             TokenSource::List(list) => list.get(i).copied(),
             TokenSource::Param { start, end } => {
-                let idx = start + i;
-                (idx < *end).then(|| param_tokens[idx])
+                let idx = *start as usize + i;
+                (idx < *end as usize)
+                    .then(|| param_tokens.get(idx).copied())
+                    .flatten()
             }
             _ => None,
         }
     }
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-#[derive(Clone)]
+#[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct FileData {
     pub name: String,
     pub display: String,

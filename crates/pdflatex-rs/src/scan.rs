@@ -1022,15 +1022,17 @@ impl Vm {
     pub fn the_toks(&mut self) -> TokenList {
         if self.cur_chr % 2 == 1 {
             let c = self.cur_chr;
-            let list = self.scan_general_text();
             if c == 1 {
-                return list;
+                return self.scan_general_text();
             }
+            let mut buf = self.take_scan_toks_buf();
+            self.scan_general_text_into(&mut buf);
             let old = self.selector;
             self.selector = crate::NEW_STRING;
             self.string_buf.clear();
-            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+            self.show_token_list(&buf, 0, None, 10_000_000);
             self.selector = old;
+            self.put_scan_toks_buf(buf);
             return self.str_toks_list();
         }
         self.get_x_token();
@@ -1072,16 +1074,23 @@ impl Vm {
     pub fn ins_the_toks(&mut self) {
         if self.cur_chr % 2 == 1 {
             let c = self.cur_chr;
-            let list = self.scan_general_text();
+            let mut buf = self.take_scan_toks_buf();
+            self.scan_general_text_into(&mut buf);
             if c == 1 {
-                self.back_token_list(list);
+                match buf.len() {
+                    0 => {}
+                    1 => self.push_backed_up_token(buf[0]),
+                    _ => self.begin_token_list(TokenList::from_slice(&buf), BACKED_UP),
+                }
+                self.put_scan_toks_buf(buf);
                 return;
             }
             let old = self.selector;
             self.selector = crate::NEW_STRING;
             self.string_buf.clear();
-            self.show_token_list(list.as_slice(), 0, None, 10_000_000);
+            self.show_token_list(&buf, 0, None, 10_000_000);
             self.selector = old;
+            self.put_scan_toks_buf(buf);
             self.back_string_buf_as_tokens();
             return;
         }
@@ -1122,8 +1131,14 @@ impl Vm {
         let c = self.cur_chr;
         // `\expanded` inserts a fully expanded token list (`pdftex.web` §50).
         if c == crate::expand::EXPANDED_CODE {
-            let list = self.scan_toks_owned(false, true);
-            self.back_token_list(list);
+            let work = self.take_scan_toks_buf();
+            let list = self.scan_toks_with(false, true, work);
+            match list.len() {
+                0 => {}
+                1 => self.push_backed_up_token(list[0]),
+                _ => self.begin_token_list(TokenList::from_slice(&list), BACKED_UP),
+            }
+            self.put_scan_toks_buf(list);
             return;
         }
         if (7..=32).contains(&c) {
@@ -1203,6 +1218,18 @@ impl Vm {
     /// (83.7 KiB at four bytes per token); one 32,768-slot buffer is at most
     /// 131,072 B and covers that maximum.  Larger scans drop their buffer.
     const SCAN_TOKS_SPARE_MAX_CAPACITY: usize = 32 * 1024;
+
+    #[inline]
+    pub(crate) fn take_scan_toks_buf(&mut self) -> Vec<Token> {
+        let mut buf = std::mem::take(&mut self.scan_toks_spare);
+        buf.clear();
+        buf
+    }
+
+    #[inline]
+    pub(crate) fn put_scan_toks_buf(&mut self, list: Vec<Token>) {
+        self.recycle_scan_toks_spare(list);
+    }
 
     fn recycle_scan_toks_spare(&mut self, mut list: Vec<Token>) {
         if list.capacity() == 0 || list.capacity() > Self::SCAN_TOKS_SPARE_MAX_CAPACITY {
@@ -1289,10 +1316,23 @@ impl Vm {
         }
         // §474: scan and build the body.
         let mut unbalance: i32 = 1;
-        loop {
+        'body: loop {
             if xpand {
                 loop {
-                    self.get_next();
+                    if self.primitive_payload.is_some() {
+                        self.clear_primitive_payload();
+                    }
+                    if self.scan_toks_fast::<true>(macro_def, &mut unbalance) {
+                        break 'body;
+                    }
+                    if self.done {
+                        self.scan_toks_head = saved_scan_toks_head;
+                        return Vec::new();
+                    }
+                    let tok = self.try_get_next_fast();
+                    if tok.is_none() {
+                        self.get_next_slow();
+                    }
                     if self.done {
                         self.scan_toks_head = saved_scan_toks_head;
                         return Vec::new();
@@ -1301,13 +1341,13 @@ impl Vm {
                     // when an expanded token list is built.
                     if self.cur_cmd >= CALL
                         && self.cur_cs != CsId::NONE
-                        && self.eqtb.meaning(self.cur_cs).payload.is_protected()
+                        && self.eqtb.fast[self.cur_cs.0 as usize].is_protected()
                     {
                         self.cur_cmd = RELAX;
                         self.cur_chr = NO_EXPAND_FLAG;
                     }
                     if self.cur_cmd <= MAX_COMMAND {
-                        self.x_token();
+                        self.cur_tok = tok.unwrap_or_else(|| self.pack_current_token());
                         break;
                     }
                     if self.cur_cmd != THE {
@@ -1316,16 +1356,26 @@ impl Vm {
                             self.scan_toks_head = saved_scan_toks_head;
                             return Vec::new();
                         }
+                    } else if self.cur_chr == 1 {
+                        let mut buf = self.take_scan_toks_buf();
+                        self.scan_general_text_into(&mut buf);
+                        if self.done {
+                            self.put_scan_toks_buf(buf);
+                            self.scan_toks_head = saved_scan_toks_head;
+                            return Vec::new();
+                        }
+                        self.scan_toks_head.extend_from_slice(&buf);
+                        self.put_scan_toks_buf(buf);
                     } else {
                         let toks = self.the_toks();
-                        self.scan_toks_head.extend(toks.as_slice().iter().copied());
+                        self.scan_toks_head.extend_from_slice(toks.as_slice());
                     }
                 }
             } else {
                 if self.primitive_payload.is_some() {
-                    self.primitive_payload = None;
+                    self.clear_primitive_payload();
                 }
-                if self.scan_toks_fast(macro_def, &mut unbalance) {
+                if self.scan_toks_fast::<false>(macro_def, &mut unbalance) {
                     break;
                 }
                 if self.done {
@@ -1380,12 +1430,12 @@ impl Vm {
         std::mem::replace(&mut self.scan_toks_head, saved_scan_toks_head)
     }
 
-    /// Fast token-list scanner for unexpanded `scan_toks_with`: copies plain
-    /// tokens straight from the active `List`/`Param` slice into
-    /// `scan_toks_head` until the closing `}` balances (`return true`) or a
-    /// special token (`#` in a macro def, `\outer`, `DONT_EXPAND`, `Param`, or
-    /// alignment boundary) requires `get_token` (`return false`).
-    fn scan_toks_fast(&mut self, macro_def: bool, unbalance: &mut i32) -> bool {
+    /// Fast token-list scanner for balanced token lists (`scan_toks_with` and
+    /// `scan_general_text_into`): copies contiguous plain token runs straight
+    /// from the active `List`/`Param` slice into `out` until the closing `}`
+    /// balances (`return true`) or a special/expandable token requires the
+    /// general loop (`return false`).
+    fn scan_toks_fast<const XPAND: bool>(&mut self, macro_def: bool, unbalance: &mut i32) -> bool {
         loop {
             let state = &mut self.state;
             let lvl = state.input_stack.last_mut().expect("input stack never empty");
@@ -1394,88 +1444,217 @@ impl Vm {
             }
             let (slice, base, end) = match &lvl.source {
                 crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                crate::TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
+                crate::TokenSource::Param { start, end } => {
+                    let s = *start as usize;
+                    let e = (*end as usize).min(state.param_tokens.len());
+                    if s <= e {
+                        (&state.param_tokens[..], s, e)
+                    } else {
+                        return false;
+                    }
+                }
                 _ => return false,
             };
             let mut idx = base + lvl.loc;
-            let fast = &state.eqtb.fast;
-            let mut align_state = state.align_state;
-            let mut unbal = *unbalance;
-            while idx < end {
-                let t = slice[idx];
-                match t.kind() {
-                    TokenKind::Char(cat, byte) => {
-                        if cat > MAC_PARAM {
-                            self.scan_toks_head.push(t);
+            if idx < end {
+                let run_start = idx;
+                let fast = &state.eqtb.fast;
+                let mut align_state = state.align_state;
+                let mut unbal = *unbalance;
+                while idx < end {
+                    let t = slice[idx];
+                    let raw = t.raw();
+                    if raw >= CS_TOKEN_FLAG {
+                        let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
+                        let cmd = fast[cs_idx].cmd;
+                        let ok = if XPAND {
+                            cmd <= MAX_COMMAND
+                                && cs_idx != 0
+                                && !(macro_def && cmd == MAC_PARAM)
+                                && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+                        } else {
+                            cmd < OUTER_CALL
+                                && !(macro_def && cmd == MAC_PARAM)
+                                && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+                        };
+                        if ok {
+                            idx += 1;
+                        } else {
+                            self.scan_toks_head.extend_from_slice(&slice[run_start..idx]);
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    } else {
+                        let cat = (raw >> 8) as u16;
+                        if cat.wrapping_sub(SUP_MARK) <= (OTHER_CHAR - SUP_MARK) {
                             idx += 1;
                         } else if cat == MAC_PARAM {
                             if macro_def {
+                                self.scan_toks_head.extend_from_slice(&slice[run_start..idx]);
                                 lvl.loc = idx - base;
                                 state.align_state = align_state;
                                 *unbalance = unbal;
                                 return false;
                             }
-                            self.scan_toks_head.push(t);
                             idx += 1;
                         } else if cat == LEFT_BRACE {
                             align_state += 1;
                             unbal += 1;
-                            self.scan_toks_head.push(t);
                             idx += 1;
                         } else if cat == RIGHT_BRACE {
                             align_state -= 1;
                             unbal -= 1;
-                            idx += 1;
                             if unbal == 0 {
-                                lvl.loc = idx - base;
+                                self.scan_toks_head.extend_from_slice(&slice[run_start..idx]);
+                                lvl.loc = (idx + 1) - base;
                                 state.align_state = align_state;
                                 state.cur_cs = CsId::NONE;
                                 state.cur_cmd = RIGHT_BRACE;
-                                state.cur_chr = byte as i32;
+                                state.cur_chr = (raw & 0xff) as i32;
                                 state.cur_tok = t;
                                 *unbalance = 0;
                                 return true;
                             }
-                            self.scan_toks_head.push(t);
-                        } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
-                            lvl.loc = idx - base;
-                            state.align_state = align_state;
-                            *unbalance = unbal;
-                            return false;
-                        } else {
-                            self.scan_toks_head.push(t);
                             idx += 1;
-                        }
-                    }
-                    TokenKind::Cs(cs) => {
-                        let cmd = fast[cs.0 as usize].cmd;
-                        if cmd < OUTER_CALL
-                            && !(macro_def && cmd == MAC_PARAM)
-                            && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
+                        } else if cat == MATH_SHIFT
+                            || (cat == TAB_MARK && align_state != 0)
+                            || cat == ESCAPE
+                            || cat == INVALID_CHAR
                         {
-                            self.scan_toks_head.push(t);
                             idx += 1;
                         } else {
+                            self.scan_toks_head.extend_from_slice(&slice[run_start..idx]);
                             lvl.loc = idx - base;
                             state.align_state = align_state;
                             *unbalance = unbal;
                             return false;
                         }
                     }
-                    _ => {
-                        lvl.loc = idx - base;
-                        state.align_state = align_state;
-                        *unbalance = unbal;
+                }
+                self.scan_toks_head.extend_from_slice(&slice[run_start..end]);
+                lvl.loc = end - base;
+                state.align_state = align_state;
+                *unbalance = unbal;
+            }
+            if !self.state.pop_exhausted_token_list_fast() {
+                self.end_token_list();
+                if self.done {
+                    return false;
+                }
+            }
+        }
+    }
+
+    /// Fast balanced token-list scanner into an arbitrary caller buffer `out`
+    /// (used by `scan_general_text_into`).
+    pub(crate) fn scan_balanced_tokens_fast(
+        &mut self,
+        macro_def: bool,
+        unbalance: &mut i32,
+        out: &mut Vec<Token>,
+    ) -> bool {
+        loop {
+            let state = &mut self.state;
+            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            if lvl.state != crate::LexState::TokenList {
+                return false;
+            }
+            let (slice, base, end) = match &lvl.source {
+                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
+                crate::TokenSource::Param { start, end } => {
+                    let s = *start as usize;
+                    let e = (*end as usize).min(state.param_tokens.len());
+                    if s <= e {
+                        (&state.param_tokens[..], s, e)
+                    } else {
                         return false;
                     }
                 }
+                _ => return false,
+            };
+            let mut idx = base + lvl.loc;
+            if idx < end {
+                let run_start = idx;
+                let fast = &state.eqtb.fast;
+                let mut align_state = state.align_state;
+                let mut unbal = *unbalance;
+                while idx < end {
+                    let t = slice[idx];
+                    let raw = t.raw();
+                    if raw >= CS_TOKEN_FLAG {
+                        let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
+                        let cmd = fast[cs_idx].cmd;
+                        if cmd < OUTER_CALL
+                            && !(macro_def && cmd == MAC_PARAM)
+                            && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+                        {
+                            idx += 1;
+                        } else {
+                            out.extend_from_slice(&slice[run_start..idx]);
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    } else {
+                        let cat = (raw >> 8) as u16;
+                        if cat.wrapping_sub(SUP_MARK) <= (OTHER_CHAR - SUP_MARK) {
+                            idx += 1;
+                        } else if cat == MAC_PARAM {
+                            if macro_def {
+                                out.extend_from_slice(&slice[run_start..idx]);
+                                lvl.loc = idx - base;
+                                state.align_state = align_state;
+                                *unbalance = unbal;
+                                return false;
+                            }
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
+                            idx += 1;
+                        } else if cat == RIGHT_BRACE {
+                            align_state -= 1;
+                            unbal -= 1;
+                            if unbal == 0 {
+                                out.extend_from_slice(&slice[run_start..idx]);
+                                lvl.loc = (idx + 1) - base;
+                                state.align_state = align_state;
+                                state.cur_cs = CsId::NONE;
+                                state.cur_cmd = RIGHT_BRACE;
+                                state.cur_chr = (raw & 0xff) as i32;
+                                state.cur_tok = t;
+                                *unbalance = 0;
+                                return true;
+                            }
+                            idx += 1;
+                        } else if cat == MATH_SHIFT
+                            || (cat == TAB_MARK && align_state != 0)
+                            || cat == ESCAPE
+                            || cat == INVALID_CHAR
+                        {
+                            idx += 1;
+                        } else {
+                            out.extend_from_slice(&slice[run_start..idx]);
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    }
+                }
+                out.extend_from_slice(&slice[run_start..end]);
+                lvl.loc = end - base;
+                state.align_state = align_state;
+                *unbalance = unbal;
             }
-            lvl.loc = end - base;
-            state.align_state = align_state;
-            *unbalance = unbal;
-            self.end_token_list();
-            if self.done {
-                return false;
+            if !self.state.pop_exhausted_token_list_fast() {
+                self.end_token_list();
+                if self.done {
+                    return false;
+                }
             }
         }
     }

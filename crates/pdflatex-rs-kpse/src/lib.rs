@@ -15,7 +15,7 @@ mod format;
 mod search;
 
 pub use format::Format;
-use search::{DiskListing, ParsedElement};
+use search::{DiskListing, DiskTree, DiskTreeKey, ParsedElement};
 
 #[derive(Debug)]
 pub enum Error {
@@ -55,7 +55,7 @@ pub struct Kpse {
     pub(crate) cwd: Option<PathBuf>,
     pub(crate) elements_cache: Arc<Mutex<HashMap<Format, Arc<Vec<String>>>>>,
     pub(crate) parsed_elements_cache: Arc<Mutex<HashMap<Format, Arc<Vec<ParsedElement>>>>>,
-    pub(crate) disk_scan_cache: Mutex<HashMap<String, Arc<Vec<PathBuf>>>>,
+    pub(crate) disk_scan_cache: Mutex<HashMap<DiskTreeKey, Arc<DiskTree>>>,
     pub(crate) listings: Mutex<HashMap<PathBuf, Arc<DiskListing>>>,
     /// Only true on single-pass read-only validation views created by
     /// [`Kpse::fresh_readonly_validation_view`], where directory contents are

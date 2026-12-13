@@ -5,9 +5,11 @@ use crate::eqtb::*;
 use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
+#[cfg(test)]
+use crate::ParamSpan;
 use crate::{
     ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, InputState,
-    LexState, MACRO, MATCHING, NORMAL, PARAMETER, ParamSpan, READ_CLOSED, READ_NORMAL, TokenSource,
+    LexState, MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, TokenSource,
     V_TEMPLATE, Vm,
 };
 
@@ -15,6 +17,38 @@ enum FileNext {
     Token,
     Restart,
     Return,
+}
+
+impl crate::State {
+    #[inline]
+    pub(crate) fn release_macro_arguments(&mut self, param_start: usize) {
+        if let Some(span) = self.param_stack.get(param_start) {
+            self.param_tokens.truncate(span.start as usize);
+            self.param_stack.truncate(param_start);
+        }
+    }
+
+    /// Pop an exhausted token-list level that has no template side-effects
+    /// (`MACRO`, `PARAMETER`, `BACKED_UP`, `INSERTED`, etc.).  Returns `false`
+    /// when `end_token_list` must handle `U_TEMPLATE`/`V_TEMPLATE` or when the
+    /// stack has only one level left.
+    #[inline]
+    pub(crate) fn pop_exhausted_token_list_fast(&mut self) -> bool {
+        let len = self.input_stack.len();
+        if len <= 1 {
+            return false;
+        }
+        let lvl = &self.input_stack[len - 1];
+        if matches!(lvl.index, U_TEMPLATE | V_TEMPLATE) {
+            return false;
+        }
+        if lvl.index == MACRO {
+            let param_start = lvl.limit;
+            self.release_macro_arguments(param_start);
+        }
+        self.input_stack.truncate(len - 1);
+        true
+    }
 }
 
 impl Vm {
@@ -302,7 +336,7 @@ impl Vm {
     // §332-365: get_next.
     #[cold]
     #[inline(never)]
-    fn clear_primitive_payload(&mut self) {
+    pub(crate) fn clear_primitive_payload(&mut self) {
         self.primitive_payload = None;
     }
 
@@ -325,7 +359,7 @@ impl Vm {
     }
 
     #[inline(never)]
-    fn finish_non_cs_token_slow(&mut self, t: Token) -> bool {
+    fn finish_non_cs_token_slow(&mut self, t: Token) -> Option<Token> {
         self.cur_cs = CsId::NONE;
         match t.kind() {
             TokenKind::Char(cat, byte) => {
@@ -334,90 +368,106 @@ impl Vm {
                 match cat {
                     LEFT_BRACE => {
                         self.align_state += 1;
-                        true
+                        Some(t)
                     }
                     RIGHT_BRACE => {
                         self.align_state -= 1;
-                        true
+                        Some(t)
                     }
                     TAB_MARK | CAR_RET if self.align_state == 0 => {
                         self.insert_v_template();
-                        self.done
+                        self.done.then(|| self.pack_current_token())
                     }
-                    _ => true,
+                    _ => Some(t),
                 }
             }
-            TokenKind::Param(n) => {
-                let start = self.cur_input().limit;
-                if let Some(&span) = self.param_stack.get(start + n as usize - 1) {
-                    if !span.is_empty() {
-                        self.begin_param_token_list(span);
-                    }
-                }
-                false
-            }
+            TokenKind::Param(n) => self.finish_param_token(n),
             _ => {
                 if self.cur_cmd <= CAR_RET && self.cur_cmd >= TAB_MARK && self.align_state == 0 {
                     self.insert_v_template();
-                    return self.done;
+                    return self.done.then(|| self.pack_current_token());
                 }
-                true
+                Some(self.pack_current_token())
             }
         }
     }
 
-    /// Fetch from the usual token-list sources. The original packed token
-    /// can be reused after decoding unless the scanner changes the meaning
-    /// of the input (for example when inserting an alignment template).
-    #[inline(always)]
-    fn try_get_next_fast(&mut self) -> Option<Token> {
-        // A substituted primitive meaning only describes the token that was
-        // just read (pdftex.web §51 prim_eqtb); it never leaks to the next.
-        if self.primitive_payload.is_some() {
-            self.clear_primitive_payload();
+    #[inline(never)]
+    fn finish_param_token(&mut self, n: u8) -> Option<Token> {
+        let mut cur_n = n;
+        loop {
+            let state = &mut self.state;
+            let top = state.input_stack.last()?;
+            let start = top.limit;
+            let span = cur_n
+                .checked_sub(1)
+                .and_then(|k| state.param_stack.get(start + k as usize))
+                .copied();
+            if let Some(span) = span {
+                if !span.is_empty() {
+                    if let Some(&first) = state.param_tokens.get(span.start as usize) {
+                        let (name, line, eof_seen) = (top.name, top.line, top.eof_seen);
+                        let param_ptr = state.param_stack.len();
+                        state.input_stack.push(InputState {
+                            state: LexState::TokenList,
+                            index: PARAMETER,
+                            start: 0,
+                            loc: 1,
+                            limit: param_ptr,
+                            source: TokenSource::Param {
+                                start: span.start,
+                                end: span.end,
+                            },
+                            name,
+                            line,
+                            eof_seen,
+                        });
+                        if (first.raw() >> 8) == OUT_PARAM as u32 {
+                            cur_n = first.raw() as u8;
+                            continue;
+                        }
+                        return self.decode_fast_token(first);
+                    }
+                }
+            }
+            // Empty or missing parameter: read the next token directly from
+            // the active frame without bouncing through `get_next_slow`.
+            let next = match state.input_stack.last_mut() {
+                Some(lvl) if lvl.state == LexState::TokenList => match &lvl.source {
+                    TokenSource::List(list) => list.as_slice().get(lvl.loc).copied().inspect(|_| {
+                        lvl.loc += 1;
+                    }),
+                    TokenSource::Param { start, end } => {
+                        let idx = *start as usize + lvl.loc;
+                        if idx < *end as usize {
+                            state.param_tokens.get(idx).copied().inspect(|_| {
+                                lvl.loc += 1;
+                            })
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(next) = next {
+                if (next.raw() >> 8) == OUT_PARAM as u32 {
+                    cur_n = next.raw() as u8;
+                    continue;
+                }
+                return self.decode_fast_token(next);
+            }
+            // The next frame may end with another empty argument. Let
+            // get_next_slow unwind those frames iteratively.
+            return None;
         }
-        let state = &mut self.state;
-        let t = loop {
-            let lvl = state.input_stack.last_mut()?;
-            if lvl.state != LexState::TokenList {
-                return None;
-            }
-            if let TokenSource::List(list) = &lvl.source {
-                let token = *list.as_slice().get(lvl.loc)?;
-                lvl.loc += 1;
-                break token;
-            }
-            if let TokenSource::Param { start, end } = lvl.source {
-                let idx = start + lvl.loc;
-                if idx < end {
-                    lvl.loc += 1;
-                    break state.param_tokens[idx];
-                }
-                if lvl.index != PARAMETER {
-                    return None;
-                }
-            } else if let TokenSource::BackedUp(token) = lvl.source {
-                if lvl.loc == 0 {
-                    lvl.loc = 1;
-                    break token;
-                }
-                if !matches!(lvl.index, BACKED_UP | INSERTED) {
-                    return None;
-                }
-            } else {
-                // Handle suppressed control sequences in the slow scanner.
-                return None;
-            }
-            // These input levels own neither macro arguments nor alignment
-            // templates. Their only end-of-list action is to pop the frame.
-            let len = state.input_stack.len();
-            if len <= 1 {
-                return None;
-            }
-            state.input_stack.truncate(len - 1);
-        };
+    }
 
+    #[inline(always)]
+    fn decode_fast_token(&mut self, t: Token) -> Option<Token> {
         let raw = t.raw();
+        let state = &mut self.state;
         if raw >= CS_TOKEN_FLAG {
             let p = (raw - CS_TOKEN_FLAG) as usize;
             let fm = state.eqtb.fast[p];
@@ -425,8 +475,8 @@ impl Vm {
             state.cur_cs = CsId(p as u32);
             state.cur_cmd = cmd;
             state.cur_chr = fm.chr;
-            if cmd < OUTER_CALL && !(cmd <= CAR_RET && cmd >= TAB_MARK && state.align_state == 0) {
-                return Some(if state.cur_cs == CsId::NONE {
+            if cmd < OUTER_CALL && (state.align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1) {
+                return Some(if p == 0 {
                     self.pack_current_token()
                 } else {
                     t
@@ -437,20 +487,115 @@ impl Vm {
                 .then(|| self.pack_current_token());
         }
         let cat = (raw >> 8) as u16;
+        if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
+            state.cur_cs = CsId::NONE;
+            state.cur_cmd = cat;
+            state.cur_chr = raw as u8 as i32;
+            return Some(t);
+        }
         match cat {
+            OUT_PARAM => return self.finish_param_token(raw as u8),
             LEFT_BRACE => state.align_state += 1,
             RIGHT_BRACE => state.align_state -= 1,
-            MATH_SHIFT | MAC_PARAM..=OTHER_CHAR => {}
-            _ => {
-                return self
-                    .finish_non_cs_token_slow(t)
-                    .then(|| self.pack_current_token());
-            }
+            MATH_SHIFT => {}
+            _ => return self.finish_non_cs_token_slow(t),
         }
         state.cur_cs = CsId::NONE;
         state.cur_cmd = cat;
         state.cur_chr = raw as u8 as i32;
         Some(t)
+    }
+
+    /// Fetch from the active inline token-list frame on `State`.  The original
+    /// packed token is reused after decoding unless the scanner changes the
+    /// meaning of the input (for example when inserting an alignment template).
+    #[inline(always)]
+    pub(crate) fn try_get_next_fast(&mut self) -> Option<Token> {
+        if self.primitive_payload.is_none() {
+            let state = &mut self.state;
+            if let Some(lvl) = state.input_stack.last_mut() {
+                if lvl.state == LexState::TokenList {
+                    match &lvl.source {
+                        TokenSource::List(list) => {
+                            if let Some(&t) = list.as_slice().get(lvl.loc) {
+                                lvl.loc += 1;
+                                return self.decode_fast_token(t);
+                            }
+                        }
+                        TokenSource::Param { start, end } => {
+                            let idx = *start as usize + lvl.loc;
+                            if idx < *end as usize {
+                                if let Some(&t) = state.param_tokens.get(idx) {
+                                    lvl.loc += 1;
+                                    return self.decode_fast_token(t);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        self.try_get_next_refill()
+    }
+
+    /// Handle frame boundaries, backed-up tokens, and pending primitive
+    /// payloads out of line so `try_get_next_fast` stays compact in callers.
+    #[inline(never)]
+    fn try_get_next_refill(&mut self) -> Option<Token> {
+        if self.primitive_payload.is_some() {
+            self.clear_primitive_payload();
+        }
+        let state = &mut self.state;
+        let t = loop {
+            let lvl = state.input_stack.last_mut()?;
+            if lvl.state != LexState::TokenList {
+                return None;
+            }
+            match &lvl.source {
+                TokenSource::List(list) => {
+                    if let Some(&token) = list.as_slice().get(lvl.loc) {
+                        lvl.loc += 1;
+                        break token;
+                    }
+                    if lvl.index == MACRO {
+                        let param_start = lvl.limit;
+                        state.release_macro_arguments(param_start);
+                    } else if matches!(lvl.index, U_TEMPLATE | V_TEMPLATE) {
+                        return None;
+                    }
+                }
+                TokenSource::Param { start, end } => {
+                    let idx = *start as usize + lvl.loc;
+                    if idx < *end as usize {
+                        if let Some(&token) = state.param_tokens.get(idx) {
+                            lvl.loc += 1;
+                            break token;
+                        }
+                    }
+                    if lvl.index != PARAMETER {
+                        return None;
+                    }
+                }
+                TokenSource::BackedUp(token) => {
+                    if lvl.loc == 0 {
+                        lvl.loc = 1;
+                        break *token;
+                    }
+                    if !matches!(lvl.index, BACKED_UP | INSERTED) {
+                        return None;
+                    }
+                }
+                // Handle suppressed control sequences in the slow scanner.
+                _ => return None,
+            }
+            let len = state.input_stack.len();
+            if len <= 1 {
+                return None;
+            }
+            state.input_stack.truncate(len - 1);
+        };
+        self.decode_fast_token(t)
     }
 
     pub fn get_next(&mut self) {
@@ -460,7 +605,7 @@ impl Vm {
     }
 
     #[inline(never)]
-    fn get_next_slow(&mut self) {
+    pub(crate) fn get_next_slow(&mut self) {
         'restart: loop {
             self.cur_cs = CsId::NONE;
             let state = &mut self.state;
@@ -481,10 +626,15 @@ impl Vm {
                         continue 'restart;
                     }
                 } else if let TokenSource::Param { start, end } = lvl.source {
-                    let idx = start + lvl.loc;
-                    if idx < end {
-                        lvl.loc += 1;
-                        state.param_tokens[idx]
+                    let idx = start as usize + lvl.loc;
+                    if idx < end as usize {
+                        if let Some(&tok) = state.param_tokens.get(idx) {
+                            lvl.loc += 1;
+                            tok
+                        } else {
+                            self.end_token_list();
+                            continue 'restart;
+                        }
                     } else {
                         self.end_token_list();
                         continue 'restart;
@@ -557,7 +707,7 @@ impl Vm {
                     }
                     return;
                 }
-                if self.finish_non_cs_token_slow(t) {
+                if self.finish_non_cs_token_slow(t).is_some() {
                     return;
                 }
                 continue 'restart;
@@ -1042,6 +1192,7 @@ impl Vm {
     }
 
     /// Push a `PARAMETER` level referencing a span inside `param_tokens` (no `Rc` clone).
+    #[cfg(test)]
     #[inline]
     pub(crate) fn begin_param_token_list(&mut self, span: ParamSpan) {
         let param_ptr = self.param_stack.len();
@@ -1084,11 +1235,7 @@ impl Vm {
         let token_type = top.index;
         if token_type == MACRO {
             let param_start = top.limit;
-            if self.param_stack.len() > param_start {
-                let tok_start = self.param_stack[param_start].start;
-                self.param_stack.truncate(param_start);
-                self.param_tokens.truncate(tok_start);
-            }
+            self.state.release_macro_arguments(param_start);
         } else if token_type == U_TEMPLATE {
             self.end_u_template();
         }
@@ -1182,7 +1329,7 @@ impl Vm {
     }
 
     #[inline]
-    fn pack_current_token(&self) -> Token {
+    pub(crate) fn pack_current_token(&self) -> Token {
         let state = &self.state;
         if state.cur_cs != CsId::NONE {
             Token::cs(state.cur_cs)
@@ -1210,7 +1357,7 @@ impl Vm {
             if self.cur_cmd <= MAX_COMMAND
                 || (self.cur_cmd >= CALL
                     && self.cur_cmd < END_TEMPLATE
-                    && self.eqtb.meaning(self.cur_cs).payload.is_protected())
+                    && self.eqtb.fast[self.cur_cs.0 as usize].is_protected())
             {
                 return;
             }
@@ -1575,6 +1722,83 @@ mod tests {
     }
 
     #[test]
+    fn replacing_or_mutating_vm_state_between_token_fetches_is_sound() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.begin_token_list(
+            TokenList::new(vec![
+                Token::letter(b'a'),
+                Token::letter(b'b'),
+                Token::letter(b'c'),
+            ]),
+            INSERTED,
+        );
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'a'));
+
+        // Replace the entire `vm.state` mid-stream, read from the replacement,
+        // then swap the saved state back in and verify it continues at `b`.
+        let mut alt_vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        alt_vm.begin_token_list(
+            TokenList::new(vec![Token::letter(b'x'), Token::letter(b'y')]),
+            INSERTED,
+        );
+        let mut saved_state = std::mem::replace(&mut vm.state, alt_vm.state);
+
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'x'));
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'y'));
+
+        // Mutate `saved_state`'s input stack directly while detached, then swap
+        // it back into `vm.state`.
+        saved_state.input_stack.push(InputState {
+            state: LexState::TokenList,
+            index: BACKED_UP,
+            start: 0,
+            loc: 0,
+            limit: 0,
+            source: TokenSource::BackedUp(Token::letter(b'z')),
+            name: InputName::Terminal,
+            line: 0,
+            eof_seen: false,
+        });
+        vm.state = saved_state;
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'z'));
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'b'));
+
+        // Push a parameter frame, read one token, then truncate `param_tokens`
+        // publicly between fetches: the scanner must not panic or read stale data.
+        vm.state.param_tokens.extend_from_slice(&[
+            Token::letter(b'p'),
+            Token::letter(b'q'),
+            Token::letter(b'r'),
+        ]);
+        vm.begin_param_token_list(ParamSpan { start: 0, end: 3 });
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'p'));
+
+        // Truncate the parameter backing buffer beneath the active frame.
+        vm.state.param_tokens.truncate(1);
+        vm.get_token();
+        // Exhausted/truncated param frame pops cleanly back to `c` on the outer list.
+        assert_eq!(vm.cur_tok, Token::letter(b'c'));
+
+        // Round-trip `vm.state` through `FormatState::capture` / `restore` mid-list.
+        vm.begin_token_list(
+            TokenList::new(vec![Token::letter(b'm'), Token::letter(b'n')]),
+            INSERTED,
+        );
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'm'));
+        let snapshot = crate::snapshot::FormatState::capture(vm.state);
+        vm.state = snapshot.restore().expect("format restore");
+        vm.get_token();
+        assert_eq!(vm.cur_tok, Token::letter(b'n'));
+    }
+
+    #[test]
     fn nested_backed_up_tokens_keep_stack_order_without_allocated_lists() {
         let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
         let first = Token::other(b'a');
@@ -1591,6 +1815,21 @@ mod tests {
         assert_eq!(vm.input_stack[top - 1].token_list_get(0), Some(first));
         vm.end_token_list();
         assert_eq!(vm.cur_input().backed_up_token(), Some(first));
+    }
+
+    #[test]
+    fn exhausted_empty_parameter_frames_unwind_iteratively() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let body = TokenList::new(vec![Token::param(1)]);
+        let next = Token::letter(b'x');
+        vm.begin_token_list(TokenList::new(vec![next]), INSERTED);
+        for _ in 0..100_000 {
+            vm.begin_macro_token_list(body.clone(), CsId::NONE, 0);
+            vm.param_stack.push(ParamSpan { start: 0, end: 0 });
+        }
+        vm.get_token();
+        assert_eq!(vm.cur_tok, next);
+        assert!(vm.param_stack.is_empty());
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! `!!` elements only use the database; elements in a tree with a loaded
 //! database never fall back to the disk, matching `kpsearch`'s behaviour.
 
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,9 +24,27 @@ pub(crate) struct DiskEntry {
 pub(crate) struct DiskListing {
     pub readable: bool,
     pub entries: Vec<DiskEntry>,
+    pub exact_files: HashSet<OsString>,
 }
 
+/// Cached directories in kpathsea search order, with optional read-only indexes.
 #[derive(Clone, Debug)]
+pub(crate) struct DiskTree {
+    pub dirs: Vec<PathBuf>,
+    pub all_readable: bool,
+    /// Exact filename -> sorted indices into `dirs` where that file exists.
+    pub by_name: HashMap<OsString, Vec<usize>>,
+    /// Lowercased filename -> `(dir_idx, actual_name)` for casefold lookups.
+    pub by_lower: HashMap<String, Vec<(usize, OsString)>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct DiskTreeKey {
+    root: PathBuf,
+    tokens: Vec<Token>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 enum Token {
     Dir(String),
     Recurse,
@@ -270,12 +289,8 @@ impl Kpse {
                 if listing.readable {
                     for variant in variants {
                         let exact = OsStr::new(variant);
-                        if let Some(entry) = listing
-                            .entries
-                            .iter()
-                            .find(|entry| entry.is_file && entry.name == exact)
-                        {
-                            let path = resolved_base.join(&entry.name);
+                        if listing.exact_files.contains(exact) {
+                            let path = resolved_base.join(exact);
                             return Some(display_candidate(display_base, resolved_base, &path));
                         }
                         if casefold {
@@ -310,14 +325,56 @@ impl Kpse {
             return None;
         }
 
-        let dirs = self.disk_dirs(resolved_base);
-        for dir in dirs.iter() {
-            if !glob_match(
-                relative_subdir(&resolved_base.to_string_lossy(), &dir.to_string_lossy()),
-                tokens,
-            ) {
-                continue;
+        let tree = self.disk_tree(resolved_base, tokens);
+        let indexed = self.snapshot_disk_listings
+            && overlay.is_none()
+            && tree.all_readable
+            && variants
+                .iter()
+                .all(|v| !v.is_empty() && !v.contains('/') && v != "." && v != "..");
+        if indexed {
+            // Find the lowest `(dir_idx, variant_idx, is_casefold)` match
+            // using the prebuilt filename index—zero syscalls on misses.
+            let mut best: Option<(usize, usize, bool, PathBuf)> = None;
+            for (v_idx, variant) in variants.iter().enumerate() {
+                if let Some(dir_indices) = tree.by_name.get(OsStr::new(variant)) {
+                    for &d_idx in dir_indices {
+                        if best
+                            .as_ref()
+                            .is_some_and(|(bd, bv, bf, _)| (d_idx, v_idx, false) >= (*bd, *bv, *bf))
+                        {
+                            continue;
+                        }
+                        let path = tree.dirs[d_idx].join(variant);
+                        if path.is_file() {
+                            best = Some((d_idx, v_idx, false, path));
+                            break;
+                        }
+                    }
+                }
+                if casefold {
+                    let lower = variant.to_lowercase();
+                    if let Some(hits) = tree.by_lower.get(&lower) {
+                        for (d_idx, actual_name) in hits {
+                            let d_idx = *d_idx;
+                            if best.as_ref().is_some_and(|(bd, bv, bf, _)| {
+                                (d_idx, v_idx, true) >= (*bd, *bv, *bf)
+                            }) {
+                                continue;
+                            }
+                            let path = tree.dirs[d_idx].join(actual_name);
+                            if path.is_file() {
+                                best = Some((d_idx, v_idx, true, path));
+                                break;
+                            }
+                        }
+                    }
+                }
             }
+            return best.map(|(_, _, _, path)| display_candidate(display_base, resolved_base, &path));
+        }
+
+        for dir in &tree.dirs {
             for variant in variants {
                 let path = dir.join(variant);
                 if present(&path) {
@@ -336,25 +393,68 @@ impl Kpse {
         None
     }
 
-    fn disk_dirs(&self, root: &Path) -> Arc<Vec<PathBuf>> {
-        let key = root.to_string_lossy().into_owned();
+    fn disk_tree(&self, root: &Path, tokens: &[Token]) -> Arc<DiskTree> {
+        let key = DiskTreeKey {
+            root: root.to_owned(),
+            tokens: tokens.to_vec(),
+        };
         if let Some(found) = self.disk_scan_cache.lock().unwrap().get(&key) {
             return found.clone();
         }
-        let mut out = Vec::new();
+        let mut dirs = Vec::new();
+        let mut all_readable = true;
+        let mut by_name: HashMap<OsString, Vec<usize>> = HashMap::new();
+        let mut by_lower: HashMap<String, Vec<(usize, OsString)>> = HashMap::new();
         if root.is_dir() {
-            let mut queue = std::collections::VecDeque::new();
-            queue.push_back(root.to_path_buf());
-            while let Some(dir) = queue.pop_front() {
-                out.push(dir.clone());
-                for entry in self.read_dir(&dir).entries.iter() {
-                    if entry.is_dir && !entry.name.to_string_lossy().starts_with('.') {
-                        queue.push_back(dir.join(&entry.name));
+            let mut pending = vec![(root.to_path_buf(), tokens)];
+            let mut seen = HashSet::new();
+            while let Some((dir, remaining)) = pending.pop() {
+                if !seen.insert((dir.clone(), remaining.len())) {
+                    continue;
+                }
+                match remaining {
+                    [Token::Recurse, rest @ ..] => {
+                        // Kpathsea expands the suffix at this directory first,
+                        // then descends depth-first in read_dir order.
+                        let listing = self.read_dir(&dir);
+                        pending.extend(listing.entries.iter().rev().filter_map(|entry| {
+                            (entry.is_dir && !entry.name.to_string_lossy().starts_with('.'))
+                                .then(|| (dir.join(&entry.name), remaining))
+                        }));
+                        pending.push((dir, rest));
+                    }
+                    [Token::Dir(name), rest @ ..] => {
+                        let child = dir.join(name);
+                        if child.is_dir() {
+                            pending.push((child, rest));
+                        }
+                    }
+                    [] => {
+                        if self.snapshot_disk_listings {
+                            let listing = self.read_dir(&dir);
+                            all_readable &= listing.readable;
+                            let d_idx = dirs.len();
+                            for entry in listing.entries.iter().filter(|entry| entry.is_file) {
+                                by_name.entry(entry.name.clone()).or_default().push(d_idx);
+                                if self.casefold {
+                                    by_lower
+                                        .entry(entry.lower_name.clone())
+                                        .or_default()
+                                        .push((d_idx, entry.name.clone()));
+                                }
+                            }
+                        }
+                        dirs.push(dir);
                     }
                 }
             }
         }
-        let out = Arc::new(out);
+        let out = Arc::new(DiskTree {
+            dirs,
+            all_readable,
+            by_name,
+            by_lower,
+        });
         self.disk_scan_cache
             .lock()
             .unwrap()
@@ -367,16 +467,26 @@ impl Kpse {
             return found.clone();
         }
         let mut entries = Vec::new();
+        let mut exact_files = HashSet::new();
         let readable = match std::fs::read_dir(path) {
             Ok(iter) => {
                 for entry in iter.flatten() {
-                    let file_path = entry.path();
                     let name = entry.file_name();
                     let lower_name = name.to_string_lossy().to_lowercase();
-                    let (is_dir, is_file) = match std::fs::metadata(&file_path) {
-                        Ok(meta) => (meta.is_dir(), meta.is_file()),
-                        Err(_) => (false, false),
+                    // Use `d_type` from `getdents64` when available; only fall
+                    // back to `statx` (`fs::metadata`) for symlinks or filesystems
+                    // that report `DT_UNKNOWN`.
+                    let (is_dir, is_file) = match entry.file_type() {
+                        Ok(ft) if ft.is_file() => (false, true),
+                        Ok(ft) if ft.is_dir() => (true, false),
+                        _ => match std::fs::metadata(entry.path()) {
+                            Ok(meta) => (meta.is_dir(), meta.is_file()),
+                            Err(_) => (false, false),
+                        },
                     };
+                    if is_file && self.snapshot_disk_listings {
+                        exact_files.insert(name.clone());
+                    }
                     entries.push(DiskEntry {
                         name,
                         lower_name,
@@ -388,7 +498,11 @@ impl Kpse {
             }
             Err(_) => false,
         };
-        let listing = Arc::new(DiskListing { readable, entries });
+        let listing = Arc::new(DiskListing {
+            readable,
+            entries,
+            exact_files,
+        });
         self.listings
             .lock()
             .unwrap()
@@ -474,18 +588,6 @@ fn parse_tokens(rest: &str) -> Vec<Token> {
         }
     }
     tokens
-}
-
-fn relative_subdir<'a>(base: &str, dir: &'a str) -> &'a str {
-    if base.is_empty() {
-        return dir;
-    }
-    if dir == base {
-        return "";
-    }
-    dir.strip_prefix(base)
-        .and_then(|r| r.strip_prefix('/'))
-        .unwrap_or(dir)
 }
 
 fn search_dir_for<'a>(full: &'a str, variant: &str) -> Option<&'a str> {
@@ -642,13 +744,6 @@ mod tests {
         assert!(glob("a/x/b/y", "//b//"));
         assert!(glob("a/x/pk/modeless", "//pk//"));
         assert!(!glob("a/x/pk/modeless", "//pk"));
-    }
-
-    #[test]
-    fn relative_subdirs() {
-        assert_eq!(relative_subdir("tex", "tex/latex"), "latex");
-        assert_eq!(relative_subdir("tex", "tex"), "");
-        assert_eq!(relative_subdir("", "tex"), "tex");
     }
 }
 

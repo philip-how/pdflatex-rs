@@ -1163,21 +1163,61 @@ pub type CsHashMap<K, V> = HashMap<K, V, CsBuildHasher>;
 #[repr(C)]
 pub(crate) struct FastMeaning {
     pub cmd: u16,
+    pub flags: u16,
     pub chr: i32,
 }
 
 impl FastMeaning {
+    pub const FLAG_PROTECTED: u16 = 1 << 0;
+    pub const FLAG_NO_ARGS: u16 = 1 << 1;
+    pub const FLAG_EMPTY_BODY: u16 = 1 << 2;
+
     pub const UNDEFINED: FastMeaning = FastMeaning {
         cmd: cmd::UNDEFINED_CS,
+        flags: 0,
         chr: 0,
     };
 
     #[inline]
+    pub(crate) fn macro_flags(list: &TokenList, protected: bool) -> u16 {
+        let slice = list.as_slice();
+        let mut flags = if protected { Self::FLAG_PROTECTED } else { 0 };
+        if slice.first().is_some_and(|t| t.is_end_match()) {
+            flags |= Self::FLAG_NO_ARGS;
+            if slice.len() <= 1 {
+                flags |= Self::FLAG_EMPTY_BODY;
+            }
+        }
+        flags
+    }
+
+    #[inline]
     pub fn from_meaning(meaning: &Meaning) -> FastMeaning {
+        let flags = match &meaning.payload {
+            Payload::Macro(list) => Self::macro_flags(list, false),
+            Payload::ProtectedMacro(list) => Self::macro_flags(list, true),
+            _ => 0,
+        };
         FastMeaning {
             cmd: meaning.cmd,
+            flags,
             chr: meaning.payload.as_value(),
         }
+    }
+
+    #[inline(always)]
+    pub const fn is_protected(self) -> bool {
+        (self.flags & Self::FLAG_PROTECTED) != 0
+    }
+
+    #[inline(always)]
+    pub const fn is_no_args(self) -> bool {
+        (self.flags & Self::FLAG_NO_ARGS) != 0
+    }
+
+    #[inline(always)]
+    pub const fn is_empty_body(self) -> bool {
+        (self.flags & Self::FLAG_EMPTY_BODY) != 0
     }
 }
 
@@ -2199,6 +2239,7 @@ fn read_and_restore_meanings(
     for _ in 0..count {
         let cmd = read_u16(&mut buf)?;
         let tag = read_u32(&mut buf)?;
+        let mut flags = 0u16;
         let (payload, chr) = match tag {
             0 => (Payload::None, 0i32),
             1 => {
@@ -2209,14 +2250,16 @@ fn read_and_restore_meanings(
                 let v = read_u32(&mut buf)? as i32;
                 (Payload::Char(v), v)
             }
-            3 => (
-                Payload::Macro(resolve_tok(token_lists, read_u64(&mut buf)?)?),
-                0,
-            ),
-            4 => (
-                Payload::ProtectedMacro(resolve_tok(token_lists, read_u64(&mut buf)?)?),
-                0,
-            ),
+            3 => {
+                let list = resolve_tok(token_lists, read_u64(&mut buf)?)?;
+                flags = FastMeaning::macro_flags(&list, false);
+                (Payload::Macro(list), 0)
+            }
+            4 => {
+                let list = resolve_tok(token_lists, read_u64(&mut buf)?)?;
+                flags = FastMeaning::macro_flags(&list, true);
+                (Payload::ProtectedMacro(list), 0)
+            }
             5 => {
                 let v = read_u16(&mut buf)?;
                 (Payload::IntParam(v), v as i32)
@@ -2336,7 +2379,7 @@ fn read_and_restore_meanings(
             payload,
             level,
         });
-        fast.push(FastMeaning { cmd, chr });
+        fast.push(FastMeaning { cmd, flags, chr });
     }
     let consumed = start_len - buf.len();
     let _ = reader.take_slice(consumed)?;

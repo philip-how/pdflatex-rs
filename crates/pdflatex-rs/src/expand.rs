@@ -169,9 +169,10 @@ impl Vm {
         let remaining = match &lvl.source {
             TokenSource::List(list) => list.as_slice().get(lvl.loc..).unwrap_or_default(),
             TokenSource::Param { start, end } => {
-                let pos = start + lvl.loc;
-                if pos < *end {
-                    &state.param_tokens[pos..*end]
+                let pos = *start as usize + lvl.loc;
+                let end = (*end as usize).min(state.param_tokens.len());
+                if pos < end {
+                    &state.param_tokens[pos..end]
                 } else {
                     &[]
                 }
@@ -179,18 +180,20 @@ impl Vm {
             _ => return,
         };
         let mut consumed = 0;
+        let mut last = Token::none();
         for &token in remaining {
-            let cat = token.raw() >> 8;
+            let raw = token.raw();
+            let cat = raw >> 8;
             if cat != LETTER as u32 && cat != OTHER_CHAR as u32 {
                 break;
             }
-            name.push(token.raw() as u8);
+            name.push(raw as u8);
+            last = token;
             consumed += 1;
         }
         if consumed != 0 {
             // The next expansion sees the same current token as when
             // get_x_token delivers each character individually.
-            let last = remaining[consumed - 1];
             lvl.loc += consumed;
             state.cur_tok = last;
             state.cur_cs = CsId::NONE;
@@ -240,17 +243,25 @@ impl Vm {
         self.back_input();
     }
 
-    /// `scan_general_text` (`etex.ch` §27.476): a balanced token list, as
-    /// used by `\unexpanded`, `\detokenize` and `\showtokens`.
-    pub(crate) fn scan_general_text(&mut self) -> TokenList {
+    /// `scan_general_text` (`etex.ch` §27.476): append a balanced token list
+    /// into `out`, using the fast token-list scanner for contiguous runs.
+    pub(crate) fn scan_general_text_into(&mut self, out: &mut Vec<Token>) {
         let save_status = self.scanner_status;
         let save_warning = self.warning_index;
         self.scanner_status = ABSORBING;
         self.warning_index = self.cur_cs;
         self.scan_left_brace();
-        let mut list = Vec::new();
         let mut unbalance = 1i32;
         loop {
+            if self.primitive_payload.is_some() {
+                self.clear_primitive_payload();
+            }
+            if self.scan_balanced_tokens_fast(false, &mut unbalance, out) {
+                break;
+            }
+            if self.done {
+                break;
+            }
             self.get_token();
             if self.done {
                 break;
@@ -265,11 +276,20 @@ impl Vm {
                     }
                 }
             }
-            list.push(self.cur_tok);
+            out.push(self.cur_tok);
         }
         self.scanner_status = save_status;
         self.warning_index = save_warning;
-        TokenList::new(list)
+    }
+
+    /// `scan_general_text` (`etex.ch` §27.476): a balanced token list, as
+    /// used by `\unexpanded`, `\detokenize` and `\showtokens`.
+    pub(crate) fn scan_general_text(&mut self) -> TokenList {
+        let mut buf = self.take_scan_toks_buf();
+        self.scan_general_text_into(&mut buf);
+        let list = TokenList::from_slice(&buf);
+        self.put_scan_toks_buf(buf);
+        list
     }
 
     /// `tokens_to_string` (`pdftex.web` §50): print a token list as bytes.
@@ -285,26 +305,26 @@ impl Vm {
     // §390-399: macro_call.
     pub fn macro_call(&mut self) {
         // Fast path for zero-parameter macros without tracing: no argument
-        // scanning, no `param_stack` traffic, and empty bodies skip pushing a
-        // level that the next `get_next`/`back_input` would immediately pop.
+        // scanning, no `param_stack` traffic, and empty bodies skip even
+        // touching `eqtb.meanings` or pushing a level.
         let cs = self.cur_cs;
         let tracing_macros = self.eqtb.int_par(TRACING_MACROS_CODE) > 0;
         if !tracing_macros {
-            if let Some(slice) = self.eqtb.payload(cs).macro_slice() {
-                if slice.first().is_some_and(|t| t.is_end_match()) {
-                    let non_empty = slice.len() > 1;
-                    while self.cur_input().state == LexState::TokenList
-                        && self.cur_input().loc >= self.cur_input().token_list_len()
-                        && self.cur_input().index != V_TEMPLATE
-                    {
+            let fm = self.eqtb.fast[cs.0 as usize];
+            if fm.is_no_args() {
+                while self.cur_input().state == LexState::TokenList
+                    && self.cur_input().loc >= self.cur_input().token_list_len()
+                    && self.cur_input().index != V_TEMPLATE
+                {
+                    if !self.state.pop_exhausted_token_list_fast() {
                         self.end_token_list();
                     }
-                    if non_empty {
-                        let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
-                        self.begin_macro_token_list(body, cs, 1);
-                    }
-                    return;
                 }
+                if !fm.is_empty_body() {
+                    let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
+                    self.begin_macro_token_list(body, cs, 1);
+                }
+                return;
             }
         }
 
@@ -372,7 +392,10 @@ impl Vm {
                                     let start = self.macro_arg_scratch.len();
                                     self.macro_arg_scratch.extend_from_slice(arg_slice);
                                     let end = self.macro_arg_scratch.len();
-                                    scratch_spans[n_scratch] = ParamSpan { start, end };
+                                    scratch_spans[n_scratch] = ParamSpan {
+                                        start: start as u32,
+                                        end: end as u32,
+                                    };
                                     n_scratch += 1;
                                     if tracing_macros {
                                         let arg = self.macro_arg_scratch[start..end].to_vec();
@@ -566,7 +589,10 @@ impl Vm {
                             let start = self.macro_arg_scratch.len();
                             self.macro_arg_scratch.extend_from_slice(arg_slice);
                             let end = self.macro_arg_scratch.len();
-                            scratch_spans[n_scratch] = ParamSpan { start, end };
+                            scratch_spans[n_scratch] = ParamSpan {
+                                start: start as u32,
+                                end: end as u32,
+                            };
                             n_scratch += 1;
                             if tracing_macros {
                                 let arg = self.macro_arg_scratch[start..end].to_vec();
@@ -586,7 +612,9 @@ impl Vm {
             && self.cur_input().loc >= self.cur_input().token_list_len()
             && self.cur_input().index != V_TEMPLATE
         {
-            self.end_token_list();
+            if !self.state.pop_exhausted_token_list_fast() {
+                self.end_token_list();
+            }
         }
         let body_pos = r + 1;
         let warning = self.warning_index;
@@ -598,8 +626,8 @@ impl Vm {
                 .extend_from_slice(&self.macro_arg_scratch[scratch_base..]);
             for span in &scratch_spans[..n_scratch] {
                 self.state.param_stack.push(ParamSpan {
-                    start: base + (span.start - scratch_base),
-                    end: base + (span.end - scratch_base),
+                    start: (base + (span.start as usize - scratch_base)) as u32,
+                    end: (base + (span.end as usize - scratch_base)) as u32,
                 });
             }
             self.macro_arg_scratch.truncate(scratch_base);
@@ -609,9 +637,9 @@ impl Vm {
         }
         if let Some(m) = last_arg_m {
             let arg_slice = macro_argument_slice(&self.state.temp_head, m);
-            let start = self.state.param_tokens.len();
+            let start = self.state.param_tokens.len() as u32;
             self.state.param_tokens.extend_from_slice(arg_slice);
-            let end = self.state.param_tokens.len();
+            let end = self.state.param_tokens.len() as u32;
             self.state.param_stack.push(ParamSpan { start, end });
         }
         self.scanner_status = save_status;
@@ -619,9 +647,9 @@ impl Vm {
     }
 
     /// Fast token-list scanner for a balanced `{...}` group inside
-    /// `macro_call`: copies tokens straight from the active `List`/`Param`
-    /// slice into `temp_head` until the matching `}` closes (`return true`) or
-    /// a special token requires `get_token` (`return false`).
+    /// `macro_call`: copies contiguous token runs straight from the active
+    /// `List`/`Param` slice into `temp_head` until the matching `}` closes
+    /// (`return true`) or a special token requires `get_token` (`return false`).
     fn scan_macro_group_fast(&mut self, unbalance: &mut i32) -> bool {
         loop {
             let state = &mut self.state;
@@ -631,81 +659,91 @@ impl Vm {
             }
             let (slice, base, end) = match &lvl.source {
                 TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
+                TokenSource::Param { start, end } => {
+                    let s = *start as usize;
+                    let e = (*end as usize).min(state.param_tokens.len());
+                    if s <= e {
+                        (&state.param_tokens[..], s, e)
+                    } else {
+                        return false;
+                    }
+                }
                 _ => return false,
             };
             let mut idx = base + lvl.loc;
-            let fast = &state.eqtb.fast;
-            let mut align_state = state.align_state;
-            let par_loc = state.par_loc;
-            let allow_par = state.long_state == LONG_CALL;
-            let mut unbal = *unbalance;
-            while idx < end {
-                let t = slice[idx];
-                match t.kind() {
-                    TokenKind::Char(cat, byte) => {
-                        if cat > CAR_RET {
-                            state.temp_head.push(t);
+            if idx < end {
+                let run_start = idx;
+                let fast = &state.eqtb.fast;
+                let mut align_state = state.align_state;
+                let par_idx = state.par_loc.0 as usize;
+                let allow_par = state.long_state == LONG_CALL;
+                let mut unbal = *unbalance;
+                while idx < end {
+                    let t = slice[idx];
+                    let raw = t.raw();
+                    if raw >= CS_TOKEN_FLAG {
+                        let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
+                        let cmd = fast[cs_idx].cmd;
+                        if (allow_par || cs_idx != par_idx)
+                            && cmd < OUTER_CALL
+                            && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+                        {
+                            idx += 1;
+                        } else {
+                            state.temp_head.extend_from_slice(&slice[run_start..idx]);
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            *unbalance = unbal;
+                            return false;
+                        }
+                    } else {
+                        let cat = (raw >> 8) as u16;
+                        if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
                             idx += 1;
                         } else if cat == LEFT_BRACE {
                             align_state += 1;
                             unbal += 1;
-                            state.temp_head.push(t);
                             idx += 1;
                         } else if cat == RIGHT_BRACE {
                             align_state -= 1;
                             unbal -= 1;
-                            state.temp_head.push(t);
                             idx += 1;
                             if unbal == 0 {
+                                state.temp_head.extend_from_slice(&slice[run_start..idx]);
                                 lvl.loc = idx - base;
                                 state.align_state = align_state;
                                 state.cur_cs = CsId::NONE;
                                 state.cur_cmd = RIGHT_BRACE;
-                                state.cur_chr = byte as i32;
+                                state.cur_chr = (raw & 0xff) as i32;
                                 state.cur_tok = t;
                                 *unbalance = 0;
                                 return true;
                             }
-                        } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
-                            lvl.loc = idx - base;
-                            state.align_state = align_state;
-                            *unbalance = unbal;
-                            return false;
-                        } else {
-                            state.temp_head.push(t);
-                            idx += 1;
-                        }
-                    }
-                    TokenKind::Cs(cs) => {
-                        let cmd = fast[cs.0 as usize].cmd;
-                        if (allow_par || cs != par_loc)
-                            && cmd < OUTER_CALL
-                            && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
+                        } else if cat == MATH_SHIFT
+                            || (cat == TAB_MARK && align_state != 0)
+                            || cat == ESCAPE
+                            || cat == INVALID_CHAR
                         {
-                            state.temp_head.push(t);
                             idx += 1;
                         } else {
+                            state.temp_head.extend_from_slice(&slice[run_start..idx]);
                             lvl.loc = idx - base;
                             state.align_state = align_state;
                             *unbalance = unbal;
                             return false;
                         }
-                    }
-                    _ => {
-                        lvl.loc = idx - base;
-                        state.align_state = align_state;
-                        *unbalance = unbal;
-                        return false;
                     }
                 }
+                state.temp_head.extend_from_slice(&slice[run_start..end]);
+                lvl.loc = end - base;
+                state.align_state = align_state;
+                *unbalance = unbal;
             }
-            lvl.loc = end - base;
-            state.align_state = align_state;
-            *unbalance = unbal;
-            self.end_token_list();
-            if self.done {
-                return false;
+            if !self.state.pop_exhausted_token_list_fast() {
+                self.end_token_list();
+                if self.done {
+                    return false;
+                }
             }
         }
     }

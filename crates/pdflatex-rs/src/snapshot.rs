@@ -109,7 +109,13 @@ impl FormatInputState {
                 .rev()
                 .find(|(span, _)| span.start == start && span.end == end)
                 .map(|(_, id)| *id)
-                .unwrap_or_else(|| capture.intern(&TokenList::from_slice(&param_tokens[start..end]))),
+                .unwrap_or_else(|| {
+                    capture.intern(&TokenList::from_slice(
+                        param_tokens
+                            .get(start as usize..end as usize)
+                            .unwrap_or_default(),
+                    ))
+                }),
         };
         FormatInputState {
             state,
@@ -505,7 +511,11 @@ impl FormatState {
         let param_stack = param_stack
             .iter()
             .map(|&span| {
-                let id = capture.intern(&TokenList::from_slice(&param_tokens[span.start..span.end]));
+                let id = capture.intern(&TokenList::from_slice(
+                    param_tokens
+                        .get(span.start as usize..span.end as usize)
+                        .unwrap_or_default(),
+                ));
                 param_refs.push((span, id));
                 id
             })
@@ -713,9 +723,9 @@ impl FormatState {
         let mut param_stack = Vec::with_capacity(self.param_stack.len());
         for list_ref in self.param_stack {
             let list = resolver.resolve(list_ref)?;
-            let start = param_tokens.len();
+            let start = param_tokens.len() as u32;
             param_tokens.extend_from_slice(list.as_slice());
-            let end = param_tokens.len();
+            let end = param_tokens.len() as u32;
             param_stack.push(ParamSpan { start, end });
         }
         let input_stack = self

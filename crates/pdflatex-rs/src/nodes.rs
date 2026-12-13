@@ -1376,14 +1376,93 @@ pub struct NodeSlot {
     pub node: Node,
 }
 
+/// Compact per-slot state tag stored parallel to `NodeArena::slots`.
+///
+/// Invariant: `slots[i]` owns an initialized `Node` iff `tags[i] != TAG_FREE`.
+/// Only `TAG_SLOW` slots may own heap resources (`Mark`, `Whatsit`, `Unset`) or
+/// have multiple child lists (`Disc`, `Noad`, `Choice`); `get_mut` conservatively
+/// downgrades any accessed slot to `TAG_SLOW` so safe public mutation can never
+/// break drop or recursive-flush invariants.
+const TAG_FREE: u8 = 0;
+const TAG_POD: u8 = 1;
+const TAG_BOX: u8 = 2;
+const TAG_SINGLE_CHILD: u8 = 3;
+const TAG_SLOW: u8 = 4;
+
+#[inline(always)]
+fn node_tag(node: &Node) -> u8 {
+    match node {
+        Node::Char { .. }
+        | Node::Kern { .. }
+        | Node::Glue { leader: None, .. }
+        | Node::Penalty { .. }
+        | Node::Math { .. }
+        | Node::Rule { .. }
+        | Node::MarginKern { .. }
+        | Node::Style { .. }
+        | Node::Span { .. } => TAG_POD,
+        Node::HList(_) | Node::VList(_) => TAG_BOX,
+        Node::Ins { .. }
+        | Node::Adjust(_)
+        | Node::Ligature { .. }
+        | Node::Glue {
+            leader: Some(_), ..
+        } => TAG_SINGLE_CHILD,
+        Node::Mark { .. }
+        | Node::Whatsit(_)
+        | Node::Unset(_)
+        | Node::Disc { .. }
+        | Node::Noad(_)
+        | Node::Choice { .. } => TAG_SLOW,
+    }
+}
+
 /// The node arena.  Slot 0 is permanently void so `NodeId(0)` never names a
 /// node; links use `0` for `None` and `id` for `Some(NodeId(id))` in a
-/// dense 4-byte parallel array for cache-friendly list traversals.
-#[derive(Clone)]
+/// dense 4-byte parallel array alongside a 1-byte liveness/kind tag array for
+/// cache-friendly traversals and zero-drop-glue POD allocation/flushing.
 pub struct NodeArena {
     links: Vec<u32>,
-    slots: Vec<Option<Node>>,
+    tags: Vec<u8>,
+    slots: Vec<std::mem::MaybeUninit<Node>>,
     free: Vec<NodeId>,
+}
+
+impl Drop for NodeArena {
+    fn drop(&mut self) {
+        for (tag, slot) in self.tags.iter_mut().zip(self.slots.iter_mut()) {
+            if *tag == TAG_SLOW {
+                *tag = TAG_FREE;
+                // SAFETY: `tag != TAG_FREE` guarantees `slot` is initialized,
+                // and setting `*tag = TAG_FREE` prevents double-drop.
+                unsafe { slot.assume_init_drop() };
+            }
+        }
+    }
+}
+
+impl Clone for NodeArena {
+    fn clone(&self) -> Self {
+        let mut arena = NodeArena {
+            links: self.links.clone(),
+            tags: Vec::with_capacity(self.tags.len()),
+            slots: Vec::with_capacity(self.slots.len()),
+            free: self.free.clone(),
+        };
+        for (&tag, slot) in self.tags.iter().zip(self.slots.iter()) {
+            let slot = if tag != TAG_FREE {
+                // SAFETY: `tag != TAG_FREE` guarantees `slot` is initialized.
+                std::mem::MaybeUninit::new(unsafe { slot.assume_init_ref() }.clone())
+            } else {
+                std::mem::MaybeUninit::uninit()
+            };
+            // The two vectors have room for all slots. Publish each completed
+            // clone to the arena so Drop owns it if a later clone unwinds.
+            arena.slots.push(slot);
+            arena.tags.push(tag);
+        }
+        arena
+    }
 }
 
 /// Format representation of [`NodeSlot`].
@@ -1401,44 +1480,69 @@ pub(crate) struct FormatNodeArena {
 }
 
 impl NodeArena {
-    pub(crate) fn capture_format(self, capture: &mut TokenCapture) -> FormatNodeArena {
-        let NodeArena { links, slots, free } = self;
-        let slots = slots
-            .into_iter()
-            .zip(links)
-            .map(|(slot, link)| {
-                slot.map(|node| FormatNodeSlot {
-                    link: (link != 0).then_some(NodeId(link)),
-                    node: node.capture_format(capture),
-                })
+    pub(crate) fn capture_format(mut self, capture: &mut TokenCapture) -> FormatNodeArena {
+        let slots = (0..self.slots.len())
+            .map(|i| {
+                if self.tags[i] != TAG_FREE {
+                    let link = self.links[i];
+                    self.tags[i] = TAG_FREE;
+                    // SAFETY: this slot was live. Clearing its tag transfers
+                    // ownership while the arena still owns the remaining slots.
+                    let node = unsafe { self.slots[i].assume_init_read() };
+                    Some(FormatNodeSlot {
+                        link: (link != 0).then_some(NodeId(link)),
+                        node: node.capture_format(capture),
+                    })
+                } else {
+                    None
+                }
             })
             .collect();
-        FormatNodeArena { slots, free }
+        FormatNodeArena {
+            slots,
+            free: std::mem::take(&mut self.free),
+        }
     }
 
     pub(crate) fn restore_format(
         value: FormatNodeArena,
         resolver: &TokenResolver,
     ) -> Result<NodeArena, String> {
-        let mut links = Vec::with_capacity(value.slots.len());
-        let mut slots = Vec::with_capacity(value.slots.len());
-        for slot in value.slots {
+        let len = value.slots.len();
+        if !matches!(value.slots.first(), Some(None)) {
+            return Err("invalid node arena slot zero".to_owned());
+        }
+        let mut arena = NodeArena {
+            links: vec![0; len],
+            tags: Vec::with_capacity(len),
+            slots: Vec::with_capacity(len),
+            free: value.free,
+        };
+        // Use the as-yet-unpopulated link array to reject duplicate free
+        // entries, reserved slot zero, and free entries that name live slots.
+        for &id in &arena.free {
+            let i = id.0 as usize;
+            if i == 0 || !matches!(value.slots.get(i), Some(None)) || arena.links[i] != 0 {
+                return Err(format!("invalid free node arena slot {i}"));
+            }
+            arena.links[i] = 1;
+        }
+        for (i, slot) in value.slots.into_iter().enumerate() {
             match slot {
                 Some(slot) => {
-                    links.push(slot.link.map_or(0, |id| id.0));
-                    slots.push(Some(Node::restore_format(slot.node, resolver)?));
+                    let node = Node::restore_format(slot.node, resolver)?;
+                    arena.links[i] = slot.link.map_or(0, |id| id.0);
+                    arena.tags.push(node_tag(&node));
+                    arena.slots.push(std::mem::MaybeUninit::new(node));
                 }
                 None => {
-                    links.push(0);
-                    slots.push(None);
+                    arena.links[i] = 0;
+                    arena.tags.push(TAG_FREE);
+                    arena.slots.push(std::mem::MaybeUninit::uninit());
                 }
             }
         }
-        Ok(NodeArena {
-            links,
-            slots,
-            free: value.free,
-        })
+        Ok(arena)
     }
 }
 
@@ -1452,36 +1556,68 @@ impl NodeArena {
     pub fn new() -> NodeArena {
         NodeArena {
             links: vec![0],
-            slots: vec![None],
+            tags: vec![TAG_FREE],
+            slots: vec![std::mem::MaybeUninit::uninit()],
             free: Vec::new(),
         }
+    }
+
+    #[inline(always)]
+    fn alloc_with_tag(&mut self, tag: u8, node: Node) -> usize {
+        if let Some(id) = self.free.pop() {
+            let i = id.0 as usize;
+            debug_assert_eq!(self.tags[i], TAG_FREE);
+            self.links[i] = 0;
+            self.slots[i].write(node);
+            self.tags[i] = tag;
+            i
+        } else {
+            let i = self.slots.len();
+            if i == self.links.capacity() || i == self.tags.capacity() || i == self.slots.capacity()
+            {
+                self.reserve_slot();
+            }
+            self.links.push(0);
+            self.slots.push(std::mem::MaybeUninit::new(node));
+            self.tags.push(tag);
+            i
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn reserve_slot(&mut self) {
+        // Reserve before moving the node or extending any parallel array.
+        // A failed allocation leaves all existing slots owned by the arena.
+        self.links.reserve(1);
+        self.tags.reserve(1);
+        self.slots.reserve(1);
     }
 
     /// `get_node` (§125).
     #[inline]
     pub fn alloc(&mut self, node: Node) -> NodeId {
-        if let Some(id) = self.free.pop() {
-            let i = id.0 as usize;
-            debug_assert!(self.slots[i].is_none());
-            self.links[i] = 0;
-            self.slots[i] = Some(node);
-            id
-        } else {
-            let id = NodeId(self.slots.len() as u32);
-            self.links.push(0);
-            self.slots.push(Some(node));
-            id
-        }
+        let tag = node_tag(&node);
+        let i = self.alloc_with_tag(tag, node);
+        NodeId(i as u32)
     }
 
     /// `free_node` (§126).
     #[inline]
     pub fn free_node(&mut self, id: NodeId) {
         let i = id.0 as usize;
-        if i != 0 && i < self.slots.len() && self.slots[i].is_some() {
-            self.slots[i] = None;
-            self.links[i] = 0;
-            self.free.push(id);
+        if i != 0 && i < self.tags.len() {
+            let tag = self.tags[i];
+            if tag != TAG_FREE {
+                self.free.push(id);
+                self.tags[i] = TAG_FREE;
+                self.links[i] = 0;
+                if tag == TAG_SLOW {
+                    // SAFETY: `tag != TAG_FREE` guaranteed `slots[i]` was
+                    // initialized, and `tags[i]` is now `TAG_FREE`.
+                    unsafe { self.slots[i].assume_init_drop() };
+                }
+            }
         }
     }
 
@@ -1493,34 +1629,68 @@ impl NodeArena {
     #[inline]
     pub fn is_valid(&self, id: NodeId) -> bool {
         let i = id.0 as usize;
-        i != 0 && i < self.slots.len() && self.slots[i].is_some()
+        i != 0 && self.tags.get(i).copied().unwrap_or(TAG_FREE) != TAG_FREE
     }
 
     #[inline]
     pub fn get(&self, id: NodeId) -> Option<&Node> {
-        self.slots.get(id.0 as usize).and_then(|s| s.as_ref())
+        let i = id.0 as usize;
+        if *self.tags.get(i)? != TAG_FREE {
+            // SAFETY: `tags[i] != TAG_FREE` guarantees `slots[i]` is initialized.
+            Some(unsafe { self.slots[i].assume_init_ref() })
+        } else {
+            None
+        }
     }
 
     /// Every live slot, including nodes not currently reachable from a box
     /// register.  Used by load-time validation of persisted PDF references.
     pub(crate) fn live_nodes(&self) -> impl Iterator<Item = (NodeId, &Node)> {
-        self.slots
+        self.tags
             .iter()
+            .zip(self.slots.iter())
             .enumerate()
-            .filter_map(|(index, slot)| slot.as_ref().map(|node| (NodeId(index as u32), node)))
+            .filter_map(|(index, (&tag, slot))| {
+                if tag != TAG_FREE {
+                    // SAFETY: `tag != TAG_FREE` guarantees `slot` is initialized.
+                    Some((NodeId(index as u32), unsafe { slot.assume_init_ref() }))
+                } else {
+                    None
+                }
+            })
     }
 
     #[inline]
     pub fn get_mut(&mut self, id: NodeId) -> Option<&mut Node> {
-        self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut())
+        let i = id.0 as usize;
+        let tag = self.tags.get_mut(i)?;
+        if *tag != TAG_FREE {
+            // Conservatively mark mutated slots slow so arbitrary variant
+            // replacement through `&mut Node` cannot skip Drop or child flush.
+            *tag = TAG_SLOW;
+            // SAFETY: `*tag != TAG_FREE` guaranteed `slots[i]` is initialized.
+            Some(unsafe { self.slots[i].assume_init_mut() })
+        } else {
+            None
+        }
     }
 
     /// Replace a node while keeping its list link.  Used where tex.web
     /// changes a node's type in place (for example a final glue becoming
     /// the infinite `\parfillskip` penalty).
     pub(crate) fn replace_node(&mut self, id: NodeId, node: Node) {
-        if let Some(slot) = self.slots.get_mut(id.0 as usize).and_then(|s| s.as_mut()) {
-            *slot = node;
+        let i = id.0 as usize;
+        if let Some(&old_tag) = self.tags.get(i) {
+            if old_tag != TAG_FREE {
+                let new_tag = node_tag(&node);
+                if old_tag == TAG_SLOW {
+                    // SAFETY: `old_tag != TAG_FREE` guarantees `slots[i]` is initialized.
+                    *unsafe { self.slots[i].assume_init_mut() } = node;
+                } else {
+                    self.slots[i].write(node);
+                }
+                self.tags[i] = new_tag;
+            }
         }
     }
 
@@ -1533,7 +1703,7 @@ impl NodeArena {
     #[inline]
     pub fn set_link(&mut self, id: NodeId, link: Option<NodeId>) {
         let i = id.0 as usize;
-        if i < self.slots.len() && self.slots[i].is_some() {
+        if self.tags.get(i).copied().unwrap_or(TAG_FREE) != TAG_FREE {
             self.links[i] = link.map_or(0, |n| n.0);
         }
     }
@@ -1598,8 +1768,7 @@ impl NodeArena {
         let mut p = id;
         while let Some(cur) = p {
             let i = cur.0 as usize;
-            let Some(Node::Span { width, span }) = self.slots.get(i).and_then(|s| s.as_ref())
-            else {
+            let Some(Node::Span { width, span }) = self.get(cur) else {
                 break;
             };
             let (width, span) = (*width, *span);
@@ -1632,58 +1801,77 @@ impl NodeArena {
         let mut p = id;
         while let Some(cur) = p {
             let i = cur.0 as usize;
-            let Some(slot) = self.slots.get(i).and_then(|s| s.as_ref()) else {
+            if self.tags.get(i).copied().unwrap_or(TAG_FREE) == TAG_FREE {
                 break;
-            };
+            }
             let next_raw = self.links[i];
-            // Ordinary leaf and single-child POD nodes need no `Node::clone`
-            // or secondary child-dispatch match.
-            let node = match slot {
-                Node::Char { font, character } => Node::Char {
-                    font: *font,
-                    character: *character,
-                },
-                Node::Kern { width, subtype } => Node::Kern {
-                    width: *width,
-                    subtype: *subtype,
-                },
+            // SAFETY: `tags[i] != TAG_FREE` guarantees `slots[i]` is initialized.
+            let slot = unsafe { self.slots[i].assume_init_ref() };
+            // Write each POD/single-child variant directly into its destination
+            // `MaybeUninit<Node>` slot so LLVM emits only the active variant's
+            // bytes instead of copying a full 120-byte `Option<Node>` and
+            // running drop glue on the destination.
+            let dst = match slot {
+                Node::Char { font, character } => {
+                    let (font, character) = (*font, *character);
+                    self.alloc_with_tag(TAG_POD, Node::Char { font, character })
+                }
+                Node::Kern { width, subtype } => {
+                    let (width, subtype) = (*width, *subtype);
+                    self.alloc_with_tag(TAG_POD, Node::Kern { width, subtype })
+                }
                 Node::Glue {
                     spec,
                     subtype,
                     leader: None,
-                } => Node::Glue {
-                    spec: *spec,
-                    subtype: *subtype,
-                    leader: None,
-                },
+                } => {
+                    let (spec, subtype) = (*spec, *subtype);
+                    self.alloc_with_tag(
+                        TAG_POD,
+                        Node::Glue {
+                            spec,
+                            subtype,
+                            leader: None,
+                        },
+                    )
+                }
                 Node::HList(b) => {
                     let mut b = *b;
                     if b.list.is_some() {
                         b.list = self.copy_node_list(b.list);
                     }
-                    Node::HList(b)
+                    self.alloc_with_tag(TAG_BOX, Node::HList(b))
                 }
                 Node::VList(b) => {
                     let mut b = *b;
                     if b.list.is_some() {
                         b.list = self.copy_node_list(b.list);
                     }
-                    Node::VList(b)
+                    self.alloc_with_tag(TAG_BOX, Node::VList(b))
                 }
-                Node::Penalty { penalty } => Node::Penalty { penalty: *penalty },
-                Node::Math { subtype, width } => Node::Math {
-                    subtype: *subtype,
-                    width: *width,
-                },
+                Node::Penalty { penalty } => {
+                    let penalty = *penalty;
+                    self.alloc_with_tag(TAG_POD, Node::Penalty { penalty })
+                }
+                Node::Math { subtype, width } => {
+                    let (subtype, width) = (*subtype, *width);
+                    self.alloc_with_tag(TAG_POD, Node::Math { subtype, width })
+                }
                 Node::Rule {
                     width,
                     height,
                     depth,
-                } => Node::Rule {
-                    width: *width,
-                    height: *height,
-                    depth: *depth,
-                },
+                } => {
+                    let (width, height, depth) = (*width, *height, *depth);
+                    self.alloc_with_tag(
+                        TAG_POD,
+                        Node::Rule {
+                            width,
+                            height,
+                            depth,
+                        },
+                    )
+                }
                 Node::Ligature {
                     font,
                     character,
@@ -1696,32 +1884,48 @@ impl NodeArena {
                     } else {
                         None
                     };
-                    Node::Ligature {
-                        font,
-                        character,
-                        list,
-                        subtype,
-                    }
+                    self.alloc_with_tag(
+                        TAG_SINGLE_CHILD,
+                        Node::Ligature {
+                            font,
+                            character,
+                            list,
+                            subtype,
+                        },
+                    )
                 }
                 Node::MarginKern {
                     width,
                     font,
                     character,
                     side,
-                } => Node::MarginKern {
-                    width: *width,
-                    font: *font,
-                    character: *character,
-                    side: *side,
-                },
-                Node::Style { subtype } => Node::Style { subtype: *subtype },
-                Node::Span { width, span } => Node::Span {
-                    width: *width,
-                    span: *span,
-                },
-                _ => self.copy_node_slow(i),
+                } => {
+                    let (width, font, character, side) = (*width, *font, *character, *side);
+                    self.alloc_with_tag(
+                        TAG_POD,
+                        Node::MarginKern {
+                            width,
+                            font,
+                            character,
+                            side,
+                        },
+                    )
+                }
+                Node::Style { subtype } => {
+                    let subtype = *subtype;
+                    self.alloc_with_tag(TAG_POD, Node::Style { subtype })
+                }
+                Node::Span { width, span } => {
+                    let (width, span) = (*width, *span);
+                    self.alloc_with_tag(TAG_POD, Node::Span { width, span })
+                }
+                _ => {
+                    let node = self.copy_node_slow(i);
+                    let tag = node_tag(&node);
+                    self.alloc_with_tag(tag, node)
+                }
             };
-            let new = self.alloc(node);
+            let new = NodeId(dst as u32);
             match tail {
                 Some(t) => self.links[t.0 as usize] = new.0,
                 None => head = Some(new),
@@ -1734,7 +1938,8 @@ impl NodeArena {
 
     #[inline(never)]
     fn copy_node_slow(&mut self, i: usize) -> Node {
-        let mut node = self.slots[i].as_ref().expect("checked live").clone();
+        // SAFETY: caller verified `self.tags[i] != TAG_FREE`.
+        let mut node = unsafe { self.slots[i].assume_init_ref() }.clone();
         match &mut node {
             Node::Unset(u) => {
                 u.list = self.copy_node_list(u.list);
@@ -1788,48 +1993,48 @@ impl NodeArena {
         let mut p = id;
         while let Some(cur) = p {
             let i = cur.0 as usize;
-            let Some(slot) = self.slots.get(i).and_then(|s| s.as_ref()) else {
+            let tag = self.tags.get(i).copied().unwrap_or(TAG_FREE);
+            if tag == TAG_FREE {
                 break;
-            };
+            }
             let next_raw = self.links[i];
-            match slot {
-                Node::Char { .. }
-                | Node::Kern { .. }
-                | Node::Glue { leader: None, .. }
-                | Node::Penalty { .. }
-                | Node::Math { .. }
-                | Node::Rule { .. }
-                | Node::MarginKern { .. }
-                | Node::Style { .. }
-                | Node::Span { .. } => {
-                    self.links[i] = 0;
-                    self.slots[i] = None;
-                    self.free.push(cur);
+            if tag == TAG_POD {
+                // Leaf POD node: never read the 120-byte `slots[i]` or invoke
+                // drop glue—just release the slot using the 1-byte tag array.
+                self.free.push(cur);
+                self.links[i] = 0;
+                self.tags[i] = TAG_FREE;
+            } else if tag == TAG_BOX {
+                // SAFETY: `tag == TAG_BOX` guarantees `slots[i]` is initialized
+                // as `Node::HList` or `Node::VList` (no Drop).
+                let child = match unsafe { self.slots[i].assume_init_ref() } {
+                    Node::HList(b) | Node::VList(b) => b.list,
+                    _ => unreachable!(),
+                };
+                if child.is_some() {
+                    self.flush_node_list(child);
                 }
-                Node::HList(b) | Node::VList(b) => {
-                    let child = b.list;
-                    if child.is_some() {
-                        self.flush_node_list(child);
-                    }
-                    self.links[i] = 0;
-                    self.slots[i] = None;
-                    self.free.push(cur);
+                self.free.push(cur);
+                self.links[i] = 0;
+                self.tags[i] = TAG_FREE;
+            } else if tag == TAG_SINGLE_CHILD {
+                // SAFETY: `tag == TAG_SINGLE_CHILD` guarantees `slots[i]` is
+                // initialized as a POD single-child variant (no Drop).
+                let child = match unsafe { self.slots[i].assume_init_ref() } {
+                    Node::Ins { list, .. }
+                    | Node::Adjust(list)
+                    | Node::Ligature { list, .. }
+                    | Node::Glue { leader: list, .. } => *list,
+                    _ => unreachable!(),
+                };
+                if child.is_some() {
+                    self.flush_node_list(child);
                 }
-                Node::Ins { list, .. }
-                | Node::Adjust(list)
-                | Node::Ligature { list, .. }
-                | Node::Glue { leader: list, .. } => {
-                    let child = *list;
-                    if child.is_some() {
-                        self.flush_node_list(child);
-                    }
-                    self.links[i] = 0;
-                    self.slots[i] = None;
-                    self.free.push(cur);
-                }
-                _ => {
-                    self.flush_node_slow(cur, i);
-                }
+                self.free.push(cur);
+                self.links[i] = 0;
+                self.tags[i] = TAG_FREE;
+            } else {
+                self.flush_node_slow(cur, i);
             }
             p = (next_raw != 0).then_some(NodeId(next_raw));
         }
@@ -1837,7 +2042,13 @@ impl NodeArena {
 
     #[inline(never)]
     fn flush_node_slow(&mut self, cur: NodeId, i: usize) {
-        let child = match self.slots[i].as_ref().expect("checked live") {
+        // SAFETY: caller verified `self.tags[i] == TAG_SLOW != TAG_FREE`.
+        let child = match unsafe { self.slots[i].assume_init_ref() } {
+            Node::HList(b) | Node::VList(b) => b.list,
+            Node::Ins { list, .. }
+            | Node::Adjust(list)
+            | Node::Ligature { list, .. }
+            | Node::Glue { leader: list, .. } => *list,
             Node::Unset(u) => {
                 let (list, span_head) = (u.list, u.span_head);
                 self.flush_node_list(list);
@@ -1884,9 +2095,11 @@ impl NodeArena {
         if child.is_some() {
             self.flush_node_list(child);
         }
-        self.links[i] = 0;
-        self.slots[i] = None;
         self.free.push(cur);
+        self.links[i] = 0;
+        self.tags[i] = TAG_FREE;
+        // SAFETY: `slots[i]` was initialized and `tags[i]` is now `TAG_FREE`.
+        unsafe { self.slots[i].assume_init_drop() };
     }
 }
 
@@ -5534,6 +5747,63 @@ mod tests {
         let b = hlist(&mut vm, boxed);
         assert_eq!(b.glue_sign, NORMAL);
         assert_eq!(b.glue_set, 0.0);
+    }
+
+    #[test]
+    fn get_mut_variant_replacement_flushes_children_and_drops_owned_resources() {
+        let mut arena = NodeArena::new();
+        let child = arena.alloc(Node::Char {
+            font: FontId(1),
+            character: b'x',
+        });
+        let box_slot = arena.alloc(Node::Penalty { penalty: 0 });
+        let mut b = BoxNode::empty(0);
+        b.list = Some(child);
+        // Replace a POD slot with a child-bearing HList through public `get_mut`.
+        *arena.get_mut(box_slot).unwrap() = Node::HList(b);
+        arena.flush_node_list(Some(box_slot));
+        assert_eq!(arena.live_count(), 0);
+        assert!(!arena.is_valid(child));
+
+        // Replace a POD slot with a Drop-bearing Mark and verify Rc refcount drops.
+        let tok_list = TokenList::new(vec![Token::letter(b'm')]);
+        let weak = std::rc::Rc::downgrade(&tok_list.0);
+        let mark_slot = arena.alloc(Node::Char {
+            font: FontId(1),
+            character: b'a',
+        });
+        *arena.get_mut(mark_slot).unwrap() = Node::Mark {
+            class: 0,
+            tokens: tok_list,
+        };
+        assert_eq!(weak.strong_count(), 1);
+        arena.flush_node_list(Some(mark_slot));
+        assert_eq!(weak.strong_count(), 0);
+        assert_eq!(arena.live_count(), 0);
+    }
+
+    #[test]
+    fn format_restore_error_drops_preceding_live_slots() {
+        let tokens = TokenList::new(vec![Token::letter(b'm')]);
+        let weak = std::rc::Rc::downgrade(&tokens.0);
+        let mut capture = TokenCapture::new();
+        let valid = capture.intern(&tokens);
+        drop(tokens);
+        let resolver = TokenResolver::new(capture.into_table());
+        let mark = |tokens| {
+            Some(FormatNodeSlot {
+                link: None,
+                node: FormatNode::Mark { class: 0, tokens },
+            })
+        };
+        let broken = FormatNodeArena {
+            slots: vec![None, mark(valid), mark(TokenRef::from_raw(1))],
+            free: Vec::new(),
+        };
+        assert!(NodeArena::restore_format(broken, &resolver).is_err());
+        assert_eq!(weak.strong_count(), 1);
+        drop(resolver);
+        assert_eq!(weak.strong_count(), 0);
     }
 
     #[test]

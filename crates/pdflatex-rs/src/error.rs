@@ -394,7 +394,12 @@ impl Vm {
                 self.show_token_list(list.as_slice(), 0, Some(level.loc), 100_000);
             }
             crate::TokenSource::Param { start, end } => {
-                let tokens = self.state.param_tokens[*start..*end].to_vec();
+                let tokens = self
+                    .state
+                    .param_tokens
+                    .get(*start as usize..*end as usize)
+                    .unwrap_or_default()
+                    .to_vec();
                 self.show_token_list(&tokens, 0, Some(level.loc), 100_000);
             }
             crate::TokenSource::None => {

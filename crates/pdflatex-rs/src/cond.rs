@@ -197,70 +197,86 @@ impl Vm {
         }
     }
 
-    /// Fast token-list skip for `pass_text`: advances directly through the
-    /// current `List`/`Param` slice until a token that can affect conditional
-    /// nesting, outer-macro checks, parameter expansion, or alignment state is
-    /// reached (leaving that token for `get_next`).  Returns `true` when the
-    /// current token list ran to completion and was popped.
+    /// Fast token-list skip for `pass_text`: advances directly through active
+    /// `List`/`Param` slices until a token that can affect conditional nesting,
+    /// outer-macro checks, parameter expansion, or alignment state is reached
+    /// (leaving that token for `get_next`).  Returns `true` when at least one
+    /// token list was popped and `pass_text` should keep checking.
     fn pass_text_fast_skip(&mut self) -> bool {
-        let state = &mut self.state;
-        let lvl = state.input_stack.last_mut().expect("input stack never empty");
-        if lvl.state != crate::LexState::TokenList {
-            return false;
-        }
-        let (slice, base, end) = match &lvl.source {
-            crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-            crate::TokenSource::Param { start, end } => (&state.param_tokens[..], *start, *end),
-            _ => return false,
-        };
-        let mut idx = base + lvl.loc;
-        let fast = &state.eqtb.fast;
-        let mut align_state = state.align_state;
-        while idx < end {
-            let t = slice[idx];
-            match t.kind() {
-                TokenKind::Char(cat, _) => {
-                    if cat > CAR_RET {
-                        idx += 1;
-                    } else if cat == LEFT_BRACE {
-                        align_state += 1;
-                        idx += 1;
-                    } else if cat == RIGHT_BRACE {
-                        align_state -= 1;
-                        idx += 1;
-                    } else if (cat == TAB_MARK || cat == CAR_RET) && align_state == 0 {
-                        lvl.loc = idx - base;
-                        state.align_state = align_state;
-                        return false;
+        let mut popped = false;
+        loop {
+            let state = &mut self.state;
+            let lvl = state.input_stack.last_mut().expect("input stack never empty");
+            if lvl.state != crate::LexState::TokenList {
+                return popped;
+            }
+            let (slice, base, end) = match &lvl.source {
+                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
+                crate::TokenSource::Param { start, end } => {
+                    let s = *start as usize;
+                    let e = (*end as usize).min(state.param_tokens.len());
+                    if s <= e {
+                        (&state.param_tokens[..], s, e)
                     } else {
-                        idx += 1;
+                        return popped;
                     }
                 }
-                TokenKind::Cs(cs) => {
-                    let cmd = fast[cs.0 as usize].cmd;
-                    if cmd != IF_TEST
-                        && cmd != FI_OR_ELSE
-                        && cmd < OUTER_CALL
-                        && !(cmd <= CAR_RET && cmd >= TAB_MARK && align_state == 0)
-                    {
-                        idx += 1;
+                _ => return popped,
+            };
+            let mut idx = base + lvl.loc;
+            if idx < end {
+                let fast = &state.eqtb.fast;
+                let mut align_state = state.align_state;
+                while idx < end {
+                    let raw = slice[idx].raw();
+                    if raw >= CS_TOKEN_FLAG {
+                        let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
+                        let cmd = fast[cs_idx].cmd;
+                        if cmd != IF_TEST
+                            && cmd != FI_OR_ELSE
+                            && cmd < OUTER_CALL
+                            && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+                        {
+                            idx += 1;
+                        } else {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            return false;
+                        }
                     } else {
-                        lvl.loc = idx - base;
-                        state.align_state = align_state;
-                        return false;
+                        let cat = (raw >> 8) as u16;
+                        if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            idx += 1;
+                        } else if cat == RIGHT_BRACE {
+                            align_state -= 1;
+                            idx += 1;
+                        } else if cat == MATH_SHIFT
+                            || (cat == TAB_MARK && align_state != 0)
+                            || cat == ESCAPE
+                            || cat == INVALID_CHAR
+                        {
+                            idx += 1;
+                        } else {
+                            lvl.loc = idx - base;
+                            state.align_state = align_state;
+                            return false;
+                        }
                     }
                 }
-                _ => {
-                    lvl.loc = idx - base;
-                    state.align_state = align_state;
-                    return false;
+                lvl.loc = end - base;
+                state.align_state = align_state;
+            }
+            if !self.state.pop_exhausted_token_list_fast() {
+                self.end_token_list();
+                if self.done {
+                    return true;
                 }
             }
+            popped = true;
         }
-        lvl.loc = end - base;
-        state.align_state = align_state;
-        self.end_token_list();
-        true
     }
 
     // §510: change_if_limit.
