@@ -68,6 +68,22 @@ mkdir -p "$FORMAT_DIR"
 
 Session tests, checkpoint tests, real-format tests, and texbench default to this cache. Set `LRS_SESSION_FORMAT`, `LRS_CHECKPOINT_FORMAT`, or `LRS_REAL_FORMAT` to select another schema-34 file for the corresponding checks.
 
+#### Optional distribution build
+
+Once you have a matching `.lfmt` and TeX Live with BibTeX, you can build the
+native CLI with fat LTO and profile-guided optimization (PGO).
+
+```sh
+scripts/build-pgo.sh "$PDFLATEX_RS_FORMAT"
+PDFLATEX_RS_BIN="${CARGO_TARGET_DIR:-$PWD/target}/pgo/pdflatex-rs"
+```
+
+The script installs the active Rust toolchain's `llvm-tools` component if
+needed and trains on bundled texbench and compatibility fixtures. Run
+`cargo build --profile dist --bin pdflatex-rs` for fat LTO alone. Use
+`cargo build --release` for regular thin-LTO builds.
+[Paired benchmark results and reproduction commands](docs/INTERPRETER-PERFORMANCE.md#distribution-build-with-pgo).
+
 ### 3. Compile your first document
 
 ```sh

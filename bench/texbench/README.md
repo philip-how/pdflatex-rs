@@ -135,6 +135,9 @@ pipeline.  Both binaries land in the workspace `target/release/`.
 
 - `--candidate old` (default): `target/release/lrs build {main} -o {pdf}`
 - `--candidate vm`: `target/release/pdflatex-rs -fmt=<format> -interaction=nonstopmode {main}`
+- `--candidate vm-pgo` selects the same native engine command with the PGO
+  binary from `scripts/build-pgo.sh`. It reads `pgo/pdflatex-rs` under
+  `CARGO_TARGET_DIR`, which defaults to the workspace `target/`.
 
 `--format` overrides `LRS_REAL_FORMAT` and the default
 `~/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt`. Build the current

@@ -238,3 +238,61 @@ byte-identical.
 
 Raw timing pairs, per-macro counts, build commands and gate logs are
 in `.tools/interpreter-probes` in the implementation worktree.
+
+## Distribution build with PGO
+
+All three builds use the engine source from `881a5da7`, Rust 1.99.1 and
+LLVM 23.1.1. The PGO build trains on two passes of the five texbench smoke
+fixtures, the Beamer/PGF transparency fixture, Ricci, and BERT. The arXiv
+2401.02010 paper and the one-page Hello World article are held out for timing.
+The script keeps each merged profile under `pgo/profiles/` by SHA-256 because
+repeated training can produce slightly different counters. This run used
+`77a25ad5b17f8737ac46987ab779a6c3402514f4009641b00d0a5775aeaf6e04`.
+
+Run from the repository root with a matching schema-34 format and the same
+TeX Live tree for all three builds. These are the exact benchmark inputs used
+in the measurements.
+
+```sh
+export CARGO_TARGET_DIR=/var/tmp/pdflatex-rs-target-pgo CARGO_INCREMENTAL=0 TMPDIR=/var/tmp
+format="$HOME/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt"
+paper=docs/trial/unread-suffix-snapshot-2026-11-16/evidence/baselines/arxiv-2401.02010/after-first-shipout/main.tex
+article=docs/trial/benchmark-2026-11-11/fixtures/hello.tex
+
+cargo build --locked --release --bin pdflatex-rs
+cargo build --locked --profile dist --bin pdflatex-rs
+scripts/build-pgo.sh "$format"
+taskset -c 3 python3 bench/benchmark-pgo.py \
+  --format "$format" --paper "$paper" --article "$article" --pairs 42 > pgo-timings.csv
+```
+
+Each comparison uses 42 alternating fresh-process pairs after four warm-up
+pairs. The comparison order rotates between rounds. All runs were pinned to
+logical CPU 3 on an Intel Core i5-1135G7 and used the same format and a clean
+job directory for each process. Percentage changes use the median within-pair
+time ratio.
+
+| Candidate / comparison | arXiv 2401.02010 medians | Paired change | One-page article medians | Paired change |
+| --- | ---: | ---: | ---: | ---: |
+| Fat LTO / release | 252.923 / 298.854 ms | −2.06% | 24.464 / 24.823 ms | −1.45% |
+| Fat LTO + PGO / release | 255.960 / 275.543 ms | −7.46% | 22.952 / 24.849 ms | −7.65% |
+| Fat LTO + PGO / fat LTO | 244.454 / 277.402 ms | −5.41% | 22.957 / 24.452 ms | −6.01% |
+
+Concurrent work affected the absolute paper timings. The paired results were
+similar in the preceding campaign on the same binaries, where PGO reduced
+median paired time versus release by 7.28% on the paper and 7.46% on the article.
+
+Use fat LTO with PGO for published cold-compile numbers. Record the profile and
+toolchain version with the results.
+
+Clean `release` and `dist` builds took 86.95 s and 104.25 s, respectively.
+GNU `time` reported maximum RSS of 1.12 GiB for each build. The fat-LTO build
+completed with Cargo's default job count on a machine with 6,720 MiB of RAM.
+The instrumented build took 141 s. The resumed script reused that build and
+completed retraining and the optimized rebuild in 76.49 s at 1.12 GiB peak RSS.
+
+PGO produced byte-identical PDFs to release on all 11 compatibility papers
+after two passes and matched the retained pdfTeX reference on all 198 pages.
+Both held-out PDFs matched byte for byte across all three builds. The PGO CLI
+passed all 346 gated trace fixtures and the format reload equivalence test.
+Release and PGO both reported the same ungated `15-page-tracingoutput` failure.

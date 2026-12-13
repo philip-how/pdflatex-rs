@@ -35,8 +35,12 @@ def resolve_candidate(candidate: str, engine: list[str] | None = None,
         if not binary.is_file():
             raise CandidateMissing(f"candidate missing: {binary}")
         return [str(binary), "build", "{main}", "-o", "{pdf}"], "old"
-    if candidate == "vm":
-        binary = root / "target/release/pdflatex-rs"
+    if candidate in {"vm", "vm-pgo"}:
+        if candidate == "vm-pgo":
+            target_dir = Path(os.environ.get("CARGO_TARGET_DIR", root / "target")).resolve()
+            binary = target_dir / "pgo/pdflatex-rs"
+        else:
+            binary = root / "target/release/pdflatex-rs"
         if not binary.is_file():
             raise CandidateMissing(f"candidate missing: {binary}")
         fmt = Path(
@@ -51,7 +55,7 @@ def resolve_candidate(candidate: str, engine: list[str] | None = None,
         # policy so \pdfshellescape and package shell probes see the same
         # profile; the engine does not execute shell commands.
         return [str(binary), "-no-shell-escape", f"-fmt={fmt}",
-                "-interaction=nonstopmode", "{main}"], "vm"
+                "-interaction=nonstopmode", "{main}"], candidate
     raise ValueError(f"Unknown candidate: {candidate}")
 
 

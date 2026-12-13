@@ -38,12 +38,12 @@ def main(argv: list[str] | None = None) -> int:
                               ("calibrate", "Verify this environment with pdfLaTeX on both sides")]:
         execute = sub.add_parser(action, help=help_text)
         if action == "run":
-            execute.add_argument("--candidate", choices=["old", "vm"], default="old",
-                                 help="old: target/release/lrs; vm: target/release/pdflatex-rs with -fmt=FILE")
+            execute.add_argument("--candidate", choices=["old", "vm", "vm-pgo"], default="old",
+                                 help="old: legacy; vm: native release; vm-pgo: native distribution build with PGO")
             execute.add_argument("--engine", type=argv_json,
                                  help="Advanced: explicit JSON argv override with {main}/{pdf} placeholders")
             execute.add_argument("--format", type=Path,
-                                 help="Format for --candidate vm (default LRS_REAL_FORMAT or the schema34 cache)")
+                                 help="Native engine format (default LRS_REAL_FORMAT or the schema34 cache)")
         execute.add_argument("--reference", type=argv_json, default=REFERENCE)
         execute.add_argument("--suite", choices=["all", "smoke", "papers"], default="all")
         execute.add_argument("--cases", nargs="+")
