@@ -234,7 +234,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
         <div class="bench-card">
           <div class="bench-toolbar">
             <div class="bench-toolbar-meta">
-              <strong>Representative long papers (all held out of PGO training)</strong> &middot; Intel Core i5-1135G7 (4 cores / 8 threads) &middot; 5 measured alternating pairs after 2 warm-ups
+              <strong>Unpinned medians for four papers held out of PGO training</strong> &middot; Intel Core i5-1135G7 (4 cores / 8 threads) &middot; 5 measured alternating pairs after 2 warm-ups
             </div>
           </div>
 
@@ -242,7 +242,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-group-head">
               <div>
                 <h3 class="bench-group-title"><code>attention</code> (15 pages, texbench)</h3>
-                <span class="bench-group-sub">Unpinned with background PDF deflate workers; single-core (<code>taskset -c 0</code>): 451.5 vs. 757.5 ms (0.596&times;, 1.68&times; faster)</span>
+                <span class="bench-group-sub">Single-core (<code>taskset -c 0</code>): 451.5 vs. 757.5 ms (0.596&times;, 1.68&times; faster)</span>
               </div>
               <span class="speedup-pill">2.45&times; faster</span>
             </div>
@@ -278,7 +278,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-group-head">
               <div>
                 <h3 class="bench-group-title"><a href="https://arxiv.org/abs/2502.00638v1"><code>2502.00638v1</code></a> (27 pages, arXiv math.NT)</h3>
-                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 709.4 vs. 1164.5 ms (0.609&times;, 1.64&times; faster)</span>
+                <span class="bench-group-sub">Single-core (<code>taskset -c 0</code>): 709.4 vs. 1164.5 ms (0.609&times;, 1.64&times; faster)</span>
               </div>
               <span class="speedup-pill">1.89&times; faster</span>
             </div>
@@ -314,7 +314,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-group-head">
               <div>
                 <h3 class="bench-group-title"><a href="https://arxiv.org/abs/2502.02870v1"><code>2502.02870v1</code></a> (24 pages, arXiv stat.ML)</h3>
-                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 603.0 vs. 885.0 ms (0.681&times;, 1.47&times; faster)</span>
+                <span class="bench-group-sub">Single-core (<code>taskset -c 0</code>): 603.0 vs. 885.0 ms (0.681&times;, 1.47&times; faster)</span>
               </div>
               <span class="speedup-pill">1.50&times; faster</span>
             </div>
@@ -350,7 +350,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
             <div class="bench-group-head">
               <div>
                 <h3 class="bench-group-title"><code>higgs</code> (41 pages, texbench)</h3>
-                <span class="bench-group-sub">Unpinned; single-core (<code>taskset -c 0</code>): 338.3 vs. 475.8 ms (0.711&times;, 1.41&times; faster)</span>
+                <span class="bench-group-sub">Single-core (<code>taskset -c 0</code>): 338.3 vs. 475.8 ms (0.711&times;, 1.41&times; faster)</span>
               </div>
               <span class="speedup-pill">1.44&times; faster</span>
             </div>
@@ -396,7 +396,7 @@ glue.\footnote{After D.~E.~Knuth and M.~F.~Plass,
           <div class="bench-legend">
             <span class="legend-item">
               <span class="swatch swatch-lrs" aria-hidden="true"></span>
-              pdflatex-rs (fat-LTO + PGO; zlib-rs fat LTO)
+              pdflatex-rs (fat LTO + PGO, with zlib-rs on fat LTO alone)
             </span>
             <span class="legend-item">
               <span class="swatch swatch-pdftex" aria-hidden="true"></span>

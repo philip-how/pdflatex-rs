@@ -310,8 +310,9 @@ pair (local receipts in `/var/tmp/pdflatex-neon4-bench/*-timing.json`):
 | Shrink `Node` 120→48 bytes by boxing `Whatsit`, `Unset`, and `Noad` (`1efff53c`) | +0.3% (18.93 → 18.88 ms) | −0.9% (199.97 → 198.40 ms) | −1.6% (359.40 → 353.80 ms) | +0.2% (467.81 → 468.69 ms) | Unmerged |
 | Combined with `InputState` 80→48 bytes WIP (`03a478a0`) | +0.8% (19.46 → 19.74 ms) | +0.1% (200.48 → 200.29 ms) | −1.0% (359.43 → 355.47 ms) | +0.3% (468.38 → 471.02 ms) | Unmerged |
 
-Percentages are medians of the 16 within-pair time ratios (negative favors the
-candidate). Shrinking `Node` from 120 to 48 bytes gave only modest, workload-dependent
+Percentages are the median change across the 16 within-pair time ratios
+(negative favors the candidate). The times in milliseconds are the separate
+median for each build, so their difference can have the opposite sign. Shrinking `Node` from 120 to 48 bytes gave only modest, workload-dependent
 gains (−1.6% on box-heavy `higgs`, −0.9% on `2401.02010`, slightly slower on
 `article` and `attention`), and stacking the `InputState` 80→48 WIP regressed
 all four workloads relative to `1efff53c` alone (+0.2%, +0.8%, +0.8%, +0.3%).
