@@ -1,0 +1,537 @@
+{
+  "reference": "pdfTeX 3.141592653-2.6-1.40.29 (TeX Live 2026)",
+  "candidate_sha256": "1f43e18f3723920bbfce1d3a279adc530e9a907ddad6a87c40999fee8a0df951",
+  "format_sha256": "c14592502f209f181e5db24b33c7f1d374922445a4231313e80a8673ef4883a3",
+  "commands": {
+    "native": [
+      "/var/tmp/pdflatex-rs-target-c3c9a8bb/pgo/pdflatex-rs",
+      "-fmt=/home/philip/.cache/latex-rs-build-tmp/schema34/pdflatex.lfmt",
+      "-progname=pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "{main}"
+    ],
+    "pdftex": [
+      "/home/philip/.TinyTeX/bin/x86_64-linux/pdflatex",
+      "-no-shell-escape",
+      "-interaction=nonstopmode",
+      "-halt-on-error",
+      "{main}"
+    ]
+  },
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "pairs": 5,
+  "warmups": 2,
+  "complete": true,
+  "cases": [
+    {
+      "id": "text",
+      "suite": "smoke",
+      "main": "text.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 29.07178,
+      "pdftex_ms": 76.069116,
+      "ratio": 0.3821758622776687,
+      "paired_median_ratio": 0.3793037114794152,
+      "pages": {
+        "native": [
+          1
+        ],
+        "pdftex": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "math",
+      "suite": "smoke",
+      "main": "math.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 37.540162,
+      "pdftex_ms": 82.694015,
+      "ratio": 0.4539646793059934,
+      "paired_median_ratio": 0.44955029960859655,
+      "pages": {
+        "native": [
+          1
+        ],
+        "pdftex": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "layout",
+      "suite": "smoke",
+      "main": "layout.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 34.847286,
+      "pdftex_ms": 78.187817,
+      "ratio": 0.4456869028585361,
+      "paired_median_ratio": 0.4439757351175731,
+      "pages": {
+        "native": [
+          2
+        ],
+        "pdftex": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "graphics",
+      "suite": "smoke",
+      "main": "graphics.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 94.60083,
+      "pdftex_ms": 156.215171,
+      "ratio": 0.6055802992399503,
+      "paired_median_ratio": 0.5988715651987175,
+      "pages": {
+        "native": [
+          1
+        ],
+        "pdftex": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "bibliography",
+      "suite": "smoke",
+      "main": "bibliography.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 22.166801,
+      "pdftex_ms": 63.323437,
+      "ratio": 0.35005682019439344,
+      "paired_median_ratio": 0.34881737399890306,
+      "pages": {
+        "native": [
+          1
+        ],
+        "pdftex": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "attention",
+      "suite": "papers",
+      "main": "ms.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 309.631682,
+      "pdftex_ms": 757.663456,
+      "ratio": 0.40866651221990574,
+      "paired_median_ratio": 0.40866651221990574,
+      "pages": {
+        "native": [
+          15
+        ],
+        "pdftex": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "resnet",
+      "suite": "papers",
+      "main": "residual_v1_arxiv_release.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 239.867643,
+      "pdftex_ms": 359.9596,
+      "ratio": 0.6663737902809093,
+      "paired_median_ratio": 0.6645584930744326,
+      "pages": {
+        "native": [
+          12
+        ],
+        "pdftex": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "adam",
+      "suite": "papers",
+      "main": "arxiv.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 162.862467,
+      "pdftex_ms": 299.50771,
+      "ratio": 0.5437671938395175,
+      "paired_median_ratio": 0.5430070227342584,
+      "pages": {
+        "native": [
+          15
+        ],
+        "pdftex": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "gan",
+      "suite": "papers",
+      "main": "adversarial.tex",
+      "gate": "pass",
+      "variant": "unmodified+compile-fix",
+      "native_ms": 112.330235,
+      "pdftex_ms": 184.494103,
+      "ratio": 0.6088554223329296,
+      "paired_median_ratio": 0.6071924101530348,
+      "pages": {
+        "native": [
+          9
+        ],
+        "pdftex": [
+          9
+        ]
+      }
+    },
+    {
+      "id": "bert",
+      "suite": "papers",
+      "main": "main.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 423.18081,
+      "pdftex_ms": 629.09579,
+      "ratio": 0.6726810395599692,
+      "paired_median_ratio": 0.6708550947791475,
+      "pages": {
+        "native": [
+          16
+        ],
+        "pdftex": [
+          16
+        ]
+      }
+    },
+    {
+      "id": "higgs",
+      "suite": "papers",
+      "main": "TheATLASJulyPaper.tex",
+      "gate": "pass",
+      "variant": "unmodified+compile-fix",
+      "native_ms": 328.126846,
+      "pdftex_ms": 472.126112,
+      "ratio": 0.6949983016402194,
+      "paired_median_ratio": 0.6917457584728791,
+      "pages": {
+        "native": [
+          41
+        ],
+        "pdftex": [
+          41
+        ]
+      }
+    },
+    {
+      "id": "shor",
+      "suite": "papers",
+      "main": "main.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 78.912938,
+      "pdftex_ms": 144.521841,
+      "ratio": 0.5460277661422815,
+      "paired_median_ratio": 0.543025084934829,
+      "pages": {
+        "native": [
+          28
+        ],
+        "pdftex": [
+          28
+        ]
+      }
+    },
+    {
+      "id": "ricci",
+      "suite": "papers",
+      "main": "main.tex",
+      "gate": "pass",
+      "variant": "unmodified",
+      "native_ms": 96.742768,
+      "pdftex_ms": 170.995251,
+      "ratio": 0.5657628936139285,
+      "paired_median_ratio": 0.5638463269697006,
+      "pages": {
+        "native": [
+          39
+        ],
+        "pdftex": [
+          39
+        ]
+      }
+    },
+    {
+      "id": "2502.00526v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 166.065455,
+      "pdftex_ms": 250.80475,
+      "ratio": 0.6621304221710314,
+      "paired_median_ratio": 0.6627207698418789,
+      "pages": {
+        "native": [
+          19
+        ],
+        "pdftex": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "2502.00638v1",
+      "suite": "compatibility",
+      "main": "Lucant_nocomments.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 613.475979,
+      "pdftex_ms": 1159.752357,
+      "ratio": 0.5289715302557475,
+      "paired_median_ratio": 0.5297482707877041,
+      "pages": {
+        "native": [
+          27
+        ],
+        "pdftex": [
+          27
+        ]
+      }
+    },
+    {
+      "id": "2502.02600v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 249.295584,
+      "pdftex_ms": 372.315003,
+      "ratio": 0.6695824288337905,
+      "paired_median_ratio": 0.6693562300651624,
+      "pages": {
+        "native": [
+          14
+        ],
+        "pdftex": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "2502.01026v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 184.678322,
+      "pdftex_ms": 275.315144,
+      "ratio": 0.6707888251871826,
+      "paired_median_ratio": 0.6685646099177344,
+      "pages": {
+        "native": [
+          7
+        ],
+        "pdftex": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "2502.00641v1",
+      "suite": "compatibility",
+      "main": "paper.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 290.91942,
+      "pdftex_ms": 438.121983,
+      "ratio": 0.6640146609580191,
+      "paired_median_ratio": 0.6585142639050225,
+      "pages": {
+        "native": [
+          14
+        ],
+        "pdftex": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "2502.00758v1",
+      "suite": "compatibility",
+      "main": "preprint.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 345.907542,
+      "pdftex_ms": 511.549627,
+      "ratio": 0.6761954730151724,
+      "paired_median_ratio": 0.6796057078491103,
+      "pages": {
+        "native": [
+          14
+        ],
+        "pdftex": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "2502.00617v1",
+      "suite": "compatibility",
+      "main": "hybrid_transformer_paper_lindenmaier.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 345.908448,
+      "pdftex_ms": 534.925332,
+      "ratio": 0.6466480970469352,
+      "paired_median_ratio": 0.644034461243275,
+      "pages": {
+        "native": [
+          12
+        ],
+        "pdftex": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "2502.02811v1",
+      "suite": "compatibility",
+      "main": "BH-Cherenkov-arxiv.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 214.243472,
+      "pdftex_ms": 367.666876,
+      "ratio": 0.5827108341410663,
+      "paired_median_ratio": 0.5827930047377252,
+      "pages": {
+        "native": [
+          22
+        ],
+        "pdftex": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "2502.03521v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 192.862905,
+      "pdftex_ms": 288.095847,
+      "ratio": 0.669440073532195,
+      "paired_median_ratio": 0.6703537555680211,
+      "pages": {
+        "native": [
+          10
+        ],
+        "pdftex": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "2502.02870v1",
+      "suite": "compatibility",
+      "main": "main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 588.284407,
+      "pdftex_ms": 881.346858,
+      "ratio": 0.6674834109410305,
+      "paired_median_ratio": 0.6673280804956362,
+      "pages": {
+        "native": [
+          24
+        ],
+        "pdftex": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "2502.00534v1",
+      "suite": "compatibility",
+      "main": "0-main.tex",
+      "gate_details": {
+        "pdftex": "compiled",
+        "native": "compiled",
+        "status": "pass"
+      },
+      "gate": "pass",
+      "native_ms": 350.526206,
+      "pdftex_ms": 512.529562,
+      "ratio": 0.6839141231818351,
+      "paired_median_ratio": 0.6816810508066699,
+      "pages": {
+        "native": [
+          35
+        ],
+        "pdftex": [
+          35
+        ]
+      }
+    }
+  ]
+}

@@ -16,19 +16,19 @@ The rest of this README was written by AI.
 
 ### Cold compile performance
 
-On a 24-document corpus (379 pages across 5 smoke fixtures, 8 texbench papers, and 11 blind-sampled arXiv papers), the published fat-LTO + PGO build (`3e1cab74`) was faster than TinyTeX `pdfTeX 1.40.29` (TeX Live 2026) on **all 24 documents** with **24/24 parity gates passed** (Intel Core i5-1135G7, 4 cores / 8 threads, 5 measured alternating fresh-process pairs after 2 warm-ups):
+On a 24-document corpus (379 pages across 5 smoke fixtures, 8 texbench papers, and 11 blind-sampled arXiv papers), the published fat-LTO + PGO build (`c3c9a8bb`, with `zlib-rs` compiled under fat LTO without PGO) was faster than TinyTeX `pdfTeX 1.40.29` (TeX Live 2026) on **all 24 documents** with **24/24 parity gates passed** (Intel Core i5-1135G7, 4 cores / 8 threads, 5 measured alternating fresh-process pairs after 2 warm-ups):
 
-- **All 24 documents:** median **0.665×** wall time (**33.5% less time**, **1.50× faster**; range **0.358×–0.867×**, IQR **0.545×–0.679×**)
-- **By suite:** **0.438×** (2.28× faster) on 5 smoke fixtures, **0.590×** (1.70× faster) on 8 texbench papers, and **0.673×** (1.49× faster) on 11 arXiv compatibility papers
+- **All 24 documents:** median **0.628×** wall time (**37.2% less time**, **1.59× faster**; range **0.350×–0.695×**, IQR **0.533×–0.670×**)
+- **By suite:** **0.446×** (2.24× faster) on 5 smoke fixtures, **0.587×** (1.70× faster) on 8 texbench papers, and **0.667×** (1.50× faster) on 11 arXiv compatibility papers (**0.664×**, 1.51× faster across the 17 held-out documents)
 
-`pdflatex-rs` compresses PDF streams on up to `min(cores - 1, 3)` background worker threads (up to 3 workers on this 4-core CPU; single-core runs spawn none), while `pdfTeX` is single-threaded. Four representative long papers measured both unpinned and pinned to one core (`taskset -c 0`):
+`scripts/build-pgo.sh` keeps `zlib-rs` on regular fat LTO without PGO via `scripts/rustc-pgo.sh` (avoiding an LLVM PGO codegen slowdown in deflate on large image streams) and trains on the five smoke fixtures, a Beamer/PGF fixture, `ricci`, `bert`, and a synthetic image-heavy workload (`scripts/pgo-workload.py`); the remaining 17 corpus documents—including all 11 arXiv papers and the four papers below—are held out of training. `pdflatex-rs` also compresses PDF streams on up to `min(cores - 1, 3)` background worker threads (up to 3 workers on this 4-core CPU; single-core runs spawn none), while `pdfTeX` is single-threaded. Four representative long papers measured both unpinned and pinned to one core (`taskset -c 0`):
 
 | Paper | Pages | Unpinned `pdflatex-rs` vs. `pdfTeX` | Unpinned ratio | Single-core (`taskset -c 0`) | Single-core ratio |
 |---|---:|---:|---:|---:|---:|
-| `attention` (texbench) | 15 | **326.6 ms** vs. 756.7 ms | **0.432×** (2.32×) | **547.7 ms** vs. 758.7 ms | **0.722×** (1.39×) |
-| `2502.00638v1` (arXiv) | 27 | **639.0 ms** vs. 1162.4 ms | **0.550×** (1.82×) | **750.6 ms** vs. 1174.8 ms | **0.639×** (1.57×) |
-| `2502.02870v1` (arXiv) | 24 | **598.2 ms** vs. 879.7 ms | **0.680×** (1.47×) | **608.7 ms** vs. 887.1 ms | **0.686×** (1.46×) |
-| `higgs` (texbench) | 41 | **326.4 ms** vs. 471.9 ms | **0.692×** (1.45×) | **341.8 ms** vs. 475.3 ms | **0.719×** (1.39×) |
+| `attention` (texbench) | 15 | **309.6 ms** vs. 757.7 ms | **0.409×** (2.45×) | **451.5 ms** vs. 757.5 ms | **0.596×** (1.68×) |
+| `2502.00638v1` (arXiv) | 27 | **613.5 ms** vs. 1159.8 ms | **0.529×** (1.89×) | **709.4 ms** vs. 1164.5 ms | **0.609×** (1.64×) |
+| `2502.02870v1` (arXiv) | 24 | **588.3 ms** vs. 881.3 ms | **0.667×** (1.50×) | **603.0 ms** vs. 885.0 ms | **0.681×** (1.47×) |
+| `higgs` (texbench) | 41 | **328.1 ms** vs. 472.1 ms | **0.695×** (1.44×) | **338.3 ms** vs. 475.8 ms | **0.711×** (1.41×) |
 
 [Full 24-document cold-compile report and raw CSV/JSON](docs/COLD-COMPILE-BENCHMARK.md)
 
@@ -99,8 +99,10 @@ PDFLATEX_RS_BIN="${CARGO_TARGET_DIR:-$PWD/target}/pgo/pdflatex-rs"
 ```
 
 The script installs the active Rust toolchain's `llvm-tools` component if
-needed and trains on bundled texbench and compatibility fixtures. Run
-`cargo build --profile dist --bin pdflatex-rs` for fat LTO alone. Use
+needed, trains on the five texbench smoke fixtures, a Beamer/PGF fixture,
+`ricci`, `bert`, and a synthetic image-heavy workload (`scripts/pgo-workload.py`),
+and keeps `zlib-rs` on regular fat LTO without PGO via `scripts/rustc-pgo.sh`.
+Run `cargo build --profile dist --bin pdflatex-rs` for fat LTO alone. Use
 `cargo build --release` for regular thin-LTO builds.
 [24-document corpus benchmark](docs/COLD-COMPILE-BENCHMARK.md) · [PGO vs. release build comparison](docs/INTERPRETER-PERFORMANCE.md#distribution-build-with-pgo).
 
