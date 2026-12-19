@@ -1442,18 +1442,18 @@ impl Vm {
             if lvl.state != crate::LexState::TokenList {
                 return false;
             }
-            let (slice, base, end) = match &lvl.source {
-                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                crate::TokenSource::Param { start, end } => {
-                    let s = *start as usize;
-                    let e = (*end as usize).min(state.param_tokens.len());
-                    if s <= e {
-                        (&state.param_tokens[..], s, e)
-                    } else {
-                        return false;
-                    }
+            let (slice, base, end) = if let Some(list) = &lvl.list {
+                (list.as_slice(), 0usize, list.len())
+            } else if lvl.source_kind == crate::SourceKind::Param {
+                let s = lvl.start;
+                let e = (lvl.aux as usize).min(state.param_tokens.len());
+                if s <= e {
+                    (&state.param_tokens[..], s, e)
+                } else {
+                    return false;
                 }
-                _ => return false,
+            } else {
+                return false;
             };
             let mut idx = base + lvl.loc;
             if idx < end {
@@ -1499,10 +1499,6 @@ impl Vm {
                                 return false;
                             }
                             idx += 1;
-                        } else if cat == LEFT_BRACE {
-                            align_state += 1;
-                            unbal += 1;
-                            idx += 1;
                         } else if cat == RIGHT_BRACE {
                             align_state -= 1;
                             unbal -= 1;
@@ -1517,6 +1513,10 @@ impl Vm {
                                 *unbalance = 0;
                                 return true;
                             }
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
                             idx += 1;
                         } else if cat == MATH_SHIFT
                             || (cat == TAB_MARK && align_state != 0)
@@ -1561,18 +1561,18 @@ impl Vm {
             if lvl.state != crate::LexState::TokenList {
                 return false;
             }
-            let (slice, base, end) = match &lvl.source {
-                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                crate::TokenSource::Param { start, end } => {
-                    let s = *start as usize;
-                    let e = (*end as usize).min(state.param_tokens.len());
-                    if s <= e {
-                        (&state.param_tokens[..], s, e)
-                    } else {
-                        return false;
-                    }
+            let (slice, base, end) = if let Some(list) = &lvl.list {
+                (list.as_slice(), 0usize, list.len())
+            } else if lvl.source_kind == crate::SourceKind::Param {
+                let s = lvl.start;
+                let e = (lvl.aux as usize).min(state.param_tokens.len());
+                if s <= e {
+                    (&state.param_tokens[..], s, e)
+                } else {
+                    return false;
                 }
-                _ => return false,
+            } else {
+                return false;
             };
             let mut idx = base + lvl.loc;
             if idx < end {
@@ -1611,10 +1611,6 @@ impl Vm {
                                 return false;
                             }
                             idx += 1;
-                        } else if cat == LEFT_BRACE {
-                            align_state += 1;
-                            unbal += 1;
-                            idx += 1;
                         } else if cat == RIGHT_BRACE {
                             align_state -= 1;
                             unbal -= 1;
@@ -1629,6 +1625,10 @@ impl Vm {
                                 *unbalance = 0;
                                 return true;
                             }
+                            idx += 1;
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
                             idx += 1;
                         } else if cat == MATH_SHIFT
                             || (cat == TAB_MARK && align_state != 0)

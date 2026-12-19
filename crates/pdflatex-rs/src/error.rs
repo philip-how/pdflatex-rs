@@ -379,30 +379,32 @@ impl Vm {
 
     fn pseudoprint_token_list(&mut self, level: &InputState) {
         let _l = self.begin_pseudoprint();
-        match &level.source {
-            crate::TokenSource::BackedUp(token) => {
-                self.show_token_list(std::slice::from_ref(token), 0, Some(level.loc), 100_000);
+        if let Some(list) = &level.list {
+            self.show_token_list(list.as_slice(), 0, Some(level.loc), 100_000);
+            return;
+        }
+        match level.source_kind {
+            crate::SourceKind::BackedUp => {
+                let token = crate::token::Token::from_raw(level.aux);
+                self.show_token_list(std::slice::from_ref(&token), 0, Some(level.loc), 100_000);
             }
-            crate::TokenSource::DontExpand(token) => {
+            crate::SourceKind::DontExpand => {
                 let pair = [
                     crate::token::Token::cs(crate::ids::CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32)),
-                    *token,
+                    crate::token::Token::from_raw(level.aux),
                 ];
                 self.show_token_list(&pair, 0, Some(level.loc), 100_000);
             }
-            crate::TokenSource::List(list) => {
-                self.show_token_list(list.as_slice(), 0, Some(level.loc), 100_000);
-            }
-            crate::TokenSource::Param { start, end } => {
+            crate::SourceKind::Param => {
                 let tokens = self
                     .state
                     .param_tokens
-                    .get(*start as usize..*end as usize)
+                    .get(level.start..level.aux as usize)
                     .unwrap_or_default()
                     .to_vec();
                 self.show_token_list(&tokens, 0, Some(level.loc), 100_000);
             }
-            crate::TokenSource::None => {
+            crate::SourceKind::List | crate::SourceKind::None => {
                 self.show_token_list(&[], 0, Some(level.loc), 100_000);
             }
         }

@@ -6,7 +6,8 @@ use crate::ids::*;
 use crate::registry::Registry;
 use crate::token::*;
 use crate::{
-    ABSORBING, INSERTED, LexState, MATCHING, NORMAL, ParamSpan, TokenSource, V_TEMPLATE, Vm,
+    ABSORBING, INSERTED, LexState, MACRO, MATCHING, NORMAL, ParamSpan, SourceKind, U_TEMPLATE,
+    V_TEMPLATE, Vm,
 };
 
 // `convert` command codes (`etex.ch` §27.468, `pdftex.web` §50).
@@ -166,18 +167,18 @@ impl Vm {
         if lvl.state != LexState::TokenList {
             return;
         }
-        let remaining = match &lvl.source {
-            TokenSource::List(list) => list.as_slice().get(lvl.loc..).unwrap_or_default(),
-            TokenSource::Param { start, end } => {
-                let pos = *start as usize + lvl.loc;
-                let end = (*end as usize).min(state.param_tokens.len());
-                if pos < end {
-                    &state.param_tokens[pos..end]
-                } else {
-                    &[]
-                }
+        let remaining = if let Some(list) = &lvl.list {
+            list.as_slice().get(lvl.loc..).unwrap_or_default()
+        } else if lvl.source_kind == SourceKind::Param {
+            let pos = lvl.start + lvl.loc;
+            let end = (lvl.aux as usize).min(state.param_tokens.len());
+            if pos < end {
+                &state.param_tokens[pos..end]
+            } else {
+                &[]
             }
-            _ => return,
+        } else {
+            return;
         };
         let mut consumed = 0;
         let mut last = Token::none();
@@ -302,6 +303,33 @@ impl Vm {
         std::mem::take(&mut self.string_buf)
     }
 
+    /// Pop exhausted token-list frames before installing a macro expansion
+    /// (§390), checking the top frame with a single stack lookup per iteration.
+    #[inline]
+    fn pop_exhausted_for_macro(&mut self) {
+        loop {
+            let state = &mut self.state;
+            let Some(lvl) = state.input_stack.last() else {
+                return;
+            };
+            if lvl.state != LexState::TokenList
+                || lvl.loc < lvl.token_list_len()
+                || lvl.index == V_TEMPLATE
+            {
+                return;
+            }
+            if state.input_stack.len() <= 1 || lvl.index == U_TEMPLATE {
+                self.end_token_list();
+            } else {
+                if lvl.index == MACRO {
+                    let param_start = lvl.limit;
+                    state.release_macro_arguments(param_start);
+                }
+                state.input_stack.pop();
+            }
+        }
+    }
+
     // §390-399: macro_call.
     pub fn macro_call(&mut self) {
         // Fast path for zero-parameter macros without tracing: no argument
@@ -312,14 +340,7 @@ impl Vm {
         if !tracing_macros {
             let fm = self.eqtb.fast[cs.0 as usize];
             if fm.is_no_args() {
-                while self.cur_input().state == LexState::TokenList
-                    && self.cur_input().loc >= self.cur_input().token_list_len()
-                    && self.cur_input().index != V_TEMPLATE
-                {
-                    if !self.state.pop_exhausted_token_list_fast() {
-                        self.end_token_list();
-                    }
-                }
+                self.pop_exhausted_for_macro();
                 if !fm.is_empty_body() {
                     let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
                     self.begin_macro_token_list(body, cs, 1);
@@ -350,7 +371,7 @@ impl Vm {
         if len == 0 || !at(r).is_end_match() {
             self.scanner_status = MATCHING;
             let mut unbalance: i32 = 0;
-            self.long_state = self.eqtb.eq_type(cs.0 as usize);
+            self.long_state = self.eqtb.fast[cs.0 as usize].cmd;
             if self.long_state >= OUTER_CALL {
                 self.long_state -= 2;
             }
@@ -608,17 +629,9 @@ impl Vm {
             }
         }
         // §398: feed the macro body and parameters to the scanner.
-        while self.cur_input().state == LexState::TokenList
-            && self.cur_input().loc >= self.cur_input().token_list_len()
-            && self.cur_input().index != V_TEMPLATE
-        {
-            if !self.state.pop_exhausted_token_list_fast() {
-                self.end_token_list();
-            }
-        }
-        let body_pos = r + 1;
+        self.pop_exhausted_for_macro();
         let warning = self.warning_index;
-        self.begin_macro_token_list(body, warning, body_pos);
+        self.begin_macro_token_list(body, warning, r + 1);
         if n_scratch > 0 {
             let base = self.state.param_tokens.len();
             self.state
@@ -657,18 +670,18 @@ impl Vm {
             if lvl.state != LexState::TokenList {
                 return false;
             }
-            let (slice, base, end) = match &lvl.source {
-                TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                TokenSource::Param { start, end } => {
-                    let s = *start as usize;
-                    let e = (*end as usize).min(state.param_tokens.len());
-                    if s <= e {
-                        (&state.param_tokens[..], s, e)
-                    } else {
-                        return false;
-                    }
+            let (slice, base, end) = if let Some(list) = &lvl.list {
+                (list.as_slice(), 0usize, list.len())
+            } else if lvl.source_kind == SourceKind::Param {
+                let s = lvl.start;
+                let e = (lvl.aux as usize).min(state.param_tokens.len());
+                if s <= e {
+                    (&state.param_tokens[..], s, e)
+                } else {
+                    return false;
                 }
-                _ => return false,
+            } else {
+                return false;
             };
             let mut idx = base + lvl.loc;
             if idx < end {
@@ -700,10 +713,6 @@ impl Vm {
                         let cat = (raw >> 8) as u16;
                         if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
                             idx += 1;
-                        } else if cat == LEFT_BRACE {
-                            align_state += 1;
-                            unbal += 1;
-                            idx += 1;
                         } else if cat == RIGHT_BRACE {
                             align_state -= 1;
                             unbal -= 1;
@@ -719,6 +728,10 @@ impl Vm {
                                 *unbalance = 0;
                                 return true;
                             }
+                        } else if cat == LEFT_BRACE {
+                            align_state += 1;
+                            unbal += 1;
+                            idx += 1;
                         } else if cat == MATH_SHIFT
                             || (cat == TAB_MARK && align_state != 0)
                             || cat == ESCAPE
@@ -788,7 +801,7 @@ fn expand_no_expand(vm: &mut Vm) {
     if t.is_cs() {
         let idx = vm.input_stack.len() - 1;
         let level = &mut vm.input_stack[idx];
-        level.source = TokenSource::DontExpand(t);
+        level.set_source(crate::TokenSource::DontExpand(t));
         level.start = 0;
         level.loc = 0;
     }
@@ -1000,7 +1013,7 @@ mod tests {
         snap_vm.begin_param_token_list(span);
         snap_vm.cur_input_mut().loc = 1;
         assert!(matches!(
-            snap_vm.cur_input().source,
+            snap_vm.cur_input().source(),
             TokenSource::Param { start: 0, end: 2 }
         ));
 
@@ -1063,7 +1076,7 @@ mod tests {
         let marker = Token::cs(CsId(FROZEN_DONT_EXPAND as u32));
         let target = Token::cs(CsId(crate::eqtb::FROZEN_RELAX as u32));
         snap_vm.push_backed_up_token(target);
-        snap_vm.cur_input_mut().source = TokenSource::DontExpand(target);
+        snap_vm.cur_input_mut().set_source(TokenSource::DontExpand(target));
         assert_eq!(snap_vm.cur_input().token_list_len(), 2);
         assert_eq!(snap_vm.cur_input().token_list_get(0), Some(marker));
         assert_eq!(snap_vm.cur_input().token_list_get(1), Some(target));
@@ -1074,5 +1087,94 @@ mod tests {
         assert_eq!(top.token_list_len(), 2);
         assert_eq!(top.token_list_get(0), Some(marker));
         assert_eq!(top.token_list_get(1), Some(target));
+    }
+
+    #[test]
+    fn empty_replacement_parameterized_macros_preserve_semantics_tracing_and_errors() {
+        // Empty-replacement macros with undelimited and delimited arguments,
+        // \expandafter interaction, tail cleanup, \long, \tracingmacros, and errors.
+        let mut vm = run_tex(concat!(
+            "\\def\\gob#1{}",
+            "\\def\\gobtwo#1#2{}",
+            "\\def\\dgob#1;{}",
+            "\\long\\def\\lgob#1{}",
+            "\\def\\wrap#1{\\gob{#1}}",
+            "\\def\\next{OK}",
+            "\\edef\\rOne{\\expandafter\\next\\gob{abc}Z}",
+            "\\edef\\rTwo{\\gobtwo{a{b}c}{d}\\dgob foo;\\lgob{x\\par y}\\wrap{tail}W}",
+            "\\tracingmacros=1 \\gob{traced}\\tracingmacros=0 ",
+        ));
+        assert!(
+            !vm.exit_failure(),
+            "unexpected failure: history={} help={:?}",
+            vm.history,
+            vm.help_line
+        );
+        assert_eq!(macro_body_string(&mut vm, b"rOne"), "OKZ");
+        assert_eq!(macro_body_string(&mut vm, b"rTwo"), "W");
+        assert!(vm.param_stack.is_empty(), "param_stack leaked");
+        assert!(vm.param_tokens.is_empty(), "param_tokens leaked");
+        assert!(vm.macro_arg_scratch.is_empty(), "macro_arg_scratch leaked");
+
+        // Non-\long empty-replacement macro still rejects \par inside argument.
+        let vm_par = run_tex("\\def\\gob#1{}\\gob{a\\par b}");
+        assert!(vm_par.exit_failure(), "expected runaway \\par error");
+        assert!(
+            vm_par
+                .help_line
+                .iter()
+                .any(|l| l.contains("causing me to apply this")),
+            "unexpected non-\\long help: {:?}",
+            vm_par.help_line
+        );
+
+        // \outer macro inside empty-replacement argument is still caught.
+        let vm_outer = run_tex(
+            "\\def\\boom{x}\\def\\gob#1{}\\def\\go{\\gob{a\\boom b}}\\outer\\def\\boom{x}\\setbox0=\\vbox{\\go}",
+        );
+        assert!(vm_outer.exit_failure(), "expected \\outer error");
+
+        // Extra right brace in empty-replacement argument still errors.
+        let vm_brace = run_tex("\\def\\gob#1{}\\gob}");
+        assert!(vm_brace.exit_failure(), "expected extra }} error");
+    }
+
+    #[test]
+    fn empty_replacement_macro_call_retains_frame_for_show_context() {
+        let mut vm = Vm::new(NONSTOP_MODE, true).expect("test startup environment");
+        vm.selector = crate::TERM_ONLY;
+        vm.history = 0;
+        vm.files.push(crate::FileData {
+            name: "main".to_string(),
+            display: "main.tex".to_string(),
+            lines: Vec::new(),
+            next: 0,
+        });
+        vm.begin_file_reading(0);
+        vm.cur_input_mut().line = 42;
+        let cs = vm.id_lookup(b"gobble");
+        vm.geq_define(
+            cs,
+            Meaning {
+                cmd: CALL,
+                payload: Payload::Macro(TokenList::new(vec![
+                    Token::match_marker(b'#'),
+                    Token::end_match(),
+                ])),
+                level: Level::ONE,
+            },
+        );
+        vm.begin_token_list(TokenList::new(vec![Token::letter(b'a')]), INSERTED);
+        vm.cur_cs = cs;
+        vm.macro_call();
+        assert!(matches!(vm.cur_input().name, crate::InputName::Macro(id) if id == cs));
+        vm.selector = crate::NEW_STRING;
+        vm.string_buf.clear();
+        vm.show_context();
+        let output = String::from_utf8_lossy(&vm.string_buf);
+        assert!(
+            output.contains("\\gobble #1->"),
+            "expected \\gobble #1-> in show_context output, got:\n{output}"
+        );
     }
 }

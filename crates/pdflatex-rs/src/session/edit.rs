@@ -2346,7 +2346,7 @@ pub(crate) fn main_prefix_matches(
         .input_stack
         .get(prefix.file_level_index)
         .ok_or_else(|| EditAdmissionError::SnapshotChanged("input level missing".into()))?;
-    if !matches!(level.name, crate::InputName::File(file_index) if file_index == source.file_index)
+    if !matches!(level.name, crate::InputName::File(file_index) if file_index as usize == source.file_index)
         || level.state != prefix.file_level_state
         || level.start != prefix.buffer_start
         || level.loc != prefix.buffer_loc

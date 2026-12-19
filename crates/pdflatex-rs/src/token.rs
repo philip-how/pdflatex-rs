@@ -134,6 +134,12 @@ impl Token {
         self.0
     }
 
+    /// Reconstruct a token from its raw packed word inside `pdflatex-rs`.
+    #[inline(always)]
+    pub(crate) const fn from_raw(raw: u32) -> Self {
+        Self(raw)
+    }
+
     #[inline]
     pub fn kind(self) -> TokenKind {
         if self.0 >= CS_TOKEN_FLAG {

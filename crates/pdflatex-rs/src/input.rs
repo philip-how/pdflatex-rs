@@ -9,7 +9,7 @@ use crate::token::*;
 use crate::ParamSpan;
 use crate::{
     ABSORBING, ALIGNING, BACKED_UP, DEFINING, FileData, FileName, INSERTED, InputName, InputState,
-    LexState, MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, TokenSource,
+    LexState, MACRO, MATCHING, NORMAL, PARAMETER, READ_CLOSED, READ_NORMAL, SourceKind,
     V_TEMPLATE, Vm,
 };
 
@@ -65,7 +65,8 @@ impl Vm {
     // follow.
 
     pub fn begin_file_reading(&mut self, file: usize) -> usize {
-        self.begin_named_reading(InputName::File(file))
+        let fid = u32::try_from(file).expect("input file index exceeds u32::MAX");
+        self.begin_named_reading(InputName::File(fid))
     }
 
     /// §300/§1253: a new input level for a non-file source (`\read` or a
@@ -89,17 +90,16 @@ impl Vm {
             (cur.loc, cur.limit)
         };
         let in_open = self.in_open as u32;
-        self.input_stack.push(InputState {
-            state: LexState::MidLine,
-            index: in_open,
+        self.input_stack.push(InputState::new_file(
+            LexState::MidLine,
+            in_open,
             start,
             loc,
             limit,
-            source: TokenSource::None,
             name,
-            line: 0,
-            eof_seen: false,
-        });
+            0,
+            false,
+        ));
         self.input_stack.len() - 1
     }
 
@@ -117,6 +117,7 @@ impl Vm {
 
     pub fn end_file_reading(&mut self) {
         if let InputName::File(fid) = self.cur_input().name {
+            let fid = fid as usize;
             let next = self.files.get(fid).map_or(0, |file| file.next);
             self.host.note_source_consumed(fid, next);
         }
@@ -138,7 +139,7 @@ impl Vm {
     fn read_next_line(&mut self) -> bool {
         let idx = self.input_stack.len() - 1;
         let fid = match self.input_stack[idx].name {
-            InputName::File(f) => f,
+            InputName::File(f) => f as usize,
             _ => return false,
         };
         let line_idx = {
@@ -406,21 +407,22 @@ impl Vm {
             if let Some(span) = span {
                 if !span.is_empty() {
                     if let Some(&first) = state.param_tokens.get(span.start as usize) {
-                        let (name, line, eof_seen) = (top.name, top.line, top.eof_seen);
+                        let (name, line, eof_seen, file_line_inherited) =
+                            (top.name, top.line, top.eof_seen, top.file_line_inherited);
                         let param_ptr = state.param_stack.len();
                         state.input_stack.push(InputState {
-                            state: LexState::TokenList,
-                            index: PARAMETER,
-                            start: 0,
+                            list: None,
+                            start: span.start as usize,
                             loc: 1,
                             limit: param_ptr,
-                            source: TokenSource::Param {
-                                start: span.start,
-                                end: span.end,
-                            },
                             name,
+                            aux: span.end,
+                            index: PARAMETER,
                             line,
+                            state: LexState::TokenList,
+                            source_kind: SourceKind::Param,
                             eof_seen,
+                            file_line_inherited,
                         });
                         if (first.raw() >> 8) == OUT_PARAM as u32 {
                             cur_n = first.raw() as u8;
@@ -433,23 +435,25 @@ impl Vm {
             // Empty or missing parameter: read the next token directly from
             // the active frame without bouncing through `get_next_slow`.
             let next = match state.input_stack.last_mut() {
-                Some(lvl) if lvl.state == LexState::TokenList => match &lvl.source {
-                    TokenSource::List(list) => list.as_slice().get(lvl.loc).copied().inspect(|_| {
-                        lvl.loc += 1;
-                    }),
-                    TokenSource::Param { start, end } => {
-                        let idx = *start as usize + lvl.loc;
-                        if idx < *end as usize {
+                Some(lvl) => {
+                    if let Some(list) = &lvl.list {
+                        list.as_slice().get(lvl.loc).copied().inspect(|_| {
+                            lvl.loc += 1;
+                        })
+                    } else if lvl.source_kind == SourceKind::Param {
+                        let idx = lvl.start + lvl.loc;
+                        if idx < lvl.aux as usize {
                             state.param_tokens.get(idx).copied().inspect(|_| {
                                 lvl.loc += 1;
                             })
                         } else {
                             None
                         }
+                    } else {
+                        None
                     }
-                    _ => None,
-                },
-                _ => None,
+                }
+                None => None,
             };
             if let Some(next) = next {
                 if (next.raw() >> 8) == OUT_PARAM as u32 {
@@ -514,24 +518,18 @@ impl Vm {
         if self.primitive_payload.is_none() {
             let state = &mut self.state;
             if let Some(lvl) = state.input_stack.last_mut() {
-                if lvl.state == LexState::TokenList {
-                    match &lvl.source {
-                        TokenSource::List(list) => {
-                            if let Some(&t) = list.as_slice().get(lvl.loc) {
-                                lvl.loc += 1;
-                                return self.decode_fast_token(t);
-                            }
+                if let Some(list) = &lvl.list {
+                    if let Some(&t) = list.as_slice().get(lvl.loc) {
+                        lvl.loc += 1;
+                        return self.decode_fast_token(t);
+                    }
+                } else if lvl.source_kind == SourceKind::Param {
+                    let idx = lvl.start + lvl.loc;
+                    if idx < lvl.aux as usize {
+                        if let Some(&t) = state.param_tokens.get(idx) {
+                            lvl.loc += 1;
+                            return self.decode_fast_token(t);
                         }
-                        TokenSource::Param { start, end } => {
-                            let idx = *start as usize + lvl.loc;
-                            if idx < *end as usize {
-                                if let Some(&t) = state.param_tokens.get(idx) {
-                                    lvl.loc += 1;
-                                    return self.decode_fast_token(t);
-                                }
-                            }
-                        }
-                        _ => {}
                     }
                 }
             }
@@ -549,45 +547,43 @@ impl Vm {
         let state = &mut self.state;
         let t = loop {
             let lvl = state.input_stack.last_mut()?;
-            if lvl.state != LexState::TokenList {
-                return None;
-            }
-            match &lvl.source {
-                TokenSource::List(list) => {
-                    if let Some(&token) = list.as_slice().get(lvl.loc) {
-                        lvl.loc += 1;
-                        break token;
-                    }
-                    if lvl.index == MACRO {
-                        let param_start = lvl.limit;
-                        state.release_macro_arguments(param_start);
-                    } else if matches!(lvl.index, U_TEMPLATE | V_TEMPLATE) {
-                        return None;
-                    }
+            if let Some(list) = &lvl.list {
+                if let Some(&token) = list.as_slice().get(lvl.loc) {
+                    lvl.loc += 1;
+                    break token;
                 }
-                TokenSource::Param { start, end } => {
-                    let idx = *start as usize + lvl.loc;
-                    if idx < *end as usize {
-                        if let Some(&token) = state.param_tokens.get(idx) {
-                            lvl.loc += 1;
-                            break token;
+                if lvl.index == MACRO {
+                    let param_start = lvl.limit;
+                    state.release_macro_arguments(param_start);
+                } else if matches!(lvl.index, U_TEMPLATE | V_TEMPLATE) {
+                    return None;
+                }
+            } else {
+                match lvl.source_kind {
+                    SourceKind::Param => {
+                        let idx = lvl.start + lvl.loc;
+                        if idx < lvl.aux as usize {
+                            if let Some(&token) = state.param_tokens.get(idx) {
+                                lvl.loc += 1;
+                                break token;
+                            }
+                        }
+                        if lvl.index != PARAMETER {
+                            return None;
                         }
                     }
-                    if lvl.index != PARAMETER {
-                        return None;
+                    SourceKind::BackedUp => {
+                        if lvl.loc == 0 {
+                            lvl.loc = 1;
+                            break Token::from_raw(lvl.aux);
+                        }
+                        if !matches!(lvl.index, BACKED_UP | INSERTED) {
+                            return None;
+                        }
                     }
+                    // File/terminal levels and suppressed control sequences use the slow scanner.
+                    _ => return None,
                 }
-                TokenSource::BackedUp(token) => {
-                    if lvl.loc == 0 {
-                        lvl.loc = 1;
-                        break *token;
-                    }
-                    if !matches!(lvl.index, BACKED_UP | INSERTED) {
-                        return None;
-                    }
-                }
-                // Handle suppressed control sequences in the slow scanner.
-                _ => return None,
             }
             let len = state.input_stack.len();
             if len <= 1 {
@@ -615,7 +611,7 @@ impl Vm {
                 .expect("input stack never empty");
             if lvl.state == LexState::TokenList {
                 // §340: input from a token list.
-                let t = if let TokenSource::List(list) = &lvl.source {
+                let t = if let Some(list) = &lvl.list {
                     let slice = list.as_slice();
                     let loc = lvl.loc;
                     if loc < slice.len() {
@@ -625,9 +621,9 @@ impl Vm {
                         self.end_token_list();
                         continue 'restart;
                     }
-                } else if let TokenSource::Param { start, end } = lvl.source {
-                    let idx = start as usize + lvl.loc;
-                    if idx < end as usize {
+                } else if lvl.source_kind == SourceKind::Param {
+                    let idx = lvl.start + lvl.loc;
+                    if idx < lvl.aux as usize {
                         if let Some(&tok) = state.param_tokens.get(idx) {
                             lvl.loc += 1;
                             tok
@@ -639,15 +635,16 @@ impl Vm {
                         self.end_token_list();
                         continue 'restart;
                     }
-                } else if let TokenSource::BackedUp(tok) = lvl.source {
+                } else if lvl.source_kind == SourceKind::BackedUp {
                     if lvl.loc == 0 {
                         lvl.loc = 1;
-                        tok
+                        Token::from_raw(lvl.aux)
                     } else {
                         self.end_token_list();
                         continue 'restart;
                     }
-                } else if let TokenSource::DontExpand(tok) = lvl.source {
+                } else if lvl.source_kind == SourceKind::DontExpand {
+                    let tok = Token::from_raw(lvl.aux);
                     if lvl.loc == 0 {
                         lvl.loc = 2;
                         let p = (tok.raw() - CS_TOKEN_FLAG) as usize;
@@ -1077,7 +1074,10 @@ impl Vm {
         top.name = parent.name;
         top.line = parent.line;
         top.eof_seen = parent.eof_seen;
-        top.source = TokenSource::BackedUp(tok);
+        top.file_line_inherited = parent.file_line_inherited;
+        top.list = None;
+        top.aux = tok.raw();
+        top.source_kind = SourceKind::BackedUp;
         true
     }
 
@@ -1107,20 +1107,29 @@ impl Vm {
         }
         let tok = self.cur_tok;
         self.state.align_state += Self::backup_brace_delta(tok);
-        let (limit, name, line, eof_seen) = {
+        let (limit, name, line, eof_seen, file_line_inherited) = {
             let parent = self.cur_input();
-            (parent.limit, parent.name, parent.line, parent.eof_seen)
+            (
+                parent.limit,
+                parent.name,
+                parent.line,
+                parent.eof_seen,
+                parent.file_line_inherited,
+            )
         };
         self.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: BACKED_UP,
+            list: None,
             start: 0,
             loc: 0,
             limit,
-            source: TokenSource::BackedUp(tok),
             name,
+            aux: tok.raw(),
+            index: BACKED_UP,
             line,
+            state: LexState::TokenList,
+            source_kind: SourceKind::BackedUp,
             eof_seen,
+            file_line_inherited,
         });
     }
 
@@ -1133,40 +1142,56 @@ impl Vm {
     #[inline]
     pub(crate) fn push_backed_up_token(&mut self, tok: Token) {
         let param_ptr = self.param_stack.len();
-        let (name, line, eof_seen) = {
+        let (name, line, eof_seen, file_line_inherited) = {
             let parent = self.cur_input();
-            (parent.name, parent.line, parent.eof_seen)
+            (
+                parent.name,
+                parent.line,
+                parent.eof_seen,
+                parent.file_line_inherited,
+            )
         };
         self.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: BACKED_UP,
+            list: None,
             start: 0,
             loc: 0,
             limit: param_ptr,
-            source: TokenSource::BackedUp(tok),
             name,
+            aux: tok.raw(),
+            index: BACKED_UP,
             line,
+            state: LexState::TokenList,
+            source_kind: SourceKind::BackedUp,
             eof_seen,
+            file_line_inherited,
         });
     }
 
     // §323: begin_token_list.
     pub fn begin_token_list(&mut self, p: TokenList, t: u32) {
         let param_ptr = self.param_stack.len();
-        let (name, line, eof_seen) = {
+        let (name, line, eof_seen, file_line_inherited) = {
             let parent = self.cur_input();
-            (parent.name, parent.line, parent.eof_seen)
+            (
+                parent.name,
+                parent.line,
+                parent.eof_seen,
+                parent.file_line_inherited,
+            )
         };
         self.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: t,
+            list: Some(p),
             start: 0,
             loc: 0,
             limit: param_ptr,
-            source: TokenSource::List(p),
             name,
+            aux: 0,
+            index: t,
             line,
+            state: LexState::TokenList,
+            source_kind: SourceKind::List,
             eof_seen,
+            file_line_inherited,
         });
     }
 
@@ -1174,20 +1199,23 @@ impl Vm {
     #[inline]
     pub(crate) fn begin_macro_token_list(&mut self, body: TokenList, cs: CsId, body_pos: usize) {
         let param_ptr = self.param_stack.len();
-        let (line, eof_seen) = {
+        let (line, eof_seen, file_line_inherited) = {
             let parent = self.cur_input();
-            (parent.line, parent.eof_seen)
+            (parent.line, parent.eof_seen, parent.file_line_inherited)
         };
         self.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: MACRO,
+            list: Some(body),
             start: 0,
             loc: body_pos,
             limit: param_ptr,
-            source: TokenSource::List(body),
             name: InputName::Macro(cs),
+            aux: 0,
+            index: MACRO,
             line,
+            state: LexState::TokenList,
+            source_kind: SourceKind::List,
             eof_seen,
+            file_line_inherited,
         });
     }
 
@@ -1196,23 +1224,28 @@ impl Vm {
     #[inline]
     pub(crate) fn begin_param_token_list(&mut self, span: ParamSpan) {
         let param_ptr = self.param_stack.len();
-        let (name, line, eof_seen) = {
+        let (name, line, eof_seen, file_line_inherited) = {
             let parent = self.cur_input();
-            (parent.name, parent.line, parent.eof_seen)
+            (
+                parent.name,
+                parent.line,
+                parent.eof_seen,
+                parent.file_line_inherited,
+            )
         };
         self.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: PARAMETER,
-            start: 0,
+            list: None,
+            start: span.start as usize,
             loc: 0,
             limit: param_ptr,
-            source: TokenSource::Param {
-                start: span.start,
-                end: span.end,
-            },
             name,
+            aux: span.end,
+            index: PARAMETER,
             line,
+            state: LexState::TokenList,
+            source_kind: SourceKind::Param,
             eof_seen,
+            file_line_inherited,
         });
     }
 
@@ -1715,7 +1748,7 @@ mod tests {
         assert_eq!(vm.cur_input().loc, 1);
 
         let frame = vm.state.input_stack.last_mut().unwrap();
-        frame.source = TokenSource::List(TokenList::new(vec![Token::letter(b'c')]));
+        frame.set_source(crate::TokenSource::List(TokenList::new(vec![Token::letter(b'c')])));
         frame.loc = 0;
         vm.get_token();
         assert_eq!(vm.cur_tok, Token::letter(b'c'));
@@ -1752,15 +1785,18 @@ mod tests {
         // Mutate `saved_state`'s input stack directly while detached, then swap
         // it back into `vm.state`.
         saved_state.input_stack.push(InputState {
-            state: LexState::TokenList,
-            index: BACKED_UP,
+            list: None,
             start: 0,
             loc: 0,
             limit: 0,
-            source: TokenSource::BackedUp(Token::letter(b'z')),
             name: InputName::Terminal,
+            aux: Token::letter(b'z').raw(),
+            index: BACKED_UP,
             line: 0,
+            state: LexState::TokenList,
+            source_kind: SourceKind::BackedUp,
             eof_seen: false,
+            file_line_inherited: false,
         });
         vm.state = saved_state;
         vm.get_token();
@@ -1841,6 +1877,126 @@ mod tests {
             vm.end_token_list();
             assert_eq!(vm.align_state, 0);
         }
+    }
+
+    #[test]
+    fn compact_input_state_preserves_current_line_and_snapshot_round_trip() {
+        #[cfg(target_pointer_width = "64")]
+        assert_eq!(std::mem::size_of::<InputState>(), 64);
+        assert!(std::mem::size_of::<InputState>() <= 64);
+
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.files.push(FileData {
+            name: "main".to_string(),
+            display: "main.tex".to_string(),
+            lines: vec![b"line1".to_vec(), b"line2".to_vec()],
+            next: 0,
+        });
+        vm.files.push(FileData {
+            name: "sub".to_string(),
+            display: "sub.tex".to_string(),
+            lines: vec![b"sub1".to_vec()],
+            next: 0,
+        });
+        let cs = vm.id_lookup(b"testmacro");
+        vm.geq_define(
+            cs,
+            Meaning {
+                cmd: CALL,
+                payload: Payload::Macro(TokenList::new(vec![
+                    Token::end_match(),
+                    Token::letter(b'a'),
+                ])),
+                level: Level::ONE,
+            },
+        );
+        vm.begin_file_reading(0);
+        vm.cur_input_mut().line = 42;
+        assert_eq!(vm.current_line(), 42);
+
+        // Nested macro and parameter frames inherit the enclosing file line.
+        vm.begin_macro_token_list(TokenList::new(vec![Token::letter(b'a')]), cs, 0);
+        assert_eq!(vm.current_line(), 42);
+        vm.state.param_tokens.extend_from_slice(&[Token::letter(b'p')]);
+        vm.begin_param_token_list(ParamSpan { start: 0, end: 1 });
+        assert_eq!(vm.current_line(), 42);
+
+        // Pseudo-file (\scantokens) and token/macro frames above it fall back
+        // to the enclosing file line, while a nested File inside Pseudo reports
+        // the inner file's line until closed.
+        vm.pseudo_files.push(vec![b"x".to_vec()]);
+        vm.begin_named_reading(InputName::Pseudo(false));
+        vm.cur_input_mut().line = 7;
+        assert_eq!(vm.current_line(), 42);
+        vm.cur_cs = cs;
+        vm.macro_call();
+        assert!(matches!(vm.cur_input().name, InputName::Macro(_)));
+        assert_eq!(vm.current_line(), 42);
+        vm.begin_file_reading(1);
+        vm.cur_input_mut().line = 9;
+        assert_eq!(vm.current_line(), 9);
+        vm.cur_cs = cs;
+        vm.macro_call();
+        assert_eq!(vm.current_line(), 9);
+        vm.end_token_list();
+        vm.end_file_reading();
+        assert_eq!(vm.current_line(), 42);
+        vm.end_token_list();
+        vm.pseudo_files.pop();
+        vm.end_file_reading();
+        assert_eq!(vm.current_line(), 42);
+
+        // \read and macro/backed-up/rearmed frames above \read must preserve
+        // the enclosing file line (42, not Read's line 1).
+        vm.begin_named_reading(InputName::Read(0));
+        vm.cur_input_mut().line = 1;
+        assert_eq!(vm.current_line(), 42);
+        vm.cur_cs = cs;
+        vm.macro_call();
+        assert!(matches!(vm.cur_input().name, InputName::Macro(_)));
+        assert_eq!(vm.current_line(), 42);
+        vm.cur_tok = Token::letter(b'q');
+        vm.back_input();
+        assert_eq!(vm.current_line(), 42);
+        // Consume the inline backup so a second back_input exercises rearm_inline_backup.
+        vm.get_token();
+        vm.cur_tok = Token::letter(b'r');
+        vm.back_input();
+        assert_eq!(vm.current_line(), 42);
+        vm.end_token_list();
+        vm.end_token_list();
+        vm.end_file_reading();
+        assert_eq!(vm.current_line(), 42);
+
+        // Snapshot wire round-trip preserves File(u32) -> FormatInputName::File(usize),
+        // Param start=0, and current_line() even when a restored Macro frame sits above
+        // a Read frame with a different line number.
+        vm.begin_named_reading(InputName::Read(0));
+        vm.cur_input_mut().line = 1;
+        vm.cur_cs = cs;
+        vm.macro_call();
+        let mut wire = Vec::new();
+        let mut captured = crate::snapshot::FormatState::capture(vm.state);
+        captured.write_format(&mut wire).unwrap();
+        let mut reader = crate::dump::SliceBincodeReader::new(&wire);
+        let restored = crate::snapshot::FormatState::read_format(&mut reader)
+            .unwrap()
+            .restore()
+            .unwrap();
+        assert!(matches!(restored.input_stack[1].name, InputName::File(0)));
+        assert_eq!(restored.input_stack[1].line, 42);
+        assert_eq!(restored.input_stack[3].start, 0);
+        assert_eq!(
+            restored.input_stack[3].token_list_get(0),
+            Some(Token::letter(b'p'))
+        );
+        let mut restored_vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        restored_vm.state = restored;
+        assert!(matches!(restored_vm.cur_input().name, InputName::Macro(_)));
+        assert_eq!(restored_vm.current_line(), 42);
+        restored_vm.end_token_list();
+        restored_vm.end_file_reading();
+        assert_eq!(restored_vm.current_line(), 42);
     }
 }
 

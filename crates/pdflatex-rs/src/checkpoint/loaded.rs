@@ -227,7 +227,7 @@ pub(super) fn check_loaded_input_line(state: &State) -> Vec<BoundaryViolation> {
     let InputName::File(index) = &top.name else {
         return failures;
     };
-    let Some(file) = state.files.get(*index) else {
+    let Some(file) = state.files.get(*index as usize) else {
         failures.push(BoundaryViolation::Input(format!(
             "current input file index {index} has no FileData record"
         )));
@@ -1138,7 +1138,7 @@ pub(super) fn loaded_boundary_report(state: &State) -> LoadedBoundaryReport {
     ) = match top {
         Some(top) => (
             match &top.name {
-                InputName::File(file) => *file,
+                InputName::File(file) => *file as usize,
                 _ => usize::MAX,
             },
             top.index,

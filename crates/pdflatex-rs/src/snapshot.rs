@@ -13,7 +13,7 @@
 
 use crate::ids::{TokenCapture, TokenList, TokenRef, TokenResolver, TokenTable};
 use crate::token::Token;
-use crate::{FileData, InputName, InputState, LexState, ParamSpan, State, TokenSource};
+use crate::{FileData, InputName, InputState, LexState, ParamSpan, State};
 
 /// Deserialize a `Vec<u8>` via `deserialize_byte_buf` (single bounds check +
 /// `memcpy` on slice-backed bincode) with `visit_seq` fallback for non-byte
@@ -61,6 +61,44 @@ impl<'de> serde::Deserialize<'de> for BulkByteVec {
     }
 }
 
+/// Format representation of [`InputName`], keeping `File(usize)` for exact
+/// schema-34 wire compatibility.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) enum FormatInputName {
+    Terminal,
+    Macro(crate::ids::CsId),
+    File(usize),
+    Read(u8),
+    Pseudo(bool),
+}
+
+impl From<InputName> for FormatInputName {
+    fn from(name: InputName) -> Self {
+        match name {
+            InputName::Terminal => Self::Terminal,
+            InputName::Macro(cs) => Self::Macro(cs),
+            InputName::File(f) => Self::File(f as usize),
+            InputName::Read(r) => Self::Read(r),
+            InputName::Pseudo(p) => Self::Pseudo(p),
+        }
+    }
+}
+
+impl TryFrom<FormatInputName> for InputName {
+    type Error = String;
+    fn try_from(name: FormatInputName) -> Result<Self, String> {
+        Ok(match name {
+            FormatInputName::Terminal => Self::Terminal,
+            FormatInputName::Macro(cs) => Self::Macro(cs),
+            FormatInputName::File(f) => {
+                Self::File(u32::try_from(f).map_err(|_| format!("file index overflow: {f}"))?)
+            }
+            FormatInputName::Read(r) => Self::Read(r),
+            FormatInputName::Pseudo(p) => Self::Pseudo(p),
+        })
+    }
+}
+
 /// Format representation of [`InputState`].
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct FormatInputState {
@@ -70,7 +108,7 @@ pub(crate) struct FormatInputState {
     pub loc: usize,
     pub limit: usize,
     pub list: TokenRef,
-    pub name: InputName,
+    pub name: FormatInputName,
     pub line: i32,
     pub eof_seen: bool,
 }
@@ -83,70 +121,92 @@ impl FormatInputState {
         capture: &mut TokenCapture,
     ) -> Self {
         let InputState {
-            state,
-            index,
+            list: list_opt,
             start,
             loc,
             limit,
-            source,
             name,
+            aux,
+            index,
             line,
+            state,
+            source_kind,
             eof_seen,
+            file_line_inherited: _,
         } = value;
         // Runtime-only `BackedUp` and `Param` sources materialise to their
         // equivalent `TokenList`/`TokenRef` so the format representation and
         // schema are unchanged.
-        let list = match source {
-            TokenSource::None => capture.intern(&TokenList::default()),
-            TokenSource::List(list) => capture.intern(&list),
-            TokenSource::BackedUp(token) => capture.intern(&TokenList::new(vec![token])),
-            TokenSource::DontExpand(token) => capture.intern(&TokenList::new(vec![
-                Token::cs(crate::ids::CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32)),
-                token,
-            ])),
-            TokenSource::Param { start, end } => param_refs
-                .iter()
-                .rev()
-                .find(|(span, _)| span.start == start && span.end == end)
-                .map(|(_, id)| *id)
-                .unwrap_or_else(|| {
-                    capture.intern(&TokenList::from_slice(
-                        param_tokens
-                            .get(start as usize..end as usize)
-                            .unwrap_or_default(),
-                    ))
-                }),
+        let (fmt_start, list) = match source_kind {
+            crate::SourceKind::None => (start, capture.intern(&TokenList::default())),
+            crate::SourceKind::List => (
+                start,
+                capture.intern(&list_opt.unwrap_or_default()),
+            ),
+            crate::SourceKind::BackedUp => (
+                start,
+                capture.intern(&TokenList::new(vec![Token::from_raw(aux)])),
+            ),
+            crate::SourceKind::DontExpand => (
+                start,
+                capture.intern(&TokenList::new(vec![
+                    Token::cs(crate::ids::CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32)),
+                    Token::from_raw(aux),
+                ])),
+            ),
+            crate::SourceKind::Param => {
+                let p_start = u32::try_from(start).expect("parameter start exceeds u32::MAX");
+                let p_end = aux;
+                let tok_ref = param_refs
+                    .iter()
+                    .rev()
+                    .find(|(span, _)| span.start == p_start && span.end == p_end)
+                    .map(|(_, id)| *id)
+                    .unwrap_or_else(|| {
+                        capture.intern(&TokenList::from_slice(
+                            param_tokens
+                                .get(p_start as usize..p_end as usize)
+                                .unwrap_or_default(),
+                        ))
+                    });
+                (0, tok_ref)
+            }
         };
         FormatInputState {
             state,
             index,
-            start,
+            start: fmt_start,
             loc,
             limit,
             list,
-            name,
+            name: name.into(),
             line,
             eof_seen,
         }
     }
 
     fn restore(self, resolver: &TokenResolver) -> Result<InputState, String> {
-        let list = resolver.resolve(self.list)?;
-        let source = if self.state == LexState::TokenList {
-            TokenSource::List(list)
+        let resolved = resolver.resolve(self.list)?;
+        let (list, source_kind) = if self.state == LexState::TokenList {
+            (Some(resolved), crate::SourceKind::List)
         } else {
-            TokenSource::None
+            (None, crate::SourceKind::None)
         };
+        let name = InputName::try_from(self.name)?;
         Ok(InputState {
-            state: self.state,
-            index: self.index,
+            list,
             start: self.start,
             loc: self.loc,
             limit: self.limit,
-            source,
-            name: self.name,
+            name,
+            aux: 0,
+            index: self.index,
             line: self.line,
+            state: self.state,
+            source_kind,
             eof_seen: self.eof_seen,
+            file_line_inherited: self.state != LexState::TokenList
+                && matches!(name, InputName::File(_)),
         })
     }
 }

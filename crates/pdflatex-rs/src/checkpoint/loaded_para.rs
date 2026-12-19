@@ -778,7 +778,7 @@ fn open_paragraph_boundary_report(
     ) = match top {
         Some(top) => (
             match &top.name {
-                InputName::File(file) => *file,
+                InputName::File(file) => *file as usize,
                 _ => usize::MAX,
             },
             top.index,

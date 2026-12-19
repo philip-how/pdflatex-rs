@@ -210,18 +210,18 @@ impl Vm {
             if lvl.state != crate::LexState::TokenList {
                 return popped;
             }
-            let (slice, base, end) = match &lvl.source {
-                crate::TokenSource::List(list) => (list.as_slice(), 0usize, list.len()),
-                crate::TokenSource::Param { start, end } => {
-                    let s = *start as usize;
-                    let e = (*end as usize).min(state.param_tokens.len());
-                    if s <= e {
-                        (&state.param_tokens[..], s, e)
-                    } else {
-                        return popped;
-                    }
+            let (slice, base, end) = if let Some(list) = &lvl.list {
+                (list.as_slice(), 0usize, list.len())
+            } else if lvl.source_kind == crate::SourceKind::Param {
+                let s = lvl.start;
+                let e = (lvl.aux as usize).min(state.param_tokens.len());
+                if s <= e {
+                    (&state.param_tokens[..], s, e)
+                } else {
+                    return popped;
                 }
-                _ => return popped,
+            } else {
+                return popped;
             };
             let mut idx = base + lvl.loc;
             if idx < end {

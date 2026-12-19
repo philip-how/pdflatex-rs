@@ -85,11 +85,11 @@ pub enum LexState {
     TokenList,
 }
 
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub enum InputName {
     Terminal,
     Macro(CsId),
-    File(usize),
+    File(u32),
     /// A line read by `\read` from stream 0..=16 (`etex.ch` name 1..17).
     Read(u8),
     /// A pseudo file created by `\scantokens`; `true` is name 19 (traced).
@@ -133,62 +133,162 @@ pub enum TokenSource {
     Param { start: u32, end: u32 },
 }
 
+/// Compact discriminator for [`InputState`]'s active token source.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum SourceKind {
+    None = 0,
+    List = 1,
+    BackedUp = 2,
+    DontExpand = 3,
+    Param = 4,
+}
+
 #[derive(Clone, Debug)]
 pub struct InputState {
-    pub state: LexState,
-    /// File index (`in_open`) for file levels; token-list type otherwise.
-    pub index: u32,
+    /// Shared immutable token list when `source_kind == SourceKind::List`
+    /// (`None` for all other sources; niche-optimized to 16 bytes).
+    pub list: Option<TokenList>,
+    /// Buffer start for file levels, or `param_tokens` start offset for `Param`.
     pub start: usize,
     pub loc: usize,
     pub limit: usize,
-    /// Token source while `state == TokenList` (or `TokenSource::None` for
-    /// file/terminal levels).
-    pub source: TokenSource,
     pub name: InputName,
+    /// `param_tokens` end offset for `Param`, or raw `Token` word for
+    /// `BackedUp` / `DontExpand`.
+    pub aux: u32,
+    /// File index (`in_open`) for file levels; token-list type otherwise.
+    pub index: u32,
     pub line: i32,
+    pub state: LexState,
+    pub source_kind: SourceKind,
     /// `etex.ch` §24.362: `\everyeof` has been inserted for this level.
     pub eof_seen: bool,
+    /// True iff `line` is guaranteed to match the topmost `InputName::File(_)`
+    /// level on `input_stack`, allowing `Vm::current_line` to return in O(1).
+    pub(crate) file_line_inherited: bool,
 }
 
-impl InputState {
-    /// True when this level stores a single inline backed-up token.
-    #[inline]
-    pub fn is_backed_up_token(&self) -> bool {
-        matches!(self.source, TokenSource::BackedUp(_))
-    }
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<InputState>() == 64);
+const _: () = assert!(std::mem::size_of::<InputState>() <= 64);
 
-    /// The inline backed-up token, if this level stores one.
+impl InputState {
+    /// Construct a file/terminal/non-token-list input frame.
     #[inline]
-    pub fn backed_up_token(&self) -> Option<Token> {
-        match self.source {
-            TokenSource::BackedUp(token) => Some(token),
-            _ => None,
+    pub fn new_file(
+        state: LexState,
+        index: u32,
+        start: usize,
+        loc: usize,
+        limit: usize,
+        name: InputName,
+        line: i32,
+        eof_seen: bool,
+    ) -> Self {
+        Self {
+            list: None,
+            start,
+            loc,
+            limit,
+            name,
+            aux: 0,
+            index,
+            line,
+            state,
+            source_kind: SourceKind::None,
+            eof_seen,
+            file_line_inherited: matches!(name, InputName::File(_)),
         }
     }
 
-    /// Number of tokens available at this level.
+    /// Replace the runtime token source of this level.
     #[inline]
+    pub fn set_source(&mut self, source: TokenSource) {
+        match source {
+            TokenSource::None => {
+                self.list = None;
+                self.aux = 0;
+                self.source_kind = SourceKind::None;
+            }
+            TokenSource::List(list) => {
+                self.list = Some(list);
+                self.aux = 0;
+                self.source_kind = SourceKind::List;
+            }
+            TokenSource::BackedUp(tok) => {
+                self.list = None;
+                self.aux = tok.raw();
+                self.source_kind = SourceKind::BackedUp;
+            }
+            TokenSource::DontExpand(tok) => {
+                self.list = None;
+                self.aux = tok.raw();
+                self.source_kind = SourceKind::DontExpand;
+            }
+            TokenSource::Param { start, end } => {
+                self.list = None;
+                self.start = start as usize;
+                self.aux = end;
+                self.source_kind = SourceKind::Param;
+            }
+        }
+    }
+
+    /// View this level's active token source as a [`TokenSource`].
+    #[inline]
+    pub fn source(&self) -> TokenSource {
+        match self.source_kind {
+            SourceKind::None => TokenSource::None,
+            SourceKind::List => TokenSource::List(self.list.clone().unwrap_or_default()),
+            SourceKind::BackedUp => TokenSource::BackedUp(Token::from_raw(self.aux)),
+            SourceKind::DontExpand => TokenSource::DontExpand(Token::from_raw(self.aux)),
+            SourceKind::Param => TokenSource::Param {
+                start: u32::try_from(self.start).expect("parameter start exceeds u32::MAX"),
+                end: self.aux,
+            },
+        }
+    }
+
+    /// True when this level stores a single inline backed-up token.
+    #[inline(always)]
+    pub fn is_backed_up_token(&self) -> bool {
+        self.source_kind == SourceKind::BackedUp
+    }
+
+    /// The inline backed-up token, if this level stores one.
+    #[inline(always)]
+    pub fn backed_up_token(&self) -> Option<Token> {
+        (self.source_kind == SourceKind::BackedUp).then(|| Token::from_raw(self.aux))
+    }
+
+    /// Number of tokens available at this level.
+    #[inline(always)]
     pub fn token_list_len(&self) -> usize {
-        match &self.source {
-            TokenSource::None => 0,
-            TokenSource::List(list) => list.len(),
-            TokenSource::BackedUp(_) => 1,
-            TokenSource::DontExpand(_) => 2,
-            TokenSource::Param { start, end } => (end - start) as usize,
+        if let Some(list) = &self.list {
+            return list.len();
+        }
+        match self.source_kind {
+            SourceKind::Param => (self.aux as usize).saturating_sub(self.start),
+            SourceKind::BackedUp => 1,
+            SourceKind::DontExpand => 2,
+            _ => 0,
         }
     }
 
     /// Token `i` of this level when backed by a list or inline token.
     #[inline]
     pub fn token_list_get(&self, i: usize) -> Option<Token> {
-        match &self.source {
-            TokenSource::BackedUp(token) if i == 0 => Some(*token),
-            TokenSource::DontExpand(token) => match i {
+        if let Some(list) = &self.list {
+            return list.get(i).copied();
+        }
+        match self.source_kind {
+            SourceKind::BackedUp if i == 0 => Some(Token::from_raw(self.aux)),
+            SourceKind::DontExpand => match i {
                 0 => Some(Token::cs(CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32))),
-                1 => Some(*token),
+                1 => Some(Token::from_raw(self.aux)),
                 _ => None,
             },
-            TokenSource::List(list) => list.get(i).copied(),
             _ => None,
         }
     }
@@ -196,17 +296,19 @@ impl InputState {
     /// Token `i` of this level, including runtime parameter spans.
     #[inline]
     pub fn token_at(&self, i: usize, param_tokens: &[Token]) -> Option<Token> {
-        match &self.source {
-            TokenSource::BackedUp(token) if i == 0 => Some(*token),
-            TokenSource::DontExpand(token) => match i {
+        if let Some(list) = &self.list {
+            return list.get(i).copied();
+        }
+        match self.source_kind {
+            SourceKind::BackedUp if i == 0 => Some(Token::from_raw(self.aux)),
+            SourceKind::DontExpand => match i {
                 0 => Some(Token::cs(CsId(crate::eqtb::FROZEN_DONT_EXPAND as u32))),
-                1 => Some(*token),
+                1 => Some(Token::from_raw(self.aux)),
                 _ => None,
             },
-            TokenSource::List(list) => list.get(i).copied(),
-            TokenSource::Param { start, end } => {
-                let idx = *start as usize + i;
-                (idx < *end as usize)
+            SourceKind::Param => {
+                let idx = self.start + i;
+                (idx < self.aux as usize)
                     .then(|| param_tokens.get(idx).copied())
                     .flatten()
             }
@@ -944,17 +1046,16 @@ impl State {
             shown_mode: 0,
             is_in_csname: false,
             pdf: crate::pdfstate::PdfState::default(),
-            input_stack: vec![InputState {
-                state: LexState::NewLine,
-                index: 0,
-                start: 1,
-                loc: 1,
-                limit: 0,
-                source: TokenSource::None,
-                name: InputName::Terminal,
-                line: 0,
-                eof_seen: false,
-            }],
+            input_stack: vec![InputState::new_file(
+                LexState::NewLine,
+                0,
+                1,
+                1,
+                0,
+                InputName::Terminal,
+                0,
+                false,
+            )],
             buffer: vec![0],
             first: 1,
             in_open: 0,
@@ -1774,7 +1875,19 @@ impl Vm {
             .expect("input stack never empty")
     }
 
+    #[inline]
     pub fn current_line(&self) -> i32 {
+        if let Some(top) = self.input_stack.last() {
+            if top.file_line_inherited {
+                return top.line;
+            }
+        }
+        self.current_line_slow()
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn current_line_slow(&self) -> i32 {
         for level in self.input_stack.iter().rev() {
             if matches!(level.name, InputName::File(_)) {
                 return level.line;
