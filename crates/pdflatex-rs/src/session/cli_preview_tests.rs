@@ -8,7 +8,7 @@ use crate::shellescape::ShellEscapeMode;
 
 use super::cli_preview::{
     AttemptWatchFacts, BaselineChangeCheck, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot,
-    ObservedInputFact, ParsedCliAction, PngDeflateCache, PreviewConfig, PreviewMode,
+    ObservedInputFact, ObservedStat, ParsedCliAction, PngDeflateCache, PreviewConfig, PreviewMode,
     PreviewRunError, PreviewRunner, WatchBaseline, WatchLoopState, WatchStepOutcome,
     encode_preview_raster_as_png, encode_rgba_as_rgb_png, parse_preview_args,
     plan_initial_checkpoints, summarize_tex_error, validate_job_name, validate_output_path,
@@ -1171,6 +1171,7 @@ fn cli_preview_watch_hash_budget_reconciles_own_written_stat_only_and_observed_b
     let facts = AttemptWatchFacts {
         observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
         own_written_paths: vec![main_aux.clone()],
+        stale_warm_local_world: false,
     };
     let baseline = WatchBaseline::after_attempt_with_budget(&pre_inputs, &facts, &main_tex, budget);
 
@@ -1209,6 +1210,7 @@ fn cli_preview_watch_hash_budget_reconciles_own_written_stat_only_and_observed_b
         &AttemptWatchFacts {
             observed_inputs: vec![(z_stat.clone(), ObservedInputFact::StatOnly)],
             own_written_paths: vec![main_aux.clone()],
+            stale_warm_local_world: false,
         },
         &main_tex,
         budget,
@@ -1259,6 +1261,7 @@ fn cli_preview_watch_hash_budget_reconciles_own_written_stat_only_and_observed_b
             },
         )],
         own_written_paths: vec![main_aux.clone()],
+        stale_warm_local_world: false,
     };
     let obs_base =
         WatchBaseline::after_attempt_with_budget(&pre_full, &obs_facts, &main_tex, budget);
@@ -2508,4 +2511,527 @@ fn cli_preview_compact_png_encoding_matches_rgba_across_gray_and_color() {
     let png_rgba = encode_preview_raster_as_png(&from_rgba, &mut cache).expect("rgba color png");
     assert_eq!(png_rgba[25], 2);
     assert_eq!(decode_rgb_png(&png_rgba), (width, height, color_rgb));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_local_includegraphics_uses_fast_path_and_invalidates_on_image_change() {
+    use std::io::Write;
+    use std::os::unix::fs::symlink;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        return;
+    }
+
+    let push_chunk = |out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]| {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(data);
+        out.extend_from_slice(&crc.sum().to_be_bytes());
+    };
+    let make_rgb_png = |r: u8, g: u8, b: u8| -> Vec<u8> {
+        let mut raw = Vec::new();
+        for _ in 0..24 {
+            raw.push(0);
+            for _ in 0..24 {
+                raw.extend_from_slice(&[r, g, b]);
+            }
+        }
+        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        enc.write_all(&raw).unwrap();
+        let idat = enc.finish().unwrap();
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&24u32.to_be_bytes());
+        ihdr.extend_from_slice(&24u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        push_chunk(&mut png, b"IHDR", &ihdr);
+        push_chunk(&mut png, b"IDAT", &idat);
+        push_chunk(&mut png, b"IEND", &[]);
+        png
+    };
+
+    let root = scratch("watch-local-includegraphics-fast");
+    let doc_dir = root.join("doc");
+    std::fs::create_dir_all(doc_dir.join("figures")).unwrap();
+    std::fs::write(doc_dir.join("figures/plot.png"), make_rgb_png(20, 120, 220)).unwrap();
+    let tex = |marker: &str| {
+        format!(
+            "\\documentclass{{article}}\n\
+             \\usepackage{{graphicx}}\n\
+             \\begin{{document}}\n\
+             Page one intro.\n\
+             \\clearpage\n\
+             Page two {marker}.\n\
+             \\includegraphics[width=1in]{{./figures/plot.png}}\n\
+             \\end{{document}}\n"
+        )
+    };
+    std::fs::write(doc_dir.join("main.tex"), tex("alpha")).unwrap();
+    let out_png = root.join("preview.png");
+
+    // Prime stable .aux once, then start watch runner.
+    let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 2, 72, None);
+    let r1 = runner.render_revision().expect("rev 1");
+    assert_eq!(r1.mode, PreviewMode::Fresh);
+    if runner.needs_watch_pool_prime() {
+        let _ = runner.run_watch_pool_prime().expect("pool prime");
+    }
+
+    // Ordinary body save after page 1 must take the fast retained path (not Rebuild).
+    std::fs::write(doc_dir.join("main.tex"), tex("beta")).unwrap();
+    let r2 = runner.render_revision().expect("rev 2");
+    assert!(
+        matches!(
+            r2.mode,
+            PreviewMode::Fast | PreviewMode::FastRefresh | PreviewMode::FastExact
+        ),
+        "expected fast warm mode for local includegraphics body save, got {:?} ({:?})",
+        r2.mode,
+        r2.rebuild_reason
+    );
+    let fast_png = std::fs::read(&out_png).unwrap();
+    let fast_pdf = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+
+    // Mutating the local PNG on disk must invalidate and rebuild with updated pixels & PDF.
+    std::fs::write(doc_dir.join("figures/plot.png"), make_rgb_png(220, 40, 30)).unwrap();
+    let r3 = runner.render_revision().expect("rev 3");
+    assert_eq!(r3.mode, PreviewMode::Rebuild);
+    assert_eq!(r3.rebuild_reason, Some("dependency-changed"));
+    let updated_png = std::fs::read(&out_png).unwrap();
+    let updated_pdf = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+    assert_ne!(updated_png, fast_png, "edited local PNG must change rendered pixels");
+    assert_ne!(updated_pdf, fast_pdf, "edited local PNG must change durable PDF");
+
+    // Subsequent body edit after rebuild re-enters fast path cleanly.
+    std::fs::write(doc_dir.join("main.tex"), tex("gamma")).unwrap();
+    let r4 = runner.render_revision().expect("rev 4");
+    assert!(
+        matches!(
+            r4.mode,
+            PreviewMode::Fast | PreviewMode::FastRefresh | PreviewMode::FastExact
+        ),
+        "expected fast path after rebuilt baseline, got {:?} ({:?})",
+        r4.mode,
+        r4.rebuild_reason
+    );
+
+    // Local symlinked image must fail closed from the fast path and gracefully
+    // fall back to a fresh rebuild (preserving success rather than erroring).
+    let sym_dir = root.join("symdoc");
+    std::fs::create_dir_all(&sym_dir).unwrap();
+    std::fs::write(sym_dir.join("real.png"), make_rgb_png(40, 180, 60)).unwrap();
+    symlink("real.png", sym_dir.join("link.png")).unwrap();
+    let sym_tex = |marker: &str| {
+        format!(
+            "\\documentclass{{article}}\n\
+             \\usepackage{{graphicx}}\n\
+             \\begin{{document}}\n\
+             Page one intro.\n\
+             \\clearpage\n\
+             Page two {marker}.\n\
+             \\includegraphics[width=1in]{{link.png}}\n\
+             \\end{{document}}\n"
+        )
+    };
+    std::fs::write(sym_dir.join("main.tex"), sym_tex("one")).unwrap();
+    let sym_out = root.join("sym.png");
+    let mut sym_runner = make_watch_runner(&format, &sym_dir, &sym_out, 2, 72, None);
+    let _ = sym_runner.render_revision().expect("sym rev 1");
+    if sym_runner.needs_watch_pool_prime() {
+        let _ = sym_runner.run_watch_pool_prime().expect("sym prime");
+    }
+    std::fs::write(sym_dir.join("main.tex"), sym_tex("two")).unwrap();
+    let sr2 = sym_runner.render_revision().expect("sym rev 2 must rebuild cleanly");
+    assert_eq!(sr2.mode, PreviewMode::Rebuild);
+    assert_eq!(sr2.rebuild_reason, Some("nonadmissible"));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn watch_baseline_preserves_event_time_meta_probe_stat_without_post_failure_absorption() {
+    let root = scratch("watch-baseline-meta-probe-stat");
+    std::fs::create_dir_all(&root).unwrap();
+    let main_tex = root.join("main.tex");
+    let data_txt = root.join("data.txt");
+    let sub_dir = root.join("sub");
+    std::fs::create_dir_all(&sub_dir).unwrap();
+    std::fs::write(&main_tex, b"main").unwrap();
+    std::fs::write(&data_txt, b"data").unwrap();
+    let orig_meta = std::fs::metadata(&data_txt).unwrap();
+    let orig_mtime = orig_meta.modified().unwrap();
+    let orig_mtime_sec = orig_mtime
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    #[cfg(unix)]
+    let orig_inode = {
+        use std::os::unix::fs::MetadataExt;
+        Some((orig_meta.dev(), orig_meta.ino()))
+    };
+    #[cfg(not(unix))]
+    let orig_inode = None;
+
+    // Pre-attempt snapshot only tracks main.tex (data.txt is newly discovered).
+    let pre = DiskWatchSnapshot::capture(&main_tex, &[]);
+
+    // 1. Newly probed size (4B), then file grows 4 -> 11B restoring mtime.
+    std::fs::write(&data_txt, b"longer data").unwrap();
+    let f = std::fs::OpenOptions::new().write(true).open(&data_txt).unwrap();
+    f.set_times(std::fs::FileTimes::new().set_modified(orig_mtime)).unwrap();
+    drop(f);
+    let size_facts = AttemptWatchFacts {
+        observed_inputs: vec![(
+            data_txt.clone(),
+            ObservedInputFact::Stat(ObservedStat {
+                len: Some(4),
+                mtime_sec: None,
+                inode: orig_inode,
+            }),
+        )],
+        own_written_paths: Vec::new(),
+        stale_warm_local_world: false,
+    };
+    let size_base = WatchBaseline::after_attempt(&pre, &size_facts, &main_tex);
+    assert!(
+        !size_base.matches_current_disk(&main_tex),
+        "event-time size=4 must detect 4->11 growth even with restored mtime"
+    );
+
+    // 2. Newly probed moddate (orig_mtime_sec), then mtime advances with same 4B len.
+    std::fs::write(&data_txt, b"data").unwrap();
+    let f = std::fs::OpenOptions::new().write(true).open(&data_txt).unwrap();
+    f.set_times(
+        std::fs::FileTimes::new()
+            .set_modified(orig_mtime + std::time::Duration::from_secs(3600)),
+    )
+    .unwrap();
+    drop(f);
+    let mod_facts = AttemptWatchFacts {
+        observed_inputs: vec![(
+            data_txt.clone(),
+            ObservedInputFact::Stat(ObservedStat {
+                len: None,
+                mtime_sec: Some(Some(orig_mtime_sec)),
+                inode: orig_inode,
+            }),
+        )],
+        own_written_paths: Vec::new(),
+        stale_warm_local_world: false,
+    };
+    let mod_base = WatchBaseline::after_attempt(&pre, &mod_facts, &main_tex);
+    assert!(
+        !mod_base.matches_current_disk(&main_tex),
+        "event-time moddate must detect mtime change"
+    );
+
+    // A pre-epoch fallback is a date observation, not a wildcard.
+    #[cfg(unix)]
+    {
+        let file = std::fs::OpenOptions::new().write(true).open(&data_txt).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH - std::time::Duration::from_secs(86400))
+            .unwrap();
+        let mut fallback = mod_facts;
+        fallback.observed_inputs[0].1 = ObservedInputFact::Stat(ObservedStat {
+            len: None,
+            mtime_sec: Some(None),
+            inode: orig_inode,
+        });
+        let baseline = WatchBaseline::after_attempt(&pre, &fallback, &main_tex);
+        assert!(baseline.matches_current_disk(&main_tex));
+        file.set_modified(orig_mtime).unwrap();
+        assert!(!baseline.matches_current_disk(&main_tex));
+    }
+
+    // 3. Directory moddate probe settles when unchanged and detects mtime change.
+    let sub_mtime = std::fs::metadata(&sub_dir).unwrap().modified().unwrap();
+    let sub_mtime_sec = sub_mtime
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    let dir_facts = AttemptWatchFacts {
+        observed_inputs: vec![(
+            sub_dir.clone(),
+            ObservedInputFact::Stat(ObservedStat {
+                len: None,
+                mtime_sec: Some(Some(sub_mtime_sec)),
+                inode: None,
+            }),
+        )],
+        own_written_paths: Vec::new(),
+        stale_warm_local_world: false,
+    };
+    let dir_base = WatchBaseline::after_attempt(&pre, &dir_facts, &main_tex);
+    assert!(dir_base.matches_current_disk(&main_tex));
+    let _ = std::fs::write(sub_dir.join("touch.txt"), b"x");
+    let f = std::fs::File::open(&sub_dir).unwrap();
+    let _ = f.set_times(
+        std::fs::FileTimes::new()
+            .set_modified(sub_mtime + std::time::Duration::from_secs(120)),
+    );
+    drop(f);
+    assert!(
+        !dir_base.matches_current_disk(&main_tex),
+        "directory moddate change must be detected"
+    );
+
+    // 4. Stale warm local world flag marks pending change even when tracked stats match.
+    let stale_facts = AttemptWatchFacts {
+        observed_inputs: Vec::new(),
+        own_written_paths: Vec::new(),
+        stale_warm_local_world: true,
+    };
+    let stale_base = WatchBaseline::after_attempt(&pre, &stale_facts, &main_tex);
+    assert!(!stale_base.matches_current_disk(&main_tex));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_new_local_scalar_probe_mid_render_race_recovers_in_both_modes() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        return;
+    }
+
+    for page_only in [false, true] {
+        for scenario in ["new-len-size", "mtime-on-size", "moddate", "dir-moddate", "alias-and-parent"] {
+            let root = scratch(&format!(
+                "watch-scalar-race-{}-{scenario}",
+                if page_only { "po" } else { "committed" }
+            ));
+            let doc_dir = root.join("doc");
+            let sub_dir = doc_dir.join("sub");
+            std::fs::create_dir_all(&sub_dir).unwrap();
+            let dep = doc_dir.join("data.txt");
+            std::fs::write(&dep, b"data").unwrap();
+            std::fs::write(doc_dir.join("main.aux"), b"\\relax \n\\gdef \\@abspage@last{2}\n")
+                .unwrap();
+
+            let make_tex = |marker: &str, expr: &str| {
+                format!(
+                    "\\documentclass{{article}}\n\
+                     \\begin{{document}}\n\
+                     Page one.\n\
+                     \\clearpage\n\
+                     Page two {marker}. Val [{expr}].\n\
+                     \\end{{document}}\n"
+                )
+            };
+            std::fs::write(doc_dir.join("main.tex"), make_tex("initial", "None")).unwrap();
+            let out_png = root.join("preview.png");
+
+            let mut raw_args = vec![
+                "--watch".to_string(),
+                "--fmt".to_string(),
+                format.display().to_string(),
+                "--page".to_string(),
+                "2".to_string(),
+                "--dpi".to_string(),
+                "72".to_string(),
+                "--output".to_string(),
+                out_png.display().to_string(),
+                "main.tex".to_string(),
+            ];
+            if page_only {
+                raw_args.insert(1, "--page-only".to_string());
+            }
+            let opts = match parse_preview_args(&raw_args).expect("parse") {
+                ParsedCliAction::Run(o) => o,
+                ParsedCliAction::Help => panic!("help"),
+            };
+            let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("cfg");
+            let mut runner = PreviewRunner::new(cfg).expect("runner");
+            let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+            match watch.run_initial(&mut runner) {
+                WatchStepOutcome::Ok(rep) => assert_eq!(rep.mode, PreviewMode::Fresh),
+                other => panic!("{scenario}/{page_only}: initial failed: {other:?}"),
+            }
+            assert!(!watch.has_pending_change());
+            let png_v0 = std::fs::read(&out_png).unwrap();
+            let pdf_v0 = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+
+            if scenario == "alias-and-parent" {
+                // 1) `./data.txt` (CurDir alias) runs on fast/page-only path.
+                std::fs::write(
+                    doc_dir.join("main.tex"),
+                    make_tex("curdir", "\\pdffilesize{./data.txt}"),
+                )
+                .unwrap();
+                match watch.run_next_step(&mut runner) {
+                    WatchStepOutcome::Ok(rep) => {
+                        if page_only {
+                            assert!(matches!(
+                                rep.mode,
+                                PreviewMode::PageOnly | PreviewMode::PageOnlyExact
+                            ));
+                        } else {
+                            assert!(matches!(
+                                rep.mode,
+                                PreviewMode::Fast
+                                    | PreviewMode::FastExact
+                                    | PreviewMode::FastRefresh
+                            ));
+                        }
+                    }
+                    other => panic!("curdir alias should use fast path: {other:?}"),
+                }
+                assert!(!watch.has_pending_change());
+
+                // 2) `sub/../data.txt` (ParentDir spelling) falls back cleanly to
+                //    nonadmissible fresh rebuild (never terminal error) and tracks data.txt.
+                std::fs::write(
+                    doc_dir.join("main.tex"),
+                    make_tex("parent", "\\pdffilesize{sub/../data.txt}"),
+                )
+                .unwrap();
+                match watch.run_next_step(&mut runner) {
+                    WatchStepOutcome::Ok(rep) => {
+                        assert_eq!(rep.mode, PreviewMode::Rebuild);
+                        assert_eq!(rep.rebuild_reason, Some("nonadmissible"));
+                    }
+                    other => panic!("parent spelling should rebuild cleanly: {other:?}"),
+                }
+                assert!(!watch.has_pending_change());
+
+                // 3) Mutating data.txt afterwards is detected via canonical dependency tracking.
+                std::fs::write(&dep, b"longer data").unwrap();
+                assert!(
+                    watch.has_pending_change(),
+                    "canonical target data.txt must be watched after sub/../data.txt"
+                );
+                match watch.run_next_step(&mut runner) {
+                    WatchStepOutcome::Ok(_) => {}
+                    other => panic!("data.txt update after parent probe failed: {other:?}"),
+                }
+                assert!(!watch.has_pending_change());
+                let _ = std::fs::remove_dir_all(&root);
+                continue;
+            }
+
+            let expr = match scenario {
+                "new-len-size" | "mtime-on-size" => "\\pdffilesize{data.txt}",
+                "moddate" => "\\pdffilemoddate{data.txt}",
+                "dir-moddate" => "\\pdffilemoddate{sub}",
+                _ => unreachable!(),
+            };
+            std::fs::write(doc_dir.join("main.tex"), make_tex("edited", expr)).unwrap();
+
+            // Inject mid-render mutation after TeX probed the dependency and before publish.
+            let dep_hook = dep.clone();
+            let sub_hook = sub_dir.clone();
+            let scenario_owned = scenario.to_string();
+            let mutate = move || match scenario_owned.as_str() {
+                "new-len-size" => {
+                    let orig_mtime = std::fs::metadata(&dep_hook).unwrap().modified().unwrap();
+                    std::fs::write(&dep_hook, b"longer data").unwrap();
+                    let f = std::fs::OpenOptions::new().write(true).open(&dep_hook).unwrap();
+                    f.set_times(std::fs::FileTimes::new().set_modified(orig_mtime))
+                        .unwrap();
+                }
+                "mtime-on-size" | "moddate" => {
+                    let orig_mtime = std::fs::metadata(&dep_hook).unwrap().modified().unwrap();
+                    let f = std::fs::OpenOptions::new().write(true).open(&dep_hook).unwrap();
+                    f.set_times(
+                        std::fs::FileTimes::new()
+                            .set_modified(orig_mtime + std::time::Duration::from_secs(3600)),
+                    )
+                    .unwrap();
+                }
+                "dir-moddate" => {
+                    let orig_mtime = std::fs::metadata(&sub_hook).unwrap().modified().unwrap();
+                    let f = std::fs::File::open(&sub_hook).unwrap();
+                    let _ = f.set_times(
+                        std::fs::FileTimes::new()
+                            .set_modified(orig_mtime + std::time::Duration::from_secs(3600)),
+                    );
+                }
+                _ => unreachable!(),
+            };
+            if page_only {
+                runner.set_on_before_page_only_rename(Some(Box::new(mutate)));
+            } else {
+                runner.set_on_after_raster_before_tail(Some(Box::new(mutate)));
+            }
+
+            // Step 1: stale publication MUST be refused, prior outputs preserved,
+            // AND watch MUST report superseded + pending change for immediate retry.
+            match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Error {
+                    error: PreviewRunError::TailCommit(_) | PreviewRunError::PageOnlyFreshness(_),
+                    superseded_by_concurrent_edit: true,
+                    ..
+                } => {}
+                other => panic!(
+                    "{scenario}/{page_only}: expected superseded freshness/commit refusal, got {other:?}"
+                ),
+            }
+            assert_eq!(
+                std::fs::read(&out_png).unwrap(),
+                png_v0,
+                "{scenario}/{page_only}: prior PNG must survive refused publication"
+            );
+            assert_eq!(
+                std::fs::read(doc_dir.join("main.pdf")).unwrap(),
+                pdf_v0,
+                "{scenario}/{page_only}: prior PDF must survive refused publication"
+            );
+            assert!(
+                watch.has_pending_change(),
+                "{scenario}/{page_only}: watch must schedule immediate recovery retry"
+            );
+
+            // Step 2: retry publishes updated output cleanly and settles with ZERO spin!
+            match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(_) => {}
+                other => panic!("{scenario}/{page_only}: recovery retry failed: {other:?}"),
+            }
+            assert!(
+                !watch.has_pending_change(),
+                "{scenario}/{page_only}: recovered watch must settle without spinning"
+            );
+            let recovered_png = std::fs::read(&out_png).unwrap();
+            assert_ne!(
+                recovered_png, png_v0,
+                "{scenario}/{page_only}: recovered PNG must reflect edited document"
+            );
+
+            // Step 3: existing dependency mutation after recovery is detected cleanly
+            // AND stable TeX error settles once without spinning.
+            if scenario == "new-len-size" {
+                std::fs::write(&dep, b"even longer data!").unwrap();
+                assert!(watch.has_pending_change());
+                match watch.run_next_step(&mut runner) {
+                    WatchStepOutcome::Ok(_) => {}
+                    other => panic!("existing dep update failed: {other:?}"),
+                }
+                assert!(!watch.has_pending_change());
+
+                // Stable TeX error must not spin.
+                std::fs::write(doc_dir.join("main.tex"), make_tex("broken", "\\badcmd")).unwrap();
+                match watch.run_next_step(&mut runner) {
+                    WatchStepOutcome::Error {
+                        error: PreviewRunError::TexError(_),
+                        superseded_by_concurrent_edit: false,
+                        ..
+                    } => {}
+                    other => panic!("expected stable TexError, got {other:?}"),
+                }
+                assert!(!watch.has_pending_change(), "stable error must not spin");
+            }
+
+            let _ = std::fs::remove_dir_all(&root);
+        }
+    }
 }

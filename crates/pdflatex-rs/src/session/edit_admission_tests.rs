@@ -2117,3 +2117,167 @@ fn cr_only_source_admits_suffix_edit_and_rejects_cr_to_crlf_prefix_boundary() {
     owner.discard();
     cleanup(&root);
 }
+
+#[test]
+fn field_sensitive_local_baseline_scalar_probe_validation_and_rejection() {
+    use std::os::unix::fs::symlink;
+
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("field-sensitive-local-scalar-probe");
+    let template = prepare_plain(&root);
+    let run = root.join("run");
+    copy_tree_preserving(&template, &run);
+    std::fs::create_dir_all(run.join("figures")).unwrap();
+    let local_file = run.join("fig.png");
+    let sub_file = run.join("figures/sub.png");
+    let local_link = run.join("link.png");
+    let dir_link = run.join("sublink");
+    let outside = root.join("outside.png");
+    std::fs::write(&local_file, b"local-png-12345").unwrap();
+    std::fs::write(&sub_file, b"subdir-png-67890").unwrap();
+    symlink("fig.png", &local_link).unwrap();
+    symlink("figures", &dir_link).unwrap();
+    std::fs::write(&outside, b"external-png-000").unwrap();
+
+    let (session, owner, snapshot) = paused_field_sensitive(&run);
+    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admit suffix edit");
+
+    let make_layer = |readset: super::edit::EditReadset| {
+        let mut layer = FileLayer::with_policy(
+            run.clone(),
+            run.clone(),
+            Arc::new(session.resolver().fresh_memo_view()),
+            946_684_800,
+            ObservationPolicy::FieldSensitive,
+        );
+        layer.install_edit_guard(EditGuard::new(
+            readset,
+            admission.source.clone(),
+            admission.edited_raw_sha256,
+            admission.edited_raw.len() as u64,
+        ));
+        layer
+    };
+
+    // 1. Unchanged local regular file and `./figures/sub.png` (CurDir spelling)
+    //    pass both size and moddate scalar probes and revalidate cleanly.
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(Path::new("fig.png")), Some(15));
+    assert!(layer.file_mod_date(Path::new("fig.png")).unwrap().is_some());
+    assert_eq!(layer.file_size(Path::new("./figures/sub.png")), Some(16));
+    assert!(layer
+        .file_mod_date(Path::new("./figures/sub.png"))
+        .unwrap()
+        .is_some());
+    assert!(
+        layer.edit_guard().unwrap().poisoned().is_none(),
+        "unchanged local baseline files must pass scalar probes"
+    );
+    let mut ok_guard = layer.edit_guard().unwrap().clone();
+    ok_guard.revalidate(&layer).expect("unchanged local world revalidates");
+
+    // 2. ParentDir (`..`) spelling inside cwd is refused lexically.
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(
+        layer.file_size(Path::new("figures/../figures/sub.png")),
+        Some(16)
+    );
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "UnreceiptedExternalScalarProbe"
+    );
+
+    // 3. Leaf symlink inside cwd is rejected with UnsupportedLocalSymlinkScalarProbe.
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(Path::new("link.png")), Some(15));
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "UnsupportedLocalSymlinkScalarProbe"
+    );
+
+    // 4. Ancestor symlinked directory inside cwd is rejected.
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(Path::new("sublink/sub.png")), Some(16));
+    assert!(matches!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "LocalBaselineChanged" | "UnreceiptedExternalScalarProbe"
+    ));
+
+    // 5. External file outside cwd still poisons with UnreceiptedExternalScalarProbe.
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(&outside), Some(16));
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "UnreceiptedExternalScalarProbe"
+    );
+
+    // 6. Overflowed local_baseline (when expected_world is None) cannot validate probes.
+    let mut overflow_readset = admission.readset.clone();
+    overflow_readset.expected_world = None;
+    let mut overflow_baseline = (*overflow_readset.local_baseline).clone();
+    overflow_baseline.overflow = Some(super::observation::LocalBaselineOverflow::Entries);
+    overflow_readset.local_baseline = Arc::new(overflow_baseline);
+    let mut layer = make_layer(overflow_readset);
+    assert_eq!(layer.file_size(Path::new("fig.png")), Some(15));
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "UnreceiptedExternalScalarProbe"
+    );
+
+    // 7. Mid-compile mtime-only mutation poisons moddate immediately AND fails
+    //    commit-time revalidate even when only size was probed.
+    let orig_mtime = std::fs::metadata(&local_file).unwrap().modified().unwrap();
+    let orig_bytes = std::fs::read(&local_file).unwrap();
+    let f = std::fs::OpenOptions::new().write(true).open(&local_file).unwrap();
+    f.set_times(
+        std::fs::FileTimes::new()
+            .set_modified(orig_mtime + std::time::Duration::from_secs(3600)),
+    )
+    .unwrap();
+    drop(f);
+    let mut layer = make_layer(admission.readset.clone());
+    assert!(layer.file_mod_date(Path::new("fig.png")).unwrap().is_some());
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "LocalBaselineChanged"
+    );
+    let mut size_layer = make_layer(admission.readset.clone());
+    assert_eq!(size_layer.file_size(Path::new("fig.png")), Some(15));
+    let mut guard_after_size = size_layer.edit_guard().unwrap().clone();
+    assert_eq!(
+        guard_after_size.revalidate(&size_layer).unwrap_err().category,
+        "LocalBaselineChanged"
+    );
+
+    // 8. Mid-compile atomic inode replacement with identical bytes & mtime
+    //    poisons immediately on inode mismatch.
+    let tmp = run.join(".fig.tmp");
+    std::fs::write(&tmp, &orig_bytes).unwrap();
+    let f = std::fs::OpenOptions::new().write(true).open(&tmp).unwrap();
+    f.set_times(std::fs::FileTimes::new().set_modified(orig_mtime)).unwrap();
+    drop(f);
+    std::fs::rename(&tmp, &local_file).unwrap();
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(Path::new("fig.png")), Some(15));
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "LocalBaselineChanged"
+    );
+
+    // 9. Mid-compile deletion poisons with ExternalScalarMetadataUnavailable.
+    std::fs::remove_file(&local_file).unwrap();
+    let mut layer = make_layer(admission.readset.clone());
+    assert_eq!(layer.file_size(Path::new("fig.png")), None);
+    assert_eq!(
+        layer.edit_guard().unwrap().poisoned().unwrap().category,
+        "ExternalScalarMetadataUnavailable"
+    );
+
+    owner.discard();
+    cleanup(&root);
+}

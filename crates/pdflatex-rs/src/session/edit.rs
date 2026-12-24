@@ -961,6 +961,56 @@ impl EditGuard {
         }
         let expected = self.readset.expected_scalar_probe(&target.id, probe, phase);
         let Some((recorded_target, recorded_probe, recorded_phase)) = expected else {
+            if self.readset.local_world_available() {
+                if let Some(entry) = self.readset.local_entry(&target.entry_path) {
+                    if target.symlink.is_some() || entry.symlink.is_some() {
+                        self.note_poison(EditMismatch::new(
+                            "UnsupportedLocalSymlinkScalarProbe",
+                            target.entry_path.display().to_string(),
+                        ));
+                        return;
+                    }
+                    let expected_path = entry.root.join(&entry.rel_path);
+                    // Path equality ignores interior "." but preserves "..". An
+                    // unsupported spelling needs a fresh compile even when the
+                    // file itself has not changed.
+                    if target.entry_path != expected_path {
+                        self.note_poison(EditMismatch::new(
+                            "UnreceiptedExternalScalarProbe",
+                            target.entry_path.display().to_string(),
+                        ));
+                        return;
+                    }
+                    let kind_and_inode_match = match entry.kind {
+                        super::observation::LocalKind::Regular => target.inode == entry.inode,
+                        super::observation::LocalKind::Directory => {
+                            target.inode.is_none()
+                                && std::fs::symlink_metadata(&expected_path).ok().is_some_and(
+                                    |meta| {
+                                        use std::os::unix::fs::MetadataExt;
+                                        meta.is_dir()
+                                            && !meta.file_type().is_symlink()
+                                            && Some((meta.dev(), meta.ino())) == entry.inode
+                                    },
+                                )
+                        }
+                        _ => false,
+                    };
+                    let scalar_matches = match probe {
+                        MetaProbeKind::Size { len } => entry.len == *len,
+                        MetaProbeKind::ModDate { mtime } => entry.mtime == *mtime,
+                        MetaProbeKind::Unavailable => false,
+                    };
+                    if target.id == expected_path && kind_and_inode_match && scalar_matches {
+                        return;
+                    }
+                    self.note_poison(EditMismatch::new(
+                        "LocalBaselineChanged",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+            }
             self.note_poison(EditMismatch::new(
                 "UnreceiptedExternalScalarProbe",
                 target.entry_path.display().to_string(),
@@ -1143,6 +1193,10 @@ impl EditGuard {
 }
 
 impl EditReadset {
+    fn local_world_available(&self) -> bool {
+        self.expected_world.is_some() || self.local_baseline.edit_available()
+    }
+
     fn local_entry(&self, path: &Path) -> Option<&super::observation::LocalEntry> {
         match &self.expected_world {
             Some(world) => world.entry_for_path(path),

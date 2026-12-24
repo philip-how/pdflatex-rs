@@ -28,7 +28,7 @@ use crate::shellescape::{ShellEscapePolicy, ShellEscapeRequest};
 use super::continuity::ContinuityPolicy;
 use super::edit::EditedInput;
 use super::io::CommitError;
-use super::observation::{Observation, ObservationPolicy, ReadPhase};
+use super::observation::{MetaProbeKind, Observation, ObservationPolicy, ReadPhase, TargetIdentity};
 use super::preview::{
     CachedRetainedPreviewError, CachedRetainedPreviewOutcome, CachedRetainedPreviewTail,
     CleanTailFinish, PausedPagePreview, PreviewExportError, RetainedPreviewError,
@@ -1591,6 +1591,7 @@ fn selection_failure_reason(kind: &SelectionFailureKind) -> &'static str {
 
 fn is_late_unreceipted_edit_poison(first: &str) -> bool {
     first.starts_with("UnreceiptedExternalScalarProbe:")
+        || first.starts_with("UnsupportedLocalSymlinkScalarProbe:")
         || first.starts_with("UnreceiptedExternalStat:")
         || first.starts_with("UnreceiptedExternalRead:")
         || first.starts_with("LateResourceOverflow:")
@@ -1598,23 +1599,49 @@ fn is_late_unreceipted_edit_poison(first: &str) -> bool {
         || first.starts_with("LateLookupOverflow:")
 }
 
+/// True when a warm attempt's `EditGuard` rejected publication because the
+/// warm session's captured local/external baseline diverged from current disk
+/// mid-render. Dropping `self.warm` and forcing one bounded fresh retry ensures
+/// neither newly discovered scalar-probed dependencies nor mtime/in-place
+/// local mutations can leave watch stuck on stale output.
+fn is_warm_stale_world_poison(first: &str) -> bool {
+    first.starts_with("LocalBaselineChanged:")
+        || first.starts_with("ExternalScalarMetadataUnavailable:")
+        || first.starts_with("ExternalInputChanged:")
+        || first.starts_with("ExternalMetadataChanged:")
+        || first.starts_with("ExternalSourceChanged:")
+        || first.starts_with("ExternalReadMissing:")
+        || first.starts_with("ExternalSourceMissing:")
+        || first.starts_with("ExternalScalarDateChanged:")
+        || first.starts_with("ExternalScalarSizeChanged:")
+        || first.starts_with("ExternalScalarProvenanceChanged:")
+        || first.starts_with("ExternalScalarMetadataRecovered:")
+        || first.starts_with("LateResourceChanged:")
+        || first.starts_with("LateResourceMissing:")
+}
+
 /// Event-time local stat metadata recorded by an attempt's `ObservationLedger`
-/// (`Observation::Stat`) so oversized newly discovered dependencies can still
-/// be baselined against what TeX saw without unbounded hashing.
+/// (`Observation::Stat` or `Observation::MetaProbe`) so newly discovered
+/// dependencies are baselined against what TeX saw without post-failure disk
+/// absorption or unbounded hashing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ObservedStat {
-    pub(crate) len: u64,
-    pub(crate) mtime_sec: Option<i64>,
+    pub(crate) len: Option<u64>,
+    // Outer None means no date probe. Some(None) is the observed
+    // fallback for a timestamp before the Unix epoch (Host::file_metadata).
+    pub(crate) mtime_sec: Option<Option<i64>>,
     pub(crate) inode: Option<(u64, u64)>,
 }
 
 impl ObservedStat {
     fn matches(self, actual: DiskStat) -> bool {
-        if actual.len != self.len {
-            return false;
+        if let Some(len) = self.len {
+            if actual.len != len {
+                return false;
+            }
         }
         if let Some(mtime) = self.mtime_sec {
-            if actual.mtime_sec != mtime {
+            if (actual.mtime_sec >= 0).then_some(actual.mtime_sec) != mtime {
                 return false;
             }
         }
@@ -1625,6 +1652,34 @@ impl ObservedStat {
         }
         true
     }
+
+    /// Merge another event-time observation of the same path within one
+    /// attempt. Returns `false` if any non-`None` field conflicts (proving the
+    /// file changed mid-attempt).
+    fn merge(&mut self, incoming: ObservedStat) -> bool {
+        if let (Some(a), Some(b)) = (self.len, incoming.len) {
+            if a != b {
+                return false;
+            }
+        } else if self.len.is_none() {
+            self.len = incoming.len;
+        }
+        if let (Some(a), Some(b)) = (self.mtime_sec, incoming.mtime_sec) {
+            if a != b {
+                return false;
+            }
+        } else if self.mtime_sec.is_none() {
+            self.mtime_sec = incoming.mtime_sec;
+        }
+        if let (Some(a), Some(b)) = (self.inode, incoming.inode) {
+            if a != b {
+                return false;
+            }
+        } else if self.inode.is_none() {
+            self.inode = incoming.inode;
+        }
+        true
+    }
 }
 
 /// Event-time local input fact captured from an attempt's `ObservationLedger`
@@ -1632,6 +1687,8 @@ impl ObservedStat {
 /// read (never silently adopting a concurrent mid-render save).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ObservedInputFact {
+    /// Conflicting event-time observations of the same path within one attempt.
+    Changed,
     Bytes {
         sha256: [u8; 32],
         stat: Option<ObservedStat>,
@@ -1644,33 +1701,88 @@ pub(crate) enum ObservedInputFact {
 impl ObservedInputFact {
     fn merge(&mut self, incoming: ObservedInputFact) {
         match (self, incoming) {
-            (ObservedInputFact::Bytes { stat, .. }, ObservedInputFact::Bytes { stat: inc_stat, .. }) => {
-                if stat.is_none() {
-                    *stat = inc_stat;
+            (ObservedInputFact::Changed, _) => {}
+            (slot, ObservedInputFact::Changed) => {
+                *slot = ObservedInputFact::Changed;
+            }
+            (
+                slot @ ObservedInputFact::Bytes { .. },
+                ObservedInputFact::Bytes {
+                    sha256: inc_sha,
+                    stat: inc_stat,
+                },
+            ) => {
+                let conflict = match slot {
+                    ObservedInputFact::Bytes { sha256, stat } => {
+                        if *sha256 != inc_sha {
+                            true
+                        } else if let Some(inc) = inc_stat {
+                            match stat {
+                                Some(cur) => !cur.merge(inc),
+                                None => {
+                                    *stat = Some(inc);
+                                    false
+                                }
+                            }
+                        } else {
+                            false
+                        }
+                    }
+                    _ => unreachable!(),
+                };
+                if conflict {
+                    *slot = ObservedInputFact::Changed;
                 }
             }
-            (ObservedInputFact::Bytes { stat, .. }, ObservedInputFact::Stat(inc_stat)) => {
-                if stat.is_none() {
-                    *stat = Some(inc_stat);
+            (slot @ ObservedInputFact::Bytes { .. }, ObservedInputFact::Stat(inc_stat)) => {
+                let conflict = match slot {
+                    ObservedInputFact::Bytes { stat, .. } => match stat {
+                        Some(cur) => !cur.merge(inc_stat),
+                        None => {
+                            *stat = Some(inc_stat);
+                            false
+                        }
+                    },
+                    _ => unreachable!(),
+                };
+                if conflict {
+                    *slot = ObservedInputFact::Changed;
                 }
             }
-            (ObservedInputFact::Bytes { .. }, _) => {}
+            (slot @ ObservedInputFact::Bytes { .. }, ObservedInputFact::Absent) => {
+                *slot = ObservedInputFact::Changed;
+            }
+            (ObservedInputFact::Bytes { .. }, ObservedInputFact::StatOnly) => {}
             (slot @ ObservedInputFact::Stat(_), ObservedInputFact::Bytes { sha256, stat }) => {
-                let prev = match *slot {
-                    ObservedInputFact::Stat(s) => Some(s),
-                    _ => None,
+                let mut merged = match *slot {
+                    ObservedInputFact::Stat(s) => s,
+                    _ => unreachable!(),
                 };
-                *slot = ObservedInputFact::Bytes {
-                    sha256,
-                    stat: stat.or(prev),
+                let ok = stat.is_none_or(|inc| merged.merge(inc));
+                if ok {
+                    *slot = ObservedInputFact::Bytes {
+                        sha256,
+                        stat: Some(merged),
+                    };
+                } else {
+                    *slot = ObservedInputFact::Changed;
+                }
+            }
+            (slot @ ObservedInputFact::Stat(_), ObservedInputFact::Stat(inc)) => {
+                let ok = match slot {
+                    ObservedInputFact::Stat(cur) => cur.merge(inc),
+                    _ => unreachable!(),
                 };
+                if !ok {
+                    *slot = ObservedInputFact::Changed;
+                }
             }
-            (ObservedInputFact::Stat(_), _) => {}
-            (slot, ObservedInputFact::Bytes { sha256, stat }) => {
-                *slot = ObservedInputFact::Bytes { sha256, stat };
+            (slot @ ObservedInputFact::Stat(_), ObservedInputFact::Absent) => {
+                *slot = ObservedInputFact::Changed;
             }
-            (slot, ObservedInputFact::Stat(s)) => {
-                *slot = ObservedInputFact::Stat(s);
+            (ObservedInputFact::Stat(_), ObservedInputFact::StatOnly) => {}
+            (slot @ ObservedInputFact::Absent, ObservedInputFact::Bytes { .. } | ObservedInputFact::Stat(_)) => {
+                *slot = ObservedInputFact::Changed;
             }
             (ObservedInputFact::StatOnly, _) => {}
             (slot @ ObservedInputFact::Absent, ObservedInputFact::StatOnly) => {
@@ -1697,9 +1809,9 @@ pub(crate) fn extract_observed_local_inputs(
             Observation::SourceOpen {
                 target, raw_sha256, ..
             } => {
-                record_local_input(
+                record_local_target(
                     &mut map,
-                    &target.entry_path,
+                    target,
                     cwd_canon,
                     ObservedInputFact::Bytes {
                         sha256: *raw_sha256,
@@ -1713,9 +1825,9 @@ pub(crate) fn extract_observed_local_inputs(
                 whole_sha256,
                 ..
             } if *phase == ReadPhase::ExternalInputBaseline => {
-                record_local_input(
+                record_local_target(
                     &mut map,
-                    &target.entry_path,
+                    target,
                     cwd_canon,
                     ObservedInputFact::Bytes {
                         sha256: *whole_sha256,
@@ -1729,9 +1841,9 @@ pub(crate) fn extract_observed_local_inputs(
                 bytes_sha256,
                 ..
             } if *phase == ReadPhase::ExternalInputBaseline => {
-                record_local_input(
+                record_local_target(
                     &mut map,
-                    &target.entry_path,
+                    target,
                     cwd_canon,
                     ObservedInputFact::Bytes {
                         sha256: *bytes_sha256,
@@ -1747,26 +1859,37 @@ pub(crate) fn extract_observed_local_inputs(
                 phase,
                 ..
             } if *phase == ReadPhase::ExternalInputBaseline => {
-                record_local_input(
+                record_local_target(
                     &mut map,
-                    &target.entry_path,
+                    target,
                     cwd_canon,
                     ObservedInputFact::Stat(ObservedStat {
-                        len: *len,
-                        mtime_sec: *mtime,
+                        len: Some(*len),
+                        mtime_sec: Some(*mtime),
                         inode: *inode,
                     }),
                 );
             }
-            Observation::MetaProbe { target, phase, .. }
-                if *phase == ReadPhase::ExternalInputBaseline =>
-            {
-                record_local_input(
-                    &mut map,
-                    &target.entry_path,
-                    cwd_canon,
-                    ObservedInputFact::StatOnly,
-                );
+            Observation::MetaProbe {
+                target,
+                probe,
+                phase,
+                ..
+            } if *phase == ReadPhase::ExternalInputBaseline => {
+                let fact = match probe {
+                    MetaProbeKind::Size { len } => ObservedInputFact::Stat(ObservedStat {
+                        len: Some(*len),
+                        mtime_sec: None,
+                        inode: target.inode,
+                    }),
+                    MetaProbeKind::ModDate { mtime } => ObservedInputFact::Stat(ObservedStat {
+                        len: None,
+                        mtime_sec: Some(*mtime),
+                        inode: target.inode,
+                    }),
+                    MetaProbeKind::Unavailable => ObservedInputFact::Absent,
+                };
+                record_local_target(&mut map, target, cwd_canon, fact);
             }
             Observation::Lookup {
                 request,
@@ -1788,6 +1911,20 @@ pub(crate) fn extract_observed_local_inputs(
         }
     }
     map.into_iter().collect()
+}
+
+fn record_local_target(
+    map: &mut BTreeMap<PathBuf, ObservedInputFact>,
+    target: &TargetIdentity,
+    cwd_canon: &Path,
+    fact: ObservedInputFact,
+) {
+    if target.entry_path.starts_with(cwd_canon) {
+        record_local_input(map, &target.entry_path, cwd_canon, fact.clone());
+    }
+    if target.id != target.entry_path && target.id.starts_with(cwd_canon) {
+        record_local_input(map, &target.id, cwd_canon, fact);
+    }
 }
 
 fn record_local_input(
@@ -1836,6 +1973,10 @@ fn own_written_paths(committed: &CommittedAttempt) -> Vec<PathBuf> {
 pub(crate) struct AttemptWatchFacts {
     pub(crate) observed_inputs: Vec<(PathBuf, ObservedInputFact)>,
     pub(crate) own_written_paths: Vec<PathBuf>,
+    /// Set only when a warm retained attempt failed publication due to a stale
+    /// warm local/external world and dropped `self.warm = None`, scheduling at
+    /// most one fresh retry without spinning.
+    pub(crate) stale_warm_local_world: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2063,6 +2204,7 @@ pub(crate) struct PreviewRunner {
     /// retaining per-session font maps/faces/subsets or cross-job state.
     pdf_compression: crate::pdf::font::PdfCompressionCacheHandle,
     warm: Option<WarmDocState>,
+    pending_rebuild_reason: Option<&'static str>,
     watched_deps: BTreeSet<PathBuf>,
     last_attempt_facts: AttemptWatchFacts,
     revision: u64,
@@ -2108,6 +2250,7 @@ impl PreviewRunner {
             png_deflate: PngDeflateCache::new(),
             pdf_compression: crate::pdf::font::PdfCompressionCache::new_handle(),
             warm: None,
+            pending_rebuild_reason: None,
             watched_deps,
             last_attempt_facts: AttemptWatchFacts::default(),
             revision: 0,
@@ -2222,6 +2365,7 @@ impl PreviewRunner {
         let rev = self.revision;
         let t_total = Instant::now();
 
+        let pending_reason = self.pending_rebuild_reason.take();
         if self.warm.is_some() {
             match self.try_warm_retained_edit(rev, t_total) {
                 WarmEditStep::Done(res) => return res,
@@ -2234,7 +2378,7 @@ impl PreviewRunner {
             }
         }
 
-        self.render_fresh(rev, t_total, None)
+        self.render_fresh(rev, t_total, pending_reason)
     }
 
     /// On a brand-new LaTeX document that had no `.aux` before pass 1, run one
@@ -2288,7 +2432,7 @@ impl PreviewRunner {
                 render_elapsed: Duration,
                 mode: PreviewMode,
                 pool_generation: Option<u64>,
-                owner: CompileAttempt,
+                owner: Box<CompileAttempt>,
             },
         }
 
@@ -2358,7 +2502,7 @@ impl PreviewRunner {
                                             render_elapsed,
                                             mode,
                                             pool_generation: Some(pool_gen_before),
-                                            owner,
+                                            owner: Box::new(owner),
                                         };
                                     }
                                     CachedRetainedPreviewTail::PendingRefresh(_) => {
@@ -2370,6 +2514,7 @@ impl PreviewRunner {
                             let mut observed_inputs: Vec<(PathBuf, ObservedInputFact)> = Vec::new();
                             let mut written_paths: Vec<PathBuf> = Vec::new();
                             let mut drop_warm = false;
+                            let mut stale_warm_local_world = false;
                             let mut rebuild_non_admissible = false;
 
                             // Finish tail and verify commit BEFORE publishing PNG so a refused
@@ -2430,6 +2575,13 @@ impl PreviewRunner {
                                                     if is_late_unreceipted_edit_poison(first)
                                             ) {
                                                 rebuild_non_admissible = true;
+                                            } else if matches!(
+                                                &error,
+                                                CommitError::EditEpochChanged { first }
+                                                    if is_warm_stale_world_poison(first)
+                                            ) {
+                                                drop_warm = true;
+                                                stale_warm_local_world = true;
                                             }
                                             (
                                                 PreviewMode::Fast,
@@ -2507,6 +2659,15 @@ impl PreviewRunner {
                                                                 )
                                                         ) {
                                                             rebuild_non_admissible = true;
+                                                        } else if matches!(
+                                                            &error,
+                                                            CommitError::EditEpochChanged { first }
+                                                                if is_warm_stale_world_poison(
+                                                                    first
+                                                                )
+                                                        ) {
+                                                            drop_warm = true;
+                                                            stale_warm_local_world = true;
                                                         }
                                                         (
                                                             mode,
@@ -2538,6 +2699,7 @@ impl PreviewRunner {
                             let facts = AttemptWatchFacts {
                                 observed_inputs,
                                 own_written_paths: written_paths,
+                                stale_warm_local_world,
                             };
                             if rebuild_non_admissible {
                                 Some(WarmPhase::NeedsFreshRebuild("nonadmissible", Some(facts)))
@@ -2591,6 +2753,7 @@ impl PreviewRunner {
                             facts: Some(AttemptWatchFacts {
                                 observed_inputs,
                                 own_written_paths: Vec::new(),
+                                stale_warm_local_world: false,
                             }),
                             worker_dead: false,
                         }),
@@ -2612,6 +2775,7 @@ impl PreviewRunner {
                                 facts: Some(AttemptWatchFacts {
                                     observed_inputs,
                                     own_written_paths: Vec::new(),
+                                    stale_warm_local_world: false,
                                 }),
                                 worker_dead: false,
                             })
@@ -2695,6 +2859,9 @@ impl PreviewRunner {
             } => {
                 if drop_warm {
                     self.warm = None;
+                    if facts.stale_warm_local_world {
+                        self.pending_rebuild_reason = Some("dependency-changed");
+                    }
                 }
                 self.record_attempt_facts(facts);
                 WarmEditStep::Done(Err(err))
@@ -2759,6 +2926,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
 
                 #[cfg(test)]
@@ -2803,6 +2971,14 @@ impl PreviewRunner {
                             if is_late_unreceipted_edit_poison(first)
                     ) {
                         return WarmEditStep::NeedsFreshRebuild("nonadmissible");
+                    } else if matches!(
+                        &error,
+                        CommitError::EditEpochChanged { first }
+                            if is_warm_stale_world_poison(first)
+                    ) {
+                        self.warm = None;
+                        self.pending_rebuild_reason = Some("dependency-changed");
+                        self.last_attempt_facts.stale_warm_local_world = true;
                     }
                     return WarmEditStep::Done(Err(PreviewRunError::PageOnlyFreshness(format!(
                         "{error:?}"
@@ -2904,6 +3080,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
                 return Err(error);
             }
@@ -2934,6 +3111,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
                 return Err(error);
             }
@@ -2961,6 +3139,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
                 if !self.raster_backend.backend().is_usable() {
                     self.worker_dead = true;
@@ -2988,6 +3167,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
                 return Err(PreviewRunError::Session(err.to_string()));
             }
@@ -2999,6 +3179,7 @@ impl PreviewRunner {
             self.record_attempt_facts(AttemptWatchFacts {
                 observed_inputs,
                 own_written_paths: Vec::new(),
+                stale_warm_local_world: false,
             });
             return Err(PreviewRunError::TexError(summary));
         }
@@ -3009,6 +3190,7 @@ impl PreviewRunner {
                 self.record_attempt_facts(AttemptWatchFacts {
                     observed_inputs,
                     own_written_paths: Vec::new(),
+                    stale_warm_local_world: false,
                 });
                 return Err(PreviewRunError::TailCommit(format!("{err:?}")));
             }
@@ -3017,6 +3199,7 @@ impl PreviewRunner {
         self.record_attempt_facts(AttemptWatchFacts {
             observed_inputs,
             own_written_paths: written_paths,
+            stale_warm_local_world: false,
         });
 
         let wrote_output = publish_frame(
@@ -3647,6 +3830,7 @@ fn entry_budget_cost(path: &Path, entry: &BaselineEntry, main_entry: &Path) -> u
 pub(crate) struct WatchBaseline {
     entries: BTreeMap<PathBuf, BaselineEntry>,
     hash_budget: u64,
+    stale_warm_local_world: bool,
 }
 
 impl Default for WatchBaseline {
@@ -3654,6 +3838,7 @@ impl Default for WatchBaseline {
         Self {
             entries: BTreeMap::new(),
             hash_budget: MAX_WATCH_HASH_BYTES,
+            stale_warm_local_world: false,
         }
     }
 }
@@ -3684,6 +3869,7 @@ impl WatchBaseline {
         Self {
             entries,
             hash_budget,
+            stale_warm_local_world: false,
         }
     }
 
@@ -3761,6 +3947,9 @@ impl WatchBaseline {
                 continue;
             }
             match fact {
+                ObservedInputFact::Changed => {
+                    entries.insert(path.clone(), BaselineEntry::Changed);
+                }
                 ObservedInputFact::Bytes { sha256, stat } => {
                     newly_observed_bytes.push((path.clone(), *sha256, *stat));
                 }
@@ -3920,6 +4109,7 @@ impl WatchBaseline {
         Self {
             entries,
             hash_budget,
+            stale_warm_local_world: facts.stale_warm_local_world,
         }
     }
 
@@ -4095,6 +4285,10 @@ impl WatchBaseline {
             );
         }
 
+        if self.stale_warm_local_world {
+            return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+        }
+
         (BaselineChangeCheck::Unchanged, non_main_bytes_hashed)
     }
 
@@ -4114,6 +4308,9 @@ impl WatchBaseline {
     /// Compare the baseline against current disk state and return
     /// `(matches, non_main_bytes_hashed)`.
     pub(crate) fn matches_current_disk_counting(&self, main_entry: &Path) -> (bool, u64) {
+        if self.stale_warm_local_world {
+            return (false, 0);
+        }
         let mut to_hash: Vec<(&Path, DiskStat, [u8; 32], bool)> = Vec::new();
 
         // Pass 1: cheap stat() check for every entry. Stat-only entries
@@ -4289,6 +4486,7 @@ impl WatchLoopState {
             baseline: WatchBaseline {
                 entries: BTreeMap::new(),
                 hash_budget,
+                stale_warm_local_world: false,
             },
             hash_budget,
         }
