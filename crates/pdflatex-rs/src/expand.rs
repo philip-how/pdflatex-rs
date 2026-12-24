@@ -16,19 +16,96 @@ pub const EXPANDED_CODE: i32 = 6;
 pub const JOB_NAME_CODE: i32 = 33;
 pub const ETEX_REVISION: &str = ".6";
 
-/// §398 `found`: one macro parameter's text slice inside `temp_head`.  TeX
-/// removes the outer braces when the whole argument was a single brace group
-/// (`m == 1`).
-#[inline]
-fn macro_argument_slice(tokens: &[Token], m: i32) -> &[Token] {
-    if m == 1 && tokens.last().map(|t| t.is_brace()).unwrap_or(false) {
-        if tokens.len() >= 2 {
-            &tokens[1..tokens.len() - 1]
+struct GroupScanStep {
+    copy_end: usize,
+    next_idx: usize,
+    closed: Option<Token>,
+    hit_end: bool,
+}
+
+#[inline(always)]
+fn scan_macro_group_slice(
+    slice: &[Token],
+    run_start: usize,
+    end: usize,
+    fast: &[FastMeaning],
+    par_idx: usize,
+    allow_par: bool,
+    strip_close: bool,
+    align_state: &mut i32,
+    unbal: &mut i32,
+) -> GroupScanStep {
+    let mut idx = run_start;
+    let mut align = *align_state;
+    let mut ub = *unbal;
+    while idx < end {
+        let t = slice[idx];
+        let raw = t.raw();
+        if raw >= CS_TOKEN_FLAG {
+            let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
+            let cmd = fast[cs_idx].cmd;
+            if (allow_par || cs_idx != par_idx)
+                && cmd < OUTER_CALL
+                && (align != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
+            {
+                idx += 1;
+            } else {
+                *align_state = align;
+                *unbal = ub;
+                return GroupScanStep {
+                    copy_end: idx,
+                    next_idx: idx,
+                    closed: None,
+                    hit_end: false,
+                };
+            }
         } else {
-            &[]
+            let cat = (raw >> 8) as u16;
+            if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
+                idx += 1;
+            } else if cat == RIGHT_BRACE {
+                align -= 1;
+                ub -= 1;
+                if ub == 0 {
+                    *align_state = align;
+                    *unbal = 0;
+                    return GroupScanStep {
+                        copy_end: if strip_close { idx } else { idx + 1 },
+                        next_idx: idx + 1,
+                        closed: Some(t),
+                        hit_end: false,
+                    };
+                }
+                idx += 1;
+            } else if cat == LEFT_BRACE {
+                align += 1;
+                ub += 1;
+                idx += 1;
+            } else if cat == MATH_SHIFT
+                || (cat == TAB_MARK && align != 0)
+                || cat == ESCAPE
+                || cat == INVALID_CHAR
+            {
+                idx += 1;
+            } else {
+                *align_state = align;
+                *unbal = ub;
+                return GroupScanStep {
+                    copy_end: idx,
+                    next_idx: idx,
+                    closed: None,
+                    hit_end: false,
+                };
+            }
         }
-    } else {
-        tokens
+    }
+    *align_state = align;
+    *unbal = ub;
+    GroupScanStep {
+        copy_end: end,
+        next_idx: end,
+        closed: None,
+        hit_end: true,
     }
 }
 
@@ -330,6 +407,29 @@ impl Vm {
         }
     }
 
+    #[cold]
+    #[inline(never)]
+    fn abort_macro_arg_scan(
+        &mut self,
+        call_tok_base: usize,
+        saved_pin: usize,
+        saved_reclaim: usize,
+        saved_arg_start: usize,
+        saved_open_brace: Token,
+    ) {
+        let reclaim = self.state.param_reclaim_to;
+        self.state.param_tokens_pin = saved_pin;
+        self.state.param_reclaim_to = saved_reclaim;
+        self.param_scan_arg_start = saved_arg_start;
+        self.param_scan_open_brace = saved_open_brace;
+        if saved_pin == usize::MAX {
+            self.state.param_tokens.truncate(reclaim);
+        } else {
+            self.state.param_tokens.truncate(call_tok_base);
+            self.state.param_reclaim_to = self.state.param_reclaim_to.min(reclaim);
+        }
+    }
+
     // §390-399: macro_call.
     pub fn macro_call(&mut self) {
         // Fast path for zero-parameter macros without tracing: no argument
@@ -349,19 +449,25 @@ impl Vm {
             }
         }
 
-        // The reusable `temp_head` scratch buffer holds the current argument
-        // (for `runaway()` diagnostics).  Completed arguments accumulate in
-        // `macro_arg_scratch` and are committed into the flat `param_tokens`
-        // buffer after tail-call cleanup: zero per-argument heap allocations.
+        // Arguments are scanned directly into `param_tokens` above a pinned
+        // watermark so ordinary (non-tail) calls do a single copy with zero
+        // intermediate staging traffic. Any exhausted parent macro frames
+        // popped during scanning or tail-call cleanup defer `param_tokens`
+        // reclamation into `param_reclaim_to`, compacted once at commit time.
         let save_status = self.scanner_status;
         let save_warning = self.warning_index;
         self.warning_index = cs;
         let body = self.eqtb.payload(cs).macro_list().unwrap_or_default();
         let mut r = 0usize;
-        let scratch_base = self.macro_arg_scratch.len();
-        let mut scratch_spans = [ParamSpan { start: 0, end: 0 }; 9];
-        let mut n_scratch = 0usize;
-        let mut last_arg_m: Option<i32> = None;
+        let call_tok_base = self.state.param_tokens.len();
+        let saved_pin = self.state.param_tokens_pin;
+        let saved_reclaim = self.state.param_reclaim_to;
+        let saved_arg_start = self.param_scan_arg_start;
+        let saved_open_brace = self.param_scan_open_brace;
+        self.state.param_tokens_pin = call_tok_base;
+        self.state.param_reclaim_to = call_tok_base;
+        let mut arg_spans = [ParamSpan { start: 0, end: 0 }; 9];
+        let mut n_args = 0usize;
         if tracing_macros {
             self.trace_macro_expansion(body.clone());
         }
@@ -376,7 +482,9 @@ impl Vm {
                 self.long_state -= 2;
             }
             'outer: loop {
-                self.temp_head.clear();
+                let arg_start = self.state.param_tokens.len();
+                self.param_scan_arg_start = arg_start;
+                self.param_scan_open_brace = Token::none();
                 let tok = at(r);
                 let mut s: Option<usize> = None;
                 let mut match_chr = b'#';
@@ -389,7 +497,13 @@ impl Vm {
                 'param: loop {
                     self.get_token();
                     if self.done {
-                        self.macro_arg_scratch.truncate(scratch_base);
+                        self.abort_macro_arg_scan(
+                            call_tok_base,
+                            saved_pin,
+                            saved_reclaim,
+                            saved_arg_start,
+                            saved_open_brace,
+                        );
                         return;
                     }
                     if self.cur_tok == at(r) {
@@ -400,28 +514,27 @@ impl Vm {
                                 self.align_state -= 1;
                             }
                             let is_end = t.is_end_match();
-                            // found
+                            // found (delimited parameter or mandatory delimiter)
                             if s.is_some() {
-                                if is_end {
-                                    if tracing_macros {
-                                        let arg = macro_argument_slice(&self.temp_head, m).to_vec();
-                                        self.trace_macro_argument(match_chr, n_scratch + 1, &arg);
-                                    }
-                                    last_arg_m = Some(m);
-                                } else {
-                                    let arg_slice = macro_argument_slice(&self.state.temp_head, m);
-                                    let start = self.macro_arg_scratch.len();
-                                    self.macro_arg_scratch.extend_from_slice(arg_slice);
-                                    let end = self.macro_arg_scratch.len();
-                                    scratch_spans[n_scratch] = ParamSpan {
-                                        start: start as u32,
-                                        end: end as u32,
-                                    };
-                                    n_scratch += 1;
-                                    if tracing_macros {
-                                        let arg = self.macro_arg_scratch[start..end].to_vec();
-                                        self.trace_macro_argument(match_chr, n_scratch, &arg);
-                                    }
+                                let mut end = self.state.param_tokens.len();
+                                if m == 1
+                                    && end >= arg_start + 2
+                                    && self.state.param_tokens[end - 1].is_brace()
+                                {
+                                    self.state
+                                        .param_tokens
+                                        .copy_within(arg_start + 1..end - 1, arg_start);
+                                    end -= 2;
+                                    self.state.param_tokens.truncate(end);
+                                }
+                                arg_spans[n_args] = ParamSpan {
+                                    start: arg_start as u32,
+                                    end: end as u32,
+                                };
+                                n_args += 1;
+                                if tracing_macros {
+                                    let arg = self.state.param_tokens[arg_start..end].to_vec();
+                                    self.trace_macro_argument(match_chr, n_args, &arg);
                                 }
                             }
                             if is_end {
@@ -438,7 +551,7 @@ impl Vm {
                             let mut t = sidx;
                             let mut continue_delim = false;
                             loop {
-                                self.temp_head.push(at(t));
+                                self.state.param_tokens.push(at(t));
                                 m += 1;
                                 let mut u = t + 1;
                                 let mut v = sidx;
@@ -481,7 +594,13 @@ impl Vm {
                             "followed by the required stuff, so I'm ignoring it.",
                         ]);
                         self.error();
-                        self.macro_arg_scratch.truncate(scratch_base);
+                        self.abort_macro_arg_scan(
+                            call_tok_base,
+                            saved_pin,
+                            saved_reclaim,
+                            saved_arg_start,
+                            saved_open_brace,
+                        );
                         self.scanner_status = save_status;
                         self.warning_index = save_warning;
                         return;
@@ -499,7 +618,13 @@ impl Vm {
                             ]);
                             self.back_error();
                         }
-                        self.macro_arg_scratch.truncate(scratch_base);
+                        self.abort_macro_arg_scan(
+                            call_tok_base,
+                            saved_pin,
+                            saved_reclaim,
+                            saved_arg_start,
+                            saved_open_brace,
+                        );
                         self.align_state -= unbalance;
                         self.scanner_status = save_status;
                         self.warning_index = save_warning;
@@ -510,21 +635,40 @@ impl Vm {
                             // §394: contribute an entire group.
                             unbalance = 1;
                             let open_tok = self.cur_tok;
-                            self.temp_head.push(open_tok);
+                            let next_t = at(r);
+                            let strip_outer =
+                                m == 0 && (next_t.is_match() || next_t.is_end_match());
+                            if strip_outer {
+                                self.param_scan_open_brace = open_tok;
+                            } else {
+                                self.state.param_tokens.push(open_tok);
+                            }
                             if self.primitive_payload.is_some() {
                                 self.primitive_payload = None;
                             }
                             loop {
-                                if self.scan_macro_group_fast(&mut unbalance) {
+                                if self.scan_macro_group_fast(&mut unbalance, strip_outer) {
                                     break;
                                 }
                                 if self.done {
-                                    self.macro_arg_scratch.truncate(scratch_base);
+                                    self.abort_macro_arg_scan(
+                                        call_tok_base,
+                                        saved_pin,
+                                        saved_reclaim,
+                                        saved_arg_start,
+                                        saved_open_brace,
+                                    );
                                     return;
                                 }
                                 self.get_token();
                                 if self.done {
-                                    self.macro_arg_scratch.truncate(scratch_base);
+                                    self.abort_macro_arg_scan(
+                                        call_tok_base,
+                                        saved_pin,
+                                        saved_reclaim,
+                                        saved_arg_start,
+                                        saved_open_brace,
+                                    );
                                     return;
                                 }
                                 if self.cur_tok == Token::cs(self.par_loc)
@@ -542,7 +686,13 @@ impl Vm {
                                         ]);
                                         self.back_error();
                                     }
-                                    self.macro_arg_scratch.truncate(scratch_base);
+                                    self.abort_macro_arg_scan(
+                                        call_tok_base,
+                                        saved_pin,
+                                        saved_reclaim,
+                                        saved_arg_start,
+                                        saved_open_brace,
+                                    );
                                     self.align_state -= unbalance;
                                     self.scanner_status = save_status;
                                     self.warning_index = save_warning;
@@ -554,14 +704,19 @@ impl Vm {
                                     } else {
                                         unbalance -= 1;
                                         if unbalance == 0 {
-                                            let tok = self.cur_tok;
-                                            self.temp_head.push(tok);
+                                            if !strip_outer {
+                                                let tok = self.cur_tok;
+                                                self.state.param_tokens.push(tok);
+                                            }
                                             break;
                                         }
                                     }
                                 }
                                 let tok = self.cur_tok;
-                                self.temp_head.push(tok);
+                                self.state.param_tokens.push(tok);
+                            }
+                            if strip_outer {
+                                self.param_scan_open_brace = Token::none();
                             }
                         } else {
                             // §393: report an extra right brace.
@@ -589,7 +744,7 @@ impl Vm {
                         continue 'param;
                     } else {
                         let tok = self.cur_tok;
-                        self.temp_head.push(tok);
+                        self.state.param_tokens.push(tok);
                     }
                     m += 1;
                     let t = at(r);
@@ -597,29 +752,18 @@ impl Vm {
                         continue 'param;
                     }
                     let is_end = t.is_end_match();
-                    // `found` reached with a delimiter for a non-empty `s`.
-                    if s.is_some() {
-                        if is_end {
-                            if tracing_macros {
-                                let arg = macro_argument_slice(&self.temp_head, m).to_vec();
-                                self.trace_macro_argument(match_chr, n_scratch + 1, &arg);
-                            }
-                            last_arg_m = Some(m);
-                        } else {
-                            let arg_slice = macro_argument_slice(&self.state.temp_head, m);
-                            let start = self.macro_arg_scratch.len();
-                            self.macro_arg_scratch.extend_from_slice(arg_slice);
-                            let end = self.macro_arg_scratch.len();
-                            scratch_spans[n_scratch] = ParamSpan {
-                                start: start as u32,
-                                end: end as u32,
-                            };
-                            n_scratch += 1;
-                            if tracing_macros {
-                                let arg = self.macro_arg_scratch[start..end].to_vec();
-                                self.trace_macro_argument(match_chr, n_scratch, &arg);
-                            }
-                        }
+                    // `found` reached for an undelimited parameter: `s` is
+                    // always `Some` here (mandatory mismatches returned above),
+                    // and any braced group already stripped its outer `{`/`}`.
+                    let end = self.state.param_tokens.len();
+                    arg_spans[n_args] = ParamSpan {
+                        start: arg_start as u32,
+                        end: end as u32,
+                    };
+                    n_args += 1;
+                    if tracing_macros {
+                        let arg = self.state.param_tokens[arg_start..end].to_vec();
+                        self.trace_macro_argument(match_chr, n_args, &arg);
                     }
                     if is_end {
                         break 'outer;
@@ -630,30 +774,37 @@ impl Vm {
         }
         // §398: feed the macro body and parameters to the scanner.
         self.pop_exhausted_for_macro();
+        let dest = self.state.param_reclaim_to;
+        self.state.param_tokens_pin = saved_pin;
+        self.state.param_reclaim_to = saved_reclaim;
+        self.param_scan_arg_start = saved_arg_start;
+        self.param_scan_open_brace = saved_open_brace;
         let warning = self.warning_index;
         self.begin_macro_token_list(body, warning, r + 1);
-        if n_scratch > 0 {
-            let base = self.state.param_tokens.len();
-            self.state
-                .param_tokens
-                .extend_from_slice(&self.macro_arg_scratch[scratch_base..]);
-            for span in &scratch_spans[..n_scratch] {
-                self.state.param_stack.push(ParamSpan {
-                    start: (base + (span.start as usize - scratch_base)) as u32,
-                    end: (base + (span.end as usize - scratch_base)) as u32,
-                });
+        if n_args > 0 {
+            if dest == call_tok_base {
+                self.state
+                    .param_stack
+                    .extend_from_slice(&arg_spans[..n_args]);
+            } else {
+                let cur_end = self.state.param_tokens.len();
+                let count = cur_end - call_tok_base;
+                if count > 0 {
+                    self.state
+                        .param_tokens
+                        .copy_within(call_tok_base..cur_end, dest);
+                }
+                self.state.param_tokens.truncate(dest + count);
+                let shift = (call_tok_base - dest) as u32;
+                for span in &arg_spans[..n_args] {
+                    self.state.param_stack.push(ParamSpan {
+                        start: span.start - shift,
+                        end: span.end - shift,
+                    });
+                }
             }
-            self.macro_arg_scratch.truncate(scratch_base);
-            if scratch_base == 0 && self.macro_arg_scratch.capacity() > 32 * 1024 {
-                self.macro_arg_scratch = Vec::new();
-            }
-        }
-        if let Some(m) = last_arg_m {
-            let arg_slice = macro_argument_slice(&self.state.temp_head, m);
-            let start = self.state.param_tokens.len() as u32;
-            self.state.param_tokens.extend_from_slice(arg_slice);
-            let end = self.state.param_tokens.len() as u32;
-            self.state.param_stack.push(ParamSpan { start, end });
+        } else if dest < call_tok_base {
+            self.state.param_tokens.truncate(dest);
         }
         self.scanner_status = save_status;
         self.warning_index = save_warning;
@@ -661,96 +812,90 @@ impl Vm {
 
     /// Fast token-list scanner for a balanced `{...}` group inside
     /// `macro_call`: copies contiguous token runs straight from the active
-    /// `List`/`Param` slice into `temp_head` until the matching `}` closes
+    /// `List`/`Param` slice into `param_tokens` until the matching `}` closes
     /// (`return true`) or a special token requires `get_token` (`return false`).
-    fn scan_macro_group_fast(&mut self, unbalance: &mut i32) -> bool {
+    fn scan_macro_group_fast(&mut self, unbalance: &mut i32, strip_close: bool) -> bool {
         loop {
             let state = &mut self.state;
             let lvl = state.input_stack.last_mut().expect("input stack never empty");
             if lvl.state != LexState::TokenList {
                 return false;
             }
-            let (slice, base, end) = if let Some(list) = &lvl.list {
-                (list.as_slice(), 0usize, list.len())
-            } else if lvl.source_kind == SourceKind::Param {
-                let s = lvl.start;
-                let e = (lvl.aux as usize).min(state.param_tokens.len());
-                if s <= e {
-                    (&state.param_tokens[..], s, e)
+            let par_idx = state.par_loc.0 as usize;
+            let allow_par = state.long_state == LONG_CALL;
+            let mut align_state = state.align_state;
+            let mut unbal = *unbalance;
+            let step = if let Some(list) = &lvl.list {
+                let slice = list.as_slice();
+                let run_start = lvl.loc;
+                let end = slice.len();
+                if run_start < end {
+                    let s = scan_macro_group_slice(
+                        slice,
+                        run_start,
+                        end,
+                        &state.eqtb.fast,
+                        par_idx,
+                        allow_par,
+                        strip_close,
+                        &mut align_state,
+                        &mut unbal,
+                    );
+                    if s.copy_end > run_start {
+                        state
+                            .param_tokens
+                            .extend_from_slice(&slice[run_start..s.copy_end]);
+                    }
+                    lvl.loc = s.next_idx;
+                    Some(s)
                 } else {
+                    None
+                }
+            } else if lvl.source_kind == SourceKind::Param {
+                let base = lvl.start;
+                let end = (lvl.aux as usize).min(state.param_tokens.len());
+                if base > end {
                     return false;
+                }
+                let run_start = base + lvl.loc;
+                if run_start < end {
+                    let s = scan_macro_group_slice(
+                        &state.param_tokens,
+                        run_start,
+                        end,
+                        &state.eqtb.fast,
+                        par_idx,
+                        allow_par,
+                        strip_close,
+                        &mut align_state,
+                        &mut unbal,
+                    );
+                    if s.copy_end > run_start {
+                        state
+                            .param_tokens
+                            .extend_from_within(run_start..s.copy_end);
+                    }
+                    lvl.loc = s.next_idx - base;
+                    Some(s)
+                } else {
+                    None
                 }
             } else {
                 return false;
             };
-            let mut idx = base + lvl.loc;
-            if idx < end {
-                let run_start = idx;
-                let fast = &state.eqtb.fast;
-                let mut align_state = state.align_state;
-                let par_idx = state.par_loc.0 as usize;
-                let allow_par = state.long_state == LONG_CALL;
-                let mut unbal = *unbalance;
-                while idx < end {
-                    let t = slice[idx];
-                    let raw = t.raw();
-                    if raw >= CS_TOKEN_FLAG {
-                        let cs_idx = (raw - CS_TOKEN_FLAG) as usize;
-                        let cmd = fast[cs_idx].cmd;
-                        if (allow_par || cs_idx != par_idx)
-                            && cmd < OUTER_CALL
-                            && (align_state != 0 || cmd.wrapping_sub(TAB_MARK) > 1)
-                        {
-                            idx += 1;
-                        } else {
-                            state.temp_head.extend_from_slice(&slice[run_start..idx]);
-                            lvl.loc = idx - base;
-                            state.align_state = align_state;
-                            *unbalance = unbal;
-                            return false;
-                        }
-                    } else {
-                        let cat = (raw >> 8) as u16;
-                        if cat.wrapping_sub(MAC_PARAM) <= (OTHER_CHAR - MAC_PARAM) {
-                            idx += 1;
-                        } else if cat == RIGHT_BRACE {
-                            align_state -= 1;
-                            unbal -= 1;
-                            idx += 1;
-                            if unbal == 0 {
-                                state.temp_head.extend_from_slice(&slice[run_start..idx]);
-                                lvl.loc = idx - base;
-                                state.align_state = align_state;
-                                state.cur_cs = CsId::NONE;
-                                state.cur_cmd = RIGHT_BRACE;
-                                state.cur_chr = (raw & 0xff) as i32;
-                                state.cur_tok = t;
-                                *unbalance = 0;
-                                return true;
-                            }
-                        } else if cat == LEFT_BRACE {
-                            align_state += 1;
-                            unbal += 1;
-                            idx += 1;
-                        } else if cat == MATH_SHIFT
-                            || (cat == TAB_MARK && align_state != 0)
-                            || cat == ESCAPE
-                            || cat == INVALID_CHAR
-                        {
-                            idx += 1;
-                        } else {
-                            state.temp_head.extend_from_slice(&slice[run_start..idx]);
-                            lvl.loc = idx - base;
-                            state.align_state = align_state;
-                            *unbalance = unbal;
-                            return false;
-                        }
-                    }
-                }
-                state.temp_head.extend_from_slice(&slice[run_start..end]);
-                lvl.loc = end - base;
+            if let Some(s) = step {
                 state.align_state = align_state;
                 *unbalance = unbal;
+                if let Some(close_tok) = s.closed {
+                    state.cur_cs = CsId::NONE;
+                    state.cur_cmd = RIGHT_BRACE;
+                    state.cur_chr = (close_tok.raw() & 0xff) as i32;
+                    state.cur_tok = close_tok;
+                    return true;
+                }
+                if !s.hit_end {
+                    return false;
+                }
             }
             if !self.state.pop_exhausted_token_list_fast() {
                 self.end_token_list();
@@ -1114,7 +1259,7 @@ mod tests {
         assert_eq!(macro_body_string(&mut vm, b"rTwo"), "W");
         assert!(vm.param_stack.is_empty(), "param_stack leaked");
         assert!(vm.param_tokens.is_empty(), "param_tokens leaked");
-        assert!(vm.macro_arg_scratch.is_empty(), "macro_arg_scratch leaked");
+        assert_eq!(vm.state.param_tokens_pin, usize::MAX, "pin leaked");
 
         // Non-\long empty-replacement macro still rejects \par inside argument.
         let vm_par = run_tex("\\def\\gob#1{}\\gob{a\\par b}");
@@ -1175,6 +1320,131 @@ mod tests {
         assert!(
             output.contains("\\gobble #1->"),
             "expected \\gobble #1-> in show_context output, got:\n{output}"
+        );
+    }
+
+    #[test]
+    fn direct_param_tokens_scan_cross_frame_delimited_and_runaway_diagnostics() {
+        // 1. Cross-frame parent-macro pop mid-argument with an ancestor still
+        //    live below it, plus delimited single-brace stripping and partial
+        //    delimiter rollback.
+        let mut vm = run_tex(concat!(
+            "\\def\\keep#1#2#3{(#1:",
+            "\\mid{#2}{#3}",
+            ":#1)}",
+            "\\def\\mid#1{\\inner#1}",
+            "\\def\\inner#1#2{[#1|#2]}",
+            "\\edef\\resCross{\\keep{ANC}{{a{b}c}}{tail}}",
+            "\\def\\delim#1,#2;{<#1/#2>}",
+            "\\edef\\resDelim{\\delim{ab},{cd};\\delim{a}{b},c;\\delim{{x}},{y};\\delim{},;}",
+            "\\def\\part#1ab{[#1]}",
+            "\\edef\\resPart{\\part a{x}ab}",
+        ));
+        assert!(
+            !vm.exit_failure(),
+            "unexpected failure: history={} help={:?}",
+            vm.history,
+            vm.help_line
+        );
+        assert_eq!(macro_body_string(&mut vm, b"resCross"), "(ANC:[a{b}c|tail]:ANC)");
+        assert_eq!(
+            macro_body_string(&mut vm, b"resDelim"),
+            "<ab/cd><{a}{b}/c><{x}/y></>"
+        );
+        assert_eq!(macro_body_string(&mut vm, b"resPart"), "[a{x}]");
+        assert!(vm.param_stack.is_empty(), "param_stack leaked");
+        assert!(vm.param_tokens.is_empty(), "param_tokens leaked");
+        assert_eq!(vm.state.param_tokens_pin, usize::MAX, "pin leaked");
+
+        // 2. Runaway diagnostics must preserve the omitted leading `{` for
+        //    undelimited braced arguments, isolate the failing argument from
+        //    prior arguments, and clean up `param_tokens` on abort.
+        let run_capture = |src: &str| -> (Vm, String) {
+            let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+            vm.history = crate::cmd::SPOTLESS;
+            vm.selector = crate::NEW_STRING;
+            vm.string_buf.clear();
+            let line = format!(
+                "\\catcode`\\{{=1 \\catcode`\\}}=2 \\catcode`\\#=6 \\catcode`\\&=4 {src}\\end"
+            );
+            vm.store_line(line.as_bytes());
+            vm.cur_input_mut().state = LexState::NewLine;
+            vm.main_control();
+            let out = String::from_utf8_lossy(&vm.string_buf).into_owned();
+            (vm, out)
+        };
+
+        // 2a. Non-\long \par inside undelimited braced arg includes `{`.
+        // Note: `selector = NEW_STRING` omits newlines in `print_ln`.
+        let (vm_par, out_par) = run_capture("\\def\\nonlong#1{#1}\\nonlong{abc\\par}");
+        assert!(vm_par.exit_failure());
+        assert!(
+            out_par.contains("Runaway argument?{abc! Paragraph ended before \\nonlong was complete."),
+            "unexpected runaway output for undelimited \\par:\n{out_par}"
+        );
+        assert!(vm_par.param_stack.is_empty());
+        assert!(vm_par.param_tokens.is_empty());
+        assert_eq!(vm_par.state.param_tokens_pin, usize::MAX);
+
+        // 2b. Error in 2nd undelimited arg shows only 2nd arg (not 1st arg).
+        let (vm_second, out_second) = run_capture("\\def\\two#1#2{#1#2}\\two{first}{def\\par}");
+        assert!(vm_second.exit_failure());
+        assert!(
+            out_second.contains("Runaway argument?{def! Paragraph ended before \\two was complete."),
+            "unexpected runaway output for 2nd arg:\n{out_second}"
+        );
+        assert!(!out_second.contains("Runaway argument?first"));
+        assert!(vm_second.param_stack.is_empty());
+        assert!(vm_second.param_tokens.is_empty());
+        assert_eq!(vm_second.state.param_tokens_pin, usize::MAX);
+
+        // 2c. \outer macro inside undelimited braced arg includes `{`.
+        let (vm_outer, out_outer) = run_capture(
+            "\\def\\boom{x}\\def\\wrap#1{#1}\\def\\go{\\wrap{abc\\boom d}}\\outer\\def\\boom{x}\\setbox0=\\vbox{\\go}",
+        );
+        assert!(vm_outer.exit_failure());
+        assert!(
+            out_outer.contains("Runaway argument?{abc! Forbidden control sequence found while scanning use of \\wrap."),
+            "unexpected runaway output for \\outer:\n{out_outer}"
+        );
+        assert!(vm_outer.param_stack.is_empty());
+        assert!(vm_outer.param_tokens.is_empty());
+        assert_eq!(vm_outer.state.param_tokens_pin, usize::MAX);
+
+        // 2d. Delimited arg runaway preserves explicit braces and text.
+        let (vm_delim_par, out_delim_par) = run_capture("\\def\\dpar#1,{#1}\\dpar{a}b\\par,");
+        assert!(vm_delim_par.exit_failure());
+        assert!(
+            out_delim_par.contains("Runaway argument?{a}b! Paragraph ended before \\dpar was complete."),
+            "unexpected runaway output for delimited \\par:\n{out_delim_par}"
+        );
+        assert!(vm_delim_par.param_stack.is_empty());
+        assert!(vm_delim_par.param_tokens.is_empty());
+        assert_eq!(vm_delim_par.state.param_tokens_pin, usize::MAX);
+
+        // 2e. Extra `}` in delimited arg triggers extra-brace + runaway diagnostics.
+        let (vm_extra, out_extra) = run_capture("\\def\\dext#1,{#1}\\dext a}");
+        assert!(vm_extra.exit_failure());
+        assert!(
+            out_extra.contains("! Argument of \\dext has an extra }."),
+            "missing extra-brace error:\n{out_extra}"
+        );
+        assert!(
+            out_extra.contains("Runaway argument?a! Paragraph ended before \\dext was complete."),
+            "unexpected runaway output after extra }}:\n{out_extra}"
+        );
+        assert!(vm_extra.param_stack.is_empty());
+        assert!(vm_extra.param_tokens.is_empty());
+        assert_eq!(vm_extra.state.param_tokens_pin, usize::MAX);
+
+        // 2f. \tracingmacros=1 prints exact stripped arguments for undelimited & delimited calls.
+        let (vm_trace, out_trace) = run_capture(
+            "\\def\\tr#1#2,{#1+#2}\\tracingmacros=1 \\edef\\r{\\tr{xy}{zw},}\\tracingmacros=0 ",
+        );
+        assert!(!vm_trace.exit_failure(), "unexpected trace failure:\n{out_trace}");
+        assert!(
+            out_trace.contains("#1<-xy#2<-zw"),
+            "unexpected tracingmacros output:\n{out_trace}"
         );
     }
 }

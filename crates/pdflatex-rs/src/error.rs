@@ -221,7 +221,19 @@ impl Vm {
         if self.scanner_status > crate::SKIPPING {
             self.print_nl("Runaway ");
             let (what, list) = match self.scanner_status {
-                MATCHING => ("argument", self.temp_head.clone()),
+                MATCHING => {
+                    let toks = if self.state.param_tokens_pin != usize::MAX {
+                        let mut v = Vec::new();
+                        if self.param_scan_open_brace != Token::none() {
+                            v.push(self.param_scan_open_brace);
+                        }
+                        v.extend_from_slice(&self.state.param_tokens[self.param_scan_arg_start..]);
+                        v
+                    } else {
+                        self.temp_head.clone()
+                    };
+                    ("argument", toks)
+                }
                 DEFINING => ("definition", self.scan_toks_head.clone()),
                 ALIGNING => ("preamble", Vec::new()),
                 ABSORBING => ("text", self.scan_toks_head.clone()),

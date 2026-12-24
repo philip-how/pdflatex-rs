@@ -23,7 +23,12 @@ impl crate::State {
     #[inline]
     pub(crate) fn release_macro_arguments(&mut self, param_start: usize) {
         if let Some(span) = self.param_stack.get(param_start) {
-            self.param_tokens.truncate(span.start as usize);
+            let start = span.start as usize;
+            if self.param_tokens_pin == usize::MAX {
+                self.param_tokens.truncate(start);
+            } else {
+                self.param_reclaim_to = self.param_reclaim_to.min(start);
+            }
             self.param_stack.truncate(param_start);
         }
     }

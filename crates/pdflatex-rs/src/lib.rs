@@ -384,6 +384,14 @@ pub struct State {
     pub param_stack: Vec<ParamSpan>,
     /// Flat runtime token buffer backing `param_stack` and `TokenSource::Param`.
     pub param_tokens: Vec<Token>,
+    /// While `macro_call` scans arguments directly into `param_tokens`, pins
+    /// the slice at or above this index so popping exhausted parent macro frames
+    /// defers truncation into `param_reclaim_to` instead of overwriting live
+    /// argument tokens. `usize::MAX` outside active argument scanning.
+    pub(crate) param_tokens_pin: usize,
+    /// Lowest `param_tokens` offset released by popped parent macro frames
+    /// during an active `macro_call` argument scan.
+    pub(crate) param_reclaim_to: usize,
     /// §510: condition stack and its per-file bookkeeping.
     pub cond: crate::cond::CondStack,
     /// The mode last shown by `show_cur_cmd_chr` (§510).
@@ -899,9 +907,12 @@ pub struct Vm {
     /// only: never captured in `State`/`FormatState`, never read as tokens,
     /// cleared before reuse, and bounded by `SCAN_TOKS_SPARE_MAX_CAPACITY`.
     pub(crate) scan_toks_spare: Vec<Token>,
-    /// Reusable runtime scratch holding scanned arguments for the active
-    /// `macro_call` before tail-call cleanup commits them to `param_tokens`.
-    pub(crate) macro_arg_scratch: Vec<Token>,
+    /// Start offset of the currently-scanned macro argument in `param_tokens`
+    /// (for `runaway()` reconstruction during `MATCHING`).
+    pub(crate) param_scan_arg_start: usize,
+    /// Omitted outer `{` token when scanning an undelimited braced macro
+    /// argument directly into `param_tokens` (restored only by `runaway()`).
+    pub(crate) param_scan_open_brace: Token,
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
@@ -1112,6 +1123,8 @@ impl State {
             hyph: crate::hyph::HyphState::new(),
             param_stack: Vec::new(),
             param_tokens: Vec::new(),
+            param_tokens_pin: usize::MAX,
+            param_reclaim_to: 0,
             cond: crate::cond::CondStack::default(),
             shown_mode: 0,
             is_in_csname: false,
@@ -1316,7 +1329,8 @@ impl Vm {
             set_box_allowed: true,
             scan_toks_head: Vec::new(),
             scan_toks_spare: Vec::new(),
-            macro_arg_scratch: Vec::new(),
+            param_scan_arg_start: 0,
+            param_scan_open_brace: Token::none(),
             pdf_doc: None,
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_font_attrs: crate::pdf::font_attr::FontAttrStore::default(),
