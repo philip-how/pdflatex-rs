@@ -36,8 +36,9 @@ use super::preview::{
     preview_page_from_retention_cached_with_refresh,
 };
 use super::preview_raster::{
-    PixelViewport, PopplerPreviewRasterizer, PreviewRasterError, PreviewRasterLimits,
-    PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult, validate_viewport_geometry,
+    PixelViewport, PopplerPreviewRasterizer, PreviewCompactPixels, PreviewRasterError,
+    PreviewRasterLimits, PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult,
+    validate_viewport_geometry,
 };
 use super::preview_raster_worker::{
     CachedPreviewRasterBackend, PreviewRasterBackend, WarmPopplerPreviewRasterizer,
@@ -759,13 +760,119 @@ fn deflate_preview_stream_feed(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn deflate_preview_gray_bytes(scanlines: &[u8]) -> Result<Vec<u8>, String> {
-    let mut def = zlib_rs::Deflate::new(1, true, 15);
+fn acquire_preview_deflate(slot: &mut Option<zlib_rs::Deflate>) -> &mut zlib_rs::Deflate {
+    match slot {
+        Some(def) => {
+            def.reset();
+            def
+        }
+        None => slot.insert(zlib_rs::Deflate::new(1, true, 15)),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_gray_bytes(
+    scanlines: &[u8],
+    deflate_slot: &mut Option<zlib_rs::Deflate>,
+) -> Result<Vec<u8>, String> {
+    let def = acquire_preview_deflate(deflate_slot);
     let mut compressed = Vec::with_capacity((scanlines.len() / 8).clamp(4096, 512 * 1024));
     let mut out_buf = [0u8; 65_536];
     deflate_preview_stream_feed(
-        &mut def,
+        def,
         scanlines,
+        zlib_rs::DeflateFlush::Finish,
+        &mut out_buf,
+        &mut compressed,
+    )?;
+    Ok(compressed)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_raw_gray_rows(
+    width: usize,
+    gray: &[u8],
+    deflate_slot: &mut Option<zlib_rs::Deflate>,
+) -> Result<Vec<u8>, String> {
+    let stride = 1 + width;
+    let batch_rows = 16usize;
+    let mut batch = vec![0u8; stride * batch_rows];
+    let def = acquire_preview_deflate(deflate_slot);
+    let mut compressed = Vec::with_capacity((gray.len() / 8).clamp(4096, 512 * 1024));
+    let mut out_buf = [0u8; 65_536];
+
+    let mut rows_it = gray.chunks_exact(width);
+    loop {
+        let mut count = 0usize;
+        for _ in 0..batch_rows {
+            let Some(row) = rows_it.next() else {
+                break;
+            };
+            let dst = &mut batch[count * stride..(count + 1) * stride];
+            dst[0] = 0; // PNG filter type 0 (None)
+            dst[1..].copy_from_slice(row);
+            count += 1;
+        }
+        if count == 0 {
+            break;
+        }
+        deflate_preview_stream_feed(
+            def,
+            &batch[..count * stride],
+            zlib_rs::DeflateFlush::NoFlush,
+            &mut out_buf,
+            &mut compressed,
+        )?;
+    }
+    deflate_preview_stream_feed(
+        def,
+        &[],
+        zlib_rs::DeflateFlush::Finish,
+        &mut out_buf,
+        &mut compressed,
+    )?;
+    Ok(compressed)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn deflate_preview_raw_rgb24_rows(
+    row_rgb_len: usize,
+    rgb: &[u8],
+    deflate_slot: &mut Option<zlib_rs::Deflate>,
+) -> Result<Vec<u8>, String> {
+    let stride = 1 + row_rgb_len;
+    let batch_rows = 8usize;
+    let mut batch = vec![0u8; stride * batch_rows];
+    let def = acquire_preview_deflate(deflate_slot);
+    let mut compressed = Vec::with_capacity((rgb.len() / 12).clamp(4096, 512 * 1024));
+    let mut out_buf = [0u8; 65_536];
+
+    let mut rows_it = rgb.chunks_exact(row_rgb_len);
+    loop {
+        let mut count = 0usize;
+        for _ in 0..batch_rows {
+            let Some(row) = rows_it.next() else {
+                break;
+            };
+            let dst = &mut batch[count * stride..(count + 1) * stride];
+            dst[0] = 0; // PNG filter type 0 (None)
+            dst[1..].copy_from_slice(row);
+            count += 1;
+        }
+        if count == 0 {
+            break;
+        }
+        deflate_preview_stream_feed(
+            def,
+            &batch[..count * stride],
+            zlib_rs::DeflateFlush::NoFlush,
+            &mut out_buf,
+            &mut compressed,
+        )?;
+    }
+    deflate_preview_stream_feed(
+        def,
+        &[],
         zlib_rs::DeflateFlush::Finish,
         &mut out_buf,
         &mut compressed,
@@ -787,17 +894,56 @@ fn deflate_preview_gray_bytes(scanlines: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("PNG zlib finalization failed: {e}"))
 }
 
+#[cfg(target_arch = "wasm32")]
+fn deflate_preview_raw_gray_rows(width: usize, gray: &[u8]) -> Result<Vec<u8>, String> {
+    let mut encoder = flate2::write::ZlibEncoder::new(
+        Vec::with_capacity((gray.len() / 8).clamp(4096, 512 * 1024)),
+        flate2::Compression::fast(),
+    );
+    let mut scanline = vec![0u8; 1 + width];
+    for row in gray.chunks_exact(width) {
+        scanline[0] = 0;
+        scanline[1..].copy_from_slice(row);
+        encoder
+            .write_all(&scanline)
+            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+    }
+    encoder
+        .finish()
+        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn deflate_preview_raw_rgb24_rows(row_rgb_len: usize, rgb: &[u8]) -> Result<Vec<u8>, String> {
+    let mut encoder = flate2::write::ZlibEncoder::new(
+        Vec::with_capacity((rgb.len() / 12).clamp(4096, 512 * 1024)),
+        flate2::Compression::fast(),
+    );
+    let mut scanline = vec![0u8; 1 + row_rgb_len];
+    for row in rgb.chunks_exact(row_rgb_len) {
+        scanline[0] = 0;
+        scanline[1..].copy_from_slice(row);
+        encoder
+            .write_all(&scanline)
+            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+    }
+    encoder
+        .finish()
+        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn deflate_preview_rgb_rows(
     width: usize,
     row_rgba_len: usize,
     row_rgb_len: usize,
     rgba: &[u8],
+    deflate_slot: &mut Option<zlib_rs::Deflate>,
 ) -> Result<Vec<u8>, String> {
     let stride = 1 + row_rgb_len;
     let batch_rows = 8usize;
     let mut batch = vec![0u8; stride * batch_rows];
-    let mut def = zlib_rs::Deflate::new(1, true, 15);
+    let def = acquire_preview_deflate(deflate_slot);
     let mut compressed = Vec::with_capacity((rgba.len() / 16).clamp(4096, 512 * 1024));
     let mut out_buf = [0u8; 65_536];
 
@@ -816,7 +962,7 @@ fn deflate_preview_rgb_rows(
             break;
         }
         deflate_preview_stream_feed(
-            &mut def,
+            def,
             &batch[..count * stride],
             zlib_rs::DeflateFlush::NoFlush,
             &mut out_buf,
@@ -824,7 +970,7 @@ fn deflate_preview_rgb_rows(
         )?;
     }
     deflate_preview_stream_feed(
-        &mut def,
+        def,
         &[],
         zlib_rs::DeflateFlush::Finish,
         &mut out_buf,
@@ -856,14 +1002,220 @@ fn deflate_preview_rgb_rows(
         .map_err(|e| format!("PNG zlib finalization failed: {e}"))
 }
 
-/// Encode opaque RGBA8888 pixels as a standard lossless 8-bit PNG (color type
-/// 0 Grayscale when every pixel satisfies `r == g == b`, otherwise color type
-/// 2 Truecolor RGB). Both decode to exact RGB pixels in every standard PNG
-/// decoder.
-pub(crate) fn encode_rgba_as_rgb_png(
+#[inline]
+fn rgb24_row_is_grayscale(row: &[u8]) -> bool {
+    let mut chunks = row.chunks_exact(24);
+    for p in &mut chunks {
+        let w0 = u64::from_ne_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
+        let w1 = u64::from_ne_bytes([p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]]);
+        let w2 = u64::from_ne_bytes([p[16], p[17], p[18], p[19], p[20], p[21], p[22], p[23]]);
+        if (w0 & w1 & w2) == u64::MAX {
+            continue;
+        }
+        if p[0] != p[1]
+            || p[1] != p[2]
+            || p[3] != p[4]
+            || p[4] != p[5]
+            || p[6] != p[7]
+            || p[7] != p[8]
+            || p[9] != p[10]
+            || p[10] != p[11]
+            || p[12] != p[13]
+            || p[13] != p[14]
+            || p[15] != p[16]
+            || p[16] != p[17]
+            || p[18] != p[19]
+            || p[19] != p[20]
+            || p[21] != p[22]
+            || p[22] != p[23]
+        {
+            return false;
+        }
+    }
+    for px in chunks.remainder().chunks_exact(3) {
+        if px[0] != px[1] || px[1] != px[2] {
+            return false;
+        }
+    }
+    true
+}
+
+fn try_build_gray_scanlines_from_rgb24(width: usize, height: usize, rgb: &[u8]) -> Option<Vec<u8>> {
+    let row_rgb = width * 3;
+    let step = (height / 16).max(1);
+    let mut probe_y = 0usize;
+    while probe_y < height {
+        if !rgb24_row_is_grayscale(&rgb[probe_y * row_rgb..(probe_y + 1) * row_rgb]) {
+            return None;
+        }
+        probe_y += step;
+    }
+
+    let stride = 1 + width;
+    let mut out = Vec::with_capacity(stride * height);
+    let n8 = width & !7;
+    for row in rgb.chunks_exact(row_rgb) {
+        out.push(0); // PNG filter type 0 (None)
+        let mut x = 0usize;
+        while x < n8 {
+            let p = &row[x * 3..x * 3 + 24];
+            let w0 = u64::from_ne_bytes([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]]);
+            let w1 = u64::from_ne_bytes([p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]]);
+            let w2 = u64::from_ne_bytes([p[16], p[17], p[18], p[19], p[20], p[21], p[22], p[23]]);
+            if (w0 & w1 & w2) == u64::MAX {
+                out.extend_from_slice(&[255; 8]);
+            } else {
+                if p[0] != p[1]
+                    || p[1] != p[2]
+                    || p[3] != p[4]
+                    || p[4] != p[5]
+                    || p[6] != p[7]
+                    || p[7] != p[8]
+                    || p[9] != p[10]
+                    || p[10] != p[11]
+                    || p[12] != p[13]
+                    || p[13] != p[14]
+                    || p[15] != p[16]
+                    || p[16] != p[17]
+                    || p[18] != p[19]
+                    || p[19] != p[20]
+                    || p[21] != p[22]
+                    || p[22] != p[23]
+                {
+                    return None;
+                }
+                out.extend_from_slice(&[p[0], p[3], p[6], p[9], p[12], p[15], p[18], p[21]]);
+            }
+            x += 8;
+        }
+        while x < width {
+            let p = &row[x * 3..x * 3 + 3];
+            if p[0] != p[1] || p[1] != p[2] {
+                return None;
+            }
+            out.push(p[0]);
+            x += 1;
+        }
+    }
+    Some(out)
+}
+
+fn finish_png_bytes(width: u32, height: u32, color_type: u8, compressed: &[u8]) -> Result<Vec<u8>, String> {
+    let mut out = Vec::with_capacity(8 + 25 + compressed.len() + 24);
+    out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
+
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = color_type; // 0 = Grayscale (exact (g,g,g) RGB), 2 = Truecolor RGB
+    ihdr[10] = 0; // compression: deflate
+    ihdr[11] = 0; // filter: adaptive
+    ihdr[12] = 0; // interlace: none
+    write_png_chunk(&mut out, b"IHDR", &ihdr)?;
+    write_png_chunk(&mut out, b"IDAT", compressed)?;
+    write_png_chunk(&mut out, b"IEND", &[])?;
+    Ok(out)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) struct PngDeflateCache(Option<zlib_rs::Deflate>);
+
+#[cfg(target_arch = "wasm32")]
+pub(super) struct PngDeflateCache;
+
+impl PngDeflateCache {
+    pub(super) fn new() -> Self {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self(None)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            Self
+        }
+    }
+}
+
+pub(super) fn encode_preview_raster_as_png(
+    raster: &PreviewRasterResult,
+    deflate: &mut PngDeflateCache,
+) -> Result<Vec<u8>, String> {
+    let width = raster.width;
+    let height = raster.height;
+    if width == 0 || height == 0 {
+        return Err(format!("cannot encode empty PNG ({width}x{height})"));
+    }
+    let pixel_count = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| "PNG pixel count overflow".to_string())?;
+
+    let (color_type, compressed) = match &raster.compact {
+        Some(PreviewCompactPixels::Gray8(gray)) => {
+            if gray.len() != pixel_count {
+                return Err(format!(
+                    "PNG Gray8 byte length mismatch: got {}, expected {pixel_count}",
+                    gray.len()
+                ));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let data = deflate_preview_raw_gray_rows(width as usize, gray, &mut deflate.0)?;
+            #[cfg(target_arch = "wasm32")]
+            let data = {
+                let _ = deflate;
+                deflate_preview_raw_gray_rows(width as usize, gray)?
+            };
+            (0u8, data)
+        }
+        Some(PreviewCompactPixels::Rgb24 {
+            bytes: rgb,
+            known_non_gray,
+        }) => {
+            let expected_rgb = pixel_count
+                .checked_mul(3)
+                .ok_or_else(|| "PNG RGB24 byte length overflow".to_string())?;
+            if rgb.len() != expected_rgb {
+                return Err(format!(
+                    "PNG RGB24 byte length mismatch: got {}, expected {expected_rgb}",
+                    rgb.len()
+                ));
+            }
+            if !*known_non_gray {
+                if let Some(gray_scanlines) =
+                    try_build_gray_scanlines_from_rgb24(width as usize, height as usize, rgb)
+                {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let data = deflate_preview_gray_bytes(&gray_scanlines, &mut deflate.0)?;
+                    #[cfg(target_arch = "wasm32")]
+                    let data = {
+                        let _ = deflate;
+                        deflate_preview_gray_bytes(&gray_scanlines)?
+                    };
+                    return finish_png_bytes(width, height, 0u8, &data);
+                }
+            }
+            let row_rgb_len = (width as usize) * 3;
+            #[cfg(not(target_arch = "wasm32"))]
+            let data = deflate_preview_raw_rgb24_rows(row_rgb_len, rgb, &mut deflate.0)?;
+            #[cfg(target_arch = "wasm32")]
+            let data = {
+                let _ = deflate;
+                deflate_preview_raw_rgb24_rows(row_rgb_len, rgb)?
+            };
+            (2u8, data)
+        }
+        None => {
+            return encode_rgba_as_rgb_png_with_cache(width, height, &raster.rgba, deflate);
+        }
+    };
+    finish_png_bytes(width, height, color_type, &compressed)
+}
+
+fn encode_rgba_as_rgb_png_with_cache(
     width: u32,
     height: u32,
     rgba: &[u8],
+    deflate: &mut PngDeflateCache,
 ) -> Result<Vec<u8>, String> {
     if width == 0 || height == 0 {
         return Err(format!("cannot encode empty PNG ({width}x{height})"));
@@ -888,29 +1240,45 @@ pub(crate) fn encode_rgba_as_rgb_png(
     let (color_type, compressed) =
         if let Some(gray_scanlines) = try_build_gray_scanlines(width as usize, height as usize, rgba)
         {
-            (0u8, deflate_preview_gray_bytes(&gray_scanlines)?)
+            #[cfg(not(target_arch = "wasm32"))]
+            let data = deflate_preview_gray_bytes(&gray_scanlines, &mut deflate.0)?;
+            #[cfg(target_arch = "wasm32")]
+            let data = {
+                let _ = deflate;
+                deflate_preview_gray_bytes(&gray_scanlines)?
+            };
+            (0u8, data)
         } else {
-            (
-                2u8,
-                deflate_preview_rgb_rows(width as usize, row_rgba_len, row_rgb_len, rgba)?,
-            )
+            #[cfg(not(target_arch = "wasm32"))]
+            let data = deflate_preview_rgb_rows(
+                width as usize,
+                row_rgba_len,
+                row_rgb_len,
+                rgba,
+                &mut deflate.0,
+            )?;
+            #[cfg(target_arch = "wasm32")]
+            let data = {
+                let _ = deflate;
+                deflate_preview_rgb_rows(width as usize, row_rgba_len, row_rgb_len, rgba)?
+            };
+            (2u8, data)
         };
 
-    let mut out = Vec::with_capacity(8 + 25 + compressed.len() + 24);
-    out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
+    finish_png_bytes(width, height, color_type, &compressed)
+}
 
-    let mut ihdr = [0u8; 13];
-    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
-    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
-    ihdr[8] = 8; // bit depth
-    ihdr[9] = color_type; // 0 = Grayscale (exact (g,g,g) RGB), 2 = Truecolor RGB
-    ihdr[10] = 0; // compression: deflate
-    ihdr[11] = 0; // filter: adaptive
-    ihdr[12] = 0; // interlace: none
-    write_png_chunk(&mut out, b"IHDR", &ihdr)?;
-    write_png_chunk(&mut out, b"IDAT", &compressed)?;
-    write_png_chunk(&mut out, b"IEND", &[])?;
-    Ok(out)
+/// Encode opaque RGBA8888 pixels as a standard lossless 8-bit PNG (color type
+/// 0 Grayscale when every pixel satisfies `r == g == b`, otherwise color type
+/// 2 Truecolor RGB). Both decode to exact RGB pixels in every standard PNG
+/// decoder.
+pub(crate) fn encode_rgba_as_rgb_png(
+    width: u32,
+    height: u32,
+    rgba: &[u8],
+) -> Result<Vec<u8>, String> {
+    let mut cache = PngDeflateCache::new();
+    encode_rgba_as_rgb_png_with_cache(width, height, rgba, &mut cache)
 }
 
 fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<(), String> {
@@ -919,10 +1287,19 @@ fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<(),
     out.extend_from_slice(&len.to_be_bytes());
     out.extend_from_slice(kind);
     out.extend_from_slice(data);
-    let mut crc = flate2::Crc::new();
-    crc.update(kind);
-    crc.update(data);
-    out.extend_from_slice(&crc.sum().to_be_bytes());
+    #[cfg(not(target_arch = "wasm32"))]
+    let sum = {
+        let c = zlib_rs::crc32::crc32(0, kind);
+        zlib_rs::crc32::crc32(c, data)
+    };
+    #[cfg(target_arch = "wasm32")]
+    let sum = {
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(data);
+        crc.sum()
+    };
+    out.extend_from_slice(&sum.to_be_bytes());
     Ok(())
 }
 
@@ -1677,6 +2054,7 @@ struct PublishedPreviewRecord {
 pub(crate) struct PreviewRunner {
     config: PreviewConfig,
     raster_backend: CachedPreviewRasterBackend,
+    png_deflate: PngDeflateCache,
     warm: Option<WarmDocState>,
     watched_deps: BTreeSet<PathBuf>,
     last_attempt_facts: AttemptWatchFacts,
@@ -1719,7 +2097,8 @@ impl PreviewRunner {
         watched_deps.insert(config.main_entry_path.clone());
         Ok(Self {
             config,
-            raster_backend: CachedPreviewRasterBackend::new(backend),
+            raster_backend: CachedPreviewRasterBackend::new_compact(backend),
+            png_deflate: PngDeflateCache::new(),
             warm: None,
             watched_deps,
             last_attempt_facts: AttemptWatchFacts::default(),
@@ -2333,6 +2712,7 @@ impl PreviewRunner {
                     &raster,
                     raster_cache_hit,
                     &mut self.last_published,
+                    &mut self.png_deflate,
                 ) {
                     Ok(wrote) => wrote,
                     Err(err) => return WarmEditStep::Done(Err(PreviewRunError::Output(err))),
@@ -2388,6 +2768,7 @@ impl PreviewRunner {
                     &raster,
                     raster_cache_hit,
                     &mut self.last_published,
+                    &mut self.png_deflate,
                     || {
                         #[cfg(test)]
                         if let Some(hook) = before_rename_hook.as_mut() {
@@ -2627,6 +3008,7 @@ impl PreviewRunner {
             &raster,
             raster_cache_hit,
             &mut self.last_published,
+            &mut self.png_deflate,
         )
         .map_err(PreviewRunError::Output)?;
 
@@ -2895,6 +3277,7 @@ fn publish_frame(
     raster: &PreviewRasterResult,
     raster_cache_hit: bool,
     last_published: &mut Option<PublishedPreviewRecord>,
+    png_deflate: &mut PngDeflateCache,
 ) -> Result<bool, String> {
     match publish_frame_with_check(
         output_path,
@@ -2903,6 +3286,7 @@ fn publish_frame(
         raster,
         raster_cache_hit,
         last_published,
+        png_deflate,
         || Ok(()),
     ) {
         Ok(wrote) => Ok(wrote),
@@ -2918,6 +3302,7 @@ fn publish_frame_with_check<F>(
     raster: &PreviewRasterResult,
     raster_cache_hit: bool,
     last_published: &mut Option<PublishedPreviewRecord>,
+    png_deflate: &mut PngDeflateCache,
     mut before_rename: F,
 ) -> Result<bool, PublishFrameError>
 where
@@ -2937,8 +3322,7 @@ where
             }
         }
     }
-    let png = encode_rgba_as_rgb_png(raster.width, raster.height, &raster.rgba)
-        .map_err(PublishFrameError::Output)?;
+    let png = encode_preview_raster_as_png(raster, png_deflate).map_err(PublishFrameError::Output)?;
     write_file_atomic_with_check(output_path, &png, before_rename)?;
     *last_published = PublishedFileStat::capture(output_path).map(|stat| PublishedPreviewRecord {
         pdf_sha256,

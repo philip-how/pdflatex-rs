@@ -89,14 +89,19 @@ elif mode == "hello-no-render":
     send_hello(flags=0)
     sys.exit(0)
 elif mode == "hello-unknown-flag":
-    send_hello(flags=3)
+    send_hello(flags=5)
     sys.exit(0)
+elif mode in ("compact-gray8", "compact-rgb24", "compact-bad-len"):
+    if os.environ.get("PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS") == "1":
+        send_hello(flags=3)
+    else:
+        send_hello(flags=1)
 elif mode == "hello-eof":
     stderr.write(b"startup failed early\n")
     stderr.flush()
     sys.exit(4)
-
-send_hello()
+else:
+    send_hello()
 
 if mode == "unsolicited-stdout":
     stdout.write(b"X")
@@ -116,6 +121,7 @@ while True:
         sys.exit(11)
 
     if mode == "recoverable":
+        assert (flags & 2) == 0, f"legacy v1 worker must not receive compact flag, got {flags}"
         if b"BAD_INPUT" in pdf:
             send_resp(req_id, 2, 0, 0, b"synthetic invalid input")
         elif b"BAD_GEOM" in pdf:
@@ -125,6 +131,16 @@ while True:
         else:
             rgba = bytes([1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255])
             send_resp(req_id, 0, 2, 2, rgba)
+    elif mode == "compact-gray8":
+        assert (flags & 2) != 0, f"expected compact flag, got {flags}"
+        send_resp(req_id, 0x0100, 2, 2, bytes([10, 20, 30, 255]))
+    elif mode == "compact-rgb24":
+        assert (flags & 2) != 0, f"expected compact flag, got {flags}"
+        send_resp(req_id, 0x0200, 2, 2, bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))
+    elif mode == "compact-bad-len":
+        send_resp(req_id, 0x0100, 2, 2, bytes([10, 20, 30]))
+    elif mode == "compact-unsolicited":
+        send_resp(req_id, 0x0100, 2, 2, bytes([10, 20, 30, 255]))
     elif mode == "bad-magic":
         send_resp(req_id, 0, 2, 2, b"", magic=b"BAD!")
         sys.exit(0)
@@ -307,6 +323,80 @@ while True:
         );
     }
 
+    // 4b. Compact pixel protocol negotiation, exact pixel decoding, legacy v1
+    //     fallback, and fail-closed rejection of unsolicited/malformed compact replies.
+    {
+        let mut gray =
+            WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["compact-gray8"], limits)
+                .expect("start compact-gray8 probe");
+        assert!(gray.supports_compact_pixels());
+        let res = gray
+            .rasterize_pdf_bytes_compact(sample_pdf, req_2x2)
+            .expect("compact gray8 response");
+        assert!(res.rgba.is_empty());
+        assert_eq!(
+            res.to_rgba_vec(),
+            vec![10, 10, 10, 255, 20, 20, 20, 255, 30, 30, 30, 255, 255, 255, 255, 255]
+        );
+        gray.shutdown().expect("shutdown compact-gray8");
+
+        let mut rgb =
+            WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["compact-rgb24"], limits)
+                .expect("start compact-rgb24 probe");
+        assert!(rgb.supports_compact_pixels());
+        let res = rgb
+            .rasterize_pdf_bytes_compact(sample_pdf, req_2x2)
+            .expect("compact rgb24 response");
+        assert!(res.rgba.is_empty());
+        assert_eq!(
+            res.to_rgba_vec(),
+            vec![1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]
+        );
+        rgb.shutdown().expect("shutdown compact-rgb24");
+
+        // Legacy v1 worker (flags=1) cleanly falls back to RGBA8888 when caller prefers compact.
+        let mut legacy =
+            WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["recoverable"], limits)
+                .expect("start legacy v1 probe");
+        assert!(!legacy.supports_compact_pixels());
+        let res = legacy
+            .rasterize_pdf_bytes_compact(sample_pdf, req_2x2)
+            .expect("legacy v1 fallback");
+        assert!(res.compact.is_none());
+        assert_eq!(res.rgba.len(), 16);
+        legacy.shutdown().expect("shutdown legacy v1");
+
+        // Unsolicited compact status when REQ_FLAG_COMPACT_PIXELS was NOT sent -> poison.
+        let mut unsolicited = WarmPopplerPreviewRasterizer::start_with_args(
+            &probe_path,
+            &["compact-unsolicited"],
+            limits,
+        )
+        .expect("start unsolicited probe");
+        let pid = unsolicited.worker_pid().expect("live pid");
+        let err = unsolicited
+            .rasterize_pdf_bytes(sample_pdf, req_2x2)
+            .expect_err("unsolicited compact status must fail");
+        assert!(matches!(err, PreviewRasterError::WorkerProtocol(_)), "got {err:?}");
+        assert!(!unsolicited.is_alive());
+        assert_pid_reaped(pid, "compact-unsolicited");
+
+        // Compact payload length mismatch -> rejected before allocation and poisoned.
+        let mut bad_len = WarmPopplerPreviewRasterizer::start_with_args(
+            &probe_path,
+            &["compact-bad-len"],
+            limits,
+        )
+        .expect("start compact-bad-len probe");
+        let pid = bad_len.worker_pid().expect("live pid");
+        let err = bad_len
+            .rasterize_pdf_bytes_compact(sample_pdf, req_2x2)
+            .expect_err("compact bad len must fail");
+        assert!(matches!(err, PreviewRasterError::WorkerProtocol(_)), "got {err:?}");
+        assert!(!bad_len.is_alive());
+        assert_pid_reaped(pid, "compact-bad-len");
+    }
+
     // 5. Dropping a live client kills and reaps its child.
     let drop_pid = {
         let worker = WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["ok"], limits)
@@ -413,6 +503,85 @@ fn warm_worker_reuse_parity_and_continuity_on_accepted_article() {
         .expect("warm top-left");
     assert_eq!(warm_tl, ss_tl, "warm top-left viewport must match single-shot");
     assert_eq!(warm.worker_pid(), Some(warm_pid));
+
+    // 2b. Direct old-client spawn (without per-child compact opt-in env marker)
+    //     must receive strictly v1 hello flags (0x0000_0001) and exact RGBA8888
+    //     (Status::Ok = 0x0000) for a v1 viewport request.
+    {
+        use std::io::{Read as _, Write as _};
+        use std::process::{Command, Stdio};
+        let mut child = Command::new(&worker_bin)
+            .env_remove("PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn worker without compact opt-in");
+        let mut hello = [0u8; 16];
+        child
+            .stdout
+            .as_mut()
+            .expect("stdout")
+            .read_exact(&mut hello)
+            .expect("read direct v1 hello");
+        assert_eq!(&hello[0..4], b"LRSH");
+        assert_eq!(u16::from_le_bytes([hello[4], hello[5]]), 1);
+        assert_eq!(
+            u32::from_le_bytes([hello[12], hello[13], hello[14], hello[15]]),
+            0x0000_0001,
+            "default worker hello flags without opt-in env must be strictly 0x1"
+        );
+
+        let mut req_hdr = [0u8; 36];
+        req_hdr[0..4].copy_from_slice(b"LRSQ");
+        req_hdr[4..6].copy_from_slice(&1u16.to_le_bytes()); // proto v1
+        req_hdr[6..8].copy_from_slice(&0x0001u16.to_le_bytes()); // REQ_FLAG_VIEWPORT only
+        req_hdr[8..12].copy_from_slice(&1u32.to_le_bytes()); // request_id
+        req_hdr[12..16].copy_from_slice(&150u32.to_le_bytes()); // dpi
+        req_hdr[16..20].copy_from_slice(&vp_top_left.x.to_le_bytes());
+        req_hdr[20..24].copy_from_slice(&vp_top_left.y.to_le_bytes());
+        req_hdr[24..28].copy_from_slice(&vp_top_left.width.to_le_bytes());
+        req_hdr[28..32].copy_from_slice(&vp_top_left.height.to_le_bytes());
+        req_hdr[32..36].copy_from_slice(&(preview.bytes.len() as u32).to_le_bytes());
+        {
+            let stdin = child.stdin.as_mut().expect("stdin");
+            stdin.write_all(&req_hdr).expect("write direct v1 req header");
+            stdin.write_all(&preview.bytes).expect("write direct v1 pdf");
+            stdin.flush().expect("flush direct v1 req");
+        }
+        let mut resp_hdr = [0u8; 24];
+        child
+            .stdout
+            .as_mut()
+            .expect("stdout")
+            .read_exact(&mut resp_hdr)
+            .expect("read direct v1 resp header");
+        assert_eq!(&resp_hdr[0..4], b"LRSR");
+        assert_eq!(u16::from_le_bytes([resp_hdr[4], resp_hdr[5]]), 1);
+        assert_eq!(
+            u16::from_le_bytes([resp_hdr[6], resp_hdr[7]]),
+            0x0000,
+            "direct v1 request must return Status::Ok (RGBA8888)"
+        );
+        assert_eq!(u32::from_le_bytes([resp_hdr[8], resp_hdr[9], resp_hdr[10], resp_hdr[11]]), 1);
+        let resp_w = u32::from_le_bytes([resp_hdr[12], resp_hdr[13], resp_hdr[14], resp_hdr[15]]);
+        let resp_h = u32::from_le_bytes([resp_hdr[16], resp_hdr[17], resp_hdr[18], resp_hdr[19]]);
+        let resp_len = u32::from_le_bytes([resp_hdr[20], resp_hdr[21], resp_hdr[22], resp_hdr[23]]) as usize;
+        assert_eq!((resp_w, resp_h), (vp_top_left.width, vp_top_left.height));
+        assert_eq!(resp_len, ss_tl.rgba.len());
+        let mut raw_rgba = vec![0u8; resp_len];
+        child
+            .stdout
+            .as_mut()
+            .expect("stdout")
+            .read_exact(&mut raw_rgba)
+            .expect("read direct v1 rgba");
+        assert_eq!(raw_rgba, ss_tl.rgba, "direct v1 worker RGBA must match single-shot");
+
+        drop(child.stdin.take());
+        let status = child.wait().expect("reap direct v1 worker");
+        assert!(status.success(), "direct v1 worker exit status: {status:?}");
+    }
 
     // 3. Exact off-origin 900x600 viewport parity covering text + loom.png + embedded.pdf.
     let vp_off = PixelViewport {

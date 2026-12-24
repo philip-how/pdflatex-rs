@@ -922,7 +922,7 @@ namespace {
 
 using namespace lrs_worker;
 
-constexpr size_t WARM_BUF_KEEP_CAP = 4u * 1024u * 1024u;
+constexpr size_t WARM_BUF_KEEP_CAP = 16u * 1024u * 1024u;
 constexpr size_t MAX_CAPTURED_POPPLER_ERR = 1024u;
 
 struct DebugCapture {
@@ -1018,24 +1018,135 @@ bool send_error(int fd, uint32_t request_id, Status status, const std::string &m
     return write_all_iov(fd, raw, RESP_HEADER_BYTES, msg.data(), msg_len);
 }
 
-bool send_rgba(int fd, uint32_t request_id, uint32_t width, uint32_t height,
-               const uint8_t *rgba, size_t rgba_len) {
+bool send_pixels(int fd, uint32_t request_id, Status status, uint32_t width, uint32_t height,
+                 const uint8_t *pixels, size_t payload_len) {
     ResponseHeader hdr;
     hdr.proto_version = PROTO_VERSION;
-    hdr.status        = static_cast<uint16_t>(Status::Ok);
+    hdr.status        = static_cast<uint16_t>(status);
     hdr.request_id    = request_id;
     hdr.width         = width;
     hdr.height        = height;
-    hdr.payload_len   = static_cast<uint32_t>(rgba_len);
+    hdr.payload_len   = static_cast<uint32_t>(payload_len);
 
     uint8_t raw[RESP_HEADER_BYTES];
     encode_response_header(hdr, raw);
-    return write_all_iov(fd, raw, RESP_HEADER_BYTES, rgba, rgba_len);
+    return write_all_iov(fd, raw, RESP_HEADER_BYTES, pixels, payload_len);
 }
 
 void maybe_shrink_warm_buf(std::vector<uint8_t> &buf) {
     if (buf.capacity() > WARM_BUF_KEEP_CAP) {
         std::vector<uint8_t>().swap(buf);
+    }
+}
+
+bool rgb24_row_is_grayscale(const uint8_t *src, uint32_t width) {
+    const uint32_t n8 = width & ~7u;
+    uint32_t x = 0;
+    for (; x < n8; x += 8) {
+        const uint8_t *p = src + static_cast<size_t>(x) * 3u;
+        uint64_t w0, w1, w2;
+        std::memcpy(&w0, p, 8);
+        std::memcpy(&w1, p + 8, 8);
+        std::memcpy(&w2, p + 16, 8);
+        if ((w0 & w1 & w2) == UINT64_MAX) {
+            continue;
+        }
+        if (p[0] != p[1] || p[1] != p[2] ||
+            p[3] != p[4] || p[4] != p[5] ||
+            p[6] != p[7] || p[7] != p[8] ||
+            p[9] != p[10] || p[10] != p[11] ||
+            p[12] != p[13] || p[13] != p[14] ||
+            p[15] != p[16] || p[16] != p[17] ||
+            p[18] != p[19] || p[19] != p[20] ||
+            p[21] != p[22] || p[22] != p[23]) {
+            return false;
+        }
+    }
+    for (; x < width; ++x) {
+        const uint8_t *p = src + static_cast<size_t>(x) * 3u;
+        if (p[0] != p[1] || p[1] != p[2]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool try_pack_rgb24_to_gray8(const poppler::image &img, std::vector<uint8_t> &out) {
+    const uint32_t width = static_cast<uint32_t>(img.width());
+    const uint32_t height = static_cast<uint32_t>(img.height());
+    const size_t stride = static_cast<size_t>(img.bytes_per_row());
+    const uint8_t *base_src = reinterpret_cast<const uint8_t *>(img.const_data());
+
+    // Fast sampled probe so colored pages skip writing the gray buffer.
+    const uint32_t step = (height >= 16u) ? (height / 16u) : 1u;
+    for (uint32_t py = 0; py < height; py += step) {
+        if (!rgb24_row_is_grayscale(base_src + static_cast<size_t>(py) * stride, width)) {
+            return false;
+        }
+    }
+
+    const size_t gray_bytes = static_cast<size_t>(width) * static_cast<size_t>(height);
+    out.resize(gray_bytes);
+    uint8_t *base_dst = out.data();
+    const uint32_t n8 = width & ~7u;
+    constexpr uint64_t kWhite8 = UINT64_MAX;
+
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint8_t *src = base_src + static_cast<size_t>(y) * stride;
+        uint8_t *dst = base_dst + static_cast<size_t>(y) * width;
+        uint32_t x = 0;
+        for (; x < n8; x += 8) {
+            const uint8_t *p = src + static_cast<size_t>(x) * 3u;
+            uint64_t w0, w1, w2;
+            std::memcpy(&w0, p, 8);
+            std::memcpy(&w1, p + 8, 8);
+            std::memcpy(&w2, p + 16, 8);
+            if ((w0 & w1 & w2) == kWhite8) {
+                std::memcpy(dst + x, &kWhite8, 8);
+            } else {
+                if (p[0] != p[1] || p[1] != p[2] ||
+                    p[3] != p[4] || p[4] != p[5] ||
+                    p[6] != p[7] || p[7] != p[8] ||
+                    p[9] != p[10] || p[10] != p[11] ||
+                    p[12] != p[13] || p[13] != p[14] ||
+                    p[15] != p[16] || p[16] != p[17] ||
+                    p[18] != p[19] || p[19] != p[20] ||
+                    p[21] != p[22] || p[22] != p[23]) {
+                    return false;
+                }
+                dst[x + 0] = p[0];
+                dst[x + 1] = p[3];
+                dst[x + 2] = p[6];
+                dst[x + 3] = p[9];
+                dst[x + 4] = p[12];
+                dst[x + 5] = p[15];
+                dst[x + 6] = p[18];
+                dst[x + 7] = p[21];
+            }
+        }
+        for (; x < width; ++x) {
+            const uint8_t *p = src + static_cast<size_t>(x) * 3u;
+            if (p[0] != p[1] || p[1] != p[2]) {
+                return false;
+            }
+            dst[x] = p[0];
+        }
+    }
+    return true;
+}
+
+void pack_rgb24_tight(const poppler::image &img, std::vector<uint8_t> &out) {
+    const uint32_t width = static_cast<uint32_t>(img.width());
+    const uint32_t height = static_cast<uint32_t>(img.height());
+    const size_t stride = static_cast<size_t>(img.bytes_per_row());
+    const size_t row_bytes = static_cast<size_t>(width) * 3u;
+    out.resize(row_bytes * static_cast<size_t>(height));
+    const uint8_t *base_src = reinterpret_cast<const uint8_t *>(img.const_data());
+    uint8_t *base_dst = out.data();
+    for (uint32_t y = 0; y < height; ++y) {
+        std::memcpy(base_dst + static_cast<size_t>(y) * row_bytes,
+                    base_src + static_cast<size_t>(y) * stride,
+                    row_bytes);
     }
 }
 
@@ -1123,12 +1234,20 @@ int main(int argc, char **argv) {
     renderer.set_render_hint(poppler::page_renderer::text_hinting, false);
 
     // Send startup handshake once Poppler is initialized and ready.
+    // Default v1 hello flags stay strictly 0x0001 so older clients that reject
+    // unknown hello bits continue working unchanged; compact-capable clients
+    // opt in per child via ENV_ADVERTISE_COMPACT_PIXELS=1.
+    const char *compact_env = std::getenv(ENV_ADVERTISE_COMPACT_PIXELS);
+    const bool advertise_compact =
+        (compact_env != nullptr && std::strcmp(compact_env, "1") == 0);
+
     HelloFrame hello;
     hello.proto_version = PROTO_VERSION;
     hello.poppler_major = static_cast<uint16_t>(v_maj);
     hello.poppler_minor = static_cast<uint16_t>(v_min);
     hello.poppler_micro = static_cast<uint16_t>(v_mic);
-    hello.flags         = HELLO_FLAG_CAN_RENDER;
+    hello.flags         = HELLO_FLAG_CAN_RENDER |
+                          (advertise_compact ? HELLO_FLAG_COMPACT_PIXELS : 0u);
 
     uint8_t hello_raw[HELLO_HEADER_BYTES];
     encode_hello(hello, hello_raw);
@@ -1151,7 +1270,8 @@ int main(int argc, char **argv) {
         }
 
         RequestHeader req;
-        if (!decode_request_header(req_raw, req)) {
+        if (!decode_request_header(req_raw, req) ||
+            (((req.flags & REQ_FLAG_COMPACT_PIXELS) != 0) && !advertise_compact)) {
             send_error(proto_out, 0, Status::InvalidProtocol, "invalid request header magic/version/flags");
             return 11;
         }
@@ -1315,9 +1435,36 @@ int main(int argc, char **argv) {
             continue;
         }
 
-        convert_rgb24_to_rgba8888(image, rgba_buf);
-        if (!send_rgba(proto_out, req.request_id, out_w, out_h, rgba_buf.data(), rgba_buf.size())) {
-            return 15;
+        const bool want_compact = (req.flags & REQ_FLAG_COMPACT_PIXELS) != 0;
+        if (want_compact) {
+            if (try_pack_rgb24_to_gray8(image, rgba_buf)) {
+                if (!send_pixels(proto_out, req.request_id, Status::OkGray8, out_w, out_h,
+                                 rgba_buf.data(), rgba_buf.size())) {
+                    return 15;
+                }
+            } else {
+                const size_t tight_row = static_cast<size_t>(out_w) * 3u;
+                const size_t rgb_bytes = tight_row * static_cast<size_t>(out_h);
+                if (static_cast<size_t>(image.bytes_per_row()) == tight_row) {
+                    if (!send_pixels(proto_out, req.request_id, Status::OkRgb24, out_w, out_h,
+                                     reinterpret_cast<const uint8_t *>(image.const_data()),
+                                     rgb_bytes)) {
+                        return 15;
+                    }
+                } else {
+                    pack_rgb24_tight(image, rgba_buf);
+                    if (!send_pixels(proto_out, req.request_id, Status::OkRgb24, out_w, out_h,
+                                     rgba_buf.data(), rgba_buf.size())) {
+                        return 15;
+                    }
+                }
+            }
+        } else {
+            convert_rgb24_to_rgba8888(image, rgba_buf);
+            if (!send_pixels(proto_out, req.request_id, Status::Ok, out_w, out_h,
+                             rgba_buf.data(), rgba_buf.size())) {
+                return 15;
+            }
         }
         maybe_shrink_warm_buf(rgba_buf);
     }

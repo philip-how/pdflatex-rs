@@ -8,6 +8,20 @@ crate-private `WarmPopplerPreviewRasterizer` backend in `crates/pdflatex-rs`.
 - **Supported scope**: Linux with Poppler `25.03.0` (`libpoppler-cpp.so.2`).
   The worker verifies exact runtime-vs-header Poppler version equality at
   startup and reports `(25, 3, 0)` in its `LRSH` protocol-v1 handshake.
+- **Protocol v1 & compact pixel negotiation**:
+  - By default, the worker emits `LRSH` flags `0x0001` (`HELLO_FLAG_CAN_RENDER`)
+    and accepts standard v1 requests returning `Status::Ok` (`0`) RGBA8888
+    payloads, preserving strict compatibility with older v1 clients that reject
+    unknown handshake bits.
+  - Compact-capable clients pass the per-child environment marker
+    `PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS=1` when spawning the worker
+    (safely ignored by older workers and shell wrappers). When set, the worker
+    advertises `0x0003` (`HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS`)
+    in `LRSH` and accepts `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSQ`,
+    returning lossless `Status::OkGray8` (`0x0100`, 1 byte/pixel) for monochrome
+    pages or `Status::OkRgb24` (`0x0200`, 3 bytes/pixel) for colored pages.
+    Clients still gate `REQ_FLAG_COMPACT_PIXELS` on the worker's advertised
+    `LRSH` capability bit.
 - **Runtime selection**: callers explicitly pass the local executable path to
   `WarmPopplerPreviewRasterizer::start`.
 - **Parity scope**: viewport crops match `pdftoppm` bit-for-bit; full-page

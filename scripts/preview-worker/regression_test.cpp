@@ -74,7 +74,7 @@ struct WorkerResponse {
 
 class WorkerClient {
 public:
-    explicit WorkerClient(const char *path) {
+    explicit WorkerClient(const char *path, bool advertise_compact = false) {
         int in_pipe[2], out_pipe[2];
         if (::pipe2(in_pipe, O_CLOEXEC) != 0 || ::pipe2(out_pipe, O_CLOEXEC) != 0) {
             std::fprintf(stderr, "pipe2 failed\n");
@@ -92,6 +92,11 @@ public:
             ::close(in_pipe[1]);
             ::close(out_pipe[0]);
             ::close(out_pipe[1]);
+            if (advertise_compact) {
+                ::setenv(ENV_ADVERTISE_COMPACT_PIXELS, "1", 1);
+            } else {
+                ::unsetenv(ENV_ADVERTISE_COMPACT_PIXELS);
+            }
             ::execl(path, path, static_cast<char *>(nullptr));
             std::_Exit(127);
         }
@@ -108,17 +113,22 @@ public:
             std::fprintf(stderr, "handshake failed for %s\n", path);
             std::exit(1);
         }
+        hello_flags_ = get_u32_le(hello + 12);
     }
+
+    uint32_t hello_flags() const { return hello_flags_; }
 
     ~WorkerClient() {
         close_and_wait();
     }
 
     WorkerResponse request(const std::vector<uint8_t> &pdf, uint32_t dpi,
-                           bool viewport, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+                           bool viewport, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                           bool compact = false) {
         uint8_t req[REQ_HEADER_BYTES];
         const uint32_t id = next_id_++;
-        const uint16_t flags = viewport ? REQ_FLAG_VIEWPORT : 0u;
+        uint16_t flags = viewport ? REQ_FLAG_VIEWPORT : 0u;
+        if (compact) flags |= REQ_FLAG_COMPACT_PIXELS;
         std::memcpy(req, REQ_MAGIC, 4);
         put_u16_le(req + 4, PROTO_VERSION);
         put_u16_le(req + 6, flags);
@@ -139,13 +149,19 @@ public:
         uint8_t resp_hdr[RESP_HEADER_BYTES];
         if (!read_exact(out_fd_, resp_hdr, RESP_HEADER_BYTES) ||
             std::memcmp(resp_hdr, RESP_MAGIC, 4) != 0 ||
-            get_u16_le(resp_hdr + 4) != PROTO_VERSION ||
-            get_u32_le(resp_hdr + 8) != id) {
+            get_u16_le(resp_hdr + 4) != PROTO_VERSION) {
             std::fprintf(stderr, "invalid response header\n");
             std::exit(1);
         }
         WorkerResponse r;
         r.status = get_u16_le(resp_hdr + 6);
+        const uint32_t resp_id = get_u32_le(resp_hdr + 8);
+        if (resp_id != id &&
+            !(r.status == static_cast<uint16_t>(Status::InvalidProtocol) && resp_id == 0)) {
+            std::fprintf(stderr, "unexpected response id %u (expected %u, status=%u)\n",
+                         resp_id, id, r.status);
+            std::exit(1);
+        }
         r.width  = get_u32_le(resp_hdr + 12);
         r.height = get_u32_le(resp_hdr + 16);
         uint32_t plen = get_u32_le(resp_hdr + 20);
@@ -180,6 +196,7 @@ private:
     int in_fd_ = -1;
     int out_fd_ = -1;
     uint32_t next_id_ = 1;
+    uint32_t hello_flags_ = 0;
 };
 
 // Encode a Type 1 charstring integer.
@@ -527,6 +544,101 @@ int main(int argc, char **argv) {
         auto ra = base.request(lru_pdfs[i], 150, true, 50, 250, 300, 200);
         auto rb = cand.request(lru_pdfs[i], 150, true, 50, 250, 300, 200);
         assert_same_response("lru_post_eviction_rerender", ra, rb, static_cast<uint16_t>(Status::Ok));
+    }
+
+    // 6b. Default v1 handshake compatibility (0x0001) + opted-in compact pixel
+    //     protocol parity (Gray8 on monochrome, Rgb24 on color, odd & even widths).
+    {
+        if (base.hello_flags() != HELLO_FLAG_CAN_RENDER ||
+            cand.hello_flags() != HELLO_FLAG_CAN_RENDER) {
+            std::fprintf(stderr,
+                         "FAIL: default v1 hello flags must be 0x%08x (base=0x%08x cand=0x%08x)\n",
+                         HELLO_FLAG_CAN_RENDER, base.hello_flags(), cand.hello_flags());
+            return 1;
+        }
+
+        // Direct old-client spawn without env opt-in must reject compact request flag.
+        {
+            WorkerClient cand_v1_strict(argv[2], /*advertise_compact=*/false);
+            if (cand_v1_strict.hello_flags() != HELLO_FLAG_CAN_RENDER) {
+                std::fprintf(stderr, "FAIL: strict v1 spawn advertised unexpected flags 0x%08x\n",
+                             cand_v1_strict.hello_flags());
+                return 1;
+            }
+            auto rejected = cand_v1_strict.request(pdf_edit1, 150, true, 50, 200, 399, 251, /*compact=*/true);
+            if (rejected.status != static_cast<uint16_t>(Status::InvalidProtocol)) {
+                std::fprintf(stderr, "FAIL: non-opted-in worker accepted compact request (status=%u)\n",
+                             rejected.status);
+                return 1;
+            }
+        }
+
+        WorkerClient cand_compact(argv[2], /*advertise_compact=*/true);
+        if (cand_compact.hello_flags() != (HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS)) {
+            std::fprintf(stderr, "FAIL: opted-in compact hello flags=0x%08x (expected 0x%08x)\n",
+                         cand_compact.hello_flags(),
+                         HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS);
+            return 1;
+        }
+
+        auto expand_compact_to_rgba = [](const WorkerResponse &r) -> std::vector<uint8_t> {
+            const size_t pixels = static_cast<size_t>(r.width) * static_cast<size_t>(r.height);
+            std::vector<uint8_t> out(pixels * 4u);
+            if (r.status == static_cast<uint16_t>(Status::OkGray8)) {
+                if (r.payload.size() != pixels) {
+                    std::fprintf(stderr, "FAIL: OkGray8 payload size mismatch\n");
+                    std::exit(1);
+                }
+                for (size_t i = 0; i < pixels; ++i) {
+                    out[i * 4 + 0] = r.payload[i];
+                    out[i * 4 + 1] = r.payload[i];
+                    out[i * 4 + 2] = r.payload[i];
+                    out[i * 4 + 3] = 255u;
+                }
+            } else if (r.status == static_cast<uint16_t>(Status::OkRgb24)) {
+                if (r.payload.size() != pixels * 3u) {
+                    std::fprintf(stderr, "FAIL: OkRgb24 payload size mismatch\n");
+                    std::exit(1);
+                }
+                for (size_t i = 0; i < pixels; ++i) {
+                    out[i * 4 + 0] = r.payload[i * 3 + 0];
+                    out[i * 4 + 1] = r.payload[i * 3 + 1];
+                    out[i * 4 + 2] = r.payload[i * 3 + 2];
+                    out[i * 4 + 3] = 255u;
+                }
+            } else {
+                std::fprintf(stderr, "FAIL: unexpected compact status %u\n", r.status);
+                std::exit(1);
+            }
+            return out;
+        };
+
+        auto mono_ref = base.request(pdf_edit1, 150, true, 50, 200, 399, 251);
+        auto mono_cmp = cand_compact.request(pdf_edit1, 150, true, 50, 200, 399, 251, /*compact=*/true);
+        if (mono_cmp.status != static_cast<uint16_t>(Status::OkGray8) ||
+            mono_cmp.width != mono_ref.width || mono_cmp.height != mono_ref.height ||
+            expand_compact_to_rgba(mono_cmp) != mono_ref.payload) {
+            std::fprintf(stderr, "FAIL: compact monochrome Gray8 parity mismatch\n");
+            return 1;
+        }
+
+        auto pdf_color = build_one_page_pdf(
+            font_v1, "0.8 0.1 0.2 rg 60 220 120 40 re f 0 0 0 rg BT /F1 32 Tf 40 200 Td (ABC) Tj ET");
+        for (uint32_t vw : {399u, 400u}) {
+            auto col_ref = base.request(pdf_color, 150, true, 50, 200, vw, 251);
+            auto col_cmp = cand_compact.request(pdf_color, 150, true, 50, 200, vw, 251, /*compact=*/true);
+            if (col_cmp.status != static_cast<uint16_t>(Status::OkRgb24) ||
+                col_cmp.width != col_ref.width || col_cmp.height != col_ref.height ||
+                expand_compact_to_rgba(col_cmp) != col_ref.payload) {
+                std::fprintf(stderr, "FAIL: compact color Rgb24 parity mismatch (vw=%u)\n", vw);
+                return 1;
+            }
+        }
+        int rc_compact = cand_compact.close_and_wait();
+        if (rc_compact != 0) {
+            std::fprintf(stderr, "FAIL: compact worker clean EOF exit code=%d\n", rc_compact);
+            return 1;
+        }
     }
 
     // 7. Optional real PDFs passed on CLI (render twice each: cold + warm, viewport + full-page)

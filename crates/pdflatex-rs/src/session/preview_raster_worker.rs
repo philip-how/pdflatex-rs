@@ -25,6 +25,14 @@
 //!   `poppler-cpp`'s native fractional-pixel rounding (which can differ by 1 px
 //!   on fractional page edges from `pdftoppm`'s `ceil`, with identical pixels
 //!   across the overlapping region).
+//! - Protocol negotiation: default `LRSH` v1 hello flags stay strictly `0x0001`
+//!   so older clients remain compatible with newer workers. This client sets
+//!   the per-child environment marker
+//!   `PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS=1` on spawn (ignored by older
+//!   workers/wrappers) and sends `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) only when
+//!   the worker advertises `HELLO_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSH`,
+//!   accepting `Status::OkGray8` (`0x0100`) / `Status::OkRgb24` (`0x0200`)
+//!   strictly in response to opted-in compact requests.
 //! - Kills (`SIGKILL`), reaps, and marks the client unusable on any framing
 //!   violation, timeout, limit violation, unexpected EOF, dimension mismatch,
 //!   or I/O error; subsequent requests fail closed with
@@ -56,7 +64,12 @@ mod wire {
     pub(super) const RESP_HEADER_BYTES: usize = 24;
 
     pub(super) const HELLO_FLAG_CAN_RENDER: u32 = 0x0001;
+    pub(super) const HELLO_FLAG_COMPACT_PIXELS: u32 = 0x0002;
+    pub(super) const HELLO_KNOWN_FLAGS: u32 = HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS;
     pub(super) const REQ_FLAG_VIEWPORT: u16 = 0x0001;
+    pub(super) const REQ_FLAG_COMPACT_PIXELS: u16 = 0x0002;
+    pub(super) const ENV_ADVERTISE_COMPACT_PIXELS: &str =
+        "PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS";
 
     pub(super) const WORKER_MAX_PDF_BYTES: usize = 32 * 1024 * 1024;
     pub(super) const WORKER_MAX_DPI: u32 = 600;
@@ -72,6 +85,8 @@ mod wire {
     pub(super) const STATUS_INVALID_GEOMETRY: u16 = 3;
     pub(super) const STATUS_RENDER_FAILED: u16 = 4;
     pub(super) const STATUS_INTERNAL_ERROR: u16 = 5;
+    pub(super) const STATUS_OK_GRAY8: u16 = 0x0100;
+    pub(super) const STATUS_OK_RGB24: u16 = 0x0200;
 
     pub(super) fn get_u16_le(src: &[u8]) -> u16 {
         u16::from_le_bytes([src[0], src[1]])
@@ -109,6 +124,21 @@ impl PreviewRasterBackend {
             PreviewRasterBackend::WarmWorker(worker) => worker.rasterize_preview(preview, request),
         }
     }
+
+    pub(crate) fn rasterize_preview_compact(
+        &mut self,
+        preview: &PausedPagePreview,
+        request: PreviewRasterRequest,
+    ) -> Result<PreviewRasterResult, PreviewRasterError> {
+        match self {
+            PreviewRasterBackend::SingleShot(rasterizer) => {
+                rasterizer.rasterize_preview_compact(preview, request)
+            }
+            PreviewRasterBackend::WarmWorker(worker) => {
+                worker.rasterize_preview_compact(preview, request)
+            }
+        }
+    }
 }
 
 struct CachedPreviewFrame {
@@ -132,6 +162,7 @@ struct CachedPreviewFrame {
 pub(crate) struct CachedPreviewRasterBackend {
     backend: PreviewRasterBackend,
     last_frame: Option<CachedPreviewFrame>,
+    prefer_compact: bool,
 }
 
 impl CachedPreviewRasterBackend {
@@ -139,6 +170,18 @@ impl CachedPreviewRasterBackend {
         Self {
             backend,
             last_frame: None,
+            prefer_compact: false,
+        }
+    }
+
+    /// Opt in to compact lossless `Gray8`/`Rgb24` pixel frames when supported
+    /// by the underlying raster backend (falling back automatically to RGBA8888
+    /// for older v1 workers).
+    pub(crate) fn new_compact(backend: PreviewRasterBackend) -> Self {
+        Self {
+            backend,
+            last_frame: None,
+            prefer_compact: true,
         }
     }
 
@@ -215,7 +258,12 @@ impl CachedPreviewRasterBackend {
             return Ok((Arc::clone(&entry.raster), true));
         }
 
-        match self.backend.rasterize_preview(preview, request) {
+        let render_res = if self.prefer_compact {
+            self.backend.rasterize_preview_compact(preview, request)
+        } else {
+            self.backend.rasterize_preview(preview, request)
+        };
+        match render_res {
             Ok(result) => {
                 let raster = Arc::new(result);
                 self.last_frame = Some(CachedPreviewFrame {
@@ -351,7 +399,19 @@ impl WarmPopplerPreviewRasterizer {
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
         validate_preview_viewport_bounds(preview, request)?;
-        self.rasterize_bytes(&preview.bytes, request)
+        self.rasterize_bytes(&preview.bytes, request, false)
+    }
+
+    /// Rasterize into compact `Gray8`/`Rgb24` pixels when the worker advertised
+    /// `HELLO_FLAG_COMPACT_PIXELS`, otherwise fall back cleanly to v1 RGBA8888.
+    pub(crate) fn rasterize_preview_compact(
+        &mut self,
+        preview: &PausedPagePreview,
+        request: PreviewRasterRequest,
+    ) -> Result<PreviewRasterResult, PreviewRasterError> {
+        self.ensure_ready()?;
+        validate_preview_viewport_bounds(preview, request)?;
+        self.rasterize_bytes(&preview.bytes, request, true)
     }
 
     #[cfg(test)]
@@ -361,7 +421,29 @@ impl WarmPopplerPreviewRasterizer {
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
-        self.rasterize_bytes(pdf_bytes, request)
+        self.rasterize_bytes(pdf_bytes, request, false)
+    }
+
+    #[cfg(test)]
+    pub(super) fn rasterize_pdf_bytes_compact(
+        &mut self,
+        pdf_bytes: &[u8],
+        request: PreviewRasterRequest,
+    ) -> Result<PreviewRasterResult, PreviewRasterError> {
+        self.ensure_ready()?;
+        self.rasterize_bytes(pdf_bytes, request, true)
+    }
+
+    #[cfg(test)]
+    pub(super) fn supports_compact_pixels(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            matches!(&self.state, linux_impl::WorkerState::Ready(live) if live.supports_compact_pixels())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
     }
 
     /// Gracefully close the worker stdin pipe and wait for clean exit within
@@ -422,10 +504,11 @@ impl WarmPopplerPreviewRasterizer {
         &mut self,
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
+        allow_compact: bool,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         #[cfg(not(target_os = "linux"))]
         {
-            let _ = (pdf_bytes, request);
+            let _ = (pdf_bytes, request, allow_compact);
             Err(PreviewRasterError::UnsupportedPlatform(
                 "warm Poppler preview worker requires Linux",
             ))
@@ -439,6 +522,7 @@ impl WarmPopplerPreviewRasterizer {
                 self.limits,
                 pdf_bytes,
                 request,
+                allow_compact,
             )
         }
     }
@@ -464,9 +548,10 @@ mod linux_impl {
     use std::time::Instant;
 
     use super::super::preview_raster::{
-        ChildGuard, DrainOutcome, PreviewRasterError, PreviewRasterLimits, PreviewRasterRegion,
-        PreviewRasterRequest, PreviewRasterResult, drain_pipe, set_nonblocking, validate_limits,
-        validate_output_dimensions, validate_request_common, wait_child_exit_before_deadline,
+        ChildGuard, DrainOutcome, PreviewCompactPixels, PreviewRasterError, PreviewRasterLimits,
+        PreviewRasterRegion, PreviewRasterRequest, PreviewRasterResult, drain_pipe,
+        set_nonblocking, set_pipe_capacity, validate_limits, validate_output_dimensions,
+        validate_request_common, wait_child_exit_before_deadline,
     };
     use super::wire::*;
     use super::{SUPPORTED_POPPLER_VERSION, WORKER_PROTO_VERSION};
@@ -483,11 +568,17 @@ mod linux_impl {
         stderr: Option<ChildStderr>,
         guard: ChildGuard,
         next_request_id: u32,
+        supports_compact_pixels: bool,
     }
 
     impl LiveWorker {
         pub(super) fn pid(&self) -> Option<u32> {
             self.guard.pid()
+        }
+
+        #[cfg(test)]
+        pub(super) fn supports_compact_pixels(&self) -> bool {
+            self.supports_compact_pixels
         }
 
         pub(super) fn kill_and_reap(&mut self) {
@@ -925,6 +1016,7 @@ mod linux_impl {
 
         let mut cmd = Command::new(worker_path);
         cmd.args(args)
+            .env(ENV_ADVERTISE_COMPACT_PIXELS, "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -944,7 +1036,9 @@ mod linux_impl {
             .ok_or_else(|| PreviewRasterError::Spawn("missing worker stderr pipe".into()))?;
 
         set_nonblocking(stdin.as_raw_fd())?;
+        set_pipe_capacity(stdin.as_raw_fd(), 256 * 1024);
         set_nonblocking(stdout.as_raw_fd())?;
+        set_pipe_capacity(stdout.as_raw_fd(), 1024 * 1024);
         set_nonblocking(stderr.as_raw_fd())?;
 
         let mut live = LiveWorker {
@@ -953,6 +1047,7 @@ mod linux_impl {
             stderr: Some(stderr),
             guard,
             next_request_id: 1,
+            supports_compact_pixels: false,
         };
 
         let mut stderr_buf = Vec::new();
@@ -1009,12 +1104,13 @@ mod linux_impl {
                 "worker reports can_render=false".into(),
             ));
         }
-        if (flags & !HELLO_FLAG_CAN_RENDER) != 0 {
+        if (flags & !HELLO_KNOWN_FLAGS) != 0 {
             live.kill_and_reap();
             return Err(PreviewRasterError::WorkerHandshake(format!(
                 "worker reported unknown handshake flags 0x{flags:08x}"
             )));
         }
+        live.supports_compact_pixels = (flags & HELLO_FLAG_COMPACT_PIXELS) != 0;
         if poppler_version != SUPPORTED_POPPLER_VERSION {
             live.kill_and_reap();
             return Err(PreviewRasterError::WorkerHandshake(format!(
@@ -1106,6 +1202,7 @@ mod linux_impl {
         limits: PreviewRasterLimits,
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
+        allow_compact: bool,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         let timeout_ms = validate_limits(limits)?;
 
@@ -1142,7 +1239,7 @@ mod linux_impl {
             PreviewRasterError::InvalidGeometry("raster timeout exceeds clock range".into())
         })?;
 
-        let req_id = match state {
+        let (req_id, request_compact) = match state {
             WorkerState::Ready(live) => {
                 if live.next_request_id == 0 {
                     return Err(PreviewRasterError::WorkerUnavailable(
@@ -1151,7 +1248,7 @@ mod linux_impl {
                 }
                 let id = live.next_request_id;
                 live.next_request_id = id.checked_add(1).unwrap_or(0);
-                id
+                (id, allow_compact && live.supports_compact_pixels)
             }
             WorkerState::Closed => {
                 return Err(PreviewRasterError::WorkerUnavailable(
@@ -1166,12 +1263,15 @@ mod linux_impl {
         };
 
         let mut req_raw = [0u8; REQ_HEADER_BYTES];
-        let (flags, x, y, width, height) = match request.region {
+        let (mut flags, x, y, width, height) = match request.region {
             PreviewRasterRegion::FullPage => (0u16, 0u32, 0u32, 0u32, 0u32),
             PreviewRasterRegion::Viewport(vp) => {
                 (REQ_FLAG_VIEWPORT, vp.x, vp.y, vp.width, vp.height)
             }
         };
+        if request_compact {
+            flags |= REQ_FLAG_COMPACT_PIXELS;
+        }
         req_raw[0..4].copy_from_slice(&REQ_MAGIC);
         req_raw[4..6].copy_from_slice(&WORKER_PROTO_VERSION.to_le_bytes());
         req_raw[6..8].copy_from_slice(&flags.to_le_bytes());
@@ -1263,7 +1363,23 @@ mod linux_impl {
             ));
         }
 
-        if resp_status != STATUS_OK {
+        let is_ok_status = match resp_status {
+            STATUS_OK => true,
+            STATUS_OK_GRAY8 | STATUS_OK_RGB24 => {
+                if !request_compact {
+                    return Err(poison(
+                        state,
+                        PreviewRasterError::WorkerProtocol(format!(
+                            "worker sent unsolicited compact pixel status 0x{resp_status:04x}"
+                        )),
+                    ));
+                }
+                true
+            }
+            _ => false,
+        };
+
+        if !is_ok_status {
             if resp_status > STATUS_INTERNAL_ERROR {
                 return Err(poison(
                     state,
@@ -1335,13 +1451,25 @@ mod linux_impl {
             };
         }
 
-        // STATUS_OK: validate length, non-zero dims, viewport/limit dims, and
-        // exact RGBA byte length BEFORE allocating the pixel buffer.
-        if resp_payload_len > effective_max_rgba {
+        // OK status: validate length, non-zero dims, viewport/limit dims, and
+        // exact pixel byte length BEFORE allocating the pixel buffer.
+        let (bytes_per_pixel, max_payload_bytes, format_label) = match resp_status {
+            STATUS_OK => (4usize, effective_max_rgba, "RGBA"),
+            STATUS_OK_RGB24 => (
+                3usize,
+                effective_max_pixels
+                    .saturating_mul(3)
+                    .min(WORKER_MAX_PIXELS * 3),
+                "RGB24",
+            ),
+            STATUS_OK_GRAY8 => (1usize, effective_max_pixels.min(WORKER_MAX_PIXELS), "Gray8"),
+            _ => unreachable!("checked is_ok_status above"),
+        };
+        if resp_payload_len > max_payload_bytes {
             return Err(poison(
                 state,
                 PreviewRasterError::OutputLimitExceeded {
-                    limit: effective_max_rgba,
+                    limit: max_payload_bytes,
                 },
             ));
         }
@@ -1364,29 +1492,29 @@ mod linux_impl {
             Ok(pixels) => pixels,
             Err(err) => return Err(poison(state, err)),
         };
-        let Some(expected_rgba) = pixels.checked_mul(4) else {
+        let Some(expected_bytes) = pixels.checked_mul(bytes_per_pixel) else {
             return Err(poison(
                 state,
-                PreviewRasterError::WorkerProtocol("RGBA byte count overflow".into()),
+                PreviewRasterError::WorkerProtocol(format!("{format_label} byte count overflow")),
             ));
         };
-        if resp_payload_len != expected_rgba {
+        if resp_payload_len != expected_bytes {
             return Err(poison(
                 state,
                 PreviewRasterError::WorkerProtocol(format!(
-                    "worker RGBA payload length {resp_payload_len} does not match expected {expected_rgba} for {resp_width}x{resp_height}"
+                    "worker {format_label} payload length {resp_payload_len} does not match expected {expected_bytes} for {resp_width}x{resp_height}"
                 )),
             ));
         }
 
-        let mut rgba = vec![0u8; expected_rgba];
+        let mut payload = vec![0u8; expected_bytes];
         {
             let WorkerState::Ready(live) = state else {
                 unreachable!("state still Ready");
             };
             match read_exact_deadline(
                 live,
-                &mut rgba,
+                &mut payload,
                 &mut stderr_buf,
                 limits.max_stderr_bytes,
                 deadline,
@@ -1409,12 +1537,26 @@ mod linux_impl {
             return Err(poison(state, PreviewRasterError::Timeout { timeout_ms }));
         }
 
+        let (rgba, compact) = match resp_status {
+            STATUS_OK => (payload, None),
+            STATUS_OK_GRAY8 => (Vec::new(), Some(PreviewCompactPixels::Gray8(payload))),
+            STATUS_OK_RGB24 => (
+                Vec::new(),
+                Some(PreviewCompactPixels::Rgb24 {
+                    bytes: payload,
+                    known_non_gray: true,
+                }),
+            ),
+            _ => unreachable!("checked is_ok_status above"),
+        };
+
         Ok(PreviewRasterResult {
             width: resp_width,
             height: resp_height,
             dpi: request.dpi,
             region: request.region,
             rgba,
+            compact,
         })
     }
 

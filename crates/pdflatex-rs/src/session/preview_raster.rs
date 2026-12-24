@@ -112,15 +112,62 @@ impl Default for PreviewRasterLimits {
     }
 }
 
-/// Bounded RGBA8888 bitmap produced by [`PopplerPreviewRasterizer`].
+/// Compact lossless pixel storage used by the CLI PNG preview path to avoid
+/// redundant RGBA8888 expansion and alpha-channel pipe traffic.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PreviewCompactPixels {
+    /// Tightly-packed 8-bit grayscale (`width * height` bytes), representing `(g, g, g, 255)`.
+    Gray8(Vec<u8>),
+    /// Tightly-packed 8-bit RGB (`width * height * 3` bytes), representing `(r, g, b, 255)`.
+    /// `known_non_gray` is true when the producer already observed a non-gray pixel.
+    Rgb24 { bytes: Vec<u8>, known_non_gray: bool },
+}
+
+/// Bounded bitmap produced by [`PopplerPreviewRasterizer`] or
+/// [`super::preview_raster_worker::WarmPopplerPreviewRasterizer`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PreviewRasterResult {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) dpi: u32,
     pub(crate) region: PreviewRasterRegion,
-    /// Tightly-packed RGBA8888 pixels (`width * height * 4` bytes, alpha = 255).
+    /// Tightly-packed RGBA8888 pixels (`width * height * 4` bytes, alpha = 255),
+    /// or empty when `compact` carries the exact pixel payload.
     pub(crate) rgba: Vec<u8>,
+    /// Compact lossless pixel storage (`Gray8` or `Rgb24`) when requested by the
+    /// CLI PNG encoder.
+    pub(crate) compact: Option<PreviewCompactPixels>,
+}
+
+impl PreviewRasterResult {
+    /// Materialize tightly-packed RGBA8888 pixels (alpha = 255) regardless of
+    /// whether this frame is stored compactly or as RGBA8888.
+    #[cfg(test)]
+    pub(crate) fn to_rgba_vec(&self) -> Vec<u8> {
+        match &self.compact {
+            None => self.rgba.clone(),
+            Some(PreviewCompactPixels::Gray8(gray)) => {
+                let mut out = vec![0u8; gray.len() * 4];
+                for (&g, dst) in gray.iter().zip(out.chunks_exact_mut(4)) {
+                    dst[0] = g;
+                    dst[1] = g;
+                    dst[2] = g;
+                    dst[3] = 255;
+                }
+                out
+            }
+            Some(PreviewCompactPixels::Rgb24 { bytes, .. }) => {
+                let mut out = vec![0u8; (bytes.len() / 3) * 4];
+                for (rgb, dst) in bytes.chunks_exact(3).zip(out.chunks_exact_mut(4)) {
+                    dst[0] = rgb[0];
+                    dst[1] = rgb[1];
+                    dst[2] = rgb[2];
+                    dst[3] = 255;
+                }
+                out
+            }
+        }
+    }
 }
 
 /// Typed fail-closed error for in-memory preview rasterization.
@@ -295,7 +342,18 @@ impl PopplerPreviewRasterizer {
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         validate_preview_viewport_bounds(preview, request)?;
-        self.rasterize_bytes(&preview.bytes, request)
+        self.rasterize_bytes(&preview.bytes, request, false)
+    }
+
+    /// Rasterize an already-exported [`PausedPagePreview`] into compact RGB24
+    /// pixels directly from `pdftoppm`'s P6 stream without RGBA8888 expansion.
+    pub(crate) fn rasterize_preview_compact(
+        &self,
+        preview: &PausedPagePreview,
+        request: PreviewRasterRequest,
+    ) -> Result<PreviewRasterResult, PreviewRasterError> {
+        validate_preview_viewport_bounds(preview, request)?;
+        self.rasterize_bytes(&preview.bytes, request, true)
     }
 
     #[cfg(test)]
@@ -304,13 +362,14 @@ impl PopplerPreviewRasterizer {
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
-        self.rasterize_bytes(pdf_bytes, request)
+        self.rasterize_bytes(pdf_bytes, request, false)
     }
 
     fn rasterize_bytes(
         &self,
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
+        compact: bool,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         let validated = validate_inputs(pdf_bytes, request, self.limits)?;
         let ppm = run_pdftoppm_in_memory(
@@ -321,7 +380,11 @@ impl PopplerPreviewRasterizer {
             validated.effective_max_stdout,
             validated.initial_stdout_capacity,
         )?;
-        parse_p6_to_rgba(&ppm, request, self.limits)
+        if compact {
+            parse_p6_to_compact(ppm, request, self.limits)
+        } else {
+            parse_p6_to_rgba(&ppm, request, self.limits)
+        }
     }
 }
 
@@ -573,11 +636,11 @@ fn validate_inputs(
     }
 }
 
-pub(crate) fn parse_p6_to_rgba(
+fn parse_p6_header(
     ppm: &[u8],
     request: PreviewRasterRequest,
     limits: PreviewRasterLimits,
-) -> Result<PreviewRasterResult, PreviewRasterError> {
+) -> Result<(u32, u32, usize, usize), PreviewRasterError> {
     if ppm.len() < 3 || &ppm[..2] != b"P6" {
         return Err(PreviewRasterError::MalformedP6(
             "stream does not start with P6 magic".into(),
@@ -623,21 +686,26 @@ pub(crate) fn parse_p6_to_rgba(
     let expected_rgb = pixels
         .checked_mul(3)
         .ok_or_else(|| PreviewRasterError::MalformedP6("P6 RGB byte count overflow".into()))?;
+    let payload_len = ppm.len() - pos;
+    if payload_len != expected_rgb {
+        return Err(PreviewRasterError::MalformedP6(format!(
+            "P6 payload length {payload_len} does not match expected {expected_rgb} for {width}x{height}"
+        )));
+    }
+    Ok((width, height, pixels, pos))
+}
+
+pub(crate) fn parse_p6_to_rgba(
+    ppm: &[u8],
+    request: PreviewRasterRequest,
+    limits: PreviewRasterLimits,
+) -> Result<PreviewRasterResult, PreviewRasterError> {
+    let (width, height, pixels, pos) = parse_p6_header(ppm, request, limits)?;
     let expected_rgba = pixels
         .checked_mul(4)
         .ok_or_else(|| PreviewRasterError::MalformedP6("P6 RGBA byte count overflow".into()))?;
 
     let payload = &ppm[pos..];
-    if payload.len() != expected_rgb {
-        return Err(PreviewRasterError::MalformedP6(format!(
-            "P6 payload length {} does not match expected {} for {}x{}",
-            payload.len(),
-            expected_rgb,
-            width,
-            height
-        )));
-    }
-
     let mut rgba = vec![0u8; expected_rgba];
     for (rgb, dst) in payload.chunks_exact(3).zip(rgba.chunks_exact_mut(4)) {
         dst[0] = rgb[0];
@@ -652,6 +720,29 @@ pub(crate) fn parse_p6_to_rgba(
         dpi: request.dpi,
         region: request.region,
         rgba,
+        compact: None,
+    })
+}
+
+pub(crate) fn parse_p6_to_compact(
+    mut ppm: Vec<u8>,
+    request: PreviewRasterRequest,
+    limits: PreviewRasterLimits,
+) -> Result<PreviewRasterResult, PreviewRasterError> {
+    let (width, height, _pixels, pos) = parse_p6_header(&ppm, request, limits)?;
+    let payload_len = ppm.len() - pos;
+    ppm.copy_within(pos.., 0);
+    ppm.truncate(payload_len);
+    Ok(PreviewRasterResult {
+        width,
+        height,
+        dpi: request.dpi,
+        region: request.region,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Rgb24 {
+            bytes: ppm,
+            known_non_gray: false,
+        }),
     })
 }
 
@@ -774,6 +865,13 @@ impl Drop for ChildGuard {
     fn drop(&mut self) {
         self.kill_and_reap();
     }
+}
+
+#[cfg(target_os = "linux")]
+pub(super) fn set_pipe_capacity(fd: std::os::fd::RawFd, bytes: libc::c_int) {
+    // Best-effort pipe enlargement; kernel enforces /proc/sys/fs/pipe-max-size
+    // and ignores/rejects unsupported requests without harming correctness.
+    let _ = unsafe { libc::fcntl(fd, libc::F_SETPIPE_SZ, bytes) };
 }
 
 #[cfg(target_os = "linux")]
@@ -995,13 +1093,14 @@ fn run_pdftoppm_in_memory(
         .ok_or_else(|| PreviewRasterError::Spawn("missing child stderr pipe".into()))?;
 
     set_nonblocking(stdout_pipe.as_raw_fd())?;
+    set_pipe_capacity(stdout_pipe.as_raw_fd(), 1024 * 1024);
     set_nonblocking(stderr_pipe.as_raw_fd())?;
 
     let mut stdout_open = Some(stdout_pipe);
     let mut stderr_open = Some(stderr_pipe);
     let mut stdout_buf = Vec::with_capacity(initial_stdout_capacity);
     let mut stderr_buf = Vec::new();
-    let mut scratch = [0u8; 16 * 1024];
+    let mut scratch = [0u8; 64 * 1024];
 
     while stdout_open.is_some() || stderr_open.is_some() {
         let now = Instant::now();

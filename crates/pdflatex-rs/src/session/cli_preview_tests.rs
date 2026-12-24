@@ -8,13 +8,17 @@ use crate::shellescape::ShellEscapeMode;
 
 use super::cli_preview::{
     AttemptWatchFacts, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot, ObservedInputFact, ParsedCliAction,
-    PreviewConfig, PreviewMode, PreviewRunError, PreviewRunner, WatchBaseline, WatchLoopState,
-    WatchStepOutcome, encode_rgba_as_rgb_png, parse_preview_args, plan_initial_checkpoints,
-    summarize_tex_error, validate_job_name, validate_output_path, write_file_atomic,
+    PngDeflateCache, PreviewConfig, PreviewMode, PreviewRunError, PreviewRunner, WatchBaseline,
+    WatchLoopState, WatchStepOutcome, encode_preview_raster_as_png, encode_rgba_as_rgb_png,
+    parse_preview_args, plan_initial_checkpoints, summarize_tex_error, validate_job_name,
+    validate_output_path, write_file_atomic,
 };
 #[cfg(target_os = "linux")]
 use super::cli_preview::WatchEventState;
-use super::preview_raster::{PreviewRasterLimits, PreviewRasterRequest, parse_p6_to_rgba};
+use super::preview_raster::{
+    PreviewCompactPixels, PreviewRasterLimits, PreviewRasterRegion, PreviewRasterRequest,
+    PreviewRasterResult, parse_p6_to_rgba,
+};
 use super::preview_tests::{
     ARTICLE_SOURCE, EDITED_MARKERS, ORIGINAL_MARKER, PDFTOPPM, build_article_template,
     require_format, run_clean_oracle,
@@ -2180,4 +2184,99 @@ fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
 
     runner.shutdown().expect("shutdown watch viewport runner");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn cli_preview_compact_png_encoding_matches_rgba_across_gray_and_color() {
+    let mut cache = PngDeflateCache::new();
+    // Non-multiple-of-8 width and >16 rows so sampled probe, 8-pixel white fast
+    // path, tail pixels, and unsampled color rows are all exercised.
+    let width = 19u32;
+    let height = 35u32;
+    let n = (width * height) as usize;
+
+    // 1. Monochrome image (mostly white with dark ink pixels across rows).
+    let mut gray = vec![255u8; n];
+    gray[0] = 0;
+    gray[18] = 42;
+    gray[19 * 17 + 11] = 128;
+    gray[n - 1] = 7;
+    let mut gray_rgb = Vec::with_capacity(n * 3);
+    let mut gray_rgba = Vec::with_capacity(n * 4);
+    for &g in &gray {
+        gray_rgb.extend_from_slice(&[g, g, g]);
+        gray_rgba.extend_from_slice(&[g, g, g, 255]);
+    }
+    let expected_png = encode_rgba_as_rgb_png(width, height, &gray_rgba).expect("rgba gray png");
+    let (_, _, expected_rgb) = decode_rgb_png(&expected_png);
+    assert_eq!(expected_rgb, gray_rgb);
+
+    let from_gray8 = PreviewRasterResult {
+        width,
+        height,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Gray8(gray.clone())),
+    };
+    let png_gray8 = encode_preview_raster_as_png(&from_gray8, &mut cache).expect("gray8 png");
+    assert_eq!(png_gray8[25], 0, "Gray8 must emit PNG color type 0");
+    assert_eq!(decode_rgb_png(&png_gray8), (width, height, gray_rgb.clone()));
+
+    let from_rgb_probe = PreviewRasterResult {
+        width,
+        height,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Rgb24 {
+            bytes: gray_rgb.clone(),
+            known_non_gray: false,
+        }),
+    };
+    let png_rgb_probe =
+        encode_preview_raster_as_png(&from_rgb_probe, &mut cache).expect("rgb24 gray png");
+    assert_eq!(png_rgb_probe[25], 0, "monochrome RGB24 must emit PNG color type 0");
+    assert_eq!(decode_rgb_png(&png_rgb_probe), (width, height, gray_rgb));
+
+    // 2. Color image where the ONLY non-gray pixel sits on a non-sampled row (row 1).
+    let mut color_rgb = vec![255u8; n * 3];
+    let idx = (1 * (width as usize) + 13) * 3;
+    color_rgb[idx] = 200;
+    color_rgb[idx + 1] = 20;
+    color_rgb[idx + 2] = 40;
+    let mut color_rgba = Vec::with_capacity(n * 4);
+    for px in color_rgb.chunks_exact(3) {
+        color_rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+    }
+
+    for known_non_gray in [false, true] {
+        let frame = PreviewRasterResult {
+            width,
+            height,
+            dpi: 150,
+            region: PreviewRasterRegion::FullPage,
+            rgba: Vec::new(),
+            compact: Some(PreviewCompactPixels::Rgb24 {
+                bytes: color_rgb.clone(),
+                known_non_gray,
+            }),
+        };
+        let png = encode_preview_raster_as_png(&frame, &mut cache).expect("color rgb24 png");
+        assert_eq!(png[25], 2, "color RGB24 must emit PNG color type 2");
+        assert_eq!(decode_rgb_png(&png), (width, height, color_rgb.clone()));
+    }
+
+    // 3. Reusing the same Deflate cache back on RGBA8888 stays exact.
+    let from_rgba = PreviewRasterResult {
+        width,
+        height,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: color_rgba,
+        compact: None,
+    };
+    let png_rgba = encode_preview_raster_as_png(&from_rgba, &mut cache).expect("rgba color png");
+    assert_eq!(png_rgba[25], 2);
+    assert_eq!(decode_rgb_png(&png_rgba), (width, height, color_rgb));
 }
