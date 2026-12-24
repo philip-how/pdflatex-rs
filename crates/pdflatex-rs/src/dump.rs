@@ -739,6 +739,7 @@ fn scrub_loaded_state(state: &mut State, max_print_line: usize) {
     state.first = 1;
     state.in_open = 0;
     state.files = Vec::<FileData>::new();
+    state.shared_file_lines = None;
     state.pseudo_files.clear();
     state.read_open = [READ_CLOSED; 17];
     state.param_stack.clear();
@@ -1147,5 +1148,76 @@ mod tests {
                 .is_err(),
             "truncated footer must fail closed"
         );
+    }
+
+    #[test]
+    fn format_state_capture_materializes_shared_file_lines_byte_identically() {
+        let make_vm = || {
+            let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+            vm.files.push(FileData {
+                name: "main".to_string(),
+                display: "./main.tex".to_string(),
+                lines: vec![b"\\documentclass{article}".to_vec(), b"hello".to_vec()],
+                next: 1,
+            });
+            vm.files.push(FileData {
+                name: "pkg".to_string(),
+                display: "./pkg.sty".to_string(),
+                lines: vec![b"\\def\\foo{bar}".to_vec(), b"\\endinput".to_vec()],
+                next: 2,
+            });
+            vm.files.push(FileData {
+                name: "empty".to_string(),
+                display: "./empty.tex".to_string(),
+                lines: Vec::new(),
+                next: 0,
+            });
+            vm.files.push(FileData {
+                name: "chap".to_string(),
+                display: "./chap.tex".to_string(),
+                lines: vec![b"line1".to_vec(), b"line2".to_vec(), b"line3".to_vec()],
+                next: 1,
+            });
+            vm
+        };
+
+        let unshared = make_vm();
+        let mut frozen = make_vm();
+        frozen.pdf = unshared.pdf.clone();
+        frozen.eqtb.set_int_par(YEAR_CODE, unshared.eqtb.int_par(YEAR_CODE));
+        frozen.eqtb.set_int_par(MONTH_CODE, unshared.eqtb.int_par(MONTH_CODE));
+        frozen.eqtb.set_int_par(DAY_CODE, unshared.eqtb.int_par(DAY_CODE));
+        frozen.eqtb.set_int_par(TIME_CODE, unshared.eqtb.int_par(TIME_CODE));
+        frozen.state.freeze_shared_files();
+        assert!(frozen.state.shared_file_lines.is_some());
+        assert_eq!(frozen.files[0].lines.len(), 2);
+        assert!(frozen.files[1].lines.is_empty());
+        assert!(frozen.files[2].lines.is_empty());
+        assert!(frozen.files[3].lines.is_empty());
+        for fid in 0..4 {
+            assert_eq!(frozen.state.file_lines(fid), unshared.files[fid].lines.as_slice());
+        }
+
+        let fmt_unshared = FormatState::capture(unshared.state);
+        let fmt_frozen = FormatState::capture(frozen.state);
+        assert_eq!(fmt_frozen.files.len(), 4);
+        for fid in 0..4 {
+            assert_eq!(fmt_frozen.files[fid].lines, fmt_unshared.files[fid].lines);
+        }
+        let bytes_unshared = bincode::serialize(&fmt_unshared).unwrap();
+        let bytes_frozen = bincode::serialize(&fmt_frozen).unwrap();
+        assert_eq!(
+            bytes_frozen, bytes_unshared,
+            "FormatState wire bytes must be identical whether captured from shared or unshared files"
+        );
+
+        let mut frame = MAGIC.to_vec();
+        frame.extend_from_slice(&VERSION.to_le_bytes());
+        fmt_frozen.write_format_payload(&mut frame).unwrap();
+        let valid_lfmt = with_ascii_printable(frame);
+        let mut reloaded = Vm::new(BATCH_MODE, true).expect("startup");
+        reloaded.load_format_bytes(&valid_lfmt, "mem-shared.lfmt").unwrap();
+        assert!(reloaded.files.is_empty());
+        assert!(reloaded.state.shared_file_lines.is_none());
     }
 }

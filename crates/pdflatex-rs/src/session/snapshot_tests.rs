@@ -1215,3 +1215,205 @@ fn snapshot_commit_trial_publishes_exact_finished_bytes_after_uncommitted_checks
     let _ = std::fs::remove_dir_all(&root);
     let _ = std::fs::remove_dir_all(&oracle_root);
 }
+
+#[test]
+fn snapshot_shared_file_lines_mid_input_empty_file_and_branch_isolation() {
+    if require_format().is_none() {
+        return;
+    }
+    let root = scratch("shared-file-lines");
+    let template = root.join("template");
+    std::fs::create_dir_all(&template).expect("template dir");
+    std::fs::write(template.join("empty.tex"), b"").expect("write empty");
+    std::fs::write(
+        template.join("helper.tex"),
+        b"\\newcommand{\\helperWord}{HELPER-OK}\n",
+    )
+    .expect("write helper");
+    std::fs::write(
+        template.join("chapter.tex"),
+        concat!(
+            "Chapter page one with \\helperWord.\n",
+            "\\newpage\n",
+            "Chapter page two continues after snapshot pause.\n",
+            "Second line after pause.\n",
+        ),
+    )
+    .expect("write chapter");
+    std::fs::write(
+        template.join("late.tex"),
+        b"Late included file opened after snapshot branch.\n",
+    )
+    .expect("write late");
+    std::fs::write(
+        template.join("main.tex"),
+        concat!(
+            "\\documentclass{article}\n",
+            "\\input{empty.tex}\n",
+            "\\input{helper.tex}\n",
+            "\\begin{document}\n",
+            "\\input{chapter.tex}\n",
+            "\\newpage\n",
+            "\\input{late.tex}\n",
+            "\\end{document}\n",
+        ),
+    )
+    .expect("write main");
+
+    let oracle_dir = root.join("oracle");
+    copy_tree_preserving(&template, &oracle_dir);
+    let (expected, expected_terminal) = clean_run(&oracle_dir, "main.tex", "main");
+
+    let run_dir = root.join("run");
+    copy_tree_preserving(&template, &run_dir);
+    let (session, attempt) = pause_run(
+        &run_dir,
+        "main.tex",
+        "main",
+        SnapshotBoundary::AfterFirstShipout,
+    );
+    let mut snapshot = attempt.snapshot().expect("snapshot");
+
+    let snap_vm = snapshot.captured_vm();
+    let snap_shared = snap_vm
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("non-main files must be frozen into shared_file_lines");
+    assert!(!snap_vm.files[0].lines.is_empty(), "main source stays inline");
+    assert!(snap_vm.files.len() > 3, "expected empty, helper, chapter files");
+    assert_eq!(snap_shared.len(), snap_vm.files.len() - 1);
+    for fid in 1..snap_vm.files.len() {
+        assert!(
+            snap_vm.files[fid].lines.is_empty(),
+            "non-main file {fid} ({}) lines should be moved to shared_file_lines",
+            snap_vm.files[fid].display
+        );
+    }
+    let chapter_fid = snap_vm
+        .files
+        .iter()
+        .position(|f| f.display.ends_with("chapter.tex"))
+        .expect("chapter.tex opened before pause");
+    assert!(
+        snap_vm.files[chapter_fid].next < snap_vm.state.file_lines(chapter_fid).len(),
+        "chapter.tex should still have unread lines at AfterFirstShipout"
+    );
+    let empty_fid = snap_vm
+        .files
+        .iter()
+        .position(|f| f.display.ends_with("empty.tex"))
+        .expect("empty.tex opened before pause");
+    assert_eq!(snap_vm.state.file_lines(empty_fid), &[Vec::<u8>::new()]);
+
+    // Branch A & Branch B share the exact Arc slice and remain isolated.
+    let mut branch_a = snapshot.instantiate(&session).expect("branch A");
+    let mut branch_b = snapshot.instantiate(&session).expect("branch B");
+    let ptr_a = branch_a
+        .vm()
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("branch A shared");
+    let ptr_b = branch_b
+        .vm()
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("branch B shared");
+    assert!(std::sync::Arc::ptr_eq(snap_shared, ptr_a));
+    assert!(std::sync::Arc::ptr_eq(snap_shared, ptr_b));
+
+    let main_lines_before = snap_vm.files[0].lines.len();
+    branch_b.vm_mut().files[0].lines.push(b"% branch B edit".to_vec());
+    assert_eq!(snapshot.captured_vm().files[0].lines.len(), main_lines_before);
+    assert_eq!(branch_a.vm().files[0].lines.len(), main_lines_before);
+    branch_b.discard();
+
+    // Branch A reads remaining lines of chapter.tex from shared storage and opens late.tex.
+    let status_a = branch_a.try_continue().expect("continue branch A");
+    assert_eq!(status_a.pages, 3);
+    assert!(
+        branch_a
+            .vm()
+            .files
+            .iter()
+            .any(|f| f.display.ends_with("late.tex")),
+        "branch A should open late.tex after shared prefix"
+    );
+    assert_eq!(terminal(&branch_a), expected_terminal);
+    let outputs_a = artifacts(&mut branch_a);
+    assert_same_artifacts(&expected, &outputs_a, "shared branch A");
+    branch_a.discard();
+
+    // Unshared parity: materializing shared_file_lines yields identical outputs.
+    snapshot.unshare_file_lines_for_test();
+    assert!(snapshot.captured_vm().state.shared_file_lines.is_none());
+    let mut branch_unshared = snapshot.instantiate(&session).expect("unshared branch");
+    let status_u = branch_unshared.try_continue().expect("continue unshared");
+    assert_eq!(status_u, status_a);
+    assert_eq!(terminal(&branch_unshared), expected_terminal);
+    let outputs_u = artifacts(&mut branch_unshared);
+    assert_same_artifacts(&outputs_a, &outputs_u, "unshared vs shared branch");
+    branch_unshared.discard();
+
+    attempt.discard();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn state_freeze_shared_files_reuses_arcs_across_generations() {
+    let mut state = crate::State::new(crate::BATCH_MODE, true);
+    state.files.push(crate::FileData {
+        name: "main".into(),
+        display: "main.tex".into(),
+        lines: vec![b"main0".to_vec()],
+        next: 0,
+    });
+    state.files.push(crate::FileData {
+        name: "a".into(),
+        display: "a.sty".into(),
+        lines: vec![b"a0".to_vec(), b"a1".to_vec()],
+        next: 2,
+    });
+    state.files.push(crate::FileData {
+        name: "empty".into(),
+        display: "empty.tex".into(),
+        lines: Vec::new(),
+        next: 0,
+    });
+
+    state.freeze_shared_files();
+    let gen1 = std::sync::Arc::clone(state.shared_file_lines.as_ref().expect("gen1"));
+    assert_eq!(gen1.len(), 2);
+
+    // Re-freezing with no new files is an O(1) no-op keeping the exact outer Arc.
+    state.freeze_shared_files();
+    let gen1_again = std::sync::Arc::clone(state.shared_file_lines.as_ref().expect("gen1_again"));
+    assert!(std::sync::Arc::ptr_eq(&gen1, &gen1_again));
+
+    // Appending a new non-main file preserves earlier inner Arc pointers.
+    state.files.push(crate::FileData {
+        name: "b".into(),
+        display: "b.tex".into(),
+        lines: vec![b"b0".to_vec()],
+        next: 0,
+    });
+    assert_eq!(state.file_lines(3), &[b"b0".to_vec()]);
+    state.freeze_shared_files();
+    let gen2 = std::sync::Arc::clone(state.shared_file_lines.as_ref().expect("gen2"));
+    assert_eq!(gen2.len(), 3);
+    assert!(std::sync::Arc::ptr_eq(&gen1[0], &gen2[0]));
+    assert!(std::sync::Arc::ptr_eq(&gen1[1], &gen2[1]));
+    assert!(state.files[3].lines.is_empty());
+    assert_eq!(state.file_lines(0), &[b"main0".to_vec()]);
+    assert_eq!(state.file_lines(1), &[b"a0".to_vec(), b"a1".to_vec()]);
+    assert!(state.file_lines(2).is_empty());
+    assert_eq!(state.file_lines(3), &[b"b0".to_vec()]);
+
+    state.materialize_shared_files();
+    assert!(state.shared_file_lines.is_none());
+    assert_eq!(state.files[1].lines, vec![b"a0".to_vec(), b"a1".to_vec()]);
+    assert!(state.files[2].lines.is_empty());
+    assert_eq!(state.files[3].lines, vec![b"b0".to_vec()]);
+}

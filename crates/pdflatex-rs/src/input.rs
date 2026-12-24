@@ -142,9 +142,10 @@ impl Vm {
             InputName::File(f) => f as usize,
             _ => return false,
         };
+        let line_count = self.state.file_lines(fid).len();
         let line_idx = {
             let f = &mut self.state.files[fid];
-            if f.next < f.lines.len() {
+            if f.next < line_count {
                 let i = f.next;
                 f.next += 1;
                 i
@@ -159,7 +160,12 @@ impl Vm {
             0
         };
         let state = &mut self.state;
-        let bytes = state.files[fid].lines[line_idx].as_slice();
+        let bytes = crate::file_lines_from_parts(
+            &state.files,
+            state.shared_file_lines.as_deref(),
+            fid,
+        )[line_idx]
+            .as_slice();
         let start = state.input_stack[idx].start;
         let need = start + bytes.len() + 3;
         if state.buffer.len() < need {

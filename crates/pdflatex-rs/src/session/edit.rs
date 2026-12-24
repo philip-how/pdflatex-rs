@@ -3307,7 +3307,7 @@ pub(crate) fn admit(
         return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
     }
     let identity: [u8; 256] = std::array::from_fn(|i| i as u8);
-    let lines = crate::host::split_lines(&edited_raw, true, &identity);
+    let mut lines = crate::host::split_lines(&edited_raw, true, &identity);
     if lines.len() <= prefix.next_line {
         return Err(EditAdmissionError::NoUnreadSuffix);
     }
@@ -3343,11 +3343,12 @@ pub(crate) fn admit(
         None => None,
     };
     let next_line = prefix.next_line;
+    let replacement_lines = lines.split_off(next_line);
     Ok(SessionEditAdmission {
         snapshot_id: Arc::clone(&snapshot.capture_id),
         source,
         prefix,
-        replacement_lines: lines[next_line..].to_vec(),
+        replacement_lines,
         edited_raw_sha256,
         edited_raw,
         readset,
@@ -3553,7 +3554,7 @@ fn build_readset(
 /// unread suffix (and a memory source's read-only overlay) changes.
 pub(crate) fn derive(
     snapshot: &super::snapshot::SessionSnapshot,
-    admission: &SessionEditAdmission,
+    admission: &mut SessionEditAdmission,
     mut vm: crate::Vm,
 ) -> Result<crate::Vm, EditAdmissionError> {
     if !Arc::ptr_eq(&snapshot.capture_id, &admission.snapshot_id) {
@@ -3573,7 +3574,8 @@ pub(crate) fn derive(
     }
     file.lines.truncate(admission.prefix.next_line);
     file.lines
-        .extend(admission.replacement_lines.iter().cloned());
+        .extend(std::mem::take(&mut admission.replacement_lines));
+    let edited_raw_len = admission.edited_raw.len() as u64;
     let layer = vm
         .host
         .attempt_layer_mut()
@@ -3584,7 +3586,7 @@ pub(crate) fn derive(
             layer
                 .replace_source_overlay_bytes(
                     &admission.source.canonical,
-                    admission.edited_raw.clone(),
+                    std::mem::take(&mut admission.edited_raw),
                 )
                 .map_err(EditAdmissionError::Unsupported)?;
         }
@@ -3607,7 +3609,7 @@ pub(crate) fn derive(
         readset,
         admission.source.clone(),
         admission.edited_raw_sha256,
-        admission.edited_raw.len() as u64,
+        edited_raw_len,
     );
     layer.install_derived_edit_guard(guard);
     Ok(vm)

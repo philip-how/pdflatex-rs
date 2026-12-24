@@ -432,7 +432,8 @@ impl FormatState {
     ///
     /// Table ids are assigned in the fixed sequence below, so the same state
     /// always produces the same file.
-    pub(crate) fn capture(state: State) -> FormatState {
+    pub(crate) fn capture(mut state: State) -> FormatState {
+        state.materialize_shared_files();
         let State {
             eqtb,
             nodes,
@@ -462,6 +463,7 @@ impl FormatState {
             first,
             in_open,
             files,
+            shared_file_lines: _,
             pseudo_files,
             read_open,
             open_parens,
@@ -886,6 +888,7 @@ impl FormatState {
             first: self.first,
             in_open: self.in_open,
             files: self.files,
+            shared_file_lines: None,
             pseudo_files: self.pseudo_files,
             read_open: self.read_open,
             open_parens: self.open_parens,

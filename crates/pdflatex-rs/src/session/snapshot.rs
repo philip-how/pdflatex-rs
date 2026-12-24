@@ -20,6 +20,13 @@
 //!   O(1) while keeping branch-local internings, frozen font-slot allocations,
 //!   and `set_name` overrides in private branch storage. Ordinary runs never
 //!   freeze a shared base.
+//! - Non-main `State.files[1..]` line banks are frozen into immutable
+//!   `State.shared_file_lines` (`Arc<[Arc<[Vec<u8>]>]>`) when a
+//!   `SessionSnapshot` is captured; instantiated branches share those
+//!   read-only lines in O(1) while keeping `FileData.next` cursors, `files[0]`
+//!   (main source) lines, and newly opened branch files private. Ordinary runs
+//!   never freeze shared file lines, and `FormatState::capture` materializes
+//!   them back into `FileData.lines`.
 //! - `CharInfoStore` is `Rc<RefCell<Vec<CharInfo>>>` and is mutable.  The
 //!   clone keeps one fresh store per source identity, so source `char_base`
 //!   aliases survive and branches cannot mutate each other.  `State.fonts` is
@@ -525,6 +532,7 @@ impl CompileAttempt {
         // branch shares captured read-only data in O(1) while keeping branch
         // mutations private.
         vm.state.eqtb.cs.freeze_shared();
+        vm.state.freeze_shared_files();
         vm.host.freeze_observation_ledger_shared();
         let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
@@ -683,6 +691,7 @@ impl CompileAttempt {
             main,
         };
         vm.state.eqtb.cs.freeze_shared();
+        vm.state.freeze_shared_files();
         vm.host.freeze_observation_ledger_shared();
         let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
@@ -822,7 +831,7 @@ impl SessionSnapshot {
     /// Only the main source suffix and a memory source overlay are rewritten.
     pub(crate) fn instantiate_edited(
         &self,
-        admission: SessionEditAdmission,
+        mut admission: SessionEditAdmission,
     ) -> Result<CompileAttempt, SnapshotError> {
         if !Arc::ptr_eq(&self.capture_id, &admission.snapshot_id) {
             return Err(SnapshotError::AdmissionFromDifferentSnapshot);
@@ -844,7 +853,7 @@ impl SessionSnapshot {
             None => None,
         };
         let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
-        let mut vm = edit::derive(self, &admission, vm)
+        let mut vm = edit::derive(self, &mut admission, vm)
             .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
         let branch_token = admission.continuity.as_ref().map(|_| BranchToken::new());
         if let Some(continuity) = &admission.continuity {
@@ -898,6 +907,11 @@ impl SessionSnapshot {
         self.vm.state.eqtb.cs.unshare_for_test();
     }
 
+    #[cfg(test)]
+    pub(crate) fn unshare_file_lines_for_test(&mut self) {
+        self.vm.state.materialize_shared_files();
+    }
+
     /// Flatten shared observation-ledger storage and drop pre-captured readset
     /// evidence so paired release benchmarks can compare the pre-change
     /// unshared capture/admission path against the shared path on the exact
@@ -931,9 +945,9 @@ fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
                 return false;
             }
             let aux_name = format!("{}.aux", vm.job_name);
-            let aux_eof = vm.files.iter().any(|file| {
+            let aux_eof = vm.files.iter().enumerate().any(|(fid, file)| {
                 (file.display == aux_name || file.display.ends_with(&format!("/{aux_name}")))
-                    && file.next >= file.lines.len()
+                    && file.next >= vm.state.file_lines(fid).len()
             });
             if !aux_eof {
                 return false;
@@ -1094,6 +1108,7 @@ fn deep_clone_state(state: &crate::State) -> crate::State {
         first,
         in_open,
         files,
+        shared_file_lines,
         pseudo_files,
         read_open,
         open_parens,
@@ -1218,6 +1233,7 @@ fn deep_clone_state(state: &crate::State) -> crate::State {
         first: *first,
         in_open: *in_open,
         files: files.clone(),
+        shared_file_lines: shared_file_lines.clone(),
         pseudo_files: pseudo_files.clone(),
         read_open: *read_open,
         open_parens: *open_parens,

@@ -317,6 +317,21 @@ impl InputState {
     }
 }
 
+#[inline]
+pub(crate) fn file_lines_from_parts<'a>(
+    files: &'a [FileData],
+    shared: Option<&'a [std::sync::Arc<[Vec<u8>]>]>,
+    fid: usize,
+) -> &'a [Vec<u8>] {
+    let owned = files[fid].lines.as_slice();
+    if fid > 0 && owned.is_empty() {
+        if let Some(lines) = shared.and_then(|slots| slots.get(fid - 1)) {
+            return lines;
+        }
+    }
+    owned
+}
+
 #[derive(serde::Serialize, serde::Deserialize, Clone)]
 pub struct FileData {
     pub name: String,
@@ -404,6 +419,13 @@ pub struct State {
     pub first: usize,
     pub in_open: usize,
     pub files: Vec<FileData>,
+    /// Frozen immutable line banks for non-main `FileData` records (`fid >= 1`)
+    /// captured by `SessionSnapshot`.  Slot `fid - 1` holds the read-only lines
+    /// for `files[fid]` while `files[fid].lines` is emptied, so snapshot clones
+    /// share captured package/class/aux line banks in O(1).  `files[0]` always
+    /// stays inline, and ordinary runs, `.lfmt` dumps and `FormatState` capsules
+    /// leave this `None`.
+    pub(crate) shared_file_lines: Option<std::sync::Arc<[std::sync::Arc<[Vec<u8>]>]>>,
     /// Pseudo files created by `\scantokens` (`etex.ch` §24.358).  Top of
     /// stack last; each entry is a list of lines.
     pub pseudo_files: Vec<Vec<Vec<u8>>>,
@@ -1015,6 +1037,54 @@ impl std::ops::DerefMut for Vm {
 }
 
 impl State {
+    #[inline]
+    pub(crate) fn file_lines(&self, fid: usize) -> &[Vec<u8>] {
+        file_lines_from_parts(&self.files, self.shared_file_lines.as_deref(), fid)
+    }
+
+    /// Freeze all non-main `FileData.lines` (`fid >= 1`) into shared immutable
+    /// `Arc` slices so subsequent `SessionSnapshot` clones share them in O(1).
+    /// `files[0]` (the main source) always remains inline.
+    pub(crate) fn freeze_shared_files(&mut self) {
+        let non_main = self.files.len().saturating_sub(1);
+        if non_main == 0 {
+            self.shared_file_lines = None;
+            return;
+        }
+        let existing = self.shared_file_lines.as_deref();
+        let existing_len = existing.map_or(0, |slots| slots.len());
+        if existing_len == non_main && self.files[1..].iter().all(|file| file.lines.is_empty()) {
+            return;
+        }
+        let mut slots = Vec::with_capacity(non_main);
+        for (offset, file) in self.files[1..].iter_mut().enumerate() {
+            if file.lines.is_empty() {
+                if let Some(prev) = existing.and_then(|prev| prev.get(offset)) {
+                    slots.push(std::sync::Arc::clone(prev));
+                    continue;
+                }
+            }
+            let owned = std::mem::take(&mut file.lines);
+            slots.push(std::sync::Arc::from(owned));
+        }
+        self.shared_file_lines = Some(std::sync::Arc::from(slots));
+    }
+
+    /// Materialize any shared non-main line banks back into `FileData.lines`
+    /// and clear `shared_file_lines`.
+    pub(crate) fn materialize_shared_files(&mut self) {
+        let Some(shared) = self.shared_file_lines.take() else {
+            return;
+        };
+        for (offset, lines) in shared.iter().enumerate() {
+            if let Some(file) = self.files.get_mut(offset + 1) {
+                if file.lines.is_empty() && !lines.is_empty() {
+                    file.lines = lines.to_vec();
+                }
+            }
+        }
+    }
+
     /// A fresh interpreter state, before any primitive is registered.
     /// Format loading also starts from this shape (see `dump.rs`).
     pub fn new(interaction: u8, etex: bool) -> State {
@@ -1060,6 +1130,7 @@ impl State {
             first: 1,
             in_open: 0,
             files: Vec::new(),
+            shared_file_lines: None,
             pseudo_files: Vec::new(),
             read_open: [READ_CLOSED; 17],
             open_parens: 0,
