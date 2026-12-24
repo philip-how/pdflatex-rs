@@ -2187,100 +2187,97 @@ fn cli_preview_viewport_arg_parsing_and_geometry_refusal() {
 }
 
 #[cfg(target_os = "linux")]
-#[test]
-fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
+fn crop_rgb_slice(full: &[u8], full_w: u32, x: u32, y: u32, w: u32, h: u32) -> Vec<u8> {
+    let mut out = Vec::with_capacity((w * h * 3) as usize);
+    for row in y..(y + h) {
+        let start = ((row * full_w + x) * 3) as usize;
+        let end = start + (w * 3) as usize;
+        out.extend_from_slice(&full[start..end]);
+    }
+    out
+}
+
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn resolve_viewport_test_config(
+    format: &Path,
+    doc_dir: &Path,
+    extra: &[&str],
+    out: &Path,
+) -> PreviewConfig {
+    let mut args = vec![
+        "--fmt".to_string(),
+        format.display().to_string(),
+        "--page".to_string(),
+        "2".to_string(),
+        "--dpi".to_string(),
+        "150".to_string(),
+        "--output".to_string(),
+        out.display().to_string(),
+    ];
+    args.extend(extra.iter().map(|s| (*s).to_string()));
+    args.push("main.tex".to_string());
+    let opts = match parse_preview_args(&args).expect("parse preview args") {
+        ParsedCliAction::Run(o) => o,
+        ParsedCliAction::Help => panic!("unexpected help"),
+    };
+    PreviewConfig::resolve(opts, doc_dir).expect("resolve preview config")
+}
+
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn run_single_shot_preview_status(
+    format: &Path,
+    doc_dir: &Path,
+    extra: &[&str],
+    out: &Path,
+) -> String {
+    let mut runner = Box::new(
+        PreviewRunner::new(resolve_viewport_test_config(format, doc_dir, extra, out))
+            .expect("create single-shot viewport runner"),
+    );
+    let rep = runner.render_revision().expect("render single-shot page");
+    let line = rep.format_status_line();
+    runner.shutdown().expect("shutdown single-shot runner");
+    line
+}
+
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn verify_viewport_oob_refusal(format: &Path, doc_dir: &Path, crop_png: &Path) {
     use crate::session::preview_raster::PreviewRasterError;
 
-    let Some(format) = require_format() else {
-        return;
-    };
-    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
-
-    let root = scratch("cli-preview-viewport-e2e");
-    let template = build_article_template(&format, &root);
-    let doc_dir = root.join("doc");
-    let out_dir = root.join("out");
-    std::fs::create_dir_all(&out_dir).unwrap();
-    copy_tree_preserving(&template, &doc_dir);
-
-    let crop_rgb = |full: &[u8], full_w: u32, x: u32, y: u32, w: u32, h: u32| -> Vec<u8> {
-        let mut out = Vec::with_capacity((w * h * 3) as usize);
-        for row in y..(y + h) {
-            let start = ((row * full_w + x) * 3) as usize;
-            let end = start + (w * 3) as usize;
-            out.extend_from_slice(&full[start..end]);
-        }
-        out
-    };
-
-    // 1. Single-shot pdftoppm subprocess: full-page vs `--viewport 150,300,600,400` exact crop parity.
-    let full_png = out_dir.join("p2-full.png");
-    let crop_png = out_dir.join("p2-crop.png");
-    let parse_resolve = |extra: &[&str], out: &Path| {
-        let mut args = vec![
-            "--fmt".to_string(),
-            format.display().to_string(),
-            "--page".to_string(),
-            "2".to_string(),
-            "--dpi".to_string(),
-            "150".to_string(),
-            "--output".to_string(),
-            out.display().to_string(),
-        ];
-        args.extend(extra.iter().map(|s| (*s).to_string()));
-        args.push("main.tex".to_string());
-        let opts = match parse_preview_args(&args).expect("parse preview args") {
-            ParsedCliAction::Run(o) => o,
-            ParsedCliAction::Help => panic!("unexpected help"),
-        };
-        PreviewConfig::resolve(opts, &doc_dir).expect("resolve preview config")
-    };
-
-    let mut full_runner = PreviewRunner::new(parse_resolve(&[], &full_png)).expect("full runner");
-    let full_rep = full_runner.render_revision().expect("render full page");
-    assert!(!full_rep.format_status_line().contains("viewport="));
-    full_runner.shutdown().expect("shutdown full runner");
-
-    let mut crop_runner =
-        PreviewRunner::new(parse_resolve(&["--viewport", "150,300,600,400"], &crop_png))
-            .expect("crop runner");
-    let crop_rep = crop_runner.render_revision().expect("render viewport crop");
-    let crop_line = crop_rep.format_status_line();
-    assert!(
-        crop_line.contains("viewport=150,300,600,400 size=600x400"),
-        "expected viewport and crop size in status line: {crop_line}"
+    let prior_bytes = std::fs::read(crop_png).expect("read prior crop png");
+    let mut oob_runner = Box::new(
+        PreviewRunner::new(resolve_viewport_test_config(
+            format,
+            doc_dir,
+            &["--viewport", "1000,1500,600,400"],
+            crop_png,
+        ))
+        .expect("oob runner"),
     );
-    crop_runner.shutdown().expect("shutdown crop runner");
-
-    let (fw, fh, full_rgb) = decode_rgb_png(&std::fs::read(&full_png).expect("read full png"));
-    let (cw, ch, crop_decoded) = decode_rgb_png(&std::fs::read(&crop_png).expect("read crop png"));
-    assert_eq!((cw, ch), (600, 400));
-    assert!(150 + cw <= fw && 300 + ch <= fh);
-    assert_eq!(
-        crop_decoded,
-        crop_rgb(&full_rgb, fw, 150, 300, 600, 400),
-        "single-shot pdftoppm viewport PNG must match exact full-page pixel slice"
-    );
-
-    // 2. Out-of-page-bounds geometry is refused without overwriting prior PNG.
-    let prior_bytes = std::fs::read(&crop_png).expect("read prior crop png");
-    let mut oob_runner =
-        PreviewRunner::new(parse_resolve(&["--viewport", "1000,1500,600,400"], &crop_png))
-            .expect("oob runner");
     match oob_runner.render_revision() {
         Err(PreviewRunError::Raster(PreviewRasterError::InvalidGeometry(_))) => {}
         other => panic!("expected InvalidGeometry for out-of-bounds viewport, got {other:?}"),
     }
     oob_runner.shutdown().expect("shutdown oob runner");
     assert_eq!(
-        std::fs::read(&crop_png).unwrap(),
+        std::fs::read(crop_png).unwrap(),
         prior_bytes,
         "out-of-bounds viewport error must leave prior PNG untouched"
     );
+}
 
-    // 3. Iterative `--watch --page-only --viewport` (using warm worker when available):
-    //    verifies warm edits update cropped PNG pixels identically to full-page crop,
-    //    and no-op edits hit the viewport-keyed raster cache without rewriting the PNG.
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn verify_viewport_watch_page_only(
+    format: &Path,
+    root: &Path,
+    doc_dir: &Path,
+    out_dir: &Path,
+    crop_decoded: &[u8],
+) {
     let watch_png = out_dir.join("p2-watch-crop.png");
     let worker_bin = resolve_worker_binary();
     let using_warm_worker = worker_bin.is_some();
@@ -2307,8 +2304,8 @@ fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
         ParsedCliAction::Run(o) => o,
         ParsedCliAction::Help => panic!("unexpected help"),
     };
-    let watch_cfg = PreviewConfig::resolve(watch_opts, &doc_dir).expect("resolve watch viewport");
-    let mut runner = PreviewRunner::new(watch_cfg).expect("create watch viewport runner");
+    let watch_cfg = PreviewConfig::resolve(watch_opts, doc_dir).expect("resolve watch viewport");
+    let mut runner = Box::new(PreviewRunner::new(watch_cfg).expect("create watch viewport runner"));
     let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
 
     match watch.run_initial(&mut runner) {
@@ -2323,9 +2320,10 @@ fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
     if !using_warm_worker {
         assert_eq!(watch_v0_rgb, crop_decoded);
     } else {
-        let oracle_v0 = run_clean_oracle(&format, &doc_dir, &root, "oracle-vp-v0");
-        let (ow, _, orgb) = oracle_full_page_rgb(&oracle_v0.pdf_bytes, 2, 150, &root.join("ovp0.pdf"));
-        assert_eq!(watch_v0_rgb, crop_rgb(&orgb, ow, 150, 300, 600, 400));
+        let oracle_v0 = run_clean_oracle(format, doc_dir, root, "oracle-vp-v0");
+        let (ow, _, orgb) =
+            oracle_full_page_rgb(&oracle_v0.pdf_bytes, 2, 150, &root.join("ovp0.pdf"));
+        assert_eq!(watch_v0_rgb, crop_rgb_slice(&orgb, ow, 150, 300, 600, 400));
     }
 
     // Edit 1: modify page-2 marker text -> warm page-only rerender matches oracle crop.
@@ -2341,11 +2339,12 @@ fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
         }
         other => panic!("expected PageOnly viewport rerender, got {other:?}"),
     }
-    let oracle_v1 = run_clean_oracle(&format, &doc_dir, &root, "oracle-vp-v1");
-    let (ow1, _, orgb1) = oracle_full_page_rgb(&oracle_v1.pdf_bytes, 2, 150, &root.join("ovp1.pdf"));
+    let oracle_v1 = run_clean_oracle(format, doc_dir, root, "oracle-vp-v1");
+    let (ow1, _, orgb1) =
+        oracle_full_page_rgb(&oracle_v1.pdf_bytes, 2, 150, &root.join("ovp1.pdf"));
     let (ww1, wh1, watch_v1_rgb) = decode_rgb_png(&std::fs::read(&watch_png).unwrap());
     assert_eq!((ww1, wh1), (600, 400));
-    assert_eq!(watch_v1_rgb, crop_rgb(&orgb1, ow1, 150, 300, 600, 400));
+    assert_eq!(watch_v1_rgb, crop_rgb_slice(&orgb1, ow1, 150, 300, 600, 400));
 
     // Edit 2: comment-only edit -> viewport-keyed cache hit, wrote_output=false.
     let edit_v2 = format!("{edit_v1}\n% viewport cache-hit comment\n");
@@ -2361,6 +2360,58 @@ fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
     }
 
     runner.shutdown().expect("shutdown watch viewport runner");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_viewport_crop_parity_bounds_refusal_and_watch() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    assert!(Path::new(PDFTOPPM).is_file(), "pdftoppm missing at {PDFTOPPM}");
+
+    let root = scratch("cli-preview-viewport-e2e");
+    let template = build_article_template(&format, &root);
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&out_dir).unwrap();
+    copy_tree_preserving(&template, &doc_dir);
+
+    // 1. Single-shot pdftoppm subprocess: full-page vs `--viewport 150,300,600,400` exact crop parity.
+    let full_png = out_dir.join("p2-full.png");
+    let crop_png = out_dir.join("p2-crop.png");
+    let full_line = run_single_shot_preview_status(&format, &doc_dir, &[], &full_png);
+    assert!(!full_line.contains("viewport="));
+
+    let crop_line = run_single_shot_preview_status(
+        &format,
+        &doc_dir,
+        &["--viewport", "150,300,600,400"],
+        &crop_png,
+    );
+    assert!(
+        crop_line.contains("viewport=150,300,600,400 size=600x400"),
+        "expected viewport and crop size in status line: {crop_line}"
+    );
+
+    let (fw, fh, full_rgb) = decode_rgb_png(&std::fs::read(&full_png).expect("read full png"));
+    let (cw, ch, crop_decoded) = decode_rgb_png(&std::fs::read(&crop_png).expect("read crop png"));
+    assert_eq!((cw, ch), (600, 400));
+    assert!(150 + cw <= fw && 300 + ch <= fh);
+    assert_eq!(
+        crop_decoded,
+        crop_rgb_slice(&full_rgb, fw, 150, 300, 600, 400),
+        "single-shot pdftoppm viewport PNG must match exact full-page pixel slice"
+    );
+
+    // 2. Out-of-page-bounds geometry is refused without overwriting prior PNG.
+    verify_viewport_oob_refusal(&format, &doc_dir, &crop_png);
+
+    // 3. Iterative `--watch --page-only --viewport` (using warm worker when available):
+    //    verifies warm edits update cropped PNG pixels identically to full-page crop,
+    //    and no-op edits hit the viewport-keyed raster cache without rewriting the PNG.
+    verify_viewport_watch_page_only(&format, &root, &doc_dir, &out_dir, &crop_decoded);
+
     let _ = std::fs::remove_dir_all(&root);
 }
 
