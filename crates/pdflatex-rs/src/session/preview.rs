@@ -62,6 +62,10 @@ pub(crate) struct PausedPagePreview {
     /// Conservative whole-point extent of the engine-generated MediaBox.
     /// Custom page attributes can change the renderer's coordinate space.
     pub(super) viewport_size_bp: Option<[u32; 2]>,
+    /// True only when the exported reachable preview page is provably strictly
+    /// DeviceGray/monochrome (no color/image/form/annotation/custom resources,
+    /// Type 1 fonts only, and only DeviceGray `g`/`G` literals in `[0, 1]`).
+    pub(crate) monochrome_only: bool,
 }
 
 /// Typed fail-closed refusal for paused-owner one-page preview export.
@@ -2127,23 +2131,25 @@ impl CompileAttempt {
             None
         };
 
-        let bytes = match fast_bytes {
-            Some(bytes) => bytes,
+        let (bytes, monochrome_only) = match fast_bytes {
+            Some((bytes, monochrome_only)) => (bytes, monochrome_only),
             None => {
                 let mut preview_objects = live_objects.clone_for_preview_finalization();
                 preview_objects.set_stream_compress_level(live_compress);
                 let mut preview_font_cache = self.vm.pdf_font_cache.clone_for_finalization();
-                doc.finish_one_page_preview(
-                    &selection,
-                    &mut preview_objects,
-                    gentounicode,
-                    &self.vm.pdf.glyph_to_unicode,
-                    &mut preview_font_cache,
-                    font_attrs,
-                    omit_charset,
-                    resource_cache,
-                )
-                .map_err(PreviewExportError::Finalization)?
+                let bytes = doc
+                    .finish_one_page_preview(
+                        &selection,
+                        &mut preview_objects,
+                        gentounicode,
+                        &self.vm.pdf.glyph_to_unicode,
+                        &mut preview_font_cache,
+                        font_attrs,
+                        omit_charset,
+                        resource_cache,
+                    )
+                    .map_err(PreviewExportError::Finalization)?;
+                (bytes, false)
             }
         };
 
@@ -2156,6 +2162,7 @@ impl CompileAttempt {
             continuity_head,
             continuity_generation,
             viewport_size_bp,
+            monochrome_only,
         })
     }
 }

@@ -16,12 +16,16 @@ crate-private `WarmPopplerPreviewRasterizer` backend in `crates/pdflatex-rs`.
   - Compact-capable clients pass the per-child environment marker
     `PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS=1` when spawning the worker
     (safely ignored by older workers and shell wrappers). When set, the worker
-    advertises `0x0003` (`HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS`)
-    in `LRSH` and accepts `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSQ`,
-    returning lossless `Status::OkGray8` (`0x0100`, 1 byte/pixel) for monochrome
-    pages or `Status::OkRgb24` (`0x0200`, 3 bytes/pixel) for colored pages.
-    Clients still gate `REQ_FLAG_COMPACT_PIXELS` on the worker's advertised
-    `LRSH` capability bit.
+    advertises `HELLO_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSH` and accepts
+    `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSQ`, returning lossless
+    `Status::OkGray8` (`0x0100`, 1 byte/pixel) for monochrome pages or
+    `Status::OkRgb24` (`0x0200`, 3 bytes/pixel) for colored pages.
+  - Clients that prove a single-page preview is strictly DeviceGray also set
+    `PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT=1`; when set, the worker advertises
+    `HELLO_FLAG_GRAY_HINT` (`0x0004`) in `LRSH` and accepts
+    `REQ_FLAG_GRAYSCALE_HINT` (`0x0004`) in `LRSQ` to render directly via
+    `poppler::image::format_gray8`. Clients still gate each request flag on
+    the worker's advertised `LRSH` capability bits.
 - **Runtime selection**: callers explicitly pass the local executable path to
   `WarmPopplerPreviewRasterizer::start`.
 - **Parity scope**: viewport crops match `pdftoppm` bit-for-bit; full-page

@@ -18,16 +18,24 @@ inline constexpr size_t RESP_HEADER_BYTES  = 24;
 
 inline constexpr uint16_t REQ_FLAG_VIEWPORT       = 0x0001u;
 inline constexpr uint16_t REQ_FLAG_COMPACT_PIXELS = 0x0002u;
-inline constexpr uint16_t REQ_KNOWN_FLAGS         = REQ_FLAG_VIEWPORT | REQ_FLAG_COMPACT_PIXELS;
+inline constexpr uint16_t REQ_FLAG_GRAYSCALE_HINT = 0x0004u;
+inline constexpr uint16_t REQ_KNOWN_FLAGS         = REQ_FLAG_VIEWPORT |
+                                                    REQ_FLAG_COMPACT_PIXELS |
+                                                    REQ_FLAG_GRAYSCALE_HINT;
 
 inline constexpr uint32_t HELLO_FLAG_CAN_RENDER     = 0x0001u;
 inline constexpr uint32_t HELLO_FLAG_COMPACT_PIXELS = 0x0002u;
-inline constexpr uint32_t HELLO_KNOWN_FLAGS         = HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS;
+inline constexpr uint32_t HELLO_FLAG_GRAY_HINT      = 0x0004u;
+inline constexpr uint32_t HELLO_KNOWN_FLAGS         = HELLO_FLAG_CAN_RENDER |
+                                                      HELLO_FLAG_COMPACT_PIXELS |
+                                                      HELLO_FLAG_GRAY_HINT;
 
-// Per-child environment opt-in set by compact-capable clients so default
-// startup keeps exact v1 LRSH flags (0x0001) for older clients.
+// Per-child environment opt-ins set by newer clients so default startup keeps
+// exact v1 LRSH flags (0x0001) and compact-only clients see exact 0x0003.
 inline constexpr const char *ENV_ADVERTISE_COMPACT_PIXELS =
     "PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS";
+inline constexpr const char *ENV_ADVERTISE_GRAY_HINT =
+    "PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT";
 
 // Bounds matching crates/pdflatex-rs/src/session/preview_raster.rs defaults.
 inline constexpr size_t   MAX_PDF_BYTES     = 32u * 1024u * 1024u;

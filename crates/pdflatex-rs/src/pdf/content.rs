@@ -238,6 +238,9 @@ pub struct ContentBuilder {
     /// `1 0 0 1` matrix.  Automatically expanded fonts select a horizontal
     /// scale; switching back resets it to 1.
     cur_tm_a: i32,
+    /// True while every raw literal appended to this content stream consists
+    /// strictly of DeviceGray `g`/`G` color settings in `[0, 1]`.
+    monochrome_literals: bool,
 }
 
 /// Truncate `coord - (n/2)` toward zero, where `n = dimension + 1` and the
@@ -314,7 +317,14 @@ impl ContentBuilder {
             tj_start_h: 0,
             delta_h: 0,
             cur_tm_a: 0,
+            monochrome_literals: true,
         }
+    }
+
+    /// True when every literal appended to this stream is strictly a sequence
+    /// of DeviceGray `<gray> g` / `<gray> G` operations in `[0, 1]`.
+    pub(crate) fn is_monochrome_only(&self) -> bool {
+        self.monochrome_literals
     }
 
     pub fn into_bytes(self) -> Vec<u8> {
@@ -417,6 +427,9 @@ impl ContentBuilder {
             }
             LiteralMode::DirectPage => self.end_text(),
             LiteralMode::DirectAlways => self.end_string_nl(),
+        }
+        if self.monochrome_literals && !is_strictly_device_gray_literal(data) {
+            self.monochrome_literals = false;
         }
         self.out.extend_from_slice(data);
         self.out.push(b'\n');
@@ -702,9 +715,85 @@ impl ContentBuilder {
     }
 }
 
+/// Strictly validates that a raw PDF content literal consists solely of zero or
+/// more DeviceGray `<gray> g` / `<gray> G` pairs with `<gray>` an unsigned
+/// decimal in `[0.0, 1.0]`. Any other operator, token, comment, or syntax
+/// returns `false`.
+pub(crate) fn is_strictly_device_gray_literal(data: &[u8]) -> bool {
+    let mut tokens = data
+        .split(|&b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c))
+        .filter(|tok| !tok.is_empty());
+    while let Some(num) = tokens.next() {
+        let Some(op) = tokens.next() else {
+            return false;
+        };
+        if op != b"g" && op != b"G" {
+            return false;
+        }
+        let mut saw_digit = false;
+        let mut saw_dot = false;
+        for &b in num {
+            match b {
+                b'0'..=b'9' => saw_digit = true,
+                b'.' if !saw_dot => saw_dot = true,
+                _ => return false,
+            }
+        }
+        if !saw_digit {
+            return false;
+        }
+        let Ok(s) = std::str::from_utf8(num) else {
+            return false;
+        };
+        let Ok(v) = s.parse::<f64>() else {
+            return false;
+        };
+        if !(v.is_finite() && (0.0..=1.0).contains(&v)) {
+            return false;
+        }
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_gray_literal_validation_is_strict() {
+        assert!(is_strictly_device_gray_literal(b""));
+        assert!(is_strictly_device_gray_literal(b"   \n\t "));
+        assert!(is_strictly_device_gray_literal(b"0 g 0 G"));
+        assert!(is_strictly_device_gray_literal(b"1 g 1 G"));
+        assert!(is_strictly_device_gray_literal(b"0.25 g 0.75 G .5 g 1.0 G"));
+
+        assert!(!is_strictly_device_gray_literal(b"1 0 0 rg"));
+        assert!(!is_strictly_device_gray_literal(b"0 0 0 RG"));
+        assert!(!is_strictly_device_gray_literal(b"0 0 0 1 k"));
+        assert!(!is_strictly_device_gray_literal(b"0 0 0 0 K"));
+        assert!(!is_strictly_device_gray_literal(b"0 g 1 0 0 rg"));
+        assert!(!is_strictly_device_gray_literal(b"-0.1 g"));
+        assert!(!is_strictly_device_gray_literal(b"1.1 g"));
+        assert!(!is_strictly_device_gray_literal(b". g"));
+        assert!(!is_strictly_device_gray_literal(b"0.5 g % comment"));
+        assert!(!is_strictly_device_gray_literal(b"q"));
+        assert!(!is_strictly_device_gray_literal(b"/GS1 gs"));
+        assert!(!is_strictly_device_gray_literal(b"0 g 0"));
+        assert!(!is_strictly_device_gray_literal(b"0\x00g"));
+        assert!(!is_strictly_device_gray_literal(b"0.5g"));
+
+        let mut b = ContentBuilder::new(3, 6_553_600);
+        assert!(b.is_monochrome_only());
+        b.literal(b"0 g 0 G", crate::nodes::LiteralMode::DirectAlways, 0, 0)
+            .unwrap();
+        assert!(b.is_monochrome_only());
+        b.literal(b"1 0 0 rg", crate::nodes::LiteralMode::DirectAlways, 0, 0)
+            .unwrap();
+        assert!(!b.is_monochrome_only());
+        b.literal(b"0 g 0 G", crate::nodes::LiteralMode::DirectAlways, 0, 0)
+            .unwrap();
+        assert!(!b.is_monochrome_only());
+    }
 
     #[test]
     fn zround_halves_go_away_from_zero() {

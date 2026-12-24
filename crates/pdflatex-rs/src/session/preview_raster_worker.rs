@@ -27,12 +27,15 @@
 //!   across the overlapping region).
 //! - Protocol negotiation: default `LRSH` v1 hello flags stay strictly `0x0001`
 //!   so older clients remain compatible with newer workers. This client sets
-//!   the per-child environment marker
-//!   `PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS=1` on spawn (ignored by older
-//!   workers/wrappers) and sends `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) only when
-//!   the worker advertises `HELLO_FLAG_COMPACT_PIXELS` (`0x0002`) in `LRSH`,
-//!   accepting `Status::OkGray8` (`0x0100`) / `Status::OkRgb24` (`0x0200`)
-//!   strictly in response to opted-in compact requests.
+//!   the per-child environment markers
+//!   `PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS=1` and
+//!   `PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT=1` on spawn (ignored by older
+//!   workers/wrappers), sends `REQ_FLAG_COMPACT_PIXELS` (`0x0002`) only when
+//!   the worker advertises `HELLO_FLAG_COMPACT_PIXELS` (`0x0002`), sends
+//!   `REQ_FLAG_GRAYSCALE_HINT` (`0x0004`) only when the worker advertises
+//!   `HELLO_FLAG_GRAY_HINT` (`0x0004`) and the exported page is provably
+//!   monochrome, and accepts `Status::OkGray8` (`0x0100`) / `Status::OkRgb24`
+//!   (`0x0200`) strictly in response to opted-in compact requests.
 //! - Kills (`SIGKILL`), reaps, and marks the client unusable on any framing
 //!   violation, timeout, limit violation, unexpected EOF, dimension mismatch,
 //!   or I/O error; subsequent requests fail closed with
@@ -65,11 +68,15 @@ mod wire {
 
     pub(super) const HELLO_FLAG_CAN_RENDER: u32 = 0x0001;
     pub(super) const HELLO_FLAG_COMPACT_PIXELS: u32 = 0x0002;
-    pub(super) const HELLO_KNOWN_FLAGS: u32 = HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS;
+    pub(super) const HELLO_FLAG_GRAY_HINT: u32 = 0x0004;
+    pub(super) const HELLO_KNOWN_FLAGS: u32 =
+        HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS | HELLO_FLAG_GRAY_HINT;
     pub(super) const REQ_FLAG_VIEWPORT: u16 = 0x0001;
     pub(super) const REQ_FLAG_COMPACT_PIXELS: u16 = 0x0002;
+    pub(super) const REQ_FLAG_GRAYSCALE_HINT: u16 = 0x0004;
     pub(super) const ENV_ADVERTISE_COMPACT_PIXELS: &str =
         "PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS";
+    pub(super) const ENV_ADVERTISE_GRAY_HINT: &str = "PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT";
 
     pub(super) const WORKER_MAX_PDF_BYTES: usize = 32 * 1024 * 1024;
     pub(super) const WORKER_MAX_DPI: u32 = 600;
@@ -399,7 +406,7 @@ impl WarmPopplerPreviewRasterizer {
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
         validate_preview_viewport_bounds(preview, request)?;
-        self.rasterize_bytes(&preview.bytes, request, false)
+        self.rasterize_bytes(&preview.bytes, request, false, preview.monochrome_only)
     }
 
     /// Rasterize into compact `Gray8`/`Rgb24` pixels when the worker advertised
@@ -411,7 +418,7 @@ impl WarmPopplerPreviewRasterizer {
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
         validate_preview_viewport_bounds(preview, request)?;
-        self.rasterize_bytes(&preview.bytes, request, true)
+        self.rasterize_bytes(&preview.bytes, request, true, preview.monochrome_only)
     }
 
     #[cfg(test)]
@@ -421,7 +428,7 @@ impl WarmPopplerPreviewRasterizer {
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
-        self.rasterize_bytes(pdf_bytes, request, false)
+        self.rasterize_bytes(pdf_bytes, request, false, false)
     }
 
     #[cfg(test)]
@@ -431,7 +438,7 @@ impl WarmPopplerPreviewRasterizer {
         request: PreviewRasterRequest,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         self.ensure_ready()?;
-        self.rasterize_bytes(pdf_bytes, request, true)
+        self.rasterize_bytes(pdf_bytes, request, true, false)
     }
 
     #[cfg(test)]
@@ -439,6 +446,18 @@ impl WarmPopplerPreviewRasterizer {
         #[cfg(target_os = "linux")]
         {
             matches!(&self.state, linux_impl::WorkerState::Ready(live) if live.supports_compact_pixels())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn supports_gray_hint(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            matches!(&self.state, linux_impl::WorkerState::Ready(live) if live.supports_gray_hint())
         }
         #[cfg(not(target_os = "linux"))]
         {
@@ -505,10 +524,11 @@ impl WarmPopplerPreviewRasterizer {
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
         allow_compact: bool,
+        allow_gray_hint: bool,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         #[cfg(not(target_os = "linux"))]
         {
-            let _ = (pdf_bytes, request, allow_compact);
+            let _ = (pdf_bytes, request, allow_compact, allow_gray_hint);
             Err(PreviewRasterError::UnsupportedPlatform(
                 "warm Poppler preview worker requires Linux",
             ))
@@ -523,6 +543,7 @@ impl WarmPopplerPreviewRasterizer {
                 pdf_bytes,
                 request,
                 allow_compact,
+                allow_gray_hint,
             )
         }
     }
@@ -569,6 +590,7 @@ mod linux_impl {
         guard: ChildGuard,
         next_request_id: u32,
         supports_compact_pixels: bool,
+        supports_gray_hint: bool,
     }
 
     impl LiveWorker {
@@ -579,6 +601,11 @@ mod linux_impl {
         #[cfg(test)]
         pub(super) fn supports_compact_pixels(&self) -> bool {
             self.supports_compact_pixels
+        }
+
+        #[cfg(test)]
+        pub(super) fn supports_gray_hint(&self) -> bool {
+            self.supports_gray_hint
         }
 
         pub(super) fn kill_and_reap(&mut self) {
@@ -1017,6 +1044,7 @@ mod linux_impl {
         let mut cmd = Command::new(worker_path);
         cmd.args(args)
             .env(ENV_ADVERTISE_COMPACT_PIXELS, "1")
+            .env(ENV_ADVERTISE_GRAY_HINT, "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -1048,6 +1076,7 @@ mod linux_impl {
             guard,
             next_request_id: 1,
             supports_compact_pixels: false,
+            supports_gray_hint: false,
         };
 
         let mut stderr_buf = Vec::new();
@@ -1111,6 +1140,7 @@ mod linux_impl {
             )));
         }
         live.supports_compact_pixels = (flags & HELLO_FLAG_COMPACT_PIXELS) != 0;
+        live.supports_gray_hint = (flags & HELLO_FLAG_GRAY_HINT) != 0;
         if poppler_version != SUPPORTED_POPPLER_VERSION {
             live.kill_and_reap();
             return Err(PreviewRasterError::WorkerHandshake(format!(
@@ -1203,6 +1233,7 @@ mod linux_impl {
         pdf_bytes: &[u8],
         request: PreviewRasterRequest,
         allow_compact: bool,
+        allow_gray_hint: bool,
     ) -> Result<PreviewRasterResult, PreviewRasterError> {
         let timeout_ms = validate_limits(limits)?;
 
@@ -1239,7 +1270,7 @@ mod linux_impl {
             PreviewRasterError::InvalidGeometry("raster timeout exceeds clock range".into())
         })?;
 
-        let (req_id, request_compact) = match state {
+        let (req_id, request_compact, request_gray_hint) = match state {
             WorkerState::Ready(live) => {
                 if live.next_request_id == 0 {
                     return Err(PreviewRasterError::WorkerUnavailable(
@@ -1248,7 +1279,11 @@ mod linux_impl {
                 }
                 let id = live.next_request_id;
                 live.next_request_id = id.checked_add(1).unwrap_or(0);
-                (id, allow_compact && live.supports_compact_pixels)
+                (
+                    id,
+                    allow_compact && live.supports_compact_pixels,
+                    allow_gray_hint && live.supports_gray_hint,
+                )
             }
             WorkerState::Closed => {
                 return Err(PreviewRasterError::WorkerUnavailable(
@@ -1271,6 +1306,9 @@ mod linux_impl {
         };
         if request_compact {
             flags |= REQ_FLAG_COMPACT_PIXELS;
+        }
+        if request_gray_hint {
+            flags |= REQ_FLAG_GRAYSCALE_HINT;
         }
         req_raw[0..4].copy_from_slice(&REQ_MAGIC);
         req_raw[4..6].copy_from_slice(&WORKER_PROTO_VERSION.to_le_bytes());

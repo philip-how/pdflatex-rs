@@ -555,6 +555,7 @@ mod tests {
                 None,
                 1,
                 None,
+                false,
                 pool,
             )
             .unwrap();

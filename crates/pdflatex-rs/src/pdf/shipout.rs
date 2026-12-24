@@ -686,6 +686,7 @@ impl Vm {
             })
             .collect();
         let image_procset = self.image_procset(&resources.images);
+        let content_monochrome_only = builder.is_monochrome_only();
         let page = self
             .pdf_doc
             .as_mut()
@@ -706,6 +707,7 @@ impl Vm {
                 page_resources.as_deref(),
                 total_pages,
                 page_group,
+                content_monochrome_only,
                 Some(&self.pdf_workers),
             )
             .map_err(ShipoutError::Io)?;

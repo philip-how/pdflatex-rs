@@ -89,13 +89,20 @@ elif mode == "hello-no-render":
     send_hello(flags=0)
     sys.exit(0)
 elif mode == "hello-unknown-flag":
-    send_hello(flags=5)
+    send_hello(flags=9)
     sys.exit(0)
 elif mode in ("compact-gray8", "compact-rgb24", "compact-bad-len"):
     if os.environ.get("PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS") == "1":
         send_hello(flags=3)
     else:
         send_hello(flags=1)
+elif mode == "gray-hint":
+    f = 1
+    if os.environ.get("PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS") == "1":
+        f |= 2
+    if os.environ.get("PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT") == "1":
+        f |= 4
+    send_hello(flags=f)
 elif mode == "hello-eof":
     stderr.write(b"startup failed early\n")
     stderr.flush()
@@ -122,6 +129,7 @@ while True:
 
     if mode == "recoverable":
         assert (flags & 2) == 0, f"legacy v1 worker must not receive compact flag, got {flags}"
+        assert (flags & 4) == 0, f"legacy v1 worker must not receive gray hint flag, got {flags}"
         if b"BAD_INPUT" in pdf:
             send_resp(req_id, 2, 0, 0, b"synthetic invalid input")
         elif b"BAD_GEOM" in pdf:
@@ -133,7 +141,16 @@ while True:
             send_resp(req_id, 0, 2, 2, rgba)
     elif mode == "compact-gray8":
         assert (flags & 2) != 0, f"expected compact flag, got {flags}"
+        assert (flags & 4) == 0, f"compact-only worker must not receive gray hint flag, got {flags}"
         send_resp(req_id, 0x0100, 2, 2, bytes([10, 20, 30, 255]))
+    elif mode == "gray-hint":
+        assert (flags & 2) != 0, f"expected compact flag, got {flags}"
+        if b"EXPECT_GRAY" in pdf:
+            assert (flags & 4) != 0, f"expected gray hint flag, got {flags}"
+            send_resp(req_id, 0x0100, 2, 2, bytes([11, 22, 33, 255]))
+        else:
+            assert (flags & 4) == 0, f"unexpected gray hint flag for non-mono pdf, got {flags}"
+            send_resp(req_id, 0x0200, 2, 2, bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))
     elif mode == "compact-rgb24":
         assert (flags & 2) != 0, f"expected compact flag, got {flags}"
         send_resp(req_id, 0x0200, 2, 2, bytes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))
@@ -330,6 +347,7 @@ while True:
             WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["compact-gray8"], limits)
                 .expect("start compact-gray8 probe");
         assert!(gray.supports_compact_pixels());
+        assert!(!gray.supports_gray_hint());
         let res = gray
             .rasterize_pdf_bytes_compact(sample_pdf, req_2x2)
             .expect("compact gray8 response");
@@ -339,6 +357,45 @@ while True:
             vec![10, 10, 10, 255, 20, 20, 20, 255, 30, 30, 30, 255, 255, 255, 255, 255]
         );
         gray.shutdown().expect("shutdown compact-gray8");
+
+        // Gray-hint negotiation: worker advertises 0x0007 and client sends REQ_FLAG_GRAYSCALE_HINT
+        // strictly when `PausedPagePreview.monochrome_only` is true.
+        let mut hinted =
+            WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["gray-hint"], limits)
+                .expect("start gray-hint probe");
+        assert!(hinted.supports_compact_pixels());
+        assert!(hinted.supports_gray_hint());
+        let mono_preview = PausedPagePreview {
+            bytes: b"%PDF-1.4 EXPECT_GRAY\n%%EOF\n".to_vec(),
+            page_number: 1,
+            page_object: crate::pdf::object::PdfObjId(1),
+            parent_object: crate::pdf::object::PdfObjId(2),
+            continuity_request_epoch: None,
+            continuity_head: None,
+            continuity_generation: None,
+            viewport_size_bp: Some([612, 792]),
+            monochrome_only: true,
+        };
+        let res = hinted
+            .rasterize_preview_compact(&mono_preview, req_2x2)
+            .expect("gray-hinted mono response");
+        assert_eq!(
+            res.to_rgba_vec(),
+            vec![11, 11, 11, 255, 22, 22, 22, 255, 33, 33, 33, 255, 255, 255, 255, 255]
+        );
+        let color_preview = PausedPagePreview {
+            bytes: b"%PDF-1.4 COLOR\n%%EOF\n".to_vec(),
+            monochrome_only: false,
+            ..mono_preview
+        };
+        let res = hinted
+            .rasterize_preview_compact(&color_preview, req_2x2)
+            .expect("unhinted color response");
+        assert_eq!(
+            res.to_rgba_vec(),
+            vec![1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]
+        );
+        hinted.shutdown().expect("shutdown gray-hint");
 
         let mut rgb =
             WarmPopplerPreviewRasterizer::start_with_args(&probe_path, &["compact-rgb24"], limits)
@@ -512,6 +569,7 @@ fn warm_worker_reuse_parity_and_continuity_on_accepted_article() {
         use std::process::{Command, Stdio};
         let mut child = Command::new(&worker_bin)
             .env_remove("PDFLATEX_RS_WORKER_ADVERTISE_COMPACT_PIXELS")
+            .env_remove("PDFLATEX_RS_WORKER_ADVERTISE_GRAY_HINT")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

@@ -74,7 +74,8 @@ struct WorkerResponse {
 
 class WorkerClient {
 public:
-    explicit WorkerClient(const char *path, bool advertise_compact = false) {
+    explicit WorkerClient(const char *path, bool advertise_compact = false,
+                          bool advertise_gray_hint = false) {
         int in_pipe[2], out_pipe[2];
         if (::pipe2(in_pipe, O_CLOEXEC) != 0 || ::pipe2(out_pipe, O_CLOEXEC) != 0) {
             std::fprintf(stderr, "pipe2 failed\n");
@@ -96,6 +97,11 @@ public:
                 ::setenv(ENV_ADVERTISE_COMPACT_PIXELS, "1", 1);
             } else {
                 ::unsetenv(ENV_ADVERTISE_COMPACT_PIXELS);
+            }
+            if (advertise_gray_hint) {
+                ::setenv(ENV_ADVERTISE_GRAY_HINT, "1", 1);
+            } else {
+                ::unsetenv(ENV_ADVERTISE_GRAY_HINT);
             }
             ::execl(path, path, static_cast<char *>(nullptr));
             std::_Exit(127);
@@ -124,11 +130,12 @@ public:
 
     WorkerResponse request(const std::vector<uint8_t> &pdf, uint32_t dpi,
                            bool viewport, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
-                           bool compact = false) {
+                           bool compact = false, bool gray_hint = false) {
         uint8_t req[REQ_HEADER_BYTES];
         const uint32_t id = next_id_++;
         uint16_t flags = viewport ? REQ_FLAG_VIEWPORT : 0u;
         if (compact) flags |= REQ_FLAG_COMPACT_PIXELS;
+        if (gray_hint) flags |= REQ_FLAG_GRAYSCALE_HINT;
         std::memcpy(req, REQ_MAGIC, 4);
         put_u16_le(req + 4, PROTO_VERSION);
         put_u16_le(req + 6, flags);
@@ -634,6 +641,69 @@ int main(int argc, char **argv) {
                 return 1;
             }
         }
+        // Compact-only old-client spawn (ADVERTISE_COMPACT_PIXELS=1 without GRAY_HINT)
+        // must advertise strictly 0x0003 and reject REQ_FLAG_GRAYSCALE_HINT.
+        {
+            WorkerClient cand_compact_only(argv[2], /*advertise_compact=*/true, /*advertise_gray_hint=*/false);
+            if (cand_compact_only.hello_flags() != (HELLO_FLAG_CAN_RENDER | HELLO_FLAG_COMPACT_PIXELS)) {
+                std::fprintf(stderr, "FAIL: compact-only spawn advertised unexpected flags 0x%08x\n",
+                             cand_compact_only.hello_flags());
+                return 1;
+            }
+            auto rejected = cand_compact_only.request(
+                pdf_edit1, 150, true, 50, 200, 399, 251, /*compact=*/true, /*gray_hint=*/true);
+            if (rejected.status != static_cast<uint16_t>(Status::InvalidProtocol)) {
+                std::fprintf(stderr, "FAIL: compact-only worker accepted unadvertised gray_hint (status=%u)\n",
+                             rejected.status);
+                return 1;
+            }
+        }
+
+        // Gray-hint + compact spawn (both opt-in env vars) advertises 0x0007 and renders
+        // monochrome pages bit-for-bit identically to baseline RGB24 across odd & even widths.
+        {
+            WorkerClient cand_gray(argv[2], /*advertise_compact=*/true, /*advertise_gray_hint=*/true);
+            if (cand_gray.hello_flags() != HELLO_KNOWN_FLAGS) {
+                std::fprintf(stderr, "FAIL: gray+compact spawn hello flags=0x%08x (expected 0x%08x)\n",
+                             cand_gray.hello_flags(), HELLO_KNOWN_FLAGS);
+                return 1;
+            }
+            for (uint32_t vw : {399u, 400u}) {
+                auto ref = base.request(pdf_edit1, 150, true, 50, 200, vw, 251);
+                auto g8_cmp = cand_gray.request(pdf_edit1, 150, true, 50, 200, vw, 251, true, true);
+                if (g8_cmp.status != static_cast<uint16_t>(Status::OkGray8) ||
+                    g8_cmp.width != ref.width || g8_cmp.height != ref.height ||
+                    expand_compact_to_rgba(g8_cmp) != ref.payload) {
+                    std::fprintf(stderr, "FAIL: gray_hint compact parity mismatch (vw=%u)\n", vw);
+                    return 1;
+                }
+                auto g8_rgba = cand_gray.request(pdf_edit1, 150, true, 50, 200, vw, 251, false, true);
+                assert_same_response("gray_hint_rgba", ref, g8_rgba, static_cast<uint16_t>(Status::Ok));
+            }
+            // Full-page monochrome with gray_hint=true
+            auto ref_full = base.request(pdf_edit1, 150, false, 0, 0, 0, 0);
+            auto g8_full = cand_gray.request(pdf_edit1, 150, false, 0, 0, 0, 0, true, true);
+            if (g8_full.status != static_cast<uint16_t>(Status::OkGray8) ||
+                g8_full.width != ref_full.width || g8_full.height != ref_full.height ||
+                expand_compact_to_rgba(g8_full) != ref_full.payload) {
+                std::fprintf(stderr, "FAIL: gray_hint full-page parity mismatch\n");
+                return 1;
+            }
+            // Color page with gray_hint=false still returns OkRgb24 matching baseline bit-for-bit.
+            auto col_ref = base.request(pdf_color, 150, true, 50, 200, 399, 251);
+            auto col_cmp = cand_gray.request(pdf_color, 150, true, 50, 200, 399, 251, true, false);
+            if (col_cmp.status != static_cast<uint16_t>(Status::OkRgb24) ||
+                expand_compact_to_rgba(col_cmp) != col_ref.payload) {
+                std::fprintf(stderr, "FAIL: gray-capable worker color page parity mismatch\n");
+                return 1;
+            }
+            int rc_gray = cand_gray.close_and_wait();
+            if (rc_gray != 0) {
+                std::fprintf(stderr, "FAIL: gray+compact worker clean EOF exit code=%d\n", rc_gray);
+                return 1;
+            }
+        }
+
         int rc_compact = cand_compact.close_and_wait();
         if (rc_compact != 0) {
             std::fprintf(stderr, "FAIL: compact worker clean EOF exit code=%d\n", rc_compact);

@@ -1150,6 +1150,46 @@ void pack_rgb24_tight(const poppler::image &img, std::vector<uint8_t> &out) {
     }
 }
 
+void pack_gray8_tight(const poppler::image &img, std::vector<uint8_t> &out) {
+    const uint32_t width = static_cast<uint32_t>(img.width());
+    const uint32_t height = static_cast<uint32_t>(img.height());
+    const size_t stride = static_cast<size_t>(img.bytes_per_row());
+    const size_t row_bytes = static_cast<size_t>(width);
+    out.resize(row_bytes * static_cast<size_t>(height));
+    const uint8_t *base_src = reinterpret_cast<const uint8_t *>(img.const_data());
+    uint8_t *base_dst = out.data();
+    for (uint32_t y = 0; y < height; ++y) {
+        std::memcpy(base_dst + static_cast<size_t>(y) * row_bytes,
+                    base_src + static_cast<size_t>(y) * stride,
+                    row_bytes);
+    }
+}
+
+void convert_gray8_to_rgba8888(const poppler::image &img, std::vector<uint8_t> &out) {
+    const uint32_t width = static_cast<uint32_t>(img.width());
+    const uint32_t height = static_cast<uint32_t>(img.height());
+    const size_t stride = static_cast<size_t>(img.bytes_per_row());
+    const size_t rgba_bytes = static_cast<size_t>(width) * static_cast<size_t>(height) * 4u;
+    out.resize(rgba_bytes);
+
+    const uint8_t *base_src = reinterpret_cast<const uint8_t *>(img.const_data());
+    uint8_t *base_dst = out.data();
+    const size_t dst_stride = static_cast<size_t>(width) * 4u;
+
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint8_t *src = base_src + static_cast<size_t>(y) * stride;
+        uint8_t *dst = base_dst + static_cast<size_t>(y) * dst_stride;
+        for (uint32_t x = 0; x < width; ++x) {
+            const uint8_t g = src[x];
+            uint8_t *q = dst + static_cast<size_t>(x) * 4u;
+            q[0] = g;
+            q[1] = g;
+            q[2] = g;
+            q[3] = 255u;
+        }
+    }
+}
+
 void convert_rgb24_to_rgba8888(const poppler::image &img, std::vector<uint8_t> &out) {
     const uint32_t width = static_cast<uint32_t>(img.width());
     const uint32_t height = static_cast<uint32_t>(img.height());
@@ -1224,7 +1264,7 @@ int main(int argc, char **argv) {
     DebugCapture debug_cap;
     poppler::set_debug_error_function(poppler_debug_callback, &debug_cap);
 
-    // Reusable page renderer matching pinned pdftoppm defaults (graphics+text AA on, hinting off).
+    // Reusable page renderers matching pinned pdftoppm defaults (graphics+text AA on, hinting off).
     poppler::page_renderer renderer;
     renderer.set_paper_color(0xffffffffu);
     renderer.set_image_format(poppler::image::format_rgb24);
@@ -1233,13 +1273,24 @@ int main(int argc, char **argv) {
     renderer.set_render_hint(poppler::page_renderer::text_antialiasing, true);
     renderer.set_render_hint(poppler::page_renderer::text_hinting, false);
 
+    poppler::page_renderer gray_renderer;
+    gray_renderer.set_paper_color(0xffffffffu);
+    gray_renderer.set_image_format(poppler::image::format_gray8);
+    gray_renderer.set_line_mode(poppler::page_renderer::line_default);
+    gray_renderer.set_render_hint(poppler::page_renderer::antialiasing, true);
+    gray_renderer.set_render_hint(poppler::page_renderer::text_antialiasing, true);
+    gray_renderer.set_render_hint(poppler::page_renderer::text_hinting, false);
+
     // Send startup handshake once Poppler is initialized and ready.
     // Default v1 hello flags stay strictly 0x0001 so older clients that reject
-    // unknown hello bits continue working unchanged; compact-capable clients
-    // opt in per child via ENV_ADVERTISE_COMPACT_PIXELS=1.
+    // unknown hello bits continue working unchanged; newer clients opt in per
+    // child via ENV_ADVERTISE_COMPACT_PIXELS=1 and ENV_ADVERTISE_GRAY_HINT=1.
     const char *compact_env = std::getenv(ENV_ADVERTISE_COMPACT_PIXELS);
     const bool advertise_compact =
         (compact_env != nullptr && std::strcmp(compact_env, "1") == 0);
+    const char *gray_env = std::getenv(ENV_ADVERTISE_GRAY_HINT);
+    const bool advertise_gray_hint =
+        (gray_env != nullptr && std::strcmp(gray_env, "1") == 0);
 
     HelloFrame hello;
     hello.proto_version = PROTO_VERSION;
@@ -1247,7 +1298,8 @@ int main(int argc, char **argv) {
     hello.poppler_minor = static_cast<uint16_t>(v_min);
     hello.poppler_micro = static_cast<uint16_t>(v_mic);
     hello.flags         = HELLO_FLAG_CAN_RENDER |
-                          (advertise_compact ? HELLO_FLAG_COMPACT_PIXELS : 0u);
+                          (advertise_compact ? HELLO_FLAG_COMPACT_PIXELS : 0u) |
+                          (advertise_gray_hint ? HELLO_FLAG_GRAY_HINT : 0u);
 
     uint8_t hello_raw[HELLO_HEADER_BYTES];
     encode_hello(hello, hello_raw);
@@ -1271,7 +1323,8 @@ int main(int argc, char **argv) {
 
         RequestHeader req;
         if (!decode_request_header(req_raw, req) ||
-            (((req.flags & REQ_FLAG_COMPACT_PIXELS) != 0) && !advertise_compact)) {
+            (((req.flags & REQ_FLAG_COMPACT_PIXELS) != 0) && !advertise_compact) ||
+            (((req.flags & REQ_FLAG_GRAYSCALE_HINT) != 0) && !advertise_gray_hint)) {
             send_error(proto_out, 0, Status::InvalidProtocol, "invalid request header magic/version/flags");
             return 11;
         }
@@ -1396,8 +1449,12 @@ int main(int argc, char **argv) {
         const int rw = is_viewport ? static_cast<int>(req.width) : -1;
         const int rh = is_viewport ? static_cast<int>(req.height) : -1;
 
+        const bool use_gray_hint = (req.flags & REQ_FLAG_GRAYSCALE_HINT) != 0;
+        const poppler::image::format_enum expected_fmt =
+            use_gray_hint ? poppler::image::format_gray8 : poppler::image::format_rgb24;
+        const uint32_t expected_bpp = use_gray_hint ? 1u : 3u;
         const double dpi_d = static_cast<double>(req.dpi);
-        poppler::image image = renderer.render_page(
+        poppler::image image = (use_gray_hint ? gray_renderer : renderer).render_page(
             page.get(), dpi_d, dpi_d, rx, ry, rw, rh, poppler::rotate_0);
 
         // Explicitly destroy page and doc before serialization/next request.
@@ -1406,7 +1463,7 @@ int main(int argc, char **argv) {
         ft_cache::finish_request();
         maybe_shrink_warm_buf(pdf_buf);
 
-        if (!image.is_valid() || image.format() != poppler::image::format_rgb24 ||
+        if (!image.is_valid() || image.format() != expected_fmt ||
             image.width() <= 0 || image.height() <= 0) {
             std::string err = "poppler render_page produced invalid image";
             if (!debug_cap.msg.empty()) err += ": " + debug_cap.msg;
@@ -1427,7 +1484,7 @@ int main(int argc, char **argv) {
         }
         if (out_w > MAX_WIDTH || out_h > MAX_HEIGHT ||
             static_cast<uint64_t>(out_w) * static_cast<uint64_t>(out_h) > MAX_PIXELS ||
-            image.bytes_per_row() < static_cast<int>(out_w * 3u)) {
+            image.bytes_per_row() < static_cast<int>(out_w * expected_bpp)) {
             if (!send_error(proto_out, req.request_id, Status::RenderFailed,
                             "rendered image dimensions or stride exceed bounds")) {
                 return 14;
@@ -1436,7 +1493,31 @@ int main(int argc, char **argv) {
         }
 
         const bool want_compact = (req.flags & REQ_FLAG_COMPACT_PIXELS) != 0;
-        if (want_compact) {
+        if (use_gray_hint) {
+            if (want_compact) {
+                const size_t tight_row = static_cast<size_t>(out_w);
+                const size_t gray_bytes = tight_row * static_cast<size_t>(out_h);
+                if (static_cast<size_t>(image.bytes_per_row()) == tight_row) {
+                    if (!send_pixels(proto_out, req.request_id, Status::OkGray8, out_w, out_h,
+                                     reinterpret_cast<const uint8_t *>(image.const_data()),
+                                     gray_bytes)) {
+                        return 15;
+                    }
+                } else {
+                    pack_gray8_tight(image, rgba_buf);
+                    if (!send_pixels(proto_out, req.request_id, Status::OkGray8, out_w, out_h,
+                                     rgba_buf.data(), rgba_buf.size())) {
+                        return 15;
+                    }
+                }
+            } else {
+                convert_gray8_to_rgba8888(image, rgba_buf);
+                if (!send_pixels(proto_out, req.request_id, Status::Ok, out_w, out_h,
+                                 rgba_buf.data(), rgba_buf.size())) {
+                    return 15;
+                }
+            }
+        } else if (want_compact) {
             if (try_pack_rgb24_to_gray8(image, rgba_buf)) {
                 if (!send_pixels(proto_out, req.request_id, Status::OkGray8, out_w, out_h,
                                  rgba_buf.data(), rgba_buf.size())) {

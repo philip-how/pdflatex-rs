@@ -282,6 +282,9 @@ struct CommittedPage {
     /// carry no raw user tokens (`\pdfpageattr`, `\pdfpageresources`), no
     /// `/Group`, no `/Annots`, and no `/XObject` (forms or images).
     reachable_fonts_only: bool,
+    /// True only when `reachable_fonts_only` holds and every literal written
+    /// to this page's content stream is strictly DeviceGray `g`/`G` in `[0, 1]`.
+    monochrome_only: bool,
     /// Typed `(canonical, font_object)` pairs written into this page's
     /// `/Resources /Font` dictionary when `reachable_fonts_only` holds.
     fonts: Box<[(u32, PdfObjId)]>,
@@ -297,6 +300,7 @@ pub(crate) struct PreviewPageSelection {
     pub(crate) resources_object: PdfObjId,
     pub(crate) has_custom_attrs: bool,
     pub(crate) reachable_fonts_only: bool,
+    pub(crate) monochrome_only: bool,
     pub(crate) page_fonts: Vec<(u32, PdfObjId)>,
 }
 
@@ -527,6 +531,7 @@ impl PdfDocument {
             resources_object: page.resources,
             has_custom_attrs: page.has_custom_attrs,
             reachable_fonts_only: page.reachable_fonts_only,
+            monochrome_only: page.monochrome_only,
             page_fonts: page.fonts.to_vec(),
         })
     }
@@ -691,6 +696,7 @@ impl PdfDocument {
             page_resources,
             total_pages,
             page_group,
+            false,
             None,
         )
     }
@@ -713,6 +719,7 @@ impl PdfDocument {
         page_resources: Option<&[u8]>,
         total_pages: i32,
         page_group: Option<PdfObjId>,
+        content_monochrome_only: bool,
         pool: Option<&worker::PdfWorkPool>,
     ) -> Result<PdfObjId, String> {
         let body = object::ObjectBody::stream(Cow::Owned(content), Vec::new(), self.config.compress_level, pool)?;
@@ -834,6 +841,7 @@ impl PdfDocument {
             && images.is_empty()
             && annots.is_empty()
             && page_group.is_none();
+        let monochrome_only = reachable_fonts_only && content_monochrome_only;
         let page_fonts = if reachable_fonts_only {
             fonts.to_vec().into_boxed_slice()
         } else {
@@ -846,6 +854,7 @@ impl PdfDocument {
             resources: build.resources,
             has_custom_attrs,
             reachable_fonts_only,
+            monochrome_only,
             fonts: page_fonts,
         });
         Ok(build.page)
@@ -1190,14 +1199,14 @@ impl PdfDocument {
 
     /// Crate-private reachable-only one-page preview fast path.
     ///
-    /// Returns `Ok(Some(bytes))` only when `selection` has provably closed
-    /// typed dependencies (`reachable_fonts_only`: no custom page attributes,
-    /// no custom page resources, no XObjects, no annotations, no page group),
-    /// no custom `\pdffontattr` on any page font, and no pre-existing font
-    /// descriptor state in the caller. Emits only the selected page's objects
-    /// and fonts with conventional xref and uncompressed preview-only font
-    /// streams. Unsupported shapes return `Ok(None)` so the caller uses the
-    /// exact full-store preview path.
+    /// Returns `Ok(Some((bytes, monochrome_only)))` only when `selection` has
+    /// provably closed typed dependencies (`reachable_fonts_only`: no custom
+    /// page attributes, no custom page resources, no XObjects, no annotations,
+    /// no page group), no custom `\pdffontattr` on any page font, and no
+    /// pre-existing font descriptor state in the caller. Emits only the
+    /// selected page's objects and fonts with conventional xref and
+    /// uncompressed preview-only font streams. Unsupported shapes return
+    /// `Ok(None)` so the caller uses the exact full-store preview path.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish_one_page_preview_reachable(
         &self,
@@ -1208,7 +1217,7 @@ impl PdfDocument {
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
-    ) -> Result<Option<Vec<u8>>, String> {
+    ) -> Result<Option<(Vec<u8>, bool)>, String> {
         if !selection.reachable_fonts_only
             || selection.page_number == 0
             || !self.has_pages_object(selection.parent_object)
@@ -1219,6 +1228,7 @@ impl PdfDocument {
         let mut font_indices = Vec::with_capacity(selection.page_fonts.len());
         let mut keep_reserved = Vec::with_capacity(1 + selection.page_fonts.len());
         keep_reserved.push(selection.parent_object);
+        let mut all_type1_fonts = true;
 
         for &(canonical, font_obj) in &selection.page_fonts {
             let Some(&index) = self.font_index.get(&canonical) else {
@@ -1233,6 +1243,9 @@ impl PdfDocument {
             }
             if live_objects.object_used(font_obj) || live_objects.has_body(font_obj) {
                 return Ok(None);
+            }
+            if font.face.is_pk() {
+                all_type1_fonts = false;
             }
             font_indices.push(index);
         }
@@ -1288,7 +1301,8 @@ impl PdfDocument {
             self.config.major_version,
             self.config.minor_version,
         )?;
-        Ok(Some(bytes))
+        let monochrome_only = selection.monochrome_only && all_type1_fonts;
+        Ok(Some((bytes, monochrome_only)))
     }
 
     /// Finalize one already-committed page into standalone one-page PDF bytes
@@ -1318,6 +1332,7 @@ impl PdfDocument {
             resources: selection.resources_object,
             has_custom_attrs: selection.has_custom_attrs,
             reachable_fonts_only: selection.reachable_fonts_only,
+            monochrome_only: selection.monochrome_only,
             fonts: Box::new([]),
         }];
         let parents = [selection.parent_object];

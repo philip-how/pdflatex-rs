@@ -1824,6 +1824,15 @@ Page two PK text.\n\
         .export_last_shipped_page_preview_exact()
         .expect("exact preview");
 
+    assert!(
+        !reachable.monochrome_only,
+        "Type 3 PK font page must not be marked monochrome_only"
+    );
+    assert!(
+        !exact.monochrome_only,
+        "exact preview fallback must keep monochrome_only=false"
+    );
+
     let finish = attempt.try_continue().expect("finish full");
     assert!(!finish.exit_failure && finish.pages == 2);
     let committed = attempt.commit().expect("commit full");
@@ -1858,6 +1867,108 @@ Page two PK text.\n\
         assert_eq!(r_reach, r_exact, "reachable and exact PK preview rasters must match");
         assert_eq!(r_reach, r_full, "PK preview and full page 1 rasters must match");
     }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn reachable_preview_monochrome_flag_preserves_tounicode_and_exact_pixels() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("preview-mono-flag");
+    let run_dir = root.join("run");
+    std::fs::create_dir_all(&run_dir).expect("create run dir");
+
+    let source = concat!(
+        "\\documentclass{article}\n",
+        "\\pdfobjcompresslevel=0\n",
+        "\\pdfgentounicode=1\n",
+        "\\pdfglyphtounicode{A}{0041}\n",
+        "\\pdfglyphtounicode{B}{0042}\n",
+        "\\begin{document}\n",
+        "\\pdfliteral direct {0 g 0 G}Page 1 monochrome DeviceGray text AB.\n",
+        "\\pdfliteral direct {0.5 g 0.5 G}\\rule{20pt}{6pt}\\pdfliteral direct {0 g 0 G}\n",
+        "\\newpage\n",
+        "\\pdfcolorstack0 push {0.8 0.1 0.2 rg}Page 2 colored RGB text AB.\\pdfcolorstack0 pop\n",
+        "\\newpage\n",
+        "Page 3 back to pure monochrome text AB.\n",
+        "\\end{document}\n",
+    );
+    std::fs::write(run_dir.join("main.tex"), source).expect("write mono/color source");
+    let oracle = run_clean_oracle(&format, &run_dir, &root, "mono-color-oracle");
+
+    let session = Session::new(&format, &run_dir, plain_profile()).expect("plain session");
+    let mut attempt = session.start(disk_request()).expect("attempt");
+
+    // Page 1: DeviceGray-only literals -> monochrome_only=true, ToUnicode preserved.
+    match attempt
+        .try_run_until(SnapshotBoundary::after_shipped_pages(1).expect("p1"))
+        .expect("pause p1")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 1),
+        RunUntil::Finished(status) => panic!("finished early p1: {status:?}"),
+    }
+    let p1_reach = attempt.export_last_shipped_page_preview().expect("p1 reach");
+    let p1_exact = attempt.export_last_shipped_page_preview_exact().expect("p1 exact");
+    assert!(p1_reach.monochrome_only, "DeviceGray page 1 must be monochrome_only");
+    assert!(!p1_exact.monochrome_only, "exact fallback must keep monochrome_only=false");
+    assert!(
+        String::from_utf8_lossy(&p1_reach.bytes).contains("/ToUnicode"),
+        "reachable preview must preserve /ToUnicode CMap"
+    );
+    assert!(
+        String::from_utf8_lossy(&p1_exact.bytes).contains("/ToUnicode"),
+        "exact preview must preserve /ToUnicode CMap"
+    );
+
+    // Page 2: RGB colorstack literal -> monochrome_only=false.
+    match attempt
+        .try_continue_until(ShippedPageTarget::new(2).unwrap())
+        .expect("pause p2")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 2),
+        RunUntil::Finished(status) => panic!("finished early p2: {status:?}"),
+    }
+    let p2_reach = attempt.export_last_shipped_page_preview().expect("p2 reach");
+    let p2_exact = attempt.export_last_shipped_page_preview_exact().expect("p2 exact");
+    assert!(!p2_reach.monochrome_only, "RGB colored page 2 must not be monochrome_only");
+
+    // Page 3: colorstack popped back to default DeviceGray -> monochrome_only=true again.
+    match attempt
+        .try_continue_until(ShippedPageTarget::new(3).unwrap())
+        .expect("pause p3")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 3),
+        RunUntil::Finished(status) => panic!("finished early p3: {status:?}"),
+    }
+    let p3_reach = attempt.export_last_shipped_page_preview().expect("p3 reach");
+    let p3_exact = attempt.export_last_shipped_page_preview_exact().expect("p3 exact");
+    assert!(p3_reach.monochrome_only, "page 3 after pop must be monochrome_only");
+
+    if Path::new(PDFTOPPM).is_file() {
+        for (name, reach, exact) in [
+            ("p1", &p1_reach, &p1_exact),
+            ("p2", &p2_reach, &p2_exact),
+            ("p3", &p3_reach, &p3_exact),
+        ] {
+            let rp = root.join(format!("{name}-reach.pdf"));
+            let ep = root.join(format!("{name}-exact.pdf"));
+            std::fs::write(&rp, &reach.bytes).expect("write reach");
+            std::fs::write(&ep, &exact.bytes).expect("write exact");
+            assert_eq!(
+                render_preview_pdf_p6_rgba(&rp),
+                render_preview_pdf_p6_rgba(&ep),
+                "{name} reachable preview must render bit-for-bit identically to exact"
+            );
+        }
+    }
+
+    let finish = attempt.try_continue().expect("finish 3-page");
+    assert!(!finish.exit_failure && finish.pages == 3);
+    let cand_terminal = terminal(&attempt);
+    let committed = attempt.commit().expect("commit 3-page");
+    assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "mono/color 3-page");
 
     let _ = std::fs::remove_dir_all(&root);
 }
