@@ -7,11 +7,12 @@ use std::process::Command;
 use crate::shellescape::ShellEscapeMode;
 
 use super::cli_preview::{
-    AttemptWatchFacts, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot, ObservedInputFact, ParsedCliAction,
-    PngDeflateCache, PreviewConfig, PreviewMode, PreviewRunError, PreviewRunner, WatchBaseline,
-    WatchLoopState, WatchStepOutcome, encode_preview_raster_as_png, encode_rgba_as_rgb_png,
-    parse_preview_args, plan_initial_checkpoints, summarize_tex_error, validate_job_name,
-    validate_output_path, write_file_atomic,
+    AttemptWatchFacts, BaselineChangeCheck, DEFAULT_PREVIEW_DPI, DiskWatchSnapshot,
+    ObservedInputFact, ParsedCliAction, PngDeflateCache, PreviewConfig, PreviewMode,
+    PreviewRunError, PreviewRunner, WatchBaseline, WatchLoopState, WatchStepOutcome,
+    encode_preview_raster_as_png, encode_rgba_as_rgb_png, parse_preview_args,
+    plan_initial_checkpoints, summarize_tex_error, validate_job_name, validate_output_path,
+    write_file_atomic,
 };
 #[cfg(target_os = "linux")]
 use super::cli_preview::WatchEventState;
@@ -1779,6 +1780,183 @@ fn cli_preview_watch_event_state_classifies_close_rename_partial_and_overflow() 
     st3.record_event(None, libc::IN_Q_OVERFLOW, &watched);
     assert!(!st3.is_ready_immediately());
     assert!(st3.needs_coalesce());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_stale_aux_completion_does_not_bypass_uncompleted_main_edit() {
+    use std::collections::BTreeSet;
+
+    let root = scratch("cli-preview-watch-stale-aux-completion");
+    std::fs::create_dir_all(&root).unwrap();
+    let main_tex = root.join("main.tex");
+    let main_aux = root.join("main.aux");
+    let large_tex = root.join("large.tex");
+    std::fs::write(&main_tex, b"\\documentclass{article}\\begin{document}V1\\end{document}\n")
+        .unwrap();
+    std::fs::write(&main_aux, b"\\relax\n").unwrap();
+    std::fs::write(&large_tex, vec![b'%'; 512 * 1024]).unwrap();
+
+    let deps = vec![main_aux.clone(), large_tex.clone()];
+    let pre = DiskWatchSnapshot::capture(&main_tex, &deps);
+    let baseline = WatchBaseline::after_attempt(&pre, &AttemptWatchFacts::default(), &main_tex);
+    assert_eq!(
+        baseline.check_changes_against_completed(&main_tex, |_| false),
+        BaselineChangeCheck::Unchanged
+    );
+
+    // 1. In-progress non-atomic write truncating main.tex while a stale
+    //    IN_MOVED_TO on main.aux (from our own prior commit) sits in inotify:
+    //    must detect Uncompleted([main.tex]) in Pass 1 with 0 bytes hashed.
+    std::fs::write(&main_tex, b"").unwrap();
+    let mut watched = BTreeSet::new();
+    watched.insert(main_tex.clone());
+    watched.insert(main_aux.clone());
+    watched.insert(large_tex.clone());
+
+    let mut st = WatchEventState::default();
+    st.record_event(Some(main_aux.clone()), libc::IN_MOVED_TO, &watched);
+    assert!(st.is_ready_immediately());
+    let (check, hashed) =
+        baseline.check_changes_against_completed_counting(&main_tex, |p| st.has_completed(p));
+    assert_eq!(check, BaselineChangeCheck::Uncompleted(vec![main_tex.clone()]));
+    assert_eq!(hashed, 0, "Pass 1 stat mismatch must not hash unchanged large.tex");
+
+    // 2. Once main.tex finishes writing and closes, Pass 1 returns Ready with
+    //    0 non-main bytes hashed (never re-hashing unchanged large.tex).
+    std::fs::write(&main_tex, b"\\documentclass{article}\\begin{document}V2\\end{document}\n")
+        .unwrap();
+    st.record_event(Some(main_tex.clone()), libc::IN_MODIFY, &watched);
+    assert!(!st.is_ready_immediately());
+    st.record_event(Some(main_tex.clone()), libc::IN_CLOSE_WRITE, &watched);
+    assert!(st.is_ready_immediately());
+    let (check2, hashed2) =
+        baseline.check_changes_against_completed_counting(&main_tex, |p| st.has_completed(p));
+    assert_eq!(check2, BaselineChangeCheck::Ready);
+    assert_eq!(hashed2, 0, "completed main.tex stat change must not hash unchanged large.tex");
+
+    // 3. Same-stat in-place overwrite preserving exact nanosecond mtime is still
+    //    detected via Pass 2 without hashing unchanged large.tex when main.tex
+    //    is completed, and still detected when uncompleted (and on a dependency
+    //    within budget).
+    let pre2 = DiskWatchSnapshot::capture(&main_tex, &deps);
+    let baseline2 = WatchBaseline::after_attempt(&pre2, &AttemptWatchFacts::default(), &main_tex);
+    overwrite_in_place_preserving_metadata(
+        &main_tex,
+        b"\\documentclass{article}\\begin{document}V3\\end{document}\n",
+    );
+    let (same_stat_ready, hashed3) =
+        baseline2.check_changes_against_completed_counting(&main_tex, |p| p == main_tex);
+    assert_eq!(same_stat_ready, BaselineChangeCheck::Ready);
+    assert_eq!(hashed3, 0, "completed same-stat main.tex change must short-circuit before large.tex");
+
+    let (same_stat_uncompleted, _) =
+        baseline2.check_changes_against_completed_counting(&main_tex, |_| false);
+    assert_eq!(
+        same_stat_uncompleted,
+        BaselineChangeCheck::Uncompleted(vec![main_tex.clone()])
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_staggered_multi_path_deadlines_and_episode_cap() {
+    use std::collections::BTreeSet;
+    use std::time::{Duration, Instant};
+
+    let a = PathBuf::from("/doc/a.tex");
+    let b = PathBuf::from("/doc/b.tex");
+    let mut watched = BTreeSet::new();
+    watched.insert(a.clone());
+    watched.insert(b.clone());
+
+    let mut st = WatchEventState::default();
+    let t0 = Instant::now();
+
+    // Writer 1 modifies a.tex at t0.
+    st.record_event_at(Some(a.clone()), libc::IN_MODIFY, &watched, t0);
+    assert!(st.needs_coalesce());
+
+    // Writer 2 modifies b.tex at t0 + 37ms; writer 1 closes a.tex at t0 + 37ms.
+    let t37 = t0 + Duration::from_millis(37);
+    st.record_event_at(Some(b.clone()), libc::IN_MODIFY, &watched, t37);
+    st.record_event_at(Some(a.clone()), libc::IN_CLOSE_WRITE, &watched, t37);
+    assert!(st.needs_coalesce());
+    assert!(!st.is_ready_immediately());
+
+    // At t0 + 55ms (past a.tex's original 50ms window!), b.tex must STILL have
+    // its own remaining grace (until t0 + 87ms) and must NOT expire early.
+    assert!(!st.expire_deadlines(t0 + Duration::from_millis(55)));
+    assert!(st.needs_coalesce());
+
+    // When writer 2 closes b.tex at t0 + 80ms, readiness becomes immediate.
+    let t80 = t0 + Duration::from_millis(80);
+    st.record_event_at(Some(b.clone()), libc::IN_CLOSE_WRITE, &watched, t80);
+    assert!(st.is_ready_immediately());
+    assert!(!st.needs_coalesce());
+
+    // Staggered writes across many files must still be hard-capped at
+    // MAX_TOTAL_COALESCE_MS (250ms) so rendering can never be starved.
+    let mut many_watched = BTreeSet::new();
+    let files: Vec<PathBuf> = (0..8)
+        .map(|i| PathBuf::from(format!("/doc/f{i}.tex")))
+        .collect();
+    for f in &files {
+        many_watched.insert(f.clone());
+    }
+    let mut st_cap = WatchEventState::default();
+    for (i, f) in files.iter().enumerate() {
+        let ti = t0 + Duration::from_millis((i as u64) * 35);
+        st_cap.record_event_at(Some(f.clone()), libc::IN_MODIFY, &many_watched, ti);
+    }
+    assert!(!st_cap.expire_deadlines(t0 + Duration::from_millis(240)));
+    assert!(st_cap.expire_deadlines(t0 + Duration::from_millis(250)));
+    assert!(!st_cap.needs_coalesce());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cli_preview_watch_modify_after_close_reenters_bounded_coalesce() {
+    use std::collections::BTreeSet;
+    use std::time::{Duration, Instant};
+
+    let b = PathBuf::from("/doc/b.tex");
+    let mut watched = BTreeSet::new();
+    watched.insert(b.clone());
+
+    let mut st = WatchEventState::default();
+    let t0 = Instant::now();
+
+    // If an IN_MODIFY follows an earlier IN_CLOSE_WRITE in the same drain
+    // (e.g., an active writer writes right after an older fd closed), the path
+    // leaves `completed` and re-enters bounded per-path coalescing.
+    st.record_event_at(Some(b.clone()), libc::IN_CLOSE_WRITE, &watched, t0);
+    assert!(st.is_ready_immediately());
+    st.record_event_at(Some(b.clone()), libc::IN_MODIFY, &watched, t0);
+    assert!(!st.is_ready_immediately());
+    assert!(st.needs_coalesce());
+
+    // Repeated IN_MODIFY chatter on the same path must not push its deadline
+    // past the original 50ms grace.
+    for ms in [10u64, 20, 30, 40] {
+        st.record_event_at(
+            Some(b.clone()),
+            libc::IN_MODIFY,
+            &watched,
+            t0 + Duration::from_millis(ms),
+        );
+    }
+    assert!(!st.expire_deadlines(t0 + Duration::from_millis(49)));
+    assert!(st.expire_deadlines(t0 + Duration::from_millis(50)));
+    assert!(!st.needs_coalesce());
+
+    // Final IN_CLOSE_WRITE settles immediately with zero extra wait.
+    let t60 = t0 + Duration::from_millis(60);
+    st.record_event_at(Some(b.clone()), libc::IN_MODIFY, &watched, t60);
+    st.record_event_at(Some(b.clone()), libc::IN_CLOSE_WRITE, &watched, t60);
+    assert!(st.is_ready_immediately());
 }
 
 #[cfg(target_os = "linux")]

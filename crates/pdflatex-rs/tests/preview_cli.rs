@@ -982,3 +982,168 @@ Page three tail text.
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_watch_complete_mode_coalesces_partial_write_after_aux_commit() {
+    use std::io::Write as _;
+
+    let Some(format) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        eprintln!("skipping preview_cli complete-mode coalesce test: pdftoppm missing");
+        return;
+    }
+
+    let root = scratch_dir("watch-complete-aux-coalesce");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    let doc_v0 = "\
+\\documentclass{article}
+\\begin{document}
+\\section{First}
+Page one body text.
+\\newpage
+\\section{Second}
+Page two INITIAL marker text.
+\\newpage
+\\section{Third}
+Page three tail text.
+\\end{document}
+";
+    let main_tex = doc_dir.join("main.tex");
+    std::fs::write(&main_tex, doc_v0).unwrap();
+    for pass in 1..=2 {
+        let oneshot = Command::new(pdflatex_rs_bin())
+            .current_dir(&doc_dir)
+            .args([
+                &format!("-fmt={}", format.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("run one-shot baseline");
+        assert!(
+            oneshot.status.success(),
+            "baseline pass {pass} failed: {}",
+            String::from_utf8_lossy(&oneshot.stderr)
+        );
+    }
+
+    let output_png = out_dir.join("complete-coalesce-p2.png");
+    let mut cmd = Command::new(pdflatex_rs_bin());
+    cmd.current_dir(&doc_dir)
+        .args([
+            "preview",
+            "--watch",
+            "--fmt",
+            &format.display().to_string(),
+            "--page",
+            "2",
+            "--dpi",
+            "120",
+            "--output",
+            &output_png.display().to_string(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit());
+    if let Some(worker) = resolve_worker() {
+        cmd.args(["--worker", &worker.display().to_string()]);
+    }
+    cmd.arg("main.tex");
+
+    let mut child = cmd.spawn().expect("spawn pdflatex-rs preview --watch");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let mut guard = ChildGuard::new(child);
+    let (tx, rx) = mpsc::channel::<String>();
+    let reader = std::thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines() {
+            match line {
+                Ok(line) => {
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let recv = |label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for status ({label}): {e}"))
+    };
+
+    let line1 = recv("initial");
+    assert!(line1.starts_with("ok rev=1 mode=fresh page=2 "), "{line1}");
+
+    // Edit 1 in complete watch mode commits main.pdf/main.aux/main.log, leaving
+    // our own completion event on main.aux in inotify.
+    let doc_v1 = doc_v0.replace("INITIAL", "EDITONE1");
+    std::fs::write(&main_tex, &doc_v1).unwrap();
+    let line2 = recv("complete edit 1");
+    assert!(
+        line2.starts_with("ok rev=2 mode=fast page=2 checkpoint=p1 "),
+        "unexpected edit 1 status: {line2}"
+    );
+    let png_v1 = std::fs::read(&output_png).unwrap();
+
+    // Immediately start a chunked partial write on main.tex right after complete's
+    // own main.aux commit: stale main.aux IN_MOVED_TO must NOT bypass coalescing
+    // for main.tex or trigger a premature error / duplicate revision.
+    let doc_v2 = doc_v0.replace("INITIAL", "PARTIAL2");
+    let split = doc_v2.find("PARTIAL2").expect("marker") + 4;
+    let (head, tail) = doc_v2.split_at(split);
+    {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .truncate(true)
+            .open(&main_tex)
+            .unwrap();
+        f.write_all(head.as_bytes()).unwrap();
+        f.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        f.write_all(tail.as_bytes()).unwrap();
+        f.flush().unwrap();
+    }
+    let line3 = recv("chunked partial write after aux commit");
+    assert!(
+        line3.starts_with("ok rev=3 mode=fast page=2 checkpoint=p1 "),
+        "partial write after aux commit must coalesce cleanly to rev=3, got: {line3}"
+    );
+    let png_v2 = std::fs::read(&output_png).unwrap();
+    assert_ne!(png_v2, png_v1);
+    assert!(
+        rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        "no duplicate status line after settled complete-mode partial write"
+    );
+
+    // Follow immediately with another in-place write to confirm rev=4 tracks cleanly.
+    let doc_v3 = doc_v0.replace("INITIAL", "FINAL003");
+    std::fs::write(&main_tex, &doc_v3).unwrap();
+    let line4 = recv("follow-up in-place write");
+    assert!(
+        line4.starts_with("ok rev=4 mode=fast page=2 checkpoint=p1 "),
+        "unexpected follow-up status: {line4}"
+    );
+    let png_v3 = std::fs::read(&output_png).unwrap();
+    assert_ne!(png_v3, png_v2);
+    assert!(
+        rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        "no duplicate status line after follow-up complete-mode write"
+    );
+
+    let pid = guard.id() as libc::pid_t;
+    let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+    assert_eq!(rc, 0, "SIGTERM failed");
+    let status = guard.wait_timeout(Duration::from_secs(5));
+    assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+    let _ = reader.join();
+
+    let _ = std::fs::remove_dir_all(&root);
+}

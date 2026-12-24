@@ -59,6 +59,8 @@ const WATCH_POLL_MS: i32 = 100;
 const WATCH_COALESCE_MS: u64 = 15;
 const INCOMPLETE_WRITE_COALESCE_MS: u64 = 50;
 const MISSING_MAIN_GRACE_MS: u64 = 100;
+const MAX_TOTAL_COALESCE_MS: u64 = 250;
+const MAX_INOTIFY_DRAIN_READS: usize = 16;
 const MAX_ERROR_SUMMARY_BYTES: usize = 400;
 
 static ATOMIC_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -3345,37 +3347,40 @@ struct DiskStat {
 }
 
 impl DiskStat {
-    fn capture(path: &Path) -> Option<Self> {
+    fn from_metadata(meta: &std::fs::Metadata) -> Self {
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            let meta = std::fs::metadata(path).ok()?;
-            Some(Self {
+            Self {
                 dev: meta.dev(),
                 ino: meta.ino(),
                 len: meta.len(),
                 mtime_sec: meta.mtime(),
                 mtime_nsec: meta.mtime_nsec(),
                 is_file: meta.is_file(),
-            })
+            }
         }
         #[cfg(not(unix))]
         {
-            let meta = std::fs::metadata(path).ok()?;
             let (mtime_sec, mtime_nsec) = meta
                 .modified()
                 .ok()
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map_or((0, 0), |d| (d.as_secs() as i64, d.subsec_nanos() as i64));
-            Some(Self {
+            Self {
                 dev: 0,
                 ino: 0,
                 len: meta.len(),
                 mtime_sec,
                 mtime_nsec,
                 is_file: meta.is_file(),
-            })
+            }
         }
+    }
+
+    fn capture(path: &Path) -> Option<Self> {
+        let meta = std::fs::metadata(path).ok()?;
+        Some(Self::from_metadata(&meta))
     }
 }
 
@@ -3400,6 +3405,48 @@ fn read_sha256_bounded(path: &Path, max_bytes: Option<u64>) -> Option<([u8; 32],
             Some((crate::checkpoint::sha256(&buf), len))
         }
     }
+}
+
+/// Read `path` and its `DiskStat` from the same open file descriptor, returning
+/// `Some((stat, sha256, bytes_read))` only when metadata before and after the
+/// read agree with `bytes_read == stat.len`. Prevents pairing a stale pre-write
+/// or mid-truncate `DiskStat` with newer content bytes.
+fn read_consistent_stat_and_sha256(
+    path: &Path,
+    max_bytes: Option<u64>,
+) -> Option<(DiskStat, [u8; 32], u64)> {
+    use std::io::Read;
+    let file = File::open(path).ok()?;
+    let stat_before = DiskStat::from_metadata(&file.metadata().ok()?);
+    if !stat_before.is_file {
+        return None;
+    }
+    if let Some(limit) = max_bytes {
+        if stat_before.len > limit {
+            return None;
+        }
+    }
+    let mut buf = Vec::with_capacity(stat_before.len.min(1024 * 1024) as usize);
+    match max_bytes {
+        None => {
+            (&file).read_to_end(&mut buf).ok()?;
+        }
+        Some(limit) => {
+            (&file)
+                .take(limit.saturating_add(1))
+                .read_to_end(&mut buf)
+                .ok()?;
+            if (buf.len() as u64) > limit {
+                return None;
+            }
+        }
+    }
+    let stat_after = DiskStat::from_metadata(&file.metadata().ok()?);
+    let len = buf.len() as u64;
+    if stat_before != stat_after || len != stat_after.len {
+        return None;
+    }
+    Some((stat_after, crate::checkpoint::sha256(&buf), len))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -3443,7 +3490,7 @@ impl DiskWatchSnapshot {
 
         // Pass 1: cheap stat() for every watched path.
         let mut entries: BTreeMap<PathBuf, DiskFileFingerprint> = BTreeMap::new();
-        let mut non_main_candidates: Vec<(u64, PathBuf, DiskStat)> = Vec::new();
+        let mut non_main_candidates: Vec<(u64, PathBuf)> = Vec::new();
         let mut main_stat: Option<DiskStat> = None;
 
         for path in all {
@@ -3455,7 +3502,7 @@ impl DiskWatchSnapshot {
                     if path == main_entry {
                         main_stat = Some(stat);
                     } else if stat.is_file {
-                        non_main_candidates.push((stat.len, path.clone(), stat));
+                        non_main_candidates.push((stat.len, path.clone()));
                     }
                     entries.insert(path, DiskFileFingerprint::Present { stat, sha256: None });
                 }
@@ -3468,11 +3515,13 @@ impl DiskWatchSnapshot {
         // large binary assets exceed the budget.
         if let Some(stat) = main_stat {
             if stat.is_file {
-                if let Some((digest, _)) = read_sha256_bounded(main_entry, None) {
+                let consistent = read_consistent_stat_and_sha256(main_entry, None)
+                    .or_else(|| read_consistent_stat_and_sha256(main_entry, None));
+                if let Some((consistent_stat, digest, _)) = consistent {
                     entries.insert(
                         main_entry.to_path_buf(),
                         DiskFileFingerprint::Present {
-                            stat,
+                            stat: consistent_stat,
                             sha256: Some(digest),
                         },
                     );
@@ -3482,17 +3531,19 @@ impl DiskWatchSnapshot {
 
         non_main_candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         let mut remaining_budget = hash_budget;
-        for (len, path, stat) in non_main_candidates {
+        for (len, path) in non_main_candidates {
             if len > remaining_budget {
                 continue;
             }
-            if let Some((digest, bytes_read)) = read_sha256_bounded(&path, Some(remaining_budget)) {
+            if let Some((consistent_stat, digest, bytes_read)) =
+                read_consistent_stat_and_sha256(&path, Some(remaining_budget))
+            {
                 if bytes_read == len {
                     remaining_budget = remaining_budget.saturating_sub(len);
                     entries.insert(
                         path,
                         DiskFileFingerprint::Present {
-                            stat,
+                            stat: consistent_stat,
                             sha256: Some(digest),
                         },
                     );
@@ -3589,6 +3640,22 @@ impl Default for WatchBaseline {
             hash_budget: MAX_WATCH_HASH_BYTES,
         }
     }
+}
+
+/// Result of checking tracked baseline entries against disk while distinguishing
+/// completed paths from uncompleted paths without hashing unchanged files once
+/// any stat mismatch already determines the outcome.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BaselineChangeCheck {
+    /// Disk matches every tracked baseline entry.
+    Unchanged,
+    /// At least one tracked entry changed and every stat-changed entry is
+    /// covered by the caller's completed set (or a completed entry's digest
+    /// changed while all stats matched).
+    Ready,
+    /// At least one tracked entry changed that is not in the completed set.
+    Uncompleted(Vec<PathBuf>),
 }
 
 impl WatchBaseline {
@@ -3842,6 +3909,190 @@ impl WatchBaseline {
 
     pub(crate) fn matches_current_disk(&self, main_entry: &Path) -> bool {
         self.matches_current_disk_counting(main_entry).0
+    }
+
+    /// Check tracked baseline entries against disk relative to `is_completed`,
+    /// returning `(outcome, non_main_bytes_hashed)`.
+    ///
+    /// Pass 1 runs cheap `stat()` checks across all tracked entries:
+    /// - If any uncompleted entry's stat/presence changed, returns
+    ///   `BaselineChangeCheck::Uncompleted(..)` immediately with 0 bytes hashed.
+    /// - If no uncompleted entry's stat changed and at least one completed entry's
+    ///   stat changed, returns `BaselineChangeCheck::Ready` immediately with 0
+    ///   bytes hashed (avoiding re-hashing large unchanged dependencies on normal
+    ///   saves).
+    ///
+    /// Pass 2 runs only when every entry's `stat()` matched (e.g. a same-stat
+    /// in-place overwrite preserving nanosecond mtime, or a stale completion
+    /// event on unchanged disk), checking completed digests first and then
+    /// uncompleted digests within `self.hash_budget`.
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn check_changes_against_completed_counting<F>(
+        &self,
+        main_entry: &Path,
+        mut is_completed: F,
+    ) -> (BaselineChangeCheck, u64)
+    where
+        F: FnMut(&Path) -> bool,
+    {
+        let mut any_completed_changed = false;
+        let mut uncompleted_changed: Vec<PathBuf> = Vec::new();
+        let mut completed_to_hash: Vec<(&Path, DiskStat, [u8; 32], bool)> = Vec::new();
+        let mut uncompleted_to_hash: Vec<(&Path, DiskStat, [u8; 32], bool)> = Vec::new();
+
+        for (path, expected) in &self.entries {
+            let completed = is_completed(path);
+            let mut record_mismatch = || {
+                if completed {
+                    any_completed_changed = true;
+                } else {
+                    uncompleted_changed.push(path.clone());
+                }
+            };
+            match expected {
+                BaselineEntry::Changed => record_mismatch(),
+                BaselineEntry::Absent | BaselineEntry::Captured(DiskFileFingerprint::Absent) => {
+                    if DiskStat::capture(path).is_some() {
+                        record_mismatch();
+                    }
+                }
+                BaselineEntry::ObservedStat(obs_stat) => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        record_mismatch();
+                        continue;
+                    };
+                    if !obs_stat.matches(actual) {
+                        record_mismatch();
+                    }
+                }
+                BaselineEntry::Captured(DiskFileFingerprint::Present {
+                    stat: exp_stat,
+                    sha256: exp_sha,
+                }) => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        record_mismatch();
+                        continue;
+                    };
+                    if actual != *exp_stat {
+                        record_mismatch();
+                        continue;
+                    }
+                    if let Some(expected_sha) = exp_sha {
+                        let item = (path.as_path(), actual, *expected_sha, path == main_entry);
+                        if completed {
+                            completed_to_hash.push(item);
+                        } else {
+                            uncompleted_to_hash.push(item);
+                        }
+                    }
+                }
+                BaselineEntry::ObservedBytes { sha256, .. } => {
+                    let Some(actual) = DiskStat::capture(path) else {
+                        record_mismatch();
+                        continue;
+                    };
+                    if !actual.is_file {
+                        record_mismatch();
+                        continue;
+                    }
+                    let item = (path.as_path(), actual, *sha256, path == main_entry);
+                    if completed {
+                        completed_to_hash.push(item);
+                    } else {
+                        uncompleted_to_hash.push(item);
+                    }
+                }
+            }
+        }
+
+        if !uncompleted_changed.is_empty() {
+            return (BaselineChangeCheck::Uncompleted(uncompleted_changed), 0);
+        }
+        if any_completed_changed {
+            return (BaselineChangeCheck::Ready, 0);
+        }
+
+        // Pass 2: all stats matched. Check completed entries' digests first so a
+        // same-stat save on main.tex short-circuits before hashing large
+        // unchanged dependencies, while still honoring self.hash_budget across
+        // all non-main entries.
+        let mut remaining_budget = self.hash_budget;
+        let mut non_main_bytes_hashed: u64 = 0;
+
+        for (path, actual_stat, expected_sha, is_main) in completed_to_hash {
+            if is_main {
+                let Some((actual_sha, _)) = read_sha256_bounded(path, None) else {
+                    return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+                };
+                if actual_sha != expected_sha {
+                    return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+                }
+            } else {
+                if actual_stat.len > remaining_budget {
+                    return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+                }
+                let Some((actual_sha, bytes_read)) =
+                    read_sha256_bounded(path, Some(remaining_budget))
+                else {
+                    return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+                };
+                non_main_bytes_hashed = non_main_bytes_hashed.saturating_add(bytes_read);
+                remaining_budget = remaining_budget.saturating_sub(bytes_read);
+                if actual_sha != expected_sha {
+                    return (BaselineChangeCheck::Ready, non_main_bytes_hashed);
+                }
+            }
+        }
+
+        for (path, actual_stat, expected_sha, is_main) in uncompleted_to_hash {
+            if is_main {
+                let Some((actual_sha, _)) = read_sha256_bounded(path, None) else {
+                    uncompleted_changed.push(path.to_path_buf());
+                    continue;
+                };
+                if actual_sha != expected_sha {
+                    uncompleted_changed.push(path.to_path_buf());
+                }
+            } else {
+                if actual_stat.len > remaining_budget {
+                    uncompleted_changed.push(path.to_path_buf());
+                    continue;
+                }
+                let Some((actual_sha, bytes_read)) =
+                    read_sha256_bounded(path, Some(remaining_budget))
+                else {
+                    uncompleted_changed.push(path.to_path_buf());
+                    continue;
+                };
+                non_main_bytes_hashed = non_main_bytes_hashed.saturating_add(bytes_read);
+                remaining_budget = remaining_budget.saturating_sub(bytes_read);
+                if actual_sha != expected_sha {
+                    uncompleted_changed.push(path.to_path_buf());
+                }
+            }
+        }
+
+        if !uncompleted_changed.is_empty() {
+            return (
+                BaselineChangeCheck::Uncompleted(uncompleted_changed),
+                non_main_bytes_hashed,
+            );
+        }
+
+        (BaselineChangeCheck::Unchanged, non_main_bytes_hashed)
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn check_changes_against_completed<F>(
+        &self,
+        main_entry: &Path,
+        is_completed: F,
+    ) -> BaselineChangeCheck
+    where
+        F: FnMut(&Path) -> bool,
+    {
+        self.check_changes_against_completed_counting(main_entry, is_completed)
+            .0
     }
 
     /// Compare the baseline against current disk state and return
@@ -4167,24 +4418,39 @@ fn stop_requested() -> bool {
 #[cfg(target_os = "linux")]
 #[derive(Default, Debug)]
 pub(crate) struct WatchEventState {
-    /// Watched paths with an open/incomplete event (MODIFY/CREATE/DELETE/MOVED_FROM/ATTRIB)
-    /// not yet superseded by a completion event (CLOSE_WRITE/MOVED_TO).
-    incomplete: BTreeSet<PathBuf>,
-    /// Watched paths that received CLOSE_WRITE or MOVED_TO and have no newer
-    /// incomplete event.
+    /// Watched paths with an active incomplete write, mapped to the per-path
+    /// deadline when coalescing for that path expires.
+    incomplete: BTreeMap<PathBuf, Instant>,
+    /// Watched paths that received a completion event (`IN_CLOSE_WRITE` or
+    /// `IN_MOVED_TO`) and have no newer incomplete event.
     completed: BTreeSet<PathBuf>,
     /// Set on queue overflow or watched-directory removal/move; triggers bounded
     /// snapshot-stability coalescing.
     uncertain: bool,
+    uncertain_deadline: Option<Instant>,
+    /// Hard total cap for the current coalescing episode so staggered writes
+    /// across many paths can never starve rendering indefinitely.
+    episode_cap: Option<Instant>,
 }
 
 #[cfg(target_os = "linux")]
 impl WatchEventState {
+    #[cfg(test)]
     pub(crate) fn record_event(
         &mut self,
         path: Option<PathBuf>,
         mask: u32,
         watched: &BTreeSet<PathBuf>,
+    ) {
+        self.record_event_at(path, mask, watched, Instant::now());
+    }
+
+    pub(crate) fn record_event_at(
+        &mut self,
+        path: Option<PathBuf>,
+        mask: u32,
+        watched: &BTreeSet<PathBuf>,
+        now: Instant,
     ) {
         const UNCERTAIN_MASK: u32 =
             libc::IN_Q_OVERFLOW | libc::IN_DELETE_SELF | libc::IN_MOVE_SELF | libc::IN_IGNORED;
@@ -4194,6 +4460,12 @@ impl WatchEventState {
 
         if mask & UNCERTAIN_MASK != 0 {
             self.uncertain = true;
+            let cap = *self
+                .episode_cap
+                .get_or_insert_with(|| now + Duration::from_millis(MAX_TOTAL_COALESCE_MS));
+            self.uncertain_deadline.get_or_insert_with(|| {
+                (now + Duration::from_millis(INCOMPLETE_WRITE_COALESCE_MS)).min(cap)
+            });
             return;
         }
         let Some(path) = path else {
@@ -4202,21 +4474,127 @@ impl WatchEventState {
         if !watched.contains(&path) {
             return;
         }
+
         if mask & COMPLETE_MASK != 0 {
             self.incomplete.remove(&path);
             self.completed.insert(path);
         } else if mask & INCOMPLETE_MASK != 0 {
             self.completed.remove(&path);
-            self.incomplete.insert(path);
+            self.mark_incomplete_with_grace(
+                path,
+                Duration::from_millis(INCOMPLETE_WRITE_COALESCE_MS),
+                now,
+            );
         }
+
+        if !self.needs_coalesce() {
+            self.episode_cap = None;
+            self.uncertain_deadline = None;
+        }
+    }
+
+    pub(crate) fn mark_incomplete_with_grace(&mut self, path: PathBuf, grace: Duration, now: Instant) {
+        let cap = *self
+            .episode_cap
+            .get_or_insert_with(|| now + Duration::from_millis(MAX_TOTAL_COALESCE_MS));
+        let deadline = (now + grace).min(cap);
+        self.incomplete.entry(path).or_insert(deadline);
     }
 
     pub(crate) fn is_ready_immediately(&self) -> bool {
         !self.uncertain && self.incomplete.is_empty() && !self.completed.is_empty()
     }
 
+    pub(crate) fn has_completed(&self, path: &Path) -> bool {
+        if self.completed.is_empty() {
+            return false;
+        }
+        if self.completed.contains(path) {
+            return true;
+        }
+        std::fs::canonicalize(path)
+            .ok()
+            .is_some_and(|canon| self.completed.contains(&canon))
+    }
+
+    pub(crate) fn all_changed_completed(&self, changed: &[PathBuf]) -> bool {
+        !self.uncertain
+            && self.incomplete.is_empty()
+            && !changed.is_empty()
+            && changed.iter().all(|path| self.has_completed(path))
+    }
+
     pub(crate) fn needs_coalesce(&self) -> bool {
         self.uncertain || !self.incomplete.is_empty()
+    }
+
+    /// Earliest active coalescing deadline (either an individual path deadline,
+    /// the uncertain deadline, or the hard episode cap).
+    pub(crate) fn next_deadline(&self) -> Option<Instant> {
+        let mut earliest: Option<Instant> = None;
+        for &d in self.incomplete.values() {
+            earliest = Some(match earliest {
+                Some(cur) => cur.min(d),
+                None => d,
+            });
+        }
+        if self.uncertain {
+            if let Some(d) = self.uncertain_deadline {
+                earliest = Some(match earliest {
+                    Some(cur) => cur.min(d),
+                    None => d,
+                });
+            }
+        }
+        if let (Some(e), Some(cap)) = (earliest, self.episode_cap) {
+            Some(e.min(cap))
+        } else {
+            earliest
+        }
+    }
+
+    /// Expire any per-path deadlines (or the episode cap) reached by `now`.
+    /// Returns `true` when at least one deadline expired and no coalescing
+    /// remains pending.
+    pub(crate) fn expire_deadlines(&mut self, now: Instant) -> bool {
+        let had_coalesce = self.needs_coalesce();
+        if !had_coalesce {
+            self.episode_cap = None;
+            self.uncertain_deadline = None;
+            return false;
+        }
+        if self.episode_cap.is_some_and(|cap| now >= cap) {
+            self.incomplete.clear();
+            self.uncertain = false;
+            self.uncertain_deadline = None;
+            self.episode_cap = None;
+            return true;
+        }
+        let expired: Vec<PathBuf> = self
+            .incomplete
+            .iter()
+            .filter_map(|(path, &deadline)| (now >= deadline).then(|| path.clone()))
+            .collect();
+        for path in expired {
+            self.incomplete.remove(&path);
+        }
+        if self.uncertain && self.uncertain_deadline.is_some_and(|d| now >= d) {
+            self.uncertain = false;
+            self.uncertain_deadline = None;
+        }
+        if !self.needs_coalesce() {
+            self.episode_cap = None;
+            return true;
+        }
+        false
+    }
+
+    fn clear_idle_completed(&mut self) {
+        self.completed.clear();
+        if !self.needs_coalesce() {
+            self.episode_cap = None;
+            self.uncertain_deadline = None;
+        }
     }
 }
 
@@ -4295,7 +4673,12 @@ impl DirectoryWatcher {
         }
     }
 
-    fn drain_events_into(&self, watched: &BTreeSet<PathBuf>, state: &mut WatchEventState) -> bool {
+    fn drain_events_into(
+        &self,
+        watched: &BTreeSet<PathBuf>,
+        state: &mut WatchEventState,
+        now: Instant,
+    ) -> bool {
         if self.fd < 0 {
             return false;
         }
@@ -4303,7 +4686,10 @@ impl DirectoryWatcher {
         const HEADER_SIZE: usize = std::mem::size_of::<libc::inotify_event>();
         let mut saw_any = false;
         let mut buf = [0u8; 4096];
-        loop {
+        for _ in 0..MAX_INOTIFY_DRAIN_READS {
+            if stop_requested() {
+                break;
+            }
             let n = unsafe {
                 libc::read(
                     self.fd,
@@ -4343,7 +4729,7 @@ impl DirectoryWatcher {
                 } else {
                     None
                 };
-                state.record_event(path, ev.mask, watched);
+                state.record_event_at(path, ev.mask, watched, now);
             }
         }
         saw_any
@@ -4356,24 +4742,29 @@ impl DirectoryWatcher {
         watched: &BTreeSet<PathBuf>,
         state: &mut WatchEventState,
     ) {
-        let deadline = Instant::now() + Duration::from_millis(MISSING_MAIN_GRACE_MS);
+        let missing_deadline = Instant::now() + Duration::from_millis(MISSING_MAIN_GRACE_MS);
         let mut stable_snap: Option<DiskWatchSnapshot> = None;
         while !stop_requested() {
             let now = Instant::now();
-            if now >= deadline {
-                return;
-            }
             let main_present = DiskStat::capture(main_entry).is_some();
-            if main_present && !state.needs_coalesce() {
+            if main_present {
+                let _ = state.expire_deadlines(now);
+                if !state.needs_coalesce() {
+                    return;
+                }
+            } else if now >= missing_deadline {
                 return;
             }
-            let step_ms = if main_present {
-                WATCH_COALESCE_MS
+
+            let wait_ms = if !main_present {
+                let rem = missing_deadline.saturating_duration_since(now).as_millis();
+                rem.min(10).max(1) as i32
+            } else if let Some(deadline) = state.next_deadline() {
+                let rem = deadline.saturating_duration_since(now).as_millis();
+                rem.min(WATCH_POLL_MS as u128).max(1) as i32
             } else {
-                10
+                WATCH_COALESCE_MS as i32
             };
-            let remaining_ms = deadline.saturating_duration_since(now).as_millis();
-            let wait_ms = remaining_ms.min(step_ms as u128).max(1) as i32;
 
             if self.fd >= 0 {
                 let mut pfd = libc::pollfd {
@@ -4386,7 +4777,7 @@ impl DirectoryWatcher {
                     return;
                 }
                 if ready > 0 {
-                    let _ = self.drain_events_into(watched, state);
+                    let _ = self.drain_events_into(watched, state, Instant::now());
                     stable_snap = None;
                     continue;
                 }
@@ -4394,29 +4785,124 @@ impl DirectoryWatcher {
                 std::thread::sleep(Duration::from_millis(wait_ms as u64));
             }
 
+            let now = Instant::now();
             if DiskStat::capture(main_entry).is_some() {
-                let snap = DiskWatchSnapshot::capture(main_entry, deps);
-                if stable_snap.as_ref() == Some(&snap) {
+                if state.expire_deadlines(now) || !state.needs_coalesce() {
                     return;
                 }
                 if state.uncertain {
+                    let snap = DiskWatchSnapshot::capture(main_entry, deps);
+                    if stable_snap.as_ref() == Some(&snap) {
+                        return;
+                    }
                     stable_snap = Some(snap);
-                } else {
-                    return;
                 }
             }
         }
     }
 
-    fn settle_pending(&mut self, main_entry: &Path, deps: &[PathBuf]) {
+    fn settle_pending(&mut self, main_entry: &Path, deps: &[PathBuf], baseline: &WatchBaseline) {
         self.sync_dirs(main_entry, deps);
         let watched = build_watched_path_set(main_entry, deps);
         let mut state = WatchEventState::default();
-        let _ = self.drain_events_into(&watched, &mut state);
-        if !state.needs_coalesce() && DiskStat::capture(main_entry).is_some() {
-            return;
+        let now = Instant::now();
+        let _ = self.drain_events_into(&watched, &mut state, now);
+        match baseline.check_changes_against_completed(main_entry, |p| state.has_completed(p)) {
+            BaselineChangeCheck::Unchanged => return,
+            BaselineChangeCheck::Ready => {
+                let now = Instant::now();
+                let _ = self.drain_events_into(&watched, &mut state, now);
+                let main_present = DiskStat::capture(main_entry).is_some();
+                if !state.needs_coalesce() && main_present {
+                    return;
+                }
+                if !main_present {
+                    state.completed.remove(main_entry);
+                    state.mark_incomplete_with_grace(
+                        main_entry.to_path_buf(),
+                        Duration::from_millis(MISSING_MAIN_GRACE_MS),
+                        now,
+                    );
+                }
+            }
+            BaselineChangeCheck::Uncompleted(paths) => {
+                let now = Instant::now();
+                let _ = self.drain_events_into(&watched, &mut state, now);
+                let main_present = DiskStat::capture(main_entry).is_some();
+                if state.all_changed_completed(&paths) && main_present {
+                    return;
+                }
+                let grace = if main_present {
+                    Duration::from_millis(INCOMPLETE_WRITE_COALESCE_MS)
+                } else {
+                    Duration::from_millis(MISSING_MAIN_GRACE_MS)
+                };
+                for path in paths {
+                    if !state.has_completed(&path) {
+                        state.mark_incomplete_with_grace(path, grace, now);
+                    }
+                }
+            }
         }
         self.settle_incomplete_or_missing(main_entry, deps, &watched, &mut state);
+    }
+
+    fn check_disk_once(
+        &mut self,
+        main_entry: &Path,
+        watched: &BTreeSet<PathBuf>,
+        baseline: &WatchBaseline,
+        state: &mut WatchEventState,
+    ) -> Option<WatchWait> {
+        let check = baseline.check_changes_against_completed(main_entry, |p| state.has_completed(p));
+        if check == BaselineChangeCheck::Unchanged {
+            state.clear_idle_completed();
+        }
+        let now = Instant::now();
+        let _ = self.drain_events_into(watched, state, now);
+        match check {
+            BaselineChangeCheck::Unchanged => None,
+            BaselineChangeCheck::Ready => {
+                let main_present = DiskStat::capture(main_entry).is_some();
+                if !state.needs_coalesce() && main_present {
+                    return Some(WatchWait::Changed);
+                }
+                if !main_present {
+                    state.completed.remove(main_entry);
+                    state.mark_incomplete_with_grace(
+                        main_entry.to_path_buf(),
+                        Duration::from_millis(MISSING_MAIN_GRACE_MS),
+                        now,
+                    );
+                }
+                None
+            }
+            BaselineChangeCheck::Uncompleted(paths) => {
+                let main_present = DiskStat::capture(main_entry).is_some();
+                if state.all_changed_completed(&paths) && main_present {
+                    return Some(WatchWait::Changed);
+                }
+                if !main_present {
+                    state.completed.remove(main_entry);
+                    state.mark_incomplete_with_grace(
+                        main_entry.to_path_buf(),
+                        Duration::from_millis(MISSING_MAIN_GRACE_MS),
+                        now,
+                    );
+                }
+                let grace = if main_present {
+                    Duration::from_millis(INCOMPLETE_WRITE_COALESCE_MS)
+                } else {
+                    Duration::from_millis(MISSING_MAIN_GRACE_MS)
+                };
+                for path in paths {
+                    if !state.has_completed(&path) {
+                        state.mark_incomplete_with_grace(path, grace, now);
+                    }
+                }
+                None
+            }
+        }
     }
 
     fn wait_for_change(
@@ -4428,58 +4914,64 @@ impl DirectoryWatcher {
         self.sync_dirs(main_entry, deps);
         let watched = build_watched_path_set(main_entry, deps);
         let mut state = WatchEventState::default();
-        let mut coalesce_deadline: Option<Instant> = None;
 
-        while !stop_requested() {
-            if coalesce_deadline.is_none() && !baseline.matches_current_disk(main_entry) {
-                let _ = self.drain_events_into(&watched, &mut state);
-                if !state.needs_coalesce() && DiskStat::capture(main_entry).is_some() {
-                    return WatchWait::Changed;
-                }
-                self.settle_incomplete_or_missing(main_entry, deps, &watched, &mut state);
-                return if stop_requested() {
-                    WatchWait::Stopped
-                } else {
-                    WatchWait::Changed
-                };
+        let _ = self.drain_events_into(&watched, &mut state, Instant::now());
+        if !state.needs_coalesce() {
+            if let Some(wait) = self.check_disk_once(main_entry, &watched, baseline, &mut state) {
+                return wait;
             }
+        }
 
+        // Check disk periodically even when unrelated directory events keep
+        // waking poll. Changes made through mmap may never reach inotify.
+        let poll_interval = Duration::from_millis(WATCH_POLL_MS as u64);
+        let mut next_disk_check = Instant::now() + poll_interval;
+        while !stop_requested() {
             if self.fd < 0 {
-                std::thread::sleep(Duration::from_millis(WATCH_POLL_MS as u64));
+                std::thread::sleep(poll_interval);
+                if !baseline.matches_current_disk(main_entry) {
+                    self.settle_incomplete_or_missing(main_entry, deps, &watched, &mut state);
+                    return if stop_requested() {
+                        WatchWait::Stopped
+                    } else {
+                        WatchWait::Changed
+                    };
+                }
                 continue;
             }
 
-            let timeout_ms = match coalesce_deadline {
-                Some(deadline) => {
-                    let now = Instant::now();
-                    if now >= deadline {
-                        coalesce_deadline = None;
-                        state.incomplete.clear();
-                        state.uncertain = false;
-                        if !baseline.matches_current_disk(main_entry) {
-                            if DiskStat::capture(main_entry).is_none() {
-                                self.settle_incomplete_or_missing(
-                                    main_entry,
-                                    deps,
-                                    &watched,
-                                    &mut state,
-                                );
-                            }
-                            return if stop_requested() {
-                                WatchWait::Stopped
-                            } else {
-                                WatchWait::Changed
-                            };
-                        }
-                        continue;
+            let now = Instant::now();
+            if state.expire_deadlines(now) {
+                if !baseline.matches_current_disk(main_entry) {
+                    if DiskStat::capture(main_entry).is_none() {
+                        self.settle_incomplete_or_missing(main_entry, deps, &watched, &mut state);
                     }
-                    deadline
-                        .saturating_duration_since(now)
-                        .as_millis()
-                        .clamp(1, WATCH_POLL_MS as u128) as i32
+                    return if stop_requested() {
+                        WatchWait::Stopped
+                    } else {
+                        WatchWait::Changed
+                    };
                 }
-                None => WATCH_POLL_MS,
-            };
+                state.clear_idle_completed();
+                continue;
+            }
+
+            if !state.needs_coalesce() && (state.is_ready_immediately() || now >= next_disk_check) {
+                if let Some(wait) = self.check_disk_once(main_entry, &watched, baseline, &mut state)
+                {
+                    return wait;
+                }
+                next_disk_check = Instant::now() + poll_interval;
+                continue;
+            }
+
+            let timeout_ms = state
+                .next_deadline()
+                .unwrap_or(next_disk_check)
+                .saturating_duration_since(now)
+                .as_nanos()
+                .div_ceil(1_000_000)
+                .clamp(1, WATCH_POLL_MS as u128) as i32;
 
             let mut pfd = libc::pollfd {
                 fd: self.fd,
@@ -4490,32 +4982,8 @@ impl DirectoryWatcher {
             if stop_requested() {
                 return WatchWait::Stopped;
             }
-            if ready <= 0 {
-                continue;
-            }
-
-            let _ = self.drain_events_into(&watched, &mut state);
-            if state.is_ready_immediately() {
-                coalesce_deadline = None;
-                state.completed.clear();
-                if DiskStat::capture(main_entry).is_none() {
-                    self.settle_incomplete_or_missing(main_entry, deps, &watched, &mut state);
-                    return if stop_requested() {
-                        WatchWait::Stopped
-                    } else {
-                        WatchWait::Changed
-                    };
-                }
-                if !baseline.matches_current_disk(main_entry) {
-                    return WatchWait::Changed;
-                }
-            } else if state.needs_coalesce() {
-                let grace = if DiskStat::capture(main_entry).is_none() {
-                    Duration::from_millis(MISSING_MAIN_GRACE_MS)
-                } else {
-                    Duration::from_millis(INCOMPLETE_WRITE_COALESCE_MS)
-                };
-                coalesce_deadline.get_or_insert_with(|| Instant::now() + grace);
+            if ready > 0 {
+                let _ = self.drain_events_into(&watched, &mut state, Instant::now());
             }
         }
         WatchWait::Stopped
@@ -4545,7 +5013,7 @@ impl DirectoryWatcher {
 
     fn sync_dirs(&mut self, _main_entry: &Path, _deps: &[PathBuf]) {}
 
-    fn settle_pending(&mut self, _main_entry: &Path, _deps: &[PathBuf]) {
+    fn settle_pending(&mut self, _main_entry: &Path, _deps: &[PathBuf], _baseline: &WatchBaseline) {
         std::thread::sleep(Duration::from_millis(WATCH_COALESCE_MS));
     }
 
@@ -4677,7 +5145,7 @@ pub(crate) fn run_preview_cli(args: &[String]) -> ExitCode {
     while !stop_requested() {
         let deps = runner.watched_deps_vec();
         let should_run = if watch_state.has_pending_change() {
-            watcher.settle_pending(&main_entry, &deps);
+            watcher.settle_pending(&main_entry, &deps, watch_state.baseline());
             !stop_requested()
         } else {
             matches!(
